@@ -1,5 +1,6 @@
 //! Complete-text merge outcomes, through the production host and disk reader.
 use std::{fs, sync::Arc};
+use tine_base::format::Format;
 use tine_ops::pages;
 use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
@@ -516,7 +517,9 @@ fn valid_merge_deduplicates_retained_alias_members() {
                         let names: Vec<_> =
                             tine_core::page_header::page_property_lines(header, org)
                                 .into_iter()
-                                .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+                                .filter(|(k, _)| {
+                                    tine_text::property_keys::is_page_alias_property_key(k)
+                                })
                                 .flat_map(|(_, value)| {
                                     tine_core::property_refs::linkable_names(&value, org)
                                 })
@@ -628,7 +631,7 @@ fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
     )
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
     .collect()
 }
@@ -1441,11 +1444,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
             assert_eq!(
                 tine_core::model::page_title_from_preamble(
                     text,
-                    if org {
-                        tine_core::model::Format::Org
-                    } else {
-                        tine_core::model::Format::Md
-                    }
+                    if org { Format::Org } else { Format::Md }
                 )
                 .as_deref()
                 .unwrap_or("dst"),

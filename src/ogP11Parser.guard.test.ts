@@ -22,13 +22,13 @@ describe("OG-P11 parser ownership", () => {
   it("detects an ASCII property scanner planted back in the client", () => {
     expect(structuralRegexes("const key = /^([A-Za-z0-9_]+)::/.exec(raw);")).toHaveLength(1);
   });
-  it("I-12: asset targets come from tine_core::render::parse_inline_bounded, never delimiter scanning", () => {
+  it("I-12: asset targets come from tine_text::bound::parse_inline_bounded, never delimiter scanning", () => {
     // og-surface (3d3d32bc9) moved the one collector from tine-store's model.rs
     // to tine-core, where Corpus::asset_refs and the store both call it.
     expect(readFileSync("crates/tine-store/src/model.rs", "utf8")).not.toContain("fn collect_asset_refs(");
     const source = readFileSync("crates/tine-core/src/asset_refs.rs", "utf8");
     const collector = source.slice(source.indexOf("pub fn collect_asset_refs("), source.indexOf("fn insert_asset_path("));
-    expect(collector).toContain("crate::render::parse_inline_bounded");
+    expect(collector).toContain("tine_text::bound::parse_inline_bounded");
     expect(collector).toContain("Inline::Link");
     expect(collector).not.toMatch(/\.find\(|\.lines\(|Regex|regex/);
     expect(collector).toContain("conservative_asset_mentions(text, into)");
@@ -76,7 +76,9 @@ describe("OG-P11B one parser door", () => {
     const live = readFileSync("src/render/beginQuery.ts", "utf8");
     expect(native).toContain("tine_query::query_edn::inspect_begin_query(payload)");
     expect(wasm).toContain("query_edn::inspect_begin_query(source)");
-    expect(live).toContain('query_edn_json(container[1], "begin_query", "")');
+    expect(live).toContain('query_edn_json(payload, "begin_query", "")');
+    expect(live).toContain('query_edn_json(raw, "begin_query_payload", "")');
+    expect(wasm).toContain("tine_query::begin_query_payload(source)");
     expect(native).not.toMatch(/fn (?:skip_edn_trivia|edn_\w+_end|parse_begin_query_map|unquote_begin_query_title|has_edn_keyword)\(/);
     expect(live).not.toMatch(/readEdn|ednSlice|unquoteEdnString|function queryMap/);
   });
@@ -126,7 +128,8 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(readFileSync("src/components/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
     expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_core::reference_evidence::project_with_config(");
     const native = readFileSync("crates/tine-core/src/reference_evidence/walk.rs", "utf8");
-    expect(native).toContain("super::block_regions::reference_target_name(");
+    expect(native).toContain("use tine_outline::{block_regions, property_refs};");
+    expect(native).toContain("block_regions::reference_target_name(");
     expect(native).not.toMatch(/fn nested_names|fn local_asset/);
     const model = readFileSync("crates/tine-store/src/model.rs", "utf8");
     // The referenced-name collector's property share (CM step 2 batch 5 renamed
@@ -206,7 +209,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(query).not.toMatch(/page_header_only\(|fn is_properties_only/);
     const conflicts = readFileSync("crates/tine-graph-features/src/conflicts.rs", "utf8")
       + readFileSync("crates/tine-graph-features/src/conflicts/queue.rs", "utf8");
-    expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_core::block_regions::parse_document(");
+    expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_outline::block_regions::parse_document(");
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
   it("I-12: code fences come from the parser's literal_blocks (src/text/fences.ts); imitate editor/codeFence.ts", () => {

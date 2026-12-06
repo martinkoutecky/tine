@@ -197,12 +197,12 @@ describe("delete semantics (master 695527da9)", () => {
     expect(pageWritable("Plain")).toBe(true);
     expect(pageByName("Plain")).toBeDefined();
   });
-  it("deletes a page that is not loaded, by name", async () => {
+  it("deletes by name with an explicit no-file expectation for an unloaded view", async () => {
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
     const save = vi.spyOn(backend(), "pageSubmit");
     expect(pageByName("Elsewhere")).toBeUndefined();
     expect(await deletePage("Elsewhere", "page")).toBe(true);
-    expect(remove).toHaveBeenCalledWith(host.session, "Elsewhere", "page", undefined);
+    expect(remove).toHaveBeenCalledWith(host.session, "Elsewhere", "page", null);
     expect(save).not.toHaveBeenCalled();
   });
 

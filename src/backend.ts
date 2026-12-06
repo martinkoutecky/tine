@@ -329,6 +329,9 @@ class TauriBackend implements Backend {
   pageInventory() {
     return this.call<import("./types").PageInventory>("page_inventory");
   }
+  nameSnapshot() {
+    return this.call<string>("name_snapshot");
+  }
   pageModified() {
     return this.call<import("./types").PageModified>("page_modified");
   }
@@ -344,6 +347,9 @@ class TauriBackend implements Backend {
   getPage(name: string, kind: "journal" | "page") {
     return this.call<import("./types").PageRead | null>("get_page", { name, kind });
   }
+  journalDay(day: number) {
+    return this.call<import("./types").JournalDayAnswer>("journal_day", { day });
+  }
   resolvePage(name: string, kind: "journal" | "page") {
     return this.call<import("./types").ResolvedPage>("resolve_page", { name, kind });
   }
@@ -353,7 +359,7 @@ class TauriBackend implements Backend {
   pageWindowReloaded() {
     return this.call<{ session: number; nextId: number }>("page_window_reloaded");
   }
-  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null }) {
+  pageOpen(session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
     const generation = this.bindingGeneration;
     type Reply = { key: string; baselineEntry: boolean } | PageRefusal;
     // PERF-FIXES D3: opens issued back to back (a carry-over's sources) share
@@ -366,7 +372,7 @@ class TauriBackend implements Backend {
       }));
       const sent = items.flatMap(({ id, page }, i) => {
         const path = paths[i];
-        return typeof path === "string" ? [{ id, path, name: page.name }] : [];
+        return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
       });
       const answers = sent.length ? await this.issue<Reply[]>("page_open", { session, pages: sent }, generation) : [];
       let next = 0;
@@ -385,7 +391,7 @@ class TauriBackend implements Backend {
   pageClose(session: number, id: number, key: string) {
     return this.call<PageRefusal | null>("page_close", { session, id, key });
   }
-  pageDelete(session: number, name: string, kind: PageKind, expectedPath?: string) {
+  pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null) {
     dropDisplayedFor({ name }); // the backend drops the page's seen record; a mark on leave would recreate it
     return this.call<PageOperation>("page_delete", { session, name, kind, expectedPath });
   }

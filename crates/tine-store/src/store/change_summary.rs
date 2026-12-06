@@ -3,11 +3,12 @@
 use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
-use tine_core::doc::{property_key_norm, DocBlock, Document};
+use tine_core::doc::{DocBlock, Document};
 use tine_core::query::atom::ParseConfig;
 use tine_core::BlockId;
 use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
+use tine_text::property_keys::fold_property_key;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
 #[derive(Clone, serde::Deserialize)]
@@ -506,15 +507,13 @@ impl Snapshot {
             day: Some(tine_config::date::JournalDate::today().ordinal_key()),
             ..Default::default()
         };
-        // Build this existing lazy owner at initial publication (or rebuild),
-        // so later edits inherit its per-page patch instead of doing a cold walk.
-        self.graph.alias_edges();
         let Some(old) = old else {
             summary.full = true;
             dirty_query_plans(query_targets);
             return summary;
         };
-        summary.full |= old.answers.2.day != summary.day || self.unreadable != old.unreadable;
+        summary.full |=
+            old.answers.2.day != summary.day || self.names.unreadable() != old.names.unreadable();
         for name in self.graph.path_reference_membership_changes(&old.graph) {
             for graph in [&old.graph, &self.graph] {
                 summary
@@ -721,7 +720,7 @@ impl Snapshot {
                 let mut result: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 for (key, value) in crate::query::page_properties::page_facets(doc).0 {
                     result
-                        .entry(property_key_norm(&key))
+                        .entry(fold_property_key(&key))
                         .or_default()
                         .push(value);
                 }

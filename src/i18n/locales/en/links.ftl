@@ -24,6 +24,7 @@ favorites-block-action = Favourite block
 favorites-block-remove-action = Unfavourite block
 references-linked = Linked References
 journals-upcoming = Upcoming
+journal-selection-unavailable = The selected journal day is no longer available.
 references-unlinked = Unlinked References
 references-loading = Loading…
 references-count-stale = Count may be out of date

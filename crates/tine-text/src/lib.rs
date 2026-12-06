@@ -13,8 +13,9 @@
 //! Cost of [`Layout::read`]: one outline parse plus O(bytes); one record per
 //! line and per block, no text copied.
 
-pub mod block;
+mod block;
 pub mod bound;
+pub mod property_keys;
 
 pub use block::{BlockText, Positions};
 
@@ -50,7 +51,7 @@ pub enum Format {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Refusal {
     /// lsdoc did not take ownership of the text, or its quote staircase is
-    /// deeper than [`bound::SOURCE_QUOTE_DEPTH_MAX`].
+    /// deeper than the bounded outline parser allows.
     Unowned,
     /// An outline event has ranges, kind or level outside the parser's
     /// contract.
@@ -330,6 +331,10 @@ impl Layout {
         line.layout_end + (at - line.at).min(line.text_end - line.layout_end)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/properties.rs"]
+mod properties_tests;
 
 #[cfg(test)]
 mod tests {

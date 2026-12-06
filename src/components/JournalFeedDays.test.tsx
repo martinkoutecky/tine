@@ -4,10 +4,11 @@ import { JournalFeedDays } from "./JournalFeedDays";
 import { initParser } from "../render/parse";
 import { loadFeed, node, pageByName, resetStore } from "../document";
 import { backend } from "../backend";
-import type { PageDto } from "../types";
+import type { PageRead } from "../types";
+import { localDayKey } from "../journal";
 import * as documentDoor from "../document";
 
-const day = (i: number, raw = `day ${i}`): PageDto => ({ name: `Day${i}`, title: `Day${i}`, kind: "journal", format: "md",
+const day = (i: number, raw = `day ${i}`): PageRead => ({ name: `Day${i}`, title: `Day${i}`, kind: "journal", format: "md", id: `journals/Day${i}.md`, day: localDayKey(new Date(2026, 9, 1 - i)), rev: raw,
   pre_block: null, blocks: [{ id: `day-${i}-${raw}`, raw, collapsed: false, children: [] }] });
 beforeAll(initParser);
 afterEach(() => { resetStore(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
@@ -98,9 +99,10 @@ it.each([false, true])("requires every surface to be away, preserves measured pl
       reloaded.style.paddingTop = "14px";
       reloaded.style.borderTop = "1px solid";
     }
-    vi.spyOn(backend(), "getPage").mockResolvedValue({ ...day(1, "fresh disk content"), id: "journals/Day1.md" });
+    const read = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(day(1, "fresh disk content"));
     observers[0].emit(el => el.getAttribute("data-feed-day") === "Day1");
     await vi.waitFor(() => expect(host.querySelector('[data-feed-day="Day1"]')?.textContent).toBe("fresh disk content"));
+    expect(read).toHaveBeenCalledWith("journals/Day1.md");
     expect(pageByName("Day0")).toBeDefined();
     expect(host.querySelector('[data-feed-day="Day1"]')?.hasAttribute("data-feed-retired")).toBe(false);
     expect(reloaded.style.minHeight).toBe("100px");

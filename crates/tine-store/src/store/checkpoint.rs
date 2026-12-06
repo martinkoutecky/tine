@@ -596,6 +596,17 @@ impl ChangeFeed {
         let (evaluator, list) = self
             .graph
             .checkpoint_install(graph, (*config.config).clone())?;
+        let journal_format = self.graph.current_journal_format();
+        let names = tine_names::NameClaims::new(
+            root.clone(),
+            Arc::clone(&config.config),
+            Arc::clone(&journal_format),
+            claimants,
+            name_by_path,
+            evaluator.real_page_owners(),
+            evaluator.alias_relation().claims().clone(),
+            Arc::default(),
+        );
         *self.journal_ids.lock().unwrap() =
             journal_ids_from_entries(&config.config.journals_dir, list.iter());
         let mut state = self.state.lock().unwrap();
@@ -605,11 +616,11 @@ impl ChangeFeed {
             graph: evaluator,
             rev: GraphRev(state.rev),
             config,
-            journal_format: self.graph.current_journal_format(),
+            journal_format,
             list,
-            claimants,
-            name_by_path,
-            unreadable: Arc::new(Vec::new()),
+            names,
+            names_sequence: 1,
+            from_checkpoint: true,
             answers: Default::default(),
             folds_only: false,
             unparsed: std::sync::OnceLock::new(),
@@ -618,7 +629,14 @@ impl ChangeFeed {
         let (inventory, delta, counts, _) = snapshot.answer_changes(None, &[], true);
         let summary = snapshot.change_summary(None, &[], true, inventory, None, None, &[], &[]);
         let metrics = snapshot.metric_changes(None, &[], &[]);
-        snapshot.answers = (inventory, counts, summary, delta, metrics);
+        snapshot.answers = (
+            inventory,
+            counts,
+            summary,
+            delta,
+            metrics,
+            Some((0, 1, None)),
+        );
         let change = Change {
             graph_rev: snapshot.rev,
             origin: Origin::External,
@@ -1057,7 +1075,7 @@ impl Publisher {
             .unwrap()
             .clone()
             .ok_or("loading")?;
-        if !snapshot.unreadable.is_empty() {
+        if !snapshot.names.unreadable().is_empty() {
             return Err("unreadable");
         }
         let graph =
@@ -1091,8 +1109,8 @@ impl Publisher {
         Ok((
             Body {
                 graph,
-                claimants: Arc::clone(&snapshot.claimants),
-                name_by_path: Arc::clone(&snapshot.name_by_path),
+                claimants: Arc::clone(snapshot.names.claimants()),
+                name_by_path: Arc::clone(snapshot.names.name_by_path()),
                 stamps,
                 racy,
             },

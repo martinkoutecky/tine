@@ -5,8 +5,10 @@
 //! Ephemeral, one outline read, O(file bytes + reader projections), no I/O or
 //! retained cache.
 use super::{Document, SourceMap};
-use crate::{block_regions, page_header, page_properties, reference_evidence};
+use crate::{page_header, page_properties, reference_evidence};
 use std::{collections::HashMap, ops::Range};
+use tine_outline::block_regions;
+use tine_text::property_keys::{fold_property_key, is_page_alias_property_key};
 
 /// Reset and return actual outline-reader calls on this thread, for downstream
 /// operation cost tests (including reads outside the native adapter).
@@ -130,7 +132,7 @@ impl NativeDocument {
         let source = (org
             || properties
                 .values()
-                .any(|p| page_header::is_alias_key(&p.key) || tags_key(&p.key)))
+                .any(|p| is_page_alias_property_key(&p.key) || tags_key(&p.key)))
         .then(|| block.read_for_rename());
         let mut alias_members = source
             .as_ref()
@@ -195,7 +197,7 @@ impl NativeDocument {
                 let found = at.and_then(|at| properties.get(&at));
                 let bytes = |r: Range<usize>| map.native(owner, r.start)..map.native(owner, r.end);
                 let members = found
-                    .filter(|p| page_header::is_alias_key(&p.key) || tags_key(&p.key))
+                    .filter(|p| is_page_alias_property_key(&p.key) || tags_key(&p.key))
                     .map(|p| {
                         while alias_members
                             .peek()
@@ -224,7 +226,7 @@ impl NativeDocument {
                         }
                     });
                 let (alias, tags) = match found {
-                    Some(p) if page_header::is_alias_key(&p.key) => (members, None),
+                    Some(p) if is_page_alias_property_key(&p.key) => (members, None),
                     _ => (None, members),
                 };
                 while boxes
@@ -253,7 +255,7 @@ impl NativeDocument {
                     }
                 }
                 NativeLine {
-                    property: found.map(|p| (super::property_key_norm(&p.key), p.value.clone())),
+                    property: found.map(|p| (fold_property_key(&p.key), p.value.clone())),
                     key: found.map_or(0..0, |p| bytes(p.key_range.0..p.key_range.1)),
                     value: found.map_or(0..0, |p| bytes(p.value_range.0..p.value_range.1)),
                     drawer: boxes

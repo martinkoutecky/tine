@@ -7,19 +7,20 @@ import { msg } from "./i18n";
  */
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
 import { captureReadingViewport, readingScrollerSelector } from "./components/readingViewportAnchor";
 import { isElementTag, queryAllWindowsAll, requestFrame } from "./windowRealm";
 
-const key = "code_line_wrapping";
+const SETTING = filePref("code_line_wrapping");
 const slot = {};
-const [codeWrapping, setWrapping] = createSignal(false);
+const [codeWrapping, setWrapping] = createSignal(SETTING.defaultValue === "1");
 export { codeWrapping };
 
 export async function initCodeDisplay(): Promise<void> {
   try {
-    const loaded = await readOwned(revisionOwner(slot, currentRevision(slot)), backend().getAppString(key, "0"));
+    const loaded = await readOwned(revisionOwner(slot, currentRevision(slot)), readFileString(backend(), SETTING));
     if (loaded.kind === "current") setWrapping(loaded.value === "1");
   } catch (error) {
     pushToast(msg("code-display-could-not-load-code-wrapping", { error: String(error) }), "error");
@@ -44,6 +45,6 @@ export function changeCodeWrapping(value: boolean): void {
   setWrapping(value);
   for (const anchor of anchors) anchor?.restore();
   const owner = revisionOwner(slot, advanceRevision(slot));
-  void writeOwned(owner, backend().setAppString(key, value ? "1" : "0"))
+  void writeOwned(owner, backend().setAppString(SETTING.key, value ? "1" : "0"))
     .catch(error => pushToast(msg("code-display-could-not-remember-code-wrapping", { error: String(error) }), "error"));
 }

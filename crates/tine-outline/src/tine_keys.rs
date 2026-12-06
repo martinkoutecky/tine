@@ -10,7 +10,7 @@
 //! were renamed with no alias, because a reader for the old name would keep the
 //! collision with users' own `quote::` / `author::` / `export::` properties.
 
-use crate::property_visibility::normalize;
+use tine_text::property_keys::fold_property_key;
 
 /// A margin comment's quoted text (ADR 0075; was the Beta-only `quote::`).
 pub const COMMENT_QUOTE: &str = "tine.quote";
@@ -41,7 +41,7 @@ pub const LEGACY_KEY_ALIASES: &[(&str, &str)] = &[
 /// `key` normalized ([`normalize`]), with a legacy spelling mapped to the key
 /// it stands for. O(key length).
 pub fn canonical_key(key: &str) -> String {
-    let norm = normalize(key);
+    let norm = fold_property_key(key);
     LEGACY_KEY_ALIASES
         .iter()
         .find(|(legacy, _)| *legacy == norm)
@@ -87,7 +87,7 @@ mod tests {
         }
         for (legacy, canonical) in LEGACY_KEY_ALIASES {
             assert!(canonical.starts_with("tine."), "{canonical}");
-            assert_eq!(normalize(legacy), *legacy);
+            assert_eq!(fold_property_key(legacy), *legacy);
         }
     }
 }

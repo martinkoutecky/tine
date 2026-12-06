@@ -19,14 +19,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 use tine_base::clock::Instant;
+use tine_base::latency::{micros, ms, LatencyHist};
 
 /// Entries kept in each recent-event ring.
 const RECENT: usize = 16;
 /// Load passes kept (a pass restarts only when a file changed while parsing).
 const MAX_PASSES: usize = 8;
-
-pub(crate) use tine_base::latency::micros;
-use tine_base::latency::{ms, LatencyHist};
 
 /// Accumulates the time spent inside an iterator's `next` (the directory
 /// listing syscalls), leaving the loop body's own time (stat) to the caller.
@@ -699,29 +697,7 @@ mod tests {
     }
 
     #[test]
-    fn latency_records_are_fixed_size_whatever_the_traffic() {
-        let mut hist = LatencyHist::new();
-        for millis in [0u64, 1, 2, 10, 11, 100, 101, 500, 501, 2000, 2001, 9000] {
-            hist.record(Duration::from_millis(millis));
-        }
-        for _ in 0..1000 {
-            hist.record(Duration::from_micros(5));
-        }
-        let json = hist.to_json();
-        assert_eq!(json["count"], 1012);
-        assert_eq!(json["buckets"].as_array().unwrap().len(), 6);
-        assert_eq!(
-            json["lastMs"].as_array().unwrap().len(),
-            tine_base::latency::LATENCY_RECENT
-        );
-        assert_eq!(json["maxMs"], 9000.0);
-        // 0 ms, 1 ms and the 1000 sub-ms records sit at or under the 1 ms bound.
-        assert_eq!(json["buckets"][0], 1002);
-        assert_eq!(
-            json["buckets"][5], 2,
-            "2001 ms and 9000 ms are over 2000 ms"
-        );
-
+    fn asset_walks_and_page_writer_waits_keep_bounded_history() {
         let diag = DiagRecorder::new();
         for _ in 0..(RECENT + 5) {
             diag.asset_walk(Duration::from_millis(1), Duration::from_millis(2), 0);

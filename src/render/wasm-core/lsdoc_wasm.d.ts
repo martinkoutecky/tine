@@ -25,9 +25,9 @@ export class BrowserGraph {
      * current version, resolved and deleted in this one call. Answers as
      * `delete_file_json`, or `{"deleted": null}` for a name no file claims
      * (nothing to delete, as on the desktop). Refuses (`invalid-target`) a
-     * name several files claim and an `expected_path` that is not the
-     * claimant, or that still holds a page when no file claims the name (a
-     * stale target, as on the desktop). Cost: one name resolution, then
+     * name several files claim, a claimant that differs from the expected
+     * path or its absence, or an expected path that still holds a page when
+     * no file claims the name. Cost: one name resolution, then
      * `delete_file_json`'s.
      */
     delete_page_json(name: string, journal: boolean, expected_path?: string | null): string;
@@ -39,7 +39,7 @@ export class BrowserGraph {
     get_backlinks_json(name: string): string;
     get_block_ref_counts_json(): string;
     get_block_referrers_json(uuid: string): string;
-    get_page_by_path_json(path: string): string;
+    get_page_by_path_json(path: string, day?: bigint | null): string;
     get_page_json(name: string, journal: boolean): string;
     get_unlinked_refs_json(name: string): string;
     /**
@@ -57,6 +57,7 @@ export class BrowserGraph {
      * named `name`.
      */
     list_templates_json(name?: string | null): string;
+    name_snapshot_json(binding: bigint): string;
     /**
      * `files[i]` holds the bytes of the graph-relative `paths[i]`,
      * `logseq/config.edn` among them. Options: `share` (a quick share's
@@ -149,6 +150,18 @@ export class BrowserGraph {
      * preview's host names its revisions from this answer.
      */
     version(key: string): bigint;
+}
+
+/**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+export class NameIndex {
+    free(): void;
+    [Symbol.dispose](): void;
+    apply(delta: string): number;
+    load(snapshot: string): number;
+    constructor(binding: bigint);
+    resolve(name: string, journal: boolean): string;
 }
 
 /**
@@ -245,7 +258,7 @@ export function install_panic_hook(): void;
 
 /**
  * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
- * `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
+ * `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
  * frontend's fallback when the graph's `linkable_property_keys` is absent.
  */
 export function is_editable_linkable_built_in(key: string): boolean;
@@ -451,9 +464,9 @@ export function pdf_asset_key(filename: string, preview: boolean): string;
 export function property_line_json(line: string): string;
 
 /**
- * Query EDN reads/splices from the same byte-span reader as native macro_text.
- * O(source bytes), at most 1 MiB / 128 levels; null refuses unreadable EDN.
- * Title edits preserve all unrelated bytes. No I/O or graph state.
+ * Query source and EDN reads/splices from the native readers.
+ * O(source bytes), with EDN bounded to 1 MiB / 128 levels. Title edits
+ * preserve all unrelated bytes. No I/O or graph state.
  */
 export function query_edn_json(source: string, operation: string, value: string): string;
 
@@ -557,6 +570,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_browsergraph_free: (a: number, b: number) => void;
+    readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
@@ -570,7 +584,7 @@ export interface InitOutput {
     readonly browsergraph_get_backlinks_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_get_block_ref_counts_json: (a: number) => [number, number, number, number];
     readonly browsergraph_get_block_referrers_json: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly browsergraph_get_page_by_path_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_get_page_by_path_json: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number, number];
     readonly browsergraph_get_page_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly browsergraph_get_unlinked_refs_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_graph_meta_json: (a: number) => [number, number, number, number];
@@ -578,6 +592,7 @@ export interface InitOutput {
     readonly browsergraph_journal_feed_page_json: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: bigint) => [number, number, number, number];
     readonly browsergraph_list_template_names_json: (a: number) => [number, number, number, number];
     readonly browsergraph_list_templates_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_name_snapshot_json: (a: number, b: bigint) => [number, number, number, number];
     readonly browsergraph_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly browsergraph_page_alias_group_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_page_backlink_counts_json: (a: number) => [number, number, number, number];
@@ -627,6 +642,10 @@ export interface InitOutput {
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];
     readonly lsdoc_tag: () => [number, number];
     readonly mime_from_path: (a: number, b: number) => [number, number];
+    readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_new: (a: bigint) => number;
+    readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];

@@ -1,9 +1,10 @@
 //! Block handles for CLI previews and writes.
 
 use serde_json::{json, Value};
-use tine_core::editor_text::{split, HidePolicy};
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::PageId;
+use tine_outline::editor_text::{split, HidePolicy};
 
 use crate::wire::ErrorBody;
 
@@ -185,7 +186,7 @@ pub(crate) fn resolve_on(
         Handle::Uuid(uuid) => {
             let mut found = Vec::new();
             walk(&doc.blocks, &mut Vec::new(), &mut |path, block| {
-                let regions = tine_core::block_regions::parse(&block.raw, org);
+                let regions = tine_outline::block_regions::parse(&block.raw, org);
                 if regions
                     .id
                     .as_ref()

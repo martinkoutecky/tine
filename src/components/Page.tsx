@@ -6,27 +6,27 @@ import { BlockList } from "./BlockList";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, withToday, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { loadedDayDestination, pageTarget as routePageTarget, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
 import { QuickShareAll } from "./QuickShareAll";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, adoptPageRead, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, type PinnedPathRefusal } from "./pageLoadRecovery";
+import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { isConflicted, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
@@ -35,6 +35,7 @@ import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
+import { readJournalTarget } from "../journalsNavigation";
 import { Block, OutlineScopeContext } from "./Block";
 import { TaggedPages } from "./TaggedPages";
 import { AliasGroupHeader } from "./AliasGroup";
@@ -51,9 +52,9 @@ import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";
 import { visibleBody, isRenderHiddenPageProp } from "../render/block";
 import { InlineText, PageRef } from "../render/inline";
 import { EmojiText } from "../render/emoji";
-import { journalTitle, currentDayKey, localDateFromDayKey, localDayKey, appNow, parseJournalTitle } from "../journal";
+import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
-import type { PageRead, PageReadSource } from "../types";
+import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
 import { rendersAsPageHeader } from "../text";
@@ -84,7 +85,7 @@ installPageIdentityNavigation((from, to) => {
   // The document working set publishes the new logical name afterward.
   renamePageInNavigation(from, to);
   rewritePageTargetAcrossPanes(from, to);
-  rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
+  rewritePageTargetAcrossPanes(routePageTarget({ name: from.name, pageKind: from.pageKind }), to);
   followChangedIdentity(from, to);
 });
 
@@ -107,16 +108,22 @@ let publishedFeedEpoch: number | null = null;
 let publishedFeedNames: readonly string[] | null = null;
 let feedDone = false;
 let pendingFeedRestart = false;
-let feedReferencesPending = false;
+let feedHeadViewRev: JournalFeedPage["view_rev"] | undefined;
 let paintedFeedGeneration: number | null = null;
 const feedViewportAnchors = new Set<() => (() => void) | undefined>();
 const journalCompletionOwners = new Set<JournalsFeedOwner>();
-clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedReferencesPending = false; });
+clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedHeadViewRev = undefined; });
 const oldestFeedDay = () => {
   const name = feedNames().at(-1);
-  const date = name ? parseJournalTitle(name) : null;
-  return date ? localDayKey(date) : null;
+  return name ? journalFeedTarget(name)?.day ?? null : null;
 };
+const feedMembers = (response: JournalFeedPage) => response.today ? [response.today, ...response.pages] : response.pages;
+function isTodayPage(page: FeedPage): boolean {
+  const today = currentDayKey();
+  return page.day === undefined
+    ? page.kind === "journal" && page.name === journalTitle(localDateFromDayKey(today))
+    : page.day === today;
+}
 const feedOwners = {};
 const [upcomingFeed, setUpcomingFeed] = graphScopedSignal<{ epoch: number; pages: PageRead[] }>();
 const upcomingDays = () => upcomingFeed()?.epoch === graphEpoch() ? upcomingFeed()!.pages : [];
@@ -193,7 +200,7 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
   const date = appNow();
   const day = localDayKey(date);
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
-  if (hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === day) return restartJournalFeed(owner);
+  if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
   if (!graphMeta()?.default_journal_template) return restartJournalFeed(owner, false, rollover);
   const current = journalRefreshFlight;
   if (current && current.graphEpoch === owner.graphEpoch && current.day === day) {
@@ -208,8 +215,9 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
   if (!rollover && feedHasActiveEdit()) { recordFeedReason("active-edit"); pendingFeedRestart = true; return null; }
   const flight = { graphEpoch: owner.graphEpoch, day, owner, promise: Promise.resolve<unknown | null>(null) };
   flight.promise = (async () => {
-    const ensured = await ensureJournalTemplateForDay(date, () => ownerIsLive(flight.owner)
-      && !pageHasActiveEdit(journalTitle(date)) && (rollover || !feedHasActiveEdit()));
+    const ensured = await ensureJournalTemplateForDay(date, slot => ownerIsLive(flight.owner)
+      && (!slot || !pageHasActiveEdit(slot))
+      && (rollover || !feedHasActiveEdit()));
     const liveOwner = flight.owner;
     if (typeof ensured === "object") {
       // One day's template step never blanks the feed (GH #811): say that the
@@ -255,7 +263,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
   // must not steal the generation from a live request that is about to land.
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
-  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === localDayKey();
+  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === localDayKey();
   const preserve = rollover || mergeReferences;
   const generation = ++feedGeneration; // invalidate starts/appends before checking edit safety
   const requestOwner = latestOwner(feedOwners, "restart", graphOwner(() => ownerIsLive(owner)));
@@ -270,7 +278,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
     let retryDay = false;
     const result = await admitRead(requestOwner, () => mergeReferences
       ? backend().journalFeedPage(FEED_PAGE, null, false, oldestFeedDay())
-      : backend().journalFeedPage(FEED_PAGE, null), response => withToday(response.pages).map(page => page.name), response => {
+      : backend().journalFeedPage(FEED_PAGE, null), response => feedMembers(response).map(page => page.name), response => {
       reportUnreadableJournals(response);
       if (!responseMatches(browserDay, response)) {
         recordFeedReason("day-mismatch");
@@ -293,7 +301,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
       }
       pendingFeedRestart = false;
       const restoreAnchors = preserve ? [...feedViewportAnchors].map(capture => capture()) : [];
-      const loaded = loadFeed(withToday(response.pages), {
+      const loaded = loadFeed(feedMembers(response), {
         endEdit: false,
         preserveExisting: preserve,
         mergeByDay: mergeReferences,
@@ -314,11 +322,11 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
       journalAsOfDay = response.as_of_day;
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = response.references_pending === true;
+      feedHeadViewRev = response.view_rev;
       requestFrame(undefined, () => {
         if (generation === feedGeneration) paintedFeedGeneration = generation;
       });
-      if (feedReferencesPending) void completeJournalFeed(owner, generation, browserDay);
+      if (feedHeadViewRev === null) void completeJournalFeed(owner, generation, browserDay);
       return null;
     });
     if (result.kind === "stale") { recordFeedReason("read-stale"); return null; }
@@ -350,14 +358,14 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
   const live = () => generation === feedGeneration && !!currentOwner() && journalAsOfDay === day && localDayKey() === day;
   const names = feedNames();
   try {
-    await admitRead(graphOwner(live), () => backend().journalFeedPage(FEED_PAGE, null, true, oldestFeedDay()), response => withToday(response.pages).map(page => page.name), response => {
+    await admitRead(graphOwner(live), () => backend().journalFeedPage(FEED_PAGE, null, true, oldestFeedDay()), response => feedMembers(response).map(page => page.name), response => {
       if (names !== feedNames()) { void completeJournalFeed(owner, generation, day); return; }
       const publicationOwner = currentOwner();
       if (!publicationOwner) return;
       if (!responseMatches(day, response)) { pendingFeedRestart = true; return; }
       reportUnreadableJournals(response);
       const restores = paintedFeedGeneration === generation ? [...feedViewportAnchors].map(capture => capture()) : [];
-      const loaded = loadFeed(withToday(response.pages), { endEdit: false, preserveExisting: true, mergeByDay: true, isRequestLive: live });
+      const loaded = loadFeed(feedMembers(response), { endEdit: false, preserveExisting: true, mergeByDay: true, isRequestLive: live });
       for (const restore of restores) restore?.();
       if (loaded === "stale") return;
       if (loaded !== "published") { feedDayRefused(loaded, publicationOwner); return; }
@@ -365,7 +373,7 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
       setUpcomingFeed({ epoch: owner.graphEpoch, pages: response.upcoming ?? [] });
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = false;
+      feedHeadViewRev = response.view_rev;
     });
   } catch (error) {
     if (live()) {
@@ -383,11 +391,6 @@ function paneContextFromContext() {
   const ctx = useContext(PaneContext);
   return ctx ?? { paneId: "main", router: currentRouter() };
 }
-
-// OG always shows today's journal at the top of the feed, even with no file yet
-// (the file is created lazily on first edit — Tine writes on save). So prepend
-// an empty today page unless the newest journal on disk already is today.
-export { withToday, toLoadablePage } from "../document";
 
 /** Refresh the shared Journals feed from the backend's first page, ensuring a
  * configured daily template first. Cost follows the journal inventory scan,
@@ -536,6 +539,19 @@ export function PageView(): JSX.Element {
             recordFeedReason("route-unpublished");
             throw feedError ?? new Error("Journal feed read failed.");
           }
+        } else if (r.day !== undefined) {
+          const held = r.path ? loadedPageByPath(r.path) : undefined;
+          if (!pageTargetMatchesLoaded(r, held)) {
+            const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [dto.name] : [], dto => {
+              if (!dto) throw new Error(t("journal-selection-unavailable"));
+              const refusal = loadRoutedPage(toLoadablePage(dto, dto.name));
+              if (refusal) {
+                cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
+                throw new Error(pageLoadRefusalMessage(refusal));
+              }
+            });
+            if (result.kind === "stale") return;
+          }
         } else {
           if (isGuidePageName(r.name)) {
             await ensureGuidePagesLoaded(true);
@@ -550,17 +566,53 @@ export function PageView(): JSX.Element {
           const result = await admitRead(routeOwner, () => r.path
             ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
             : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
-            if (dto && adoptPageRead(r, dto, (from, to, changedName) => {
-              if (to.pageKind === "page") followChangedIdentity(from, to);
-              if (!from.path && changedName) router.replaceActiveRoute({ ...r, ...to });
-              else if (!from.path || changedName) rewritePageTargetAcrossPanes(from, to);
-              else router.rewritePageTarget(from, to);
-            })) return;
+            // A saved path can use another case spelling on a case-insensitive
+            // volume, and a route can guess the wrong kind (GH #863: whether a file
+            // is a journal day is the store's answer for its path). Adopt the file's
+            // spelling and kind in tabs, Recent, and the route before loading it.
+            if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
+              renamePageInNavigation(from, to);
+              followChangedIdentity(from, to);
+              router.rewritePageTarget(from, to);
+              return;
+            }
+            if (dto?.id && dto.kind === r.pageKind && dto.name !== r.name
+                && dto.id === r.path) {
+              if (!rekeyPageIdentityByPath(dto.id, dto.name)
+                  && loadedPage(r.name)?.id === dto.id) {
+                throw new Error("The selected physical page has an active edit or conflicting identity.");
+              }
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
+              renamePageInNavigation(from, to);
+              followChangedIdentity(from, to);
+              rewritePageTargetAcrossPanes(from, to);
+              return;
+            }
             if (r.path && refusedPageOpen("route", r, dto, readSource)) {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
-            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
+            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind });
+              followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
+              rewritePageTargetAcrossPanes(routePageTarget(r), to);
+              return;
+            }
+            // Core page identity is Unicode-case-insensitive while display names
+            // preserve their original spelling. Alias-map warmup normally
+            // canonicalizes before navigation; this adoption also covers an early
+            // click or restored route that raced that map. Re-route once so the
+            // exact-keyed working set, tab history, Recent, and editor all own the
+            // backend's canonical display name instead of a phantom case variant.
+            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
+              adoptResolvedPageName(r.name, dto.name);
+              router.replaceActiveRoute({ ...r, name: dto.name });
+              return;
+            }
+            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(routePageTarget(r));
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -572,7 +624,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(r, loadedPage(r.name))) return;
+          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(routePageTarget(r), loadedPage(r.name))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -608,11 +660,11 @@ export function PageView(): JSX.Element {
     const requestOwner: Owner = graphOwner(() => generation === feedGeneration && ownerIsLive(owner));
     const asOfDay = journalAsOfDay;
     let cursor = nextBeforeDay;
-    const includeReferences = !feedReferencesPending;
+    const includeReferences = feedHeadViewRev !== null;
     loadingGeneration = generation;
     try {
       const readWindow = () => readJournalFeedWindow(requestOwner, FEED_PAGE, cursor, includeReferences,
-        () => !feedReferencesPending ? { done: feedDone, before: nextBeforeDay } : null);
+        () => feedHeadViewRev !== null ? { done: feedDone, before: nextBeforeDay } : null);
       let restart = false;
       await admitRead(requestOwner, readWindow, window => window?.response.pages.map(page => page.name) ?? [], window => {
         if (!window) return;
@@ -737,7 +789,7 @@ export function PageView(): JSX.Element {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
     if (r.kind !== "page") return [];
-    const p = pageByName(r.name);
+    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : pageByName(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
   };
@@ -754,7 +806,7 @@ export function PageView(): JSX.Element {
   };
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}
-    <Show when={p.kind === "journal" && p.name === journalTitle(localDateFromDayKey(currentDayKey()))}>
+    <Show when={isTodayPage(p)}>
       <TodaySections today={p.name} upcoming={<UpcomingSection feed={currentRoute().kind === "journals"} />} />
     </Show>
     <Show when={currentRoute().kind === "journals"}><JournalLinkedReferences name={p.name} /></Show>
@@ -846,7 +898,7 @@ function UpcomingJournals(props: { pages: PageRead[] }): JSX.Element {
       <For each={props.pages}>{day => {
         const [expanded, setExpanded] = createSignal(false);
         return <details onToggle={event => setExpanded(event.currentTarget.open)}>
-          <summary><PageRef name={day.name} /></summary>
+          <summary><PageRef name={day.name} day={day.day} /></summary>
           <Show when={expanded()}><JournalLinkedReferences name={day.name} /></Show>
         </details>;
       }}</For>
@@ -892,7 +944,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1065,11 +1117,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: next, pageKind: "page" }), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);
@@ -1087,12 +1139,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   // Theme API 0.2 (master 1488588b8): the editorial header and the compact
   // task summary apply to today's journal only. og marks the title row, not
   // the section (whose opening tag the I-20 async-ownership guard anchors on).
-  const isTodayJournal = () => props.page.kind === "journal"
-    && props.page.name === journalTitle(localDateFromDayKey(currentDayKey()));
+  const isTodayJournal = () => isTodayPage(props.page);
   return (
-    <div class="page-section" data-page-name={props.page.name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
+    <div class="page-section" data-page-name={pageTarget().name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
       <Show when={props.page.kind === "page"}>
-        <NamespaceCrumb name={props.page.name} />
+        <NamespaceCrumb name={pageTarget().name} />
       </Show>
       <div class="page-title-row" classList={{ "journal-today": isTodayJournal() }}>
         <div class="page-title-main">
@@ -1378,16 +1429,11 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   );
 }
 
-/** Journal carry controls; named pages render none. Rendering reads the local
- * day and saved preference in O(1). Previous-day selection fetches all content
- * days and sorts O(J log J); last-N starts N day-page lookups. A carry groups
- * saves of today and every source page that supplied tasks. Failed grouped
- * saves retain moved tasks in the editor and toast. Source-page and inventory
- * read failures also toast; no earlier day gives an info toast. N is not
- * validated. */
+/** Journal carry controls. Rendering compares the page's day with the live
+ * calendar day in O(1). Carry itself fixes the day at the click. */
 export function CarryActions(props: { page: FeedPage }): JSX.Element {
-  const isJournal = () => props.page.kind === "journal";
-  const isToday = () => isJournal() && props.page.name === journalTitle(localDateFromDayKey(currentDayKey()));
+  const isJournal = () => props.page.kind === "journal" && props.page.day !== undefined;
+  const isToday = () => props.page.day === currentDayKey();
   return (
     <Show when={isJournal() && showCarryButtons()}>
       <div class="page-carry-actions">
@@ -1397,7 +1443,7 @@ export function CarryActions(props: { page: FeedPage }): JSX.Element {
             <button
               class="carry-btn carry-btn-push"
               title={t("page-ui-move-this-day-s-unfinished-tasks-to-today")}
-              onClick={() => void carryDay(props.page.name)}
+              onClick={() => void carryDay(loadedDayDestination(props.page))}
             >
               <span class="carry-label-full">{t("page-ui-carry-unfinished-tasks-today")}</span>
               <span class="carry-label-short">{t("page-ui-to-today")}</span>

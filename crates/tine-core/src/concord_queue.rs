@@ -25,8 +25,8 @@
 //! ordinary block-level machinery (`sync_diff::diff_docs` / `diff3_docs`,
 //! `sync_diff::merge_blocks3`) applies unchanged.
 
-use crate::model::Format;
 use serde::{Deserialize, Serialize};
+use tine_base::format::Format;
 use tine_names::PageKind;
 
 /// Distinct VCS merge-conflict marker kinds present in `content`, in order of
@@ -125,7 +125,7 @@ pub fn scan_vcs_conflict_markers(
     content: &str,
     format: Format,
 ) -> Vec<(usize, ConflictMarkerKind)> {
-    let regions = crate::block_regions::parse_document(content, format == Format::Org);
+    let regions = tine_outline::block_regions::parse_document(content, format == Format::Org);
     let mut literals = regions.literals.iter().peekable();
     let mut out = Vec::new();
     let mut offset = 0;

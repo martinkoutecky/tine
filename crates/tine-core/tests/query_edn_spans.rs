@@ -1,4 +1,5 @@
-use tine_query::query_edn::{self, Kind};
+use tine_base::edn::Kind;
+use tine_query::query_edn;
 
 #[test]
 fn spans_and_discards_do_not_shift_map_pairs() {

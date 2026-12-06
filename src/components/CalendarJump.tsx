@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
-import { open as openAt } from "../navigation";
+import { pageTarget, open as openAt } from "../navigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -62,7 +62,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   // today's journal beside the current page. The grid applies it to its day.
   const pickDate = (date: Date, event: MouseEvent) => {
     const name = journalTitle(date);
-    openAt({ name, pageKind: "journal" }, event.shiftKey ? "sidebar" : "here");
+    openAt(pageTarget({ name, pageKind: "journal" }), event.shiftKey ? "sidebar" : "here");
     setOpen(false);
   };
   const isToday = (d: number) =>

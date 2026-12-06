@@ -37,14 +37,13 @@ pub(crate) use stamp::{stamp_from_metadata, stamp_metadata, RACY_WINDOW};
 pub(crate) use launch::{Baseline, Deferred};
 
 use crate::asset_watch::{AssetObserver, AssetPending, AssetScope};
-use crate::launch_diag::{
-    micros, CollectTimes, DiffStats, DiffTrigger, FileFacts, FillStats, TimedIter,
-};
+use crate::launch_diag::{CollectTimes, DiffStats, DiffTrigger, FileFacts, FillStats, TimedIter};
 use crate::model::{Graph, SyncFileResult};
 use crate::store::{
     ChangeFeed, ChangeKind, ConfigState, Day, FileRev, LoadError, LoadState, LoadStatus, Origin,
     WatchBatch, WatchMode,
 };
+use tine_base::latency::micros;
 use tine_names::{FileId, PageId};
 
 /// Boundary between "a burst of ordinary edits" and "an external revision"

@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+it("the Guide explains where a carry goes across midnight", () => {
+  const guide = readFileSync("crates/tine-guide/src/templates/journals-tasks-scheduling.md", "utf8");
+  expect(guide).toContain("the journal that was current when you started the action, even if midnight passes");
+  expect(guide).toContain("if that journal becomes unavailable or shares a title with a source journal");
+});
 it("the Guide explains consent and blocked destinations (GH #984)", () => {
   const guide = readFileSync("crates/tine-guide/src/templates/pages-links-references-search.md", "utf8");
   expect(guide).toContain("Press **Enter** on a focused app link to open the same consent prompt as a click.");

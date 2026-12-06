@@ -430,7 +430,8 @@ fn search_cache_reflects_saves_and_deletes() {
 
     // Deleting the page removes it from the cache too.
     let (deleted, published) =
-        crate::test_fixture_io::delete(&store, "Fresh", PageKind::Page, None).unwrap();
+        crate::test_fixture_io::delete(&store, "Fresh", PageKind::Page, Some("pages/Fresh.md"))
+            .unwrap();
     assert_eq!(
         (deleted, published),
         (tine_store::PageOperation::Applied, Some(true))
@@ -565,7 +566,7 @@ fn save_preserves_file_format_no_churn() {
 
 #[test]
 fn sheet_field_rename_org_saves_and_reparses_every_dependency() {
-    use tine_core::model::Format;
+    use tine_base::format::Format;
 
     let root = crate::test_support::fresh_dir("tine-sheet-field-rename-org-");
     std::fs::create_dir_all(root.join("pages")).unwrap();

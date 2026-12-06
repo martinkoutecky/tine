@@ -7,17 +7,7 @@
 //! with the editor, plus exceptions for ordinary blocks and page pre-blocks.
 //! Query filter availability remains a separate question.
 
-/// Built-in keys that are never shown as a rendered chip (id/collapsed, Logseq
-/// internals, display-only keys), already in `normalize` form.
-pub use tine_outline::property_visibility::BUILTIN_HIDDEN as RENDER_HIDDEN;
-
-/// A property key's comparison form: trimmed, ASCII-lowercased, spaces and
-/// underscores as hyphens. Byte-for-byte `doc::property_key_norm`;
-/// `tests/og_r_render_facets.rs` pins the two together because this file cannot
-/// depend on `doc`.
-pub fn normalize(key: &str) -> String {
-    tine_outline::property_visibility::normalize(key)
-}
+use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 
 /// Whether a block property key is hidden from the rendered chips: a built-in
 /// internal key, a `tine.*` view setting, a known `logseq.table.*` setting (OG
@@ -25,7 +15,7 @@ pub fn normalize(key: &str) -> String {
 /// lists in `:block-hidden-properties`. Case- and separator-insensitive.
 /// O(key bytes + hidden keys), no allocation beyond the normalized key.
 pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
-    let key = normalize(key);
+    let key = fold_property_key(key);
     key.starts_with("tine.")
         || matches!(
             key.as_str(),
@@ -39,8 +29,10 @@ pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
                 | "logseq.table.stripes"
                 | "logseq.table.max-width"
         )
-        || RENDER_HIDDEN.contains(&key.as_str())
-        || user_hidden.iter().any(|hidden| normalize(hidden) == key)
+        || HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
+        || user_hidden
+            .iter()
+            .any(|hidden| fold_property_key(hidden) == key)
 }
 
 /// Page pre-blocks hide title/icon/filters but show editable table/view keys.
@@ -50,13 +42,15 @@ pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
 /// applies, including to properties created by external tools.
 pub fn is_render_hidden_page_prop(key: &str, user_hidden: &[String]) -> bool {
     let key = tine_outline::tine_keys::canonical_key(key);
-    RENDER_HIDDEN.contains(&key.as_str())
+    HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
         || matches!(
             key.as_str(),
             "title" | "icon" | "filters" | "alias" | "tine.tag-table"
         )
         || key == tine_outline::tine_keys::EXPORTS_MARKER
-        || user_hidden.iter().any(|hidden| normalize(hidden) == key)
+        || user_hidden
+            .iter()
+            .any(|hidden| fold_property_key(hidden) == key)
 }
 
 /// The checkbox a task marker draws: `Some(true)` checked (`DONE`),

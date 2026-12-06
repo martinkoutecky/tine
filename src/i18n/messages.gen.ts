@@ -127,11 +127,15 @@ export interface MessageArgs {
   "capture-start-new": {};
   "capture-title-needs-text": {};
   "capture-unproved": {};
+  "carry-cancelled": {};
   "carry-carry-couldn-t-be-saved-resolve-the-conflict": {};
   "carry-could-not-carry-tasks": { "error": string | number };
   "carry-could-not-read-journal-days-for-carry": { "error": string | number };
   "carry-no-previous-day-with-content-to-carry-from": {};
+  "carry-nothing-moved": {};
+  "carry-receiver-unavailable": { "page": string | number };
   "carry-result": { "count": number };
+  "carry-shared-journal-title": { "page": string | number };
   "code-display-could-not-load-code-wrapping": { "error": string | number };
   "code-display-could-not-remember-code-wrapping": { "error": string | number };
   "command-app-quit": {};
@@ -1334,6 +1338,7 @@ export interface MessageArgs {
   "journal-sections-create-failed": { "error": string | number; "page": string | number };
   "journal-sections-customize": {};
   "journal-sections-explanation": {};
+  "journal-selection-unavailable": {};
   "journal-slash-thatday-is-only-available-on-journal-pages": {};
   "journal-slash-the-date-was-not-inserted-because-the-graph": {};
   "journal-title-format-missing-year": { "format": string | number };

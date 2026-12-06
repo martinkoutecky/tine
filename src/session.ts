@@ -356,6 +356,10 @@ function parseLayoutNode(
  * (its runtime key is only a locator and may denote another block after a
  * restart); navigation never writes an `id::` to make it durable. */
 function persistedRoute(r: Route): Route {
+  if (r.kind === "page" && r.day !== undefined) {
+    const { day: _day, proposed, path, ...route } = r;
+    r = proposed ? route : { ...route, path };
+  }
   if (r.kind !== "page" || !r.block) return r;
   const ref = blockPositionRef({
     uuid: r.block, page: r.name, pageKind: r.pageKind,

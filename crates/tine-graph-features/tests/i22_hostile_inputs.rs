@@ -2,6 +2,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use tine_base::format::Format;
 
 use tine_names::PageId;
 use tine_store::{FileRev, SaveBase, Store, StoreError};
@@ -344,7 +345,7 @@ fn hostile_child() {
                 name: "Hostile".into(),
                 title: "Hostile".into(),
                 kind: tine_names::PageKind::Page,
-                format: tine_core::model::Format::Md,
+                format: Format::Md,
                 blocks: Vec::new(),
                 pre_block: None,
                 rev: None,

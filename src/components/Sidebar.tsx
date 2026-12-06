@@ -5,7 +5,7 @@ import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { pageTarget, type PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
@@ -114,7 +114,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }, "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }), "background"))}
             >
               <HomeIcon />
               <span>{home()}</span>
@@ -140,14 +140,14 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name, kind) => resolvePageTarget({ name, pageKind: kind }).name}
+                targetName={(name, kind) => resolvePageTarget(pageTarget({ name, pageKind: kind })).name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const target = resolvePageTarget({ name, pageKind: kind });
+                    const target = resolvePageTarget(pageTarget({ name, pageKind: kind }));
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
-                  open({ name, pageKind: kind }, where);
+                  open(pageTarget({ name, pageKind: kind }), where);
                   if (where === "here") props.onActiveNavigationComplete?.();
                 }}
               />
@@ -171,7 +171,7 @@ export function Sidebar(props: {
               <div id="sidebar-recent-list">
                 <For each={recentPages()}>
                   {(r) => {
-                    const target = (): PageTarget => ({ name: r.name, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) });
+                    const target = (): PageTarget => (pageTarget({ name: r.name, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) }));
                     return (
                       <div
                         class="nav-page"

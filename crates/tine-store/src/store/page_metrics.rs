@@ -81,7 +81,7 @@ impl Snapshot {
                         let rows = |snapshot: &Self, journal, key: &str, count| {
                             let mut rows = BTreeMap::new();
                             if let Some(entry) = snapshot
-                                .claimants
+                                .names.claimants()
                                 .get(&(journal, key.to_owned()))
                                 .and_then(|entries| entries.first())
                             {

@@ -2,9 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  KEY_TRAY_MINIMIZE,
-  KEY_TRAY_SHOW,
-  KEY_TRAY_START_MINIMIZED,
+  TRAY_MINIMIZE,
+  TRAY_SHOW,
+  TRAY_START_MINIMIZED,
   trayNote,
 } from "./tray";
 
@@ -22,12 +22,13 @@ describe("system tray settings (GH #625)", () => {
   });
 
   it("the keys are the ones the native side reads", () => {
-    for (const [name, key] of [
-      ["SHOW_KEY", KEY_TRAY_SHOW],
-      ["MINIMIZE_KEY", KEY_TRAY_MINIMIZE],
-      ["START_MINIMIZED_KEY", KEY_TRAY_START_MINIMIZED],
-    ]) {
-      expect(rust, `${name} must equal the frontend key`).toContain(`pub(crate) const ${name}: &str = "${key}";`);
+    for (const [setting, key] of [
+      [TRAY_SHOW, "tray_show"],
+      [TRAY_MINIMIZE, "tray_minimize"],
+      [TRAY_START_MINIMIZED, "tray_start_minimized"],
+    ] as const) {
+      expect(setting.key).toBe(key);
+      expect(rust).toContain(`device_bool(app, file_prefs::${key.toUpperCase()})`);
     }
   });
 });

@@ -13,6 +13,9 @@ publish = false
 [lib]
 doctest = false
 
+[features]
+test-faults = ["tine-base/test-faults"]
+
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }

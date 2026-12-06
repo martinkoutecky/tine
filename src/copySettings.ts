@@ -9,18 +9,15 @@ import { msg } from "./i18n";
 
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileBool } from "./prefs";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 
-const KEY_COLLAPSED = "copy_strip_collapsed";
-const KEY_REF_ZOOM = "ref_click_zoom";
+const COLLAPSED = filePref("copy_strip_collapsed");
+const REF_ZOOM = filePref("ref_click_zoom");
 
-// Each default is spelled once: the initial signal and the startup read share it.
-const DEFAULT_STRIP_COLLAPSED = true;
-const DEFAULT_REF_ZOOM = false;
-
-const [stripCollapsed, setStripCollapsedSig] = createSignal(DEFAULT_STRIP_COLLAPSED);
-const [refZoom, setRefZoomSig] = createSignal(DEFAULT_REF_ZOOM);
+const [stripCollapsed, setStripCollapsedSig] = createSignal(COLLAPSED.defaultValue);
+const [refZoom, setRefZoomSig] = createSignal(REF_ZOOM.defaultValue);
 
 /** Reactive: strip `collapsed::` from copied text? ON = Tine default (cleaner
  *  paste); OFF = Logseq (keeps it). `id::` is always stripped regardless. */
@@ -32,13 +29,13 @@ export const refClickZoom = refZoom;
 /** Apply now and queue a device-local write. Failure rolls back and toasts;
  * return does not confirm persistence. O(1) plus backend write. */
 export function setRefClickZoom(on: boolean): void {
-  writePreference(refZoom, setRefZoomSig, on, (next) => backend().setAppBool(KEY_REF_ZOOM, next), msg("toast-save-reference-click-failed"));
+  writePreference(refZoom, setRefZoomSig, on, (next) => backend().setAppBool(REF_ZOOM.key, next), msg("toast-save-reference-click-failed"));
 }
 
 /** Apply now and queue a device-local write. Failure rolls back and toasts;
  * return does not confirm persistence. O(1) plus backend write. */
 export function setCopyStripCollapsed(on: boolean): void {
-  writePreference(stripCollapsed, setStripCollapsedSig, on, (next) => backend().setAppBool(KEY_COLLAPSED, next), msg("toast-save-copy-collapsed-failed"));
+  writePreference(stripCollapsed, setStripCollapsedSig, on, (next) => backend().setAppBool(COLLAPSED.key, next), msg("toast-save-copy-collapsed-failed"));
 }
 
 /** Load device preferences at startup: ref-click zoom OFF,
@@ -47,13 +44,13 @@ export async function initCopySettings(): Promise<void> {
   const collapsedRevision = preferenceRevision(stripCollapsed);
   const zoomRevision = preferenceRevision(refZoom);
   try {
-    const value = await backend().getAppBool(KEY_COLLAPSED, DEFAULT_STRIP_COLLAPSED);
+    const value = await readFileBool(backend(), COLLAPSED);
     if (preferenceReadCurrent(stripCollapsed, collapsedRevision)) { setStripCollapsedSig(value); seedPreference(stripCollapsed); }
   } catch {
     pushToast(msg("settings-could-not-load-collapsed-copy-preference"), "error");
   }
   try {
-    const value = await backend().getAppBool(KEY_REF_ZOOM, DEFAULT_REF_ZOOM);
+    const value = await readFileBool(backend(), REF_ZOOM);
     if (preferenceReadCurrent(refZoom, zoomRevision)) { setRefZoomSig(value); seedPreference(refZoom); }
   } catch {
     pushToast(msg("settings-could-not-load-block-reference-preference"), "error");

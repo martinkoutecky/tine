@@ -14,6 +14,12 @@ impl<'a> From<Option<&'a str>> for CorpusScope<'a> {
 }
 
 impl WholeGraph {
+    /// The day this path claims in the captured graph. No document projection.
+    pub fn file_day(&self, id: &PageId) -> Option<i64> {
+        let (_, (entry, _)) = self.graph.parsed_page(id.as_str())?;
+        entry.date_key
+    }
+
     /// The parsed document at this exact graph-relative path, including a
     /// physical claimant that does not open by name. One indexed lookup and
     /// O(page bytes + blocks) for projection. A missing document returns
@@ -104,7 +110,12 @@ impl WholeGraph {
         let key = tine_names::page_key(name);
         let mut found: Vec<(usize, CorpusPage)> = Vec::new();
         for journal in [false, true] {
-            let Some(claimants) = self.claimants.get(&(journal, key.clone())) else {
+            let Some(claimants) = self
+                ._snapshot
+                .names
+                .claimants()
+                .get(&(journal, key.clone()))
+            else {
                 continue;
             };
             for claimant in claimants {

@@ -49,6 +49,7 @@ src/debug.ts navigator.userAgent x1  # why: native-api; diagnostic log line name
 src/debug.ts platformKind x1  # why: native-api; diagnostic log line names the host
 src/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
+src/document/edits/share.ts platform-literal x1  # why: host-event; legacy Android share handling
 src/edgeSwipe.ts platform-literal x2  # why: host-event; iOS history swipe vs Android back model
 src/editableEmoji.ts browserPlatform x1  # why: os-convention; emoji font stack differs per OS
 src/editableEmoji.ts navigator.userAgent x1  # why: os-convention; emoji font stack differs per OS
@@ -68,7 +69,6 @@ src/plugins/manager.ts platformKind x1  # why: native-api; plugin manifests decl
 src/plugins/startup.ts platform-literal x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
 src/plugins/startup.ts platformKind x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
 src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
-src/shareIngest.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/systemBars.ts appPlatform x1  # why: native-api; Android system-bar colouring
 src/systemBars.ts platform-literal x1  # why: native-api; Android system-bar colouring

@@ -308,7 +308,7 @@ pub fn header_entries(lines: &[GenLine], org: bool) -> Vec<Entry> {
         text.push_str(&l.content);
         text.push('\n');
     }
-    let regions = tine_core::block_regions::parse_document(&text, org);
+    let regions = tine_outline::block_regions::parse_document(&text, org);
     regions
         .page_properties()
         .filter_map(|p| {
@@ -326,7 +326,7 @@ pub fn header_entries(lines: &[GenLine], org: bool) -> Vec<Entry> {
 fn alias_lines(lines: &[GenLine], org: bool) -> Vec<bool> {
     let mut out = vec![false; lines.len()];
     for e in header_entries(lines, org) {
-        out[e.line] |= tine_core::page_header::is_alias_key(&e.key)
+        out[e.line] |= tine_text::property_keys::is_page_alias_property_key(&e.key)
             && !tine_core::property_refs::linkable_names(&e.value, org).is_empty();
     }
     out
@@ -340,7 +340,7 @@ pub const LSDOC_TRIPWIRE: &str = "OriginCursor queried backwards";
 pub fn decls(lines: &[GenLine], org: bool) -> Vec<Decl> {
     header_entries(lines, org)
         .into_iter()
-        .filter(|e| tine_core::page_header::is_alias_key(&e.key))
+        .filter(|e| tine_text::property_keys::is_page_alias_property_key(&e.key))
         .map(|Entry { line, value, .. }| {
             let trimmed = value.trim();
             let mut tokens = Vec::new();
@@ -403,7 +403,7 @@ fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
     )
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
     .collect()
 }
@@ -486,7 +486,7 @@ fn header_alias_lines<'a>(output: &'a str, org: bool) -> Vec<&'a str> {
         if tine_core::page_header::page_property_lines(body, org)
             .iter()
             .any(|(k, v)| {
-                tine_core::page_header::is_alias_key(k)
+                tine_text::property_keys::is_page_alias_property_key(k)
                     && !tine_core::property_refs::linkable_names(v, org).is_empty()
             })
         {
@@ -563,7 +563,7 @@ pub fn check_output(
             .map(|l| l.prefix.len() + l.content.len() + l.end.len())
             .sum();
         let view = tine_core::org::lone_cr_to_lf(&source[..head_end]);
-        let regions = tine_core::block_regions::parse_document(&view, true);
+        let regions = tine_outline::block_regions::parse_document(&view, true);
         let head = &source[..head_end];
         let page = tine_text::Layout::preamble_only(head, tine_text::Format::Org);
         let physical: BTreeMap<_, _> = (page.lines().map(|i| page.line(i)))
@@ -700,7 +700,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
         }
         let entry = entries.iter().find(|e| e.line == n);
         let joins = entry.is_some_and(|e| {
-            if tine_core::page_header::is_alias_key(&e.key) {
+            if tine_text::property_keys::is_page_alias_property_key(&e.key) {
                 !tine_core::property_refs::linkable_names(&e.value, org).is_empty()
             } else {
                 e.key != "title" && keys.insert(e.key.clone())

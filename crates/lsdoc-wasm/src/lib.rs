@@ -6,6 +6,7 @@
 //! path used, which `src/render/ast.ts` already mirrors 1:1.
 
 use wasm_bindgen::prelude::*;
+mod name_index;
 
 // Panic = abort, so a Rust panic is a bare wasm `unreachable` trap whose message is
 // otherwise lost (the og "Unreachable code should not be executed (evaluating
@@ -138,11 +139,11 @@ pub fn page_alias_spellings(
 }
 
 /// OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
-/// `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
+/// `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
 /// frontend's fallback when the graph's `linkable_property_keys` is absent.
 #[wasm_bindgen]
 pub fn is_editable_linkable_built_in(key: &str) -> bool {
-    tine_core::query::atom::is_editable_linkable_built_in(key)
+    tine_text::property_keys::is_og_linkable_property_key(key)
 }
 
 /// Every page name one block's source references, in source order (may
@@ -169,7 +170,7 @@ pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
 /// OG built-ins excluded from default query-table property columns.
 #[wasm_bindgen]
 pub fn is_og_built_in_property(key: &str) -> bool {
-    tine_core::reference_evidence::is_og_built_in_property(key)
+    tine_text::property_keys::is_og_built_in_property_key(key)
 }
 
 /// Whether All pages leaves this name out (a UUID, a drawing, an OG built-in
@@ -909,9 +910,9 @@ pub fn search_spans_json(
     })
 }
 
-/// Query EDN reads/splices from the same byte-span reader as native macro_text.
-/// O(source bytes), at most 1 MiB / 128 levels; null refuses unreadable EDN.
-/// Title edits preserve all unrelated bytes. No I/O or graph state.
+/// Query source and EDN reads/splices from the native readers.
+/// O(source bytes), with EDN bounded to 1 MiB / 128 levels. Title edits
+/// preserve all unrelated bytes. No I/O or graph state.
 #[wasm_bindgen]
 pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
     match operation {
@@ -922,6 +923,16 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
         "begin_query" => {
             serde_json::to_string(&tine_query::query_edn::inspect_begin_query(source)).unwrap()
         }
+        "begin_query_payload" => match tine_query::begin_query_payload(source) {
+            Some(payload) => {
+                // Both skipped edges are ASCII, so the byte counts also index
+                // the caller's UTF-16 string from either end.
+                let start = payload.as_ptr().addr() - source.as_ptr().addr();
+                let end = source.len() - start - payload.len();
+                format!("[{start},{end}]")
+            }
+            None => "null".into(),
+        },
         "options" => serde_json::to_string(&tine_query::query_edn::options(source)).unwrap(),
         "title" => {
             serde_json::to_string(&tine_query::query_edn::edit_title(source, value)).unwrap()
@@ -961,7 +972,7 @@ pub fn builtin_macro(name: &str) -> String {
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.
 #[wasm_bindgen]
 pub fn query_macro_is_tql(name: &str) -> bool {
-    tine_query::FormFamily::for_macro_name(name) == tine_query::FormFamily::Tql
+    tine_query::macro_dialect(name) == tine_query::FormFamily::Tql
 }
 
 thread_local! {

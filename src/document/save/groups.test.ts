@@ -13,7 +13,8 @@ import { ensurePageLoaded, flushAll, flushPage, insertEmptyChildBlock,
 import { cycleSelectionTasks, deleteSelection, extendSelectionTo, selectBlock } from "../../actions";
 import { doc } from "../model";
 import { carryUnfinished } from "../edits/carry";
-import { journalTitle } from "../../journal";
+import { journalTitle, localDayKey } from "../../journal";
+import { loadedDayDestination } from "../../routeTypes";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../render/parse";
 import { startEditing } from "../../editorController";
@@ -37,7 +38,7 @@ const deferred = <T,>() => {
   return { promise, resolve };
 };
 /** A page as a test loads it: `id` absent for a page with no file yet. */
-type Loaded = PageDto & { id?: string };
+type Loaded = PageDto & { id?: string; day?: number; proposalPath?: string };
 const refusedMove = (): PageRefusal => ({ reason: "failed", message: "disk full" });
 
 interface Request { request: "submit" | "move"; pages: PageDto[]; kinds: EditKinds; refused: boolean }
@@ -67,11 +68,15 @@ function hostRequests(host: TestHost, initial: Loaded[] = []) {
       answer: { id, version: next, took: true, outcome: { kind: "applied" } } }));
   };
   vi.spyOn(api, "pageOpen").mockImplementation(async (session, id, target) => {
-    const file = target.path === null ? undefined : files.get(target.path);
-    if (!file) return open(session, id, target);
-    queueMicrotask(() => host.deliver({ key: target.path!, page: mailPage(file.version, file.dto),
-      answer: { id, version: file.version, took: false, outcome: { kind: "applied" } } }));
-    return { key: target.path!, baselineEntry: true };
+    const key = target.path;
+    if (key === null) return open(session, id, target);
+    const file = files.get(key);
+    const proposal = target.proposalDay !== undefined && initial.some(page => page.proposalPath === key && page.day === target.proposalDay);
+    if (!file && !proposal) return open(session, id, target);
+    const version = file?.version ?? 0;
+    queueMicrotask(() => host.deliver({ key, page: mailPage(version, file?.dto ?? null),
+      answer: { id, version, took: false, outcome: { kind: "applied" } } }));
+    return { key, baselineEntry: true };
   });
   const submit = vi.spyOn(api, "pageSubmit").mockImplementation(async (_session, id, key, dto, version, _resolve, kinds) => {
     if (await record({ request: "submit", pages: [dto], kinds })) return refusedMove();
@@ -228,18 +233,21 @@ describe("multi-page edits on the page host", () => {
     expect(memory("B")).toEqual(["X", "b"]);
   });
 
-  it("S3: carry to a pathless today creates today in its move", async () => {
+  it("S3: carry to a proposed journal creates today in its move", async () => {
     const today = journalTitle(new Date()), old = "2026-09-20";
+    const day = localDayKey(), proposed = `journals/${today}.md`;
+    const receiver = { ...page(today, []), kind: "journal" as const, id: undefined, rev: undefined, day, proposalPath: proposed };
+    const donor = { ...page(old, ["TODO X"]), kind: "journal" as const, day: 20260920 };
     const { log } = await load([
-      { ...page(today, []), kind: "journal", id: undefined, rev: undefined },
-      { ...page(old, ["TODO X"]), kind: "journal" },
+      receiver,
+      donor,
     ]);
     const open = vi.mocked(backend().pageOpen);
-    expect(carryUnfinished([old], false, null).moved).toBe(1);
+    expect(carryUnfinished(loadedDayDestination(receiver)!, [loadedDayDestination(donor)!], false, null).moved).toBe(1);
     expect(await flushAll()).toBe(true);
     await vi.waitFor(() => expect(log).toHaveLength(1));
-    // Today has no file yet: the host resolves its name at open (path null).
-    expect(open.mock.calls.some((call) => call[2].name === today && call[2].path === null)).toBe(true);
+    // Today has no file yet: the host opens the held proposal for this day.
+    expect(open.mock.calls.some((call) => call[2].name === today && call[2].path === proposed && call[2].proposalDay === day)).toBe(true);
     expect(log.map((request) => request.request)).toEqual(["move"]);
     expect(log[0].pages.map((dto) => [dto.name, raws(dto)])).toEqual([[old, []], [today, ["TODO X"]]]);
     expect(memory(today)).toEqual(["TODO X"]);
@@ -247,10 +255,11 @@ describe("multi-page edits on the page host", () => {
 
   it("R2: a refused carry keeps the task on its source", async () => {
     const today = journalTitle(new Date()), old = "2026-09-20";
-    const { log, control, disk } = await load([{ ...page(today, []), kind: "journal" },
-      { ...page(old, ["TODO X", "keeper"]), kind: "journal" }]);
+    const receiver = { ...page(today, []), kind: "journal" as const, day: localDayKey() };
+    const donor = { ...page(old, ["TODO X", "keeper"]), kind: "journal" as const, day: 20260920 };
+    const { log, control, disk } = await load([receiver, donor]);
     control.refuse = (request) => request.request === "move";
-    expect(carryUnfinished([old], false, null).moved).toBe(1);
+    expect(carryUnfinished(loadedDayDestination(receiver)!, [loadedDayDestination(donor)!], false, null).moved).toBe(1);
     await vi.waitFor(() => expect(toasts().some((t) => t.message.startsWith("The move did not happen"))).toBe(true));
     expect(log).toHaveLength(1);
     expect(disk()).toEqual({ [today]: [], [old]: ["TODO X", "keeper"] });
@@ -343,9 +352,10 @@ describe("multi-page edits on the page host", () => {
       const source = many("source", intent === "carry" ? "TODO X" : "source");
       const { log } = intent === "drag"
         ? await load([{ ...page("A", []), blocks: source }, { ...page("B", []), blocks: many("destination") }])
-        : await load([{ ...page(today, []), kind: "journal", blocks: many("today") }, { ...page(old, []), kind: "journal", blocks: source }]);
+        : await load([{ ...page(today, []), kind: "journal", blocks: many("today"), day: localDayKey() },
+          { ...page(old, []), kind: "journal", blocks: source, day: 20260920 }]);
       if (intent === "drag") await dragToTop(source[0].id, "B");
-      else expect(carryUnfinished([old], false, null).moved).toBe(1);
+      else expect(carryUnfinished(loadedDayDestination(pageByName(today)!)!, [loadedDayDestination(pageByName(old)!)!], false, null).moved).toBe(1);
       expect(await flushAll()).toBe(true);
       await vi.waitFor(() => expect(log).toHaveLength(1));
       expect(log.map((request) => request.request)).toEqual(["move"]);

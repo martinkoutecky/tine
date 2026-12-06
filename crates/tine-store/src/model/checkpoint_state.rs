@@ -14,6 +14,7 @@
 //! generation and is not written.
 use super::*;
 use persistent::EntryListParts;
+use tine_base::format::Format;
 use tine_core::doc::{CheckpointBlock, CheckpointBlocks};
 mod block_index;
 use block_index::BlockIndexState;
@@ -69,8 +70,7 @@ impl PagesIn {
                 let mut roots: Vec<DocBlock> =
                     roots.into_iter().map(CheckpointBlock::into_block).collect();
                 tine_core::projection::assign_doc_runtime_ids(&mut roots, entry.rel_path_str());
-                let org = tine_core::model::Format::from_path(&entry.path)
-                    == tine_core::model::Format::Org;
+                let org = Format::from_path(&entry.path) == Format::Org;
                 let doc = Document {
                     pre_block,
                     roots,
@@ -279,7 +279,7 @@ impl Graph {
             .collect();
         let list = Arc::new(EntryList::from_parts(list));
         // Rebind local paths omitted by PageEntry's wire representation.
-        let real_page_names = Arc::new(crate::query::RealPageNames::capture(
+        let real_page_names = Arc::new(crate::query::capture_real_page_names(
             None,
             &physical_pages,
             &[],

@@ -1,15 +1,79 @@
-import type { PageKind } from "./types";
+import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 
-export interface PageTarget {
+declare const pageTargetBrand: unique symbol;
+declare const selectedDay: unique symbol;
+type PageTargetBrand = { readonly [pageTargetBrand]: true };
+
+interface NamedPageLocation {
   name: string;
   pageKind: PageKind;
   path?: string;
+  day?: never;
+  proposed?: never;
 }
+
+/** A journal route holds the owner's exact file or creation proposal. */
+export type DayDestination = {
+  readonly [selectedDay]: true;
+  readonly name: string;
+  readonly pageKind: PageKind;
+  readonly path: string;
+  readonly day: number;
+  readonly proposed: boolean;
+};
+
+type PageLocation = NamedPageLocation | DayDestination;
+
+/** The page address supplied to a route, including any file or day the caller holds. */
+export type PageTarget = (NamedPageLocation & PageTargetBrand) | DayDestination;
+
+/** Carry the caller's address as given, with no lookup or copy. */
+export function pageTarget<T extends PageLocation & { kind?: "page"; block?: string; blockPos?: number[] }>(location: T): T & PageTargetBrand {
+  return location as T & PageTargetBrand;
+}
+
+function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
+  return { name, pageKind, path, day, proposed } as DayDestination;
+}
+
+/** Decode the day owner's direct answer, keeping the file's own ordinal. */
+export function selectedJournalDay(answer: JournalDayAnswer) {
+  if (answer.journal.unreadable) {
+    const [path, reason] = answer.journal.unreadable;
+    throw new Error(`${path}: ${reason}`);
+  }
+  const page = answer.page;
+  if (!page || page.day !== answer.journal.day) return null;
+  return { page, target: dayDestination(page.name, page.kind, page.id, page.day, answer.journal.proposed) };
+}
+
+/** Decode a feed row produced by the day owner. */
+export function journalFeedDestination(page: PageRead): DayDestination | undefined {
+  if (page.day === undefined) return undefined;
+  return dayDestination(page.name, page.kind, page.id, page.day, page.proposed === true);
+}
+
+type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string };
+
+/** Use the address of a file or proposal already admitted to the working set. */
+export function loadedDayDestination(page: LoadedDay): DayDestination | undefined {
+  const path = page.id ?? page.proposalPath;
+  if (!path || page.day === undefined) return undefined;
+  return dayDestination(page.name, page.kind, path, page.day, page.id === undefined);
+}
+
+/** Check the held slot and path in O(1), including after a proposal's first save. */
+export function holdsDayDestination(page: LoadedDay | undefined, target: DayDestination): boolean {
+  return page?.name === target.name && page.day === target.day && (page.id ?? page.proposalPath) === target.path;
+}
+
+/** A named rename can guard a file while its initiating route remains pathless. */
+export type RenameTarget = PageLocation & { expectedPath?: string };
 
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
-export type PageFollower = (page: PageTarget) => PageTarget | null;
+export type PageFollower = (page: PageLocation) => PageTarget | null;
 
 export type QueryPresentation = ViewKind;
 
@@ -62,10 +126,9 @@ export type Route =
   | QueryRoute
   | PdfRoute
   | InvalidRoute
-  | (PageTarget & {
+  | (PageLocation & {
     kind: "page";
     block?: string;
-    path?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation
      * never writes an `id::`); resolved by position on restore, then settled into `block`. */
     blockPos?: number[];

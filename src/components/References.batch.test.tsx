@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { LinkedReferences } from "./LinkedReferences";
@@ -6,7 +7,6 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { noteSurfaceFocused, startEditing, endEdit } from "../editorController";
-import { bumpDataRev } from "../graphSession";
 
 beforeAll(initParser);
 afterEach(() => { endEdit("blur"); noteSurfaceFocused("main"); vi.restoreAllMocks(); localStorage.clear(); resetReferenceSectionState(); document.body.replaceChildren(); });
@@ -18,7 +18,7 @@ it("journal reference-result editors retain their answer while feed-source edito
   try {
     await vi.waitFor(() => expect(host.querySelector(".references-count")?.textContent).toBe("1"));
     noteSurfaceFocused("ref:test"); startEditing("retained");
-    read.mockResolvedValue([]); bumpDataRev();
+    read.mockResolvedValue([]); flushChangeKeys();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(host.querySelector(".references-count")?.textContent).toBe("1");
     endEdit("blur");

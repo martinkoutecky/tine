@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -25,7 +26,7 @@ for (const invalidations of [2, 5]) it(`${invalidations} invalidated initial fee
     blocks: [{ id: "newest-today", raw: "newest saved journal content", collapsed: false, children: [] }] };
   const read = vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => {
     if (read.mock.calls.length <= invalidations) invalidatePageRead(name);
-    return { pages: [saved], next_before_day: null, done: true, as_of_day: localDayKey(), references_pending: false };
+    return { pages: [saved], next_before_day: null, done: true, as_of_day: localDayKey(), view_rev: "1" };
   });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
@@ -43,10 +44,11 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   if (opened.kind === "focused_existing") throw new Error("missing graph");
   setGraphMeta({ ...opened.meta, root: "/synthetic-empty-feed-generation" });
   const name = journalTitle(appNow());
-  const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", rev: "B", pre_block: null,
+  const day = localDayKey();
+  const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", day, rev: "B", pre_block: null,
     blocks: [{ id: "saved-today", raw: "today saved while feed was pending", collapsed: false, children: [] }] };
   const response = (pages: PageRead[]): JournalFeedPage => ({ pages, next_before_day: null, done: true,
-    as_of_day: localDayKey(), references_pending: false });
+    as_of_day: localDayKey(), view_rev: "1" });
   let deliver!: (value: JournalFeedPage) => void;
   const read = vi.spyOn(backend(), "journalFeedPage")
     .mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }))
@@ -55,8 +57,8 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   const dispose = render(() => <PageView />, root);
   try {
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
-    installPageContent(name, saved);
-    deliver(response([]));
+    installPageContent(name, saved, saved.id);
+    deliver({ ...response([]), today: { ...saved, rev: null, proposed: true, blocks: [] } });
     await vi.waitFor(() => expect(root.querySelector(".page-blocks")?.textContent).toContain(saved.blocks[0].raw));
     expect(read).toHaveBeenCalledTimes(2);
   } finally { dispose(); }
@@ -72,7 +74,7 @@ it("two invalidated route answers recover the current loaded text within the inv
   const read = vi.spyOn(backend(), "getPage").mockImplementation(() => pending.length < 2
     ? new Promise(resolve => pending.push(resolve)) : Promise.resolve(page("current saved text")));
   loadSingle(page("A"));
-  mainPaneRouter.openPageTarget({ name: "Read generation", pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Read generation", pageKind: "page" }), { inPlace: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

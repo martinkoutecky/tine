@@ -1,4 +1,5 @@
-use tine_core::model::{page_title_from_preamble, Format};
+use tine_base::format::Format;
+use tine_core::model::page_title_from_preamble;
 
 #[test]
 fn preamble_titles_exclude_literal_source() {
@@ -36,7 +37,7 @@ fn reference_evidence_excludes_unlabeled_local_assets_and_keeps_nested_pages() {
 
 #[test]
 fn file_candidate_and_evidence_selection_are_named_policies() {
-    use tine_core::block_regions::reference_target_name;
+    use tine_outline::block_regions::reference_target_name;
     // Triple-lowbar graph: `___` is the namespace separator.
     assert_eq!(
         reference_target_name(
@@ -87,7 +88,7 @@ fn file_candidate_and_evidence_selection_are_named_policies() {
 
 #[test]
 fn empty_property_refill_preserves_accepted_syntax() {
-    use tine_core::block_regions::{edit, parse, Edit};
+    use tine_outline::block_regions::{edit, parse, Edit};
     for tail in ["", " ", "\r\n"] {
         let raw = format!("Query\ntine.group-field::{tail}");
         let next = edit(

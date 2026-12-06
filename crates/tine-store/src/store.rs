@@ -54,7 +54,7 @@ use tine_core::model::{
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
-use tine_names::{claims, FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
+use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
 
 use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
 
@@ -287,6 +287,7 @@ type Answers = (
     change_summary::ChangeSummary,
     Option<Arc<InventoryDelta>>,
     page_metrics::MetricDelta,
+    Option<name_publication::NameChange>,
 );
 
 impl Change {
@@ -377,9 +378,9 @@ struct Snapshot {
     config: ConfigState,
     journal_format: Arc<JournalFormat>,
     list: Arc<EntryList>,
-    claimants: Arc<SharedMap<(bool, String), Vec<PageEntry>>>,
-    name_by_path: Arc<SharedMap<PathBuf, (PageKind, String)>>,
-    unreadable: Arc<Vec<(FileId, String)>>,
+    names: tine_names::NameClaims,
+    names_sequence: u64,
+    from_checkpoint: bool,
     answers: Answers,
     /// This publication only folded or unfolded blocks (GH #623 item 3).
     folds_only: bool,
@@ -411,6 +412,7 @@ mod memory_edit_tests;
 pub(crate) mod memory_owner_tests;
 #[cfg(test)]
 mod memory_replace_tests;
+mod name_publication;
 mod query_request;
 #[cfg(test)]
 mod subgraph_tests;
@@ -434,7 +436,8 @@ mod plan_view;
 pub use plan_view::PlanView;
 #[cfg(test)]
 mod panic_isolation_tests;
-pub use page_read::{PageRead, PageReadSource};
+pub(crate) use page_read::DayProposal;
+pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
 mod snapshot;
 pub(crate) use snapshot::PublishedObservations;
@@ -1540,8 +1543,8 @@ impl Store {
                 return PageId::from(self.graph.rel_path(&entry.path));
             }
         }
-        if let Some(id) = self.journal_ids.lock().unwrap().get(&day) {
-            return id.clone();
+        if let Some(id) = self.indexed_journal_file(day) {
+            return id;
         }
         tine_names::proposed_day_file(
             &self.graph.current_config(),
@@ -2008,81 +2011,6 @@ impl Store {
         Ok(listing)
     }
 
-    /// Read one physical page. `NotFound` alone means absence and permits an
-    /// empty editable page; unsafe, parse, size, I/O and closed-store errors
-    /// must surface as failures. From Ready on, every call holds the writer
-    /// lock, even a miss. A new external file publishes `Origin::External`/`Created`; a changed
-    /// known file publishes `Modified`. Equal bytes do not publish again.
-    /// A readable duplicate-day stray is returned but never published or
-    /// added to graph-wide answers. Missing files do not wait for initial
-    /// parsing; present files remain directly readable after a failed initial
-    /// parse, with publication deferred until successful `refresh()`.
-    /// An accessible path below an unreadable directory is read directly.
-    /// Observed edits may wait for parsing, another writer, restore or site
-    /// publication. Case aliases return the file's actual disk spelling.
-    /// Canonicality is answered from the published name index while it
-    /// describes the current cache generation, so a read opens no other file
-    /// (GH #623 BR3: rebuilding the live name index read every page preamble
-    /// under the writer, ~2.8 s on Windows, and queued every other open
-    /// behind it); a journal, or a stale publication, still asks the live
-    /// index. Before Ready (initial parse, or a launch checkpoint served
-    /// while the launch diff runs) a read takes no writer and publishes
-    /// nothing: it parses the file directly, the revision comes from the
-    /// same bytes, and the load or launch diff takes the file in, so a page
-    /// opens in parse time whatever the graph is doing. Target parse costs
-    /// O(bytes + blocks); publication adds O(P) metadata. Reads write no
-    /// page bytes. A page a page host holds (A-H1, A-V4) is read through its
-    /// owner, the page's only index writer: the read reads no bytes of the
-    /// file and installs nothing from it. It compares the file's stamp, from
-    /// the metadata the target check already reads, with the stamp of the
-    /// owner's last indexed observation, by the watcher's Stamps-depth rule
-    /// (time, size, identity, change time; a racy, missing or retry stamp
-    /// never matches). On a match it answers the bytes the owner last
-    /// published, and no file on both sides answers `NotFound`, a fresh
-    /// absence. On a mismatch it hands the key to the owner as a watcher
-    /// notification does, releases the writer and waits at most
-    /// `OPERATION_WAIT` for that observation to be indexed, found unchanged
-    /// or fail, then answers the owner's published bytes; a failed
-    /// observation answers its read error, never `NotFound`. At the bound,
-    /// or once the host has ended, it reads again without asking. Before the
-    /// owner's first publication it parses the file without publishing it.
-    /// An unchanged held page costs one map lookup over today's read; a
-    /// changed one, or one whose stamp no owner read confirmed since an own
-    /// save or a same-bytes replacement, the owner's one read, after which
-    /// it is unchanged. Never on the page host driver's thread. A write
-    /// parses the bytes its revision guards with [`Store::page_of`] instead.
-    pub fn page(&self, id: &PageId) -> Result<PageRead, StoreError> {
-        if matches!(*self.load.status.lock().unwrap(), LoadStatus::Loading) {
-            if self.is_closed() {
-                return Err(StoreError::Closed);
-            }
-            let (id, path) = self.page_spot(id)?;
-            if let Some((doc, source)) = self.held_page(&path)? {
-                return self.page_read(id, doc, source);
-            }
-            let entry = self.page_entry(&id, &path)?;
-            let doc = self.parse_page(&path, &entry, false)?;
-            return self.page_read(id, doc, PageReadSource::Disk);
-        }
-        let (_writer, before, id, path) = self.ready_page_writer(id)?;
-        if let Some((doc, source)) = self.held_page(&path)? {
-            return self.page_read(id, doc, source);
-        }
-        let entry = self.page_entry(&id, &path)?;
-        let canonical = self.canonical_claim(&entry);
-        let read = self.page_read(
-            id,
-            self.parse_page(&path, &entry, canonical)?,
-            PageReadSource::Disk,
-        )?;
-        if self.graph.moved_since(before)
-            && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
-        {
-            self.publish_observed(&read, &path, entry);
-        }
-        Ok(read)
-    }
-
     /// Resolve a page name (or alias) and read its file: the one page-by-name door (GH #623).
     /// Once ready, cost O(index lookup + page bytes). Before ready or after a failed parse,
     /// a title-only or uncached lookup can build an O(P) file/preamble index (P graph files),
@@ -2208,11 +2136,9 @@ impl WholeGraph {
         WholeGraph {
             graph: Arc::clone(&snapshot.graph),
             rev: snapshot.rev,
-            unreadable: Arc::clone(&snapshot.unreadable),
             config: snapshot.config.clone(),
             journal_format: snapshot.journal_format.clone(),
             list: Arc::clone(&snapshot.list),
-            claimants: Arc::clone(&snapshot.claimants),
             _snapshot: snapshot,
             memory: None,
         }
@@ -2768,11 +2694,9 @@ pub struct WholeGraph {
     _snapshot: Arc<Snapshot>,
     pub(crate) graph: Arc<ReadSnapshot>,
     rev: GraphRev,
-    unreadable: Arc<Vec<(FileId, String)>>,
     pub(crate) config: ConfigState,
     journal_format: Arc<JournalFormat>,
     pub(crate) list: Arc<EntryList>,
-    claimants: Arc<SharedMap<(bool, String), Vec<PageEntry>>>,
     /// The graph a view built from files reads ([`WholeGraph::from_files`]),
     /// which [`WholeGraph::replace_files`] edits; `None` for every other view.
     memory: Option<memory::MemoryGraph>,
@@ -2804,7 +2728,7 @@ impl WholeGraph {
     /// its last published pages remain in the view until access returns; no
     /// `Removed` event is inferred from a failed listing. Cost O(1).
     pub fn unreadable_files(&self) -> &[(FileId, String)] {
-        &self.unreadable
+        self._snapshot.names.unreadable()
     }
 
     /// The effective config this view was built under, and the problem it was

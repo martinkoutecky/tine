@@ -132,6 +132,14 @@ export interface PageDto {
 /** A page loaded from one concrete file. Its identity is returned unchanged on save. */
 export interface PageRead extends PageDto {
   id: string;
+  day?: number;
+  proposed?: boolean;
+}
+
+/** A physical day read. A proposal keeps its ordinal through host admission. */
+export interface JournalDayAnswer {
+  page: PageRead | null;
+  journal: { day: number; proposed: boolean; unreadable: [string, string] | null };
 }
 
 /** Native read provenance, including a source that supplied no page bytes. */
@@ -421,8 +429,11 @@ export interface PageModified {
  * journal days, never counts of returned DTOs (a selected file may vanish). */
 export interface JournalFeedPage {
   /** Bodies are available; request the referenced-day merge after publication. */
-  references_pending?: boolean;
+  /** View revision for the indexed window, or null for a live file-only read. */
+  view_rev: string | null;
   pages: PageRead[];
+  /** Today's physical read or proposal outside the ordinary feed window. */
+  today?: PageRead;
   /** Referenced future days, nearest first; returned on the first page only. */
   upcoming?: PageRead[];
   next_before_day: number | null;

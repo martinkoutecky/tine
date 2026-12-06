@@ -97,9 +97,9 @@ class __tine_raw_BrowserGraph {
      * current version, resolved and deleted in this one call. Answers as
      * `delete_file_json`, or `{"deleted": null}` for a name no file claims
      * (nothing to delete, as on the desktop). Refuses (`invalid-target`) a
-     * name several files claim and an `expected_path` that is not the
-     * claimant, or that still holds a page when no file claims the name (a
-     * stale target, as on the desktop). Cost: one name resolution, then
+     * name several files claim, a claimant that differs from the expected
+     * path or its absence, or an expected path that still holds a page when
+     * no file claims the name. Cost: one name resolution, then
      * `delete_file_json`'s.
      * @param {string} name
      * @param {boolean} journal
@@ -251,15 +251,16 @@ class __tine_raw_BrowserGraph {
     }
     /**
      * @param {string} path
+     * @param {bigint | null} [day]
      * @returns {string}
      */
-    get_page_by_path_json(path) {
+    get_page_by_path_json(path, day) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(path, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.browsergraph_get_page_by_path_json(this.__wbg_ptr, ptr0, len0);
+            const ret = wasm.browsergraph_get_page_by_path_json(this.__wbg_ptr, ptr0, len0, !isLikeNone(day), isLikeNone(day) ? BigInt(0) : day);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -436,6 +437,28 @@ class __tine_raw_BrowserGraph {
             return getStringFromWasm0(ptr2, len2);
         } finally {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * @param {bigint} binding
+     * @returns {string}
+     */
+    name_snapshot_json(binding) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.browsergraph_name_snapshot_json(this.__wbg_ptr, binding);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -975,6 +998,82 @@ class __tine_raw_BrowserGraph {
 }
 
 /**
+ * One bound window's read-only copy of the captured name inputs.
+ */
+class __tine_raw_NameIndex {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        NameIndexFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_nameindex_free(ptr, 0);
+    }
+    /**
+     * @param {string} delta
+     * @returns {number}
+     */
+    apply(delta) {
+        const ptr0 = passStringToWasm0(delta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_apply(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {string} snapshot
+     * @returns {number}
+     */
+    load(snapshot) {
+        const ptr0 = passStringToWasm0(snapshot, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_load(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {bigint} binding
+     */
+    constructor(binding) {
+        const ret = wasm.nameindex_new(binding);
+        this.__wbg_ptr = ret;
+        NameIndexFinalization.register(this, { ptr: this.__wbg_ptr, generation: __tineGeneration }, this);
+        return this;
+    }
+    /**
+     * @param {string} name
+     * @param {boolean} journal
+     * @returns {string}
+     */
+    resolve(name, journal) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.nameindex_resolve(this.__wbg_ptr, ptr0, len0, journal);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+}
+
+/**
  * The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
  * @param {string} name
  * @param {string} file_format
@@ -1332,7 +1431,7 @@ function __tine_raw_install_panic_hook() {
 
 /**
  * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
- * `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
+ * `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
  * frontend's fallback when the graph's `linkable_property_keys` is absent.
  * @param {string} key
  * @returns {boolean}
@@ -2054,9 +2153,9 @@ function __tine_raw_property_line_json(line) {
 }
 
 /**
- * Query EDN reads/splices from the same byte-span reader as native macro_text.
- * O(source bytes), at most 1 MiB / 128 levels; null refuses unreadable EDN.
- * Title edits preserve all unrelated bytes. No I/O or graph state.
+ * Query source and EDN reads/splices from the native readers.
+ * O(source bytes), with EDN bounded to 1 MiB / 128 levels. Title edits
+ * preserve all unrelated bytes. No I/O or graph state.
  * @param {string} source
  * @param {string} operation
  * @param {string} value
@@ -2562,6 +2661,9 @@ function __wbg_get_imports() {
 const BrowserGraphFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry((held) => { if (held.generation === __tineGeneration) wasm.__wbg_browsergraph_free(held.ptr, 1); });
+const NameIndexFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry((held) => { if (held.generation === __tineGeneration) wasm.__wbg_nameindex_free(held.ptr, 1); });
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
@@ -2966,3 +3068,15 @@ export class BrowserGraph extends __tine_raw_BrowserGraph {
   }
 }
 __tineHandleMethods(BrowserGraph, __tine_raw_BrowserGraph, "BrowserGraph");
+export class NameIndex extends __tine_raw_NameIndex {
+  constructor(...args) {
+    __tineCalls++;
+    try {
+      super(...args);
+    } catch (e) {
+      throw __tineFail("NameIndex", e, args);
+    }
+    this.__tineGeneration = __tineGeneration;
+  }
+}
+__tineHandleMethods(NameIndex, __tine_raw_NameIndex, "NameIndex");

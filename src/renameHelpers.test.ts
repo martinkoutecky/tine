@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { renameOrMergePage } from "./graph";
@@ -74,7 +75,7 @@ it("a merge of two tagged pages names the united tags and writes them before the
     expect(header("Old")).toBeNull();
     return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
   });
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("merged");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
   expect(confirm.mock.calls[0][0]).toContain("the remaining page's tags become: b, c, a");
   expect(rename).toHaveBeenCalledOnce();
 });
@@ -85,7 +86,7 @@ it("a refused merge puts the tag edits back", async () => {
   offer(tagged);
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   vi.spyOn(backend(), "renamePage").mockRejectedValue(new Error("disk full"));
-  await expect(renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).rejects.toThrow("disk full");
+  await expect(renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("disk full");
   expect(header("New")).toBe("tags:: b, c");
   expect(header("Old")).toBe("tags:: a, b");
 });
@@ -98,7 +99,7 @@ it("a busy rewrite leaves no tag edit behind", async () => {
   const rename = vi.spyOn(backend(), "renamePage");
   const { tryFreezeGraphRewrite } = await import("./document/graphRewriteState");
   const release = tryFreezeGraphRewrite()!;
-  const outcome = await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" });
+  const outcome = await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }));
   release();
   expect(["busy", "cancelled"]).toContain(outcome);
   expect(rename).not.toHaveBeenCalled();
@@ -112,7 +113,7 @@ it("a page changed since the plan is not edited and nothing is renamed", async (
   offer(tagged);
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   const rename = vi.spyOn(backend(), "renamePage");
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
   expect(header("New")).toBe("tags:: b, z");
   expect(header("Old")).toBe("tags:: a, b");
@@ -149,7 +150,7 @@ it("use the name for this page removes the alias, then renames to the typed name
     expect(header("Machine Learning")).toBe("alias:: AI");
     return { outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] };
   });
-  const done = renameOrMergePage("ML notes", "ML", { name: "ML notes", pageKind: "page", path: "pages/ML notes.md" });
+  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
   expect(await done).toBe("renamed");
   expect(rename).toHaveBeenCalledWith("ML notes", "ML", "rename-page", "pages/ML notes.md", undefined, []);
@@ -161,7 +162,7 @@ it("the dialog's merge is the ordinary merge into the page the name opens, with 
   offer(dialog());
   const confirm = vi.spyOn(backend(), "confirm");
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
-  const done = renameOrMergePage("ML notes", "ML", { name: "ML notes", pageKind: "page", path: "pages/ML notes.md" });
+  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer({ merge: "pages/Machine Learning.md" });
   expect(await done).toBe("merged");
   expect(rename).toHaveBeenCalledWith("ML notes", "Machine Learning", "rename-page", "pages/ML notes.md", "pages/Machine Learning.md", []);
@@ -207,7 +208,7 @@ it("a helper edit whose save fails is put back and nothing is renamed", async ()
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   const rename = vi.spyOn(backend(), "renamePage");
   saveFails = true;
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
   saveFails = false;
   expect(header("New")).toBe("tags:: b, c");
@@ -226,7 +227,7 @@ it("a helper edit whose save fails is put back, and the put-back saved says so",
   // Only the first helper save fails; the put-back's saves succeed.
   saveFails = true;
   onWrite = () => { onWrite = () => { saveFails = false; }; };
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
   expect(header("New")).toBe("tags:: b, c");
   expect(header("Old")).toBe("tags:: a, b");
@@ -252,7 +253,7 @@ it("a graph switch during a helper's save puts nothing into the new graph", asyn
     page("New", null, "- NEW GRAPH kept");
     saveFails = true;
   };
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   saveFails = false;
   expect(rename).not.toHaveBeenCalled();
   expect(held("New")).toEqual({ pre: null, body: "- NEW GRAPH kept" });
@@ -266,7 +267,7 @@ it("typing admitted during the helper's saves survives the put-back", async () =
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   vi.spyOn(backend(), "renamePage").mockRejectedValue(new Error("disk full"));
   onWrite = () => setRaw("New-b", "- kept, typed meanwhile");
-  await expect(renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).rejects.toThrow("disk full");
+  await expect(renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("disk full");
   expect(held("New")).toEqual({ pre: "tags:: b, c", body: "- kept, typed meanwhile" });
   expect(header("Old")).toBe("tags:: a, b");
 });
@@ -281,7 +282,7 @@ it("a property changed while a later page loads is not written over", async () =
     return { ...dto("Old")!, id: "pages/Old.md" };
   });
   const rename = vi.spyOn(backend(), "renamePage");
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
   expect(held("New")?.pre).toBe("tags:: b, z");
   expect(header("Old")).toBe("tags:: a, b");
@@ -302,7 +303,7 @@ it("eviction during the request does not skip the tag put-back", async () => {
   offer(tagged);
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   vi.spyOn(backend(), "renamePage").mockImplementation(async () => { browse(90); throw new Error("disk full"); });
-  await expect(renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).rejects.toThrow("disk full");
+  await expect(renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("disk full");
   expect(header("New")).toBe("tags:: b, c");
   expect(header("Old")).toBe("tags:: a, b");
   expect(errors()).toEqual([]);
@@ -313,7 +314,7 @@ it("eviction during the request does not skip the alias put-back", async () => {
   page("ML notes", null, "- notes");
   offer(dialog());
   vi.spyOn(backend(), "renamePage").mockImplementation(async () => { browse(90); throw new Error("refused"); });
-  const done = renameOrMergePage("ML notes", "ML", { name: "ML notes", pageKind: "page", path: "pages/ML notes.md" });
+  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
   await expect(done).rejects.toThrow("refused");
   expect(header("Machine Learning")).toBe("alias:: AI, ML");
@@ -327,7 +328,7 @@ it.each([81, 82, 120])("%i declaring pages not loaded are all edited, then renam
   offer(dialog({ own: { edits, effect: { pages: names, pageCount: count, retargeted: [] } } }));
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => ({ ...dto(name)!, id: `pages/${name}.md` }));
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] });
-  const done = renameOrMergePage("ML notes", "ML", { name: "ML notes", pageKind: "page", path: "pages/ML notes.md" });
+  const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
   expect(await done).toBe("renamed");
   expect(rename).toHaveBeenCalledOnce();
@@ -345,7 +346,7 @@ it.each([
   offer(tagged);
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   arrange();
-  const outcome = await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" }).catch(() => "error");
+  const outcome = await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" })).catch(() => "error");
   expect(outcome).toBe(expected);
   browse(90);
   expect(pageByName("New")).toBeFalsy();
@@ -360,7 +361,7 @@ it("a failed put-back after a failed helper save says the edit was not restored"
   // The first helper save succeeds; the second fails, and so does every save
   // after it (the put-back).
   onWrite = () => { onWrite = () => { saveFails = true; }; };
-  expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("cancelled");
+  expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
   expect(errors().some((text) => text.includes("could not save the restored text"))).toBe(true);
   expect(errors().some((text) => text.includes("so it was put back"))).toBe(false);
@@ -373,7 +374,7 @@ it("after a failed page read the helper's pages can be evicted again", async () 
   offer(tagged);
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   vi.spyOn(backend(), "getPage").mockRejectedValue(new Error("io"));
-  await expect(renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).rejects.toThrow("io");
+  await expect(renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("io");
   expect(pageByName("New")).toBeTruthy();
   browse(90);
   expect(pageByName("New")).toBeFalsy();
@@ -422,7 +423,7 @@ it.each([
     if (fails) onWrite = () => { saveFails = false; };
   };
   const done = shape === "tags"
-    ? renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })
+    ? renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))
     : (async () => { const run = renameOrMergePage("ML notes", "ML"); await answer("own"); return run; })();
   expect(await done).toBe("cancelled");
   expect(await flushAll()).toBe(true);

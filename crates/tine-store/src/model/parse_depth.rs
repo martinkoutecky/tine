@@ -121,7 +121,7 @@ pub(super) fn parse_input_depth_within_limit(input: &str) -> bool {
             }
         }
         // Spaced (`> > >`) and list-prefixed (`- > >`) staircases nest too.
-        if tine_core::render::line_quote_depth(body) > PARSE_INPUT_MAX_DEPTH {
+        if tine_text::bound::line_quote_depth(body) > PARSE_INPUT_MAX_DEPTH {
             return false;
         }
         // Inline parsing starts afresh for each source line. Only paired

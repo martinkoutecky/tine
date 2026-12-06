@@ -115,7 +115,7 @@ it("refuses writes and keeps the public fragment grammar", async () => {
   const dto = { name: "Public", kind: "page" as const, title: "Public", pre_block: null, blocks: [] };
   await expect(api.pageSubmit(1, 1, "pages/Public.md", dto, 1, null, ["replace-page"])).rejects.toThrow("read-only published export");
   await expect(api.pageMove(1, 2, ["pages/Public.md", dto, 1], ["pages/Other.md", dto, 1], ["move-blocks"])).rejects.toThrow("read-only published export");
-  await expect(api.pageDelete(1, "Public", "page")).rejects.toThrow("read-only published export");
+  await expect(api.pageDelete(1, "Public", "page", "pages/Public.md")).rejects.toThrow("read-only published export");
   for (const target of [{ kind: "page", page: "Notes ü" }, { kind: "block", block: uuid }] as const) {
     expect(parsePublishedPermalinkHash(publishedPermalinkHash(target))).toEqual(target);
   }

@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
 import { initParser } from "../render/parse";
 beforeAll(initParser);
@@ -50,7 +51,8 @@ vi.mock("./Rendered", () => ({
     return m ? { kind: "query", inner: m[1] } : null;
   },
 }));
-vi.mock("../navigation", () => ({
+vi.mock("../navigation", async () => ({
+  pageTarget: (await import("../routeTypes")).pageTarget,
   open: (target: { name: string }, where: string) => (where === "sidebar" ? h.sidebar : h.opened).push(target.name),
   current: () => ({ openPage: (name: string) => { h.opened.push(name); } }),
 }));
@@ -68,7 +70,7 @@ vi.mock("../document", () => ({
 }));
 vi.mock("../toasts", () => ({ pushToast: (text: string) => h.toasts.push(text) }));
 
-import { bumpDataRev, bumpGraphEpoch, setGraphMeta } from "../graphSession";
+import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { invalidateBinding } from "../binding";
 import { locateSectionsPages } from "../journalSections";
@@ -107,7 +109,7 @@ describe("today's sections (GH #605)", () => {
     let rev = 0;
     const publish = (pages: string[], props: Record<string, string[]> = {}, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages, props, full, blocks: [], linksTo: [], inventoryChanged: false });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish([]);
     h.marked = ["Sections"];
@@ -135,7 +137,7 @@ describe("today's sections (GH #605)", () => {
     let rev = 0;
     const publish = (pages: string[], full = false) => {
       applyChangeSummary({ rev: String(++rev), pages, props: {}, full, blocks: [], linksTo: [], inventoryChanged: false });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish([]);
     h.marked = ["Sections"];
@@ -182,12 +184,12 @@ describe("today's sections (GH #605)", () => {
     const { div, dispose } = await mount();
     try {
       expect([...div.querySelectorAll(".q, .upcoming-proof")].map(e => e.className)).toEqual(["q", "upcoming-proof", "q"]);
-      h.pages.set(page.name, { ...page, blocks: [block("notes")] }); bumpDataRev();
+      h.pages.set(page.name, { ...page, blocks: [block("notes")] }); flushChangeKeys();
       await settle(); await settle();
       expect(div.querySelector(".upcoming-proof")).toBeNull();
-      h.pages.set(page.name, page); bumpDataRev(); await settle(); await settle();
+      h.pages.set(page.name, page); flushChangeKeys(); await settle(); await settle();
       expect(div.querySelector(".upcoming-proof")).not.toBeNull();
-      h.marked = []; h.pages.delete(page.name); bumpDataRev(); await settle(); await settle();
+      h.marked = []; h.pages.delete(page.name); flushChangeKeys(); await settle(); await settle();
       expect(div.querySelector(".upcoming-proof")).toBeNull();
     } finally { dispose(); }
   });
@@ -273,11 +275,11 @@ describe("today's sections (GH #605)", () => {
     const { div, dispose } = await mount();
     expect(bodies(div)).toEqual(["query (task TODO)"]);
     h.pages.set(page.name, { ...page, blocks: [block("{{query (task DONE)}}")] });
-    bumpDataRev();
+    flushChangeKeys();
     await settle(); await settle();
     expect(bodies(div)).toEqual(["query (task DONE)"]);
     h.marked = []; h.pages.delete(page.name);
-    bumpDataRev();
+    flushChangeKeys();
     await settle(); await settle();
     expect(bodies(div)).toEqual(["query (task NOW)", "query (agenda)"]);
     dispose();

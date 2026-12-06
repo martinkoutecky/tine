@@ -363,7 +363,6 @@ pub fn tine_outline::editor_text::EditorText::fmt(&self, &mut core::fmt::Formatt
 impl core::marker::StructuralPartialEq for tine_outline::editor_text::EditorText
 impl serde_core::ser::Serialize for tine_outline::editor_text::EditorText
 pub fn tine_outline::editor_text::EditorText::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub const tine_outline::editor_text::BUILTIN_HIDDEN: &[&str]
 pub fn tine_outline::editor_text::byte_to_utf16(&str, usize) -> usize
 pub fn tine_outline::editor_text::comment_quote<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> core::option::Option<&'a str>
 pub fn tine_outline::editor_text::is_js_whitespace(char) -> bool
@@ -373,7 +372,6 @@ pub fn tine_outline::editor_text::join_with(&str, &str, bool, &tine_outline::blo
 pub fn tine_outline::editor_text::js_blank(&str) -> bool
 pub fn tine_outline::editor_text::js_trim(&str) -> &str
 pub fn tine_outline::editor_text::logbook_hidden(&str, bool) -> alloc::string::String
-pub fn tine_outline::editor_text::property_key_norm(&str) -> alloc::string::String
 pub fn tine_outline::editor_text::raw_to_visible_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
 pub fn tine_outline::editor_text::set_text(&str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_outline::editor_text::set_text_with_policy(&str, bool, &str, &tine_outline::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
@@ -433,24 +431,6 @@ pub fn tine_outline::logbook::clock_rows(&str, bool) -> alloc::vec::Vec<tine_out
 pub fn tine_outline::logbook::clock_summary_seconds(&str, bool) -> u64
 pub fn tine_outline::logbook::format_compact_duration(u64) -> alloc::string::String
 pub mod tine_outline::outline
-pub enum tine_outline::outline::Format
-pub tine_outline::outline::Format::Md
-pub tine_outline::outline::Format::Org
-impl tine_outline::outline::Format
-pub fn tine_outline::outline::Format::is_org(self) -> bool
-impl core::clone::Clone for tine_outline::outline::Format
-pub fn tine_outline::outline::Format::clone(&self) -> tine_outline::outline::Format
-impl core::cmp::Eq for tine_outline::outline::Format
-impl core::cmp::PartialEq for tine_outline::outline::Format
-pub fn tine_outline::outline::Format::eq(&self, &tine_outline::outline::Format) -> bool
-impl core::fmt::Debug for tine_outline::outline::Format
-pub fn tine_outline::outline::Format::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_outline::outline::Format
-impl core::marker::StructuralPartialEq for tine_outline::outline::Format
-impl serde_core::ser::Serialize for tine_outline::outline::Format
-pub fn tine_outline::outline::Format::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Format
-pub fn tine_outline::outline::Format::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_outline::outline::Notice
 pub tine_outline::outline::Notice::IdTransferred(tine_outline::outline::IdTransfer)
 impl core::clone::Clone for tine_outline::outline::Notice
@@ -657,7 +637,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::OutlineNod
 pub fn tine_outline::outline::OutlineNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_outline::outline::OutlinePage
 pub tine_outline::outline::OutlinePage::blocks: std::collections::hash::map::HashMap<tine_outline::outline::Key, tine_outline::outline::Block>
-pub tine_outline::outline::OutlinePage::format: tine_outline::outline::Format
+pub tine_outline::outline::OutlinePage::format: tine_base::format::Format
 pub tine_outline::outline::OutlinePage::frozen: bool
 pub tine_outline::outline::OutlinePage::header_root: core::option::Option<tine_outline::outline::Key>
 pub tine_outline::outline::OutlinePage::name: alloc::string::String
@@ -824,9 +804,7 @@ pub fn tine_outline::property_refs::members(&str, bool, tine_outline::property_r
 pub fn tine_outline::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_outline::property_refs::read(&str, bool, tine_outline::property_refs::Grammar) -> tine_outline::property_refs::Reading
 pub mod tine_outline::property_visibility
-pub const tine_outline::property_visibility::BUILTIN_HIDDEN: &[&str]
 pub const tine_outline::property_visibility::FORM_MANAGED: &[&str]
-pub fn tine_outline::property_visibility::normalize(&str) -> alloc::string::String
 pub mod tine_outline::removal_refs
 pub struct tine_outline::removal_refs::RemovalRefs
 pub tine_outline::removal_refs::RemovalRefs::removed_with: usize

@@ -68,7 +68,9 @@ Live conflict review uses the revision the editor loaded or last proved
 published as its disk ancestor. A host acknowledgment takes custody of input;
 it does not advance that ancestor before publication. The existing publication
 wait returns the host's actual own-publication revision and version, including
-when a newer save covers a skipped version. Overlapping replies install that
+when a newer save covers a skipped version. Each receipt carries the key's
+current graph-relative path at that check. After a journal move, navigation waits
+for the receiver's accepted version and opens that path. Overlapping replies install that
 evidence on the same loaded instance without regressing an installed disk
 revision, including reloads whose parsed content is identical. A new disk token in
 the host's mail (one that differs from the previous mail's) that names a taken
@@ -265,14 +267,19 @@ claims the same name through `title::`. Editing a title rekeys the published
 name without moving the file. New page filenames use a reversible, injective
 Windows-safe codec; existing noncanonical paths remain pinned.
 
-Virtual journal feed days have no physical owner: a feed DTO with `rev: null`
-may carry a proposed filename, which the frontend discards before working-set
-admission. Initial, reference-completion and paginated feed reads share this
-rule. Header actions and zoom breadcrumbs resolve that logical day when opened,
-so an external creation under another accepted filename is opened even while
-editing defers a feed refresh (GH #863). A successful first save supplies the
-concrete owner. File-backed feed days retain their exact path; duplicate-day,
-dirty-owner and conflict guards remain in force.
+The feed and an explicit journal-day open select the physical claimant by
+ordinal. A body read returns the day from the same observation as the save
+revision. A vanished claimant or one whose bytes now claim another day is
+unavailable until the next publication. Upcoming rows use the indexed claim
+and check its path once without reading its body. A row can retain its vacant
+proposal while the watcher takes in a file delivered under another filename.
+
+On an index miss the live store checks the bounded set of accepted filenames
+in the journals and pages directories. A vacant proposal reaches the page
+host with its ordinal. The host checks it again before taking custody and
+before its first guarded save. A title-only claim at an arbitrary path can
+arrive before the watcher discovers it and form a same-day conflict. Each
+file keeps its bytes.
 Likewise, installing a host no-file response uses its proposed path only to
 choose the editor format, and adopts no new physical owner. An existing owner
 survives a no-file response after external deletion.
@@ -378,6 +385,13 @@ refuse; ordinary deletion rereads the revision and uses recoverable trash.
 An external recreation after the absence read is left untouched. Proof:
 `crates/tine-ops/tests/page_delete_missing.rs` and the native
 `scripts/e2e-page-file-identity.mjs` menu/watcher journey.
+
+A confirmed delete from a view with no file expects the name to stay
+unclaimed. A file created or delivered by sync while the prompt was open,
+or a file that has since taken the name, leaves that file and its bytes in
+place. A new unique claimant returns `Stale`; multiple claimants return the
+existing ambiguity refusal. The same planning view checks this expectation
+before the host receives a trash request.
 
 One file of several claiming a name is deleted by its graph-relative path and
 the revision the window loaded (`pages::delete_page_file`, GH #978; a menu
@@ -764,8 +778,8 @@ diff, for graph-wide destructive operations, for a one-shot lookup that
 missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
 command-line answer taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
 `tine journal` does not use it). The public operation
-surface is 67 operations: the methods of `Store`, `Transaction` and `PagePlan` plus every
-public function taking either. `crates/tine-store/SURFACE.txt` budgets it per
+surface is 69 operations. It includes the methods of `Store`, `Transaction` and `PagePlan`
+and the public functions that take them. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with
 one file's name in the captured view (O(log P + C) for C name claimants,
@@ -785,20 +799,16 @@ measured).
 `InventoryScope::JournalFilesBefore { before, limit }` lists the journal days
 files claim in the captured view from the existing day index, as a bounded window
 strictly below the cursor in descending day order, without sorting: O(log J)
-to seek, then O(log P + C²) per examined day for the existing slot lookup and
-claimant spelling deduplication (P page entries, C same-name claimants). Days
-masked by ordinary owners are examined and skipped. The Journals feed merges these windows with referenced
+to seek, then O(log P) per examined day for the existing slot lookup (P page
+entries). The Journals feed merges these windows with referenced
 days and continues past missing or unreadable bodies until the requested count
 is filled. Referenced days retain the existing O(R log D + date-name alias
-lookups) enumeration; there is no new resident or persisted index. Virtual
-fallback keeps the full union's greatest day per file identity, including
-short-year filenames shared by different centuries. A missing body recovers
-its captured physical day through `InventoryScope::JournalFile`, which names the
-file by its filename stem as the file list does, so a body that failed to read
-at load keeps its day (O(log P + C²), no parse or disk access); reference
-identity includes days outside the cursor window. The first page still lists
+lookups) enumeration. Each candidate retains its ordinal through day selection,
+including days that share a proposed filename under a short-year format. The first page still lists
 the journals directory, which reports unreadable entries and shows files
-no publication has named yet. A journal file written outside the watcher reaches
+no publication has named yet. Indexed windows carry the view's publication
+revision. A live file-only window can render before reference completion and
+carries no view revision. A journal file written outside the watcher reaches
 later steps by the ordinary rescan (focus return, poll, `refresh`).
 R5 adds prepared referrer text to the existing rewrite protocol, with no new persisted record.
 
@@ -2306,6 +2316,7 @@ by I-9's typed failure paths.
 | `tine-store::page_host` operations (step 3b P2b, `ApplyRefusal`, `PageOperation`) | An operation's draft cannot be written (a full disk or an app-data disk error): the rename, merge move or deletion answers `DraftFailed`, nothing changed on disk or in memory, no order is installed and no reply slot is left (proof `binding_order_tests.rs` `a_rename_whose_draft_fails_changes_nothing`). An operation over a running rename's pages is `Waiting` or `Busy` (above, "Rename order"). A page the rename would rewrite has unsaved input (`Unsaved`; an honest edit in this window races it) or cannot be rewritten (`Unwritable`; malformed imported Org or non-UTF-8 bytes): refuse before anything changes. |
 | `tine-store::page_host` trash custody (A4, `HostIo::trash_sync`) | A deleted page's trash name cannot be made durable: the payload's stat or a trash-chain directory sync fails (a disk error, R-STORAGE-ERROR). The next saves of that page fail while its custody is owed, so a recreation never lands before the deletion's trash name is durable. The third consecutive failure escapes: the save goes ahead with a sticky error, and the unfinished custody stays as debt that launch retries. Discard never waits for custody (proof `crates/tine-store/src/page_host/production_tests.rs` `unsyncable_trash_escapes_after_three_failures_and_never_blocks_discard`, `scheduler.rs` `failing_custody_fails_saves_until_the_three_failure_escape`). |
 | `tine-store::page_host::delete` target (step 3b, `page_host/binding.rs`) | Web content, a plugin or a frontend defect passes `page_delete` a path that is not a page file of this graph (outside the root, not a graph text file): refuse before the deletion is registered or anything is written, as `page_open_checks::InvalidTarget` does for an open (proof `crates/tine-ops/tests/page_delete_missing.rs` `a_delete_outside_the_graph_refuses_without_writes`). |
+| `tine-ops::pages::delete_page_expected` confirmed no file (`PageOperation::Stale`) | A page or journal file acquired the name while Delete waited for confirmation (another window, an external editor or sync). The native check refuses before trashing any file. Proof `crates/tine-ops/tests/page_delete_missing.rs` and `scripts/e2e-page-file-identity.mjs`. |
 | `tine-store::page_host::delete` stale checked bytes (`PageOperation::Stale`) | An external editor, a sync service or another instance changed the page file after the caller's identity check read it: a deletion over bytes other than the checked ones deletes nothing. A page with no unsaved input whose loaded bytes differ from the checked ones, and a conflicted page whose reread differs, answer `Stale`; a reread that fails refuses. The window then shows "This page target changed; reopen the page actions menu." and the CLI answers `stale`. A conflicted page's input may already have a recovery copy in the conflict trash (proof `crates/tine-store/src/page_host/binding_delete_tests.rs` `a_checked_delete_over_changed_bytes_answers_stale`, `a_conflicted_delete_over_changed_disk_answers_stale_and_a_read_error_refuses`; `crates/tine-graph-features/tests/page_delete_twin.rs` `a_file_delete_at_a_stale_revision_or_outside_the_pages_refuses_and_writes_nothing`). |
 | `tine-store::page_host::apply` (host-only-writer P2, `HostOp`, `ApplyRefusal`) | A feature's planned write runs as one host operation, admitted only if every page still holds the bytes the feature planned from (`Expected`). A page that no longer does, or that the host cannot read (`Changed`; the window, an external editor or a sync service changed the file since the plan): refuse whole, change nothing, and the feature replans (`retry_on_conflict`). A publication or config delivery after the planner's bound view also refuses Changed before admission (B2), even if the planned page bytes are unchanged. An absent destination's name slot is rechecked on the driver under the operation's path locks, using the transaction's claimant/twin and unreadable-owner rules (raw create checks the filename, CreateNew save also checks the DTO name, move exempts its own source). An arriving claim refuses `Changed` before the inner `Host::apply`; no operation or draft is recorded. This binding refusal is an s33 pre-admission stutter: the one-path-per-page model, its `opApply` conformance and pins are unchanged. C3 is proven by the real Guide API regressions for an arriving twin and an unreadable owner. Unsaved input on a page (`Unsaved`; an honest edit in this window races the writer): a `Refuse` writer refuses naming the page; a `Flush` writer saves it first and refuses only when that save cannot complete (a conflict or a persistent disk error). Store reads answer saved bytes, so a `Flush` feature saves its pages' input before it plans (`PageHost::flush_input`, `tine-store::host_write::operation`): a page that exists only as typed input would otherwise plan as absent. The save-first wait is the host's flush wait: past `OPERATION_WAIT` only a page a rename holds refuses `Busy`. A path that is not a page of this graph or reaches outside it through a symlink, a page named twice, or a move that is not one (`Refused`; a plugin or frontend defect, or an imported graph holding a symlinked folder): refuse before the operation is admitted or anything is written (pages named earlier in the operation may already be registered; registration writes nothing). A path that only collides with a registered entry, unproved, is `Changed` (an external rename or case-variant twin since the plan). Not admitted within `OPERATION_WAIT` (`Busy`; another operation, rename or path lock holds its pages, as above); after a flush the admission gets a whole `OPERATION_WAIT` again. A draft that cannot be written (`DraftFailed`; a full disk or an app-data disk error): nothing changed. After admission it answers as a rename does (`Unwritten`, `Superseded`, `Uncertain`). Exception for folded case moves (S3): before any entry move the driver checks the write set's clean input, expected bytes and bound view/config and retains verified old bytes in trash using the existing no-replace copy recipe; a refusal can leave a harmless recovery copy. A withdrawn copy wait reports Busy; a late/ended copy wait reports Uncertain. Each guarded byte-preserving entry move runs first, under its path lock, rechecking clean input, old bytes and view/config; only a fresh listing can advance host spelling. The content HostOp then repeats full admission at the new spelling. Once entry work starts, every failed or unanswered move or content operation reports SpellingIncomplete, including a later Changed, Unsaved, Busy or DraftFailed. The file name may already be changed; the text change is not confirmed. Save or discard pending edits, then rename again to the intended name; if already displayed, check the text. No automatic entry completion is promised; unchanged names are always no-ops. A deleted page keeps its bytes in the graph trash, as every host deletion does (proof `crates/tine-store/src/page_host/binding_apply_tests.rs`; physical random lockstep for current/stale plans, absent/present effects and claimed creates: `crates/tine-store/src/page_host/scheduler_random_tests.rs` `scheduler_random_walks_with_faults_and_disabled_actions`). |
 | `src-tauri::owner::git_pull::pull` (ADR 0078 §4 rev 2, storage model s3.7) | Multi-device divergence delivered through git: a fetched upstream commit `U` that fast-forwards `HEAD` = `H`. Before writing, refuse by name (`pull-refused`, nothing written): a symbolic link, submodule, type or mode change (or a new executable file under `core.filemode`), a file that becomes a folder or the reverse, a path Tine does not write, a path git would convert on checkout, a staged index entry other than `H`'s or `U`'s blob (another git program's staged change), an ignored local file where `U` adds one, a folder or link in the way. All host operations are planned and non-page transactions validated read-only before the first write; publication repeats their guards. A refusal discovered after any publication (including a foreign staged blob under `index.lock`, or on a later retry) is `pull-stopped`, naming the path and saying files were already updated; resolve the named obstacle in git, then retry. A graph inside a bigger work tree, eol conversion, sparse checkout and a mid-merge repository refuse sync (`refused`). Hold and retry next cycle (`pull-held`), possibly after earlier operations updated files: a pulled page has unsaved input (`Unsaved`, an honest edit racing the pull), a file no longer holds its `H` bytes (an external editor or sync service; the next cycle's autocommit records it and the pull is `diverged`), another operation, `index.lock` or `gc.pid` holds the pages or the repository. Pages go through one host operation per rename plus one for the rest (`HostOp`, `Input::Refuse`, row above); other files through revision-guarded transactions. Anything that stops after the first write (`pull-incomplete`: `Unwritten`, `Superseded`, `Uncertain`, `DraftFailed`, a failed write, a failed durability barrier, a crash or quit) leaves `HEAD` at `H`, the index at `H` or `U`, never `HEAD` ahead of the index (P1, P1b); the next cycle resumes, skipping paths already at `U` and re-syncing them before the index install (P2). The host records P4 at guarded publication, including publications after an Uncertain caller answer. Admission checks the shared receipt set under the same driver state as publication, also before a case-only entry move: a receipt arriving after planning refuses stale work without writing that path. The next cycle replans and skips it; this Changed answer need not imply divergence. A byte-preserving entry move already publishes its destination, so a receipted pull omits that destination from the subsequent content operation. Case-only candidates use the store's Unicode fold, retaining the actual alias/absence proof and guarded no-replace publication. On a provider that keeps the old case (Android shared storage) the entry move is the two-step move of "Case-only page moves" (GS1); a kill between its halves is finished by the restarted host's launch, and the resume then finds the destination at `U` and skips it. An admitted pull pins `H`, `U` and its branch in memory until completion; pull and every autocommit's P3 test use that target even after a newer fetch. A force push replacing the pending target stops as `diverged` and retains that provenance. Until it lands every autocommit skips while each path differing from `H` holds its pinned `U` blob or was applied by this process (P3, P4), and also when the status scan behind that test, or its read of one differing file, fails (a page save replacing a file under libgit2's hashing), so a half-applied pull is never committed as a local change. Stated limit (D-20261028-GU): a pulled path edited back to exactly its `H` bytes, then a crash or graph switch before the ref moves, is overwritten by the resume; that text stays in git history as `H`'s blob. A lost ref compare-and-swap or captured-branch change is `diverged`; a race may leave earlier file updates in place. Pulled deletions keep their bytes in the graph trash. Tine's own `logseq/.tine-*` files (the trash; per-device recovery state) are left out of both `H` and `U` before the comparison (D-20261029-GT, REG-SB1-GIT-TINE-OWN-TRASH): a pull neither writes them nor refuses over them, and a rename git would pair with a trash copy is a plain deletion. The index's own entries still take `U`'s, before the index install (so nothing is staged under the published `U`); the files are not written, so terminal `git status` may list them as modified or deleted until the next real autocommit untracks them. Limits: the namespace is literal (any `logseq/.tine-*` file counts as Tine's own, whoever wrote it); Tine's byte-exact `logseq/.tine-` prefix governs staging, untracking and the pull, while git's matching of the `.gitignore` line under `core.ignorecase` is wider and only keeps other spellings (`logseq/.TINE-x`) from being added untracked. Autocommit never stages them (an unconditional backstop beside the `logseq/.tine-*` line it adds to the graph root `.gitignore` once per device, as for `.syncthing.*`, D-20261026-GI) and untracks those an older Tine committed in a commit of their own (`Tine: stop tracking its own device files …`) just before its next real change, never alone, so two devices untracking the same files do not diverge over that; the files stay on disk. A process ended mid-pull (a crash, quit or the OS ending a mobile app) resumes to the pinned `U` on a restarted host; an operation the kill interrupted is finished by the host first, so the resume may answer `pull-held` for a cycle or two before it lands (the same holds after a process ended right after a finished pull: the host retires an operation's draft after it answers, so the next launch may recover that draft as unsaved input until it is saved again); a killed publication can leave its hidden temp file, which autocommit never stages. An external edit to a pulled non-page file between the page operation and its transaction keeps the outside bytes (`pull-held` Changed, then `diverged`). Proof: `src-tauri/src/owner/owner_tests/git_pull_tests.rs` (qGit* scenarios, each repair with fail-before evidence; `q_git_outside_edit_to_a_pulled_file_during_the_apply_is_kept`) and `src-tauri/src/owner/git_mobile_tests.rs` `a_pull_the_os_ends_resumes_to_the_fetched_tip` (process kills across the apply, at least one inside it, of a 150-page pull with a rename, a non-page file and a deletion; one hosted Windows run resumed to `diverged` before REG-SB1-GIT-RESUME-STATUS-ERROR was fixed, the sequence that fix covers: ledger A-GIT-PULL follow-up). |
@@ -2729,14 +2740,10 @@ column spans all pages. Deferred external reloads use that same publication key
 only as a lifecycle wakeup. An unregistered query or an unclassified membership
 reader conservatively uses every publication; registered graph-search and twin
 fallbacks retain S4's host `full` dependency and quiet scheduler. Formula cells
-and filters depend on their row's block and source page. The compatibility
-`dataRev` counter advances only on full fallback refreshes; no production reader
-subscribes to it directly (`src/dataRevision.ratchet.test.ts` lists the definition
-and compatibility export as its only exceptions).
+and filters depend on their row's block and source page.
 This retires the historical I-13 `referencedPageNames` specimen: page-name
-inventory already follows `pageInventoryRev` (`src/pageIndex.ts`), and the S5
-ratchet prevents new direct global-counter readers. The invariant itself remains
-active.
+inventory already follows its own publication in `src/pageIndex.ts`, and
+`src/changeKeys.ratchet.test.ts` forbids the legacy global counter symbols.
 
 Full runtime graph-text scans with unchanged configuration enumerate metadata outside the page/save writer.
 They validate the cache generation and publication revision after acquiring the

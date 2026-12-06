@@ -18,8 +18,8 @@ impl Snapshot {
         let mut unparsed = Arc::clone(previous);
         for rel in changed {
             let path = graph.root.join(rel);
-            let set_aside =
-                self.name_by_path.contains_key(&path) && !self.graph.asset_cache_covers(rel, &path);
+            let set_aside = self.names.name_by_path().contains_key(&path)
+                && !self.graph.asset_cache_covers(rel, &path);
             if set_aside != unparsed.contains_key(&path) {
                 let map = Arc::make_mut(&mut unparsed);
                 if set_aside {
@@ -37,7 +37,8 @@ impl Snapshot {
     fn unparsed(&self, graph: &Graph) -> &Arc<SharedMap<PathBuf, ()>> {
         let unparsed = self.unparsed.get_or_init(|| {
             Arc::new(
-                self.name_by_path
+                self.names
+                    .name_by_path()
                     .iter()
                     .filter(|(path, _)| !self.graph.asset_cache_covers(&graph.rel_path(path), path))
                     .map(|(path, _)| (path.clone(), ()))
@@ -62,7 +63,7 @@ impl Snapshot {
                 })
                 .map(|(entry, _)| &entry.path)
                 .collect();
-            let scanned: Vec<_> = (self.name_by_path.iter())
+            let scanned: Vec<_> = (self.names.name_by_path().iter())
                 .filter(|(path, _)| !parsed.contains(path))
                 .map(|(path, _)| path.clone())
                 .collect();

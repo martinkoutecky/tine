@@ -89,6 +89,10 @@ impl BrowserGraph {
         wire(inventory::page_inventory_wire(&self.view))
     }
 
+    pub fn name_snapshot_json(&self, binding: u64) -> Result<String, JsValue> {
+        wire(self.view.name_snapshot(binding))
+    }
+
     pub fn page_modified_json(&self) -> Result<String, JsValue> {
         wire(inventory::page_modified_wire(&self.view))
     }
@@ -117,10 +121,14 @@ impl BrowserGraph {
         )
     }
 
-    pub fn get_page_by_path_json(&self, path: &str) -> Result<String, JsValue> {
+    pub fn get_page_by_path_json(&self, path: &str, day: Option<i64>) -> Result<String, JsValue> {
+        let source = PageSource::View(&self.view);
         wire(
-            page_read_wire::get_page_by_path(PageSource::View(&self.view), PageId::from(path))
-                .map_err(|error| js_error(format!("{error:?}")))?,
+            match day {
+                Some(day) => page_read_wire::get_journal_day(source, tine_store::Day(day)),
+                None => page_read_wire::get_page_by_path(source, PageId::from(path)),
+            }
+            .map_err(|error| js_error(format!("{error:?}")))?,
         )
     }
 
@@ -378,9 +386,9 @@ impl BrowserGraph {
     /// current version, resolved and deleted in this one call. Answers as
     /// `delete_file_json`, or `{"deleted": null}` for a name no file claims
     /// (nothing to delete, as on the desktop). Refuses (`invalid-target`) a
-    /// name several files claim and an `expected_path` that is not the
-    /// claimant, or that still holds a page when no file claims the name (a
-    /// stale target, as on the desktop). Cost: one name resolution, then
+    /// name several files claim, a claimant that differs from the expected
+    /// path or its absence, or an expected path that still holds a page when
+    /// no file claims the name. Cost: one name resolution, then
     /// `delete_file_json`'s.
     pub fn delete_page_json(
         &mut self,
@@ -483,7 +491,12 @@ impl BrowserGraph {
             .map(|(id, kind, page, name)| GraphChange::of(id, kind, page, name))
             .collect();
         Published {
-            answers: change,
+            answers: BrowserAnswers {
+                changes: change,
+                name_delta: change.name_delta(1).map(|name_delta| {
+                    serde_json::to_string(&name_delta).expect("name delta serialization")
+                }),
+            },
             pages,
         }
     }
@@ -491,8 +504,16 @@ impl BrowserGraph {
 
 #[derive(Serialize)]
 struct Published<'a> {
-    answers: &'a Change,
+    answers: BrowserAnswers<'a>,
     pages: Vec<GraphChange>,
+}
+
+#[derive(Serialize)]
+struct BrowserAnswers<'a> {
+    #[serde(flatten)]
+    changes: &'a Change,
+    #[serde(rename = "nameDelta", skip_serializing_if = "Option::is_none")]
+    name_delta: Option<String>,
 }
 
 #[derive(Default, Deserialize)]

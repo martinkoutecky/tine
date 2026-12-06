@@ -40,6 +40,7 @@ open
 openPdf
 openPdfNotes
 openRouteInOtherPane
+pageTarget  # why: brand the addresses accepted by navigation; batch-names-interface
 pageTargetFromFeedPage
 pageTargetFromRoute
 pageTargetMatchesLoaded

@@ -21,6 +21,7 @@ use super::*;
 use crate::model::persistent::Map;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_names::AliasClaims;
 
 type Multiset = Map<String, u32>;
 
@@ -85,36 +86,22 @@ impl crate::model::ReadSnapshot {
         key: &str,
         day: Option<JournalDate>,
     ) -> Option<Vec<String>> {
-        let relation = self.alias_relation();
-        if !key.bytes().any(|byte| byte.is_ascii_digit()) {
-            return relation.owner_paths(key);
-        }
-        let real = self.real_page_owners();
-        let format = self.config().journal_format();
-        let ordinary = |name: &str| {
-            real.opening_entry(name)
-                .is_some_and(|entry| entry.kind == PageKind::Page)
-        };
-        if day.is_none() && ordinary(key) {
-            return relation.owner_paths(key);
-        }
-        let edges = relation.edges();
-        let day = day.or_else(|| {
-            edges
-                .date(key)
-                .map(JournalDate::from_ordinal)
-                .or_else(|| format.parse(key))
-        });
-        let Some(day) = day else {
-            return relation.owner_paths(key);
-        };
-        let mut owners: Vec<_> = edges
-            .date_names(day)
-            .filter(|name| !ordinary(name))
-            .flat_map(|name| relation.owner_paths(name).unwrap_or_default())
+        let real = std::cell::OnceCell::new();
+        let owners: Vec<_> = self
+            .alias_relation()
+            .claims()
+            .alias_declarers(
+                key,
+                day,
+                |key| self.config().journal_format().parse(key),
+                |name| {
+                    real.get_or_init(|| self.real_page_owners())
+                        .is_ordinary(name)
+                },
+            )
+            .into_iter()
+            .map(String::from)
             .collect();
-        owners.sort();
-        owners.dedup();
         (!owners.is_empty()).then_some(owners)
     }
 
@@ -189,8 +176,7 @@ pub(crate) struct AliasEdges {
     originals: Map<String, Multiset>,
     /// Configured dates of authored alias endpoints. Literal claims are
     /// checked by the reader before joining these spellings (KD).
-    dates: Map<String, (i64, u32)>,
-    by_day: Map<String, Multiset>,
+    claims: AliasClaims,
 }
 
 impl AliasEdges {
@@ -215,29 +201,12 @@ impl AliasEdges {
         }
     }
 
-    fn apply_dates(&mut self, dates: &[(String, i64)], add: bool) {
-        for (key, day) in dates {
-            adjust(&mut self.by_day, &day.to_string(), key, add);
-            let count = self.dates.get(key).map_or(0, |(_, count)| *count);
-            if add {
-                self.dates.insert(key.clone(), (*day, count + 1));
-            } else if count > 1 {
-                self.dates.insert(key.clone(), (*day, count - 1));
-            } else {
-                self.dates.remove(key);
-            }
-        }
-    }
-
     pub(crate) fn date(&self, key: &str) -> Option<i64> {
-        self.dates.get(key).map(|(day, _)| *day)
+        self.claims.date(key)
     }
 
     pub(crate) fn date_names(&self, day: JournalDate) -> impl Iterator<Item = &String> {
-        self.by_day
-            .get(&day.ordinal_key().to_string())
-            .into_iter()
-            .flat_map(|set| set.iter().map(|(key, _)| key))
+        self.claims.date_names(day)
     }
 
     /// The names written next to `name` by an alias declaration.
@@ -268,6 +237,10 @@ pub(crate) struct AliasRow {
 }
 
 impl AliasRow {
+    pub(crate) fn claim_inputs(&self) -> (&[String], &[(String, i64)]) {
+        (&self.keys, &self.dates)
+    }
+
     /// The row of `entry` declaring `spellings`; `None` when it declares none.
     #[cfg(test)]
     pub(crate) fn of(entry: &PageEntry, spellings: &[String]) -> Option<Self> {
@@ -302,12 +275,13 @@ pub(crate) struct AliasRelation {
     /// has always had).
     rows: Map<PathBuf, Arc<AliasRow>>,
     edges: Arc<AliasEdges>,
-    /// Alias key to the pages declaring it: their relative paths, with the
-    /// number of declarations on that page.
-    owners: Map<String, Map<PathBuf, (String, u32)>>,
 }
 
 impl AliasRelation {
+    pub(crate) fn row(&self, path: &Path) -> Option<&AliasRow> {
+        self.rows.get(path).map(Arc::as_ref)
+    }
+
     /// The relation of `rows`, built in one pass: O(rows).
     pub(crate) fn build(rows: impl IntoIterator<Item = (PathBuf, AliasRow)>) -> Self {
         use std::collections::{BTreeMap, HashMap};
@@ -342,18 +316,19 @@ impl AliasRelation {
         let mut edges = AliasEdges {
             neighbors: sets(neighbors),
             originals: sets(originals),
-            ..Default::default()
+            claims: AliasClaims::from_owners(
+                owners
+                    .into_iter()
+                    .map(|(key, paths)| (key, paths.into_iter().collect()))
+                    .collect(),
+            ),
         };
         for (_, row) in &page_rows {
-            edges.apply_dates(&row.dates, true);
+            edges.claims.apply_dates(&row.dates, true);
         }
         Self {
             rows: page_rows.into_iter().collect(),
             edges: Arc::new(edges),
-            owners: owners
-                .into_iter()
-                .map(|(k, by_path)| (k, by_path.into_iter().collect()))
-                .collect(),
         }
     }
 
@@ -412,24 +387,11 @@ impl AliasRelation {
     }
 
     fn contribute(&mut self, path: &Path, row: &AliasRow, add: bool) {
-        Arc::make_mut(&mut self.edges).apply_dates(&row.dates, add);
+        let edges = Arc::make_mut(&mut self.edges);
+        edges.claims.apply_dates(&row.dates, add);
         for key in &row.keys {
-            Arc::make_mut(&mut self.edges).apply(key, &row.name, add);
-            let alias_norm = tine_names::page_key(key);
-            let mut by_path = self.owners.get(&alias_norm).cloned().unwrap_or_default();
-            let count = by_path.get(path).map_or(0, |(_, n)| *n);
-            if add {
-                by_path.insert(path.to_owned(), (row.rel.clone(), count + 1));
-            } else if count > 1 {
-                by_path.insert(path.to_owned(), (row.rel.clone(), count - 1));
-            } else {
-                by_path.remove(path);
-            }
-            if by_path.is_empty() {
-                self.owners.remove(&alias_norm);
-            } else {
-                self.owners.insert(alias_norm, by_path);
-            }
+            edges.apply(key, &row.name, add);
+            edges.claims.apply_owner(key, path, &row.rel, add);
         }
     }
 
@@ -437,17 +399,18 @@ impl AliasRelation {
         Arc::clone(&self.edges)
     }
 
+    pub(crate) fn claims(&self) -> &AliasClaims {
+        &self.edges.claims
+    }
+
     /// Relative paths of the pages declaring `key`, each page once, in plain
     /// text order of the relative path: the owner rule (D-20261019-AL2/CI4,
     /// SPEC §4.3), so the first is [`Self::owner_path`] for every resolver.
     /// (The map's own order compares paths folder by folder: `a/x.md` before
     /// `a b.md`.)
+    #[cfg(test)]
     pub(crate) fn owner_paths(&self, key: &str) -> Option<Vec<String>> {
-        let by_path = self.owners.get(key)?;
-        let mut paths: Vec<String> = by_path.values().map(|(rel, _)| rel.clone()).collect();
-        paths.sort();
-        paths.dedup();
-        Some(paths)
+        self.claims().literal_owner_paths(key)
     }
 
     /// The page an alias-only `key` opens: the declarer with the least
@@ -455,22 +418,19 @@ impl AliasRelation {
     /// resolver (`resolve`, `link_target`, `page_named` through `resolve`).
     /// O(declarers of the key).
     pub(crate) fn owner_path(&self, key: &str) -> Option<&String> {
-        self.owners.get(key)?.values().map(|(rel, _)| rel).min()
+        self.claims().literal_owner_path(key)
     }
 
     /// The declared alias keys at least `from`, in key order: O(log A) to
     /// start, A declared keys.
     pub(crate) fn keys_from(&self, from: &str) -> impl Iterator<Item = &String> {
-        self.owners.iter_from(from).map(|(key, _)| key)
+        self.claims().keys_from(from)
     }
 
     /// Absolute paths of the pages declaring `key` (keys of the per-page
     /// indexes), in map order.
     pub(crate) fn owner_files(&self, key: &str) -> impl Iterator<Item = &PathBuf> {
-        self.owners
-            .get(key)
-            .into_iter()
-            .flat_map(|by_path| by_path.iter().map(|(path, _)| path))
+        self.claims().owner_files(key)
     }
 
     /// The alias list: `(alias key, owner name, owner rel path)` in path
@@ -488,8 +448,8 @@ impl AliasRelation {
 
     /// Every alias key with its owner paths, by key (the checkpoint's order).
     pub(crate) fn owner_rows(&self) -> Vec<(String, Vec<String>)> {
-        self.owners
-            .iter()
+        self.claims()
+            .owner_rows()
             .map(|(key, by_path)| {
                 (
                     key.clone(),
@@ -519,7 +479,7 @@ impl AliasRelation {
                 out.push_str(&format!("{table} {key:?} {members:?}\n"));
             }
         }
-        for (key, by_path) in self.owners.iter() {
+        for (key, by_path) in self.claims().owner_rows() {
             let paths: Vec<_> = by_path.iter().collect();
             out.push_str(&format!("owners {key:?} {paths:?}\n"));
         }

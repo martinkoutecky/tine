@@ -20,7 +20,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import type { PageFollower, PageTarget, Route, QueryPresentation, QueryRoute, PdfRoute } from "../routeTypes";
+import { pageTarget, type PageFollower, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -29,24 +29,25 @@ import {
 } from "../tabTree";
 
 /** One logical page plus its optional concrete graph-relative file owner. */
-export interface BlockTarget extends PageTarget {
-  block: string;
-}
+
+export type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
-  return route.kind === "page"
-    ? { name: route.name, pageKind: route.pageKind, ...(route.path ? { path: route.path } : {}) }
-    : null;
+  if (route.kind !== "page") return null;
+  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
+  return pageTarget(target);
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
+  return pageTarget({ name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) });
 }
 
 export function pageTargetMatchesLoaded(
   target: PageTarget,
-  page: { name: string; kind: PageKind; id?: string } | null | undefined,
+  page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
 ): boolean {
+  if (target.day !== undefined) return !!page && page.day === target.day && (page.id === target.path ||
+    (target.proposed === true && page.proposalPath === target.path && page.day === target.day));
   // Named readers follow inventory ownership even while the slot is empty.
   const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
   return !!page && page.name === target.name && page.kind === target.pageKind
@@ -204,6 +205,7 @@ export function sameRoute(a: Route, b: Route): boolean {
   const bb = b as typeof a;
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
+    && a.day === bb.day && a.proposed === bb.proposed
   );
 }
 
@@ -212,8 +214,11 @@ export function sameRoute(a: Route, b: Route): boolean {
  * Ask the shared inventory; never equate a same-name stray with its owner. */
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || a.pageKind !== b.pageKind
-    || a.block !== b.block || a.blockPos !== b.blockPos) return false;
+  if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
+  if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
+    return a.path === b.path && (a.day === undefined || b.day === undefined || a.day === b.day);
+  }
+  if (a.pageKind !== b.pageKind) return false;
   const physicalPath = (r: typeof a): string | undefined => {
     if (r.path) return r.path;
     return ownerPath(resolvedTarget(r.name, r.pageKind));
@@ -292,13 +297,15 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
   // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
   let { name, kind } = navigationTarget(target.name);
   if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
-  return { name, pageKind: kind };
+  return pageTarget({ name, pageKind: kind });
 }
 
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
-  if (r.kind === "page" && !isGuideRouteName(r.name)) pushRecent(pageTargetFromRoute(r)!);
+  if (r.kind !== "page" || isGuideRouteName(r.name)) return;
+  const { name, pageKind, path, proposed } = r;
+  pushRecent(pageTarget({ name, pageKind, ...(path && !proposed ? { path } : {}) }));
 }
 
 let sessionPersistence = {
@@ -578,8 +585,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function openPageTarget(target: PageTarget, opts: { inPlace?: boolean } = {}) {
-    const { name, pageKind, path } = resolvePageTarget(target);
-    navigate({ kind: "page", name, pageKind, ...(path ? { path } : {}) }, { sticky: !opts.inPlace });
+    navigate({ kind: "page", ...resolvePageTarget(target) }, { sticky: !opts.inPlace });
   }
 
   function openRoute(r: Exclude<Route, { kind: "page" | "invalid" }>, opts: { inPlace?: boolean } = {}) {
@@ -694,7 +700,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
    *  an `id::` only when a reference is created, so an ID-less block is named by its runtime key here and by its
    *  position path in the saved session (blockPositionRef, GH #623). */
   function zoomToBlock(target: BlockTarget) {
-    navigate({ kind: "page", name: target.name, pageKind: target.pageKind, block: target.block, ...(target.path ? { path: target.path } : {}) });
+    navigate({ kind: "page", ...target });
   }
 
   /** Open a page and scroll the given block into view (block search results jump
@@ -710,7 +716,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     // placeholder) - a heavy target (table/image) then lands at its true height
     // instead of growing after the scroll. See AstBody / docs/adr (P1 lazy body).
     renderedBlocks.add(liveId() ?? target.block);
-    openPageTarget(target);
+    const { block: _block, ...page } = target;
+    openPageTarget(page);
     const binding = captureBinding();
     const tabId = activeId();
     const intent = routeIntentRevision();
@@ -771,7 +778,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     const rewrite = (r: Route): Route => {
       if (r.kind !== "page") return r;
       const to = follow(r);
-      return to ? { ...r, name: to.name, pageKind: to.pageKind, path: to.path } : r;
+      return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
     };
     setTabs(tabs().map((tab) => ({ ...tab, history: tab.history.map(rewrite) })));
     for (const closed of closedTabs) closed.history = closed.history.map(rewrite);

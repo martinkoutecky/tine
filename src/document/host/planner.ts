@@ -4,11 +4,12 @@
 import type { EditKinds } from "../../editKind";
 import type { PageDto } from "../../types";
 import type { Answered, HostClient } from "./client";
+import type { PublishedNeed } from "./protocol";
 
 export interface SequenceStep { source: string; receiver: string; sourceDto: PageDto; receiverDto: PageDto }
 
 export type SequenceOutcome =
-  | { ok: true; completed: number }
+  | { ok: true; completed: number; receiver: PublishedNeed | null }
   | { ok: false; completed: number; reason: "commit-failed" | "not-drained" | "refused"; pages: string[];
     refusal?: Answered["refusal"] };
 
@@ -16,7 +17,9 @@ export type SequenceOutcome =
  * plan the steps from the drained texts, and run each step as one move on the
  * versions the previous step's answers left. A refusal stops the sequence: the
  * completed steps stand, each endpoint keeps its latest authoritative state
- * through the ordinary answer rules, and the caller names what did not move. */
+ * through the ordinary answer rules, and the caller names what did not move.
+ * Success carries the last step's receiver and its accepted version before
+ * the endpoints are released. */
 export async function runSequence(
   client: HostClient,
   endpoints: readonly string[],
@@ -40,7 +43,9 @@ export async function runSequence(
         return { ok: false, completed: i, reason: "refused", pages: steps.slice(i).map((rest) => rest.source),
           refusal: answer.refusal };
     }
-    return { ok: true, completed: steps.length };
+    const last = steps.at(-1);
+    const receiver = last ? client.needs([last.receiver])[0] ?? null : null;
+    return { ok: true, completed: steps.length, receiver };
   } finally {
     for (const release of releases) release();
     frozen.unfreeze();

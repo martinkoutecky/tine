@@ -14,7 +14,8 @@ use RewriteBlocked::StaleSource;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3
 /// §12, Q-P2b-5). The identity checks run here against a refreshed
-/// inventory and a fresh read: twins refuse as ambiguous, and a displayed
+/// inventory and a fresh read: twins refuse as ambiguous, a claimant for a
+/// confirmed empty view answers `Stale`, and a displayed
 /// path that no longer holds the name answers `Stale`, unless a fresh read
 /// confirms that file is also absent (external deletion during
 /// confirmation), which succeeds without a write; an absent name with no
@@ -61,8 +62,8 @@ pub fn delete_page_expected(
 /// desktop's [`delete_page_expected`] and the browser preview's delete share:
 /// None for a name no file claims; a name several files claim (a Markdown and
 /// an Org page, a day's two journals) refuses as ambiguous, and an
-/// `expected_path` that is not the claimant refuses as a stale target. Cost:
-/// one name resolution.
+/// expectation (held path or no file) that differs from a unique claimant
+/// refuses as a stale target. Cost: one name resolution.
 pub fn delete_target(
     graph: &WholeGraph,
     name: &str,
@@ -70,8 +71,16 @@ pub fn delete_target(
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
     let resolved = graph.resolve(name, kind == PageKind::Journal);
-    let expected_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
-    rewrite_target(resolved, expected_path)
+    let expected_path = expected_path.filter(|path| !path.trim().is_empty());
+    let existing_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
+    let target = rewrite_target(resolved, existing_path)?;
+    if let (None, Some(id)) = (expected_path, &target) {
+        return Err(StaleSource {
+            file: id.as_str().into(),
+        }
+        .error());
+    }
+    Ok(target)
 }
 
 /// Delete exactly the page file at graph-relative `path`, which the window

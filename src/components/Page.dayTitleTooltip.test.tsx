@@ -11,7 +11,7 @@ import type { PageRead } from "../types";
 
 beforeAll(initParser);
 afterEach(async () => {
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
   resetStore();
@@ -26,7 +26,7 @@ it("a day's title tooltip says it can be renamed by double-clicking", async () =
   const name = journalTitle(new Date());
   const day: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", rev: "r1", pre_block: null,
     blocks: [{ id: "b1", raw: "Body", children: [], collapsed: false }] };
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [day], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [day], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

@@ -40,7 +40,15 @@ fn an_operation_publishes_no_pre_operation_bytes_of_the_pages_it_takes_on() {
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
         .as_u64()
         .unwrap();
-    pages::delete_page_expected(&store, &host, session, "Gone", PageKind::Page, None).unwrap();
+    pages::delete_page_expected(
+        &store,
+        &host,
+        session,
+        "Gone",
+        PageKind::Page,
+        Some("pages/Gone.md"),
+    )
+    .unwrap();
     pages::rename_page_expected(&store, &host, "Target", "Renamed", None).unwrap();
 
     // Every published file change until both operations are visible.

@@ -16,7 +16,7 @@ import { BlockRenderBoundary } from "./BlockRenderBoundary";
 import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
-import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import { pageTarget as routePageTarget, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
 import { PropertyRows } from "../render/PropertyRows";
@@ -138,9 +138,8 @@ function RefBlock(props: {
     : <QueryLocationContext.Provider value={queryBlockLocation(props.block.id)}>
         <AstBody raw={props.block.raw} format={format} headingLevel={headingLevel()} />
       </QueryLocationContext.Provider>;
-  // Only an exact whole-block candidate needs query confirmation here.
   const beginQuery = createMemo(() =>
-    props.sourceFormat && !props.readOnly && /^\s*#\+BEGIN_QUERY\b/i.test(props.block.raw)
+    props.sourceFormat && !props.readOnly
       ? inspectBeginQuery(props.block.raw, props.sourceFormat)
       : null
   );
@@ -210,11 +209,11 @@ function RefBlock(props: {
   // pane opens it by name (no path); here and the sidebar keep the path.
   const openRefRoute = (where: "background" | "pane"): void => {
     const t = refTarget();
-    open({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }, where);
+    open(routePageTarget({ name: t.page, pageKind: t.pageKind, ...(props.block.page_preamble ? {} : { block: t.uuid }) }), where);
   };
   const pageTarget = (): OpenTarget => {
     const t = refTarget();
-    return { name: t.page, pageKind: t.pageKind, path: t.path };
+    return routePageTarget({ name: t.page, pageKind: t.pageKind, path: t.path });
   };
   return (
     <div

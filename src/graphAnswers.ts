@@ -4,6 +4,7 @@ import type { GraphAnswersChange } from "./backend";
 import { graphEpoch, bumpPageAliasRev, bumpPageInventoryRev } from "./graphSession";
 import { patchPageIndex } from "./pageIndex";
 import { applyChangeSummary } from "./changeSummary";
+import { applyNameDelta } from "./nameIndex";
 let epoch = -1, inventoryRev = -1n;
 // App-lifetime subscribers: the count badges and lazy All Pages metrics.
 let countObserver: ((change: GraphAnswersChange) => void) | undefined;
@@ -32,4 +33,5 @@ export function applyGraphAnswers(change: GraphAnswersChange | null | undefined)
     if (patched === null) bumpPageInventoryRev();
     else if (patched.aliases) bumpPageAliasRev();
   }
+  if (change.nameDelta) applyNameDelta(change.nameDelta);
 }

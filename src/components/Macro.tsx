@@ -72,7 +72,7 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -1324,9 +1324,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 type="button"
                                 class="query-search-page"
                                 onMouseDown={linkMouseDown}
-                                onClick={(e) => open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, whereOf(e))}
+                                onClick={(e) => open(pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }), whereOf(e))}
                                 onAuxClick={(e) => linkAuxClick(e, () =>
-                                  open({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }, "background"))}
+                                  open(pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }), "background"))}
                               >
                                 <span class="switcher-kind">{hit.page.kind}</span>
                                 <span>{hit.display_text}</span>
@@ -1345,7 +1345,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  open({ name: bh.page, pageKind: bh.kind, path: bh.path, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }) }, "background");
+                                  open(pageTarget({ name: bh.page, pageKind: bh.kind, path: bh.path, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }) }), "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

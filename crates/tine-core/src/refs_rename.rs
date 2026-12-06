@@ -43,8 +43,9 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use tine_base::format::Format;
 
-use crate::doc::{property_key_norm, DocBlock};
+use crate::doc::DocBlock;
 use crate::outline;
 use crate::reference_evidence::RewriteTarget;
 use crate::refs::is_linkable_property_separator;
@@ -53,7 +54,7 @@ use tine_config::FileNameFormat;
 use tine_names::page_key;
 use tine_query::macro_text::{macro_safe, recognizable_macro};
 use tine_query::{query_macro_extents, FormFamily};
-use tine_text::Format;
+use tine_text::property_keys::fold_property_key;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that
@@ -164,11 +165,7 @@ impl RenameProposal {
     /// O(page pieces).
     pub fn rebind_title(&mut self, org: bool, name: &str) -> Result<(), TraceError> {
         let original = &self.trace.inputs[0];
-        let format = if org {
-            crate::model::Format::Org
-        } else {
-            crate::model::Format::Md
-        };
+        let format = if org { Format::Org } else { Format::Md };
         let Some(range) = crate::model::title_name_span(original, format) else {
             return Ok(());
         };
@@ -284,7 +281,7 @@ impl<'a> Renames<'a> {
     ) -> Self {
         let keys = pages
             .iter()
-            .map(|(old, to)| (property_key_norm(old), to.as_str()))
+            .map(|(old, to)| (fold_property_key(old), to.as_str()))
             .collect();
         Self {
             pages,
@@ -306,7 +303,7 @@ impl<'a> Renames<'a> {
     /// runs over the folded map, through the day pin (model r6 O1, O7).
     fn key(&self, name: &str) -> Option<Cow<'_, str>> {
         crate::refs::pinned_site(name, self.days, || {
-            crate::refs::renamed_page_name(&property_key_norm(&page_key(name)), &self.keys)
+            crate::refs::renamed_page_name(&fold_property_key(&page_key(name)), &self.keys)
         })
     }
 
@@ -478,11 +475,7 @@ fn proposal_read<T>(
         headers,
         map,
     } = crate::doc::parse_outlined(text, is_org, mapped);
-    let format = if is_org {
-        crate::model::Format::Org
-    } else {
-        crate::model::Format::Md
-    };
+    let format = if is_org { Format::Org } else { Format::Md };
     let observed =
         crate::cm_check::observe_with_readings(&doc, format, renames.file_name_format, &readings);
     let edits = if renames.pages.is_empty() {
@@ -640,9 +633,9 @@ fn page_edits(
     #[cfg(feature = "test-counters")]
     crate::text_trace::work::page_walk();
     let format = if is_org {
-        Format::Org
+        tine_text::Format::Org
     } else {
-        Format::Markdown
+        tine_text::Format::Markdown
     };
     // An outline lsdoc cannot represent has no blocks: the page parse reads the
     // whole text as the pre-block (`doc::parse`), and so does the rename.
@@ -760,7 +753,7 @@ fn property_edits(
     if raw.is_empty() {
         return Vec::new();
     }
-    let regions = crate::block_regions::parse_document(pre, is_org);
+    let regions = tine_outline::block_regions::parse_document(pre, is_org);
     // (synthesized start, synthesized end, pre start) for each key and value.
     let mut pieces: Vec<(usize, usize, usize)> = Vec::new();
     let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
@@ -1072,7 +1065,7 @@ thread_local! {
 /// literal text (code, in the text or in a property's value) is no macro.
 fn query_edits(
     raw: &str,
-    regions: &crate::block_regions::BlockRegions,
+    regions: &tine_outline::block_regions::BlockRegions,
     is_org: bool,
     renames: &Renames<'_>,
 ) -> Vec<Edit> {
@@ -1250,6 +1243,7 @@ mod tests {
     use super::{HashMap, HashSet};
     use crate::query::page_names::VALUE_PARSES;
     use std::time::{Duration, Instant};
+    use tine_base::format::Format;
     use tine_config::FileNameFormat;
 
     /// O2 per site (round 2 finding 1): page `2026 10 26` is no day, but its
@@ -1415,11 +1409,7 @@ mod tests {
                 true,
             ),
         ] {
-            let format = if org {
-                crate::model::Format::Org
-            } else {
-                crate::model::Format::Md
-            };
+            let format = if org { Format::Org } else { Format::Md };
             let span = crate::model::own_title_span(text, format, "Old").unwrap();
             assert_eq!(&text[span], "Old");
             let mut p = crate::refs::rename_proposal(

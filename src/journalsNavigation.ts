@@ -1,11 +1,54 @@
 import { appNow, journalTitle } from "./journal";
-import { open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed } from "./navigation";
+import { pageTarget, current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
+import { backend } from "./backend";
+import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage, toLoadablePage } from "./document";
+import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "./owned";
+import { reportUiFailure } from "./uiFailure";
+import { t } from "./i18n";
+import { journalFeedDestination, selectedJournalDay, type DayDestination } from "./routeTypes";
+
+/** Open a selected ordinal's exact file or proposal in the initiating pane. */
+export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
+  const revision = router.routeIntentRevision();
+  const owner = latestOwner(router, "journal-open", bindingOwner(() => router.routeIntentRevision() === revision));
+  try {
+    const read = await admitRead(owner, () => backend().journalDay(day), answer => {
+      const selected = selectedJournalDay(answer);
+      return selected ? [selected.target.name] : [];
+    }, answer => {
+      const selected = selectedJournalDay(answer);
+      if (!selected) throw new Error(t("journal-selection-unavailable"));
+      const input = journalWorkingPage(selected.page, selected.target);
+      const refusal = loadRoutedPage(toLoadablePage(input, input.name));
+      if (refusal) throw new Error(pageLoadRefusalMessage(refusal));
+      return selected.target;
+    });
+    if (read.kind === "stale") return;
+    open(read.value, where, { router, source });
+  } catch (error) {
+    if (owner()) reportUiFailure("page-refresh", error);
+  }
+}
+
+/** Reopen the held path. A proposal is admitted only for its original day/path. */
+export async function readJournalTarget(target: DayDestination, owner: Owner) {
+  const request = ownedWhen(owner);
+  if (!target.proposed) {
+    const result = await readOwned(request, backend().getPageByPath(target.path));
+    const page = result.kind === "current" ? result.value : null;
+    const observed = page?.day === target.day ? journalFeedDestination(page) : undefined;
+    return page && observed ? journalWorkingPage(page, observed) : null;
+  }
+  const result = await readOwned(request, backend().journalDay(target.day));
+  const current = result.kind === "current" ? selectedJournalDay(result.value) : null;
+  return current?.target.path === target.path ? journalWorkingPage(current.page, current.target) : null;
+}
 
 /** Park today's journal in the right sidebar: OG's `:sidebar/open-today-page`
  *  and the Journals Shift-click. Nothing is written here; a day with no file
  *  yet gets one when it is first typed in, as in the Journals feed. */
 export function openTodayInSidebar(): void {
-  open({ name: journalTitle(appNow()), pageKind: "journal" }, "sidebar");
+  open(pageTarget({ name: journalTitle(appNow()), pageKind: "journal" }), "sidebar");
 }
 
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.

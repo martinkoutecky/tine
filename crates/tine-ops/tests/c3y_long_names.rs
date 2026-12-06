@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::test_host_writer::HostWriter;
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_ops::assets;
 use tine_ops::pages;
@@ -141,7 +142,7 @@ fn y2_trashing_a_long_asset_and_page_keeps_a_recoverable_copy() {
         .unwrap();
     let page = PageId::from(rel.as_str());
     assert_eq!(
-        pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, None)
+        pages::delete_page_expected(&store, &host, session, &title, PageKind::Page, Some(&rel))
             .expect("delete an 84-char page"),
         tine_store::PageOperation::Applied
     );

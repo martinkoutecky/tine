@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { openCommentThread } from "../tests/commentEntry";
 import { OPENING_CONTROL_CASES, OPENING_DRAWER_CASES, OPENING_SHAPE_SURFACE_CASES, expectOpeningShape, pointerClick, shownLines } from "../tests/openingClickCases";
@@ -18,18 +19,18 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
-import { journalTitle, localDayKey, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
+import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
 import { TagPageTable, TagTableToggle } from "./Page";
-import { PageView, reloadJournalsFeedFromStart, withToday } from "./Page";
+import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving } from "../document/host/wiring";
-import { pendingDataRevision } from "../changeKeys";
+import { flushChangeKeys, pendingDataRevision } from "../changeKeys";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
 import { clearRecent, closeContextMenu, contextMenu, recentPages, rightSidebar, setRecentPages, setRightSidebar } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
-import { bumpGraphEpoch, bumpDataRev, graphEpoch, setGraphMeta } from "../graphSession";
+import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { installReferenceChangeCounter, setToasts, toasts } from "../toasts";
 import { captureBlockReferenceCount } from "../blockRefCounts";
@@ -92,10 +93,12 @@ function localDay() {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
-function journalDto(name: string, raw = name): PageDto {
+function journalDto(name: string, raw = name): PageDto & { day?: number } {
+  const date = parseJournalTitle(name);
   return {
     name, kind: "journal", title: name, pre_block: null,
     blocks: [{ id: `${name}-id`, raw, collapsed: false, children: [] }],
+    ...(date ? { day: localDayKey(date) } : {}),
   };
 }
 
@@ -107,7 +110,12 @@ function unpinned(dto: PageDto): PageRead {
 }
 
 function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): JournalFeedPage {
-  return { pages: pages.map(unpinned), next_before_day: null, done: true, as_of_day: localDay(), ...patch };
+  const day = localDay();
+  const name = journalTitle(new Date());
+  const today = pages.some(page => unpinned(page).day === day || page.name === name)
+    ? undefined : { name, title: name, kind: "journal" as const, id: `journals/${day}.md`, day,
+      proposed: true, rev: null, pre_block: null, blocks: [] };
+  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, view_rev: "1", as_of_day: day, ...patch };
 }
 
 describe("F2 merge hidden rows on routed pages and journals", () => {
@@ -185,7 +193,7 @@ describe("Journals feed generation lifecycle", () => {
     let rev = 0;
     const publish = (days = false, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, days });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish();
     const today = journalDto(journalTitle(new Date()));
@@ -215,7 +223,7 @@ describe("Journals feed generation lifecycle", () => {
     let rev = 0;
     const publish = (days = false, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, days });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish();
     const api = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([journalDto("Keyed day")]));
@@ -887,13 +895,18 @@ describe("Journals feed generation lifecycle", () => {
     }
   });
 
-  it("keeps a returned real today DTO and only creates a placeholder when absent", () => {
+  it("keeps the owner's real Today or loads its blank proposal", async () => {
     const today = journalTitle(new Date());
-    const real = journalDto(today, "real today content");
-    expect(withToday([real])[0]).toBe(real);
-    const missing = withToday([journalDto("older")]);
-    expect(missing[0].name).toBe(today);
-    expect(missing[0].blocks[0].raw).toBe("");
+    const real = { ...journalDto(today, "real today content"), id: "journals/today.md", rev: "real" };
+    const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([real]));
+    const owner = { graphEpoch: graphEpoch(), isLive: () => true };
+    await reloadJournalsFeedFromStart(owner);
+    expect(pageByName(today)?.id).toBe(real.id);
+    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("real today content");
+    feed.mockResolvedValue(feedResponse([journalDto("older")]));
+    await reloadJournalsFeedFromStart(owner);
+    expect(doc.feed[0]).toBe(today);
+    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("");
   });
 });
 
@@ -1011,7 +1024,7 @@ describe("routed page loading", () => {
     };
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
     const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockRejectedValue(new Error("unexpected reload"));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
     const mounted = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(mounted.root.textContent).toContain("One load"));
@@ -1237,7 +1250,7 @@ describe("trailing page block target", () => {
       pages: [page("Continue", "page", ["last"])], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: "Continue", pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Continue", pageKind: "page" }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1291,7 +1304,7 @@ describe("trailing page block target", () => {
       pages: [page(dto.name, "page", ["parent"])], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1314,7 +1327,7 @@ describe("trailing page block target", () => {
     };
     setDoc({ byId: { last: node("last", "Last text", dto.name) }, pages: [page(dto.name, "page", ["last"])], feed: [], loaded: true });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1372,13 +1385,13 @@ describe("page actions entry point", () => {
       .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }))
       .mockResolvedValueOnce(null)
       .mockImplementationOnce(() => new Promise((resolve) => { finishNew = resolve; }));
-    mainPaneRouter.openPageTarget({ name: "A", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "A", pageKind: "page" }), { inPlace: true });
     const mounted = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-      mainPaneRouter.openPageTarget({ name: "B", pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: "B", pageKind: "page" }), { inPlace: true });
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-      mainPaneRouter.openPageTarget({ name: "A", pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: "A", pageKind: "page" }), { inPlace: true });
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
       finishOld({ name: "A", kind: "page", title: "A", pre_block: null,
         id: "pages/A.md", blocks: [{ id: "a-root", raw: "old", collapsed: false, children: [] }] });
@@ -1394,11 +1407,11 @@ describe("page actions entry point", () => {
     const read = vi.spyOn(backend(), "getPage")
       .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
       .mockResolvedValue(null);
-    mainPaneRouter.openPageTarget({ name: "case variant", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "case variant", pageKind: "page" }), { inPlace: true });
     const { dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(read).toHaveBeenCalledWith("case variant", "page"));
-      mainPaneRouter.openPageTarget({ name: "Elsewhere", pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }), { inPlace: true });
       finish({ name: "Case Variant", kind: "page", title: "Case Variant", pre_block: null, blocks: [], id: "pages/Case Variant.md" });
       await flushMicrotasks();
       expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Elsewhere" });
@@ -1418,7 +1431,7 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
     let finish!: () => void;
     const rename = vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ outcome: "renamed", renamed: [{ from: "Rename away", to: "Renamed away", path: "pages/Rename away.md" }], touched: [] }); }));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1430,7 +1443,7 @@ describe("page actions entry point", () => {
       input.dispatchEvent(new FocusEvent("blur"));
       await vi.waitFor(() => expect(rename).toHaveBeenCalledOnce());
       if (destination === "journals") mainPaneRouter.openRoute({ kind: "journals" }, { inPlace: true });
-      else mainPaneRouter.openPageTarget({ name: destination, pageKind: "page" }, { inPlace: true });
+      else mainPaneRouter.openPageTarget(pageTarget({ name: destination, pageKind: "page" }), { inPlace: true });
       finish();
       await flushMicrotasks();
       if (destination === "journals") expect(mainPaneRouter.route()).toMatchObject({ kind: "journals" });
@@ -1453,8 +1466,8 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Reached rename", to: "Reached renamed", path: "pages/Reached rename.md" }], touched: [] });
     if (previous === "journals") resetTabsToJournals();
-    else mainPaneRouter.openPageTarget({ name: previous, pageKind: "page" }, { inPlace: true });
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id });
+    else mainPaneRouter.openPageTarget(pageTarget({ name: previous, pageKind: "page" }), { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1483,7 +1496,7 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     const resolve = vi.spyOn(backend(), "resolvePage");
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "unchanged", renamed: [], touched: [] });
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     setToasts([]);
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1514,7 +1527,7 @@ describe("page actions entry point", () => {
     const message = "Multiple files share this page identity:\n\n“pages/Marketing Box.md”\n“pages/copy/Marketing Box.md”\n\nTo resolve this, merge one file into the other or remove one, then try again.";
     vi.spyOn(backend(), "renamePage").mockRejectedValue(message);
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".page-title")).not.toBeNull());
@@ -1552,7 +1565,7 @@ describe("page actions entry point", () => {
     const rename = vi.spyOn(backend(), "renamePage")
       .mockImplementationOnce((from, to) => new Promise((resolve) => { finishFirstRename = () => resolve({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }); }))
       .mockImplementation(async (from, to) => ({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page", path: dto.id }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     const begin = async (next: string) => {
@@ -1610,7 +1623,7 @@ describe("page actions entry point", () => {
       pages: [{ ...page("Twin", "page", ["twin-b"]), id: path }], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    mainPaneRouter.openPageTarget({ name: "Twin", pageKind: "page", path: path }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Twin", pageKind: "page", path: path }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -1647,7 +1660,7 @@ describe("page actions entry point", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <><PageView /><PageView /></>);
     try {
@@ -1698,7 +1711,7 @@ describe("page actions entry point", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1727,7 +1740,7 @@ describe("page actions entry point", () => {
     meta.name = PUBLISHED_META_NAME;
     meta.content = "snapshot.json";
     document.head.append(meta);
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick();
@@ -1755,7 +1768,7 @@ describe("page actions entry point", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1797,13 +1810,13 @@ describe("page actions entry point", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.querySelector("[data-page-actions-trigger]")).not.toBeNull());
 
       setDoc("pages", 0, "kind", "journal");
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "journal" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "journal" }), { inPlace: true });
       await vi.waitFor(() => expect(root.querySelector("[data-page-actions-trigger]")).not.toBeNull());
 
       setDoc("pages", 0, "guide", true);
@@ -1830,7 +1843,7 @@ describe("page route loading", () => {
     vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise((resolve) => {
       resolvePage = resolve;
     }));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: dto.kind }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: dto.kind }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1889,7 +1902,7 @@ describe("page route loading", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: dto.kind, path: pathB }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: dto.kind, path: pathB }), { inPlace: true });
     open(sharedId, "here", { router: currentRouter() });
 
     const { root, dispose } = mount(() => <PageView />);
@@ -1926,7 +1939,7 @@ describe("page route loading", () => {
       blocks: [{ id: "canonical-page", raw: "canonical page content", collapsed: false, children: [] }],
     };
     const api = vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: "Page1", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Page1", pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1952,7 +1965,7 @@ describe("page route loading", () => {
       blocks: [{ id: "owner-block", raw: "owner content", collapsed: false, children: [] }],
     };
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(owner));
-    mainPaneRouter.openPageTarget({ name: "Nickname", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Nickname", pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await flushMicrotasks();
@@ -2000,7 +2013,7 @@ describe("page route loading", () => {
       blocks: [{ id: "case-block", raw: "case content", collapsed: false, children: [] }],
     };
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: "Page1", pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Page1", pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(root.textContent).toContain("case content"));
@@ -2027,7 +2040,7 @@ describe("page route loading", () => {
     };
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate(),
+      view_rev: "1", as_of_day: new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate(),
     });
     let rejectSlow!: (reason: Error) => void;
     let resolveFast!: (value: typeof fast) => void;
@@ -2042,9 +2055,9 @@ describe("page route loading", () => {
     try {
       await tick();
       await tick();
-      mainPaneRouter.openPageTarget({ name: "Slow page", pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: "Slow page", pageKind: "page" }), { inPlace: true });
       await tick();
-      mainPaneRouter.openPageTarget({ name: fast.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: fast.name, pageKind: "page" }), { inPlace: true });
       await tick();
       resolveFast(fast);
       await tick();
@@ -2088,7 +2101,7 @@ describe("page route loading", () => {
       pages: [page(dto.name, "page", ["lead", "parent"])], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2130,7 +2143,7 @@ describe("page route loading", () => {
       pages: [page(dto.name, "page", ["lead", "grid"])], feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2154,7 +2167,7 @@ describe("page properties", () => {
     setDoc({ byId: { body: node("body", "Body", dto.name) },
       pages: [{ ...page(dto.name, "page", ["body"], preBlock), format }], feed: [dto.name], loaded: true });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2178,7 +2191,7 @@ describe("page properties", () => {
     setDoc({ byId: { [propsId]: node(propsId, raw, dto.name), body: node("body", dto.blocks[1].raw, dto.name) },
       pages: [page(dto.name, "page", [propsId, "body"])], feed: [dto.name], loaded: true });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2196,7 +2209,7 @@ describe("page properties", () => {
     setDoc({ byId: { [propsId]: node(propsId, dto.blocks[0].raw, dto.name) },
       pages: [page(dto.name, "page", [propsId])], feed: [dto.name], loaded: true });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2223,7 +2236,7 @@ describe("page properties", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -2271,7 +2284,7 @@ describe("page properties", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -2314,7 +2327,7 @@ describe("page properties", () => {
       pages: [page(dto.name, "page", [propsId, bodyId])], feed: [dto.name], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -2347,7 +2360,7 @@ describe("page properties", () => {
       pages: [page(dto.name, "page", [propsId])], feed: [dto.name], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick();
@@ -2383,7 +2396,7 @@ describe("Markdown preamble content", () => {
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Repair header.md" });
     openAsLoaded(await bindTestHost());
     const save = vi.spyOn(backend(), "pageSubmit");
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -2445,7 +2458,7 @@ describe("Markdown preamble content", () => {
       expect(reloadPageIfStillSafe(dto.name, dto)).toBe(true);
     }
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2484,7 +2497,7 @@ describe("Markdown preamble content", () => {
       feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
       await tick(); await tick();
@@ -2526,7 +2539,7 @@ describe("Markdown preamble content", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -2572,7 +2585,7 @@ describe("Markdown preamble content", () => {
         feed: [], loaded: true,
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();
@@ -2617,7 +2630,7 @@ describe("Markdown preamble content", () => {
       feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-    mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+    mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     const shownOpening = () => root.querySelector(".preamble-block .block-content-wrapper")?.textContent ?? "";
     const propertyKeys = () => [...root.querySelectorAll(".page-properties .prop-key")].map((k) => k.textContent?.trim());
@@ -2674,7 +2687,7 @@ describe("Markdown preamble content", () => {
         feed: [], loaded: true,
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();
@@ -2709,7 +2722,7 @@ describe("Markdown preamble content", () => {
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
       vi.spyOn(window, "open").mockImplementation(() => null);
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();
@@ -2749,7 +2762,7 @@ describe("Markdown preamble content", () => {
         feed: [], loaded: true,
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();
@@ -2777,7 +2790,7 @@ describe("Markdown preamble content", () => {
         feed: [], loaded: true,
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();
@@ -2817,7 +2830,7 @@ describe("Markdown preamble content", () => {
         feed: [], loaded: true,
       });
       vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
-      mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
       const { root, dispose } = mount(() => <PageView />);
       try {
         await tick(); await tick();

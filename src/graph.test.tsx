@@ -1,7 +1,8 @@
+import { pageTarget } from "./routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
 import type { GraphFolderPickResult, PreparedGraphFolder, LoadGraphResult } from "./backend";
-import type { GraphMeta, PageDto, PageRead } from "./types";
+import type { GraphMeta, JournalDayAnswer, PageDto, PageRead } from "./types";
 import type { Unsettled } from "./document";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { expectOrderedIn } from "./testOrder.test.support";
@@ -31,6 +32,15 @@ const META: GraphMeta = {
   guide_announced: true, mobile_gestures_disabled_in_block_with_tags: [],
 };
 
+const templateDay = 20260710;
+const templatePath = "journals/2026_07_10.md";
+function templateJournal(page: PageRead | null, title = "Jul 10th, 2026"): JournalDayAnswer {
+  return {
+    page: { ...(page ?? { id: templatePath, name: title, kind: "journal", title, pre_block: null, blocks: [] }), day: templateDay },
+    journal: { day: templateDay, proposed: page === null, unreadable: null },
+  };
+}
+
 async function loadHarness(
   existing: PageRead | null,
   access = { graph_root: META.root, external_assets_path: null as string | null, approved: true },
@@ -56,6 +66,7 @@ async function loadHarness(
     suggestGraphName: vi.fn(async () => "notes"),
     createGraph: vi.fn(async (): Promise<string | { root: string; display_root: string }> => META.root),
     getPage: vi.fn(async () => existing),
+    journalDay: vi.fn(async (_day: number) => templateJournal(existing, journal?.journalTitle())),
     resolvePage: vi.fn(async () => ({ kind: "absent" as const, id: "journals/2026_07_10.md" })),
     listTemplates: vi.fn(async (): Promise<import("./types").TemplateDto[]> => [
       {
@@ -80,6 +91,7 @@ async function loadHarness(
   const resetAt: number[] = [];
   const applyTemplateVars = vi.fn((raw: string, _currentPage?: string) => raw);
   const prepareTemplateVars = vi.fn(async () => {});
+  const localDayKey = vi.fn((_date?: Date) => templateDay);
   const openPageTarget = vi.fn();
   const drainPdfWork = vi.fn(async () => {
     events.push("drain-pdf");
@@ -116,7 +128,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     applyTaskWorkflow: vi.fn(),
     setRightSidebar: vi.fn(),
@@ -138,7 +149,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     bumpPageInventoryRev: () => { events.push("bump-inventory"); },
   }));
@@ -152,8 +162,11 @@ async function loadHarness(
     installRenameRefreshHandler: vi.fn(),
     favoritesArrangementPage: vi.fn(), favoritesArrangementBlocks: vi.fn(),
     createPage,
+    pageFromJournalDay: (answer: JournalDayAnswer) => answer.page,
+    journalWorkingPage: (page: PageRead) => page,
+    ensurePageLoaded: vi.fn(),
     journalTemplatePage: (title: string, blocks: unknown[], page?: PageRead | null) => ({
-      name: title, kind: "journal", title, pre_block: page?.pre_block ?? null, blocks, format: page?.format,
+      name: title, kind: "journal", title, pre_block: page?.pre_block ?? null, blocks, format: page?.format, id: page?.id,
     }),
     demoJournalPage: (title: string) => ({ name: title, kind: "journal", title, pre_block: null, blocks: [{
       id: "", raw: "👋 This is **today's journal** — your daily notes land here. Try your quick-capture hotkey, or open [[Welcome to Tine]] for the tour.",
@@ -175,7 +188,7 @@ async function loadHarness(
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     appNow: () => new Date(),
-    localDayKey: (date = new Date()) => date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate(),
+    localDayKey,
     setJournalFormats: journal ? (title: string | null | undefined) => journal.setJournalTitleFormat(title) : vi.fn(),
   }));
   vi.doMock("./editor/templateVars", () => ({ applyTemplateVars, prepareTemplateVars }));
@@ -194,7 +207,7 @@ async function loadHarness(
   return {
     loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
-    applyTemplateVars, prepareTemplateVars, openPageTarget, closeAllWorkspaceWindows,
+    applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, closeAllWorkspaceWindows,
   };
 }
 
@@ -545,23 +558,24 @@ describe("default journal template graph bind", () => {
     createPage.mockClear();
     expect(await ensureJournalTemplateForDay(new Date())).toBe("ready");
     expect(api.listTemplates.mock.calls).toEqual([["Daily"]]);
-    expect(api.resolvePage).toHaveBeenCalledWith("Jul 10th, 2026", "journal");
+    expect(api.journalDay).toHaveBeenCalledWith(templateDay);
+    expect(api.resolvePage).not.toHaveBeenCalled();
     expect(createPage).toHaveBeenCalledTimes(1);
     expect(createPage.mock.calls[0][2]).toMatchObject({ baseRev: null });
   });
   // Master 5bb8ce020 (GH #266): graph open does not await the optional
-  // default-journal template (a getPage + listTemplates that can wait for the
+  // default-journal template (a day read + listTemplates that can wait for the
   // whole-graph parse). The visible Journals surface owns materialization and
   // awaits it before its first feed read (Page.tsx), preserving #73.
   it("opens the graph without awaiting the default-journal template's page read", async () => {
     const { loadGraphPath, api, createPage } = await loadHarness(null);
-    api.getPage.mockImplementation(() => new Promise(() => {}));
+    api.journalDay.mockImplementation(() => new Promise(() => {}));
     const outcome = await Promise.race([
       loadGraphPath(META.root),
       new Promise<"blocked">((resolve) => setTimeout(() => resolve("blocked"), 200)),
     ]);
     expect(outcome).toMatchObject({ kind: "loaded" });
-    expect(api.getPage).not.toHaveBeenCalled();
+    expect(api.journalDay).not.toHaveBeenCalled();
     expect(createPage).not.toHaveBeenCalled();
   });
 
@@ -569,14 +583,67 @@ describe("default journal template graph bind", () => {
     const { loadGraphPath, ensureJournalTemplateForDay, api, createPage } = await loadHarness(null);
     await loadGraphPath(META.root);
     createPage.mockClear();
-    let finishRead!: (value: PageRead | null) => void;
-    api.getPage.mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
+    let finishRead!: (value: JournalDayAnswer) => void;
+    api.journalDay.mockImplementation(() => new Promise((resolve) => { finishRead = resolve; }));
     const first = ensureJournalTemplateForDay(new Date());
     const second = ensureJournalTemplateForDay(new Date());
-    finishRead(null);
+    finishRead(templateJournal(null));
     expect(await Promise.all([first, second])).toEqual(["ready", "ready"]);
-    expect(api.getPage).toHaveBeenCalledTimes(1); // graph bind reads none; one shared refresh
+    expect(api.journalDay).toHaveBeenCalledTimes(1); // graph bind reads none; one shared refresh
     expect(createPage).toHaveBeenCalledTimes(1);
+  });
+  describe.each(["existing journal", "creation proposal"] as const)("%s", (destination) => {
+    it.each([
+      ["before the day read", 0, 0, 0],
+      ["during the day read", 1, 0, 0],
+      ["during the template read", 1, 1, 0],
+      ["during variable preparation", 1, 1, 1],
+      ["during variable expansion", 1, 1, 1],
+    ] as const)("template_across_midnight %s", async (phase, dayReads, templateReads, preparations) => {
+      const existing = destination === "existing journal"
+        ? { ...templateJournal(null).page!, rev: "rev-1" }
+        : null;
+      const harness = await loadHarness(existing);
+      const { api, loadGraphPath, ensureJournalTemplateForDay, createPage, prepareTemplateVars, applyTemplateVars } = harness;
+      await loadGraphPath(META.root);
+      const calendar = await vi.importActual<typeof import("./journal")>("./journal");
+      harness.localDayKey.mockImplementation(calendar.localDayKey);
+
+      const beforeMidnight = new Date(2026, 6, 10, 23, 59, 59);
+      const midnight = new Date(2026, 6, 11);
+      const rollOver = () => vi.setSystemTime(midnight);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(beforeMidnight);
+        const [template] = await api.listTemplates();
+        api.listTemplates.mockClear();
+        if (phase === "before the day read") rollOver();
+        if (phase === "during the day read") api.journalDay.mockImplementationOnce(async () => {
+          rollOver();
+          return templateJournal(existing);
+        });
+        if (phase === "during the template read") api.listTemplates.mockImplementationOnce(async () => {
+          rollOver();
+          return [template];
+        });
+        if (phase === "during variable preparation") prepareTemplateVars.mockImplementationOnce(async () => {
+          rollOver();
+        });
+        if (phase === "during variable expansion") applyTemplateVars.mockImplementationOnce(raw => {
+          rollOver();
+          return raw;
+        });
+
+        const result = await ensureJournalTemplateForDay(beforeMidnight);
+        expect(createPage).not.toHaveBeenCalled();
+        expect(result).toBe("stale");
+        expect(api.journalDay.mock.calls).toEqual(dayReads ? [[templateDay]] : []);
+        expect(api.listTemplates).toHaveBeenCalledTimes(templateReads);
+        expect(prepareTemplateVars).toHaveBeenCalledTimes(preparations);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
   // OG-C5 L12-S1: opening Journals must never replace text the user wrote with the
   // template. `memo:: keep` is ordinary prose in an Org heading, and a root `id::`
@@ -618,7 +685,7 @@ describe("default journal template graph bind", () => {
   it("returns a typed template read failure for the feed to surface and retry", async () => {
     const { loadGraphPath, ensureJournalTemplateForDay, api } = await loadHarness(null);
     await loadGraphPath(META.root);
-    api.getPage.mockRejectedValueOnce(new Error("template read denied"));
+    api.journalDay.mockRejectedValueOnce(new Error("template read denied"));
     const result = await ensureJournalTemplateForDay(new Date());
     expect(result).toMatchObject({ kind: "error", error: expect.any(Error) });
     if (typeof result !== "string") expect(String(result.error)).toContain("template read denied");
@@ -713,30 +780,30 @@ describe("default journal template graph bind", () => {
 
   it("drops template insertion when its page read lands after a graph switch (I-20)", async () => {
     const { loadGraphPath, ensureJournalTemplateForDay, api, createPage } = await loadHarness(null);
-    let finish!: (page: PageRead | null) => void;
-    api.getPage.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    let finish!: (answer: JournalDayAnswer) => void;
+    api.journalDay.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     await loadGraphPath(META.root);
     const materializing = ensureJournalTemplateForDay(new Date());
-    await vi.waitFor(() => expect(api.getPage).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.journalDay).toHaveBeenCalled());
     const { invalidateBinding } = await import("./binding");
     invalidateBinding();
-    finish(null);
+    finish(templateJournal(null));
     await materializing;
     expect(createPage).not.toHaveBeenCalled();
   });
 
   it("drops demo seed and Welcome navigation when its page read lands after a graph switch (I-20)", async () => {
     const { createNewGraph, api, openPageTarget, createPage } = await loadHarness(null);
-    let finish!: (page: PageRead | null) => void;
+    let finish!: (answer: JournalDayAnswer) => void;
     // Graph open no longer reads today's journal (master 5bb8ce020), so the
     // demo seed's page read is the first one.
-    api.getPage.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    api.journalDay.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const creating = createNewGraph();
-    await vi.waitFor(() => expect(api.getPage).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(api.journalDay).toHaveBeenCalledTimes(1));
     const before = createPage.mock.calls.length;
     const { invalidateBinding } = await import("./binding");
     invalidateBinding();
-    finish(null);
+    finish(templateJournal(null));
     await creating;
     expect(createPage).toHaveBeenCalledTimes(before);
     expect(openPageTarget).not.toHaveBeenCalled();
@@ -760,7 +827,7 @@ describe("default journal template graph bind", () => {
   it("resets the page index after a rename, before the inventory bump", async () => {
     const { refreshAfterRename, events, resetPageIndex, resetAt } = await loadHarness(null);
 
-    refreshAfterRename((page) => page.name === "Old" ? { name: "New", pageKind: page.pageKind } : null);
+    refreshAfterRename((page) => page.name === "Old" ? pageTarget({ name: "New", pageKind: page.pageKind }) : null);
     expect(resetPageIndex).toHaveBeenCalledTimes(1);
     expect(resetAt).toEqual([0]);
     // D-20261102-PERF row 3: no display-epoch bump, which reran every mounted
@@ -790,12 +857,11 @@ describe("default journal template graph bind", () => {
 
     expect(prepareTemplateVars).toHaveBeenCalledOnce();
     expect(applyTemplateVars).toHaveBeenCalledWith("Template body", "Jul 10th, 2026");
-    // No journal file yet: the name is resolved first (an alias refuses, B15b),
-    // and the page is created over no file; the host places it at the name's file.
-    expect(api.resolvePage).toHaveBeenCalledWith("Jul 10th, 2026", "journal");
+    // The day owner proposes a path and the host creates it over a vacant revision.
+    expect(api.journalDay).toHaveBeenCalledWith(templateDay);
     expect(createPage).toHaveBeenCalledWith(
       "Jul 10th, 2026",
-      expect.objectContaining({ blocks: [expect.objectContaining({ raw: "Template body" })] }),
+      expect.objectContaining({ id: templatePath, blocks: [expect.objectContaining({ raw: "Template body" })] }),
       expect.objectContaining({ baseRev: null }),
     );
   });
@@ -834,15 +900,15 @@ describe("default journal template graph bind", () => {
     expect(createPage).not.toHaveBeenCalled();
   });
 
-  it("refuses to write a template journal onto an alias name (B15b)", async () => {
+  it("writes at the admitted day path while leaving an alias owner alone (B15b)", async () => {
     const { loadGraphPath, ensureJournalTemplateForDay, api, createPage } = await loadHarness(null);
     api.resolvePage.mockResolvedValue({ kind: "alias", owners: ["pages/Owner.md"] } as never);
 
     await loadGraphPath(META.root);
     await ensureJournalTemplateForDay(new Date());
 
-    expect(api.resolvePage).toHaveBeenCalledWith("Jul 10th, 2026", "journal");
-    expect(createPage).not.toHaveBeenCalled();
+    expect(api.resolvePage).not.toHaveBeenCalled();
+    expect(createPage).toHaveBeenCalledWith("Jul 10th, 2026", expect.objectContaining({ id: templatePath }), expect.objectContaining({ baseRev: null }));
   });
 });
 
@@ -1190,7 +1256,7 @@ describe("OG-R3B custom journal format publication (I-4)", () => {
       let format = "MMM do, yyyy";
       let observe = false;
       let materialization: Promise<unknown> | undefined;
-      let requested = "";
+      let requested: { day: number; format: string } | undefined;
       const customTitle = "2026-07-10";
       const journal = {
         journalTitle: () => format === "yyyy-MM-dd" ? customTitle : "Jul 10th, 2026",
@@ -1202,9 +1268,9 @@ describe("OG-R3B custom journal format publication (I-4)", () => {
       const delivered: PageRead = { id: "journals/2026_07_10.md", name: customTitle,
         kind: "journal", title: customTitle, pre_block: null, rev: "synced-rev",
         blocks: [{ id: "synced", raw: "Synced custom-format journal", collapsed: false, children: [] }] };
-      harness.api.getPage.mockImplementation(async (...args: unknown[]) => {
-        requested = args[0] as string;
-        return requested === customTitle ? delivered : null;
+      harness.api.journalDay.mockImplementation(async day => {
+        requested = { day, format };
+        return templateJournal(delivered);
       });
       if (publication === "live") await harness.loadGraphPath(META.root);
       observe = true;
@@ -1216,7 +1282,7 @@ describe("OG-R3B custom journal format publication (I-4)", () => {
         harness.applyGraphConfigChange({ meta: customMeta, binding_generation: captureBinding().backendGeneration! });
       }
       await materialization;
-      expect(requested, "I-4: journal template must read the delivered custom-format journal; exemplar src/graph.ts").toBe(customTitle);
+      expect(requested, "I-4: journal template must read the delivered custom-format journal; exemplar src/graph.ts").toEqual({ day: templateDay, format: "yyyy-MM-dd" });
       expect(harness.createPage).not.toHaveBeenCalled();
     });
   }

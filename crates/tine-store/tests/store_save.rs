@@ -11,7 +11,8 @@ use crate::{
     Area, Content, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, TxOutcome,
     Why,
 };
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 
 type Entry = (PageId, SaveBase, PageDto, Vec<EditKind>);
@@ -34,7 +35,7 @@ fn open(fixture: &Fixture) -> (Arc<Store>, HostWriter) {
 
 #[test]
 fn folding_saves_and_reopens_without_changing_authored_rows() {
-    use tine_core::block_regions::{edit, Edit};
+    use tine_outline::block_regions::{edit, Edit};
 
     let _integration_guard = crate::test_transactions::integration_lock();
     for (org, path, source, after) in [
@@ -70,7 +71,7 @@ fn folding_saves_and_reopens_without_changing_authored_rows() {
 
 #[test]
 fn removing_last_org_drawer_entry_saves_only_the_edited_bytes() {
-    use tine_core::block_regions::{parse, Edit};
+    use tine_outline::block_regions::{parse, Edit};
 
     let _integration_guard = crate::test_transactions::integration_lock();
     for nl in ["\n", "\r\n"] {

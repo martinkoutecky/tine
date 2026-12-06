@@ -2377,7 +2377,7 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     assert_eq!(load_outcome(&store), "loaded");
     let snapshot = store.changes.snapshot.read().unwrap().clone().unwrap();
     let mut restored = 0;
-    for (_, entries) in snapshot.claimants.iter() {
+    for (_, entries) in snapshot.names.claimants().iter() {
         for entry in entries.iter().filter(|entry| entry.rel_path.is_some()) {
             assert_eq!(
                 entry.path,
@@ -2395,13 +2395,14 @@ fn a_warm_launch_rebuilds_claimant_paths_and_an_edited_day_stays_readable() {
     store.whole_graph_reconciled().unwrap();
     let snapshot = store.changes.snapshot.read().unwrap().clone().unwrap();
     assert!(
-        snapshot.unreadable.is_empty(),
+        snapshot.names.unreadable().is_empty(),
         "edited day reported unreadable: {:?}",
-        snapshot.unreadable
+        snapshot.names.unreadable()
     );
     assert!(store.graph.unreadable_pages().is_empty());
     let day_claimants: Vec<_> = snapshot
-        .claimants
+        .names
+        .claimants()
         .iter()
         .flat_map(|(_, entries)| entries.iter())
         .filter(|entry| entry.rel_path_str() == day)

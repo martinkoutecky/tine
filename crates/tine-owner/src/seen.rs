@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use git2::{ErrorCode, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tine_base::format::Format;
 use tine_core::doc::{DocBlock, Document};
-use tine_core::model::Format;
 use tine_core::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 
 pub mod last_changed;
@@ -327,11 +327,11 @@ fn normalize(blocks: &mut [DocBlock], org: bool) {
         let spaces = block.raw().lines().any(|line| line.trim_end() != line);
         if collapsed || spaces {
             let raw = if collapsed {
-                tine_core::block_regions::parse(block.raw(), org)
+                tine_outline::block_regions::parse(block.raw(), org)
                     .apply(
                         block.raw(),
                         org,
-                        tine_core::block_regions::Edit::Property {
+                        tine_outline::block_regions::Edit::Property {
                             key: "collapsed".into(),
                             value: None,
                             exact: false,

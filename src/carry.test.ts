@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { carryDay } from "./carry";
-import { journalTitle } from "./journal";
+import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
+import { loadedDayDestination } from "./routeTypes";
+import { journalTitle, localDayKey } from "./journal";
 import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
 import { initParser } from "./render/parse";
-import { loadSingle } from "./document/workingSet";
+import { forgetPage, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
-import type { PageRead } from "./types";
+import type { JournalDayAnswer, PageRead } from "./types";
 import { setToasts, toasts } from "./toasts";
 import { flushAll } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -20,6 +21,7 @@ function diskOf(files: Record<string, PageDto>) {
   let rev = 0;
   return {
     writes,
+    files,
     disk: {
       read: (key: string) => files[key] ?? null,
       write: (key: string, dto: PageDto) => {
@@ -31,34 +33,53 @@ function diskOf(files: Record<string, PageDto>) {
   };
 }
 
+const journal = (date: Date, id: string, raw?: string): PageRead => {
+  const name = journalTitle(date);
+  return { name, title: name, id, kind: "journal", day: localDayKey(date), rev: `${id}-initial`, pre_block: null,
+    blocks: raw ? [{ id, raw, children: [], collapsed: false }] : [] };
+};
+const answer = (day: number, page: PageRead | null, proposed = false): JournalDayAnswer => ({
+  page, journal: { day, proposed, unreadable: null },
+});
+const dateBefore = (date: Date, days: number) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() - days);
+  return result;
+};
+
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
 describe("carry binding", () => {
   it("reports a source-day read failure through the carry action", async () => {
     resetStore();
     setToasts([]);
-    loadSingle({ name: journalTitle(new Date()), kind: "journal", title: "Today", pre_block: null, blocks: [] });
+    const now = new Date();
+    const today = journal(now, "journals/today.md");
+    const donor = journal(dateBefore(now, 1), "journals/cold.md");
+    loadSingle(today);
     // Today's own read (the carry destination check) succeeds; only the source day fails.
-    const read = vi.spyOn(backend(), "getPage").mockImplementation(async (name) => {
-      if (name === journalTitle(new Date())) return null;
-      throw new Error("source unreadable");
-    });
-    await expect(carryDay("Sep 25th, 2026")).resolves.toBeUndefined();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(answer(today.day!, today));
+    vi.spyOn(backend(), "getPageByPath").mockRejectedValue(new Error("source unreadable"));
+    await expect(carryDay(loadedDayDestination(donor))).resolves.toBeUndefined();
     expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("source unreadable"))).toBe(true);
-    read.mockRestore();
   });
   it("does not load or write an old day when today's read finishes after a graph switch (I-20)", async () => {
     resetStore();
-    let finish!: (page: PageRead | null) => void;
-    const read = vi.spyOn(backend(), "getPage").mockImplementationOnce(() =>
+    const now = new Date();
+    const today = journal(now, "journals/old.md");
+    const donor = journal(dateBefore(now, 1), "journals/cold.md");
+    let finish!: (page: JournalDayAnswer) => void;
+    const read = vi.spyOn(backend(), "journalDay").mockImplementationOnce(() =>
       new Promise((resolve) => { finish = resolve; })
     );
-    const carrying = carryDay("2026-09-25");
-    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(journalTitle(new Date()), "journal"));
+    const carrying = carryDay(loadedDayDestination(donor));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(today.day));
     resetStore();
     loadSingle({ name: "New graph", kind: "page", title: "New graph", pre_block: null, blocks: [] });
     // The new graph's window is bound, so any write the old carry started would reach the host.
     await bindTestHost();
     const writes = spyPageWrites();
-    finish({ name: journalTitle(new Date()), kind: "journal", title: "Today", id: "journals/old.md", pre_block: null, blocks: [] });
+    finish(answer(today.day!, today));
     await carrying;
     expect(doc.feed).toEqual(["New graph"]);
     expect(pageByName(journalTitle(new Date()))).toBeUndefined();
@@ -81,19 +102,19 @@ describe("carry binding", () => {
     const y = new Date();
     y.setDate(y.getDate() - 1);
     const source = journalTitle(y);
-    const stray: PageRead = { id: `pages/${today}.md`, rev: "s1", name: today, kind: "journal", title: today, pre_block: null,
+    const stray: PageRead = { id: `pages/${today}.md`, rev: "s1", name: today, kind: "journal", title: today, pre_block: null, day: localDayKey(),
       blocks: [{ id: "stray", raw: "stray text", collapsed: false, children: [] }] };
-    const sourceDto: PageRead = { id: "journals/source.md", rev: "r1", name: source, kind: "journal", title: source, pre_block: null,
+    const sourceDto: PageRead = { id: "journals/source.md", rev: "r1", name: source, kind: "journal", title: source, pre_block: null, day: localDayKey(y),
       blocks: [{ id: "task", raw: "TODO carry me", collapsed: false, children: [] }] };
-    const canonical: PageRead = { id: "journals/canonical.md", rev: "c1", name: today, kind: "journal", title: today, pre_block: null, blocks: [] };
+    const canonical: PageRead = { id: "journals/canonical.md", rev: "c1", name: today, kind: "journal", title: today, pre_block: null, blocks: [], day: localDayKey() };
     const { disk, writes } = diskOf({ [stray.id]: structuredClone(stray), [sourceDto.id]: structuredClone(sourceDto), [canonical.id]: structuredClone(canonical) });
     loadSingle(stray);
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
     setRaw(pageByName(today)!.roots[0], "stray edited");
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (name === today ? structuredClone(canonical) : null) as never);
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(answer(canonical.day!, canonical));
 
-    await carryDay(source);
+    await carryDay(loadedDayDestination(sourceDto));
     expect(await flushAll()).toBe(true);
 
     // The unsaved input itself is written, to its own file; the tasks reach no file.
@@ -117,20 +138,20 @@ describe("carry binding", () => {
     const y = new Date();
     y.setDate(y.getDate() - 1);
     const source = journalTitle(y);
-    const stray: PageRead = { id: `pages/${today}.md`, rev: "s1", name: today, kind: "journal", title: today, pre_block: null,
+    const stray: PageRead = { id: `pages/${today}.md`, rev: "s1", name: today, kind: "journal", title: today, pre_block: null, day: localDayKey(),
       blocks: [{ id: "stray", raw: "stray text", collapsed: false, children: [] }] };
-    const sourceDto: PageRead = { id: "journals/source.md", rev: "r1", name: source, kind: "journal", title: source, pre_block: null,
+    const sourceDto: PageRead = { id: "journals/source.md", rev: "r1", name: source, kind: "journal", title: source, pre_block: null, day: localDayKey(y),
       blocks: [{ id: "task", raw: "TODO carry me", collapsed: false, children: [] }] };
-    const canonical: PageRead = { id: "journals/canonical.md", rev: "c1", name: today, kind: "journal", title: today, pre_block: null,
+    const canonical: PageRead = { id: "journals/canonical.md", rev: "c1", name: today, kind: "journal", title: today, pre_block: null, day: localDayKey(),
       blocks: [{ id: "morning", raw: "morning", collapsed: false, children: [] }] };
     const { disk, writes } = diskOf({ [stray.id]: structuredClone(stray), [sourceDto.id]: structuredClone(sourceDto), [canonical.id]: structuredClone(canonical) });
     loadSingle(stray);
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
-    vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (name === today ? structuredClone(canonical) : null) as never);
-    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, as_of_day: 0 } as never);
+    vi.spyOn(backend(), "journalDay").mockResolvedValue(answer(canonical.day!, canonical));
+    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: 0 } as never);
 
-    await carryDay(source);
+    await carryDay(loadedDayDestination(sourceDto));
     expect(await flushAll()).toBe(true);
     const written = (path: string) => writes.filter(([at]) => at === path).map(([, dto]) => dto);
     expect(written("journals/canonical.md").some((dto) => JSON.stringify(dto).includes("TODO carry me"))).toBe(true);
@@ -141,5 +162,129 @@ describe("carry binding", () => {
     expect(todayRaws.filter((raw) => raw.includes("TODO carry me"))).toHaveLength(1);
     expect(todayRaws).toContain("morning");
     vi.restoreAllMocks();
+  });
+});
+
+describe("held carry destinations", () => {
+  const start = new Date(2026, 10, 2, 12);
+  const tomorrow = dateBefore(start, -1);
+  const fixture = async ({ proposed = false } = {}) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+    await initParser();
+    resetStore();
+    setToasts([]);
+    const today = journal(start, "journals/today.md", "today note");
+    const next = journal(tomorrow, "journals/next.md", "next note");
+    const cold = journal(dateBefore(start, 1), "journals/cold.md", "TODO cold");
+    const warm = journal(dateBefore(start, 2), "journals/warm.md", "TODO warm");
+    warm.blocks.push({ id: "warm-note", raw: "warm note", children: [], collapsed: false });
+    const stored = proposed ? [next, cold, warm] : [today, next, cold, warm];
+    const { disk, files } = diskOf(Object.fromEntries(stored.map(p => [p.id, p])));
+    loadSingle(warm);
+    ensurePageLoaded(next);
+    const host = installDiskHost(await bindTestHost(), disk);
+    const selected = proposed ? { ...today, rev: null } : today;
+    const days = new Map([selected, next, cold, warm].map(page => [page.day!, page]));
+    let release!: () => void;
+    let entered!: () => void;
+    const paused = new Promise<void>(resolve => { entered = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
+      if (day === cold.day) { entered(); await gate; }
+      return answer(day, days.get(day) ?? null, proposed && day === today.day);
+    });
+    vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => {
+      if (path === cold.id) { entered(); await gate; }
+      return [today, next, cold, warm].find(page => page.id === path) ?? null;
+    });
+    const saved = (page: PageRead) => files[page.id]?.blocks.map(b => b.raw) ?? [];
+    return { today, next, cold, warm, files, host, saved, paused, release };
+  };
+
+  it("move_day_at_commit keeps the start day after midnight during a donor read", async () => {
+    const { today, next, cold, paused, release, saved } = await fixture();
+    const carrying = carryDay(loadedDayDestination(cold));
+    await paused;
+    vi.setSystemTime(tomorrow);
+    release();
+    await carrying;
+    expect(saved(today)).toContain("TODO cold");
+    expect(saved(next)).toEqual(["next note"]);
+    expect(saved(cold)).toEqual([]);
+  });
+
+  it("late_previous_day keeps the day sampled before reading the inventory", async () => {
+    const { today, next, cold, paused, release, saved } = await fixture();
+    let publish!: (days: number[]) => void;
+    const inventory = vi.spyOn(backend(), "journalContentDays").mockImplementationOnce(() =>
+      new Promise(resolve => { publish = resolve; }));
+    const carrying = carryPrevDay();
+    expect(inventory).toHaveBeenCalledOnce();
+    vi.setSystemTime(tomorrow);
+    publish([cold.day!, today.day!]);
+    await paused;
+    release();
+    await carrying;
+    expect(saved(today)).toContain("TODO cold");
+    expect(saved(next)).toEqual(["next note"]);
+    expect(saved(cold)).toEqual([]);
+  });
+
+  it("evicted_donor_stops_batch leaves the evicted donor and still moves the other", async () => {
+    const { today, cold, warm, paused, release, saved, host } = await fixture();
+    const carrying = carryDaysBack(2);
+    await paused;
+    forgetPage(warm.name);
+    release();
+    await carrying;
+    expect(saved(today)).toContain("TODO cold");
+    expect(saved(cold)).toEqual([]);
+    expect(saved(warm)).toEqual(["TODO warm", "warm note"]);
+    expect(vi.mocked(backend().journalDay).mock.calls).toEqual([[today.day], [cold.day]]);
+    expect(host.move).toHaveBeenCalledOnce();
+  });
+
+  it("receiver_by_title reports another same-day file without moving tasks to it", async () => {
+    const { today, cold, paused, release, saved, files, host } = await fixture();
+    const carrying = carryDay(loadedDayDestination(cold));
+    await paused;
+    const alternate = journal(start, "pages/alternate.md", "alternate note");
+    files[alternate.id] = alternate;
+    expect(ensurePageLoaded(alternate)).toBeNull();
+    release();
+    await carrying;
+    expect(host.move).not.toHaveBeenCalled();
+    expect(saved(today)).toEqual(["today note"]);
+    expect(saved(alternate)).toEqual(["alternate note"]);
+    expect(saved(cold)).toEqual(["TODO cold"]);
+    expect(toasts().some(toast => toast.key.includes("carry-receiver-unavailable"))).toBe(true);
+  });
+
+  it("all_or_nothing_freshness accepts the receiver after its first save", async () => {
+    const { today, cold, paused, release, saved } = await fixture({ proposed: true });
+    const carrying = carryDay(loadedDayDestination(cold));
+    await paused;
+    setRaw(pageByName(today.name)!.roots[0], "saved while carry was pending");
+    expect(await flushAll()).toBe(true);
+    expect(saved(today)).toEqual(["saved while carry was pending"]);
+    release();
+    await carrying;
+    expect(saved(today)).toEqual(["saved while carry was pending", "TODO cold"]);
+    expect(saved(cold)).toEqual([]);
+  });
+
+  it("drop_revised_donor carries that donor's current tasks after an unrelated save", async () => {
+    const { today, cold, warm, paused, release, saved } = await fixture();
+    const carrying = carryDaysBack(2);
+    await paused;
+    setRaw(pageByName(warm.name)!.roots[1], "warm note edited");
+    expect(await flushAll()).toBe(true);
+    expect(saved(warm)).toEqual(["TODO warm", "warm note edited"]);
+    release();
+    await carrying;
+    expect(saved(today)).toEqual(["today note", "TODO cold", "TODO warm"]);
+    expect(saved(cold)).toEqual([]);
+    expect(saved(warm)).toEqual(["warm note edited"]);
   });
 });

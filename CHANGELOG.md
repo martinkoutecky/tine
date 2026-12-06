@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Carrying unfinished tasks keeps the journal selected when you start, even across midnight. If that journal becomes unavailable or shares its title with a source journal, Tine explains why the carry stopped (internal REG-CARRY-HELD-JOURNAL).
 - The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
 - Journal title formats without a year use the default `MMM do, yyyy`. Tine shows a notice and explains the fallback in Journals settings. A saved journal view whose old title matches no file or date closes when opened (UI-RESTORED-JOURNAL-TITLE).
 - Journal title formats that use only two-digit years now use the same fallback, so dates in different centuries have distinct titles. A `yyyy` field requires four digits in links, typed dates, filenames and authored titles. A short link such as `[[26-11-02]]` can open and save an ordinary page with that name. When a saved name or path still finds a journal file, the restored tab, split pane or sidebar card shows its current title and body (UI-SHORT-YEAR-JOURNAL-TITLE, REG-SHORT-YEAR-FILE-CLAIM, UI-RESTORED-SHORT-YEAR-JOURNAL-BODY).
@@ -25,6 +26,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Published pages render query macros spelled in mixed case, such as `{{Query …}}` and `{{TINE-QUERY …}}`, as queries.
+- Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
+- Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
+- When the graph window retries the same Quick Capture, it keeps the journal day it already selected. A mobile share keeps its journal day once its inbox record is stored and stays pending if its selected file or creation destination changes (internal UI-SHARE-DAY-AT-RETRY, UI-SHARE-REPLAY-DAY-TARGET).
+- After **Create page** in the Quick Switcher saves a file, the switcher opens that file.
+- Confirming Delete on a page or journal with no file keeps a file created for that name while the dialog was open (internal UI-PAGE-IDENTITY-EMPTY-DELETE-CONFIRMATION).
 - Folding and unfolding a block embed with its arrow keeps an authored `collapsed` value such as `Keep this` on the block holding the embed. A copied block whose `collapsed` value is `TRUE` pastes open.
 - In a sheet table, pressing a date chip no longer starts a cell selection, and double-clicking a link in a field cell no longer selects the cell or opens its field editor.
 - Ctrl+Backspace and Ctrl+Delete in the classic editor keep adjacent blocks separate.

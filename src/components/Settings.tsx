@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
@@ -108,7 +109,7 @@ import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { activeWindow, listen } from "../windowRealm";
-import { pref, setPref } from "../prefs";
+import { filePref, pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
   { id: "themes", label: msg("themes-themes") },
@@ -927,7 +928,7 @@ function EditorTab(props: { search: string }): JSX.Element {
 
 function JournalsTab(props: { search: string }): JSX.Element {
   // Quick-capture Enter behaviour (app-level setting, read by the capture window).
-  const [captureEnterFiles, setCaptureEnterFiles] = createSignal(false);
+  const [captureEnterFiles, setCaptureEnterFiles] = createSignal(filePref("capture_enter_files").defaultValue);
   let captureChanged = false;
   let captureAlive = true;
   onCleanup(() => { captureAlive = false; });
@@ -1091,7 +1092,7 @@ function SectionsPageNote(): JSX.Element {
     <Show when={page()}>
       {(name) => <div class="settings-sections-note">
         {render(msg("settings-sections-page", { page: name() }))}{" "}
-        <button type="button" class="settings-link" onClick={() => { closeSettings(); open({ name: name(), pageKind: "page" }); }}>{render(msg("settings-sections-open"))}</button>
+        <button type="button" class="settings-link" onClick={() => { closeSettings(); open(pageTarget({ name: name(), pageKind: "page" })); }}>{render(msg("settings-sections-open"))}</button>
       </div>}
     </Show>
   );
@@ -1101,7 +1102,7 @@ function BackupsTab(): JSX.Element {
   let alive = true;
   onCleanup(() => { alive = false; });
   const refreshScope = {};
-  const [keep, setKeep] = createSignal(12);
+  const [keep, setKeep] = createSignal(filePref("backup_keep").defaultValue);
   const [list, setList] = createSignal<BackupInfo[]>([]);
   const [busy, setBusy] = createSignal(false);
   const [loading, setLoading] = createSignal(true);
@@ -1276,11 +1277,11 @@ function JournalConflictsPanel(): JSX.Element {
     await writeOwned(owner, reconcile(() => backend().trashJournalFile(name, "delete-page"), msg("settings-ui-moved-to-trash", { name })));
   };
   const openFileRow = (file: JournalFile, title: string) => {
-    open({ name: title, pageKind: "journal", path: file.path });
+    open(pageTarget({ name: title, pageKind: "journal", path: file.path }));
     closeSettings();
   };
   const openDay = (title: string) => {
-    open({ name: title, pageKind: "journal" });
+    open(pageTarget({ name: title, pageKind: "journal" }));
     closeSettings();
   };
   return (
@@ -1346,12 +1347,14 @@ function FilesTab(props: { search: string }): JSX.Element {
   const dragExample = () => formatAssetName(assetNameFormat(), "Holiday Photo.JPG", sampleDate);
   const pasteExample = () => formatAssetName(assetNameFormat(), undefined, sampleDate);
   // File-watch mechanism (device-local). Loaded from the backend on mount.
-  const [watchMode, setWatchMode] = createSignal<"inotify" | "poll">("inotify");
+  const watchSetting = filePref("watch_mode");
+  const [watchMode, setWatchMode] = createSignal(watchSetting.defaultValue);
   let watchChanged = false;
   let watchAlive = true;
   onCleanup(() => { watchAlive = false; });
   loadPreference(watchMode, setWatchMode, () => backend().getWatchMode(),
-    (value) => value === "poll" ? "poll" : "inotify", "file watcher mode", () => watchAlive && !watchChanged);
+    (value) => value === "poll" || value === "inotify" ? value : watchSetting.defaultValue,
+    "file watcher mode", () => watchAlive && !watchChanged);
   const changeWatchMode = (m: "inotify" | "poll") => {
     if (m === watchMode()) return;
     watchChanged = true;

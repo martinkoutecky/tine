@@ -14,9 +14,10 @@ use tine_store::io_error::{
     after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
 };
 
+use tine_base::format::Format;
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use tine_core::doc::Document;
-use tine_core::model::{sync_conflict_base, Format, PageDto, SyncConflict};
+use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::sync_diff::{self, SyncConflictDiff};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
@@ -402,7 +403,7 @@ pub(crate) struct PreRegions {
 
 pub(crate) fn pre_regions(text: &str, fmt: Format) -> PreRegions {
     let org = fmt == Format::Org;
-    let regions = tine_core::block_regions::parse_document(text, org);
+    let regions = tine_outline::block_regions::parse_document(text, org);
     let mut found = PreRegions {
         props: HashMap::new(),
         containers: Vec::new(),
@@ -531,7 +532,7 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                 None => extra_props.push(line.to_owned()),
                 Some((_, mine_value)) if mine_value.trim() == value.trim() => {}
                 Some((at, mine_value))
-                    if tine_core::query::atom::is_editable_linkable_built_in(key) =>
+                    if tine_text::property_keys::is_og_linkable_property_key(key) =>
                 {
                     let split = |v: &str| -> Vec<String> {
                         v.split(tine_core::refs::is_linkable_property_separator)

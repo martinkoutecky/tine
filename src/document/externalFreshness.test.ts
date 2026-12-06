@@ -7,9 +7,7 @@ import { initParser } from "../render/parse";
 import { backend, type GraphChange } from "../backend";
 import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, resetStore, setRaw } from "./index";
 import { doc } from "./model";
-import { dataRev } from "../dataRevision";
-import { bumpDataRev } from "../graphSession";
-import { changed as changedKey } from "../changeKeys";
+import { flushChangeKeys, fullChangeKeyFlushCount, changed as changedKey } from "../changeKeys";
 import { applyGraphAnswers } from "../graphAnswers";
 import { resultsEpoch } from "../queryResultsEpoch";
 import type { GraphAnswersChange } from "../backend";
@@ -70,9 +68,9 @@ describe("a checkout-sized batch (graph-changed-bulk)", () => {
     const changes = [changed("Open"), changed("Dirty"), changed("Jan 1st, 2026", "journal"), changed("Jan 2nd, 2026", "journal"),
       ...Array.from({ length: 36 }, (_, i) => changed(`Elsewhere ${i}`))];
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => (Object.values(disk).find((p) => p.id === path) ?? null) as never);
-    const before = dataRev();
+    const before = fullChangeKeyFlushCount();
     await applyGraphChangesBulk({ changes });
-    expect(dataRev()).toBe(before + 1);
+    expect(fullChangeKeyFlushCount()).toBe(before + 1);
     expect(reads.filter((name) => name.startsWith("Elsewhere"))).toEqual([]);
     expect(raws("Open")).toEqual(["new open"]);
     expect(raws("Dirty")).toEqual(["mine"]);
@@ -121,12 +119,12 @@ const queryAnswers = (rev: string, queryTo: string[] = [], name = "elsewhere"): 
     tagTableMembershipTo: [], refsTo: [], queryTo, props: {}, inventoryChanged: false } });
 
 it.each(["publication-first", "reload-first"])("GH #907: %s deliveries do not turn duplicate precise evidence into full search invalidation", async (order) => {
-  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+  applyGraphAnswers(queryAnswers("1")); flushChangeKeys(true);
   const before = changedKey("query:search-tab");
   const publication = { changes: [], answers: { ...queryAnswers("2"), writerSession: host.session } };
   const reload = { ...changed("Elsewhere"), answers: queryAnswers("2") };
   if (order === "publication-first") {
-    await applyGraphChangesBulk(publication); bumpDataRev(true);
+    await applyGraphChangesBulk(publication); flushChangeKeys(true);
     await applyGraphChange(reload);
   } else {
     await applyGraphChange(reload);
@@ -139,7 +137,7 @@ it.each(["publication-first", "reload-first"])("GH #907: %s deliveries do not tu
 });
 
 it("a watcher change releases still-staged relevant evidence only once", async () => {
-  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+  applyGraphAnswers(queryAnswers("1")); flushChangeKeys(true);
   const answers = queryAnswers("2", ["search-tab"]);
   const publication = { changes: [], answers: { ...answers, writerSession: host.session } };
   const before = changedKey("query:search-tab");
@@ -154,7 +152,7 @@ it("a watcher change releases still-staged relevant evidence only once", async (
 
 it("GH #907: a continuous host publication stream releases a mounted reader on each relevant write", async () => {
   vi.useFakeTimers();
-  applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+  applyGraphAnswers(queryAnswers("1")); flushChangeKeys(true);
   const reads = vi.fn();
   const dispose = createRoot(dispose => {
     createEffect(() => reads(changedKey("query:search-tab")));
@@ -175,10 +173,10 @@ it("GH #907: a continuous host publication stream releases a mounted reader on e
 it("this window's save publication leaves its result ticket valid and its reader staged", async () => {
   vi.useFakeTimers();
   try {
-    applyGraphAnswers(queryAnswers("1")); bumpDataRev(true);
+    applyGraphAnswers(queryAnswers("1")); flushChangeKeys(true);
     ensurePageLoaded(page("Edited", ["before"]));
     const submit = vi.spyOn(backend(), "pageSubmit").mockResolvedValue(null);
-    vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, rev: "saved" })));
+    vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, path: need.key, rev: "saved" })));
     setRaw(pageByName("Edited")!.roots[0], "after");
     const saving = flushPage("Edited");
     await vi.advanceTimersByTimeAsync(0);

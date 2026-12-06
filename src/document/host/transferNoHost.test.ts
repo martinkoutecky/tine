@@ -9,7 +9,8 @@ import { pushUndo, undo } from "../history";
 import { capturePages, persistTransfer } from "./wiring";
 import { bindTestHost } from "./wiring.test.support";
 import { toasts, setToasts } from "../../toasts";
-import { journalTitle } from "../../journal";
+import { journalTitle, localDayKey } from "../../journal";
+import { loadedDayDestination } from "../../routeTypes";
 import type { BlockDto, PageDto } from "../../types";
 
 // L2-14 (arrival audit 2026-10-22): with no page host (startup before the bind
@@ -61,8 +62,10 @@ it("L2-14: carrying tasks to today with no page host reports it was not saved an
   resetStore();
   setToasts([]);
   const today = journalTitle(new Date());
-  loadFeed([journal(today, [""]), journal("Older", ["TODO carry me", "note"])]);
-  const { persisted } = carryUnfinished(["Older"], true, null);
+  const receiver = { ...journal(today, [""]), id: "journals/today.md", day: localDayKey() };
+  const donor = { ...journal("Older", ["TODO carry me", "note"]), id: "journals/older.md", day: 20260925 };
+  loadFeed([receiver, donor]);
+  const { persisted } = carryUnfinished(loadedDayDestination(receiver)!, [loadedDayDestination(donor)!], true, null);
   expect(await persisted).toBe(false);
   expect(raws("Older")).toEqual(["TODO carry me", "note"]);
   expect(raws(today)).toEqual([""]);
@@ -129,14 +132,14 @@ it("L2-14: undo of a cross-page move with no page host is refused and restored",
 it("L2-14: a multi-page edit with no block moving between pages stays an ordinary edit, with or without a host", async () => {
   loadPair();
   // No transfer edge: two independent page edits are noted and saved when the host binds.
-  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toBe(true);
+  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toEqual({ receiver: null });
   expect(isDirty("Src")).toBe(true);
   expect(isDirty("Dst")).toBe(true);
   expect(toasts()).toEqual([]);
   // With a host the same call is the host's ordinary dirty marking.
   loadPair();
   await bindTestHost();
-  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toBe(true);
+  expect(await persistTransfer(capturePages(["Src", "Dst"]), "replace-page", [])).toEqual({ receiver: null });
   expect(isDirty("Src")).toBe(true);
   expect(toasts()).toEqual([]);
 });

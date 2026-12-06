@@ -3,16 +3,18 @@
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { remote } from "webdriverio";
 import { currentPageTitle, openPageByLink, openPageByName } from "./lib/e2e-navigation.mjs";
-import { answerNativeDialog } from "./lib/e2e-native-dialog.mjs";
+import { answerNativeDialog, nativeDialogWindows } from "./lib/e2e-native-dialog.mjs";
 import { blurEditor, editorSelector, editorText, selectEditor } from "./lib/e2e-block-editor.mjs";
 
-const root = fs.mkdtempSync("/tmp/tine-qc1-identity-");
+const root = fs.mkdtempSync(join(tmpdir(), "tine-qc1-identity-"));
 const graph = `${root}/graph`;
 for (const dir of ["pages", "journals", "logseq"]) fs.mkdirSync(`${graph}/${dir}`, { recursive: true });
 for (const dir of ["data", "config", "cache"]) fs.mkdirSync(`${root}/xdg/${dir}`, { recursive: true });
-fs.writeFileSync(`${graph}/logseq/config.edn`, "{:file/name-format :triple-lowbar}\n");
+fs.writeFileSync(`${graph}/logseq/config.edn`, '{:file/name-format :triple-lowbar :journal/page-title-format "yyyy_MM_dd"}\n');
 fs.writeFileSync(`${graph}/pages/Example___Namespace.md`, "- namespace body\n");
 fs.writeFileSync(`${graph}/pages/Clean___Namespace.md`, "- clean body\n");
 fs.writeFileSync(`${graph}/pages/Untouched.md`, "- sibling survives\n");
@@ -27,6 +29,12 @@ const twinText = "title:: Foo\n\n- Twin body\n";
 fs.writeFileSync(canonicalFile, "icon:: canon\n\n- Canonical body\n");
 fs.writeFileSync(twinFile, twinText);
 fs.writeFileSync(`${graph}/pages/Name Links.md`, "- Follow [[Foo]]\n- Start [[Missing]]\n");
+const latePages = [
+  { name: "Late Menu", file: "pages/Late Menu.md", entry: "actions" },
+  { name: "2026_11_04", file: "journals/2026_11_04.md", entry: "title", journal: true },
+  { name: "Late Link", file: "pages/Late Link.md", entry: "link" },
+];
+fs.writeFileSync(`${graph}/pages/Late Links.md`, latePages.map(({ name }) => `- [[${name}]]\n`).join(""));
 const retireFile = `${graph}/pages/Retire.md`;
 fs.writeFileSync(retireFile, "- Retire this file from [[Retire Link]]\n");
 fs.writeFileSync(`${graph}/pages/Retire Link.md`, "- Follow [[Retire]]\n");
@@ -52,6 +60,55 @@ async function openNameLinkMenu(link = fooLink) {
     bubbles: true, cancelable: true, button: 2, clientX: 300, clientY: 200,
   })), link);
   await action("open").waitForExist();
+}
+
+async function exerciseEmptyDeleteConfirmation() {
+  const unexpected = [];
+  for (const { name, file, entry, journal } of latePages) {
+    await openPageByName(browser, "Late Links");
+    await openPageByLink(browser, name);
+    const path = `${graph}/${file}`;
+    assert.ok(!fs.existsSync(path), `${name} should open without a file`);
+    if (entry === "actions") {
+      await browser.$(`${main} [data-page-actions-trigger]`).click();
+    } else if (entry === "title") {
+      await openNameLinkMenu(`${main} .page-title`);
+    } else {
+      await openPageByName(browser, "Late Links");
+      await openNameLinkMenu(`${main} a.page-ref[data-ref="${name.toLowerCase()}"]`);
+    }
+    const remove = action(journal ? "delete-journal" : "delete-page");
+    await remove.waitForExist();
+    await remove.click();
+    await browser.waitUntil(() => nativeDialogWindows(env).length > 0, {
+      timeout: 8_000, timeoutMsg: `${entry}: deletion prompt did not open`,
+    });
+    const body = `- Text from another writer for ${name}\n`;
+    fs.writeFileSync(path, body);
+    await answerNativeDialog("yes", { env });
+    await browser.waitUntil(async () => !fs.existsSync(path) || await browser.execute(() =>
+      [...document.querySelectorAll(".toast-error")].some(toast => toast.textContent.includes("target changed"))),
+    { timeout: 8_000, timeoutMsg: `${entry}: Delete did not refuse a changed target` });
+    if (!fs.existsSync(path)) unexpected.push(`${entry} trashed ${file}`);
+    else assert.equal(fs.readFileSync(path, "utf8"), body);
+    await browser.execute(() => document.querySelectorAll(".toast-close").forEach(button => button.click()));
+  }
+  assert.deepEqual(unexpected, []);
+  assert.ok(!fs.existsSync(`${graph}/logseq/.tine-trash`));
+  console.log("PASS page actions, journal title and link Delete keep files created during confirmation");
+
+  await openPageByLink(browser, "Late Link");
+  await browser.waitUntil(async () => (await mainBody()).includes("Text from another writer for Late Link"), {
+    timeout: 8_000, timeoutMsg: "the file kept by Delete did not open",
+  });
+  await openPageByName(browser, "Late Links");
+  await openNameLinkMenu(`${main} a.page-ref[data-ref="late link"]`);
+  await action("delete-page").click();
+  await answerNativeDialog("yes", { env });
+  await browser.waitUntil(() => !fs.existsSync(`${graph}/pages/Late Link.md`), {
+    timeout: 8_000, timeoutMsg: "a fresh confirmation did not delete the file the view held",
+  });
+  console.log("PASS link Delete succeeds once the new file is the held target");
 }
 
 async function exerciseLinkDeleteRetirement() {
@@ -169,6 +226,7 @@ async function exerciseNameIdentity() {
     assert.ok(fs.existsSync(canonicalFile), "Delete removed the resolver's pages/Foo.md");
     assert.deepEqual([canonicalFile, twinFile].map(file => fs.readFileSync(file, "utf8")), originals);
   });
+  await browser.execute(() => document.querySelector(".ctx-overlay")?.click());
   await check("new page keeps its body on first save", async () => {
     await openPageByName(browser, "Name Links");
     await openPageByLink(browser, "Missing");
@@ -195,6 +253,7 @@ try {
     capabilities: { browserName: "wry", "wdio:enforceWebDriverClassic": true,
       "tauri:options": { application: process.env.TINE_APP } }, connectionRetryCount: 0 });
   await browser.$(".ls-block, .page-title").waitForExist({ timeout: 30_000 });
+  await exerciseEmptyDeleteConfirmation();
   await openPageByName(browser, "Example/Namespace");
   await browser.$(".nav-first-level.nav-section-toggle:not([data-sidebar-section])").click();
   await browser.waitUntil(async () => browser.execute(() =>

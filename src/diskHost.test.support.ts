@@ -153,7 +153,7 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
         return !need.witness || JSON.stringify(state ? disk.read(need.key, state.name) : null).includes(need.witness);
       }) ? needs.flatMap(({ key }) => {
         const saved = held.get(key)?.saved;
-        return saved ? [{ key, ...saved }] : [];
+        return saved ? [{ key, path: key, ...saved }] : [];
       }) : false),
     // A delete the host applies: the fake disk models the files a test saves,
     // not every page the test loaded, so a delete answers as for a file that exists.

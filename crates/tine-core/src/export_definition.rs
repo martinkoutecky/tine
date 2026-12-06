@@ -23,7 +23,8 @@
 //! so a selector spelling an alias selects nothing and a rename leaves it
 //! alone.
 
-use crate::doc::{property_key_norm, DocBlock};
+use crate::doc::DocBlock;
+use tine_text::property_keys::fold_property_key;
 
 /// The destination properties that make a query block an export definition.
 pub const DESTINATION_KEYS: [&str; 2] = [crate::tine_keys::EXPORT, "tine.share"];
@@ -44,7 +45,7 @@ pub fn is_definition(block: &DocBlock) -> bool {
         .projection()
         .properties()
         .iter()
-        .any(|(key, _)| DESTINATION_KEYS.contains(&property_key_norm(key).as_str()))
+        .any(|(key, _)| DESTINATION_KEYS.contains(&fold_property_key(key).as_str()))
 }
 
 #[cfg(test)]

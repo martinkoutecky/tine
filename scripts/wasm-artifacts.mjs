@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 
 export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-// Fixed ceilings of 1,597,853 parser bytes and 4,828,584 browser-core bytes.
-// Every build path applies them. Wasm-opt output can vary by a few hundred
-// bytes between hosts (CI, F-Droid).
+// Fixed size ceilings, about 0.5% above the committed modules (1,551,997 and
+// 4,631,781 bytes on 2026-11-22): wasm-opt's output differs by a few hundred
+// bytes between hosts (CI, F-Droid), and every build path applies the same
+// ceiling. Growth past one is a decision, not an automatic raise.
 // 2026-11-23, browser core slice 5a: the core ceiling moved to 4,768,000 for the
 // mock's edit API (measured: submit through the one page serializer 54.7k,
 // file replace 36.1k, five shared answers 20.3k; tine-agents
@@ -26,10 +27,12 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // 2026-12-02, the page-name key moved to the names crate: the parser ceiling moved to 1,597,630 and the core ceiling to 4,827,099 (measured 1,596,630 and 4,826,099).
 // The shared task vocabulary measures 1,596,493 parser bytes and 4,826,449
 // browser-core bytes.
-// 2026-12-04, journal year widths: measured 1,596,853 parser and 4,827,584 browser-core bytes, with 1,000 bytes of headroom each.
 export const wasmArtifacts = [
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_597_853 },
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_828_584 },
+  // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
+  // 2026-12-06: the title-format refusal on the merged source measured 1,694,979 bytes. Ceiling 1,696,979 (measured plus 2,000).
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_696_979 },
+  // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

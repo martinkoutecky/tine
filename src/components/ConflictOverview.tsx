@@ -2,7 +2,7 @@ import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { type PaneRouter, open as openAt } from "../navigation";
+import { pageTarget, type PaneRouter, open as openAt } from "../navigation";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
@@ -72,7 +72,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
   };
   const orphans = (): SyncConflict[] => syncConflicts().filter((c) => !c.base_path);
   const open = (conflict: ConflictObject, event: MouseEvent) => {
-    const target = { name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path };
+    const target = pageTarget({ name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path });
     // Shift- or middle-click keeps the overview in view beside the page.
     openAt(target, event.shiftKey || event.button === 1 ? "sidebar" : "here", { router: props.router });
   };
@@ -112,7 +112,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                           <div class="conflict-overview-name-files">
                           <For each={conflict.sides}>{(side, index) => <Show when={side.path}>
                             <button class="settings-btn" onClick={(event) => {
-                              const target = { name: conflict.page_name, pageKind: side.kind ?? conflict.kind, path: side.path! };
+                              const target = pageTarget({ name: conflict.page_name, pageKind: side.kind ?? conflict.kind, path: side.path! });
                               openAt(target, event.shiftKey ? "sidebar" : "here", { router: props.router });
                             }}>{side.label}{index() === 0 ? ` · ${t("conflict-overview-opening-file")}` : ""}</button>
                           </Show>}</For>

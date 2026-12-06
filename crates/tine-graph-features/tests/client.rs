@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use tine_base::format::Format;
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.
@@ -455,9 +456,7 @@ fn config_setters_match_legacy_values_and_bytes() {
         }),
         ("outdenting", |s| config::set_logical_outdenting(s, true)),
         ("guide", |s| config::set_guide_announced(s, true)),
-        ("format", |s| {
-            config::set_preferred_format(s, tine_core::model::Format::Org)
-        }),
+        ("format", |s| config::set_preferred_format(s, Format::Org)),
         ("journal_title", |s| {
             config::set_journal_page_title_format(s, "yyyy-MM-dd")
         }),
@@ -1542,12 +1541,8 @@ fn legacy_pdf_artifacts_stay_on_open_and_match_after_write_migration() {
         include_bytes!("fixtures/legacy_pdf_artifacts_stay_on_open_and_match_after_write_migration/after_migration/assets/My Paper.edn"),
     )
     .unwrap();
-    let page = tine_ops::pdf::hls_page_document_for_format(
-        pdf_name,
-        "My Paper",
-        &[h.clone()],
-        tine_core::model::Format::Md,
-    );
+    let page =
+        tine_ops::pdf::hls_page_document_for_format(pdf_name, "My Paper", &[h.clone()], Format::Md);
     fs::write(
         a.join("pages").join(format!("hls__{legacy}.md")),
         tine_core::doc::serialize(&page),
@@ -1662,12 +1657,8 @@ fn malformed_sidecar_refusal_matches_legacy_text_and_keeps_bytes() {
 fn annotation_notes_survive_update_with_legacy_bytes() {
     let _integration_guard = crate::integration_lock();
     let h = highlight("one");
-    let mut doc = tine_ops::pdf::hls_page_document_for_format(
-        "paper.pdf",
-        "Paper",
-        &[h.clone()],
-        tine_core::model::Format::Md,
-    );
+    let mut doc =
+        tine_ops::pdf::hls_page_document_for_format("paper.pdf", "Paper", &[h.clone()], Format::Md);
     doc.roots[0]
         .children
         .push(tine_core::doc::DocBlock::new("private note"));
@@ -1941,7 +1932,7 @@ fn page_merge_delete_and_rescue_match_legacy_bytes() {
                 session,
                 "delete",
                 tine_names::PageKind::Page,
-                None
+                Some(page.as_str()),
             )
             .unwrap(),
             tine_store::PageOperation::Applied

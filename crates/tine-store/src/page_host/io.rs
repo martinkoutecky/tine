@@ -230,6 +230,8 @@ pub(super) trait HostIo {
     /// stay bounded by the unresolved pairs and are not one per page ever
     /// saved. A later own publication takes a new one.
     fn release_durable(&mut self, _page: &str) {}
+    /// Drop adapter-owned admission state after the host releases the key.
+    fn release_admission(&mut self, _page: &str) {}
     /// The page file's alternate-extension twin (`.md` ↔ `.org`), if one
     /// exists: another file claiming the page's name (STEP3 §3.2, Q9).
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>>;

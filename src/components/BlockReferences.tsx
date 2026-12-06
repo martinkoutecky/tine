@@ -3,7 +3,7 @@ import { bulkCollapseTarget } from "../collapseToggle";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { createKeyedGroupCollapse } from "../referenceGroupCollapse";
 import { backend } from "../backend";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
@@ -71,8 +71,8 @@ export function BlockReferences(props: { id: string }): JSX.Element {
               <div
                 class="reference-page"
                 onMouseDown={linkMouseDown}
-                onClick={(e) => open({ name: g.page, pageKind: g.kind }, whereOf(e))}
-                onAuxClick={(e) => linkAuxClick(e, () => open({ name: g.page, pageKind: g.kind }, "background"))}
+                onClick={(e) => open(pageTarget({ name: g.page, pageKind: g.kind }), whereOf(e))}
+                onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget({ name: g.page, pageKind: g.kind }), "background"))}
                 onContextMenu={(e) => {
                   if (!shouldOpenTextContextMenu(e.target)) return;
                   e.preventDefault();

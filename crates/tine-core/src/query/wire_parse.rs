@@ -11,7 +11,7 @@ use tine_base::edn::js_whitespace;
 use tine_query::ir::{
     Attr, CmpOp, Filter, Leaf, Query, ScopedDisplaySettings, Source, Value, ViewSettings,
 };
-use tine_query::QueryInput;
+use tine_query::{FormFamily, QueryInput};
 
 /// The wire dialect a `query_parse` caller names.
 ///
@@ -32,6 +32,15 @@ pub enum QueryTextDialect {
     MacroQuery,
     /// The complete argument of a `{{tine-query …}}` macro: TQL.
     MacroTql,
+}
+
+impl From<FormFamily> for QueryTextDialect {
+    fn from(family: FormFamily) -> Self {
+        match family {
+            FormFamily::Edn => Self::MacroQuery,
+            FormFamily::Tql => Self::MacroTql,
+        }
+    }
 }
 
 impl QueryTextDialect {
@@ -313,7 +322,7 @@ pub fn parse_query_pair(
     let legacy_table = tine_query::query_edn::options(query.source.og_options())
         .is_some_and(|options| options.table)
         || block_properties.iter().any(|(key, value)| {
-            crate::doc::property_key_norm(key) == "query-table"
+            tine_text::property_keys::fold_property_key(key) == "query-table"
                 && !matches!(value.trim(), "false" | "nil")
         })
         || matches!(&query.source, tine_query::ir::Source::Og { original, .. }

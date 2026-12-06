@@ -35,7 +35,7 @@ use super::macro_extent::{page_ref_end, scan_braces, sql_quoted_end};
 pub use super::macro_extent::{query_macro_extent, MacroExtent};
 #[cfg(test)]
 use super::macro_extent::{query_macro_extents, SCAN_WORK};
-use super::FormFamily;
+use super::{macro_dialect, FormFamily};
 
 // ---------------------------------------------------------------------------
 // C1 / W3 — the one `split_trailing_map`
@@ -266,7 +266,7 @@ pub fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> 
         Err(Diagnostic::new(DiagnosticKind::Syntax, message)
             .with_span(Some(Span::from_byte_range(argument, 0, argument.len()))))
     };
-    let family = FormFamily::for_macro_name(name);
+    let family = macro_dialect(name);
     let (_, options) = split_trailing_map(argument, family);
     // The options map's closing brace is consumed by the outer `}}`, so the AST
     // span stops one byte short of the wrapper. That is the ONLY byte allowed

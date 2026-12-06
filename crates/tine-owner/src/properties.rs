@@ -2,7 +2,7 @@
 //! run in the same owner turn and guarded save as ordinary app edits.
 use serde::Deserialize;
 use serde_json::Value;
-use tine_core::model::Format;
+use tine_base::format::Format;
 use tine_store::EditKind;
 
 use crate::claimants::{journal_write_page, resolve_write_page};
@@ -52,10 +52,10 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
             let path = resolve_on(doc, page, &handle, text, args.rev.is_some())?;
             let mut next = doc.clone();
             let block = block_at_mut(&mut next.blocks, &path).expect("resolved path");
-            block.raw = tine_core::block_regions::edit(
+            block.raw = tine_outline::block_regions::edit(
                 &block.raw,
                 doc.format == Format::Org,
-                tine_core::block_regions::Edit::Property {
+                tine_outline::block_regions::Edit::Property {
                     key: args.key.clone(),
                     value: value.clone(),
                     exact: false,

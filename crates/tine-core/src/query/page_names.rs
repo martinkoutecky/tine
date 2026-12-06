@@ -5,8 +5,9 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use tine_outline::block_regions;
 use tine_query::macro_text::split_trailing_map;
-use tine_query::{query_macro_extents, FormFamily};
+use tine_query::{macro_dialect, query_macro_extents, FormFamily};
 
 /// One query macro read for its page names.
 pub(crate) struct MacroPageNames {
@@ -29,7 +30,7 @@ pub(crate) struct MacroPageNames {
 /// value read for code at most once ([`PropertyValueCode`]).
 pub(crate) fn macro_page_names(
     raw: &str,
-    regions: &crate::block_regions::BlockRegions,
+    regions: &block_regions::BlockRegions,
     is_org: bool,
 ) -> Vec<MacroPageNames> {
     let mut out = Vec::new();
@@ -41,7 +42,7 @@ pub(crate) fn macro_page_names(
         if regions.literal_at(extent.start) || value_code.contains(extent.start) {
             continue;
         }
-        let family = FormFamily::for_macro_name(&extent.name);
+        let family = macro_dialect(&extent.name);
         let argument_end = extent.end - 2;
         let argument_start = argument_end - extent.argument.len();
         let (form, _) = split_trailing_map(&extent.argument, family);
@@ -87,15 +88,15 @@ pub(crate) fn macro_page_names(
 /// order), and so are a parse's `literals` (sorted and merged).
 struct PropertyValueCode<'a> {
     raw: &'a str,
-    regions: &'a crate::block_regions::BlockRegions,
+    regions: &'a block_regions::BlockRegions,
     is_org: bool,
     /// The code ranges of each value already read, in the value's own offsets,
     /// by its index in `regions.properties`.
-    read: HashMap<usize, Vec<crate::block_regions::Range>>,
+    read: HashMap<usize, Vec<block_regions::Range>>,
 }
 
 impl<'a> PropertyValueCode<'a> {
-    fn new(raw: &'a str, regions: &'a crate::block_regions::BlockRegions, is_org: bool) -> Self {
+    fn new(raw: &'a str, regions: &'a block_regions::BlockRegions, is_org: bool) -> Self {
         Self {
             raw,
             regions,
@@ -118,7 +119,7 @@ impl<'a> PropertyValueCode<'a> {
         let code = self.read.entry(index).or_insert_with(|| {
             #[cfg(test)]
             VALUE_PARSES.with(|reads| reads.set(reads.get() + 1));
-            crate::block_regions::parse(property.value_range.slice(raw), is_org).literals
+            block_regions::parse(property.value_range.slice(raw), is_org).literals
         });
         let at = at - property.value_range.0;
         let next = code.partition_point(|range| range.1 <= at);

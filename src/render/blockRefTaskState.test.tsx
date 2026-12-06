@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -7,7 +8,6 @@ import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { MARKERS } from "../markers";
 import { parseBody } from "./facets";
-import { bumpDataRev } from "../graphSession";
 import * as navigation from "../navigation";
 
 // GH #518: an unaliased `((block-reference))` must visibly preserve the
@@ -119,11 +119,11 @@ describe("block-reference task state rendering (GH #518)", () => {
     const dispose = render(() => <AstBody raw={`((${id})) and ((${id}))`} />, host);
     try {
       await vi.waitFor(() => expect(host.querySelector(".block-ref")?.textContent).toBe("WAIT buy milk"));
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect([...host.querySelectorAll(".block-ref")].map(el => el.textContent))
         .toEqual(["CANCELLED buy oat milk", "CANCELLED buy oat milk"]));
       expect(resolve).toHaveBeenCalledTimes(2);
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(host.querySelectorAll(".block-ref-missing")).toHaveLength(2));
       expect(host.querySelectorAll(".block-marker")).toHaveLength(0);
     } finally {

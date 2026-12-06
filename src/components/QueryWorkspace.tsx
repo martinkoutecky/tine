@@ -38,7 +38,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "../query";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import type { QueryPresentation, QueryRoute } from "../routeTypes";
+import { pageTarget, type QueryPresentation, type QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -321,7 +321,7 @@ function defaultDependencies(): QueryWorkspaceDependencies {
       await imported.value.invoke<void>("close_search_workspace", { workspace, bindingGeneration });
     },
     resolvePage: (name, kind) => api.resolvePage(name, kind),
-    createPage: (page, bindingGeneration) => createPage(page.name, page, { bindingGeneration }),
+    createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,
     runGraphSearch: (source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views) =>
       api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled()),
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),
@@ -1004,8 +1004,8 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     queueMicrotask(() => advancedButton?.focus());
   };
   const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
-    ? { name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path || undefined }
-    : { name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) };
+    ? pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path || undefined })
+    : pageTarget({ name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) });
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
     const where = event ? whereOf(event) : "here";
     // GH #796 (Settings > Search results open in > This tab): the plain gesture

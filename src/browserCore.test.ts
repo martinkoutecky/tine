@@ -1,9 +1,68 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { loadBrowserCore } from "./browserCore";
+import { initParser } from "./render/parse";
+import { NameIndex } from "./render/wasm/lsdoc_wasm";
 
 let core: Awaited<ReturnType<typeof loadBrowserCore>>;
 beforeAll(async () => { core = await loadBrowserCore(); });
+
+it("the parser resolves the same publication as browser core, through deltas and resets", async () => {
+  await initParser();
+  const graph = editable([
+    ["logseq/config.edn", '{:journal/page-title-format "yyyy-MM"}'],
+    ["pages/A.md", "alias:: Nick, 2026-11-02\n\n- first\n"],
+    ["pages/B.md", "alias:: 2026-11-09\n\n- second\n"],
+    ["pages/z.md", "title:: Shared\nalias:: Solo\n\n- owner\n"],
+    ["journals/journal-only.md", "- journal\n"],
+    ["journals/2026_11_03.md", "- november third\n"],
+  ]);
+  const index = new NameIndex(1n);
+  const subjects = ["Nick", "Solo", "Shared", "journal-only", "2026-11", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-09", "Ref only"];
+  try {
+    expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+    expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
+    const compare = () => {
+      const fresh = new NameIndex(1n);
+      try {
+        expect(fresh.load(graph.name_snapshot_json(1n))).toBe(1);
+        for (const name of subjects) {
+          for (const journal of [false, true]) {
+            const answer = JSON.parse(index.resolve(name, journal));
+            const { destination: _destination, day: _day, ...opening } = answer;
+            expect(opening).toEqual(JSON.parse(graph.resolve_page_json(name, journal)));
+            expect(answer).toEqual(JSON.parse(fresh.resolve(name, journal)));
+          }
+        }
+      } finally {
+        fresh.free();
+      }
+    };
+    compare();
+    expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
+      kind: "existing", day: 20261103,
+      destination: { path: "journals/2026_11_03.md", title: "2026-11", kind: "journal", day: 20261103 },
+    });
+    for (const [path, content] of [
+      ["pages/B.md", "- alias removed\n"],
+      ["pages/a.md", "title:: SHARED\n\n- newly active twin\n"],
+      ["pages/a.md", null],
+      ["pages/B.md", "- [[Ref only]]\n"],
+      ["logseq/config.edn", '{:preferred-format :org :journal/page-title-format "yyyy-MM-dd"}'],
+    ] as const) {
+      const { answers } = JSON.parse(graph.replace_files([path], [content === null ? null : encode(content)]));
+      if (content === "- [[Ref only]]\n") expect(answers.nameDelta).toBeUndefined();
+      if (answers.nameDelta && index.apply(answers.nameDelta) === 2) {
+        expect(JSON.parse(index.resolve("Nick", false))).toEqual({ kind: "unknown" });
+        expect(index.load(graph.name_snapshot_json(1n))).toBe(1);
+      }
+      compare();
+    }
+  } finally {
+    index.free();
+    graph.free();
+  }
+});
 
 // The browser core (D-20261122-WEX) answers as the desktop app's store: the
 // same graph gives the rows src-tauri's discovery test pins from this fixture.
@@ -105,7 +164,12 @@ it("the browser core's read wires match the pinned desktop answers", () => {
         const now = new Date();
         const as_of_day = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
         const feed = JSON.parse(expected);
-        expect.soft(answer, name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day }));
+        const { today, ...window } = JSON.parse(answer);
+        if (name === "journal_feed_page") expect.soft(today).toMatchObject({
+          day: as_of_day, proposed: true, blocks: [],
+        });
+        else expect.soft(today).toBeUndefined();
+        expect.soft(JSON.stringify(window), name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day, view_rev: "0" }));
       } else {
         expect.soft(answer, name).toBe(expected);
       }
@@ -163,7 +227,7 @@ it("the browser journal feed extends through a referenced day and includes upcom
   try {
     const files = JSON.parse(graph.journal_feed_page_json(1, null, false, null));
     expect(files.pages.map(({ id }: { id: string }) => id)).toEqual(["journals/2000_03_01.md"]);
-    expect(files.references_pending).toBe(false);
+    expect(files.view_rev).toBe("0");
     const first = JSON.parse(graph.journal_feed_page_json(1, null, true, 20000102n));
     expect(first.pages.map(({ id }: { id: string }) => id)).toEqual([
       "journals/2000_03_01.md",
@@ -185,9 +249,10 @@ it("the browser opens on the desktop cursor's day when two journal titles match"
     ["pages/2000-01-02.md", "- Jan 2\n"],
   ]);
   try {
-    const first = graph.journal_feed_page_json(10, null, true, null);
-    expect(first).toBe(graph.journal_feed_page_json(10, 20000103n, true, null));
-    expect(JSON.parse(first).pages).toMatchObject([
+    const { today, ...first } = JSON.parse(graph.journal_feed_page_json(10, null, true, null));
+    expect(today).toMatchObject({ day: first.as_of_day, proposed: true, blocks: [] });
+    expect(JSON.stringify(first)).toBe(graph.journal_feed_page_json(10, 20000103n, true, null));
+    expect(first.pages).toMatchObject([
       { id: "pages/2000-01-01.md", blocks: [{ raw: "Jan 1" }] },
     ]);
   } finally {
@@ -239,12 +304,16 @@ it.each([
     if (physical) files.push([id, ext === "md" ? "- physical\n" : "* physical\n"]);
     const graph = open(files);
     try {
-      const older = { id, title: oldDay, blocks: [] };
-      const newer = { id, title: newDay, blocks: physical && dated ? [{ raw: "physical" }] : [] };
+      const older = { id, title: oldDay, blocks: [], proposed: true };
+      const newer = { id, title: newDay, blocks: physical ? [{ raw: "physical" }] : [] };
       const first = JSON.parse(graph.journal_feed_page_json(2, null, true, null));
-      expect.soft(first.pages).toMatchObject([newer, older]);
+      expect.soft(first.pages).toMatchObject(physical ? dated ? [newer] : [] : [{ ...newer, proposed: true }, older]);
       const cursor = JSON.parse(graph.journal_feed_page_json(2, before, true, null));
-      expect.soft(cursor.pages).toMatchObject([older]);
+      expect.soft(cursor.pages).toMatchObject(physical ? [] : [older]);
+      const direct = JSON.parse(graph.get_page_by_path_json("", before - 1n));
+      if (physical) expect(direct.page).toBeNull();
+      else expect(direct.page).toMatchObject(older);
+      expect(direct.journal.proposed).toBe(!physical);
     } finally {
       graph.free();
     }
@@ -449,6 +518,7 @@ it("deletes by name only the name's one claimant", () => {
     expect(JSON.parse(graph.delete_page_json("Same", false))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("One", false, "pages/Same.md"))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("Absent", false))).toEqual({ deleted: null });
+    expect(JSON.parse(graph.delete_page_json("One", false, null))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("Absent", false, "pages/One.md"))).toMatchObject({ refused: { reason: "invalid-target" } });
     expect(JSON.parse(graph.delete_page_json("One", false, "pages/One.md")).deleted).toBeTruthy();
     expect(JSON.parse(graph.get_page_by_path_json("pages/One.md")).page).toBeNull();

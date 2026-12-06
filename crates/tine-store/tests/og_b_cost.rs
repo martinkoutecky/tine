@@ -150,8 +150,13 @@ fn snapshot_family_uses_persistent_roots_and_one_name_winner_answerer() {
         .next()
         .unwrap();
     assert!(
-        capture.contains("RealPageNames::capture"),
-        "I-12: publication and query use query/page_names.rs RealPageNames::capture"
+        capture.contains("crate::query::capture_real_page_names("),
+        "I-12: publication and query share the parsed-name root from query/page_names.rs"
+    );
+    let names = include_str!("../src/store/snapshot.rs");
+    assert!(
+        names.contains("evaluator.real_page_owners()"),
+        "I-12: the resolver takes the published parsed-name root"
     );
     assert!(
         !capture.contains(".min_by("),

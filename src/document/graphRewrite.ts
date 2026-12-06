@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
-import type { PageFollower, PageTarget } from "../routeTypes";
+import { pageTarget, type PageFollower, type PageTarget, type RenameTarget } from "../routeTypes";
 import { endEdit } from "../editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
@@ -60,7 +60,7 @@ export type DiskRename = RenameDone["outcome"] | "busy" | { unsaved: string; men
  * through `onRefreshed`. Navigation in that
  * callback shares the refresh batch, so views read only the final route. */
 export async function renamePageOnDisk(
-  from: string, to: string, target?: PageTarget, mergeInto?: string, onRefreshed?: (owner: Owner) => void, saveFirst?: string,
+  from: string, to: string, target?: RenameTarget, mergeInto?: string, onRefreshed?: (owner: Owner) => void, saveFirst?: string,
 ): Promise<DiskRename> {
   if (graphRewriteFrozen()) return "busy";
   // Blur is synchronous: commit the current editor buffer before closing the
@@ -78,13 +78,13 @@ export async function renamePageOnDisk(
     if (!owner()) return "stale";
     let result;
     try {
-      result = await writeOwned(owner, backend().renamePage(from, to, "rename-page", target?.path, mergeInto, prepared, ...(saveFirst ? [saveFirst] : [])));
+      result = await writeOwned(owner, backend().renamePage(from, to, "rename-page", target?.path ?? target?.expectedPath, mergeInto, prepared, ...(saveFirst ? [saveFirst] : [])));
     } catch (error) {
       if (!owner() && !showRewriteRefusal(error)) pushToast(msg("graph-rewrite-rename-failed", { error: String(error) }), "error");
       throw error;
     }
     if (result.kind === "stale") return "uncertain";
-    await refreshAfterRename(from, target, result.value, onRefreshed);
+    await refreshAfterRename(from, target && pageTarget(target), result.value, onRefreshed);
     return result.value.outcome;
   } finally {
     release();
@@ -171,7 +171,7 @@ export function followRename(renamed: readonly RenamedPage[]): PageFollower {
   return (view) => {
     const page = byKey.get(pageIdentityKey(view.name));
     if (!page || (view.path !== undefined && view.path !== page.path)) return null;
-    return { name: page.to, pageKind: view.pageKind };
+    return pageTarget({ name: page.to, pageKind: view.pageKind });
   };
 }
 

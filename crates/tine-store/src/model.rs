@@ -73,21 +73,21 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
+use tine_base::format::Format;
 #[cfg(test)]
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, DocBlock, Document};
-#[cfg(test)]
-use tine_core::model::AssetInfo;
 use tine_core::model::{
-    is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, Format,
-    PageDto, ReferenceKind,
+    is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, PageDto,
+    ReferenceKind,
 };
 #[cfg(test)]
-use tine_core::model::{sync_conflict_base, BlockDto, GraphMeta, RefGroup, SyncConflict};
+use tine_core::model::{
+    sync_conflict_base, AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict,
+};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_evidence::{BlockSignature, ReferenceFilter};
 use tine_files::path_identity::canonical_existing_path;
@@ -932,7 +932,7 @@ impl ReadSnapshot {
         #[cfg(feature = "test-faults")]
         let capture_started = tine_base::clock::Instant::now();
         let physical_pages = pages;
-        let real_page_names = Arc::new(crate::query::RealPageNames::capture(
+        let real_page_names = Arc::new(crate::query::capture_real_page_names(
             old.map(|old| (old.real_page_names.as_ref(), old.physical_pages.as_ref())),
             &physical_pages,
             changed_paths,
@@ -1947,7 +1947,7 @@ fn collect_document_referenced_names_with_baseline(
 /// through `reference_evidence::visit_reference_targets`, the one rule behind
 /// the Linked References panel and the link table, so a page is listed
 /// exactly when its panel can have a block for that reason: built-in and
-/// hidden property keys never project (`is_og_built_in_property`), and
+/// built-in property keys never project, and
 /// `:property-pages/enabled?` / `:property-pages/excludelist` gate the rest.
 /// OG `graph_parser/block.cljs with-page-refs` and
 /// `get-page-refs-from-property-names` (OG 6e7afa8eb). Intentional difference
@@ -2585,7 +2585,7 @@ fn prune_result_cache<T>(
 /// Effective-name claimants keyed `(is journal, page key)`, each bucket in
 /// claimant order: the published snapshot's index and the claimant memo
 /// share one persistent map.
-pub(crate) type ClaimantMap = SharedMap<(bool, String), Vec<PageEntry>>;
+pub(crate) use tine_names::ClaimantMap;
 
 pub(crate) fn claimant_key((kind, key): &(PageKind, String)) -> (bool, String) {
     (*kind == PageKind::Journal, key.clone())
@@ -3335,20 +3335,21 @@ impl Graph {
         Ok(None)
     }
 
-    /// A page DTO from the cache ONLY if the cache is already built — never
-    /// triggers a (synchronous, whole-graph) build. `None` on a cold cache or a
-    /// page not yet cached, so latency-path callers can parse just one file.
-    fn peek_cached_page(&self, entry: &PageEntry) -> Option<PageDto> {
-        self.with_cached(&entry.path, |row| row.map(|(e, d)| page_dto(e, d)))?
-    }
-
     /// Read and validate the current page file on every call, then reconcile a
     /// warm cache before returning its DTO. A cold cache or miss parses only this
     /// page and does not warm the whole cache. Missing files are evicted;
     /// missing, unreadable, oversized or invalid-UTF-8 files return I/O errors.
     /// Reconciliation may mutate cache state and report a parser error. Cost at
     /// least O(page bytes), plus cache reconciliation on a warm cache.
+    #[cfg(test)]
     pub(crate) fn load_page(&self, entry: &PageEntry) -> io::Result<PageDto> {
+        self.load_observed_page(entry).map(|(doc, _)| doc)
+    }
+
+    pub(crate) fn load_observed_page(
+        &self,
+        entry: &PageEntry,
+    ) -> io::Result<(PageDto, Option<i64>)> {
         // Reconcile any external change into the cache FIRST. Otherwise a stale
         // cache (an edit the 3s watcher hasn't folded in yet) would be served as
         // the editor's content while the rev below reflects the NEW disk bytes —
@@ -3391,31 +3392,46 @@ impl Graph {
         // benign: id:: ref targets are stable, and live-ref views fall back to a
         // read-only render for an unmatched uuid, never losing edits.)
         if cache_ready {
-            if let Some(mut dto) = self.peek_cached_page(entry) {
+            if let Some((mut dto, day)) = self
+                .with_cached(&entry.path, |row| {
+                    row.map(|(entry, document)| (page_dto(entry, document), entry.date_key))
+                })
+                .flatten()
+            {
                 dto.read_only = read_only_org(&entry.path, &content);
                 dto.rev = Some(content_rev(&content));
-                return Ok(dto);
+                return Ok((dto, day));
             }
         }
         // Cache miss: parse the bytes we already read (propagate the original read
         // error if it failed).
-        Ok(Self::dto_of(entry, &content))
+        let entry = self
+            .page_entry_in(&entry.path, Some(&content))
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "page path is no longer eligible",
+                )
+            })?;
+        Ok((Self::dto_of(&entry, &content), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
     /// missing/invalid paths return None and read failures propagate.
     /// Parse a path whose graph-relative identity was validated by the caller.
     /// Store page reads use this for lexical page symlinks as well as strays.
-    pub(crate) fn load_by_validated_path(&self, abs: &Path) -> io::Result<Option<PageDto>> {
-        let Some(entry) = self.entry_for_path(&abs) else {
-            return Ok(None);
-        };
+    pub(crate) fn load_by_validated_path(
+        &self,
+        abs: &Path,
+    ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         let content = match self.read_parse_input(&abs) {
             Ok(c) => c,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e),
         };
-        Ok(Some(Self::dto_of(&entry, &content)))
+        Ok(self
+            .entry_for_path_in(abs, Some(&content))
+            .map(|entry| (Self::dto_of(&entry, &content), entry.date_key)))
     }
 
     /// The DTO of `bytes` as the page file at `abs`, as a read of that file
@@ -3426,6 +3442,15 @@ impl Graph {
         abs: &Path,
         bytes: &[u8],
     ) -> io::Result<Option<PageDto>> {
+        self.page_dto_and_day(abs, bytes)
+            .map(|read| read.map(|(doc, _)| doc))
+    }
+
+    pub(crate) fn page_dto_and_day(
+        &self,
+        abs: &Path,
+        bytes: &[u8],
+    ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -3438,7 +3463,7 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Self::dto_of(&entry, content)
+            (Self::dto_of(&entry, content), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
@@ -4100,7 +4125,7 @@ impl Graph {
         content: &str,
         consume_self_write: bool,
     ) -> Option<PageEntry> {
-        let entry = self.cacheable_page_entry(path)?;
+        let entry = self.cacheable_page_entry_in(path, Some(content))?;
         // A held page's rows are its owner's ((G)): the watcher forwards its
         // file to the owner, and nothing here installs or retires them.
         if !self.disk_sourced(path) {
@@ -4315,9 +4340,9 @@ fn newly_reclassified_page_property_line(
             return Vec::new();
         }
         let regions = if document {
-            tine_core::block_regions::parse_document(raw, is_org)
+            tine_outline::block_regions::parse_document(raw, is_org)
         } else {
-            tine_core::block_regions::parse(raw, is_org)
+            tine_outline::block_regions::parse(raw, is_org)
         };
         regions
             .page_properties()
@@ -6367,7 +6392,7 @@ mod tests {
         let id = tine_names::PageId::from("pages/Gone.md");
         assert!(store.page(&id).is_ok());
         assert_eq!(
-            delete(&store, "Gone", None).unwrap(),
+            delete(&store, "Gone", Some(id.as_str())).unwrap(),
             tine_store::PageOperation::Applied
         );
         assert!(
@@ -8460,7 +8485,7 @@ mod tests {
         // An indented property line is a page property to OG (mldoc 1.5.9).
         for valid in ["alias:: book\ne\u{301}/plugin.key:: value", " alias:: x"] {
             assert!(
-                tine_core::block_regions::page_header_only(valid).is_some(),
+                tine_outline::block_regions::page_header_only(valid).is_some(),
                 "refused {valid:?}"
             );
         }
@@ -8478,7 +8503,7 @@ mod tests {
             "klic::value",
         ] {
             assert!(
-                tine_core::block_regions::page_header_only(invalid).is_none(),
+                tine_outline::block_regions::page_header_only(invalid).is_none(),
                 "accepted {invalid:?}"
             );
         }
@@ -8601,11 +8626,11 @@ mod tests {
                 Format::Md,
                 vec![BlockDto {
                     id: "cleared".into(),
-                    raw: tine_core::editor_text::set_text_with_policy(
+                    raw: tine_outline::editor_text::set_text_with_policy(
                         "Question\ncard-repeats:: 2\nsecret:: opaque",
                         false,
                         "",
-                        &tine_core::editor_text::HidePolicy::Configured {
+                        &tine_outline::editor_text::HidePolicy::Configured {
                             keys: vec!["secret".into()],
                             sheet_cell: false,
                         },

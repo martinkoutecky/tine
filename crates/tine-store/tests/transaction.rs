@@ -11,7 +11,8 @@ use crate::{
     Area, Content, FileRev, OpenOptions, Refusal, RenameMap, RewriteEffect, SaveBase, StepResult,
     Store, TitleRebind, TxOutcome, WatchMode, Why,
 };
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{FileId, PageId, PageKind};
 
 struct Fixture {

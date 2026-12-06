@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "./prefs";
 import { backend } from "./backend";
 import { bindingOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "./owned";
 import { applyCustomCss, applyGlobalCss, customCssVersion } from "./customCss";
@@ -11,14 +12,14 @@ import { graphMeta } from "./graphSession";
 import { injectCustomCss } from "./graph";
 import { reportUiFailure } from "./uiFailure";
 
-type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; draftKey: string };
+type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; draftPref: ReturnType<typeof filePref<"cssDraft">> };
 type CssDraft = { text: string; saved: string; revision?: string };
 let draftWrites: Promise<void> = Promise.resolve();
 function keepDraft(current: CssSession, text: string): Promise<void> {
-  const value = text === current.saved ? "" : JSON.stringify({ text, saved: current.saved, revision: current.revision });
+  const value = text === current.saved ? current.draftPref.defaultValue : JSON.stringify({ text, saved: current.saved, revision: current.revision });
   // Serialize capsules and their removal, so an older write cannot resurrect a
   // saved draft. Existing app-settings persistence owns the durable file write.
-  const write = draftWrites.then(() => backend().setAppString(current.draftKey, value));
+  const write = draftWrites.then(() => backend().setAppString(current.draftPref.key, value));
   draftWrites = write.catch(error => { reportUiFailure("css-draft", error); });
   return write;
 }
@@ -55,7 +56,7 @@ export async function openCssEditor(global: boolean): Promise<void> {
   if (!(await flushCssEditor())) return;
   if (cssEditorBusy()) return;
   const generation = ++opening;
-  const draftKey = global ? "css_draft_global_v1" : `css_draft_graph_v1:${graphMeta()?.root ?? ""}`;
+  const draftPref = global ? filePref("css_draft_global_v1") : filePref("cssDraft", graphMeta()?.root ?? "");
   const baseOwner = global ? ownedWhen(() => true) : bindingOwner();
   const requestOwner = ownedWhen(baseOwner, () => generation === opening);
   // A failed read must not retire the editor it was going to replace. The
@@ -66,7 +67,7 @@ export async function openCssEditor(global: boolean): Promise<void> {
     const result = await readOwned(requestOwner, backend().readCssFile(global));
     if (result.kind !== "current") return;
     await draftWrites;
-    const recovery = await readOwned(requestOwner, backend().getAppString(draftKey, ""));
+    const recovery = await readOwned(requestOwner, readFileString(backend(), draftPref));
     if (recovery.kind !== "current") return;
     let draft: CssDraft | undefined;
     if (recovery.value) {
@@ -79,7 +80,7 @@ export async function openCssEditor(global: boolean): Promise<void> {
     if (draft?.text === result.value.text) draft = undefined;
     setCssEditorText(draft?.text ?? result.value.text);
     setCssEditorProblem(draft ? t("css-draft-recovered") : "");
-    setSession({ global, draftKey, revision: draft ? draft.revision : result.value.revision ?? undefined, saved: draft?.saved ?? result.value.text, owner });
+    setSession({ global, draftPref, revision: draft ? draft.revision : result.value.revision ?? undefined, saved: draft?.saved ?? result.value.text, owner });
     closeSettings();
   } catch (error) {
     if (requestOwner()) pushToast(t("css-read-failed", { error: String(error) }), "error");

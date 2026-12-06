@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openContextMenu } from "../ui";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../focusedSurface";
@@ -32,7 +32,7 @@ function focusMainOccurrence(
   span: MatchSpan,
   path?: string,
 ) {
-  open({ name: page, pageKind: kind, block: blockId, ...(path ? { path } : {}) }, "here", { show: "in-page" });
+  open(pageTarget({ name: page, pageKind: kind, block: blockId, ...(path ? { path } : {}) }), "here", { show: "in-page" });
   // The retry loop below waits for the target page to load. It belongs to the
   // surface the click opened, so a later navigation, tab or pane change, or a
   // graph switch, ends it instead of grabbing the editor from wherever the user
@@ -175,8 +175,8 @@ export function ReferenceExcerptBlocks(props: {
               title={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
               aria-label={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
               onMouseDown={linkMouseDown}
-              onClick={(event) => open(source(), whereOf(event), { show: "in-page" })}
-              onAuxClick={(event) => linkAuxClick(event, () => open(source(), "background"))}
+              onClick={(event) => open(pageTarget(source()), whereOf(event), { show: "in-page" })}
+              onAuxClick={(event) => linkAuxClick(event, () => open(pageTarget(source()), "background"))}
             >•</button>
             <div class="reference-excerpt-content">
               <div class="reference-excerpt-text" aria-label={block.raw}>

@@ -2,8 +2,9 @@
 //! Expected paths/text come only from the model fixture, never the writer.
 use super::*;
 use serde_json::Value;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_core::{cm_check, model::Format};
+use tine_core::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.

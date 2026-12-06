@@ -28,7 +28,7 @@ function choice<K extends Key, const C extends readonly [string, ...string[]]>(k
   return { ...e, choices };
 }
 /** A number read with `Number`; a non-finite write stores the default. */
-const num = <K extends Key>(key: K, def: number, coerce = (n: number) => n) =>
+const num = <K extends Key>(key: K, def: number, coerce: (n: number) => number) =>
   entry(key, def, (raw) => {
     const x = raw.trim() === "" ? NaN : Number(raw);
     return Number.isFinite(x) && coerce(x) === x ? x : undefined;
@@ -53,7 +53,7 @@ const clamp = (lo: number, hi: number, n: number) => Math.min(hi, Math.max(lo, n
 function fnv1a(root: string): string {
   let hash = 0x811c9dc5;
   for (const char of root) {
-    hash ^= char.codePointAt(0) ?? 0;
+    hash ^= char.codePointAt(0)!;
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0).toString(16);
@@ -175,3 +175,6 @@ function prefChoices<N extends ChoiceName>(name: N): readonly PrefValue<N>[] {
 
 export { pref, setPref, updatePref, prefChoices };
 export type { PrefValue };
+
+// Settings-file metadata and reads use the caller's backend transport.
+export { filePref, readFileBool, readFileString } from "./settingsFile";

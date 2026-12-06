@@ -105,6 +105,59 @@ fn removed_file_does_not_authorize_deleting_a_replacement_claimant() {
 }
 
 #[test]
+fn confirming_no_file_keeps_a_new_claimant_and_its_text() {
+    let _integration_guard = crate::integration_lock();
+    for (name, kind, path, original, incoming) in [
+        (
+            "Notes",
+            PageKind::Page,
+            "pages/Notes.md",
+            None,
+            "- new note\n",
+        ),
+        (
+            "Notes",
+            PageKind::Page,
+            "pages/Imported.md",
+            Some("- old title\n"),
+            "title:: Notes\n\n- renamed externally\n",
+        ),
+        (
+            "Oct 1st, 2026",
+            PageKind::Journal,
+            "journals/2026_10_01.md",
+            None,
+            "- new journal entry\n",
+        ),
+    ] {
+        let files: Vec<_> = original.into_iter().map(|text| (path, text)).collect();
+        let (root, store) = fixture(&files);
+        store.stop_watcher_for_tests();
+        assert!(store.page_named(name, kind).unwrap().is_none());
+        assert_eq!(
+            delete(&store, name, kind, None).unwrap(),
+            PageOperation::Applied
+        );
+
+        fs::write(root.path().join(path), incoming).unwrap();
+        let result = delete(&store, name, kind, None).unwrap();
+        assert_eq!(
+            fs::read_to_string(root.path().join(path)).ok().as_deref(),
+            Some(incoming),
+            "{kind:?} {name} lost text on {result:?}"
+        );
+        assert_eq!(result, PageOperation::Stale);
+        assert!(!root.path().join("logseq/.tine-trash").exists());
+        assert_eq!(
+            delete(&store, name, kind, Some(path)).unwrap(),
+            PageOperation::Applied
+        );
+        assert!(!root.path().join(path).exists());
+        assert!(root.path().join("logseq/.tine-trash").exists());
+    }
+}
+
+#[test]
 fn absent_delete_still_refuses_invalid_paths_and_ambiguous_twins() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture(&[("pages/Old.md", "- one\n"), ("pages/Old.org", "* two\n")]);

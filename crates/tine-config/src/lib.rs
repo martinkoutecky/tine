@@ -84,7 +84,7 @@ pub struct Config {
     /// value (Q21), so this only matters for a value that also contains refs: the
     /// value's comma-separated plain segments are kept as atoms next to its refs
     /// instead of being dropped. Keys are stored without the leading `:`; matched
-    /// with `property_key_norm`. Read by `query::atom::ParseConfig` (queries and
+    /// with `fold_property_key`. Read by `query::atom::ParseConfig` (queries and
     /// the property registry only).
     pub separated_by_commas: Vec<String>,
     /// `:ignored-page-references-keywords #{:a :b}` — keys whose values get no
@@ -100,7 +100,7 @@ pub struct Config {
     pub property_pages_enabled: bool,
     /// `:property-pages/excludelist #{:a :b}` — property keys that do not create
     /// property-page references. Values retain OG keyword names here and are
-    /// folded with `property_key_norm` when matched.
+    /// folded with `fold_property_key` when matched.
     pub property_pages_excludelist: Vec<String>,
     /// `:default-templates {:journals "Name"}` — template applied to a new,
     /// empty journal page: trimmed, and a blank name is `None` (OG

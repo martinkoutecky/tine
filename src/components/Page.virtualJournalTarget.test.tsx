@@ -13,7 +13,7 @@ import type { PageRead } from "../types";
 
 beforeAll(initParser);
 afterEach(async () => {
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
   resetStore();
@@ -30,7 +30,7 @@ it.each(["initial", "appended", "host-open", "held"])("a %s virtual journal reso
   const virtual = virtualDay();
   const physical: PageRead = { ...virtual, id: "journals/external.md", rev: "disk-revision",
     blocks: [{ id: "actual-root", raw: "Body created by an external editor", children: [], collapsed: false }] };
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [virtual], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [virtual], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   vi.spyOn(backend(), "getPage").mockResolvedValue(physical);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === physical.id ? physical : null);
   const root = document.createElement("div"); document.body.append(root);

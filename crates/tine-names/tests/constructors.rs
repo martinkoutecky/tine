@@ -3,20 +3,8 @@ use std::path::PathBuf;
 use tine_config::date::JournalDate;
 use tine_config::Config;
 use tine_names::{
-    claims::ClaimLookup, resolve_name, NameRead, PageEntry, PageId, PageKind, Resolved,
+    IndexedEntries, Inventory, NameClaims, PageEntry, PageId, PageKind, Request, Resolved,
 };
-
-struct EmptyNames;
-
-impl NameRead for EmptyNames {
-    fn name_bucket(&self, _: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        Vec::new()
-    }
-
-    fn both_name_buckets(&self, _: &str) -> Vec<PageEntry> {
-        Vec::new()
-    }
-}
 
 fn entry(path: Option<&str>, date_key: Option<i64>) -> PageEntry {
     PageEntry {
@@ -99,7 +87,20 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     let day = JournalDate::from_ordinal(20261102);
     let stem = format.file_stem(day);
     let ext = config.preferred_format.ext();
-    let resolve = |name: &str, journal| resolve_name(&EmptyNames, &config, &format, name, journal);
+    let claims = NameClaims::empty(config.clone());
+    let inventory = Inventory::Captured(&claims, None);
+    let resolve = |name: &str, journal| {
+        let kind = if journal {
+            PageKind::Journal
+        } else {
+            PageKind::Page
+        };
+        inventory
+            .resolve(Request::Typed { name, kind })
+            .into_named()
+            .unwrap()
+            .0
+    };
     let absent = |r: Resolved| match r {
         Resolved::Absent { id, .. } => id.as_str().to_owned(),
         other => panic!("not absent: {other:?}"),
@@ -117,4 +118,45 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     let page_file = format!("{}/notes.{ext}", config.pages_dir);
     assert_eq!(absent(resolve("notes", false)), page_file);
     assert_eq!(absent(Resolved::absent_page(&config, "notes")), page_file);
+}
+
+#[test]
+fn day_uses_one_index_visit_and_keeps_the_borrowed_winner() {
+    use std::cell::Cell;
+
+    struct Index {
+        day_reads: Cell<usize>,
+        winner: PageEntry,
+    }
+
+    impl IndexedEntries for Index {
+        fn by_day(&self, day: i64) -> Option<&PageEntry> {
+            self.day_reads.set(self.day_reads.get() + 1);
+            (self.winner.date_key == Some(day)).then_some(&self.winner)
+        }
+
+        fn by_file(&self, _: &PageId) -> Option<&PageEntry> {
+            panic!("day requests never read the file index");
+        }
+    }
+
+    let day = 20261102;
+    let rows = Index {
+        day_reads: Cell::new(0),
+        winner: entry(Some("journals/2026_11_02.md"), Some(day)),
+    };
+    let claims = NameClaims::empty(Config::default());
+    let inventory = Inventory::Captured(&claims, Some(&rows));
+    let target = inventory.resolve(Request::Day(day));
+    assert!(std::ptr::eq(target.entry().unwrap(), &rows.winner,));
+    assert!(target.day_proposal().is_none());
+    assert_eq!(rows.day_reads.get(), 1);
+
+    let absent = inventory.resolve(Request::Day(day + 1));
+    assert!(absent.entry().is_none());
+    assert_eq!(
+        absent.day_proposal().unwrap().as_str(),
+        "journals/2026_11_03.md"
+    );
+    assert_eq!(rows.day_reads.get(), 2);
 }

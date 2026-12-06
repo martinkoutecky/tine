@@ -80,6 +80,7 @@ pub(crate) struct OpenPage {
     id: u64,
     path: String,
     name: String,
+    proposal_day: Option<i64>,
 }
 
 /// PERF-FIXES D3: the window's back-to-back opens (a carry-over's sources)
@@ -95,12 +96,13 @@ pub(crate) async fn page_open(
         pages
             .iter()
             .map(|page| {
-                host.open(
-                    session,
-                    page.id,
-                    &PageId::from(page.path.as_str()),
-                    &page.name,
-                )
+                let path = PageId::from(page.path.as_str());
+                match page.proposal_day {
+                    Some(day) => {
+                        host.open_journal_proposal(session, page.id, &path, tine_store::Day(day))
+                    }
+                    None => host.open(session, page.id, &path, &page.name),
+                }
                 .map_or_else(OpenReply::Refused, OpenReply::Opened)
             })
             .collect()

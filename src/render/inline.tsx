@@ -1,3 +1,4 @@
+import { selectedJournalDay } from "../routeTypes";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "./textDirection";
 import { createPeekBridge } from "./peekBridge";
@@ -15,7 +16,8 @@ import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { assetRelPath, extOf, mediaKind } from "../media";
-import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
@@ -278,7 +280,7 @@ const PEEK_BLOCK_CAP = 50;
 
 // A `[[page]]` / `#tag` anchor — shared by page_ref links, bare refs, and #tags.
 // `file`: carry the physical claimant path for the alias group's Related pages row (R13-C4).
-export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean }): JSX.Element {
+export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean; day?: number }): JSX.Element {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -293,12 +295,12 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
   const kind = (): PageKind => link().kind;
   const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
-  const target = () => ({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
+  const target = () => pageTarget({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => props.day === undefined && !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -308,7 +310,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
     const where = whereOf(e);
-    open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
+    if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
+    else open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
   };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
@@ -325,12 +328,16 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   onCleanup(longPress.dispose);
   const [previewPage, setPreviewPage] = createSignal<string>();
   const [previewResource] = createGraphResource(
-    // Source-page revisions include descendant folds and dataRev full refreshes.
+    // Source-page revisions include descendant folds and full key releases.
     // An alias also follows the canonical page the backend answered with.
     () => (peek.open() && !isGuidePageName(targetName()) ? `${targetName()}\0${changedAny([
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
     ])}` : null),
     async () => {
+      if (props.day !== undefined) {
+        const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
+        return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
+      }
       const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
@@ -362,7 +369,10 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         onPointerCancel={longPress.onPointerCancel}
         onAuxClick={(e) => {
           if (e.button === 1) e.stopPropagation();
-          linkAuxClick(e, () => open(target(), "background"));
+          linkAuxClick(e, () => {
+            if (props.day !== undefined) void openJournalDay(props.day, "background", pane?.router);
+            else open(target(), "background");
+          });
         }}
         onContextMenu={(e) => {
           if (!shouldOpenTextContextMenu(e)) return;
@@ -1319,7 +1329,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(props.id, g);
-          linkAuxClick(e, () => open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, "background"));
+          linkAuxClick(e, () => open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1357,7 +1367,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          open({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }, where, { source: pane?.paneId, show: "ref" });
+          open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({props.id}))</>}>

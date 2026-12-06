@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
@@ -6,7 +7,7 @@ import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, localDayKey } from "../journal";
-import { bumpDataRev, graphEpoch, setGraphMeta } from "../graphSession";
+import { graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { pageIdentityKey } from "../pageIdentity";
 import type { ChangeSummary } from "../backendTypes";
@@ -15,7 +16,7 @@ import type { JournalFeedPage, PageRead } from "../types";
 beforeAll(initParser);
 afterEach(async () => {
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    pages: [], next_before_day: null, done: true, as_of_day: localDayKey(),
+    pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(),
   });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
@@ -32,7 +33,7 @@ let rev = 1_000;
 function publish(fields: Partial<ChangeSummary> = {}) {
   applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false,
     full: false, queryTo: [], days: false, journals: false, templates: false, ...fields });
-  bumpDataRev(true);
+  flushChangeKeys(true);
 }
 
 /** Cost audit row 9 (REG-COST-JOURNAL-EDIT-NO-FEED-RESTART, D-20261102-PERF):
@@ -43,7 +44,7 @@ it("a journal edit re-reads the Journals feed only when its summary fires days",
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const today = day(journalTitle(new Date()), "jd-today");
   const first: JournalFeedPage = { pages: [today, day("Jan 3rd, 2000", "jd-3"), day("Jan 2nd, 2000", "jd-2")],
-    as_of_day: currentDayKey(), done: true, next_before_day: null };
+    view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null };
   const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(first);
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);
   const dispose = render(() => <PageView />, host);

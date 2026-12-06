@@ -21,9 +21,9 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::model::Format;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_query::FormFamily;
+use tine_query::{macro_dialect, FormFamily};
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
@@ -162,7 +162,7 @@ pub struct Header {
     pub role: HeaderRole,
     pub form: NativeForm,
     /// The parser's property key, normalized as the parser compares keys
-    /// (`doc::property_key_norm`).
+    /// (`tine_text::property_keys::fold_property_key`).
     pub key: String,
     pub text: Vec<Atom>,
 }
@@ -246,7 +246,7 @@ impl<'a> Rename<'a> {
         }
         #[cfg(test)]
         MACRO_READINGS.with(|n| n.set(n.get() + 1));
-        let family = FormFamily::for_macro_name(&q.name);
+        let family = macro_dialect(&q.name);
         let mut argument = q.argument.clone();
         for (at, native, name) in q.tokens.iter().rev() {
             let n = self.mapped_name(name);
@@ -371,7 +371,7 @@ fn spell(rename: &Rename, site: &Site, name: &str) -> Option<String> {
 /// ([`Rename::macro_legal`], one reading per macro).
 fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     let (q, _) = site.within.as_ref()?;
-    let family = FormFamily::for_macro_name(&q.name);
+    let family = macro_dialect(&q.name);
     rename
         .macro_legal(q)
         .then(|| query_token(family, &site.native, name))
@@ -579,7 +579,10 @@ fn map_content(rename: &Rename, skip: bool, c: &Content) -> Content {
                 // the parser normalizes a key.
                 let key = text_sites(&text)
                     .find(|s| s.kind == SiteKind::PropertyKey)
-                    .map_or_else(|| h.key.clone(), |s| crate::doc::property_key_norm(&s.name));
+                    .map_or_else(
+                        || h.key.clone(),
+                        |s| tine_text::property_keys::fold_property_key(&s.name),
+                    );
                 Header {
                     key,
                     text,

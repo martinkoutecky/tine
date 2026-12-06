@@ -5,6 +5,7 @@
 // kind "page" and the fresh disk read (kind "journal") was refused as
 // "no longer available at that path" until an external edit changed the bytes.
 
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -23,7 +24,7 @@ import { recentPages, rightSidebar, setRightSidebar } from "../ui";
 beforeAll(initParser);
 beforeEach(async () => { resetStore(); await bindTestHost(); });
 afterEach(async () => {
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
   resetStore();
@@ -59,7 +60,7 @@ it("clicking the title of today's template-created journal opens it (GH #863)", 
   expect(path).toBeTruthy();
   const file: PageRead = { ...templated(), id: path, rev: "disk-revision",
     blocks: [{ id: "disk-root", raw: "GH863 template note", collapsed: false, children: [] }] };
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [file], done: true, next_before_day: null, as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [file], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
   vi.spyOn(backend(), "getPage").mockResolvedValue(file);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async p => p === path ? file : null);
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
@@ -80,7 +81,7 @@ it("a route that guessed the wrong kind for a file opens it as the file's kind",
   const file: PageRead = { name: "2026-01-02", kind: "journal", title: "2026-01-02", id: path, rev: "disk-revision",
     pre_block: null, blocks: [{ id: "disk-root", raw: "Day body", collapsed: false, children: [] }] };
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async p => p === path ? file : null);
-  mainPaneRouter.openPageTarget({ name: file.name, pageKind: "page", path });
+  mainPaneRouter.openPageTarget(pageTarget({ name: file.name, pageKind: "page", path }));
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {
@@ -100,7 +101,7 @@ it("a pathless route that remembered a loaded journal as a page opens it as a jo
   // An ordinary page file with the same title is another owner; its sidebar pin stays its own.
   const twin = { kind: "page" as const, name: file.name, pageKind: "page" as const, path: "pages/2026-01-03.md" };
   setRightSidebar([twin]);
-  mainPaneRouter.openPageTarget({ name: file.name, pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: file.name, pageKind: "page" }));
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
   try {

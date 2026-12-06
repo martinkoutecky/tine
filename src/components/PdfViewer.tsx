@@ -10,7 +10,7 @@ import { captureBinding } from "../binding";
 import { bindingOwner, graphOwner, latestOwner, writeOwned } from "../owned";
 import { writeClipboardText } from "../clipboard";
 import { activePane, requestBlockReferences } from "../ui";
-import { current as currentRouter, open } from "../navigation";
+import { pageTarget, current as currentRouter, open } from "../navigation";
 import { pushToast } from "../toasts";
 import { trackAssetWrite } from "../document";
 import { areaHighlightPosition, hlsPageName, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
@@ -332,7 +332,7 @@ export function PdfViewer(props: {
     if (!(await ensureExistingHighlightRef(id))) return;
     requestBlockReferences(id);
     if (props.onOpenNotes) props.onOpenNotes(id);
-    else open({ name: hlsPageName(props.filename), pageKind: "page", block: id }, "here", { show: "in-page" });
+    else open(pageTarget({ name: hlsPageName(props.filename), pageKind: "page", block: id }), "here", { show: "in-page" });
   };
   // Remove a highlight (and its annotation block on the hls page).
   const deleteHighlight = async (id: string) => {

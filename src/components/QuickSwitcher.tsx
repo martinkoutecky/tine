@@ -11,7 +11,7 @@ import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPref
 import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { pageTarget, type PageTarget } from "../routeTypes";
 import { createLongPress } from "../render/longPress";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { graphMeta } from "../graphSession";
@@ -25,6 +25,7 @@ import type { MatchSpan, ObjectiveMatchClass, PageKind, QueryExecution } from ".
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../launcherRanking";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../document";
+import { createNamedResolution, resolveName } from "../nameIndex";
 import type { QueryPageScope } from "../types";
 import { ownerPath } from "../pageIndex";
 import { blockDtoExternalId } from "../blockIdentity";
@@ -182,6 +183,11 @@ export function QuickSwitcher(): JSX.Element {
     return ranked.map((c) => ({ t: "command" as const, label: c.label, binding: c.binding, run: c.run }));
   };
 
+  const createResolution = createNamedResolution(() => {
+    const name = query().trim();
+    return switcherOpen() && name && !commandsOnly() && !currentPageOnly() && !pagesOnly() && !contentOnly()
+      ? { name, pageKind: "page" } : undefined;
+  });
   const sections = createMemo<Section[]>(() => {
     const q = query().trim();
     const embryoPane = switcherEmbryo()?.paneId ?? null;
@@ -241,7 +247,8 @@ export function QuickSwitcher(): JSX.Element {
 
     // Create page (when no exact match exists).
     const exact = pageItems.some((p) => p.t === "page" && p.adaptiveClass === "exact");
-    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && !exact) out.push({ header: "Create", items: [{ t: "create", name: q }] });
+    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && (!exact || createResolution().kind === "absent"))
+      out.push({ header: "Create", items: [{ t: "create", name: q }] });
 
     // Commands matching the query.
     const cmds = embryoPane || currentPageOnly() || pagesOnly() || contentOnly() ? [] : commandItems(q);
@@ -361,8 +368,8 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
-    ? { name: it.name, pageKind: it.pageKind, path: it.path }
-    : { name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId };
+    ? pageTarget({ name: it.name, pageKind: it.pageKind, path: it.path })
+    : pageTarget({ name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId });
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
@@ -382,7 +389,7 @@ export function QuickSwitcher(): JSX.Element {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
           const target = created.value;
-          open(target?.path ? target : { name: it.name, pageKind: "page" }, "here", { router });
+          open(target?.path ? target : pageTarget({ name: it.name, pageKind: "page" }), "here", { router });
         }
         break;
       case "command":
@@ -405,7 +412,7 @@ export function QuickSwitcher(): JSX.Element {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
           const target = created.value;
-          open({ name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path }, "pane");
+          open(pageTarget({ name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path }), "pane");
         }
         break;
       case "command":
@@ -433,8 +440,8 @@ export function QuickSwitcher(): JSX.Element {
   };
 
   // `stale` means the graph changed while the page was being created: the caller
-  // must not open anything (and the user has been told). `current(null)` means the
-  // page was created (or failed and was toasted) and opens by name.
+  // must not open anything (and the user has been told). A refused create
+  // keeps the written name available as a virtual route.
   const createPageFile = async (name: string): Promise<Owned<PageTarget | null>> => {
     const binding = captureBinding();
     const owner = bindingOwner();
@@ -443,6 +450,13 @@ export function QuickSwitcher(): JSX.Element {
       return { kind: "stale" };
     };
     try {
+      const local = resolveName(name, "page");
+      if ((local.kind === "existing" || local.kind === "alias") && local.destination) {
+        const { path, title, kind } = local.destination;
+        return { kind: "current", value: pageTarget({ name: title, pageKind: kind, path }) };
+      }
+      // Recheck at the existing native preflight before asking the host to
+      // create. The guarded submit still checks the exact file and revision.
       const resolution = await readOwned(owner, backend().resolvePage(name, "page"));
       if (resolution.kind === "stale") return stale();
       const resolved = resolution.value;
@@ -456,10 +470,21 @@ export function QuickSwitcher(): JSX.Element {
         if (targetResult.kind === "stale") return stale();
         const target = targetResult.value;
         if (!target) throw new Error("resolved page disappeared");
-        return { kind: "current", value: { name: target.name, pageKind: target.kind, path: target.id } };
+        return { kind: "current", value: pageTarget({ name: target.name, pageKind: target.kind, path: target.id }) };
       }
       const saved = await writeOwned(owner, saveCreatedPage(name, switcherPage(name), { bindingGeneration: binding.backendGeneration }));
-      return saved.kind === "stale" ? stale() : { kind: "current", value: null };
+      if (saved.kind === "stale") return stale();
+      const path = saved.value.key;
+      try {
+        const read = await readOwned(owner, backend().getPageByPath(path));
+        if (read.kind === "stale") return stale();
+        const dto = read.value;
+        if (dto) return { kind: "current", value: pageTarget({ path, name: dto.name, pageKind: dto.kind }) };
+      } catch {
+        if (!owner()) return stale();
+        // The exact route owns read failures and retries for its file.
+      }
+      return { kind: "current", value: pageTarget({ path, name, pageKind: "page" }) };
     } catch (error) {
       if (error instanceof CreatePageRefusal && error.reason === "graph-changed") return stale();
       pushToast(msg("quick-switcher-could-not-create-it-will-be-saved-on", { name: String(name), error: String(error) }), "error");
@@ -472,7 +497,7 @@ export function QuickSwitcher(): JSX.Element {
       const result = await createPageFile(name);
       if (result.kind === "stale") return;
       const target = result.value;
-      open(target ?? { name, pageKind: "page" });
+      open(target ?? pageTarget({ name, pageKind: "page" }));
     } catch (error) {
       pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
     }
@@ -625,11 +650,11 @@ export function QuickSwitcher(): JSX.Element {
                             if (it.t !== "page" || !shouldOpenTextContextMenu(e)) return;
                             e.preventDefault();
                             e.stopPropagation();
-                            openPageContextMenu(e.clientX, e.clientY, {
+                            openPageContextMenu(e.clientX, e.clientY, pageTarget({
                               name: it.name,
                               pageKind: it.pageKind,
                               ...(it.path ? { path: it.path } : {}),
-                            });
+                            }));
                           }}
                         >
                           <Row item={it} />

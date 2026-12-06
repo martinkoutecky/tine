@@ -1,5 +1,5 @@
 use super::*;
-use tine_core::model::Format;
+use tine_base::format::Format;
 
 #[test]
 fn parent_success_header_bytes_are_preserved() {
@@ -493,7 +493,7 @@ mod drawer_cost_tests {
                 .unwrap()
         };
         let parse = best(&mut || {
-            std::hint::black_box(tine_core::block_regions::parse_document(&target, true));
+            std::hint::black_box(tine_outline::block_regions::parse_document(&target, true));
         });
         let classify = best(&mut || {
             let header = Header::read(&target, true);

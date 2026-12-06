@@ -9,6 +9,7 @@ import type { PageRead, PageReadSource } from "../types";
 import { recordDiagnostic } from "../debug";
 import { emptyPage, loadedPage, rekeyPageIdentityByPath } from "../document";
 import { absentLinkIsJournal } from "../journal";
+import { resolveName } from "../nameIndex";
 import { removePageTargetAcrossPanes } from "../navigation";
 import { followPagesInNavigation, removeDeletedFileFromNavigation, renamePageInNavigation } from "../ui";
 
@@ -16,7 +17,9 @@ import { followPagesInNavigation, removeDeletedFileFromNavigation, renamePageInN
  * obsolete journal names through the same navigation as deleted files. */
 /** A pathless journal name the current title format does not read: it never holds an editable empty page. */
 export function obsoleteJournalName(target: PageTarget): boolean {
-  return !target.path && target.pageKind === "journal" && !absentLinkIsJournal(target.name);
+  if (target.path || target.pageKind !== "journal") return false;
+  const resolved = resolveName(target.name, target.pageKind);
+  return resolved.kind === "unknown" ? !absentLinkIsJournal(target.name) : resolved.day === null;
 }
 
 export function pageForMissingTarget(target: PageTarget) {

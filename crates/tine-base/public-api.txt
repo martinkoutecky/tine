@@ -27,9 +27,6 @@ pub tine_base::bench_events::Ev::SaveBegin::key: u64
 pub tine_base::bench_events::Ev::SaveBegin::path: alloc::string::String
 pub tine_base::bench_events::Ev::SaveBegin::version: u64
 pub tine_base::bench_events::Ev::Unfreeze
-pub struct tine_base::bench_events::Writer
-impl tine_base::bench_events::Writer
-pub fn tine_base::bench_events::Writer::start(&std::path::Path) -> core::option::Option<Self>
 pub fn tine_base::bench_events::emit(impl core::ops::function::FnOnce() -> tine_base::bench_events::Ev)
 pub fn tine_base::bench_events::enabled() -> bool
 pub fn tine_base::bench_events::mail_parse<T>(&str, impl core::ops::function::FnOnce() -> T) -> T
@@ -170,6 +167,7 @@ pub tine_base::format::Format::Org
 impl tine_base::format::Format
 pub fn tine_base::format::Format::ext(self) -> &'static str
 pub fn tine_base::format::Format::from_path(&std::path::Path) -> tine_base::format::Format
+pub fn tine_base::format::Format::is_org(self) -> bool
 impl core::clone::Clone for tine_base::format::Format
 pub fn tine_base::format::Format::clone(&self) -> tine_base::format::Format
 impl core::cmp::Eq for tine_base::format::Format
@@ -193,7 +191,6 @@ pub fn tine_base::graph_paths::normalize_graph_path(&str) -> alloc::string::Stri
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist
-pub fn tine_base::latency::LatencyHist::new() -> Self
 pub fn tine_base::latency::LatencyHist::record(&mut self, core::time::Duration)
 pub fn tine_base::latency::LatencyHist::to_json(&self) -> serde_json::value::Value
 impl core::clone::Clone for tine_base::latency::LatencyHist
@@ -202,10 +199,50 @@ impl core::default::Default for tine_base::latency::LatencyHist
 pub fn tine_base::latency::LatencyHist::default() -> tine_base::latency::LatencyHist
 impl core::fmt::Debug for tine_base::latency::LatencyHist
 pub fn tine_base::latency::LatencyHist::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub const tine_base::latency::LATENCY_RECENT: usize
 pub fn tine_base::latency::micros(core::time::Duration) -> u64
 pub fn tine_base::latency::ms(u64) -> f64
 pub mod tine_base::media_mime
 pub fn tine_base::media_mime::from_path(&str) -> &'static str
+pub mod tine_base::persistent
+pub struct tine_base::persistent::Iter<'a, K, V>
+impl<'a, K, V> core::iter::traits::iterator::Iterator for tine_base::persistent::Iter<'a, K, V>
+pub type tine_base::persistent::Iter<'a, K, V>::Item = (&'a K, &'a V)
+pub fn tine_base::persistent::Iter<'a, K, V>::next(&mut self) -> core::option::Option<Self::Item>
+pub struct tine_base::persistent::Map<K, V>
+impl<K: core::cmp::Ord, V> tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::contains_key<Q: core::cmp::Ord + ?core::marker::Sized>(&self, &Q) -> bool where K: core::borrow::Borrow<Q>
+pub fn tine_base::persistent::Map<K, V>::first(&self) -> core::option::Option<(&K, &V)>
+pub fn tine_base::persistent::Map<K, V>::from_sorted_unique(alloc::vec::Vec<(K, V)>) -> Self
+pub fn tine_base::persistent::Map<K, V>::get<Q: core::cmp::Ord + ?core::marker::Sized>(&self, &Q) -> core::option::Option<&V> where K: core::borrow::Borrow<Q>
+pub fn tine_base::persistent::Map<K, V>::get_mut<Q: core::cmp::Ord + ?core::marker::Sized>(&mut self, &Q) -> core::option::Option<&mut V> where K: core::borrow::Borrow<Q> + core::clone::Clone, V: core::clone::Clone
+pub fn tine_base::persistent::Map<K, V>::insert(&mut self, K, V)
+pub fn tine_base::persistent::Map<K, V>::is_empty(&self) -> bool
+pub fn tine_base::persistent::Map<K, V>::iter(&self) -> tine_base::persistent::Iter<'_, K, V>
+pub fn tine_base::persistent::Map<K, V>::iter_from<Q: core::cmp::Ord + ?core::marker::Sized>(&self, &Q) -> tine_base::persistent::Iter<'_, K, V> where K: core::borrow::Borrow<Q>
+pub fn tine_base::persistent::Map<K, V>::len(&self) -> usize
+pub fn tine_base::persistent::Map<K, V>::new() -> Self
+pub fn tine_base::persistent::Map<K, V>::remove<Q: core::cmp::Ord + ?core::marker::Sized>(&mut self, &Q) where K: core::borrow::Borrow<Q>
+pub fn tine_base::persistent::Map<K, V>::rev_before(&self, &K) -> tine_base::persistent::RevIter<'_, K, V>
+pub fn tine_base::persistent::Map<K, V>::values(&self) -> impl core::iter::traits::iterator::Iterator<Item = &V>
+impl<'a, K: core::cmp::Ord, V> core::iter::traits::collect::IntoIterator for &'a tine_base::persistent::Map<K, V>
+pub type &'a tine_base::persistent::Map<K, V>::IntoIter = tine_base::persistent::Iter<'a, K, V>
+pub type &'a tine_base::persistent::Map<K, V>::Item = (&'a K, &'a V)
+pub fn &'a tine_base::persistent::Map<K, V>::into_iter(self) -> Self::IntoIter
+impl<'de, K: serde_core::de::Deserialize<'de> + core::cmp::Ord, V: serde_core::de::Deserialize<'de>> serde_core::de::Deserialize<'de> for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<K, V> core::clone::Clone for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::clone(&self) -> Self
+impl<K, V> core::default::Default for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::default() -> Self
+impl<K: core::cmp::Ord, V> core::iter::traits::collect::FromIterator<(K, V)> for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::from_iter<T: core::iter::traits::collect::IntoIterator<Item = (K, V)>>(T) -> Self
+impl<K: core::fmt::Debug, V: core::fmt::Debug> core::fmt::Debug for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<K: serde_core::ser::Serialize + core::cmp::Ord, V: serde_core::ser::Serialize> serde_core::ser::Serialize for tine_base::persistent::Map<K, V>
+pub fn tine_base::persistent::Map<K, V>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub struct tine_base::persistent::RevIter<'a, K, V>
+impl<'a, K, V> core::iter::traits::iterator::Iterator for tine_base::persistent::RevIter<'a, K, V>
+pub type tine_base::persistent::RevIter<'a, K, V>::Item = (&'a K, &'a V)
+pub fn tine_base::persistent::RevIter<'a, K, V>::next(&mut self) -> core::option::Option<Self::Item>
 pub mod tine_base::wasm_panic_report
 pub fn tine_base::wasm_panic_report::panic_report(&str, &(dyn core::any::Any + core::marker::Send)) -> alloc::string::String

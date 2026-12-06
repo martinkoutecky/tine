@@ -339,8 +339,10 @@ pub enum PageOperation {
 /// The newest indexed own publication of a requested page, witnessed by the host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PublishedRevision {
-    /// Graph-relative page key.
+    /// Opaque page-host key.
     pub(crate) key: String,
+    /// The key's current graph-relative path at the publication check.
+    pub(crate) path: String,
     /// The host version actually published, possibly newer than the wait's need.
     pub(crate) version: u64,
     /// Revision of the published bytes; None for a published deletion.
@@ -649,6 +651,7 @@ impl Book {
             .map(|(_, retry)| retry.publication.clone());
         delivery.publications.splice(0..0, due.collect::<Vec<_>>());
         for key in self.evictable(&progress.host, &delivery.publications) {
+            progress.host.fs.release_admission(&key);
             self.owned.remove(&key);
             self.orphans.remove(&key);
             self.index.remove(&key);
@@ -993,11 +996,34 @@ impl PageHost {
         page: &PageId,
         name: &str,
     ) -> Result<Opened, PageRefusal> {
+        self.open_file(session, id, page, name, None)
+    }
+
+    /// Open an admitted physical file, or revalidate a day proposal under the
+    /// same writer that establishes host custody of its vacant path.
+    pub fn open_journal_proposal(
+        &self,
+        session: u64,
+        id: u64,
+        page: &PageId,
+        day: crate::Day,
+    ) -> Result<Opened, PageRefusal> {
+        self.open_file(session, id, page, "", Some(day))
+    }
+
+    fn open_file(
+        &self,
+        session: u64,
+        id: u64,
+        page: &PageId,
+        name: &str,
+        proposal: Option<crate::Day>,
+    ) -> Result<Opened, PageRefusal> {
         // A host that ended admits nothing.
         let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
             return Err(PageRefusal::NotAdmitted);
         };
-        if !held {
+        if !held && proposal.is_none() {
             self.store
                 .page_plan(None)
                 .page_open_checks(&spelling.file(), name)?;
@@ -1016,8 +1042,32 @@ impl PageHost {
             .driver
             .shared
             .admission_writer(&self.store.writer, move |state| {
+                let proposal = if let Some(day) = proposal {
+                    Some(
+                        store
+                            .admit_journal_proposal(day, &spelling)
+                            .map_err(|error| PageRefusal::Failed {
+                                message: crate::io_error::store_error(error).to_string(),
+                            })?
+                            .ok_or_else(|| PageRefusal::Failed {
+                                message: "Journal destination changed before editing.".into(),
+                            })?,
+                    )
+                } else {
+                    None
+                };
                 store.watch.hold_current(held.clone());
                 let admitted = admit(state, session, request, vec![]);
+                if admitted.is_ok() {
+                    if let Some(proposal) = proposal {
+                        state
+                            .progress
+                            .host
+                            .fs
+                            .day_proposals
+                            .insert(held.clone(), proposal);
+                    }
+                }
                 if admitted.is_err() && !state.book.owned().contains(&held) {
                     store.watch.release_hold(&held);
                 }

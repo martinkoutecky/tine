@@ -1,131 +1,138 @@
-import { msg } from "./i18n";
-// "Carry unfinished tasks to today" (feature B). The store engine
-// (carryUnfinished) does the tree surgery; this orchestrates loading the days it
-// needs into the working set, then surfaces the result. Days are passed
-// newest→oldest so the newest carried tasks end up on top of today.
-
 import { backend } from "./backend";
-import { readOwned, type Owner, bindingOwner } from "./owned";
-import { admitRead, pageByName, admitPageFile, ensurePageLoaded, carryUnfinished, flushPage, carryTodayPage, refuseConflictedMove, reportPageLoadRefusal } from "./document";
-import { journalTitle, appNow } from "./journal";
-import { carryKeepsContext, carryHeaderText } from "./ui";
-import { pushToast } from "./toasts";
+import { holdsDayDestination, journalFeedDestination, selectedJournalDay, type DayDestination } from "./routeTypes";
+import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "./document";
+import { msg, t } from "./i18n";
+import { localDateFromDayKey, localDayKey } from "./journal";
 import { open } from "./navigation";
+import { bindingOwner, ownedWhen, readOwned, type Owner } from "./owned";
+import { pushToast } from "./toasts";
+import type { PageRead } from "./types";
+import { carryHeaderText, carryKeepsContext } from "./ui";
 
-async function ensureLoaded(name: string, kind: "journal" | "page", owner: Owner): Promise<boolean> {
-  if (pageByName(name)) return true;
-  const result = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], dto => dto ? ensurePageLoaded(dto) : "missing");
-  if (result.kind === "stale" || result.value === "missing") return false;
-  const refusal = result.value;
-  if (refusal) reportPageLoadRefusal(refusal, "Nothing was carried.");
-  return !refusal && !!pageByName(name);
+const nothingCarried = () => t("carry-nothing-moved");
+
+function admitDonor(page: PageRead, donor: DayDestination, receiver: DayDestination): DayDestination | undefined {
+  // Keep the receiver's title slot intact so preflight can report the collision.
+  if (donor.name === receiver.name) return donor;
+  const refusal = ensurePageLoaded(page);
+  if (!refusal) return donor;
+  reportPageLoadRefusal(refusal, nothingCarried());
 }
 
-/** Make sure today's own file (or, with no file yet, an empty page) holds
- *  today's name. A second file for the same day — a duplicate day left by sync
- *  delivery or a journal date-format change, opened path-pinned — can hold the
- *  name; carrying into it would land the tasks in a file the journals feed does
- *  not show for today. Without unsaved input it is replaced by today's file;
- *  with unsaved input carry refuses, naming both files (og I1e, og J1; GH #254
- *  family, master 7bd793bd0; `admitPageFile`). One page read. */
-async function ensureToday(owner: Owner): Promise<string | null> {
-  const t = journalTitle(appNow());
-  const admitted = await admitPageFile(t, "journal", owner, carryTodayPage(t));
-  if (admitted.kind === "stale") return null;
-  if (admitted.kind === "refused") {
-    reportPageLoadRefusal(admitted.refusal, "Nothing was carried.");
-    return null;
+async function loadDonor(day: number, receiver: DayDestination, owner: Owner) {
+  const read = await admitRead(ownedWhen(owner), () => backend().journalDay(day),
+    answer => answer.page ? [answer.page.name] : [], answer => {
+      const selected = selectedJournalDay(answer);
+      return selected && !selected.target.proposed ? admitDonor(selected.page, selected.target, receiver) : undefined;
+    });
+  return read.kind === "current" ? read.value : undefined;
+}
+
+async function loadExactDonor(donor: DayDestination, receiver: DayDestination, owner: Owner) {
+  const read = await admitRead(ownedWhen(owner), () => backend().getPageByPath(donor.path),
+    page => page ? [page.name] : [], page => {
+      const actual = page && journalFeedDestination(page);
+      return page && actual && actual.day === donor.day ? admitDonor(page, actual, receiver) : undefined;
+    });
+  return read.kind === "current" ? read.value : undefined;
+}
+
+async function carryInto(day: number, owner: Owner,
+  donorsFor: (receiver: DayDestination) => Promise<readonly (DayDestination | undefined)[]>): Promise<void> {
+  try {
+    let held: DayDestination | undefined;
+    const admission = await admitRead(ownedWhen(owner), () => backend().journalDay(day), answer => {
+      // Read admission may retry to get current bytes, keeping the first path.
+      held ??= selectedJournalDay(answer)?.target;
+      return answer.page ? [answer.page.name] : [];
+    }, answer => {
+      const selected = selectedJournalDay(answer);
+      if (!selected || selected.target.path !== held?.path) {
+        if (!held) throw new Error(t("journal-selection-unavailable"));
+        pushToast(msg("carry-receiver-unavailable", { page: held.name }), "error");
+        return null;
+      }
+      return admitSelectedJournalDay(selected, nothingCarried());
+    });
+    if (admission.kind === "stale" || !owner()) {
+      pushToast(msg("carry-cancelled"));
+      return;
+    }
+    if (!admission.value) return;
+    const receiver = admission.value.target;
+    const donors = (await donorsFor(receiver)).filter((donor): donor is DayDestination => donor !== undefined);
+    if (!owner()) {
+      pushToast(msg("carry-cancelled"));
+      return;
+    }
+    const { moved, persisted } = carryUnfinished(receiver, donors, carryKeepsContext(), carryHeaderText());
+    // The host reports its own refusals, including a partially accepted move.
+    if (!(await persisted) || !owner()) return;
+    if (!(await flushPage(receiver.name)) || !owner()) {
+      if (owner()) pushToast(msg("carry-carry-couldn-t-be-saved-resolve-the-conflict"), "error");
+      return;
+    }
+    open({ kind: "journals" }, "here", { inPlace: true });
+    pushToast(msg("carry-result", { count: moved }));
+  } catch (error) {
+    if (owner()) pushToast(msg("carry-could-not-carry-tasks", { error: String(error) }), "error");
   }
-  return pageByName(t) ? t : null;
 }
 
-async function report({ moved: n, persisted }: { moved: number; persisted: Promise<boolean> }, today: string, owner: Owner): Promise<void> {
-  // A move the host refused was restored and already told the user (P12).
-  if (!(await persisted) || !owner()) return;
-  // If a touched page couldn't be saved (conflict / disk error), DON'T reload the
-  // journals feed — that would re-read the old files and drop the carried blocks
-  // from memory. Leave the move in memory and surface the failure.
-  if (!(await flushPage(today)) || !owner()) {
-    if (!owner()) return;
-    pushToast(msg("carry-carry-couldn-t-be-saved-resolve-the-conflict"), "error");
+/** Carry from an exact journal file or proposal selected by the user. */
+export async function carryDay(donor: DayDestination | undefined): Promise<void> {
+  const day = localDayKey();
+  if (!donor || donor.proposed || donor.day === day) {
+    pushToast(msg("carry-result", { count: 0 }));
     return;
   }
-  // TODO(S2): explicit pane handle for the journals feed pane.
-  open({ kind: "journals" }, "here", { inPlace: true }); // a carry reloads the feed in place, not a new tab
-  pushToast(msg("carry-result", { count: n }));
+  const owner = bindingOwner();
+  await carryInto(day, owner, async receiver => [holdsDayDestination(pageByName(donor.name), donor)
+    ? donor : await loadExactDonor(donor, receiver, owner)]);
 }
 
-/** Carry unfinished tasks from the latest earlier journal with content to
- * today. This scans and sorts the journal-day inventory; a lookup failure
- * reports an error toast. Moving is in memory before today's page
- * save; a save failure leaves moved tasks in the editor for resolution. */
+/** Carry from the latest earlier journal with content. One inventory read and
+ * linear selection, followed by admission of the receiver and donor. */
 export async function carryPrevDay(): Promise<void> {
+  const day = localDayKey();
   const owner = bindingOwner();
-  const today = appNow();
-  const todayKey =
-    today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-  let days: number[] = [];
+  let prev: number | undefined;
   try {
     const result = await readOwned(owner, backend().journalContentDays());
-    if (result.kind === "stale") return;
-    days = result.value;
+    if (result.kind === "stale") {
+      pushToast(msg("carry-cancelled"));
+      return;
+    }
+    for (const candidate of result.value) {
+      if (candidate < day && (prev === undefined || candidate > prev)) prev = candidate;
+    }
   } catch (error) {
     if (owner()) pushToast(msg("carry-could-not-read-journal-days-for-carry", { error: String(error) }), "error");
     return;
   }
-  if (!owner()) return;
-  const prevKey = days.filter((k) => k < todayKey).sort((a, b) => a - b).pop();
-  if (prevKey == null) {
+  if (prev === undefined) {
     pushToast(msg("carry-no-previous-day-with-content-to-carry-from"));
     return;
   }
-  const d = new Date(Math.floor(prevKey / 10000), (Math.floor(prevKey / 100) % 100) - 1, prevKey % 100);
-  await carryDay(journalTitle(d));
+  const donorDay = prev;
+  await carryInto(day, owner, async receiver => [loadedJournalDestinations().get(donorDay) ?? await loadDonor(donorDay, receiver, owner)]);
 }
 
-/** Carry unfinished tasks from a named journal to today. A missing source or
- * today's own page does nothing. The move changes the in-memory working set
- * and saves today's page; failed saves retain the moved tasks in the editor and
- * toast. Page-read failures also toast. Cost follows the source/day blocks
- * plus any page load and grouped save. */
-export async function carryDay(pageName: string): Promise<void> {
-  const owner = bindingOwner();
-  try {
-    const today = await ensureToday(owner);
-    if (!today || !owner()) return;
-    if (pageName === today) return;
-    if (!(await ensureLoaded(pageName, "journal", owner))) return;
-    if (!owner()) return;
-    if (refuseConflictedMove([today, pageName])) return;
-    await report(carryUnfinished([pageName], carryKeepsContext(), carryHeaderText()), today, owner);
-  } catch (error) {
-    if (owner()) pushToast(msg("carry-could-not-carry-tasks", { error: String(error) }), "error");
-  }
-}
-
-/** Carry unfinished tasks from today-1 through today-days, newest first,
- * skipping missing files. Starts one page lookup per requested day in parallel;
- * work grows with days and the loaded blocks. The numeric argument is not
- * clamped or validated. A failed final save leaves moves in memory and toasts. */
+/** Carry from the preceding N calendar days, newest first. Cold days are read
+ * in parallel. Work scales with N and the participating outlines. */
 export async function carryDaysBack(days: number): Promise<void> {
+  const day = localDayKey();
   const owner = bindingOwner();
-  try {
-    const today = await ensureToday(owner);
-    if (!today || !owner()) return;
-    const base = appNow();
-    const candidates: string[] = [];
+  await carryInto(day, owner, receiver => {
+    const warm = loadedJournalDestinations();
+    const donors: (DayDestination | Promise<DayDestination | undefined>)[] = [];
+    const base = localDateFromDayKey(day);
     for (let i = 1; i <= days; i++) {
-      const d = new Date(base);
-      d.setDate(d.getDate() - i);
-      candidates.push(journalTitle(d));
+      const date = new Date(base);
+      date.setDate(base.getDate() - i);
+      const donorDay = localDayKey(date);
+      donors.push(warm.get(donorDay) ?? loadDonor(donorDay, receiver, owner));
     }
-    // Load all the day files in parallel rather than one IPC round-trip at a time.
-    const loaded = await Promise.all(candidates.map((t) => ensureLoaded(t, "journal", owner)));
-    if (!owner()) return;
-    const titles = candidates.filter((_, i) => loaded[i]); // skip days with no file
-    if (refuseConflictedMove([today, ...titles])) return;
-    await report(carryUnfinished(titles, carryKeepsContext(), carryHeaderText()), today, owner);
-  } catch (error) {
-    if (owner()) pushToast(msg("carry-could-not-carry-tasks", { error: String(error) }), "error");
-  }
+    return Promise.all(donors);
+  });
 }

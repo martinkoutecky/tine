@@ -28,7 +28,8 @@
 // instead of the contract.
 import { blockRef, node } from "../document";
 import { resolvePageTarget, type PaneRouter } from "./router";
-import type { PageTarget, Route } from "../routeTypes";
+import { pageTarget, type PageTarget, type Route } from "../routeTypes";
+export { pageTarget } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
@@ -102,10 +103,8 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   }
   const t = typeof target === "string" ? loadedBlock(target) : target;
   if (!t) return;
-  // An explicit `path: undefined` passes through: the sidebar merge reads it as "unpin the old file".
-  const at = "path" in t ? { path: t.path } : {};
-  if (!t.block) {
-    const page = { name: t.name, pageKind: t.pageKind, ...at };
+  const { block: locator, blockPos, ...page } = t;
+  if (!locator) {
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
@@ -113,10 +112,10 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
     else router().openInNewTab({ kind: "page", ...resolvePageTarget(page) }, where === "tab");
     return;
   }
-  const pos = t.blockPos ? { blockPos: t.blockPos } : {};
-  const block = { name: t.name, pageKind: t.pageKind, block: t.block, ...at };
+  const pos = blockPos ? { blockPos } : {};
+  const block = { ...page, block: locator };
   const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");
-  if (where === "sidebar") openBlockInSidebar({ uuid: t.block, page: t.name, pageKind: t.pageKind, ...at, ...pos });
+  if (where === "sidebar") openBlockInSidebar({ uuid: locator, page: page.name, pageKind: page.pageKind, ...("path" in page ? { path: page.path } : {}), ...pos });
   else if (where === "here" && inPage()) router().openPageAtBlock(block);
   else if (where === "here") router().zoomToBlock(block);
   else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);
@@ -126,7 +125,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
 function loadedBlock(id: string): OpenTarget | null {
   if (!node(id)) return null;
   const ref = blockRef(id);
-  return { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) };
+  return pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) });
 }
 
 export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, type OpenTarget, type Where };

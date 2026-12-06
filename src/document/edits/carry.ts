@@ -1,10 +1,12 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
 import { doc, pageByName, setDoc } from "../model";
-import { journalTitle, appNow } from "../../journal";
+import { holdsDayDestination, type DayDestination } from "../../routeTypes";
+import { msg } from "../../i18n";
+import { pushToast } from "../../toasts";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
 import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
-import { refuseConflictedMove } from "../host/wiring";
+import { refuseConflictedMove, type TransferResult } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 
 // ---------------------------------------------------------------------------
@@ -31,25 +33,35 @@ function collectTopOpenTasks(id: string, acc: string[]) {
   for (const c of doc.byId[id]?.children ?? []) collectTopOpenTasks(c, acc);
 }
 
-/** Carry unfinished tasks from `fromPages` into today's journal. Pages are
+/** Carry unfinished tasks from held donors into the held receiver. Pages are
  *  processed in the given order and each batch is appended, so passing days
  *  newest→oldest puts the newest on top. `keepContext` true moves each top-level
  *  block that contains an open task whole; false pulls out just the open-task
  *  subtrees. Returns the number of blocks moved and whether the host took the
- *  move (a refused move is restored, so it is not reported as carried). Today +
- *  every fromPage must be loaded into the working set first. */
+ *  move. Checks the current slots and reads only the participating trees. */
 export function carryUnfinished(
-  fromPages: string[],
+  receiver: DayDestination,
+  donors: readonly DayDestination[],
   keepContext: boolean,
   header: string | null
 ): { moved: number; persisted: Promise<boolean> } {
   const none = { moved: 0, persisted: Promise.resolve(true) };
-  const today = journalTitle(appNow());
-  if (!pageWritable(today) || fromPages.some((page) => pageByName(page) && !pageWritable(page))) return none;
+  const refused = { moved: 0, persisted: Promise.resolve(false) };
+  const today = receiver.name;
+  if (!holdsDayDestination(pageByName(today), receiver)) {
+    pushToast(msg("carry-receiver-unavailable", { page: today }), "error");
+    return refused;
+  }
+  if (donors.some(donor => donor.name === today && donor.day !== receiver.day)) {
+    pushToast(msg("carry-shared-journal-title", { page: today }), "error");
+    return refused;
+  }
+  const pages = new Set(donors.filter(donor => donor.name !== today && holdsDayDestination(pageByName(donor.name), donor)).map(donor => donor.name));
+  if (refuseConflictedMove([today, ...pages])) return refused;
+  if (!pageWritable(today) || [...pages].some(page => !pageWritable(page))) return none;
   const keys: string[] = [];
   const sources: string[] = [];
-  for (const fp of new Set(fromPages)) {
-    if (fp === today || !pageByName(fp)) continue;
+  for (const fp of pages) {
     const before = keys.length;
     for (const id of dayMovePlan(fp).blocks) {
       if (!keepContext) collectTopOpenTasks(id, keys);
@@ -57,7 +69,7 @@ export function carryUnfinished(
     }
     if (keys.length > before) sources.push(fp);
   }
-  if (!keys.length || refuseConflictedMove([today, ...sources])) return none;
+  if (!keys.length) return none;
   const change = outlineChange({ verb: "move_to_page_end", keys, page: today, lead: header || null, stub: null }, [today, ...sources]);
   if ("refused" in change) {
     noteOutlineRefusal(change.refused);
@@ -65,7 +77,7 @@ export function carryUnfinished(
   }
   pushUndo("carry", [today, ...sources]);
   applyOutlineChange(change);
-  return { moved: keys.length, persisted: markOutlineDirty(change) };
+  return { moved: keys.length, persisted: markOutlineDirty(change).then(Boolean) };
 }
 
 // ---------------------------------------------------------------------------
@@ -103,10 +115,11 @@ export type PropertyPutBack = { key: string; before: string; after: string | nul
  *  operation, a refused one is restored (carry's `persistTransfer`), the
  *  put-back with it. A page with no file gets it from that operation. Both
  *  pages must be loaded and writable; an empty placeholder block of `page` is
- *  dropped. `persisted`: the host applied it. O(blocks of both pages): each
+ *  dropped. `persisted`: the host applied it and returned the receiving file
+ *  version. O(blocks of both pages): each
  *  parent's moved children are detached once. */
-export function moveDayBlocks(day: string, page: string, stub: string, header?: string | null, putBack?: PropertyPutBack): { moved: number; persisted: Promise<boolean> } {
-  const none = { moved: 0, persisted: Promise.resolve(false) };
+export function moveDayBlocks(day: string, page: string, stub: string, header?: string | null, putBack?: PropertyPutBack): { moved: number; persisted: Promise<TransferResult> } {
+  const none = { moved: 0, persisted: Promise.resolve(false as const) };
   const plan = dayMovePlan(day, header);
   const ids = plan.blocks;
   if (day === page || !ids.length || !pageWritable(day) || !pageWritable(page)) return none;

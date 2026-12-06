@@ -65,7 +65,7 @@ impl Snapshot {
                 Vec::new(),
             );
         };
-        let full = names_changed || self.unreadable != old.unreadable;
+        let full = names_changed || self.names.unreadable() != old.names.unreadable();
         let mut own_names_changed = false;
         let mut keys: BTreeSet<String> = BTreeSet::new();
         let mut days = BTreeMap::new();

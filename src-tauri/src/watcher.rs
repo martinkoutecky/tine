@@ -1,6 +1,6 @@
 //! Device watch preference and the transport adapter for one graph window.
 
-use crate::settings::{settings_path, update_settings};
+use crate::settings::{file_prefs, settings_path, update_settings};
 use crate::state::{AppState, GraphSlot};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -31,7 +31,12 @@ fn watch_mode_from(settings: Option<std::path::PathBuf>) -> WatchMode {
     let selected = settings
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
-        .and_then(|settings| settings.get("watch_mode")?.as_str().map(str::to_owned));
+        .and_then(|settings| {
+            settings
+                .get(file_prefs::WATCH_MODE.key())?
+                .as_str()
+                .map(str::to_owned)
+        });
     selected_watch_mode(selected.as_deref())
 }
 
@@ -40,19 +45,23 @@ fn watch_mode_from(settings: Option<std::path::PathBuf>) -> WatchMode {
 /// "poll" stays the opt-in for filesystems without reliable events, and the
 /// store degrades to polling by itself when the OS refuses a watch.
 fn selected_watch_mode(selected: Option<&str>) -> WatchMode {
-    match selected {
-        Some("poll") => WatchMode::Poll,
+    let stored = selected.filter(|mode| matches!(*mode, "poll" | "inotify"));
+    match stored.unwrap_or(file_prefs::WATCH_MODE.default()) {
+        "poll" => WatchMode::Poll,
         _ => WatchMode::Notify,
+    }
+}
+
+fn encode_watch_mode(mode: WatchMode) -> &'static str {
+    match mode {
+        WatchMode::Notify => "inotify",
+        WatchMode::Poll => "poll",
     }
 }
 
 #[tauri::command]
 pub(crate) fn get_watch_mode(app: tauri::AppHandle) -> String {
-    match watch_mode(&app) {
-        WatchMode::Notify => "inotify",
-        WatchMode::Poll => "poll",
-    }
-    .into()
+    encode_watch_mode(watch_mode(&app)).into()
 }
 
 #[tauri::command]
@@ -61,20 +70,13 @@ pub(crate) async fn set_watch_mode(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let mode = if mode == "poll" {
-        WatchMode::Poll
-    } else {
-        WatchMode::Notify
-    };
+    let mode = selected_watch_mode(Some(&mode));
     // Snapshot first (R2): restarting a watcher must not hold the registry.
     let slots = state.graphs.read().unwrap().entries();
     // Settings fsync and watcher restarts (joins) (R3): off the main thread.
     crate::state::off_ui(move || {
         update_settings(&app, |settings| {
-            settings["watch_mode"] = serde_json::json!(match mode {
-                WatchMode::Notify => "inotify",
-                WatchMode::Poll => "poll",
-            });
+            settings[file_prefs::WATCH_MODE.key()] = serde_json::json!(encode_watch_mode(mode));
         })?;
         for (_, slot) in slots {
             slot.store.set_watch_mode(mode);
@@ -447,6 +449,11 @@ fn publication_event_payloads(
     change: &Change,
 ) -> Vec<(&'static str, serde_json::Value)> {
     let mut answers = serde_json::to_value(change).expect("Change answer serialization");
+    if let Some(delta) = change.name_delta(binding_generation) {
+        answers["nameDelta"] = serde_json::Value::String(
+            serde_json::to_string(&delta).expect("name delta serialization"),
+        );
+    }
     // A name-only inventory change carries its entries, so the window patches
     // its name maps instead of refetching the inventory (cost-model audit
     // 2026-11-02, row 1). Absent: the window refetches as before.

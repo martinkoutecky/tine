@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-test-faults = ["tine-base/test-faults", "tine-files/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-files/test-faults", "tine-names/test-faults"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
@@ -15,6 +15,7 @@ tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 tine-names = { path = "../tine-names" }
 tine-query = { path = "../tine-query" }
+tine-text = { path = "../tine-text" }
 serde = { workspace = true }
 tine-outline = { path = "../tine-outline" }
 serde_json = { workspace = true }

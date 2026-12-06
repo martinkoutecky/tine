@@ -126,6 +126,7 @@ export interface Backend {
    *  `pageIndex.ts` holds the full inventory; `store.ts` separately indexes
    *  loaded pages in its working set. */
   pageInventory(): Promise<import("./types").PageInventory>;
+  nameSnapshot?(): Promise<string>;
   /** Last-modified time of every page file, read once when the All pages view
    *  opens: times the store already holds (no stat, nothing persisted). */
   pageModified(): Promise<import("./types").PageModified>;
@@ -134,6 +135,8 @@ export interface Backend {
   /** Journal date-keys (yyyymmdd) whose page has real content. */
   journalContentDays(): Promise<number[]>;
   getPage(name: string, kind: "journal" | "page"): Promise<import("./types").PageRead | null>;
+  /** One ordinal lookup and body read, with bounded path observation on a miss. */
+  journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
   resolvePage(name: string, kind: "journal" | "page"): Promise<import("./types").ResolvedPage>;
   /** The page header's alias group of `name` (D-20261019-AL1/AL2): its other
    *  names with no file of their own, and the other names a file claims.
@@ -149,7 +152,7 @@ export interface Backend {
   /** A null `path` (no file yet) is resolved with `resolve_page` inside the
    * ordered lane, so the open keeps its place among the window's requests; an
    * alias name is refused client side (`alias`) without a command. */
-  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null }):
+  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null; proposalDay?: number }):
     Promise<{ key: string; baselineEntry: boolean } | PageRefusal>;
   pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null,
     kinds: EditKinds): Promise<PageRefusal | null>;
@@ -157,10 +160,10 @@ export interface Backend {
     kinds: EditKinds): Promise<PageRefusal | null>;
   pageDiscard(session: number, id: number, key: string): Promise<PageRefusal | null>;
   pageClose(session: number, id: number, key: string): Promise<PageRefusal | null>;
-  /** Delete page `name` through the host. The backend checks its identity
-   * (twins, a stale `expectedPath`, an external removal) and binds the host's
-   * deletion to the bytes it read (GH #620, Q-P2b-5); a failed check rejects. */
-  pageDelete(session: number, name: string, kind: PageKind, expectedPath?: string): Promise<PageOperation>;
+  /** Delete page `name` through the host. The backend checks the held path
+   * (null when the view held no file), refuses twins, and binds the deletion to
+   * the bytes it read (GH #620, Q-P2b-5). */
+  pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null): Promise<PageOperation>;
   /** Delete exactly the page file `path`, loaded at `baseRev` (GH #978): one of
    * several files claiming one name, which `pageDelete` refuses as ambiguous. A
    * changed revision or a path that is not a page file rejects; the other files

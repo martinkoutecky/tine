@@ -54,7 +54,7 @@ Refusals of `apply`, each without mutation:
 
 | Edit | Refused when | Threat in scope |
 |---|---|---|
-| Exact `Edit::Property` (a table or board cell's property write, and each of Flatten's fills) | `BlockRegions::other_spelling` finds, where the write lands (an Org block's own drawer, every accepted Markdown property line), a property whose source spelling is the same key to Logseq (`property_key_norm`: trimmed, ASCII lower case, space and `_` as `-`) but not exactly the column's key | Honest input under another spelling: a `Ready` column's cell would rewrite or delete the row's `ready::` line, or add `a_b::` beside `a-b::`, which Logseq reads as one property. The window shows the refusal naming the other spelling; a checkbox shows the saved value and the date picker closes as after a write; a text or number cell keeps its draft, and each resubmission is refused the same way. |
+| Exact `Edit::Property` (a table or board cell's property write, and each of Flatten's fills) | `BlockRegions::other_spelling` finds, where the write lands (an Org block's own drawer, every accepted Markdown property line), a property whose source spelling is the same key to Logseq (`fold_property_key`: trimmed, ASCII lower case, space and `_` as `-`) but not exactly the column's key | Honest input under another spelling: a `Ready` column's cell would rewrite or delete the row's `ready::` line, or add `a_b::` beside `a-b::`, which Logseq reads as one property. The window shows the refusal naming the other spelling; a checkbox shows the saved value and the date picker closes as after a write; a text or number cell keeps its draft, and each resubmission is refused the same way. |
 
 Property writes that are not exact (every non-cell caller) keep the ASCII case
 match. The refusal's error is `property-other-spelling:` followed by the other
@@ -101,7 +101,7 @@ Raw identity, logbook and repeater APIs require a format. Published anchors,
 block-reference targets and referrer links thread the document block's format.
 Visible-body labels and export projections also require that source format;
 unloaded pages use the existing inventory's physical owner and the same
-`tine-outline::page_format::Format` rule as native code, without another read.
+`tine_base::format::Format::from_path` rule as native code, without another read.
 Native reference and query groups carry the format of the file that supplied
 the row. Result bodies, titles and breadcrumbs use that format before the
 source page loads. Frontend search groups can supply a path for format lookup.
