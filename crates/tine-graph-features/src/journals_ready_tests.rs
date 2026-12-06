@@ -167,7 +167,9 @@ fn upcoming_claim_rows_read_no_future_bodies() {
         let path = root.path().join(format!("journals/2099_01_{date:02}.md"));
         std::fs::write(&path, "- future body\n").unwrap();
         let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
-        std::fs::File::open(path)
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
             .unwrap()
             .set_times(std::fs::FileTimes::new().set_modified(old))
             .unwrap();
