@@ -4,7 +4,7 @@ import { blockRefCount } from "./blockRefCounts";
 import { installPageIndex } from "./pageIndex";
 import { loadFeed, setRaw, resetStore, flushPage } from "./document";
 import { bumpGraphEpoch } from "./graphSession";
-import { dataRev } from "./dataRevision";
+import { fullChangeKeyFlushCount } from "./changeKeys";
 import { bindTestHost } from "./document/host/wiring.test.support";
 it.each([2000,10000])("ordinary save IPC on %i pages", async (pages) => {
  resetStore();
@@ -20,10 +20,10 @@ it.each([2000,10000])("ordinary save IPC on %i pages", async (pages) => {
  loadFeed([{id:"pages/P0.md",rev:"old",name:"P0",kind:"page",title:"P0",pre_block:null,blocks:[{id:"body",raw:"before",collapsed:false,children:[]}]}]);
  await bindTestHost();
  const submit = vi.spyOn(backend(),"pageSubmit");
- const beforeRev = dataRev();
+ const beforeFlushes = fullChangeKeyFlushCount();
  setRaw("body","after"); expect(await flushPage("P0")).toBe(true);
  expect(submit).toHaveBeenCalledOnce();
- await vi.waitFor(() => expect(dataRev()).toBeGreaterThan(beforeRev), { timeout: 1500 });
+ await vi.waitFor(() => expect(fullChangeKeyFlushCount()).toBeGreaterThan(beforeFlushes), { timeout: 1500 });
  await new Promise((resolve) => setTimeout(resolve, 0));
  console.log(JSON.stringify({pages,inventoryCalls:names.mock.calls.length,inventoryResponseBytes:Buffer.byteLength(JSON.stringify(inventory)),countCalls:refs.mock.calls.length,countResponseBytes:Buffer.byteLength(JSON.stringify(counts)), extraCalls:names.mock.calls.length + refs.mock.calls.length, extraBytes:names.mock.calls.length*Buffer.byteLength(JSON.stringify(inventory)) + refs.mock.calls.length*Buffer.byteLength(JSON.stringify(counts))}));
  const extraCalls = names.mock.calls.length + refs.mock.calls.length;

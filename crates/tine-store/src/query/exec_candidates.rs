@@ -9,7 +9,7 @@ use tine_config::date::JournalFormat;
 enum Need {
     /// Carry this page name (as written).
     Name(String),
-    /// Hold a row of this property key ([`property_key_norm`]), on the page
+    /// Hold a row of this folded property key, on the page
     /// or on one of its blocks.
     Key(String),
 }
@@ -48,7 +48,7 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
                 },
         } => pred
             .props_key()
-            .map(|key| Req::Need(Need::Key(tine_core::doc::property_key_norm(&key)))),
+            .map(|key| Req::Need(Need::Key(tine_text::property_keys::fold_property_key(&key)))),
         Filter::Leaf {
             leaf:
                 Leaf::Rel {

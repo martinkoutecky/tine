@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner } from "./focusedSurface";
-import { open } from "./navigation";
+import { pageTarget, open } from "./navigation";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
@@ -88,7 +88,7 @@ export async function openGuide(title = GUIDE_INDEX_TITLE, block?: string): Prom
   try {
     await ensureGuidePagesLoaded(true);
     if (!owner()) return;
-    open({ name: guidePageName(title), pageKind: "page", block }, "tab");
+    open(pageTarget({ name: guidePageName(title), pageKind: "page", block }), "tab");
   } catch (e) {
     if (graphWhenAsked()) pushToast(msg("guide-couldn-t-open-the-guide", { error: String(e) }), "error");
   }
@@ -114,7 +114,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
       msg("guide-copy-result", { created: result.created ? 1 : 0 }),
       "success"
     );
-    if (surface()) open({ name: result.name, pageKind: "page" });
+    if (surface()) open(pageTarget({ name: result.name, pageKind: "page" }));
   } catch (e) {
     pushToast(msg("guide-couldn-t-copy-the-guide-into-your-graph", { error: String(e) }), "error");
   }

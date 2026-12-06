@@ -14,8 +14,8 @@
 use crate::block_regions::{self, BlockRegions};
 use serde::{Deserialize, Serialize};
 
-pub use crate::property_visibility::BUILTIN_HIDDEN;
 use crate::tine_keys::{AUTHOR, COMMENT_QUOTE, COMMENT_QUOTE_PREFIX, COMMENT_QUOTE_SUFFIX};
+use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 const COMMENT_HIDDEN: [&str; 4] = [
     COMMENT_QUOTE,
     COMMENT_QUOTE_PREFIX,
@@ -29,14 +29,14 @@ const COMMENT_HIDDEN: [&str; 4] = [
 pub fn comment_quote<'a>(
     mut properties: impl Iterator<Item = (&'a str, &'a str)>,
 ) -> Option<&'a str> {
-    properties.find_map(|(key, value)| (property_key_norm(key) == COMMENT_QUOTE).then_some(value))
+    properties.find_map(|(key, value)| (fold_property_key(key) == COMMENT_QUOTE).then_some(value))
 }
 
 /// Which accepted primary properties the editor hides.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum HidePolicy {
-    /// An ordinary block editor: LOGBOOK, [`BUILTIN_HIDDEN`], author, and comment context on comments.
+    /// An ordinary block editor: LOGBOOK, [`HIDDEN_BUILT_IN_PROPERTY_KEYS`], author, and comment context on comments.
     Builtin,
     /// A sheet cell: the built-ins plus every `tine.*` key.
     SheetCell,
@@ -56,7 +56,7 @@ pub enum HidePolicy {
     /// `tine edit`, which keeps every property it is not told to replace (#840).
     All,
     /// Exactly these keys, lower-cased; with `norm`, compared after
-    /// [`property_key_norm`] instead (the list-type transform, which the window
+    /// [`fold_property_key`] instead (the list-type transform, which the window
     /// spells through `propertyKeyNorm`).
     Keys {
         keys: Vec<String>,
@@ -82,11 +82,11 @@ impl HidePolicy {
     }
 
     pub(crate) fn hides_for_comment(&self, key: &str, comment: bool) -> bool {
-        let lower = property_key_norm(key);
+        let lower = fold_property_key(key);
         let builtin = || {
-            BUILTIN_HIDDEN.contains(&lower.as_str())
+            HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&lower.as_str())
                 || lower == AUTHOR
-                || (COMMENT_HIDDEN.contains(&property_key_norm(key).as_str()) && comment)
+                || (COMMENT_HIDDEN.contains(&lower.as_str()) && comment)
         };
         let structural = || {
             crate::property_visibility::FORM_MANAGED.contains(&lower.as_str())
@@ -98,14 +98,13 @@ impl HidePolicy {
             HidePolicy::Configured { keys, sheet_cell } => {
                 builtin()
                     || (*sheet_cell && lower.starts_with("tine."))
-                    || keys.iter().any(|k| property_key_norm(k) == lower)
+                    || keys.iter().any(|k| fold_property_key(k) == lower)
             }
             HidePolicy::FormManaged => structural() || lower.starts_with("tine."),
             HidePolicy::Structural => structural(),
             HidePolicy::All => true,
             HidePolicy::Keys { keys, norm: true } => {
-                let norm = property_key_norm(key);
-                keys.iter().any(|k| property_key_norm(k) == norm)
+                keys.iter().any(|k| fold_property_key(k) == lower)
             }
             HidePolicy::Keys { keys, norm: false } => {
                 keys.iter().any(|k| k.to_lowercase() == key.to_lowercase())
@@ -123,12 +122,6 @@ fn has_comment_quote(regions: &BlockRegions) -> bool {
             .map(|p| (p.key.as_str(), p.value.as_str())),
     )
     .is_some()
-}
-
-/// The window's `propertyKeyNorm` (`src/propertyKey.ts:7`): trimmed, ASCII
-/// upper case lowered, spaces and underscores as hyphens.
-pub fn property_key_norm(key: &str) -> String {
-    crate::property_visibility::normalize(key)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -351,7 +344,7 @@ fn without_supplied_properties(hidden: &str, is_org: bool, regions: &BlockRegion
         .properties
         .iter()
         .filter(|p| p.primary)
-        .map(|p| property_key_norm(&p.key))
+        .map(|p| fold_property_key(&p.key))
         .collect();
     if supplied.is_empty() {
         hidden.to_string()
@@ -371,7 +364,7 @@ fn without_supplied_properties(hidden: &str, is_org: bool, regions: &BlockRegion
                 let start = at;
                 at += line.len() + 1;
                 !parsed.properties.iter().any(|p| {
-                    p.primary && p.line.0 == start && supplied.contains(&property_key_norm(&p.key))
+                    p.primary && p.line.0 == start && supplied.contains(&fold_property_key(&p.key))
                 })
             })
             .collect::<Vec<_>>()
@@ -1572,7 +1565,7 @@ mod tests {
                 }
                 assert!(t.hidden.contains("author"));
                 assert!(!t.visible.contains("author"));
-                for key in BUILTIN_HIDDEN {
+                for key in HIDDEN_BUILT_IN_PROPERTY_KEYS {
                     assert!(hide.hides(key, &regions));
                 }
             }

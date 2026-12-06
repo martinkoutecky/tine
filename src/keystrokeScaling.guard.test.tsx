@@ -168,7 +168,7 @@ async function mountJournals(n: number): Promise<{ host: HTMLElement; dispose: (
   const pages = [pageDto(today, fx.blocks, "journal"), ...older];
   serve(...pages);
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    pages: pages as never, as_of_day: currentDayKey(), next_before_day: null, done: true,
+    pages: pages as never, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true,
   });
   resetTabsToJournals();
   const m = mountInto(() => <PageView />);

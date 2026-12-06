@@ -1577,7 +1577,9 @@ fn render_block(
     // above), not a property chip; every other block keeps all its properties.
     let mut props = b.properties();
     if render_sheets::is_laid_out(ctx, title, at) {
-        props.retain(|(key, _)| !tine_core::doc::property_key_norm(key).starts_with("tine."));
+        props.retain(|(key, _)| {
+            !tine_text::property_keys::fold_property_key(key).starts_with("tine.")
+        });
     }
     emit_trailer_facets(b, b.raw(), &props, ctx.hidden_props(), out);
     if let (Some(id), Some(reverse)) = (block_id(b.raw(), b.is_org()), ctx.reverse_refs) {
@@ -2149,7 +2151,7 @@ pub(crate) fn page_public_flag(page: &CorpusPage) -> Option<bool> {
     let regions = tine_outline::block_regions::parse_document(pre, org);
     let mut flag = None;
     for property in regions.page_properties() {
-        if doc::property_key_norm(&property.key) != "public" {
+        if tine_text::property_keys::fold_property_key(&property.key) != "public" {
             continue;
         }
         match property.value.as_str() {

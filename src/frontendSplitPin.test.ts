@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
 import { journalTitle, localDayKey } from "./journal";
-import { loadedDayDestination } from "./dayDestination";
+import { loadedDayDestination } from "./routeTypes";
 import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
 import { moveSelectionItems, selectBlock, extendSelectionTo, selectedIds, outdentSelection } from "./actions";
 import { forgetPage } from "./document/workingSet";

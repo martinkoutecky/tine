@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -32,7 +33,7 @@ it("the day move says where the notes go, what stays on the day and which links 
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => name === DAY ? structuredClone(day) : null);
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(dayMove());
   const move = vi.spyOn(backend(), "pageMove");
-  const done = renameOrMergePage(DAY, "Trip", { name: DAY, pageKind: "journal", path: day.id });
+  const done = renameOrMergePage(DAY, "Trip", pageTarget({ name: DAY, pageKind: "journal", path: day.id }));
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   const text = dialog()!.textContent!;
   expect(text).toContain("“Nov 18th, 2026” keeps its date. Move its notes to “Trip”?");

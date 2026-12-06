@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { editorIn } from "../tests/editorDriver";
 // GH #210 review r1 F1 (UI-GH210-HEAD-ENTER), in the rendered page: click the
 // page properties, put the caret at the start, press Enter. OG's
@@ -41,7 +42,7 @@ for (const kind of ["page", "journal"] as const) {
       vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: `pages/${name}.md` });
       openAsLoaded(await bindTestHost());
       const save = vi.spyOn(backend(), "pageSubmit");
-      mainPaneRouter.openPageTarget({ name, pageKind: kind }, { inPlace: true });
+      mainPaneRouter.openPageTarget(pageTarget({ name, pageKind: kind }), { inPlace: true });
       const root = document.createElement("div");
       document.body.appendChild(root);
       const dispose = render(() => <PageView />, root);

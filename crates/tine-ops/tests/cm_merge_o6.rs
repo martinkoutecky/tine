@@ -119,7 +119,7 @@ fn aliases(doc: &PageDto, org: bool) -> Vec<String> {
     )
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
     .collect()
 }
@@ -387,7 +387,7 @@ fn o6_header_children_need_leftover_lines() {
 
 /// O6: "a property whose key neither the survivor nor an earlier joined entry
 /// has joins ... Keys are compared as the parser reads them" (the reader's
-/// one property-key identity, `property_key_norm`: `foo_bar` and `foo-bar` are
+/// one property-key identity, `fold_property_key`: `foo_bar` and `foo-bar` are
 /// one key). A repeated source key is a leftover line (witness `repeated_key`).
 #[test]
 fn o6_joined_property_keys_compare_as_the_parser_reads_them() {

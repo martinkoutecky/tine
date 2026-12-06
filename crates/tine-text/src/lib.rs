@@ -15,6 +15,7 @@
 
 mod block;
 pub mod bound;
+pub mod property_keys;
 
 pub use block::{BlockText, Positions};
 

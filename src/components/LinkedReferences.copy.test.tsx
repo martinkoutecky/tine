@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -875,7 +876,7 @@ it.each([
   }
   const linked = surface === "child-only Linked References" ? [...groups, result] : groups;
   const { root, writeRich } = await mountTarget([...sources, source], linked, ["Alpha", "Source"], routed);
-  if (surface === "nested zoom") mainPaneRouter.zoomToBlock({ name: routed.name, pageKind: "page", block: tree.id });
+  if (surface === "nested zoom") mainPaneRouter.zoomToBlock(pageTarget({ name: routed.name, pageKind: "page", block: tree.id }));
   if (surface === "child-only block references") requestBlockReferences(target.blocks[0].id);
   if (surface === "child-only Unlinked References") {
     root.querySelector<HTMLElement>(`${selector} .references-header`)!.click();

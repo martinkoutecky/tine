@@ -12,7 +12,7 @@ use tine_ops::templates::{named_template_from_files, view_templates, NamedTempla
 pub(crate) async fn list_template_names(
     state: super::GraphContext<'_>,
 ) -> Result<Vec<String>, String> {
-    super::off_ui_graph_read(&state, |view| Ok(view.template_names())).await
+    super::off_ui_graph_read(&state, |_, view| Ok(view.template_names())).await
 }
 
 /// All insertion DTOs, or the first template with the exact given name.
@@ -22,7 +22,7 @@ pub(crate) async fn list_templates(
     state: super::GraphContext<'_>,
 ) -> Result<Vec<TemplateDto>, String> {
     let Some(name) = name else {
-        return super::off_ui_graph_read(&state, |view| Ok(view_templates(&view, None))).await;
+        return super::off_ui_graph_read(&state, |_, view| Ok(view_templates(&view, None))).await;
     };
     named_template(super::slot_for_context(&state)?, name).await
 }

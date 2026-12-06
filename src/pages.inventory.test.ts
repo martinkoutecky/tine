@@ -37,7 +37,8 @@ async function loadInventory() {
   await initParser();
   const ui = await import("./graphSession");
   const pages = await import("./pages");
-  return { ...ui, ...pages };
+  const { flushChangeKeys } = await import("./changeKeys");
+  return { ...ui, ...pages, flushChangeKeys };
 }
 
 beforeEach(() => {
@@ -77,12 +78,12 @@ describe("GH #229 complete page-name inventory", () => {
     let refs = ["test/first"];
     backendMock.pageInventory.mockImplementation(async () =>
       inventory(refs.length, physical("test"), ...refs.map(referenced)));
-    const { allPageNames, bumpDataRev } = await loadInventory();
+    const { allPageNames, flushChangeKeys } = await loadInventory();
 
     await vi.waitFor(() => expect(allPageNames()).toEqual(["test", "test/first"]));
     backendMock.pageInventory.mockClear();
     refs = ["test/second"];
-    bumpDataRev();
+    flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(backendMock.pageInventory).not.toHaveBeenCalled();
     const { applyGraphAnswers } = await import("./graphAnswers");

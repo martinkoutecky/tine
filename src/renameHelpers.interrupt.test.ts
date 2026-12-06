@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { renameOrMergePage } from "./graph";
@@ -125,7 +126,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
       mergeOnDisk("pages/Old.md", "pages/New.md");
       return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
     });
-    expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("merged");
+    expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
     expect(await flushAll()).toBe(true);
     // The union is saved before the source's tag line goes, then the merge.
     expect(states.map((graph) => [...graph.keys()].sort().join(" ") + " | " + [...graph.values()].map((d) => d.pre_block ?? "-").join(" / "))).toEqual([
@@ -159,7 +160,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
       mergeOnDisk("pages/Old.md", "pages/New.md");
       return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
     });
-    expect(await renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).toBe("merged");
+    expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
     expect(await flushAll()).toBe(true);
     everyBoundaryKeeps(["kept note", "gone note"], ["a", "b", "c"]);
   }, 10_000);
@@ -174,7 +175,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
     offer(tagged);
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     vi.spyOn(backend(), "renamePage").mockRejectedValue(new Error("refused"));
-    await expect(renameOrMergePage("Old", "New", { name: "Old", pageKind: "page", path: "pages/Old.md" })).rejects.toThrow("refused");
+    await expect(renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("refused");
     expect(await flushAll()).toBe(true);
     expect([...files.values()].map((d) => d.pre_block)).toEqual(["tags:: b, c", "tags:: a, b"]);
     expect(states).toHaveLength(5); // two helper saves, two put-back saves

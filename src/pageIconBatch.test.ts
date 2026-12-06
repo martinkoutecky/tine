@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "./changeKeys";
 // OG-TOAST sweep: a reference rendered before the window's graph is bound
 // (right sidebar restored at launch) must not ask the backend for icons and
 // raise an error toast for the backend's no-graph refusal.
@@ -6,7 +7,6 @@ import { backend } from "./backend";
 import { pageIcon, pageIconOwnerPath } from "./pageIconBatch";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { setToasts, toasts } from "./toasts";
-import { bumpDataRev } from "./graphSession";
 import { createComputed, createRoot } from "solid-js";
 
 it.each([8, 32])("GH #886: one new unloaded icon leaves K unrelated readers asleep, K=%i", async K => {
@@ -33,7 +33,7 @@ afterEach(() => { vi.restoreAllMocks(); setToasts([]); });
 
 it("an alias resolves relative links from the claimant supplying its icon", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
-  bumpDataRev();
+  flushChangeKeys();
   const image = "![](../../assets/logo.png)";
   vi.spyOn(backend(), "pageIcons").mockResolvedValue({ Owner: image });
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
@@ -49,14 +49,14 @@ it("an alias resolves relative links from the claimant supplying its icon", asyn
 
 it("coalesces visible names and ignores a response from an older publication", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
-  bumpDataRev();
+  flushChangeKeys();
   let finish!: (icons: Record<string, string>) => void;
   const icons = vi.spyOn(backend(), "pageIcons").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
     .mockResolvedValue({ "Batch A": "AB" });
   pageIcon("Batch A");
   pageIcon("Batch B");
   await vi.waitFor(() => expect(icons).toHaveBeenCalledWith(["Batch A", "Batch B"]));
-  bumpDataRev();
+  flushChangeKeys();
   pageIcon("Batch A");
   pageIcon("Batch B");
   await vi.waitFor(() => expect(pageIcon("Batch A")).toBe("AB"));
@@ -83,13 +83,13 @@ it("an unbound window fetches no page icons and reports nothing; a bound one fet
 
 it("a publication keeps a shown icon until its fresh answer replaces or removes it", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
-  bumpDataRev();
+  flushChangeKeys();
   let finish!: (icons: Record<string, string>) => void;
   const icons = vi.spyOn(backend(), "pageIcons").mockResolvedValueOnce({ "Kept": "K" })
     .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   pageIcon("Kept");
   await vi.waitFor(() => expect(pageIcon("Kept")).toBe("K"));
-  bumpDataRev();
+  flushChangeKeys();
   expect(pageIcon("Kept")).toBe("K");
   await vi.waitFor(() => expect(icons).toHaveBeenCalledTimes(2));
   expect(pageIcon("Kept")).toBe("K");

@@ -1,6 +1,6 @@
-use super::property_key_norm;
 use tine_core::doc::Document;
 pub(crate) use tine_core::page_properties::page_property_lines;
+use tine_text::property_keys::fold_property_key;
 
 /// Extract property pairs and parser-tokenized tags from the document preblock.
 /// A properties-only first root is excluded, unlike document_aliases. Malformed
@@ -10,7 +10,7 @@ pub(crate) fn page_facets(doc: &Document) -> (Vec<(String, String)>, Vec<String>
     let mut tags = Vec::new();
     if let Some(pre) = doc.pre_block.as_deref() {
         for (k, v) in page_property_lines(pre, doc.org) {
-            if property_key_norm(&k) == "tags" {
+            if fold_property_key(&k) == "tags" {
                 tags = tine_core::property_refs::linkable_names(&v, doc.org);
             }
             props.push((k, v));

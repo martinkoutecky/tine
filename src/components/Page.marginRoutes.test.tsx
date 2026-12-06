@@ -33,7 +33,7 @@ function page(date: Date, id: string): PageRead {
 it.each(["journals", "page", "zoom", "split-main", "split-secondary"] as const)("the %s surface uses the same margin, popover and sheet tiers", async kind => {
   const today = new Date(); const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
   const pages = [page(today, "today"), page(yesterday, "yesterday")];
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, done: true, next_before_day: null, as_of_day: localDayKey(today) });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, done: true, next_before_day: null, view_rev: "1", as_of_day: localDayKey(today) });
   vi.spyOn(backend(), "getPage").mockResolvedValue(pages[0]);
   const route = { kind: "page", name: pages[0].name, pageKind: "journal", ...(kind === "zoom" ? { block: "today" } : {}) } as const;
   if (kind !== "journals") mainPaneRouter.replaceActiveRoute(route);

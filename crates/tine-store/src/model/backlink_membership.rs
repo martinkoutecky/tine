@@ -4,8 +4,9 @@
 //! targets before building contributions. Successors patch changed sources.
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
-use tine_core::doc::{property_key_norm, DocBlock};
+use tine_core::doc::DocBlock;
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
+use tine_text::property_keys::fold_property_key;
 
 const CHUNK: u32 = 128;
 #[cfg(test)]
@@ -463,7 +464,7 @@ impl BacklinkMembership {
         self.registration(key, id, IDENTITY, true);
         for name in names.iter() {
             self.registration(Arc::clone(name), id, DIRECT, true);
-            let folded = property_key_norm(name);
+            let folded = fold_property_key(name);
             let folded = if folded == name.as_ref() {
                 Arc::clone(name)
             } else {
@@ -480,7 +481,7 @@ impl BacklinkMembership {
         self.registration(Arc::clone(&panel.key), id, IDENTITY, false);
         for name in panel.names.iter() {
             self.registration(Arc::clone(name), id, DIRECT, false);
-            let folded = property_key_norm(name);
+            let folded = fold_property_key(name);
             self.registration(Arc::from(folded), id, PROPERTY, false);
         }
         self.panels.set(id, None);
@@ -689,7 +690,7 @@ impl BacklinkMembership {
         }
         let mut ids = BTreeSet::new();
         for key in &keys {
-            for lookup in [key.clone(), property_key_norm(key)] {
+            for lookup in [key.clone(), fold_property_key(key)] {
                 if let Some(reach) = self.names.get(lookup.as_str()) {
                     ids.extend(reach.ids(DIRECT | PROPERTY | IDENTITY));
                 }
@@ -773,7 +774,7 @@ impl BacklinkMembership {
         for name in add.values() {
             let (_, names, _) = next.resolver.resolve(name);
             for name in names {
-                for key in [name.clone(), property_key_norm(&name)] {
+                for key in [name.clone(), fold_property_key(&name)] {
                     if let Some(reach) = self.names.get(key.as_str()) {
                         for id in reach.ids(DIRECT | PROPERTY) {
                             if let Some(panel) = self.panel(id) {
@@ -911,7 +912,7 @@ impl ReadSnapshot {
     }
     fn one_panel_members(&self, names: &[String], own: &str) -> PanelMembers {
         let own = tine_names::page_key(own);
-        let folds: BTreeSet<String> = names.iter().map(|name| property_key_norm(name)).collect();
+        let folds: BTreeSet<String> = names.iter().map(|name| fold_property_key(name)).collect();
         // A property-key reference is indexed under its folded spelling's key.
         let keys: Vec<String> = names
             .iter()

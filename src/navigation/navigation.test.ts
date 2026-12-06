@@ -7,7 +7,7 @@ import { installPageIndex, navigationName } from "../pageIndex";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { resolvePageTarget, tabRoute } from "./router";
-import type { Route } from "../routeTypes";
+import { pageTarget, type Route } from "../routeTypes";
 import * as P from "./panes";
 import { rightSidebar, setRightSidebar } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
@@ -29,11 +29,11 @@ const inventory = { rev: "1", entries: [
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
 const RESOLVED: Record<string, string> = { Short: "Real" };
 const PAGES: OpenTarget[] = [
-  { name: "Short", pageKind: "page" },
-  { name: "Real", pageKind: "page" },
-  { name: "Short", pageKind: "page", path: "pages/Real.md" },
-  { name: "Tine-guide/X", pageKind: "page" },
-  { name: "Dec 1st, 2026", pageKind: "journal" },
+  pageTarget({ name: "Short", pageKind: "page" }),
+  pageTarget({ name: "Real", pageKind: "page" }),
+  pageTarget({ name: "Short", pageKind: "page", path: "pages/Real.md" }),
+  pageTarget({ name: "Tine-guide/X", pageKind: "page" }),
+  pageTarget({ name: "Dec 1st, 2026", pageKind: "journal" }),
 ];
 const LOADED = "k-b1"; // a loaded block's id, on "Notes" (pages/Notes.md)
 const TARGETS: (OpenTarget | string)[] = [...PAGES, ...PAGES.map((p) => ({ ...p, block: "b1" })), LOADED];
@@ -60,7 +60,7 @@ function reset(split: boolean): string | null {
 
 /** What `open` is expected to do, from the rules alone. */
 function expected(raw: OpenTarget | string, c: Case, other: string | null) {
-  const t: OpenTarget = typeof raw === "string" ? { name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" } : raw;
+  const t: OpenTarget = typeof raw === "string" ? pageTarget({ name: "Notes", pageKind: "page", block: "k-b1", path: "pages/Notes.md" }) : raw;
   const logical = t.pageKind === "page" && !t.path && !t.name.startsWith("Tine-guide/");
   const resolved = logical ? RESOLVED[t.name] ?? t.name : t.name;
   const at = t.path ? `@${t.path}` : "";
@@ -135,18 +135,18 @@ describe("open(target, where, opts)", () => {
   });
 
   it("opens an alias under one name, whoever resolved it first", () => {
-    const once = resolvePageTarget({ name: "Nick", pageKind: "page" });
+    const once = resolvePageTarget(pageTarget({ name: "Nick", pageKind: "page" }));
     expect(once.name).toBe("Twin");
     expect(resolvePageTarget(once)).toEqual(once);
     reset(false);
-    open({ name: "Nick", pageKind: "page" }, "tab");
+    open(pageTarget({ name: "Nick", pageKind: "page" }), "tab");
     expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
   });
 
   it("passes a block target's explicit absent path to the sidebar, unpinning the old file", () => {
     reset(false);
     setRightSidebar([{ kind: "block", uuid: "b9", page: "Notes", pageKind: "page", path: "pages/old.md", collapsed: true }]);
-    open({ name: "Notes", pageKind: "page", block: "b9", path: undefined }, "sidebar");
+    open(pageTarget({ name: "Notes", pageKind: "page", block: "b9", path: undefined }), "sidebar");
     const item = rightSidebar()[0];
     expect(item.kind === "block" && item.path).toBeUndefined();
   });

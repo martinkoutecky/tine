@@ -178,7 +178,7 @@ fn f8_cross_kind_loading_feed_shows_the_journal_over_a_date_titled_page() {
     let feed = early
         .expect("file-only feed must not wait for Ready")
         .unwrap();
-    assert!(feed.references_pending);
+    assert_eq!(feed.view_rev, None);
     assert_eq!(feed.pages.len(), 1);
     assert_eq!(feed.pages[0].doc.blocks[0].raw, "HIDDEN_JOURNAL_SENTINEL");
     store.close();

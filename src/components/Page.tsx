@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { loadedDayDestination, pageTarget as routePageTarget, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -29,7 +29,6 @@ import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
-import { loadedDayDestination } from "../dayDestination";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
@@ -86,7 +85,7 @@ installPageIdentityNavigation((from, to) => {
   // The document working set publishes the new logical name afterward.
   renamePageInNavigation(from, to);
   rewritePageTargetAcrossPanes(from, to);
-  rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
+  rewritePageTargetAcrossPanes(routePageTarget({ name: from.name, pageKind: from.pageKind }), to);
   followChangedIdentity(from, to);
 });
 
@@ -109,11 +108,11 @@ let publishedFeedEpoch: number | null = null;
 let publishedFeedNames: readonly string[] | null = null;
 let feedDone = false;
 let pendingFeedRestart = false;
-let feedReferencesPending = false;
+let feedHeadViewRev: JournalFeedPage["view_rev"] | undefined;
 let paintedFeedGeneration: number | null = null;
 const feedViewportAnchors = new Set<() => (() => void) | undefined>();
 const journalCompletionOwners = new Set<JournalsFeedOwner>();
-clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedReferencesPending = false; });
+clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedHeadViewRev = undefined; });
 const oldestFeedDay = () => {
   const name = feedNames().at(-1);
   return name ? journalFeedTarget(name)?.day ?? null : null;
@@ -201,7 +200,7 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
   const date = appNow();
   const day = localDayKey(date);
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
-  if (hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === day) return restartJournalFeed(owner);
+  if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
   if (!graphMeta()?.default_journal_template) return restartJournalFeed(owner, false, rollover);
   const current = journalRefreshFlight;
   if (current && current.graphEpoch === owner.graphEpoch && current.day === day) {
@@ -264,7 +263,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
   // must not steal the generation from a live request that is about to land.
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
-  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === localDayKey();
+  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === localDayKey();
   const preserve = rollover || mergeReferences;
   const generation = ++feedGeneration; // invalidate starts/appends before checking edit safety
   const requestOwner = latestOwner(feedOwners, "restart", graphOwner(() => ownerIsLive(owner)));
@@ -323,11 +322,11 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
       journalAsOfDay = response.as_of_day;
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = response.references_pending === true;
+      feedHeadViewRev = response.view_rev;
       requestFrame(undefined, () => {
         if (generation === feedGeneration) paintedFeedGeneration = generation;
       });
-      if (feedReferencesPending) void completeJournalFeed(owner, generation, browserDay);
+      if (feedHeadViewRev === null) void completeJournalFeed(owner, generation, browserDay);
       return null;
     });
     if (result.kind === "stale") { recordFeedReason("read-stale"); return null; }
@@ -374,7 +373,7 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
       setUpcomingFeed({ epoch: owner.graphEpoch, pages: response.upcoming ?? [] });
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = false;
+      feedHeadViewRev = response.view_rev;
     });
   } catch (error) {
     if (live()) {
@@ -572,8 +571,8 @@ export function PageView(): JSX.Element {
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
             if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
-              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
-              const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               router.rewritePageTarget(from, to);
@@ -585,8 +584,8 @@ export function PageView(): JSX.Element {
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
-              const from = { name: r.name, pageKind: r.pageKind, path: r.path };
-              const to = { name: dto.name, pageKind: dto.kind, path: dto.id };
+              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               rewritePageTargetAcrossPanes(from, to);
@@ -597,9 +596,9 @@ export function PageView(): JSX.Element {
               throw new Error("The selected physical page is no longer available at that path.");
             }
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = { name: dto.name, pageKind: dto.kind };
+              const to = routePageTarget({ name: dto.name, pageKind: dto.kind });
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(r, to);
+              rewritePageTargetAcrossPanes(routePageTarget(r), to);
               return;
             }
             // Core page identity is Unicode-case-insensitive while display names
@@ -613,7 +612,7 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(r);
+            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(routePageTarget(r));
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -625,7 +624,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(r, loadedPage(r.name))) return;
+          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(routePageTarget(r), loadedPage(r.name))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -661,11 +660,11 @@ export function PageView(): JSX.Element {
     const requestOwner: Owner = graphOwner(() => generation === feedGeneration && ownerIsLive(owner));
     const asOfDay = journalAsOfDay;
     let cursor = nextBeforeDay;
-    const includeReferences = !feedReferencesPending;
+    const includeReferences = feedHeadViewRev !== null;
     loadingGeneration = generation;
     try {
       const readWindow = () => readJournalFeedWindow(requestOwner, FEED_PAGE, cursor, includeReferences,
-        () => !feedReferencesPending ? { done: feedDone, before: nextBeforeDay } : null);
+        () => feedHeadViewRev !== null ? { done: feedDone, before: nextBeforeDay } : null);
       let restart = false;
       await admitRead(requestOwner, readWindow, window => window?.response.pages.map(page => page.name) ?? [], window => {
         if (!window) return;
@@ -945,7 +944,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageKind = () => loadedPage(pageName())?.kind ?? "page";
   const pageTarget = () => {
     const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : { name: pageName(), pageKind: pageKind() };
+    return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
   };
   const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
@@ -1118,11 +1117,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
-        if (stillOnRenameTab()) open({ name: next, pageKind: "page" }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: next, pageKind: "page" }), "here", { router });
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }, "here", { router });
+        if (stillOnRenameTab()) open(routePageTarget({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

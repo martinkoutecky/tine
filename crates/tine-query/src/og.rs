@@ -24,7 +24,7 @@ use crate::ir::{
     SortDir, Source, Span, Value, ViewSettings,
 };
 use tine_config::date::JournalDate;
-use tine_outline::property_visibility::normalize as property_key_norm;
+use tine_text::property_keys::fold_property_key;
 
 use super::QUERY_NESTING_MAX;
 use std::ops::Range;
@@ -421,7 +421,7 @@ fn parse_property_value(value: &str) -> String {
 /// A property KEY as OG's query DSL normalizes it: drop a leading `:`,
 /// lowercase, map spaces/underscores to dashes.
 pub(crate) fn normalize_prop_key(key: &str) -> String {
-    property_key_norm(key.trim_start_matches(':'))
+    fold_property_key(key.trim_start_matches(':'))
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 // UI-GH746-REFRESH-ROUNDS-DO-NOT-PILE-UP (related to GH #746): while a key is
 // held the page is published about once a second, and 700 ms after each
-// publication `dataRev` moved, so every whole-graph view refetched. The host
+// publication the broad refresh made whole-graph views refetch. The host
 // never cancels a superseded read, so once a refresh round took longer than the
 // publication interval the rounds overlapped and piled up, and typing stalled
 // more and more. Now at most one save-driven round is in flight: publications
@@ -9,12 +9,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEffect, createRoot, on } from "solid-js";
 import { backend } from "../../backend";
-import { dataRev } from "../../dataRevision";
 import { refreshReadsInFlight, trackRefreshRead } from "../../refreshReads";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
 import { loadRoutedPage } from "../workingSet";
-import { pendingDataRevision, REFRESH_HOLD_MAX_MS } from "../../changeKeys";
+import { changed, pendingDataRevision, REFRESH_HOLD_MAX_MS } from "../../changeKeys";
 import { bindTestHost, submittedPages } from "./wiring.test.support";
 
 function dto(name: string): PageDto & { id: string } {
@@ -22,19 +21,19 @@ function dto(name: string): PageDto & { id: string } {
     blocks: [{ id: `${name}-block`, raw: name, collapsed: false, children: [] }] };
 }
 
-interface Round { rev: number; inFlightAtStart: number; settle: (ok: boolean) => void; lastSubmitted: string | undefined }
+interface Round { inFlightAtStart: number; settle: (ok: boolean) => void; lastSubmitted: string | undefined }
 
 let dispose: (() => void) | null = null;
 beforeEach(() => { resetStore(); });
 afterEach(() => { dispose?.(); dispose = null; vi.useRealTimers(); resetStore(); vi.restoreAllMocks(); });
 
-/** A `dataRev` reader whose round is two whole-graph reads that answer only
+/** A publication reader whose round is two whole-graph reads that answer only
  * when the test settles them (slower than the publication interval). */
 function slowReader(submit: { mock: { calls: unknown[][] } }): Round[] {
   const rounds: Round[] = [];
   createRoot((d) => {
     dispose = d;
-    createEffect(on(dataRev, (rev) => {
+    createEffect(on(() => changed("publication"), () => {
       const inFlightAtStart = refreshReadsInFlight();
       const settles: ((ok: boolean) => void)[] = [];
       for (let i = 0; i < 2; i += 1) {
@@ -42,7 +41,7 @@ function slowReader(submit: { mock: { calls: unknown[][] } }): Round[] {
           settles.push((ok) => ok ? resolve() : reject(new Error("read failed")));
         })).catch(() => {});
       }
-      rounds.push({ rev, inFlightAtStart, settle: (ok) => settles.forEach((s) => s(ok)),
+      rounds.push({ inFlightAtStart, settle: (ok) => settles.forEach((s) => s(ok)),
         lastSubmitted: submittedPages(submit, "P").at(-1)?.blocks[0]?.raw });
     }, { defer: true }));
   });

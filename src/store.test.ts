@@ -30,7 +30,7 @@ import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle, localDayKey } from "./journal";
-import { loadedDayDestination } from "./dayDestination";
+import { loadedDayDestination } from "./routeTypes";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 

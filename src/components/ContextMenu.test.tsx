@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -347,7 +348,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
     const dispose = mount(() => <ContextMenu />);
-    openPageContextMenu(10, 10, { name: "P", pageKind: "page", ...(explicit ? { path: "pages/one.md" } : {}) }, true);
+    openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", ...(explicit ? { path: "pages/one.md" } : {}) }), true);
     [...document.querySelectorAll<HTMLElement>(".ctx-item")].find((item) => item.textContent?.includes("Delete page"))!.click();
     // Same graph, new unique title claimant while native confirm is unanswered.
     setDoc("pages", 0, "id", "pages/two.md");
@@ -364,9 +365,9 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     const dispose = mount(() => <ContextMenu />);
-    openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/one.md" }, true);
+    openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", path: "pages/one.md" }), true);
     setDoc("pages", 0, "id", "pages/two.md");
-    openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/two.md" }, true);
+    openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", path: "pages/two.md" }), true);
     const action = document.querySelector<HTMLElement>('[data-page-action-id="delete-page"]');
     expect(action).not.toBeNull();
     action!.click();
@@ -391,7 +392,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const byFile = vi.spyOn(backend(), "pageDeleteFile").mockResolvedValue("applied");
     const dispose = mount(() => <ContextMenu />);
     try {
-      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/笔记集/P.md" }, true);
+      openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", path: "pages/笔记集/P.md" }), true);
       expect(document.querySelector('[data-page-action-id="delete-page"]')).toBeNull();
       const action = document.querySelector<HTMLElement>('[data-page-action-id="delete-file"]')!;
       expect(action.textContent).toBe("Delete file “pages/笔记集/P.md”");
@@ -406,7 +407,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
       load(); setDoc("pages", 0, "id", "pages/P.md");
-      openPageContextMenu(10, 10, { name: "P", pageKind: "page", path: "pages/P.md" }, true);
+      openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", path: "pages/P.md" }), true);
       expect(document.querySelector('[data-page-action-id="delete-file"]')).toBeNull();
       expect(document.querySelector('[data-page-action-id="delete-page"]')?.textContent).toBe("Delete page");
     } finally { dispose(); setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] }); }
@@ -768,7 +769,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       { name: "Missing", pageKind: "page" as const, path: "pages/Missing.md" },
     ]) {
       const dispose = mount(() => <ContextMenu />);
-      openPageContextMenu(10, 10, target, false);
+      openPageContextMenu(10, 10, pageTarget(target), false);
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(document.querySelector('[data-page-action-id="rename-page"]')).toBeNull();
       dispose();
@@ -844,7 +845,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(finish).toBeDefined());
-    currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+    currentRouter().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
     finish({ outcome: "renamed", touched: [], renamed: [{ from: "P", to: "Q", path: null }] });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Elsewhere" });

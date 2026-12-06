@@ -26,7 +26,7 @@ import { readOr } from "../resourceRead";
 import { t } from "../i18n";
 import type { Span } from "../render/ast";
 import { blockRefTarget } from "../resolveBatch";
-import { open, whereOf, type OpenTarget } from "../navigation";
+import { pageTarget as routePageTarget, open, whereOf, type OpenTarget } from "../navigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
 
@@ -101,7 +101,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (!e) return null;
     const uuid = blockTarget();
     const ref = uuid ? blockRefTarget(uuid, e) : null;
-    return ref ? { name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path } : { name: e.page, pageKind: e.kind };
+    return ref ? routePageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }) : routePageTarget({ name: e.page, pageKind: e.kind });
   };
   const sourceTrail = () => {
     const e = embedded();

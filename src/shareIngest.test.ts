@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pageTarget } from "./routeTypes";
 import { msg, renderEnglish } from "./i18n";
 import { readFileSync } from "node:fs";
 import { mainPaneRouter } from "./navigation/router";
@@ -154,7 +155,7 @@ beforeEach(async () => {
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] });
   await refreshPageIndex();
-  mainPaneRouter.openPageTarget({ name: "Other", pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: "Other", pageKind: "page" }));
 });
 
 afterEach(() => { resetStore(); resetPageIndex(); setGraphMeta(null); setToasts([]); delete backend().tineLinks; vi.restoreAllMocks(); });
@@ -299,7 +300,7 @@ it("reveals the saved Android share when another file takes its title slot befor
 
 it.each([true, false])("share navigation respects tab reuse = %s", async (reuse) => {
   setNavReuseTabs(reuse);
-  mainPaneRouter.openPageTarget({ name: day(), pageKind: "journal" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: day(), pageKind: "journal" }));
   const journalTab = mainPaneRouter.activeId();
   mainPaneRouter.openInNewTab({ kind: "page", name: "Other", pageKind: "page" }, true);
   const sourceTab = mainPaneRouter.activeId();

@@ -1,3 +1,5 @@
+import { pageTarget } from "../routeTypes";
+import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -18,7 +20,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { searchFilter, taskFilter } from "../query/queryBuilder";
 import { readEdnOptions } from "../query/edn";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { QueryMacro } from "./Macro";
 import * as blockRender from "../render/block";
 import { renderedBlocks, resetNearObserverForTests } from "../lazyObserve";
@@ -242,7 +244,7 @@ describe("QueryMacro sheet integration", () => {
       await settleQuery();
       expect(root.querySelector(".query-block")).toBe(section);
       expect(backend().queryRun).toHaveBeenCalledTimes(1);
-      bumpDataRev(); await settleQuery();
+      flushChangeKeys(); await settleQuery();
       expect(root.querySelector(".query-block")).toBeNull();
       expect(backend().queryRun).toHaveBeenCalledTimes(2);
     } finally { publishing = false; dispose(); }
@@ -261,7 +263,7 @@ describe("QueryMacro sheet integration", () => {
       const row = root.querySelector('[data-block-id="todo"]');
       expect(row).not.toBeNull();
       vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
-      bumpDataRev(); await settleQuery();
+      flushChangeKeys(); await settleQuery();
       expect(land).toBeDefined();
       publishing = true;
       land!(blockRunResult([])); await settleQuery();
@@ -269,7 +271,7 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelector('[data-block-id="todo"]')).toBe(row);
       expect(backend().queryRun).toHaveBeenCalledTimes(2);
       publishing = false;
-      bumpDataRev(); await settleQuery();
+      flushChangeKeys(); await settleQuery();
       expect(root.textContent).toContain("From query");
       land!(blockRunResult([])); await settleQuery();
       expect(root.textContent).not.toContain("From query");
@@ -305,7 +307,7 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelector(".query-block")).toBeNull();
       land(blockRunResult(queryGroups(["todo"]))); await settleQuery();
       expect(root.textContent).toContain("From query");
-      bumpDataRev(); await settleQuery();
+      flushChangeKeys(); await settleQuery();
       expect(root.textContent).toContain("From query");
       expect(root.textContent).not.toContain("Loading query results");
       land(blockRunResult(queryGroups(["todo"]))); await settleQuery();
@@ -350,7 +352,7 @@ describe("QueryMacro sheet integration", () => {
     try {
       await settleQuery();
       vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
-      bumpDataRev(); await settleQuery();
+      flushChangeKeys(); await settleQuery();
       expect(root.querySelector(".query-count")?.textContent).toBe("1");
       expect(root.querySelector(".query-block")?.getAttribute("aria-busy")).toBe("true");
       land!(blockRunResult(queryGroups(["todo"])));
@@ -689,7 +691,7 @@ describe("QueryMacro sheet integration", () => {
       // The undo's save publishes; its summary names this query (the result's
       // page changed). Local document changes alone no longer rerun a mounted
       // query (D-20261102-PERF row 3); this test host has no publication feed.
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(root.querySelector('.query-group [data-block-id="child"]')).not.toBeNull());
       await click("Collapse all");
       await vi.waitFor(() => expect(blockProperty("todo", "collapsed")).toBe("true"));
@@ -730,7 +732,7 @@ describe("QueryMacro sheet integration", () => {
       await settleQuery();
       expect(vi.mocked(backend().queryRun).mock.calls.length).toBe(runs);
       expect(block().querySelector('.query-group [data-block-id="todo"]')).not.toBeNull();
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(vi.mocked(backend().queryRun).mock.calls.length).toBeGreaterThan(runs));
     } finally { dispose(); }
   });
@@ -921,7 +923,7 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelectorAll(".query-group").length).toBe(100);
       expect(root.querySelector(".query-pending-groups")).toBeNull();
       results = results.map((group) => ({ ...group, page: `New ${group.page}` }));
-      bumpDataRev();
+      flushChangeKeys();
       await settleQuery();
       expect(root.querySelectorAll(".query-group").length).toBe(32);
       expect(frames.size).toBeGreaterThan(0);
@@ -989,7 +991,7 @@ describe("QueryMacro sheet integration", () => {
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(1));
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
       await vi.waitFor(() => expect(root.textContent).toContain("Fresh result"));
       finishOld(execution("old"));
@@ -1067,7 +1069,7 @@ describe("QueryMacro sheet integration", () => {
       )!.click();
       await vi.waitFor(() => expect(root.textContent).toContain("Query grandchild"));
 
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(runQuery).toHaveBeenCalledTimes(2));
       await vi.waitFor(() => expect(root.textContent).toContain("Query grandchild"));
       expect(doc.byId["hit-child"].collapsed).toBe(false);
@@ -1137,7 +1139,7 @@ describe("QueryMacro sheet integration", () => {
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('.sheet-title-cell[data-block-id="todo-1"]')).not.toBeNull());
-      startEditing("todo-1"); run.mockResolvedValue(blockRunResult([])); bumpDataRev();
+      startEditing("todo-1"); run.mockResolvedValue(blockRunResult([])); flushChangeKeys();
       await settleQuery();
       expect(root.querySelector('.sheet-title-cell[data-block-id="todo-1"]')).not.toBeNull();
       endEdit("blur");
@@ -1634,7 +1636,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       // No routed page and no configured home: OG falls back to today.
       await vi.waitFor(() => expect(run).toHaveBeenCalled());
       expect(run.mock.calls.at(-1)![2]?.current_page).toBe(journalTitle(new Date()));
-      currentRouter().openPageTarget({ name: "Elsewhere", pageKind: "page" });
+      currentRouter().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
       await vi.waitFor(() => expect(run.mock.calls.at(-1)![2]?.current_page).toBe("Elsewhere"));
       expect(run.mock.calls.map((call) => call[2]?.current_page)).not.toContain("Sheet");
     } finally {

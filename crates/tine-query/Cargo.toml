@@ -10,7 +10,6 @@ doctest = false
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-outline = { path = "../tine-outline" }
 tine-text = { path = "../tine-text" }
 # Keep this pin IN SYNC with crates/tine-outline/Cargo.toml's lsdoc pin
 # (scripts/wasm-artifacts.mjs checks every pinned manifest).

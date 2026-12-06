@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DEV, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -25,7 +26,7 @@ async function owners(n: number, view: (dto: PageDto) => () => JSX.Element): Pro
   const dto = dtoOf(`Cost ${n}`, n);
   loadSingle(dto);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto as PageRead);
-  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" }, { inPlace: true });
+  mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   let count = 0;
   const hooks = DEV!.hooks, previous = hooks.afterCreateOwner;

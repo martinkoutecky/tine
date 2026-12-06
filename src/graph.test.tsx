@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
 import type { GraphFolderPickResult, PreparedGraphFolder, LoadGraphResult } from "./backend";
@@ -127,7 +128,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     applyTaskWorkflow: vi.fn(),
     setRightSidebar: vi.fn(),
@@ -149,7 +149,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     bumpPageInventoryRev: () => { events.push("bump-inventory"); },
   }));
@@ -828,7 +827,7 @@ describe("default journal template graph bind", () => {
   it("resets the page index after a rename, before the inventory bump", async () => {
     const { refreshAfterRename, events, resetPageIndex, resetAt } = await loadHarness(null);
 
-    refreshAfterRename((page) => page.name === "Old" ? { name: "New", pageKind: page.pageKind } : null);
+    refreshAfterRename((page) => page.name === "Old" ? pageTarget({ name: "New", pageKind: page.pageKind }) : null);
     expect(resetPageIndex).toHaveBeenCalledTimes(1);
     expect(resetAt).toEqual([0]);
     // D-20261102-PERF row 3: no display-epoch bump, which reran every mounted

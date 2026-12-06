@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import "../graph";
@@ -6,7 +7,6 @@ import { initParser } from "../render/parse";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { resetStore, setPageProperty, setRaw } from "../document";
-import { bumpDataRev } from "../graphSession";
 import { applySidebarSession, seedFavorites, setRecentPages, setRightSidebar } from "../ui";
 import { current } from "../navigation";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
@@ -180,10 +180,10 @@ describe("left sidebar rows carry the page icon", () => {
     try {
       await expect.poll(both).toEqual(["🚩 Published", "🚩 Published"]);
       icons.mockResolvedValue({ Published: "AB" });
-      bumpDataRev();
+      flushChangeKeys();
       await expect.poll(both).toEqual(["AB Published", "AB Published"]);
       icons.mockResolvedValue({});
-      bumpDataRev();
+      flushChangeKeys();
       await expect.poll(both).toEqual(["⭐ Published", "Published"]);
     } finally { dispose(); }
   });

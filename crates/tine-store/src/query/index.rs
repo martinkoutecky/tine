@@ -26,13 +26,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tine_base::format::Format;
 use tine_config::Config;
-use tine_core::doc::{property_key_norm, DocBlock, Document};
+use tine_core::doc::{DocBlock, Document};
 use tine_core::query::atom::{AtomFormat, ParseConfig};
 use tine_core::query::registry::{
     build_registry, is_internal_key, patch_registry, OwnerRow, OwnerType, PageMeta, Registry,
     DECLARED_TYPE_KEY,
 };
 use tine_names::PageEntry;
+use tine_text::property_keys::fold_property_key;
 
 #[path = "index_checkpoint.rs"]
 pub(crate) mod checkpoint;
@@ -104,7 +105,7 @@ impl PageFacts {
         let mut per_key: BTreeMap<String, DefaultHasher> = BTreeMap::new();
         let mut declares = false;
         let mut note = |owner: &str, ordinal: usize, key: &str, value: &str, page_level: bool| {
-            let normalized = property_key_norm(key);
+            let normalized = fold_property_key(key);
             let declaration = page_level && normalized == DECLARED_TYPE_KEY;
             if !declaration && !indexed_key(&normalized, config) {
                 return;
@@ -214,7 +215,7 @@ impl PageFacts {
 }
 
 /// Whether `key_pages` holds the pages carrying a row of `normalized` (a
-/// [`property_key_norm`] key): every key but the `tine.type` declaration key
+/// [`fold_property_key`] key): every key but the `tine.type` declaration key
 /// and the internal keys outside the `tine.` namespace (built-ins such as
 /// `id::` and the configured hidden keys, which sit on many pages and which no
 /// query narrows by). The `tine.*` keys are rare, and export definitions are
@@ -552,7 +553,7 @@ impl QueryIndex {
     }
 
     /// The paths of the pages holding a row of `normalized` (a
-    /// [`property_key_norm`] key) on the page or on any block; `None` when the
+    /// [`fold_property_key`] key) on the page or on any block; `None` when the
     /// key is not an [`indexed_key`]. O(log keys) to find, O(holders) to walk.
     pub(crate) fn pages_with_key(&self, normalized: &str) -> Option<Vec<&str>> {
         indexed_key(normalized, &self.parse_config).then(|| {
@@ -710,7 +711,7 @@ fn owner_rows(
     let page_id = entry.rel_path_str();
     let mut push =
         |owner_type: OwnerType, owner_id: String, ordinal: usize, key: &str, value: &str| {
-            let normalized = property_key_norm(key);
+            let normalized = fold_property_key(key);
             if keep(&normalized, owner_type == OwnerType::Page) {
                 out.push(OwnerRow {
                     owner_type,
