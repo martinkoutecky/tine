@@ -367,19 +367,6 @@ fn restore_blocks(blocks: &mut [Block], protected: &[ProtectedCode], restored: &
     }
 }
 
-/// The trimmed stored text and the map of a read of `raw`: the one place the
-/// leading trim is measured.
-fn trimmed(raw: &str) -> (&str, Positions) {
-    #[cfg(test)]
-    LEAD_SCANS.with(|n| n.set(n.get() + 1));
-    let trimmed = bound::trim_block_start(raw);
-    let positions = Positions {
-        lead: raw.len() - trimmed.len(),
-        len: raw.len(),
-    };
-    (trimmed, positions)
-}
-
 fn restore_bare_task(raw: &str, format: Format, positions: Positions, blocks: &mut [Block]) {
     // lsdoc (like mldoc) accepts a bare task marker only at end of input, so
     // a parser-owned row after the title turns `TODO` into the plain word.
@@ -522,7 +509,13 @@ fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Posit
     #[cfg(test)]
     PARSES.with(|n| n.set(n.get() + 1));
     admit_block_source(raw);
-    let (trimmed, positions) = trimmed(raw);
+    #[cfg(test)]
+    LEAD_SCANS.with(|n| n.set(n.get() + 1));
+    let positions = Positions {
+        lead: bound::block_content_start(raw),
+        len: raw.len(),
+    };
+    let trimmed = &raw[positions.content_start()..];
     let (input, protected) = prepare(trimmed, format, untitled);
     let lsdoc_format = if format == Format::Org { "org" } else { "md" };
     let mut blocks = lsdoc::parse_with_source_parts(&input, lsdoc_format);

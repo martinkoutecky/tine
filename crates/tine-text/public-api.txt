@@ -1,5 +1,6 @@
 pub mod tine_text
 pub mod tine_text::bound
+pub fn tine_text::bound::block_content_start(&str) -> usize
 pub fn tine_text::bound::line_quote_depth(&str) -> usize
 pub fn tine_text::bound::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_outline_bounded(&str, bool) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
