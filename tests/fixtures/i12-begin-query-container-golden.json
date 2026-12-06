@@ -1,5 +1,5 @@
 {
-  "comment": "Whole #+BEGIN_QUERY container golden (I-12). TS: render/beginQuery.ts WHOLE_BEGIN_QUERY (authoritative regexp). Rust: tine-graph-features render.rs whole_begin_query_payload. Each case: [block raw, payload or null].",
+  "comment": "Whole #+BEGIN_QUERY container golden (I-12), read by tine-query and the window's Wasm adapter. Each case: [block raw, payload or null].",
   "cases": [
     [
       "#+BEGIN_QUERY\nx\n#+END_QUERY",
@@ -23,6 +23,14 @@
     ],
     [
       "#+BEGIN_QUERY\n#+END_QUERY",
+      null
+    ],
+    [
+      "#+BEGIN_QUERY\r\n#+END_QUERY",
+      null
+    ],
+    [
+      " \t#+begin_query\t\r\n \t#+end_query\r\n",
       null
     ],
     [

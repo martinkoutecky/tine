@@ -11,7 +11,7 @@ use tine_base::edn::js_whitespace;
 use tine_query::ir::{
     Attr, CmpOp, Filter, Leaf, Query, ScopedDisplaySettings, Source, Value, ViewSettings,
 };
-use tine_query::QueryInput;
+use tine_query::{FormFamily, QueryInput};
 
 /// The wire dialect a `query_parse` caller names.
 ///
@@ -32,6 +32,15 @@ pub enum QueryTextDialect {
     MacroQuery,
     /// The complete argument of a `{{tine-query …}}` macro: TQL.
     MacroTql,
+}
+
+impl From<FormFamily> for QueryTextDialect {
+    fn from(family: FormFamily) -> Self {
+        match family {
+            FormFamily::Edn => Self::MacroQuery,
+            FormFamily::Tql => Self::MacroTql,
+        }
+    }
 }
 
 impl QueryTextDialect {

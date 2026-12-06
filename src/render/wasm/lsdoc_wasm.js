@@ -1156,9 +1156,9 @@ function __tine_raw_property_line_json(line) {
 }
 
 /**
- * Query EDN reads/splices from the same byte-span reader as native macro_text.
- * O(source bytes), at most 1 MiB / 128 levels; null refuses unreadable EDN.
- * Title edits preserve all unrelated bytes. No I/O or graph state.
+ * Query source and EDN reads/splices from the native readers.
+ * O(source bytes), with EDN bounded to 1 MiB / 128 levels. Title edits
+ * preserve all unrelated bytes. No I/O or graph state.
  * @param {string} source
  * @param {string} operation
  * @param {string} value
