@@ -170,6 +170,7 @@ pub tine_base::format::Format::Org
 impl tine_base::format::Format
 pub fn tine_base::format::Format::ext(self) -> &'static str
 pub fn tine_base::format::Format::from_path(&std::path::Path) -> tine_base::format::Format
+pub fn tine_base::format::Format::is_org(self) -> bool
 impl core::clone::Clone for tine_base::format::Format
 pub fn tine_base::format::Format::clone(&self) -> tine_base::format::Format
 impl core::cmp::Eq for tine_base::format::Format

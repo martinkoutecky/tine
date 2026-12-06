@@ -10,6 +10,7 @@
 //! same typed ConfigUnreadable family as the transaction guard.
 
 use std::io;
+use tine_base::format::Format;
 
 use tine_config::edit::{self, check_root};
 
@@ -284,10 +285,10 @@ pub fn set_guide_announced(store: &Store, announced: bool) -> io::Result<()> {
 /// Persist the preferred format for new pages/journals as
 /// `:preferred-format "Markdown"|"Org"` (the capitalized string OG uses),
 /// replacing the whole existing value token (string or keyword).
-pub fn set_preferred_format(store: &Store, fmt: tine_core::model::Format) -> io::Result<()> {
+pub fn set_preferred_format(store: &Store, fmt: Format) -> io::Result<()> {
     let val = match fmt {
-        tine_core::model::Format::Org => "\"Org\"",
-        tine_core::model::Format::Md => "\"Markdown\"",
+        Format::Org => "\"Org\"",
+        Format::Md => "\"Markdown\"",
     };
     update_scalar(store, ":preferred-format", val)
 }

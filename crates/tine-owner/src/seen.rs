@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use git2::{ErrorCode, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tine_base::format::Format;
 use tine_core::doc::{DocBlock, Document};
-use tine_core::model::Format;
 use tine_core::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 
 pub mod last_changed;

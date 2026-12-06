@@ -14,8 +14,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use tine_base::format::Format;
 use tine_core::concord_queue::vcs_conflict_markers;
-use tine_core::model::{sync_conflict_base, Format};
+use tine_core::model::sync_conflict_base;
 use tine_graph_features::conflicts::{conflict_inventory, ConflictQueue};
 use tine_names::FileId;
 use tine_store::Store;

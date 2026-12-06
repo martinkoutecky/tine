@@ -12,7 +12,7 @@ use tine_core::doc::{DocBlock, Document};
 mod sidecar;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use tine_core::model::Format;
+use tine_base::format::Format;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
@@ -1149,12 +1149,7 @@ mod tests {
 
     #[test]
     fn org_hls_page_uses_og_page_properties_and_annotation_drawer() {
-        let doc = hls_page_document_for_format(
-            "my-book.pdf",
-            "My Book",
-            &[sample()],
-            tine_core::model::Format::Org,
-        );
+        let doc = hls_page_document_for_format("my-book.pdf", "My Book", &[sample()], Format::Org);
         let org = tine_core::org::serialize_org(&doc);
         assert!(
             org.contains("#+FILE: [[../assets/my-book.pdf][My Book]]"),

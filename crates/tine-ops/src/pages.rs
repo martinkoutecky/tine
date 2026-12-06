@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 
-use tine_core::model::Format;
+use tine_base::format::Format;
 use tine_core::refs;
 use tine_names::{FileId, PageId, PageKind, Resolved};
 #[path = "pages_rename_plan.rs"]

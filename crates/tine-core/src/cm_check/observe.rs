@@ -11,10 +11,10 @@ use super::{
 };
 use crate::block_regions::{BlockRegions, Property};
 use crate::doc::DocBlock;
-use crate::model::Format;
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
 
 #[cfg(test)]

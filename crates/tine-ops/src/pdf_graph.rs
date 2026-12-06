@@ -7,7 +7,8 @@
 use crate::pdf::{self, Highlight, PdfState};
 use std::collections::{HashMap, HashSet};
 use std::io;
-use tine_core::model::{Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::PageDto;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Content, FileRev, Input, PageHost, SaveBase, Store, StoreError};
 

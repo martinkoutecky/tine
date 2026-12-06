@@ -2,7 +2,8 @@
 //! (`doc::parse` / `org::parse_org` `pre_block`), and a line-streaming reader
 //! that stops where `preamble_read` says `Settled` gets the same answer as a
 //! reader of the whole file.
-use tine_core::model::{page_title_from_preamble, preamble_read, Format, PreambleRead};
+use tine_base::format::Format;
+use tine_core::model::{page_title_from_preamble, preamble_read, PreambleRead};
 
 const SHAPES: &[(&str, Format, Option<&str>)] = &[
     ("title:: Plain\n\n- body\n", Format::Md, Some("Plain")),

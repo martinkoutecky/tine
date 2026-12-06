@@ -785,9 +785,9 @@ pub(crate) async fn set_preferred_format(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let fmt = if format.eq_ignore_ascii_case("org") {
-        tine_core::model::Format::Org
+        tine_base::format::Format::Org
     } else {
-        tine_core::model::Format::Md
+        tine_base::format::Format::Md
     };
     with_config_store(&state, move |store| {
         tine_ops::config::set_preferred_format(store, fmt).map_err(|e| e.to_string())

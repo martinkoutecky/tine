@@ -1,9 +1,10 @@
 use crate::support::{answer, upsert, upsert_raw};
 use serde_json::json;
+use tine_base::format::Format;
 use tine_outline::{
     block_regions,
     editor_text::HidePolicy,
-    outline::{self, Format, KeySource, OutlinePage, Verb},
+    outline::{self, KeySource, OutlinePage, Verb},
 };
 
 const ID: &str = "aaaaaaaa-0000-4000-8000-000000000001";

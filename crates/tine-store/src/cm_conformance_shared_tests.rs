@@ -26,10 +26,11 @@ use std::path::Path;
 use std::process::Command;
 
 use serde_json::{json, Value};
+use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
 use tine_core::doc::{self, property_key_norm, DocBlock, Document};
-use tine_core::model::{page_title_from_preamble, Format, RefGroup};
+use tine_core::model::{page_title_from_preamble, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};

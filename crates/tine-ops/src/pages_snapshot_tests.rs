@@ -2,6 +2,7 @@ use super::*;
 use crate::test_host_writer::{save_on, HostWriter, SaveRefused};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs as disk, sync::Arc};
+use tine_base::format::Format;
 use tine_core::model::PageDto;
 use tine_store::io_error::{why_error, ATTEMPTS};
 use tine_store::{FileRev, Refusal, SaveBase, Why};
@@ -720,7 +721,7 @@ fn creating_a_named_page_refuses_an_existing_twin() {
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let id = PageId::from("pages/Foo.md");
     let mut page = store.page(&PageId::from("pages/Foo.org")).unwrap().doc;
-    page.format = tine_core::model::Format::Md;
+    page.format = Format::Md;
     page.blocks[0].raw = "edited".into();
     let outcome = HostWriter::for_store(&store).save(
         tine_store::EditKind::ReplacePage,
