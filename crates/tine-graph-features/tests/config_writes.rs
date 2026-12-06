@@ -8,8 +8,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use tine_base::format::Format;
 use tine_config::Config;
-use tine_core::model::Format;
 use tine_ops::config;
 use tine_store::{Area, FaultPoint, Store};
 

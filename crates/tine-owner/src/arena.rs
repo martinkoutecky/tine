@@ -8,8 +8,8 @@
 
 use std::collections::HashMap;
 
-use tine_core::model::{BlockDto, Format, PageDto};
-use tine_core::outline_kernel::{Block, Change, Format as OutlineFormat, Key, OutlinePage};
+use tine_core::model::{BlockDto, PageDto};
+use tine_core::outline_kernel::{Block, Change, Key, OutlinePage};
 
 /// A page in arena form, with each key's path in the page read it came from.
 pub(crate) struct Arena<'a> {
@@ -23,10 +23,7 @@ impl<'a> Arena<'a> {
         let mut arena = Arena {
             page: OutlinePage {
                 name: doc.name.clone(),
-                format: match doc.format {
-                    Format::Md => OutlineFormat::Md,
-                    Format::Org => OutlineFormat::Org,
-                },
+                format: doc.format,
                 pre_block: doc.pre_block.clone(),
                 roots: Vec::new(),
                 blocks: HashMap::new(),
@@ -180,6 +177,7 @@ fn page_with_blocks(doc: &PageDto, blocks: Vec<BlockDto>) -> PageDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_base::format::Format;
 
     /// A change that leaves the arena's page as it is: it deletes a block of
     /// another page.

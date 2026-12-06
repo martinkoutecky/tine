@@ -30,6 +30,7 @@
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use tine_base::format::Format;
 use tine_names::PageKind;
 
 /// The longest excerpt shown under a result, in characters.
@@ -301,7 +302,7 @@ pub(crate) fn entry(name: &str, document: &tine_core::doc::Document) -> Entry {
 
 /// [`entry`] for a page the store just loaded.
 pub(crate) fn entry_for_page(page: &tine_core::model::PageDto) -> Entry {
-    let is_org = page.format == tine_core::model::Format::Org;
+    let is_org = page.format == Format::Org;
     let first = first_excerpt(
         &page.blocks,
         &|block| {

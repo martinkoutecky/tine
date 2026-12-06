@@ -1,6 +1,7 @@
 import type { Block as AstBlock, Format } from "./ast";
 import { parseBody } from "./facets";
 import { query_edn_json } from "./wasm/lsdoc_wasm.js";
+import { BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";
 import { queryListOptions, type QueryListOptions } from "../query";
 
 // The BEGIN_QUERY recognizer, free of components so non-rendering callers (the find-in-page host
@@ -9,16 +10,13 @@ export type BeginQueryMatch =
   | { kind: "supported"; query: string; title?: string; keeps_block_children?: boolean; listOptions?: QueryListOptions }
   | { kind: "unsupported"; reason: string };
 
-// Mirrored by `whole_begin_query_payload` (tine-graph-features render.rs); both read
-// tests/fixtures/i12-begin-query-container-golden.json. The payload is lazy so a
-// CRLF closing delimiter does not leave a stray CR in it, and one final line
-// ending after the closing delimiter is tolerated, as on the native side.
-const WHOLE_BEGIN_QUERY = /^[ \t]*#\+BEGIN_QUERY[ \t]*(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)[ \t]*#\+END_QUERY[ \t]*(?:\r\n|\n|\r)?$/i;
-
-/** The EDN payload when `raw` is exactly one terminated BEGIN_QUERY container
- *  (the same regexp `inspectBeginQuery` runs; exported for the shared golden). */
+/** The authored payload of a whole terminated BEGIN_QUERY container. */
 export function wholeBeginQueryPayload(raw: string): string | null {
-  return WHOLE_BEGIN_QUERY.exec(raw)?.[1] ?? null;
+  // Reject other blocks before copying the source across the Wasm boundary.
+  if (!raw.startsWith("#+") && raw[0] !== " " && raw[0] !== "\t") return null;
+  if (raw.trimStart().slice(0, BEGIN_QUERY_OPENER.length).toUpperCase() !== BEGIN_QUERY_OPENER) return null;
+  const edges = JSON.parse(query_edn_json(raw, "begin_query_payload", "")) as [number, number] | null;
+  return edges === null ? null : raw.slice(edges[0], raw.length - edges[1]);
 }
 
 /** Match only a parser-confirmed, terminated custom/query that owns the whole block.
@@ -30,8 +28,8 @@ export function inspectBeginQuery(
   format: Format,
   parsed?: AstBlock[],
 ): BeginQueryMatch | null {
-  const container = WHOLE_BEGIN_QUERY.exec(raw);
-  if (!container) return null;
+  const payload = wholeBeginQueryPayload(raw);
+  if (payload === null) return null;
   const blocks = parsed ?? parseBody(raw, format);
   const body = blocks.filter((block, index) => {
     if (index === 0 && (block.kind === "bullet" || block.kind === "heading")) return false;
@@ -40,7 +38,7 @@ export function inspectBeginQuery(
   if (body.length !== 1 || body[0].kind !== "custom" || body[0].name.toLowerCase() !== "query") {
     return { kind: "unsupported", reason: "container was not recognized as a query" };
   }
-  const match = JSON.parse(query_edn_json(container[1], "begin_query", "")) as BeginQueryMatch;
-  const options = queryListOptions(container[1]);
+  const match = JSON.parse(query_edn_json(payload, "begin_query", "")) as BeginQueryMatch;
+  const options = queryListOptions(payload);
   return match.kind === "supported" && Object.keys(options).length ? { ...match, listOptions: options } : match;
 }

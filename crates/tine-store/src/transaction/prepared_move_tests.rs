@@ -6,6 +6,7 @@
 //! guard), or a caller hands a proposal for bytes the file no longer holds.
 use crate::{Area, EditKind, MoveRewrite, RenameMap, Store, Why};
 use std::fs;
+use tine_base::format::Format;
 
 const PAGE: &str = "title:: Old\n\n- see [[Old]] here\n";
 
@@ -131,13 +132,8 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         days: store.config().config.journal_format(),
         names,
     });
-    let reading = |text: &str| {
-        std::sync::Arc::new(tine_core::cm_check::observe(
-            text,
-            tine_core::model::Format::Md,
-            names,
-        ))
-    };
+    let reading =
+        |text: &str| std::sync::Arc::new(tine_core::cm_check::observe(text, Format::Md, names));
     let check = |page: &str, observed| crate::RenameCheck {
         plan: std::sync::Arc::clone(&plan),
         page: page.into(),

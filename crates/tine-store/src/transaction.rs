@@ -15,6 +15,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
+use tine_base::format::Format;
 
 use faults::fault;
 #[cfg(any(test, feature = "test-faults"))]
@@ -847,8 +848,7 @@ impl<'a> PagePlan<'a> {
                 let config = self.store.config();
                 let name_format = config.file_name_format;
                 let days = config.config.journal_format();
-                let is_org = tine_core::model::Format::from_path(Path::new(file.as_str()))
-                    == tine_core::model::Format::Org;
+                let is_org = Format::from_path(Path::new(file.as_str())).is_org();
                 let keyed = |pairs: &[(String, String)]| {
                     pairs
                         .iter()

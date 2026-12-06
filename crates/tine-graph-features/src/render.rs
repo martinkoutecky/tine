@@ -6,17 +6,17 @@ use crate::{macro_budget::within as budgeted, print::PrintOpts};
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::io;
-use std::sync::Arc;
+use std::{io, sync::Arc};
+use tine_base::format::Format;
 use tine_core::doc::{self, DocBlock};
 use tine_core::html_sanitize::safe_export_url;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
-use tine_core::model::{BlockPreview, Format, RefGroup};
+use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
-use tine_core::query::wire_parse::QueryTextDialect;
 use tine_core::refs::block_id;
 use tine_core::{Corpus, CorpusPage};
 use tine_names::PageKind;
+use tine_query::{begin_query_payload, is_query_macro_name, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
 
 #[path = "render_facets.rs"]
@@ -943,78 +943,11 @@ enum BeginQueryInspection {
     Unsupported,
 }
 
-/// Return the authored payload only when `raw` is exactly one terminated
-/// `#+BEGIN_QUERY` container. This mirrors `WHOLE_BEGIN_QUERY` in the frontend:
-/// spaces/tabs are accepted around the delimiters, all three line endings are
-/// accepted, and neither a prefix nor a suffix may share the block.
-pub(crate) fn whole_begin_query_payload(raw: &str) -> Option<&str> {
-    const BEGIN: &str = "#+BEGIN_QUERY";
-    const END: &str = "#+END_QUERY";
-
-    let bytes = raw.as_bytes();
-    let mut begin = 0;
-    while matches!(bytes.get(begin), Some(b' ' | b'\t')) {
-        begin += 1;
-    }
-    let begin_end = begin.checked_add(BEGIN.len())?;
-    if !raw.get(begin..begin_end)?.eq_ignore_ascii_case(BEGIN) {
-        return None;
-    }
-    let mut payload_start = begin_end;
-    while matches!(bytes.get(payload_start), Some(b' ' | b'\t')) {
-        payload_start += 1;
-    }
-    payload_start += match bytes.get(payload_start) {
-        Some(b'\r') if bytes.get(payload_start + 1) == Some(&b'\n') => 2,
-        Some(b'\r' | b'\n') => 1,
-        _ => return None,
-    };
-
-    // JavaScript's terminal `$` accepts one final line ending. Account for it
-    // before locating the closing-delimiter line.
-    let mut closing_end = raw.len();
-    if raw[..closing_end].ends_with("\r\n") {
-        closing_end -= 2;
-    } else if matches!(bytes.get(closing_end.wrapping_sub(1)), Some(b'\r' | b'\n')) {
-        closing_end -= 1;
-    }
-    while closing_end > payload_start && matches!(bytes[closing_end - 1], b' ' | b'\t') {
-        closing_end -= 1;
-    }
-
-    let mut newline_start = closing_end;
-    while newline_start > payload_start && !matches!(bytes[newline_start - 1], b'\r' | b'\n') {
-        newline_start -= 1;
-    }
-    if newline_start == payload_start {
-        return None;
-    }
-    let closing_line_start = newline_start;
-    newline_start -= 1;
-    if bytes[newline_start] == b'\n'
-        && newline_start > payload_start
-        && bytes[newline_start - 1] == b'\r'
-    {
-        newline_start -= 1;
-    }
-    let mut delimiter_start = closing_line_start;
-    while delimiter_start < closing_end && matches!(bytes[delimiter_start], b' ' | b'\t') {
-        delimiter_start += 1;
-    }
-    if !raw
-        .get(delimiter_start..closing_end)?
-        .eq_ignore_ascii_case(END)
-    {
-        return None;
-    }
-    Some(&raw[payload_start..newline_start])
-}
-
 /// Inspect raw authored text and use the parsed AST only as a confirmation that
 /// the whole container is the one custom/query node the frontend would dispatch.
 /// EDN is always sliced from `raw`; rendered/flattened AST text is never rebuilt.
 fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspection> {
-    let payload = whole_begin_query_payload(raw)?;
+    let payload = begin_query_payload(raw)?;
     if !is_query_body(blocks) {
         return Some(BeginQueryInspection::Unsupported);
     }
@@ -1211,9 +1144,9 @@ fn expand_macro(name: &str, args: &[String], ctx: &Ctx, depth: u8) -> String {
     }
     let arg0 = args.first().map(|s| s.as_str()).unwrap_or("").trim();
     match name {
-        "embed" | "query" | "tine-query" => budgeted(name, || match name {
-            "embed" => render_embed(graph, arg0, ctx, depth + 1),
-            _ => render_query(graph, arg0, name == "tine-query", ctx, depth + 1),
+        "embed" => budgeted(name, || render_embed(graph, arg0, ctx, depth + 1)),
+        name if is_query_macro_name(name) => budgeted(name, || {
+            render_query_with_title(graph, arg0, None, macro_dialect(name), ctx, depth + 1)
         }),
         "video" => render_video(arg0),
         "namespace" => render_namespace(graph, arg0, ctx),
@@ -1225,15 +1158,11 @@ fn expand_macro(name: &str, args: &[String], ctx: &Ctx, depth: u8) -> String {
     }
 }
 
-fn render_query(graph: &RenderGraph<'_>, src: &str, tql: bool, ctx: &Ctx, depth: u8) -> String {
-    render_query_with_title(graph, src, None, tql, ctx, depth)
-}
-
 fn render_query_with_title(
     graph: &RenderGraph<'_>,
     src: &str,
     title: Option<&str>,
-    tql: bool,
+    family: FormFamily,
     ctx: &Ctx,
     depth: u8,
 ) -> String {
@@ -1247,13 +1176,9 @@ fn render_query_with_title(
         return "<div class=\"query query-too-large\">Query nesting is too deep to publish safely.</div>".to_string();
     }
     let is_advanced = tine_query::is_advanced(src);
-    let dialect = if tql {
-        QueryTextDialect::MacroTql
-    } else {
-        QueryTextDialect::MacroQuery
-    };
+    let dialect = family.into();
     let bounded = if let Some(cache) = ctx.query_cache {
-        let key = if tql {
+        let key = if family == FormFamily::Tql {
             QueryCacheKey::Tql(src.to_string(), ctx.current_page.map(str::to_owned))
         } else if is_advanced {
             QueryCacheKey::Advanced(src.to_string(), ctx.current_page.map(str::to_owned))
@@ -1611,7 +1536,7 @@ fn render_block(
                     graph,
                     &query,
                     begin.title.as_deref(),
-                    false,
+                    FormFamily::Edn,
                     ctx,
                     0,
                 ));
@@ -2475,20 +2400,6 @@ pub(crate) fn publish_graph(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// I-12: `whole_begin_query_payload` and the frontend's `WHOLE_BEGIN_QUERY`
-    /// (src/render/beginQuery.ts, authoritative) read one golden of block raws.
-    #[test]
-    fn begin_query_container_matches_the_shared_frontend_golden() {
-        let golden: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/i12-begin-query-container-golden.json"
-        ))
-        .expect("golden parses");
-        for case in golden["cases"].as_array().expect("cases") {
-            let raw = case[0].as_str().unwrap();
-            assert_eq!(whole_begin_query_payload(raw), case[1].as_str(), "{raw:?}");
-        }
-    }
 
     #[test]
     fn native_destination_preserves_optional_protocol_policy() {

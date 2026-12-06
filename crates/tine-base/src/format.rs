@@ -19,6 +19,11 @@ pub enum Format {
 }
 
 impl Format {
+    /// Whether this is an Org page file.
+    pub fn is_org(self) -> bool {
+        self == Format::Org
+    }
+
     /// Format of a page file by its extension (`.org` → Org, else Md).
     pub fn from_path(p: &Path) -> Format {
         match p.extension().and_then(|e| e.to_str()) {

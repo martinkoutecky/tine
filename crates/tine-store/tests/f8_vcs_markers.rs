@@ -13,7 +13,8 @@ use crate::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_base::format::Format;
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 
 const MARKED: &str =

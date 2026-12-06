@@ -320,7 +320,8 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
 /// The 36 outcomes of the review's 10,260-pair generator, with exact bytes.
 #[test]
 fn identical_clashing_directive_merges_as_a_leftover_quote() {
-    use tine_core::{cm_check, model::Format};
+    use tine_base::format::Format;
+    use tine_core::cm_check;
     let cases = [
         ("#+id: [[One]], [[Two Words]]\n", "#+id: [[One]], [[Two Words]]\n*\n#+BEGIN_QUOTE\n#+id: [[One]], [[Two Words]]\n#+END_QUOTE\n"),
         ("#+id: [[One]], [[Two Words]]\r\n", "#+id: [[One]], [[Two Words]]\r\n*\r\n#+BEGIN_QUOTE\r\n#+id: [[One]], [[Two Words]]\r\n#+END_QUOTE\r\n"),
@@ -404,7 +405,8 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
 /// Unicode `trim`, before it, and its own acceptance then refused the merge.
 #[test]
 fn a_no_break_space_header_line_is_content_for_insertion() {
-    use tine_core::{cm_check, model::Format};
+    use tine_base::format::Format;
+    use tine_core::cm_check;
     let dir = tempfile::tempdir().unwrap();
     let store = tine_store::Store::open(dir.path(), Default::default())
         .unwrap()

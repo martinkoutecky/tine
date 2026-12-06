@@ -138,9 +138,8 @@ function RefBlock(props: {
     : <QueryLocationContext.Provider value={queryBlockLocation(props.block.id)}>
         <AstBody raw={props.block.raw} format={format} headingLevel={headingLevel()} />
       </QueryLocationContext.Provider>;
-  // Only an exact whole-block candidate needs query confirmation here.
   const beginQuery = createMemo(() =>
-    props.sourceFormat && !props.readOnly && /^\s*#\+BEGIN_QUERY\b/i.test(props.block.raw)
+    props.sourceFormat && !props.readOnly
       ? inspectBeginQuery(props.block.raw, props.sourceFormat)
       : null
   );

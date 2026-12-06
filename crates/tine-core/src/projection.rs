@@ -2,9 +2,10 @@
 
 use crate::block_id::BlockId;
 use crate::doc::{self, DocBlock};
-use crate::model::{BlockDto, Format, PageDto};
+use crate::model::{BlockDto, PageDto};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use tine_base::format::Format;
 use tine_names::PageKind;
 use uuid::Uuid;
 

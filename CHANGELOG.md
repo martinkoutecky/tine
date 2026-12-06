@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Published pages render query macros spelled in mixed case, such as `{{Query …}}` and `{{TINE-QUERY …}}`, as queries.
 - Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
 - Today and daily templates use the selected day's file when journal title and filename formats overlap (internal UI-JOURNAL-SELECTED-DAY).
 - When the graph window retries the same Quick Capture, it keeps the journal day it already selected. A mobile share keeps its journal day once its inbox record is stored and stays pending if its selected file or creation destination changes (internal UI-SHARE-DAY-AT-RETRY, UI-SHARE-REPLAY-DAY-TARGET).

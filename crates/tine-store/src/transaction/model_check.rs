@@ -8,9 +8,9 @@
 //! from disk: the step's staged bytes and the writer's reading of them.
 
 use super::*;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check::{self, Content as Observed, Expect};
-use tine_core::model::Format;
 
 /// The rename every step of one rename or merge is checked against, shared
 /// by its steps: the model's `old` and `Plan.destination`, with the planning

@@ -16,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
+use tine_base::format::Format;
 use tine_config::date::JournalFormat;
 use tine_config::Config;
 
@@ -568,8 +569,8 @@ impl Files {
 
 /// A page document as its file's text.
 pub(crate) fn serialized(document: &tine_core::doc::Document, path: &Path) -> String {
-    match tine_core::model::Format::from_path(path) {
-        tine_core::model::Format::Org => tine_core::org::serialize_org(document),
+    match Format::from_path(path) {
+        Format::Org => tine_core::org::serialize_org(document),
         _ => tine_core::doc::serialize(document),
     }
 }
