@@ -169,7 +169,7 @@ fn planning_text<'a>(
         if !raw.contains(marker) {
             return None;
         }
-        let regions = tine_core::block_regions::parse(raw, is_org);
+        let regions = tine_outline::block_regions::parse(raw, is_org);
         raw.match_indices(marker)
             .filter(|(at, _)| {
                 let word_boundary = raw[..*at]

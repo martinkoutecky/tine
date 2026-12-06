@@ -53,18 +53,6 @@ pub fn parse_text_bounded(text: &str, is_org: bool) -> Option<lsdoc::ast::Projec
     bound::parse_text_bounded(text, if is_org { "org" } else { "md" })
 }
 
-/// Quote-staircase markers opening one source line, as lsdoc recurses on
-/// them (`tine_text::bound::line_quote_depth`): the page admission's
-/// quote count, so the admission and the parser agree (I-22).
-pub fn line_quote_depth(line: &str) -> usize {
-    bound::line_quote_depth(line)
-}
-
-/// [`lsdoc::inline`] under the same depth bound; `None` when deeper (I-22).
-pub fn parse_inline_bounded(text: &str, format: &str) -> Option<Vec<lsdoc::ast::Inline>> {
-    bound::parse_inline_bounded(text, format)
-}
-
 /// Dispatch for a parser-tokenized macro name. Built-ins take precedence over
 /// configuration. The empty result means the renderer can look up the name.
 /// O(name bytes).

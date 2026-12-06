@@ -5,8 +5,9 @@
 //! Ephemeral, one outline read, O(file bytes + reader projections), no I/O or
 //! retained cache.
 use super::{Document, SourceMap};
-use crate::{block_regions, page_header, page_properties, reference_evidence};
+use crate::{page_header, page_properties, reference_evidence};
 use std::{collections::HashMap, ops::Range};
+use tine_outline::block_regions;
 use tine_text::property_keys::{fold_property_key, is_page_alias_property_key};
 
 /// Reset and return actual outline-reader calls on this thread, for downstream

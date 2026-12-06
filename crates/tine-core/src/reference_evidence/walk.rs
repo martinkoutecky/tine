@@ -6,7 +6,8 @@
 
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 use std::ops::Range;
-use tine_outline::property_refs;
+use tine_outline::{block_regions, property_refs};
+use tine_text::bound::parse_inline_bounded;
 use tine_text::{BlockText, Positions};
 
 mod slots;
@@ -25,7 +26,7 @@ pub struct ProjectedPageRef {
     pub range: Range<usize>,
     /// Parser rule that recognized this reference.
     #[serde(with = "reference_rule")]
-    pub rule: super::block_regions::StaticStr,
+    pub rule: block_regions::StaticStr,
 }
 
 /// `ProjectedPageRef::rule` over serde (the launch checkpoint): the rules are a
@@ -139,8 +140,7 @@ fn collect_macro_links(
     else {
         return;
     };
-    let Some(nodes) =
-        super::parse_inline_bounded(argument, if is_org { "org" } else { "markdown" })
+    let Some(nodes) = parse_inline_bounded(argument, if is_org { "org" } else { "markdown" })
     else {
         return;
     };
@@ -237,7 +237,7 @@ fn flatten_inlines(inlines: &[Inline], out: &mut String) {
     }
 }
 
-use super::block_regions::unbracket;
+use block_regions::unbracket;
 
 fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
     let mut text = String::new();
@@ -250,7 +250,7 @@ fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
     };
     // Evidence names a file link by its label, never its file name, so the
     // file-name format is not consulted.
-    super::block_regions::reference_target_name(kind, value, &text, is_org, false, false)
+    block_regions::reference_target_name(kind, value, &text, is_org, false, false)
 }
 
 fn tag_name(children: &[Inline]) -> String {
@@ -342,7 +342,7 @@ fn walk_inlines(
             }
             Inline::NestedLink { content, span } => {
                 if let Some(range) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
-                    let levels = super::block_regions::nested_reference_ranges(content);
+                    let levels = block_regions::nested_reference_ranges(content);
                     if levels.is_empty() && !content.trim().is_empty() {
                         push_explicit_range(
                             projection,
@@ -495,9 +495,9 @@ pub(super) fn quoted_linkable_value(value: &str) -> bool {
 /// source order. O(properties + references), no parse or allocation.
 pub(crate) fn linkable_property_references_in<'a, R: 'a>(
     references: impl Iterator<Item = &'a R>,
-    regions: &'a super::block_regions::BlockRegions,
+    regions: &'a block_regions::BlockRegions,
     reference: impl Fn(&R) -> &ProjectedPageRef,
-) -> impl Iterator<Item = (&'a super::block_regions::Property, &'a R)> {
+) -> impl Iterator<Item = (&'a block_regions::Property, &'a R)> {
     property_references_in(
         references,
         regions.properties.iter().filter(|p| {
@@ -513,9 +513,9 @@ pub(crate) fn linkable_property_references_in<'a, R: 'a>(
 /// Both are one block's, in source order. O(properties + references).
 pub(crate) fn property_references_in<'a, R: 'a>(
     references: impl Iterator<Item = &'a R>,
-    properties: impl Iterator<Item = &'a super::block_regions::Property>,
+    properties: impl Iterator<Item = &'a block_regions::Property>,
     reference: impl Fn(&R) -> &ProjectedPageRef,
-) -> impl Iterator<Item = (&'a super::block_regions::Property, &'a R)> {
+) -> impl Iterator<Item = (&'a block_regions::Property, &'a R)> {
     let mut properties = properties.peekable();
     references.filter_map(move |item| {
         let reference = reference(item);
@@ -550,7 +550,7 @@ pub(crate) fn outermost_member(reference: &SlottedPageRef) -> bool {
 /// property, one block parse of the text before its prose, one
 /// inline parse and, for a linkable value, one document parse per property.
 pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
-    let page = tine_outline::block_regions::parse_document(raw, is_org);
+    let page = block_regions::parse_document(raw, is_org);
     let mut aliases = (page.page_properties())
         .filter(|p| tine_text::property_keys::is_page_alias_property_key(&p.key))
         .map(|p| p.line.0)
@@ -568,7 +568,7 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     }
     let raw = &raw[..prose.map_or(raw.len(), |p| p.0)];
     let text = BlockText::titled(raw, tine_outline::block_text::text_format(is_org));
-    let regions = super::block_regions::from_blocks(raw, is_org, &text);
+    let regions = block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection::default();
     let mut slots = Vec::new();
     project_into(
@@ -690,7 +690,7 @@ pub(crate) fn markdown_directives(
     raw: &str,
     is_org: bool,
     text: &BlockText,
-) -> Vec<super::block_regions::Property> {
+) -> Vec<block_regions::Property> {
     let at = tine_outline::block_text::Coords::Block(text.positions());
     let blocks = text.tree().iter().filter(|_| !is_org);
     (blocks.filter_map(|b| match b {
@@ -701,7 +701,7 @@ pub(crate) fn markdown_directives(
             key,
             value_span,
             ..
-        } => Some(super::block_regions::Property {
+        } => Some(block_regions::Property {
             key: name.clone(),
             value: value.clone(),
             line: at.part(raw, (*line)?)?,
@@ -718,7 +718,7 @@ pub(crate) fn markdown_directives(
 }
 
 fn structural_property(key: &str, raw: &str, is_org: bool) -> bool {
-    (key.eq_ignore_ascii_case("id") && super::block_regions::parse(raw, is_org).id.is_some())
+    (key.eq_ignore_ascii_case("id") && block_regions::parse(raw, is_org).id.is_some())
         || key.eq_ignore_ascii_case("collapsed")
         || key.to_ascii_lowercase().starts_with("logseq.")
 }
@@ -860,7 +860,7 @@ pub fn project_with_config(
     raw: &str,
     is_org: bool,
     text: &BlockText,
-    regions: &super::block_regions::BlockRegions,
+    regions: &block_regions::BlockRegions,
     config: &super::ParseConfig,
 ) -> ReferenceSourceProjection {
     let mut projection = ReferenceSourceProjection::default();
@@ -874,7 +874,7 @@ pub(crate) fn project_into(
     raw: &str,
     is_org: bool,
     text: &BlockText,
-    regions: &super::block_regions::BlockRegions,
+    regions: &block_regions::BlockRegions,
     config: &super::ParseConfig,
     slots: Option<&mut Vec<SlottedPageRef>>,
 ) {

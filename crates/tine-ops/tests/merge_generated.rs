@@ -308,7 +308,7 @@ pub fn header_entries(lines: &[GenLine], org: bool) -> Vec<Entry> {
         text.push_str(&l.content);
         text.push('\n');
     }
-    let regions = tine_core::block_regions::parse_document(&text, org);
+    let regions = tine_outline::block_regions::parse_document(&text, org);
     regions
         .page_properties()
         .filter_map(|p| {
@@ -563,7 +563,7 @@ pub fn check_output(
             .map(|l| l.prefix.len() + l.content.len() + l.end.len())
             .sum();
         let view = tine_core::org::lone_cr_to_lf(&source[..head_end]);
-        let regions = tine_core::block_regions::parse_document(&view, true);
+        let regions = tine_outline::block_regions::parse_document(&view, true);
         let head = &source[..head_end];
         let page = tine_text::Layout::preamble_only(head, tine_text::Format::Org);
         let physical: BTreeMap<_, _> = (page.lines().map(|i| page.line(i)))

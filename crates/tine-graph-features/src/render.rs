@@ -920,7 +920,7 @@ pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
     if !org {
         // Metadata rows a final quote swallowed (GH #721): the editor hides them, so
         // every native consumer of the body (HTML, print, search text) drops them too.
-        tine_core::block_regions::strip_swallowed_rows(raw, &mut parsed);
+        tine_outline::block_regions::strip_swallowed_rows(raw, &mut parsed);
     }
     tine_core::doc::strip_planning_lines(&mut parsed, raw);
     parsed
@@ -2132,7 +2132,7 @@ pub(crate) fn page_is_exports_page(page: &CorpusPage) -> bool {
     let Some(pre) = page.document.pre_block.as_deref() else {
         return false;
     };
-    let regions = tine_core::block_regions::parse_document(pre, org);
+    let regions = tine_outline::block_regions::parse_document(pre, org);
     let found = regions.page_properties().any(|property| {
         tine_core::tine_keys::canonical_key(&property.key) == tine_core::tine_keys::EXPORTS_MARKER
             && property.value == "true"
@@ -2148,7 +2148,7 @@ pub(crate) fn page_is_exports_page(page: &CorpusPage) -> bool {
 pub(crate) fn page_public_flag(page: &CorpusPage) -> Option<bool> {
     let org = Format::from_path(page.id.as_str().as_ref()) == Format::Org;
     let pre = page.document.pre_block.as_deref()?;
-    let regions = tine_core::block_regions::parse_document(pre, org);
+    let regions = tine_outline::block_regions::parse_document(pre, org);
     let mut flag = None;
     for property in regions.page_properties() {
         if tine_text::property_keys::fold_property_key(&property.key) != "public" {

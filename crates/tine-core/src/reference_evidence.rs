@@ -9,6 +9,7 @@ use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use crate::refs;
 use std::ops::Range;
 use std::sync::OnceLock;
+use tine_outline::block_regions;
 
 #[cfg(test)]
 pub(crate) mod key_ref_tests;
@@ -17,9 +18,7 @@ mod name_slot_tests;
 mod plain_match;
 mod signature;
 mod walk;
-use crate::block_regions;
 use crate::query::atom::{reference_parsing_suppressed, separated_by_commas, ParseConfig};
-use crate::render::parse_inline_bounded;
 pub use signature::{BlockSignature, ReferenceFilter};
 use tine_query::is_query_macro_name;
 use tine_text::property_keys::fold_property_key;
@@ -102,7 +101,7 @@ pub struct ReferenceSource<'a> {
 /// plus one inline parse per macro argument.
 pub fn rename_targets(raw: &str, is_org: bool) -> Vec<RewriteTarget> {
     let (text, _) = crate::render::parse_projection(raw, is_org);
-    let regions = crate::block_regions::from_blocks(raw, is_org, &text);
+    let regions = block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection {
         rewrite_targets: Some(Vec::new()),
         ..Default::default()
@@ -169,7 +168,7 @@ pub struct BoundedOccurrences {
 /// memoized regions and evidence of the same raw block.
 pub fn linkable_property_names<'a>(
     projection: ReferenceSource<'a>,
-    regions: &'a crate::block_regions::BlockRegions,
+    regions: &'a block_regions::BlockRegions,
 ) -> impl Iterator<Item = &'a str> {
     linkable_property_references(projection, regions).map(|reference| reference.name.as_str())
 }
@@ -179,7 +178,7 @@ pub fn linkable_property_names<'a>(
 /// O(properties + references), zero parses or allocation.
 pub fn linkable_property_references<'a>(
     projection: ReferenceSource<'a>,
-    regions: &'a crate::block_regions::BlockRegions,
+    regions: &'a block_regions::BlockRegions,
 ) -> impl Iterator<Item = &'a ProjectedPageRef> {
     linkable_property_references_in(projection.explicit.iter(), regions, |r| r).map(|(_, r)| r)
 }
@@ -208,7 +207,7 @@ pub fn project(raw: &str, is_org: bool, text: &tine_text::BlockText) -> Referenc
         raw,
         is_org,
         text,
-        &crate::block_regions::from_blocks(raw, is_org, text),
+        &block_regions::from_blocks(raw, is_org, text),
         crate::query::atom::ParseConfig::default_ref(),
     )
 }
@@ -718,8 +717,8 @@ mod tests {
     fn an_indexed_read_places_the_header_tokens() {
         let raw = "TODO [#A] call Alice";
         let (text, _) = crate::render::parse_projection(raw, false);
-        let header = crate::block_regions::from_blocks(raw, false, &text).header;
-        let range = |r: Option<crate::block_regions::Range>| r.map(|r| r.0..r.1);
+        let header = block_regions::from_blocks(raw, false, &text).header;
+        let range = |r: Option<block_regions::Range>| r.map(|r| r.0..r.1);
         assert_eq!(range(header.marker_range), Some(0..4));
         assert_eq!(range(header.priority_range), Some(5..9));
     }
