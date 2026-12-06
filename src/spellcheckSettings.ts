@@ -14,19 +14,16 @@ import { msg } from "./i18n";
 
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileBool, readFileString } from "./prefs";
 import { latestOwner, readOwned } from "./owned";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 
-const KEY_ENABLED = "spellcheck_enabled";
-const KEY_LANGS = "spellcheck_languages";
+const ENABLED = filePref("spellcheck_enabled");
+const LANGUAGES = filePref("spellcheck_languages");
 
-// Each default is spelled once: the initial signal and the startup read share it.
-const DEFAULT_ENABLED = true;
-const DEFAULT_LANGS = "";
-
-const [enabled, setEnabledSig] = createSignal(DEFAULT_ENABLED);
-const [languages, setLanguagesSig] = createSignal(DEFAULT_LANGS);
+const [enabled, setEnabledSig] = createSignal(ENABLED.defaultValue);
+const [languages, setLanguagesSig] = createSignal(LANGUAGES.defaultValue);
 const [dictionaries, setDictionaries] = createSignal<string[]>([]);
 const dictionaryScope = {};
 
@@ -56,7 +53,7 @@ function apply(): void {
  * confirms neither asynchronous result. O(1) plus native and settings calls. */
 export function setSpellcheckEnabled(on: boolean): void {
   writePreference(enabled, (next) => { setEnabledSig(next); apply(); }, on,
-    (next) => backend().setAppBool(KEY_ENABLED, next), msg("toast-save-spellcheck-failed"));
+    (next) => backend().setAppBool(ENABLED.key, next), msg("toast-save-spellcheck-failed"));
 }
 
 /** Apply immediately; native spellcheck runs without awaiting. Queue a device
@@ -64,7 +61,7 @@ export function setSpellcheckEnabled(on: boolean): void {
  * confirms neither asynchronous result. O(1) plus native and settings calls. */
 export function setSpellcheckLanguages(value: string): void {
   writePreference(languages, (next) => { setLanguagesSig(next); apply(); }, value,
-    (next) => backend().setAppString(KEY_LANGS, next), msg("toast-save-spellcheck-languages-failed"));
+    (next) => backend().setAppString(LANGUAGES.key, next), msg("toast-save-spellcheck-languages-failed"));
 }
 
 /** Tick/untick one dictionary in the selection (preserving the others). */
@@ -113,13 +110,13 @@ export async function initSpellcheckSettings(): Promise<void> {
   const enabledRevision = preferenceRevision(enabled);
   const languageRevision = preferenceRevision(languages);
   try {
-    const value = await backend().getAppBool(KEY_ENABLED, DEFAULT_ENABLED);
+    const value = await readFileBool(backend(), ENABLED);
     if (preferenceReadCurrent(enabled, enabledRevision)) { setEnabledSig(value); seedPreference(enabled); }
   } catch {
     pushToast(msg("settings-could-not-load-spellcheck-preference"), "error");
   }
   try {
-    const value = await backend().getAppString(KEY_LANGS, DEFAULT_LANGS);
+    const value = await readFileString(backend(), LANGUAGES);
     if (preferenceReadCurrent(languages, languageRevision)) { setLanguagesSig(value); seedPreference(languages); }
   } catch {
     pushToast(msg("settings-could-not-load-spellcheck-languages"), "error");

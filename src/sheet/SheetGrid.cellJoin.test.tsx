@@ -6,13 +6,13 @@ import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../components/Block";
 import { initParser } from "../render/parse";
 import { isDirty, resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId, editingOwner } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { resetCellSelectionForTests, setCellSel } from "../sheet/selection";
+import { resetCellSelectionForTests, setCellSel } from "./selection";
 
 beforeAll(async () => {
   await initParser();

@@ -10,6 +10,7 @@ import { msg } from "./i18n";
 // Mirrors src/assetSettings.ts. See src/mediaEditors.ts for the registry.
 
 import { createStore } from "solid-js/store";
+import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { advanceRevision, currentRevision, latestOwner, readOwned, revisionOwner } from "./owned";
 import { MEDIA_EDITORS, type MediaEditor } from "./mediaEditors";
@@ -17,6 +18,7 @@ import { writePreference, seedPreference } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 
 const [commands, setCommands] = createStore<Record<string, string>>({});
+const defaultCommand = filePref("mediaEditor", "").defaultValue;
 const commandKeys = new Map<string, object>();
 const commandProbes = {};
 function commandKey(settingKey: string): object {
@@ -27,7 +29,7 @@ function commandKey(settingKey: string): object {
 
 /** Reactive: the configured command template for a registry entry (""=OS opener). */
 export function mediaEditorCommand(settingKey: string): string {
-  return commands[settingKey] ?? "";
+  return commands[settingKey] ?? defaultCommand;
 }
 
 /** Trim and optimistically persist the command; unregistered keys are accepted,
@@ -87,9 +89,9 @@ export async function initMediaEditorSettings(): Promise<void> {
       const key = commandKey(e.settingKey);
       const revision = currentRevision(key);
       try {
-        const v = await backend().getAppString(e.settingKey, "");
+        const v = await backend().getAppString(e.settingKey, defaultCommand);
         if (revisionOwner(key, revision)()) {
-          setCommands(e.settingKey, v || "");
+          setCommands(e.settingKey, v || defaultCommand);
           const read = commandReaders.get(e.settingKey);
           if (read) seedPreference(read);
         }

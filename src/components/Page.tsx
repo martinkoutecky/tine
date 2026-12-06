@@ -45,7 +45,7 @@ import { FailureBoundary } from "./FailureBoundary";
 import { PageOpeningRow } from "./PageOpeningRow";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { JournalSectionsHeader, TodaySections } from "./TodaySections";
-import { SheetTable } from "./SheetTable";
+import { SheetTable } from "../sheet";
 import { TodayTaskSummary } from "./TodayTaskSummary";
 import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";

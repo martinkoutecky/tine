@@ -1,5 +1,8 @@
 PrefValue
+filePref  # why: resolve settings-file keys and defaults; batch-wprefs
 pref
 prefChoices
+readFileBool  # why: read a boolean entry through the existing transport; batch-wprefs
+readFileString  # why: read a string entry through the existing transport; batch-wprefs
 setPref
 updatePref

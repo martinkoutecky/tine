@@ -3,7 +3,7 @@ import { t, msg, rawText } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { For, Show, createResource, createSignal, onCleanup, onMount, type Accessor, type JSX } from "solid-js";
 import { backend } from "../backend";
-import { exportSheets } from "../sheet/exportSheets";
+import { exportSheets } from "../sheet";
 import { closeQueryExport, openSettings } from "../ui";
 import { queryExportAfter } from "../shareState";
 import { pushToast } from "../toasts";

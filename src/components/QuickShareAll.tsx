@@ -7,7 +7,7 @@ import { EXPORT_PROPERTY, SHARE_PROPERTY } from "../exportsPage";
 import { finishSharePending, markSharePending, pendingRecordId, shareGistId, shareValue } from "../quickShare/definitions";
 import { QUICK_SHARE_OFF, quickShareErrorText, type QuickSharePrepared } from "../quickShare/commands";
 import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "../types";
-import { exportSheets } from "../sheet/exportSheets";
+import { exportSheets } from "../sheet";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
 import { queryMacroExtents } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";

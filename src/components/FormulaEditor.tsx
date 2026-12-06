@@ -3,7 +3,7 @@ import { DialogActions } from "./DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { blockPageReadOnly, pageByName, pageReadOnly, setBlockProperty, setPageProperty, node as docNode } from "../document";
-import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from "../sheet/formula";
+import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from "../sheet";
 import { registerTransientLayer } from "../transientLayers";
 import { refuseStaleWrite } from "../binding";
 import { useOwnerWindow } from "../windowRealm";

@@ -1,3 +1,4 @@
+import { filePref } from "./prefs";
 import { msg, render } from "./i18n";
 // Registry of external media editors (GH #38) — the one generic seam for the
 // "render-as-image + edit-externally + refresh" workflow. Each entry pairs a
@@ -60,7 +61,7 @@ export const MEDIA_EDITORS: MediaEditor[] = [
     get label() { return render(msg("media-editors-edit-in-draw-io")); },
     settingLabel: "draw.io command",
     match: /\.drawio\.svg$/i,
-    settingKey: "media_editor.drawio.command",
+    settingKey: filePref("mediaEditor", "drawio").key,
     blank: { ext: "drawio.svg", contents: drawioBlankSvg },
     detectable: true,
   },
@@ -71,7 +72,7 @@ export const MEDIA_EDITORS: MediaEditor[] = [
     // Excalidraw's editable exports: name.excalidraw.svg / .png (and bare .excalidraw
     // scene JSON, which renders as an attachment chip, not an image).
     match: /\.excalidraw(\.(svg|png))?$/i,
-    settingKey: "media_editor.excalidraw.command",
+    settingKey: filePref("mediaEditor", "excalidraw").key,
     // No create-blank: Excalidraw is export-from-elsewhere (excalidraw.com / desktop),
     // so there is no `/excalidraw` new-file flow — only "Edit in Excalidraw".
     detectable: false,

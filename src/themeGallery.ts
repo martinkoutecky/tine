@@ -1,6 +1,7 @@
 import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID, ensureLsShimStyle } from "./lsShim";
 import { galleryThemeById, galleryThemes } from "./styles/themes";
 import { installedThemeByKey } from "./themes/manager";
@@ -11,12 +12,12 @@ import { readOwned, revisionOwner } from "./owned";
 
 export const THEME_GALLERY_STYLE_ID = "tine-theme";
 /** Pre-composition single-id key; read only when no composition is stored. */
-const LEGACY_KEY = "theme.gallery";
+const LEGACY = filePref("theme.gallery");
 /** Persisted `{ style, colors }` JSON (master 670cf75bb): the presentation
  * source and the palette source are chosen independently. API 0.3 adds a third,
  * independent source, `typography` (GH #760); it is written only when chosen, so
  * a composition without typography is byte-identical to before. */
-const COMPOSITION_KEY = "theme.composition.v1";
+const COMPOSITION = filePref("theme.composition.v1");
 
 type ThemeComposition = { style: string; colors: string; typography: string };
 
@@ -141,7 +142,7 @@ let selectionKnown = false;
 function selectComposition(style: string, colors: string, typography: string): void {
   selectionKnown = true;
   writePreference(composition, applyCompositionLocally, resolveComposition(style, colors, typography),
-    (next) => backend().setAppString(COMPOSITION_KEY, encodeComposition(next)), msg("toast-save-gallery-theme-failed"));
+    (next) => backend().setAppString(COMPOSITION.key, encodeComposition(next)), msg("toast-save-gallery-theme-failed"));
 }
 
 /** Compatibility preset: one theme's presentation (if any) and colors together.
@@ -203,12 +204,12 @@ export async function initThemeGallery(): Promise<void> {
   const owner = revisionOwner(composition, revision, () => preferenceReadCurrent(composition, revision));
   let stored: ThemeComposition = EMPTY;
   try {
-    const composed = await readOwned(owner, backend().getAppString(COMPOSITION_KEY, ""));
+    const composed = await readOwned(owner, readFileString(backend(), COMPOSITION));
     if (composed.kind === "stale") return;
     const decoded = decodeComposition(composed.value);
     if (decoded) stored = decoded;
     else {
-      const legacy = await readOwned(owner, backend().getAppString(LEGACY_KEY, ""));
+      const legacy = await readOwned(owner, readFileString(backend(), LEGACY));
       if (legacy.kind === "stale") return;
       stored = { style: legacy.value, colors: legacy.value, typography: "" };
     }

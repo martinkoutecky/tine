@@ -4,16 +4,16 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "./Block";
-import { ContextMenu } from "./ContextMenu";
-import { DatePicker } from "./DatePicker";
+import { Block } from "../components/Block";
+import { ContextMenu } from "../components/ContextMenu";
+import { DatePicker } from "../components/DatePicker";
 import * as parser from "../render/parse";
 import { resetStore } from "../document";
 import { undoTopTag } from "../document/history";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { closeDatePicker, setWorkflow } from "../ui";
-import { resetCellSelectionForTests } from "../sheet/selection";
+import { resetCellSelectionForTests } from "./selection";
 import { setToasts, toasts } from "../toasts";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn() }));
