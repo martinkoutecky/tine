@@ -22,6 +22,7 @@ tine-files = { path = "../tine-files" }
 tine-graph-features = { path = "../tine-graph-features" }
 tine-names = { path = "../tine-names" }
 tine-ops = { path = "../tine-ops" }
+tine-outline = { path = "../tine-outline" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }
 serde = { workspace = true }

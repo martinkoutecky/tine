@@ -1285,7 +1285,7 @@ fn block_edit_identity_ignores_a_nonprimary_id_lookalike() {
     let graph = Graph::new();
     let file = graph.root.join("pages/lookalike.org");
     let raw = format!("one\nbody\n:PROPERTIES:\n:id: {UUID}\n:END:");
-    let regions = tine_core::block_regions::parse(&raw, true);
+    let regions = tine_outline::block_regions::parse(&raw, true);
     assert!(regions.property("id").is_some());
     assert!(regions.id.is_none());
     std::fs::write(&file, format!("* {raw}\n")).unwrap();
@@ -1307,7 +1307,7 @@ fn block_edit_identity_ignores_a_nonprimary_id_lookalike() {
         .page(&PageId::from("pages/lookalike.org"))
         .unwrap()
         .doc;
-    let regions = tine_core::block_regions::parse(&doc.blocks[0].raw, true);
+    let regions = tine_outline::block_regions::parse(&doc.blocks[0].raw, true);
     assert_eq!(regions.id.unwrap().value, supplied);
     assert!(doc.blocks[0]
         .raw
@@ -1360,7 +1360,7 @@ fn block_edit_identity_accepts_case_equivalent_uuid_values() {
                 .unwrap()
                 .doc;
             assert_eq!(
-                tine_core::block_regions::parse(&doc.blocks[0].raw, org)
+                tine_outline::block_regions::parse(&doc.blocks[0].raw, org)
                     .id
                     .unwrap()
                     .value
@@ -1443,7 +1443,7 @@ fn block_edit_refuses_a_different_identity_without_writing() {
                 .unwrap()
                 .doc;
             assert_eq!(
-                tine_core::block_regions::parse(&doc.blocks[0].raw, org)
+                tine_outline::block_regions::parse(&doc.blocks[0].raw, org)
                     .property("id")
                     .unwrap()
                     .value,
@@ -1457,7 +1457,7 @@ fn block_edit_refuses_a_different_identity_without_writing() {
     verb(&slot, "block.edit", json!({"handle": format!("a/{}", block_handle(&read, 1)), "text": format!("new identity\nid:: {OTHER}")})).unwrap();
     let doc = graph.store.page(&PageId::from("pages/a.md")).unwrap().doc;
     assert_eq!(
-        tine_core::block_regions::parse(&doc.blocks[1].raw, false)
+        tine_outline::block_regions::parse(&doc.blocks[1].raw, false)
             .property("id")
             .unwrap()
             .value,
@@ -1570,14 +1570,14 @@ fn add_places_forests_and_attributes_every_created_block_only() {
         assert!(added[1].raw.starts_with("last\n"));
         for block in [&added[0], &added[0].children[0], &added[1]] {
             assert_eq!(
-                tine_core::block_regions::parse(&block.raw, false)
+                tine_outline::block_regions::parse(&block.raw, false)
                     .property("tine.author")
                     .map(|p| p.value.as_str()),
                 Some("Ada")
             );
         }
         let anchor = &doc.blocks[if placement == "before" { 3 } else { 1 }];
-        let regions = tine_core::block_regions::parse(&anchor.raw, false);
+        let regions = tine_outline::block_regions::parse(&anchor.raw, false);
         assert!(regions.property("tine.author").is_none());
         assert_eq!(
             regions.id.is_some(),
@@ -1652,7 +1652,7 @@ fn gh840_edit(org: bool, raw: &str, text: &str, extra: Value) -> Result<String, 
 }
 
 fn gh840_values(raw: &str, org: bool, key: &str) -> Vec<String> {
-    tine_core::block_regions::parse(raw, org)
+    tine_outline::block_regions::parse(raw, org)
         .properties
         .iter()
         .filter(|p| p.primary && p.key.eq_ignore_ascii_case(key))
@@ -1710,7 +1710,7 @@ fn gh840_block_edit_keeps_properties_not_named_in_the_text() {
         let edited = gh840_edit(false, raw, text, json!({})).unwrap();
         assert_eq!(edited, expected, "{raw:?} <- {text:?}");
         assert!(
-            tine_core::block_regions::parse(&edited, false)
+            tine_outline::block_regions::parse(&edited, false)
                 .property_regions
                 .len()
                 <= 1,
@@ -1961,7 +1961,7 @@ fn add_to_org_uses_page_grammar_and_property_drawers() {
         .page(&PageId::from("pages/org.org"))
         .unwrap()
         .doc;
-    assert!(tine_core::block_regions::parse(&doc.blocks[0].raw, true)
+    assert!(tine_outline::block_regions::parse(&doc.blocks[0].raw, true)
         .property("tine.author")
         .is_none());
 }

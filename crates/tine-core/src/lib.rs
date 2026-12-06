@@ -5,7 +5,6 @@
 
 pub mod asset_refs;
 pub mod block_id;
-pub use tine_outline::block_regions;
 pub mod cm_check;
 pub mod concord_queue;
 #[cfg(test)]
@@ -13,7 +12,6 @@ mod config_tests;
 pub mod corpus;
 pub mod doc;
 pub mod export_definition;
-pub use tine_outline::editor_text;
 pub use tine_outline::outline as outline_kernel;
 pub mod html_sanitize;
 pub mod link_scheme;

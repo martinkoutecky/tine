@@ -1,4 +1,4 @@
-use tine_core::block_regions::{parse, Edit};
+use tine_outline::block_regions::{parse, Edit};
 
 // OG 6e7afa8eb util/property.cljs remove-empty-properties, called after
 // remove-property by handler/editor.cljs set-block-property-aux!.
@@ -289,7 +289,7 @@ fn glued_planning_edits_detach_and_preserve_body_suffixes() {
 
 #[test]
 fn page_header_is_the_parsers_leading_property_run() {
-    use tine_core::block_regions::{page_header, page_header_only};
+    use tine_outline::block_regions::{page_header, page_header_only};
     let keys = |raw: &str| -> Vec<String> {
         page_header(raw)
             .entries
@@ -364,7 +364,7 @@ fn header_tokens_door_equals_the_regions_header() {
     )) {
         let (raw, org) = (f["raw"].as_str().unwrap(), f["org"].as_bool().unwrap());
         assert_eq!(
-            tine_core::block_regions::header_tokens(raw, org),
+            tine_outline::block_regions::header_tokens(raw, org),
             parse(raw, org).header,
             "{raw:?}"
         );
@@ -498,7 +498,7 @@ fn swallowed_rows_leave_the_render_ast_but_not_quoted_text() {
         ("> a\n> collapsed:: true", "a|collapsed:: true|"),
     ] {
         let mut text = tine_core::render::parse_block(raw, false);
-        tine_core::block_regions::strip_swallowed_rows(raw, &mut text);
+        tine_outline::block_regions::strip_swallowed_rows(raw, &mut text);
         assert_eq!(quote_text(text.tree()), expected, "{raw:?}");
     }
 }
@@ -994,7 +994,7 @@ fn planning_on_a_block_without_title_text_goes_after_an_empty_first_line() {
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");
                 assert!(regions.planning.iter().all(|p| p.line.0 > 0), "{twice:?}");
                 let text = tine_core::render::parse_block(&twice, org);
-                let shown = tine_core::block_regions::top_level_render_planning(&twice, &text);
+                let shown = tine_outline::block_regions::top_level_render_planning(&twice, &text);
                 let mut kinds: Vec<_> = shown.iter().map(|p| p.kind).collect();
                 kinds.sort();
                 assert_eq!(kinds, ["Deadline", "Scheduled"], "{twice:?}");
@@ -1129,7 +1129,7 @@ fn opaque_regions_travel_in_json_and_in_the_binary_form() {
             !regions.opaque_regions.is_empty()
         );
         let bytes = postcard::to_stdvec(regions).unwrap();
-        let back: tine_core::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
+        let back: tine_outline::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
         assert_eq!(&back, regions);
     }
 }
