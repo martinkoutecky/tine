@@ -20,14 +20,13 @@ import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document"
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import type { PageTarget } from "../routeTypes";
+import { loadedDayDestination, pageTarget, type PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
 import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
 import { currentDayKey } from "../journal";
-import { loadedDayDestination } from "../dayDestination";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds, cellSel, cellOwner } from "../actions";
@@ -679,7 +678,7 @@ function BlockRefMenu(props: {
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
-  const block = () => ({ name: props.page, pageKind: props.pageKind, block: props.uuid, path: props.path });
+  const block = () => pageTarget({ name: props.page, pageKind: props.pageKind, block: props.uuid, path: props.path });
   const items = [
     { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(block(), "sidebar") },
     { label: msg("context-menu-ui-go-to-block"), run: () => open(block(), "here", { show: "in-page" }) },
@@ -809,7 +808,7 @@ function PageMenu(props: {
   const openedInstance = pageInstanceGeneration(props.name);
   const openedPath = openedPage?.id;
   const path = props.path;
-  const target = (): PageTarget => ({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
+  const target = (): PageTarget => pageTarget({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -1119,7 +1118,7 @@ function RenamePage(props: {
     if (!next || next === from) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
-      open({ name: next, pageKind: kind });
+      open(pageTarget({ name: next, pageKind: kind }));
       pushToast(msg("context-menu-rename-success", { outcome: merged ? "merged" : "renamed", next }), "success");
     };
     try {
@@ -1127,7 +1126,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }, "here", { router });
+        if (current()) open(pageTarget({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

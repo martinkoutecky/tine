@@ -5,7 +5,7 @@
 //! lexical property-or-fallback rule, so a comparator never parses row text.
 
 use std::cmp::Ordering;
-use tine_outline::property_visibility::normalize as property_key_norm;
+use tine_text::property_keys::fold_property_key;
 
 /// A result row's precomputed sort key: a numeric axis or lexical text.
 /// Within one requested field every row supplies the same variant.
@@ -56,10 +56,10 @@ pub fn lexical_property_sort_text<'a>(
     field: &str,
     fallback: impl FnOnce() -> String,
 ) -> String {
-    let field = property_key_norm(field);
+    let field = fold_property_key(field);
     properties
         .into_iter()
-        .find(|(key, _)| property_key_norm(key) == field)
+        .find(|(key, _)| fold_property_key(key) == field)
         .map_or_else(
             || fallback().to_lowercase(),
             |(_, value)| value.to_lowercase(),

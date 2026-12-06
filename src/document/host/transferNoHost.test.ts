@@ -10,7 +10,7 @@ import { capturePages, persistTransfer } from "./wiring";
 import { bindTestHost } from "./wiring.test.support";
 import { toasts, setToasts } from "../../toasts";
 import { journalTitle, localDayKey } from "../../journal";
-import { loadedDayDestination } from "../../dayDestination";
+import { loadedDayDestination } from "../../routeTypes";
 import type { BlockDto, PageDto } from "../../types";
 
 // L2-14 (arrival audit 2026-10-22): with no page host (startup before the bind

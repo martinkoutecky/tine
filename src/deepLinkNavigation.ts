@@ -10,7 +10,7 @@ import { backend, isTauri } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { loadGraphPath } from "./graph";
 import { graphMeta } from "./graphSession";
-import { focusedPaneId, current as currentRouter, open } from "./navigation";
+import { pageTarget, focusedPaneId, current as currentRouter, open } from "./navigation";
 import { pushToast } from "./toasts";
 import { parseTineLink, parseAppRoute, type AppRoute } from "./deepLinks";
 import { admitPageFile, captureEmptyPage, pageByName, reportPageLoadRefusal } from "./document";
@@ -98,7 +98,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
       const found = blocks.value[0];
       if (!found || found.page !== page.name) throw new Error("The Tine link block moved or no longer exists; open the link again");
     }
-    open({ name: page.name, pageKind: page.kind, path: page.id, block: target.block ?? undefined }, "tab");
+    open(pageTarget({ name: page.name, pageKind: page.kind, path: page.id, block: target.block ?? undefined }), "tab");
   } catch (error) {
     if (alive()) pushToast(msg("deep-link-navigation-couldn-t-open-tine-link", { error: String(error) }), "error");
   }
@@ -128,10 +128,10 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     const read = id ? await readOwned(owner, backend().getPageByPath(id)) : null;
     if (read?.kind === "stale") return;
     if (!read?.value) throw new Error(`the page "${app.page}" doesn't exist in the open graph`);
-    open({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }, "tab", { router });
+    open(pageTarget({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }), "tab", { router });
     return;
   }
-  open({ name: today, pageKind: "journal" }, "here", { router });
+  open(pageTarget({ name: today, pageKind: "journal" }), "here", { router });
   if (app.route === "today") return;
   // Quick capture: the same "continue writing below" as the page's trailing
   // target, in the pane that shows the journal.

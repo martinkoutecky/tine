@@ -23,6 +23,8 @@ pub use identity::{
 };
 mod key_fold;
 pub use key_fold::{fold_file_name, page_key};
+mod target;
+pub use target::{IndexedEntries, Inventory, Request, Target};
 
 /// Result of resolving a page name or journal day in one snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,32 +141,13 @@ fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> 
     }
 }
 
-/// Read access to a name's stored claimants and alias declarations.
-trait NameRead {
-    /// The bucket for a classified name, including any rows sharing its label.
-    /// Exact-day rows come in the claimant order of the reader's discovery.
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry>;
-    /// The two kinds' buckets for a non-day name, in the reader's claimant order.
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry>;
-}
-
-impl NameRead for NameClaims {
-    fn name_bucket(&self, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
-        self.bucket(&lookup.name, lookup.kind).to_vec()
-    }
-
-    fn both_name_buckets(&self, name: &str) -> Vec<PageEntry> {
-        self.both_buckets(name)
-    }
-}
-
 /// Real files holding this lookup. The index supplies buckets, and each
 /// candidate is checked once per bucket read. No graph-wide selection.
-pub fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
+fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
     select_claimants(
         lookup,
-        || read.name_bucket(lookup),
-        || read.both_name_buckets(&lookup.name),
+        || read.bucket(&lookup.name, lookup.kind).to_vec(),
+        || read.both_buckets(&lookup.name),
     )
 }
 
@@ -186,7 +169,7 @@ fn select_claimants(
 /// The real file that opens a classified name in a listing. Cost linear in
 /// its candidate buckets, plus the listing's own discovery cost. `dir` ranks
 /// combined non-day buckets. An exact day uses its discovery order.
-pub fn opening_file(
+fn opening_file(
     dir: &str,
     lookup: &ClaimLookup<'_>,
     discover: impl Fn(&str, PageKind) -> Vec<PageEntry>,
@@ -207,21 +190,14 @@ pub fn opening_file(
     }
 }
 
-/// Resolve one name from claimants, aliases, or its proposed file. Cost
-/// linear in the candidate buckets plus ordering alias paths when needed.
-pub fn resolve_name(read: &NameClaims, name: &str, is_journal: bool) -> Resolved {
-    let lookup = claim_lookup(read.journal_format(), name, requested_kind(is_journal));
-    resolve_lookup(read, lookup, name, is_journal)
-}
-
 fn resolve_lookup(
     read: &NameClaims,
     lookup: ClaimLookup<'_>,
     name: &str,
     is_journal: bool,
 ) -> Resolved {
-    let config = read.config();
-    let format = read.journal_format();
+    let config = &read.config;
+    let format = &read.format;
     if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
         return found;
     }

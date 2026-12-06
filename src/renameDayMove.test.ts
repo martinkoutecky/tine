@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { renameOrMergePage } from "./graph";
@@ -332,7 +333,7 @@ describe("renaming a day moves its notes to a page", () => {
     expect(await flushAll()).toBe(true);
     const offers = offer(dayMove({ day: { name: "Nov 19th, 2026", path: "journals/2026_11_19.md", journal: true, aliases: [] },
       into: { name: "Trip", path: "pages/Trip.md", journal: false, aliases: [] }, path: "pages/Trip.md" }));
-    const second = renameOrMergePage("Nov 19th, 2026", "Trip", { name: "Nov 19th, 2026", pageKind: "journal", path: "journals/2026_11_19.md" });
+    const second = renameOrMergePage("Nov 19th, 2026", "Trip", pageTarget({ name: "Nov 19th, 2026", pageKind: "journal", path: "journals/2026_11_19.md" }));
     await answer(true);
     expect(await second).toEqual({ moved: "Trip", kind: "page", path: "pages/Trip.md" });
     expect(offers).toHaveBeenCalledTimes(1);
@@ -650,7 +651,7 @@ describe("a name several files claim", () => {
     const merge = vi.spyOn(backend(), "mergePages").mockResolvedValue(undefined as never);
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Src", to: "Twin", path: "pages/Src.md" }], touched: [] });
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
-    const done = renameOrMergePage("Src", "Twin", { name: "Src", pageKind: "page", path: "pages/Src.md" });
+    const done = renameOrMergePage("Src", "Twin", pageTarget({ name: "Src", pageKind: "page", path: "pages/Src.md" }));
     await answer("pages/twin copy.md");
     expect(await done).toBe("renamed");
     expect(merge).toHaveBeenCalledExactlyOnceWith("pages/Twin.md", "pages/twin copy.md", ["insert-blocks", "delete-page"], undefined);

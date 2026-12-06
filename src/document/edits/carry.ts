@@ -1,6 +1,6 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
 import { doc, pageByName, setDoc } from "../model";
-import { holdsDayDestination, type DayDestination } from "../../dayDestination";
+import { holdsDayDestination, type DayDestination } from "../../routeTypes";
 import { msg } from "../../i18n";
 import { pushToast } from "../../toasts";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";

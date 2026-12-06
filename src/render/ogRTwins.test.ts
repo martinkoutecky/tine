@@ -1,5 +1,5 @@
 // Checkpoint-5 packet R (I-12): the app answers ordered-list ownership with the same key fold as
-// the static export (Rust `DocBlock::property` → `property_key_norm`, tests/og_r_render.rs).
+// the static export (Rust `DocBlock::property`, tests/og_r_render.rs).
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./parse";
 import { rawWithOrderListType } from "../document/edits/properties";

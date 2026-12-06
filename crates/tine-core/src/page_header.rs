@@ -6,8 +6,6 @@
 //! the merge (`tine-graph-features` `pages/merge_payload.rs`) call these;
 //! `lsdoc-wasm` `page_alias_spellings` serves the page header's alias list.
 
-use tine_outline::editor_text::property_key_norm;
-
 /// Properties that describe the block they sit on, never a page. A first
 /// bullet carrying one is an outline block even when it has no text yet: an
 /// empty numbered-list item is `logseq.order-list-type:: number` and nothing
@@ -76,16 +74,6 @@ pub fn page_header_text<'a>(
     }
 }
 
-/// True for a page-header property key that declares aliases: `alias` and
-/// `aliases`, in any case. OG reads only `alias::` as an alias
-/// (`graph_parser/extract.cljc`, `(:alias properties)`) and `aliases::` only as
-/// a reference-valued key; Tine and the conceptual model read both (named OG
-/// difference, D-20261018-M2, K-Q1 2026-11-03).
-pub fn is_alias_key(key: &str) -> bool {
-    let key = property_key_norm(key);
-    key == "alias" || key == "aliases"
-}
-
 /// Page properties owned by lsdoc, including Org directives and head drawers.
 /// O(input bytes + AST nodes), without I/O; literal/prose entries are excluded.
 pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
@@ -118,7 +106,7 @@ pub fn page_property_lines_in(
 }
 
 /// The alias spellings one page header declares, as authored: the members of
-/// its [`is_alias_key`] lines as the shared property-member reader selects
+/// its alias property lines as the shared property-member reader selects
 /// them (`reference_evidence::header_alias_members`, the model's and the
 /// merge's reading too; a wholly quoted value is literal text), one spelling
 /// per page identity (the sorted-first). O(header bytes).

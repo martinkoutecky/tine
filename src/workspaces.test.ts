@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
@@ -98,7 +99,7 @@ describe("named workspace switching", () => {
     const pending = restoreSession();
     await vi.waitFor(() => expect(loadRegistry).toHaveBeenCalledOnce());
     expect(paneRouter("main").route()).toEqual({ kind: "page", name: "Old session", pageKind: "page" });
-    paneRouter("main").openPageTarget({ name: "Live edit", pageKind: "page" });
+    paneRouter("main").openPageTarget(pageTarget({ name: "Live edit", pageKind: "page" }));
     finishRegistry(registry);
     await pending;
     expect(loadRegistry).toHaveBeenCalled();
@@ -126,7 +127,7 @@ describe("named workspace switching", () => {
     await Promise.resolve();
     expect(paneRouter("main").route()).toEqual({ kind: "page", name: "Old session", pageKind: "page" });
     expect(loadRegistry).not.toHaveBeenCalled();
-    paneRouter("main").openPageTarget({ name: "Interphase edit", pageKind: "page" });
+    paneRouter("main").openPageTarget(pageTarget({ name: "Interphase edit", pageKind: "page" }));
     await pending;
     expect(paneRouter("main").route()).toEqual({ kind: "page", name: "Interphase edit", pageKind: "page" });
     expect(toasts().some((toast) => toast.message.includes("workspace recovery"))).toBe(true);

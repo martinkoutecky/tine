@@ -60,7 +60,7 @@ bytes between tokens are delimiter syntax.
 
 A source property joins the survivor's header when neither the survivor nor an
 earlier joined entry has its key, keys compared as the reader compares them
-(`property_key_norm`). In a rename-selected merge both files are read after
+(`tine_text::property_keys::fold_property_key`). In a rename-selected merge both files are read after
 the name map, before allocation: a key the rename rewrites is compared as its
 new key, and the source's own title, written as a leftover line, names the
 destination (the title's one producer, `RenameProposal::rebind_title`).

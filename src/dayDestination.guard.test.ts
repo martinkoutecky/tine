@@ -14,7 +14,7 @@ function* sourceFiles(root: string): Generator<ts.SourceFile> {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     const path = join(root, entry.name);
     if (entry.isDirectory()) yield* sourceFiles(path);
-    else if (/\.tsx?$/.test(path) && path !== "src/dayDestination.ts" && !path.endsWith("_bytes.ts")) {
+    else if (/\.tsx?$/.test(path) && path !== "src/routeTypes.ts" && !path.endsWith("_bytes.ts")) {
       yield ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
     }
   }
@@ -39,7 +39,7 @@ it("keeps day destination construction in the day owner and ratchets external me
     visit(source);
   }
   expect(violations).toEqual([]);
-  expect(readFileSync("src/dayDestination.ts", "utf8")).toContain("declare const selectedDay: unique symbol");
+  expect(readFileSync("src/routeTypes.ts", "utf8")).toContain("declare const selectedDay: unique symbol");
   expect(external.length, external.join("\n")).toBeLessThanOrEqual(46);
 });
 

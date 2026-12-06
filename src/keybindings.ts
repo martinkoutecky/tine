@@ -1,3 +1,4 @@
+import { pageTarget } from "./routeTypes";
 import { requestAppQuit } from "./appQuit";
 import { bindingAlternatives, type ShortcutBinding } from "./shortcutBindings";
 import { installMouseHistory } from "./mouseHistory";
@@ -84,7 +85,7 @@ export function goAdjacentJournal(dir: 1 | -1): void {
   const anchor = current.kind === "page" && current.pageKind === "journal"
     ? parseJournalTitle(current.name) ?? appNow()
     : appNow();
-  open({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" });
+  open(pageTarget({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
   const owner = capturePluginGraphOwner();

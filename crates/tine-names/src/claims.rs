@@ -34,7 +34,7 @@ pub fn set_page_file_claim(format: &JournalFormat, entry: &mut PageEntry, name: 
 /// other name by the files of that name. The one rule behind
 /// `WholeGraph::resolve` and the file-listing answer
 /// `Store::page_named_from_files`.
-pub struct ClaimLookup<'a> {
+pub(crate) struct ClaimLookup<'a> {
     /// The name the claimants are looked up by.
     pub name: Cow<'a, str>,
     /// The kind of those claimants: a journal for a date.
@@ -58,7 +58,11 @@ impl ClaimLookup<'_> {
 
 /// `kind` is the caller's kind for a name that is no date: a journals-
 /// directory file whose name is no date is looked up as a journal.
-pub fn claim_lookup<'a>(format: &JournalFormat, name: &'a str, kind: PageKind) -> ClaimLookup<'a> {
+pub(crate) fn claim_lookup<'a>(
+    format: &JournalFormat,
+    name: &'a str,
+    kind: PageKind,
+) -> ClaimLookup<'a> {
     match format.parse(name) {
         Some(day) => ClaimLookup {
             name: format.title(day).into(),
@@ -71,4 +75,10 @@ pub fn claim_lookup<'a>(format: &JournalFormat, name: &'a str, kind: PageKind) -
             day: None,
         },
     }
+}
+
+/// Whether one discovered row can satisfy a page deep link.
+pub fn matches_page_claim(format: &JournalFormat, name: &str, entry: &PageEntry) -> bool {
+    let lookup = claim_lookup(format, name, PageKind::Page);
+    crate::page_key(&entry.name) == crate::page_key(&lookup.name) && lookup.holds(entry)
 }

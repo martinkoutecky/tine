@@ -1,3 +1,4 @@
+import { pageTarget } from "../routeTypes";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -49,7 +50,7 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] } }));
   let names = ["Zulu", "Alpha"];
   const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => result(names));
-  mainPaneRouter.openPageTarget({ name: dto.name, pageKind: "page" });
+  mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
   try {

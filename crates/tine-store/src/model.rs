@@ -1947,7 +1947,7 @@ fn collect_document_referenced_names_with_baseline(
 /// through `reference_evidence::visit_reference_targets`, the one rule behind
 /// the Linked References panel and the link table, so a page is listed
 /// exactly when its panel can have a block for that reason: built-in and
-/// hidden property keys never project (`is_og_built_in_property`), and
+/// built-in property keys never project, and
 /// `:property-pages/enabled?` / `:property-pages/excludelist` gate the rest.
 /// OG `graph_parser/block.cljs with-page-refs` and
 /// `get-page-refs-from-property-names` (OG 6e7afa8eb). Intentional difference
