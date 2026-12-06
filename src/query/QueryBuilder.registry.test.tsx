@@ -5,9 +5,8 @@ import { ErrorBoundary, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import { bumpGraphEpoch, bumpDataRev } from "../graphSession";
-import { setDataRev } from "../dataRevision";
-import { setRefreshEverything } from "../changeKeys";
+import { bumpGraphEpoch } from "../graphSession";
+import { flushChangeKeys, setRefreshEverything } from "../changeKeys";
 import type { Filter, RegistrySnapshot } from "./queryIr";
 import { propertyFilter } from "./queryBuilder";
 import { clearTransientLayersForTest } from "../transientLayers";
@@ -136,7 +135,6 @@ afterEach(() => {
   clearTransientLayersForTest();
   resetSharedQueryResultsForTests();
   resetQueryRegistryRevisionForTests();
-  setDataRev(0);
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -203,7 +201,7 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
       expect(document.querySelector(".qs-menu")!.textContent).toContain("cost");
 
       // Exercise the publication adapter, including its full fallback keys.
-      bumpDataRev();
+      flushChangeKeys();
       await settle();
       expect(registry.mock.calls.length).toBe(2);
       expect(builder.boundary()).toBeNull();
@@ -238,7 +236,7 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       await settle();
 
-      bumpDataRev();
+      flushChangeKeys();
       await settle();
       expect(document.querySelector(".qs-registry-failure")).not.toBeNull();
       // Commits are refused for as long as the types are unavailable.
@@ -348,7 +346,7 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
       await settle();
       const choices = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((item) => item.textContent?.trim());
       expect(choices()).toContain("cost");
-      bumpDataRev();
+      flushChangeKeys();
       await settle();
       expect(finish).toBeDefined();
       expect(choices()).toContain("cost");

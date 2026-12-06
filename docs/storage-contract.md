@@ -806,7 +806,9 @@ is filled. Referenced days retain the existing O(R log D + date-name alias
 lookups) enumeration. Each candidate retains its ordinal through day selection,
 including days that share a proposed filename under a short-year format. The first page still lists
 the journals directory, which reports unreadable entries and shows files
-no publication has named yet. A journal file written outside the watcher reaches
+no publication has named yet. Indexed windows carry the view's publication
+revision. A live file-only window can render before reference completion and
+carries no view revision. A journal file written outside the watcher reaches
 later steps by the ordinary rescan (focus return, poll, `refresh`).
 R5 adds prepared referrer text to the existing rewrite protocol, with no new persisted record.
 
@@ -2738,14 +2740,10 @@ column spans all pages. Deferred external reloads use that same publication key
 only as a lifecycle wakeup. An unregistered query or an unclassified membership
 reader conservatively uses every publication; registered graph-search and twin
 fallbacks retain S4's host `full` dependency and quiet scheduler. Formula cells
-and filters depend on their row's block and source page. The compatibility
-`dataRev` counter advances only on full fallback refreshes; no production reader
-subscribes to it directly (`src/dataRevision.ratchet.test.ts` lists the definition
-and compatibility export as its only exceptions).
+and filters depend on their row's block and source page.
 This retires the historical I-13 `referencedPageNames` specimen: page-name
-inventory already follows `pageInventoryRev` (`src/pageIndex.ts`), and the S5
-ratchet prevents new direct global-counter readers. The invariant itself remains
-active.
+inventory already follows its own publication in `src/pageIndex.ts`, and
+`src/changeKeys.ratchet.test.ts` forbids the legacy global counter symbols.
 
 Full runtime graph-text scans with unchanged configuration enumerate metadata outside the page/save writer.
 They validate the cache generation and publication revision after acquiring the

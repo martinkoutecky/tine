@@ -127,7 +127,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     applyTaskWorkflow: vi.fn(),
     setRightSidebar: vi.fn(),
@@ -149,7 +148,6 @@ async function loadHarness(
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphEpoch: () => 0,
-    bumpDataRev: vi.fn(),
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     bumpPageInventoryRev: () => { events.push("bump-inventory"); },
   }));

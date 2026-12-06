@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 // GH #1032: "Collapse (one level)" on a block whose children are whole-block
 // embeds folds each embed (the host owns the fold, as the embed row's own arrow
 // does), not the block itself. Embeds the fold commands do not stand at keep
@@ -16,7 +17,6 @@ import { Block, SurfaceContext } from "./Block";
 import { endEdit } from "../editorController";
 import { editorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
-import { bumpDataRev } from "../graphSession";
 import { resetTabsToJournals } from "../navigation/router";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedHostSource } from "./macroFold";
@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 afterAll(() => disposeKeys());
 beforeEach(() => {
-  bumpDataRev();
+  flushChangeKeys();
   vi.stubGlobal("IntersectionObserver", AllNearObserver);
 });
 afterEach(() => {

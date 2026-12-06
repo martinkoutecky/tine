@@ -6,7 +6,7 @@
 //! walk recurse, so a raw call on synced or imported text (a property value,
 //! a whole file, a query atom) aborted the process on a deep `>>>…` value
 //! (og C3 L03). A match below means a raw call crept back: call the boundary
-//! through `tine_core::render` (or the included module) instead.
+//! through `tine_text::bound`.
 
 use std::path::Path;
 
@@ -157,7 +157,7 @@ fn every_production_lsdoc_parse_goes_through_the_bounded_boundary() {
     assert!(
         hits.is_empty(),
         "I-22: call lsdoc only through crates/tine-text/src/block.rs and bound.rs (exemplar: \
-         `parse_text_bounded` / `parse_inline_bounded`, reached via tine_core::render), \
+         `parse_text_bounded` / `parse_inline_bounded` in tine_text::bound), \
          which refuses a quote staircase before lsdoc recurses and drains too-deep \
          trees iteratively:\n{}",
         hits.join("\n")

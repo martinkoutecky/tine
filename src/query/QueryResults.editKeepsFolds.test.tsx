@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../components/Block";
@@ -6,7 +7,6 @@ import { backend } from "../backend";
 import { resetStore, setRaw } from "../document";
 import { selectBlock } from "../actions";
 import { startEditing, endEdit } from "../editorController";
-import { bumpDataRev } from "../graphSession";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";
 import { readEdnOptions } from "./edn";
@@ -111,11 +111,11 @@ describe("GH #851: editing under a query result", () => {
       startEditing("kid");
       await settle();
       setRaw("kid", "Kid row edited");
-      bumpDataRev(true);
+      flushChangeKeys(true);
       await settle();
       expect(runs()).toBe(before);
       endEdit("blur" as never);
-      bumpDataRev(true);
+      flushChangeKeys(true);
       await vi.waitFor(() => expect(runs()).toBe(before + 1), { timeout: 4000 });
       await settle();
       expect(shown(root, "grand")).toBe(true);

@@ -1,7 +1,8 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { patchPageIndex, resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals, tabRoute } from "../navigation/router";
 import { current as currentRouter } from "../navigation";
@@ -195,7 +196,7 @@ describe("the All Pages view", () => {
       column(host, "Backlinks").click(); column(other, "Backlinks").click();
       applyGraphAnswers({ rev: "2", inventoryChanged: false, blockRefCounts: {},
         pageModified: [["pages/Alpha.md", 1781553600]], pageBacklinkCounts: [] } as Parameters<typeof applyGraphAnswers>[0]);
-      bumpDataRev();
+      flushChangeKeys();
       await settle();
       expect(readModified).toHaveBeenCalledTimes(1);
       expect(readCounts).toHaveBeenCalledTimes(1);
@@ -238,20 +239,20 @@ describe("the All Pages view", () => {
     try {
       // Typing with saves publishing: no count read until the pause.
       for (let i = 0; i < 5; i++) {
-        noteQueryInput(); bumpDataRev();
+        noteQueryInput(); flushChangeKeys();
         await vi.advanceTimersByTimeAsync(QUERY_QUIET_MS / 3);
       }
       expect(readCounts).toHaveBeenCalledTimes(1);
       expect(readModified).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(QUERY_QUIET_MS);
       expect(readCounts).toHaveBeenCalledTimes(1);
-      bumpDataRev();
+      flushChangeKeys();
       await vi.advanceTimersByTimeAsync(0);
       expect(readCounts).toHaveBeenCalledTimes(1);
-      bumpDataRev(); bumpDataRev();
+      flushChangeKeys(); flushChangeKeys();
       await vi.advanceTimersByTimeAsync(2 * QUERY_QUIET_MS);
       expect(readCounts).toHaveBeenCalledTimes(1);
-      noteQueryInput(); bumpDataRev();
+      noteQueryInput(); flushChangeKeys();
       dispose();
       await vi.advanceTimersByTimeAsync(2 * QUERY_QUIET_MS);
       expect(readCounts).toHaveBeenCalledTimes(1);
@@ -272,7 +273,7 @@ describe("the All Pages view", () => {
       await vi.waitFor(() => expect(rowNames(host)).toEqual(["Beta", "Alpha"]));
       applyGraphAnswers({ rev: "2", inventoryChanged: false, blockRefCounts: {},
         pageModified: [], pageBacklinkCounts: [["pages/Alpha.md", 9]] });
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(rowNames(host)).toEqual(["Alpha", "Beta"]), { timeout: 2000 });
       expect(readModified).toHaveBeenCalledTimes(1);
       expect(readCounts).toHaveBeenCalledTimes(1);

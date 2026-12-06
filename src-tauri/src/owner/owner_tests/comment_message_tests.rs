@@ -35,11 +35,11 @@ fn add_under_comment_dates_only_message_roots_in_markdown_and_org() {
         let doc = graph.store.page(&PageId::from(file.as_str())).unwrap().doc;
         let added = &doc.blocks[0].children[0].children[0].children[0];
         let org = extension == "org";
-        let regions = tine_core::block_regions::parse(&added.raw, org);
+        let regions = tine_outline::block_regions::parse(&added.raw, org);
         let date = &regions.property("tine.date").unwrap().value;
         assert!(chrono::NaiveDateTime::parse_from_str(date, "%Y-%m-%dT%H:%MZ").is_ok(), "{date}");
         for body in [&added.children[0], &added.children[0].children[0]] {
-            let props = tine_core::block_regions::parse(&body.raw, org);
+            let props = tine_outline::block_regions::parse(&body.raw, org);
             assert!(props.property("tine.date").is_none());
             assert_eq!(props.property("tine.author").unwrap().value, "Ada");
         }

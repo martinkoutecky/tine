@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { openCalmQuery } from "../tests/calmQueryActions";
 // Ported from master src/query/QueryMacro.ir.test.tsx.
@@ -34,7 +35,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetTabsToJournals } from "../navigation/router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { noteQueryInput, QUERY_QUIET_MS } from "../querySubscription";
 import { resetQueryTextOpenForTests } from "../navSettings";
@@ -119,7 +120,7 @@ it.each(["simple", "advanced", "tql", "table"])("%s query results skip unrelated
   bumpGraphEpoch(); let revision = 0;
   const publish = (queryTo: string[] = [], full = false) => {
     applyChangeSummary({ rev: String(++revision), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, queryTo });
-    bumpDataRev(true);
+    flushChangeKeys(true);
   };
   publish();
   const source = kind === "advanced" ? '[:find (pull ?p [*]) :where (page-property ?p :type "Program")]' : "(task TODO)";
@@ -335,7 +336,7 @@ describe("B1: a TQL block executes through query_run", () => {
     try {
       await vi.waitFor(() => expect(root.querySelectorAll(".query-count")).toHaveLength(20));
       await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
     } finally {
       dispose();
@@ -1583,7 +1584,7 @@ describe("item 9: a query can show pages and blocks together", () => {
     let revision = 1;
     const publish = (queryTo: string[] = []) => {
       applyChangeSummary({ rev: String(++revision), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full: false, queryTo });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     try {
       await vi.advanceTimersByTimeAsync(QUERY_QUIET_MS);

@@ -327,11 +327,11 @@ fn normalize(blocks: &mut [DocBlock], org: bool) {
         let spaces = block.raw().lines().any(|line| line.trim_end() != line);
         if collapsed || spaces {
             let raw = if collapsed {
-                tine_core::block_regions::parse(block.raw(), org)
+                tine_outline::block_regions::parse(block.raw(), org)
                     .apply(
                         block.raw(),
                         org,
-                        tine_core::block_regions::Edit::Property {
+                        tine_outline::block_regions::Edit::Property {
                             key: "collapsed".into(),
                             value: None,
                             exact: false,

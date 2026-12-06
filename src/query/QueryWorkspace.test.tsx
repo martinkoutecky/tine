@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { createSignal } from "solid-js";
@@ -18,7 +19,7 @@ import {
   type MaterializeQueryDependencies,
   type QueryWorkspaceDependencies,
 } from "./QueryWorkspace";
-import { bumpDataRev, bumpGraphEpoch, pageInventoryRev } from "../graphSession";
+import { bumpGraphEpoch, pageInventoryRev } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { backend } from "../backend";
 import { resetStore } from "../document";
@@ -464,7 +465,7 @@ describe("QueryWorkspace", () => {
       for (let i = 0; i < 2; i++) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
       expect(document.activeElement?.textContent).toContain("alpha result");
       result = { ...result, hits: [] };
-      bumpDataRev();
+      flushChangeKeys();
       await waitFor(() => expect(root.querySelectorAll("[data-query-result]")).toHaveLength(0));
       await waitFor(() => expect(document.activeElement).toBe(input));
     } finally { dispose(); HTMLElement.prototype.scrollIntoView = previous; }
@@ -631,7 +632,7 @@ describe("QueryWorkspace", () => {
       await waitFor(() => expect(root.textContent).toContain("An alpha result"));
       startEditing("block-1");
       vi.mocked(deps.runGraphSearch).mockResolvedValue({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false });
-      bumpDataRev();
+      flushChangeKeys();
       await Promise.resolve(); await Promise.resolve();
       expect(root.textContent).toContain("An alpha result");
       endEdit("blur");

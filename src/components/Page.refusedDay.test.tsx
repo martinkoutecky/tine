@@ -37,7 +37,7 @@ it("keeps a second file holding today's name out of the feed, reports it, and lo
   ensurePageLoaded(file(today, "pages/stray.md", "stray text"));
   expect(pageByName(today)!.id).toBe("pages/stray.md");
   const unpin = pinPageWhileDrafting(() => today);
-  const response: JournalFeedPage = { pages: [file(today, "journals/today.md", "canonical text") as PageRead], next_before_day: null, done: true, as_of_day: localDayKey() };
+  const response: JournalFeedPage = { pages: [file(today, "journals/today.md", "canonical text") as PageRead], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey() };
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(response);
   const root = document.createElement("div");
   document.body.appendChild(root);
