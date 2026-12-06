@@ -3,11 +3,12 @@ import { msg } from "./i18n";
 // so a remembered size applies before the next open.
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileBool } from "./prefs";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
 
-const KEY = "settings_dialog_maximized";
-const [maximized, setMaximized] = createSignal(false);
+const SETTING = filePref("settings_dialog_maximized");
+const [maximized, setMaximized] = createSignal(SETTING.defaultValue);
 const preferenceKey = {};
 
 /** Whether Settings should occupy the near-viewport desktop geometry.
@@ -19,7 +20,7 @@ export const settingsMaximized = maximized;
 export function setSettingsMaximized(on: boolean): void {
   const revision = advanceRevision(preferenceKey);
   setMaximized(on);
-  void writeOwned(revisionOwner(preferenceKey, revision), backend().setAppBool(KEY, on))
+  void writeOwned(revisionOwner(preferenceKey, revision), backend().setAppBool(SETTING.key, on))
     .catch((error) => pushToast(msg("settings-could-not-remember-settings-size", { error: String(error) }), "error"));
 }
 
@@ -28,7 +29,7 @@ export function setSettingsMaximized(on: boolean): void {
 export async function initSettingsLayout(): Promise<void> {
   const owner = revisionOwner(preferenceKey, currentRevision(preferenceKey));
   try {
-    const loaded = await readOwned(owner, backend().getAppBool(KEY, false));
+    const loaded = await readOwned(owner, readFileBool(backend(), SETTING));
     if (loaded.kind === "current") setMaximized(loaded.value);
   } catch (error) {
     pushToast(msg("settings-could-not-load-settings-size", { error: String(error) }), "error");

@@ -12,13 +12,14 @@ import { msg } from "./i18n";
 // raises the ordinary conflict bar.
 import { createSignal } from "solid-js";
 import { backend, type GraphChange } from "./backend";
+import { filePref, readFileBool } from "./prefs";
 import { graphScopedSignal } from "./binding";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
 import { pushToast } from "./toasts";
 import { installResultsPendingGate } from "./queryResultsEpoch";
 
-const KEY = "concord_always_ask";
-const [alwaysAsk, setAlwaysAsk] = createSignal(false);
+const SETTING = filePref("concord_always_ask");
+const [alwaysAsk, setAlwaysAsk] = createSignal(SETTING.defaultValue);
 const preferenceKey = {};
 
 /** Reactive: hold external changes for review instead of applying them. */
@@ -30,7 +31,7 @@ export function setConflictPolicyAlwaysAsk(on: boolean): void {
   const revision = advanceRevision(preferenceKey);
   setAlwaysAsk(on);
   if (!on) clearHeldExternalChanges();
-  void writeOwned(revisionOwner(preferenceKey, revision), backend().setAppBool(KEY, on))
+  void writeOwned(revisionOwner(preferenceKey, revision), backend().setAppBool(SETTING.key, on))
     .catch((error) => pushToast(msg("ui-conflict-policy-could-not-remember-always-ask", { value1: String(error) }), "error"));
 }
 
@@ -39,7 +40,7 @@ export function setConflictPolicyAlwaysAsk(on: boolean): void {
 export async function initConflictPolicy(): Promise<void> {
   const owner = revisionOwner(preferenceKey, currentRevision(preferenceKey));
   try {
-    const loaded = await readOwned(owner, backend().getAppBool(KEY, false));
+    const loaded = await readOwned(owner, readFileBool(backend(), SETTING));
     if (loaded.kind === "current") setAlwaysAsk(loaded.value);
   } catch (error) {
     pushToast(msg("ui-conflict-policy-could-not-load-always-ask", { value1: String(error) }), "error");

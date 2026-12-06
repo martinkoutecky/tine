@@ -52,9 +52,10 @@ import { stepPageComment } from "./commentReview";
 import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./commentReviewQuery";
 import { toggleAuthorMarks } from "./authorMarksPref";
 import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./commentActions";
-import { cellBlockId, handleCellSelectionKey, handleSheetPasteEvent } from "./sheet/selection";
-import { enterGridEdit, openGridTarget } from "./sheet/gridEditMove";
-import { containingGridCell } from "./sheet/gridNeighbour";
+import {
+  cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
+  containingGridCell,
+} from "./sheet";
 import { decodeNavIntent } from "./navProtocol";
 import {
   enterPaneSelect,

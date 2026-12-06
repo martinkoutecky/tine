@@ -11,12 +11,13 @@ import { msg } from "./i18n";
 
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileBool } from "./prefs";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 
-const KEY = "space_after_ref_completion";
+const SETTING = filePref("space_after_ref_completion");
 
-const [spaceAfter, setSpaceAfterSig] = createSignal(true);
+const [spaceAfter, setSpaceAfterSig] = createSignal(SETTING.defaultValue);
 
 /** Reactive: insert a space after `]]`/`))` when accepting a page/block-ref
  *  completion? ON = Tine default (GH #35); OFF = Logseq (caret right after the
@@ -26,14 +27,14 @@ export const spaceAfterRefCompletion = spaceAfter;
 /** Apply now and queue a device-local write. Failure rolls back and toasts;
  * return does not confirm persistence. O(1) plus backend write. */
 export function setSpaceAfterRefCompletion(on: boolean): void {
-  writePreference(spaceAfter, setSpaceAfterSig, on, (next) => backend().setAppBool(KEY, next), msg("toast-save-reference-completion-failed"));
+  writePreference(spaceAfter, setSpaceAfterSig, on, (next) => backend().setAppBool(SETTING.key, next), msg("toast-save-reference-completion-failed"));
 }
 
 /** Load the device preference at startup (default ON); read failure toasts and resolves. */
 export async function initRefCompletionSettings(): Promise<void> {
   const revision = preferenceRevision(spaceAfter);
   try {
-    const value = await backend().getAppBool(KEY, true);
+    const value = await readFileBool(backend(), SETTING);
     if (preferenceReadCurrent(spaceAfter, revision)) { setSpaceAfterSig(value); seedPreference(spaceAfter); }
   } catch {
     pushToast(msg("settings-could-not-load-reference-completion-preference"), "error");

@@ -5,8 +5,9 @@ import { For, Show, createEffect, createMemo, createSignal, type Accessor, type 
 import type { Anchor, RegistryRow, BuilderLeafKind } from "../query";
 import { Listbox, type ListboxBody, type ListboxOption } from "./QueryListbox";
 import { effectiveTypeOf, registryRowFor } from "../query";
-import { QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName } from "../sheet/tablePresentation";
-import { SHEET_BUILTIN_FIELDS } from "../sheet/config";
+import {
+  QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName, SHEET_BUILTIN_FIELDS,
+} from "../sheet";
 
 export type VocabularyChoice =
   | { kind: "builtin"; leaf: BuilderLeafKind }

@@ -3,9 +3,9 @@ import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw } from "../document";
 import { editorCommandFor } from "../actions";
-import type { SheetCellCtx } from "../sheet/context";
+import type { SheetCellCtx } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
-import { editsLikeOutline, gridBlocksCommand } from "../sheet/gridEditMove";
+import { editsLikeOutline, gridBlocksCommand } from "../sheet";
 import { sheetKeyIntent } from "./keyIntent";
 
 /** Adapt CM's visual edge and original buffer to the shared sheet dispatcher. */

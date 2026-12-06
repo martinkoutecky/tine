@@ -1,18 +1,19 @@
 import { msg } from "./i18n";
-// Desktop system tray settings (GH #625). Three device-local preferences, all
-// OFF by default, stored in tine-settings.json through the generic app_bool
+// Desktop system tray settings (GH #625). Three device-local preferences, stored
+// in tine-settings.json through the generic app_bool
 // door (like `native_window_frame` in nativeChrome.ts) so native startup can
 // read them before any webview exists. The native side (src-tauri/src/tray.rs)
 // owns what they DO; this module only names the keys, the Settings note and
 // the persist-then-apply step. Absent on mobile: the native `tray_apply` reports
 // `supported: false` there and the Settings section renders nothing.
+import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { pushToast } from "./toasts";
 import type { TrayStatus } from "./backendTypes";
 
-export const KEY_TRAY_SHOW = "tray_show";
-export const KEY_TRAY_MINIMIZE = "tray_minimize";
-export const KEY_TRAY_START_MINIMIZED = "tray_start_minimized";
+export const TRAY_SHOW = filePref("tray_show");
+export const TRAY_MINIMIZE = filePref("tray_minimize");
+export const TRAY_START_MINIMIZED = filePref("tray_start_minimized");
 
 /** The one-line Settings note: shown only when the icon was requested and the
  *  desktop could not show it. O(1). */
@@ -31,8 +32,8 @@ export async function applyTray(): Promise<TrayStatus> {
  *  failed write rejects, so `writePreference` rolls the toggle back and toasts;
  *  a failed apply (the preference IS saved) toasts here and leaves the
  *  toggle where the user put it. Resolves to the fresh status. */
-export async function persistTrayPreference(key: string, next: boolean): Promise<TrayStatus | void> {
-  await backend().setAppBool(key, next);
+export async function persistTrayPreference(setting: typeof TRAY_SHOW, next: boolean): Promise<TrayStatus | void> {
+  await backend().setAppBool(setting.key, next);
   try {
     return await backend().trayApply();
   } catch {

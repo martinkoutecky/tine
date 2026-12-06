@@ -29,10 +29,10 @@ import { CaptureCtx, CollapseSurfaceContext, EmbedNavExitContext } from "../comp
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { commentEditorHide, marginNavigation } from "../components/blockComments";
-import { SheetCellContext } from "../sheet/context";
+import { SheetCellContext } from "../sheet";
 import { cellOwner, takeTextPress } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";
-import { editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
+import { editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet";
 import { cm6Clipboard } from "./cm6Clipboard";
 import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";

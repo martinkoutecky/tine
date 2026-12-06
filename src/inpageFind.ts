@@ -1,5 +1,5 @@
 import { revealOutlineBlock } from "./outlineViewport";
-import { revealFindSheetBlock } from "./sheet/find";
+import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, pageByName, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
 import { renderedBlockText, type RenderedTextOptions } from "./render/renderedText";

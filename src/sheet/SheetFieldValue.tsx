@@ -1,12 +1,12 @@
 import { For, Match, Switch, createMemo, type JSX } from "solid-js";
 import { sourceFormatForPage } from "../document";
 import { InlineText } from "../render/inline";
-import { isFormulaField, type FieldId, type FieldValue } from "../sheet/fields";
-import { type FieldType } from "../sheet/config";
-import { cellView, isEnumFieldType, type CellView } from "../sheet/cellPresentation";
-import type { FormulaValue } from "../sheet/formula";
+import { isFormulaField, type FieldId, type FieldValue } from "./fields";
+import { type FieldType } from "./config";
+import { cellView, isEnumFieldType, type CellView } from "./cellPresentation";
+import type { FormulaValue } from "./formula";
 import { markerLabelClickable } from "../text";
-import type { FormulaEvalRow } from "../sheet/formulaEval";
+import type { FormulaEvalRow } from "./formulaEval";
 
 /** Render one field value in its declared presentation; read-only and O(value length).
  *  WHAT to show is `cellView` (shared with the static export); this only draws it. */

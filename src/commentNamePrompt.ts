@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { bindingOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { loadPreference, seedPreference, writePreference } from "./preferenceWrites";
@@ -25,9 +26,9 @@ import { dbg } from "./debug";
 // that it sits in a git work tree. An answer still on its way means the comment
 // is written at once, as before.
 
-const DECLINED_KEY = "comment_name_prompt_declined";
+const SETTING = filePref("comment_name_prompt_declined");
 
-const [declinedSig, setDeclinedSig] = createSignal(false);
+const [declinedSig, setDeclinedSig] = createSignal(SETTING.defaultValue === "1");
 const [declinedLoadedSig, setDeclinedLoadedSig] = createSignal(false);
 // true = the graph is inside a git work tree; false = it answered it is not;
 // undefined = not asked, not answered yet, or the question failed.
@@ -38,7 +39,7 @@ clearOnBindingInvalidated(() => { setRepositorySig(undefined); probing = false; 
 /** Load the "declined" flag at startup; a read failure toasts and leaves it unknown (no prompt). */
 export function initCommentNamePrompt(): void {
   loadPreference(declinedSig, (v) => { setDeclinedSig(v); setDeclinedLoadedSig(true); },
-    () => backend().getAppString(DECLINED_KEY, ""), (v) => v === "1", "comment name prompt");
+    () => readFileString(backend(), SETTING), (v) => v === "1", "comment name prompt");
 }
 
 /** Ask the backend once whether the open graph sits in a git work tree. Never
@@ -93,7 +94,7 @@ export function runWithCommentName(run: () => void): void {
       setCommentNameRequest(null);
       const normalized = normalizeAuthorName(name ?? "");
       if (normalized) setCommentAuthorName(normalized);
-      else writePreference(declinedSig, setDeclinedSig, true, () => backend().setAppString(DECLINED_KEY, "1"), msg("toast-save-comment-prompt-failed"));
+      else writePreference(declinedSig, setDeclinedSig, true, () => backend().setAppString(SETTING.key, "1"), msg("toast-save-comment-prompt-failed"));
       run();
     },
   };
