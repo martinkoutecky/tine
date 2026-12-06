@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** D-20261018-UI1 / UI2: confirm and cancel sit on consistent, separate sides
@@ -198,19 +199,22 @@ describe("action rows go through one primitive (D-20261018-UI1)", () => {
     for (const file of sources(/\.tsx$/)) {
       const text = readFileSync(file, "utf8");
       if (/<DialogActions[\s>]/.test(text) && !file.endsWith("DialogActions.tsx")) {
-        expect(text, `${file} renders <DialogActions> without importing it`).toMatch(/import \{ DialogActions \} from "\.\/DialogActions"/);
+        const path = posix.relative(posix.dirname(file), "src/components/DialogActions");
+        const specifier = path.startsWith(".") ? path : `./${path}`;
+        expect(text, `${file} renders <DialogActions> without importing it`).toContain(`import { DialogActions } from "${specifier}"`);
       }
     }
   });
 
   it("the dialogs this decision names render through the primitive", () => {
     const users = [
-      "ReferenceExportChooser", "QueryExportDialog", "GraphNamePrompt", "ShareDialog", "PdfExportDialog", "ExportModal",
-      "FormulaEditor", "QueryWorkspace", "DatePicker", "querySheetParts", "UnsavedRecovery", "CssEditor",
-      "JournalConflictFileRow", "QueryBuilder",
+      "components/ReferenceExportChooser", "query/QueryExportDialog", "components/GraphNamePrompt",
+      "components/ShareDialog", "components/PdfExportDialog", "components/ExportModal", "components/FormulaEditor",
+      "query/QueryWorkspace", "components/DatePicker", "query/querySheetParts", "components/UnsavedRecovery",
+      "components/CssEditor", "components/JournalConflictFileRow", "query/QueryBuilderView",
     ];
     for (const name of users) {
-      expect(readFileSync(`src/components/${name}.tsx`, "utf8"), `${name} must use <DialogActions>`).toContain("<DialogActions");
+      expect(readFileSync(`src/${name}.tsx`, "utf8"), `${name} must use <DialogActions>`).toContain("<DialogActions");
     }
   });
 
@@ -284,7 +288,7 @@ describe("the guard fails on realistic violations (planted through the real scan
   });
 
   it("slot meanings swapped in an existing dialog (the advanced-query dialog's Cancel and Apply)", () => {
-    const file = "src/components/QueryWorkspace.tsx";
+    const file = "src/query/QueryWorkspace.tsx";
     const real = readFileSync(file, "utf8");
     expect(actionRowViolations(file, real)).toEqual([]);
     const [a, b] = dialogActionRanges(real).find(([x, y]) => /query-advanced-actions/.test(real.slice(x, y)))!;

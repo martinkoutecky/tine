@@ -26,11 +26,11 @@ vi.mock("../exportsPage", async (original) => ({
 }));
 vi.mock("../owned", async (orig) => ({ ...await orig<typeof import("../owned")>(), graphOwner: () => () => true }));
 // The builder and the preview are exercised by their own tests; here they only show what they were given.
-vi.mock("./QueryBuilder", () => ({ QueryBuilder: (props: { session: () => { query: { anchor: string } } | undefined; onChange: (next: unknown) => void }) =>
+vi.mock("../query/QueryBuilderView", () => ({ QueryBuilder: (props: { session: () => { query: { anchor: string } } | undefined; onChange: (next: unknown) => void }) =>
   <div data-testid="builder" data-anchor={props.session()?.query.anchor ?? "none"}>
     <button type="button" data-testid="edit" onClick={() => props.onChange({ query: { anchor: "page", filter: { kind: "true" }, source: { kind: "builder" } }, view: {} })}>edit</button>
   </div> }));
-vi.mock("./QueryLivePreview", () => ({ QueryLivePreview: () => <div data-testid="preview" /> }));
+vi.mock("../query/QueryLivePreview", () => ({ QueryLivePreview: () => <div data-testid="preview" /> }));
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };

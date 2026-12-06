@@ -14,7 +14,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/blockKeyboardCommands.test.tsx", "Standalone selected-text search fixture; mounted block-editor access uses the driver."],
   ["src/components/Block.mobileSelectionToolbar.test.tsx", "Standalone competing-focus textarea; native selection getter tests are textarea-kind guarded."],
   ["src/sheet/SheetBoard.test.tsx", "Standalone data-outside-editor focus fixture; block-editor access uses the driver."],
-  ["src/components/QueryMacro.ir.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx); block-editor focus uses the driver."],
+  ["src/query/QueryMacro.ir.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx); block-editor focus uses the driver."],
   ["src/components/Block.marginComment.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); block-editor access uses the driver."],
   ["src/components/Block.commentEditing.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],
   ["src/components/CommentGroups.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); no direct block-editor access."],
@@ -24,8 +24,8 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/commentMargin.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); no block editor is touched."],
   ["src/components/CommentMessages.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx) for the fold/draft checks; message body editing uses editorIn in both editors."],
   ["src/assetLanding.test.ts", "Inert AssetEditorToken identity fixture; no mounted editor or textarea state is accessed."],
-  ["src/components/QueryCrossingNotice.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
-  ["src/components/QueryWorkspace.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
+  ["src/query/QueryCrossingNotice.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
+  ["src/query/QueryWorkspace.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
   ["src/textareaPrimarySelection.test.tsx", "Standalone PRIMARY-selection fixtures; the block-editor placeholder assertion is textarea-kind guarded."],
   ["src/components/RefBlocks.orgBody.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/CssEditor.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
@@ -38,8 +38,8 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/components/FormulaEditor.test.tsx", "Standalone formula-editor-textarea (FormulaEditor.tsx)."],
   ["src/components/LinkedReferences.copy.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/GraphVerification.test.tsx", "Graph report comparison input (GraphVerification.tsx)."],
-  ["src/components/QueryTextPane.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
-  ["src/components/graphResourceEpoch.test.tsx", "Standalone query-text-pane-input (QueryBuilder.tsx)."],
+  ["src/query/QueryTextPane.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
+  ["src/components/graphResourceEpoch.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
 ]);
 
 const DIRECT = /textarea\.block-editor|querySelector(?:All)?(?:<[^>]*>)?\(["']textarea["']\)|HTMLTextAreaElement/u;

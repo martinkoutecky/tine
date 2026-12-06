@@ -42,10 +42,9 @@ import type {
   Query,
   QueryResult,
   RegistrySnapshot,
-  ScopedDisplaySettings,
   Source,
-  ViewSettings,
 } from "./queryIr";
+import type { ScopedDisplaySettings, ViewSettings } from "./queryView";
 
 const FIXTURE_DIR = fileURLToPath(
   new URL("../../crates/tine-core/src/query/fixtures/query-ir", import.meta.url),

@@ -16,7 +16,7 @@ import { initParser } from "./render/parse";
 import { describeControl, controlsIn, measureContextMenus, mount, required, settled } from "./uiCensus.test.support";
 import { App } from "./App";
 import { Settings } from "./components/Settings";
-import { QueryActions } from "./components/QueryActions";
+import { QueryActions } from "./query/QueryActions";
 import { RightSidebar } from "./components/RightSidebar";
 import { WindowControls } from "./components/WindowChrome";
 import { backend } from "./backend";

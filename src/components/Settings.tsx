@@ -71,7 +71,7 @@ import { Field, Toggle, settingLabel, settingAttributes, settingDescription, set
 import { TraySettings } from "./TraySettings";
 import { AlwaysAskSetting } from "./AlwaysAskSetting";
 import { ContentWidthFields } from "./ContentWidthFields";
-import { QueryExportLimitSetting } from "./QueryExportLimitSetting";
+import { QueryExportLimitSetting } from "../query/QueryExportLimitSetting";
 import { GitAutocommitSetting } from "./GitAutocommitSetting";
 import { SeenSettings } from "./SeenSettings";
 import { GraphPublish } from "./GraphPublish";

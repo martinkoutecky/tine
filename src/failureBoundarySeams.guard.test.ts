@@ -24,8 +24,8 @@ const REQUIRED_SEAMS: Array<{ file: string; component: string }> = [
   ...["QuickSwitcher", "ContextMenu", "DatePicker", "FormulaEditor", "PageProps", "ExportModal", "PdfExportDialog", "QueryExportDialog", "Settings", "HelpPopup", "Lightbox", "AudioOverlay"].map(component => ({ file: "src/components/WindowOverlays.tsx", component })),
   { file: "src/components/WorkspaceWindowShell.tsx", component: "TabBar" },
   { file: "src/components/RightSidebar.tsx", component: "SidebarItemView" },
-  { file: "src/components/Macro.tsx", component: "QueryMacroContent" },
-  { file: "src/components/QueryLivePreview.tsx", component: "QueryLivePreviewContent" },
+  { file: "src/query/QueryMacro.tsx", component: "QueryMacroContent" },
+  { file: "src/query/QueryLivePreview.tsx", component: "QueryLivePreviewContent" },
   { file: "src/components/PluginsTab.tsx", component: "PluginsTabContent" },
 
   { file: "src/components/Page.tsx", component: "LinkedReferences" },

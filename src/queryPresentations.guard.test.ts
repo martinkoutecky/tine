@@ -2,15 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { VIEW_KINDS } from "./query/queryIr";
+import { VIEW_KINDS } from "./query";
 import { normalizeQueryPresentation } from "./queryRoutePatch";
 
 // I-12: the four query presentations are spelled once, as `VIEW_KINDS` in
-// `src/query/queryIr.ts`. `QueryPresentation`, `QueryView`, the router and session
+// `src/query/queryView.ts`. `QueryPresentation`, `QueryView`, the router and session
 // normalizer, and every picker derive from it, so a fifth presentation is one edit.
 // This scan fails on any other array literal naming those four strings (blessed
-// exemplar: `Macro.tsx` and `QueryWorkspace.tsx` iterate `VIEW_KINDS`).
-const OWNER = "src/query/queryIr.ts";
+// exemplar: `QueryWorkspace.tsx` iterates `VIEW_KINDS`).
+const OWNER = "src/query/queryView.ts";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -38,7 +38,7 @@ export function presentationListViolations(file: string, source: string): string
 }
 
 describe("query presentations have one list", () => {
-  it("only queryIr.ts spells them", () => {
+  it("only queryView.ts spells them", () => {
     const violations = sourceFiles("src").map((f) => f.split(path.sep).join("/"))
       .filter((f) => f !== OWNER)
       .flatMap((f) => presentationListViolations(f, readFileSync(f, "utf8")));

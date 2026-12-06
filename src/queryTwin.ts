@@ -13,7 +13,7 @@
 import { backend } from "./backend";
 import { readOwned, type Owner } from "./owned";
 import { sharedQueryResult } from "./queryResultCache";
-import { withoutHostBlock, resultTruncated, type BothFamilies } from "./components/queryMacroSupport";
+import { withoutHostBlock, resultTruncated, type BothFamilies } from "./query";
 import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult, ViewSettings } from "./query";
 import type { RefGroup } from "./types";
 

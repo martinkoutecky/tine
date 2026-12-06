@@ -12,7 +12,7 @@ import { rightSidebar, setRightSidebar, setRightSidebarOpen, setFavorites } from
 import { Sidebar } from "./Sidebar";
 import { NamespaceCrumb } from "./Namespace";
 import { LinkedReferences } from "./LinkedReferences";
-import { QueryMacro } from "./Macro";
+import { QueryMacro } from "../query/QueryMacro";
 import type { RefGroup } from "../types";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
