@@ -55,6 +55,47 @@ module.exports = {
       to: { path: "^src/query/", pathNot: "^src/query/((index|ui)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
+      name: "sheet-index-only",
+      comment: "Use the sheet index. The document, query and pane imports below stay direct to preserve initialization order.",
+      severity: "error",
+      from: { path: "^src/", pathNot: [
+        "^src/sheet/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\.",
+        "^src/document/(history|model|workingSet)\\.ts$", "^src/query/(queryDisplayDraft|queryViewProperties)\\.ts$",
+        "^src/navigation/panes\\.ts$",
+      ] },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/index\\.ts$" },
+    },
+    {
+      name: "sheet-document-config-only",
+      severity: "error",
+      from: { path: "^src/document/model\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/config\\.ts$" },
+    },
+    {
+      name: "sheet-document-matrix-only",
+      severity: "error",
+      from: { path: "^src/document/(history|workingSet)\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/matrix\\.ts$" },
+    },
+    {
+      name: "sheet-query-aggregate-only",
+      severity: "error",
+      from: { path: "^src/query/queryViewProperties\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/aggregate\\.ts$" },
+    },
+    {
+      name: "sheet-query-draft-codecs-only",
+      severity: "error",
+      from: { path: "^src/query/queryDisplayDraft\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/(aggregate|tablePresentation)\\.ts$" },
+    },
+    {
+      name: "sheet-panes-selection-only",
+      severity: "error",
+      from: { path: "^src/navigation/panes\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/selection\\.ts$" },
+    },
+    {
       name: "text-index-only",
       comment: "src/text is entered through src/text/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",

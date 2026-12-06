@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";

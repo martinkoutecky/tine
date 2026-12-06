@@ -113,6 +113,7 @@ const OWNERS = new Set(["graphOwner", "bindingOwner", "ownedWhen", "latestOwner"
 // `withFileConsent` (src/fileConsent.ts, tine#985) takes its owner first and
 // lands each of its two calls and its prompt through readOwned.
 const BOUNDARIES = new Set(["readOwned", "admitRead", "readOwnedResource", "writeOwned", "serializeOwned", "serializeDurable", "withFileConsent"]);
+const PREF_READERS = new Map([["readFileBool", "getAppBool"], ["readFileString", "getAppString"]]);
 // Durable backend operations are classified by interface verb, including names
 // such as rename and paste that a write-prefix expression cannot recognize.
 const DURABLE_BACKEND_METHODS = new Set([
@@ -216,13 +217,17 @@ export function lateLandingViolations(file: string, source: string): string[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
     file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const ownedConstructors = new Set<string>();
+  const preferenceReaders = new Map<string, string>();
   for (const statement of tree.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
-      !/\/?(owned|focusedSurface)$/.test(statement.moduleSpecifier.text)) continue;
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const module = statement.moduleSpecifier.text;
     const names = statement.importClause?.namedBindings;
     if (!names || !ts.isNamedImports(names)) continue;
     for (const specifier of names.elements) {
-      if (OWNERS.has(specifier.propertyName?.text ?? specifier.name.text)) ownedConstructors.add(specifier.name.text);
+      const imported = specifier.propertyName?.text ?? specifier.name.text;
+      if (/\/?(owned|focusedSurface)$/.test(module) && OWNERS.has(imported)) ownedConstructors.add(specifier.name.text);
+      const backendMethod = module.endsWith("/prefs") ? PREF_READERS.get(imported) : undefined;
+      if (backendMethod) preferenceReaders.set(specifier.name.text, backendMethod);
     }
   }
   const aliases = new Set(["api", "deps"]);
@@ -234,7 +239,12 @@ export function lateLandingViolations(file: string, source: string): string[] {
   };
   collectAliases(tree);
   const backendMethod = (node: ts.Node): string | null => {
-    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return null;
+    if (!ts.isCallExpression(node)) return null;
+    if (ts.isIdentifier(node.expression)) {
+      const method = preferenceReaders.get(node.expression.text);
+      return method && !shadowsImport(node, node.expression.text) ? method : null;
+    }
+    if (!ts.isPropertyAccessExpression(node.expression)) return null;
     const receiver = node.expression.expression;
     const direct = ts.isCallExpression(receiver) && ts.isIdentifier(receiver.expression) && receiver.expression.text === "backend";
     if (direct || (ts.isIdentifier(receiver) && aliases.has(receiver.text))) return node.expression.name.text;
@@ -264,7 +274,7 @@ export function lateLandingViolations(file: string, source: string): string[] {
     walk(node);
     return found;
   };
-  const shadowsImport = (call: ts.CallExpression, name: string): boolean => {
+  function shadowsImport(call: ts.CallExpression, name: string): boolean {
     for (let scope: ts.Node | undefined = call.parent; scope && !ts.isSourceFile(scope); scope = scope.parent) {
       if (ts.isFunctionLike(scope) && scope.parameters.some((param) =>
         ts.isIdentifier(param.name) && param.name.text === name)) return true;
@@ -279,7 +289,7 @@ export function lateLandingViolations(file: string, source: string): string[] {
       }
     }
     return false;
-  };
+  }
   const ownerValid = (arg: ts.Expression | undefined): boolean => {
     if (!arg) return false;
     if (ts.isCallExpression(arg) && ts.isIdentifier(arg.expression))
@@ -434,6 +444,19 @@ describe("I-20 owned backend completion syntax", () => {
     const methods = planted.map((violation) => violation.split(":")[2]).sort();
     expect(methods).not.toEqual([...EXEMPT_CALLS["src/graph.ts#loadGraphPath"]].sort());
     expect(methods).toContain("getPage");
+  });
+  it("counts imported file preference reads as their exact backend methods", () => {
+    const imports = "import { readFileBool as readFlag, readFileString } from './prefs';";
+    const methods = lateLandingViolations("src/planted.ts", imports +
+      "await readFlag(backend(), flag); await readFileString(backend(), text);"
+    ).map((violation) => violation.split(":")[2]);
+    expect(methods).toEqual(["getAppBool", "getAppString"]);
+    expect(lateLandingViolations("src/planted.ts", imports +
+      "import { ownedWhen } from './owned'; await readOwned(ownedWhen(() => true), readFlag(backend(), flag));"
+    )).toEqual([]);
+    expect(lateLandingViolations("src/planted.ts", imports +
+      "async function f(readFlag: () => boolean) { await readFlag(); }"
+    )).toEqual([]);
   });
   it("accepts bindingOwner only when imported from owned", () => {
     expect(lateLandingViolations("src/planted.ts", "import { bindingOwner, readOwned } from './owned'; async function safe() { const r = await readOwned(bindingOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);

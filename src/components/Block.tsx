@@ -114,13 +114,10 @@ import { annotationInfo } from "../editor/annotation";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "../editorCommandBridge";
 import { blockListProps } from "./BlockList";
-import { childrenSheetConfig } from "../sheet/childrenSheet";
-import { SheetCellContext } from "../sheet/context";
-import { structuralSheetPasteNode } from "../sheet/mutations";
-import { SheetGrid } from "./SheetGrid";
-import { SheetTable } from "./SheetTable";
-import { SheetBoard } from "./SheetBoard";
-import { SheetContainer } from "./SheetContainer";
+import {
+  childrenSheetConfig, SheetCellContext, structuralSheetPasteNode, SheetGrid, SheetTable, SheetBoard,
+  SheetContainer,
+} from "../sheet";
 import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { followBlockSwipe } from "./blockSwipeWiring";
 import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
@@ -146,9 +143,9 @@ import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, 
 import { EditorGate, cm6EditorEnabled } from "../editor";
 import { noteLayoutDirAttr } from "../noteLayoutSetting";
 import { arrowLeave, blockDirAttr } from "../render/textDirection";
-import { editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "../sheet/gridEditMove";
+import { editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "../sheet";
 import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "../editor/keyIntent";
-import { gridEntry } from "../sheet/gridNeighbour";
+import { gridEntry } from "../sheet";
 export { applySheetViewSlashAction } from "./block/sheetViewSlash";
 
 // (The rendered-property hidden predicate is render/block.ts isRenderHiddenProp,

@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/blockKeyboardCommands.test.tsx", "Standalone selected-text search fixture; mounted block-editor access uses the driver."],
   ["src/components/Block.mobileSelectionToolbar.test.tsx", "Standalone competing-focus textarea; native selection getter tests are textarea-kind guarded."],
-  ["src/components/SheetBoard.test.tsx", "Standalone data-outside-editor focus fixture; block-editor access uses the driver."],
+  ["src/sheet/SheetBoard.test.tsx", "Standalone data-outside-editor focus fixture; block-editor access uses the driver."],
   ["src/query/QueryMacro.ir.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx); block-editor focus uses the driver."],
   ["src/components/Block.marginComment.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); block-editor access uses the driver."],
   ["src/components/Block.commentEditing.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); both block editors are driven through editorIn."],

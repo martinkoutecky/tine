@@ -6,7 +6,7 @@ import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenStat
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { focusOnMount } from "../focusOnMount";
 import { Rich } from "../i18n/Rich";
-import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../sheet/boardColumns";
+import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../sheet";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
@@ -38,11 +38,11 @@ import { collapseComments, commentOnRenderedSelection, renderedSelectionIn } fro
 import { threadRootOf } from "../document";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
-import { canFlatten, flatten, hierarchify } from "../sheet/restructure";
-import { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid } from "../sheet/conversions";
-import { appendSheetCellChild, deleteColumn, setBoardGroupBy } from "../sheet/mutations";
-import { cellBlockId, cellForBlockId, focusCell, setCellSel } from "../sheet/selection";
-import { boardGroupByOptions, fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId } from "../sheet/fields";
+import {
+  canFlatten, flatten, hierarchify, canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid,
+  appendSheetCellChild, deleteColumn, setBoardGroupBy, cellBlockId, cellForBlockId, focusCell, setCellSel,
+  boardGroupByOptions, fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
+} from "../sheet";
 import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../copySettings";
 import { copyBlockOutline, writeClipboardText } from "../clipboard";

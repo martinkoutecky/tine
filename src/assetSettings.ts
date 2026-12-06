@@ -14,14 +14,15 @@ import { msg } from "./i18n";
 
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 
-const KEY = "asset_name_format";
+const SETTING = filePref("asset_name_format");
 
 /** Tine's default: the plain original filename (closest to OG for imported files).
  *  Collisions are still de-duplicated by the backend (`assets::save_asset` → `_N`). */
-export const DEFAULT_ASSET_NAME_FORMAT = "%assetname.%ext";
+export const DEFAULT_ASSET_NAME_FORMAT = SETTING.defaultValue;
 /** The previous Tine default — a sortable timestamp prefix — offered as a preset. */
 export const STAMPED_ASSET_NAME_FORMAT = "%yyyymmdd-%hhmmss-%assetname.%ext";
 
@@ -35,7 +36,7 @@ export const assetNameFormat = fmt;
  * value and toasts; return does not confirm persistence. O(1) plus write. */
 export function setAssetNameFormat(s: string): void {
   const v = s.trim() || DEFAULT_ASSET_NAME_FORMAT;
-  writePreference(fmt, setFmtSig, v, (next) => backend().setAppString(KEY, next), msg("toast-save-asset-format-failed"));
+  writePreference(fmt, setFmtSig, v, (next) => backend().setAppString(SETTING.key, next), msg("toast-save-asset-format-failed"));
 }
 
 /** Load the device template at startup (default = plain name); read failure
@@ -43,7 +44,7 @@ export function setAssetNameFormat(s: string): void {
 export async function initAssetSettings(): Promise<void> {
   const revision = preferenceRevision(fmt);
   try {
-    const v = await backend().getAppString(KEY, DEFAULT_ASSET_NAME_FORMAT);
+    const v = await readFileString(backend(), SETTING);
     if (preferenceReadCurrent(fmt, revision)) {
       setFmtSig(v || DEFAULT_ASSET_NAME_FORMAT);
       seedPreference(fmt);

@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { Block } from "./Block";
 import { MobileKeyboardToolbar, NATIVE_IME_EVENT, revealFocusedEditorAboveToolbar } from "./MobileKeyboardToolbar";
-import { SheetTable } from "./SheetTable";
+import { SheetTable } from "../sheet/SheetTable";
 import { DatePicker } from "./DatePicker";
 import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";

@@ -9,8 +9,8 @@ import "../../src/styles/inter.css";
 import "../../src/styles/app.css";
 import { QueryLegacyTable } from "../../src/query/QueryLegacyTable";
 import { QueryResultsRegion } from "../../src/query/QueryResultParts";
-import { SheetContainer } from "../../src/components/SheetContainer";
-import { SheetTable } from "../../src/components/SheetTable";
+import { SheetContainer } from "../../src/sheet/SheetContainer";
+import { SheetTable } from "../../src/sheet/SheetTable";
 
 export async function mount(raw: string, depth: number, paneWidth: number, format: "md" | "org" = "md", surface = "markdown", cell = "a".repeat(65), eager = false) {
   await initParser();

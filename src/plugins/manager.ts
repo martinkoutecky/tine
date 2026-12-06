@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "../prefs";
 import { backend, type InstalledPluginRecord } from "../backend";
 import { setRaw, node as docNode } from "../document";
 import { pushToast } from "../toasts";
@@ -287,8 +288,9 @@ export class PluginManager {
     );
     setInstalledPlugins(remaining);
     if (!remaining.some((item) => item.storageId === target.storageId)) {
-      await this.enqueuePersistence(this.settingsStorageKey(target.storageId), () =>
-        backend().setAppString(this.settingsStorageKey(target.storageId), "{}")
+      const setting = filePref("pluginSettings", target.storageId);
+      await this.enqueuePersistence(setting.key, () =>
+        backend().setAppString(setting.key, setting.defaultValue)
       );
     }
   }
@@ -820,12 +822,8 @@ export class PluginManager {
     }));
   }
 
-  private settingsStorageKey(id: string): string {
-    return `plugin-settings:${id}`;
-  }
-
   private async loadSettings(manifest: PluginManifest): Promise<PluginSettings> {
-    const text = await backend().getAppString(this.settingsStorageKey(manifest.id), "{}");
+    const text = await readFileString(backend(), filePref("pluginSettings", manifest.id));
     return parsePluginSettingsBlob(manifest.settings, text);
   }
 
@@ -843,12 +841,13 @@ export class PluginManager {
     changedKeys: string[],
     notifyRunning: boolean
   ) {
-    const settings = await this.enqueuePersistence(this.settingsStorageKey(manifest.id), async () => {
+    const setting = filePref("pluginSettings", manifest.id);
+    const settings = await this.enqueuePersistence(setting.key, async () => {
       const current = installedPlugins().find((item) =>
         item.manifest.id === manifest.id && item.manifest.version === manifest.version
       )?.settings ?? defaultPluginSettings(manifest.settings);
       const next = validatePluginSettings(manifest.settings, update(current));
-      await backend().setAppString(this.settingsStorageKey(manifest.id), JSON.stringify(next));
+      await backend().setAppString(setting.key, JSON.stringify(next));
       this.patchSettings(manifest.id, next);
       return next;
     });

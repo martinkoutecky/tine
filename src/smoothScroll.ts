@@ -14,13 +14,14 @@ import { msg } from "./i18n";
 
 import { createSignal } from "solid-js";
 import Lenis from "lenis";
+import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { readOwned, ownedWhen } from "./owned";
 import { pushToast } from "./toasts";
 import { mainWindow, requestFrame } from "./windowRealm";
 
-const [enabled, setEnabled] = createSignal(false);
+const [enabled, setEnabled] = createSignal(filePref("smooth_scroll").defaultValue);
 /** Reactive: is smooth scrolling currently on? (drives the Settings toggle) */
 export const smoothScrollEnabled = enabled;
 

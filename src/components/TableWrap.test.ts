@@ -43,10 +43,10 @@ describe("pane table layout ownership (I-12)", () => {
   });
   it("contains tables nested inside sheet cells", () => {
     expect(source("./TableWrap.tsx")).toContain('el.closest(".sheet-cell")');
-    expect(source("./SheetContainer.tsx")).toContain('!nested');
+    expect(source("../sheet/SheetContainer.tsx")).toContain('!nested');
   });
   it("shares pane geometry with sheets and enables it by default", () => {
-    const text = source("./SheetContainer.tsx");
+    const text = source("../sheet/SheetContainer.tsx");
     expect(text).toContain("tableBleedGeometry(");
     expect(text).toContain("props.allowBreakout !== false && !nested");
   });

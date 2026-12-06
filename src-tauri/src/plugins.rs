@@ -618,7 +618,8 @@ fn clear_uninstalled_plugin_settings(
     }
     if last_version {
         if let Some(root) = json.as_object_mut() {
-            root.remove(&format!("plugin-settings:{id}"));
+            let (prefix, suffix) = crate::settings::file_prefs::PLUGINSETTINGS;
+            root.remove(&format!("{prefix}{id}{suffix}"));
         }
     }
 }

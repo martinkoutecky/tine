@@ -1,14 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show, type JSX } from "solid-js";
-import { Block } from "./Block";
-import { ContextMenu } from "./ContextMenu";
+import { Block } from "../components/Block";
+import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";
 import { type Node, type FeedPage } from "../document/model";
 import { setDoc } from "../document/model";
 import { current } from "../navigation";
-import { resetCellSelectionForTests } from "../sheet/selection";
+import { resetCellSelectionForTests } from "./selection";
 import { SheetContainer } from "./SheetContainer";
 
 beforeAll(async () => {

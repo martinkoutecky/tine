@@ -9,7 +9,7 @@ import { doc, setDoc } from '../document/model';
 import { backend } from '../backend';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
 import { LiveRefGroup } from '../components/LiveRefGroup';
-import { SheetTable } from '../components/SheetTable';
+import { SheetTable } from '../sheet/SheetTable';
 import { QueryResultTask } from './QueryResultTask';
 import { DatePicker } from '../components/DatePicker';
 import { QueryWorkspace, type QueryWorkspaceDependencies } from './QueryWorkspace';

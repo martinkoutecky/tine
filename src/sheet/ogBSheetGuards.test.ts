@@ -31,7 +31,7 @@ it("I-12/I-22: native grid layout uses the same row cap as export inputs and cha
 
 
 it("I-12: query footers format backend statistics through querySummary and use the display writer; follow queryTableFooter.ts", () => {
-  const table = readFileSync(new URL("../components/SheetTable.tsx", import.meta.url), "utf8");
+  const table = readFileSync(new URL("./SheetTable.tsx", import.meta.url), "utf8");
   expect(table).toContain("queryTableFooter(props.queryDisplay, field)");
   const footer = readFileSync(new URL("./queryTableFooter.ts", import.meta.url), "utf8");
   expect(footer).toContain("querySummary({ statistics })");

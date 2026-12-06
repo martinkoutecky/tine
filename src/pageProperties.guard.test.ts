@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // pre-block drifts from what the header renders and what the panel edits
 // (SheetTable/SheetBoard did: they skipped the properties-only first root).
 const RULE = "one page-property answerer: read a loaded page's properties with readPageProperties / " +
-  "readPageProperty / pageHeaderProperties (imitate src/components/SheetBoard.tsx `pageFormulas`), " +
+  "readPageProperty / pageHeaderProperties (imitate src/sheet/SheetBoard.tsx `pageFormulas`), " +
   "never by parsing its preBlock";
 
 // Files allowed to call the raw grammar, and why.
@@ -101,7 +101,7 @@ describe("one page-property answerer (og 14 Q5)", () => {
 
   it("catches a second pre-block parser (the SheetTable shape)", () => {
     const sheet = "const f = formulasOf(pageProperties(page.preBlock, page.format));";
-    expect(pagePropertyAnswererViolations("src/components/SheetTable.tsx", sheet)).toHaveLength(1);
+    expect(pagePropertyAnswererViolations("src/sheet/SheetTable.tsx", sheet)).toHaveLength(1);
     expect(pagePropertyAnswererViolations("src/x.ts", "facetsOf(page.preBlock, 'md')")).toHaveLength(1);
     expect(pagePropertyAnswererViolations("src/x.ts", "PROP_LINE.exec(dto.pre_block ?? '')")).toHaveLength(1);
     expect(pagePropertyAnswererViolations("src/x.ts", "aliasNames(page.preBlock)").length).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-use crate::settings::{settings_path, update_settings};
+use crate::settings::{file_prefs, settings_path, update_settings};
 use crate::state::{slot_for_context, GraphContext, GraphSlot};
 use sha2::{Digest, Sha256};
 use std::io::ErrorKind;
@@ -25,7 +25,7 @@ pub(crate) use restore::RestoreReply;
 // last few. Local-only (outside the graph, so Syncthing never sees it); a safety
 // net against a bad write or accidental edit. Source validation runs at launch;
 // the file copy runs in a detached best-effort worker.
-const BACKUP_KEEP_DEFAULT: usize = 12;
+const BACKUP_KEEP_DEFAULT: usize = file_prefs::BACKUP_KEEP.default();
 static BACKUP_WORK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
 
 #[derive(Clone, Debug)]
@@ -1320,7 +1320,7 @@ fn backup_keep(app: &tauri::AppHandle) -> usize {
 /// then unknown.
 fn backup_keep_at(settings: &std::path::Path) -> std::io::Result<usize> {
     Ok(crate::settings::read_settings_at(settings)?
-        .and_then(|v| v.get("backup_keep").and_then(|x| x.as_u64()))
+        .and_then(|v| v.get(file_prefs::BACKUP_KEEP.key())?.as_u64())
         .map_or(BACKUP_KEEP_DEFAULT, |n| (n as usize).max(1)))
 }
 
@@ -1362,7 +1362,7 @@ pub(crate) async fn set_backup_keep(
     // Settings fsync and snapshot pruning (R3): off the main thread.
     crate::state::off_ui(move || {
         update_settings(&app, |json| {
-            json["backup_keep"] = serde_json::json!(keep);
+            json[file_prefs::BACKUP_KEEP.key()] = serde_json::json!(keep);
         })?;
         // Apply the new (possibly lower) cap to the current graph's snapshots now.
         let slot = slot?;

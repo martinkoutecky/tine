@@ -2,19 +2,19 @@ import { focusOnMount } from "../focusOnMount";
 import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected } from "../actions";
 import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
 import { t, msg } from "../i18n";
-import { sheetSourceRows } from "../sheet/sheetRows";
+import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
-import { displayLimitThrough, sheetCellMenu } from "../sheet/interactions";
+import { displayLimitThrough, sheetCellMenu } from "./interactions";
 import { clearOnBindingInvalidated } from "../binding";
-import { resultWriteTarget } from "./queryResultIdentity";
+import { resultWriteTarget } from "../components/queryResultIdentity";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode } from "../document";
 import { facetsOf } from "../render/facets";
 import { InlineText } from "../render/inline";
-import { BlockRenderBoundary } from "./BlockRenderBoundary";
+import { BlockRenderBoundary } from "../components/BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
+import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
   cellSurfaceKey,
   addEmptyTagColumn,
@@ -28,7 +28,7 @@ import {
   setCellSel,
   startCellEditing,
   type CellSel,
-} from "../sheet/selection";
+} from "./selection";
 import {
   cycleField,
   fieldLabel,
@@ -37,21 +37,21 @@ import {
   writeTagDelta,
   writeFieldVisibly,
   type FieldId,
-} from "../sheet/fields";
-import { parseFields, sheetConfig, type FieldSpec } from "../sheet/config";
-import { formulasOf, mergeFormulas } from "../sheet/formulaFields";
-import { formulaReferenceName, boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns, type BoardColumn as BoardColumnOf } from "../sheet/boardColumns";
-import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw } from "../sheet/tableFields";
-import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "../sheet/formulaEval";
-import { setBoardGroupBy } from "../sheet/mutations";
+} from "./fields";
+import { parseFields, sheetConfig, type FieldSpec } from "./config";
+import { formulasOf, mergeFormulas } from "./formulaFields";
+import { formulaReferenceName, boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
+import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw } from "./tableFields";
+import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
+import { setBoardGroupBy } from "./mutations";
 import { graphEpoch } from "../graphSession";
 import { openDatePicker, openSheetContextMenu, workflow } from "../ui";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "./Block";
+import { Editor, SurfaceContext } from "../components/Block";
 import { isBareTagName } from "../tags";
-import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "../sheet/queryHydration";
+import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 import { registerTransientLayer } from "../transientLayers";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";

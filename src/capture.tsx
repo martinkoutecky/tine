@@ -26,6 +26,7 @@ import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
 import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "./actions";
 import { bindingAlternatives, type ShortcutBinding } from "./shortcutBindings";
+import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./launcherRanking";
 import { startUiLanguage } from "./i18n/preference";
@@ -92,7 +93,7 @@ function formatBinding(binding: ShortcutBinding): string {
 
 function Capture() {
   const [ready, setReady] = createSignal(false);
-  const [enterFiles, setEnterFiles] = createSignal(false);
+  const [enterFiles, setEnterFiles] = createSignal(filePref("capture_enter_files").defaultValue);
   // Optional page title: filled → the capture becomes a NEW page; empty → it's
   // appended to today's journal. Plus the live merged shortcut map (from the main
   // window) so the hint text shows the user's ACTUAL submit shortcut.

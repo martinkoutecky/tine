@@ -1,14 +1,14 @@
 import { focusOnMount } from "../focusOnMount";
 import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
-import { sheetSourceRows } from "../sheet/sheetRows";
+import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
-import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "../sheet/interactions";
-import { formulaReferenceName } from "../sheet/boardColumns";
-import { registerFindSheet, sheetFindChild } from "../sheet/find";
+import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "./interactions";
+import { formulaReferenceName } from "./boardColumns";
+import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
-import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "./queryResultIdentity";
+import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
 import { retainResultDraft } from "../queryResultDrafts";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, pageReadOnly, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
@@ -17,7 +17,7 @@ import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE } from "../text";
 import { isLegacyBareColumnList } from "../query";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
-import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
+import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
   cellSurfaceKey,
   handleCellSelectionKey,
@@ -28,8 +28,8 @@ import {
   setCellSel,
   startCellEditing,
   type CellSel,
-} from "../sheet/selection";
-import { beginCellPointerSelection, sheetGridIdFromEventTarget } from "../sheet/pointerSelection";
+} from "./selection";
+import { beginCellPointerSelection, sheetGridIdFromEventTarget } from "./pointerSelection";
 import {
   cycleField,
   toggleStateMarkerLabel,
@@ -39,10 +39,10 @@ import {
   writeFieldVisibly,
   type FieldId,
   type FieldValue,
-} from "../sheet/fields";
-import { parseFields, serializeFields, sheetConfig, type FieldSpec, type FieldType } from "../sheet/config";
-import { planSheetFieldRename } from "../sheet/renameField";
-import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "../sheet/formulaFields";
+} from "./fields";
+import { parseFields, serializeFields, sheetConfig, type FieldSpec, type FieldType } from "./config";
+import { planSheetFieldRename } from "./renameField";
+import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
 import {
   createFormulaFilterMemo,
   createFormulaResultsMemo,
@@ -52,24 +52,24 @@ import {
   readFormulaRowField,
   liveFormulaRowNode,
   type FormulaEvalRow,
-} from "../sheet/formulaEval";
-import type { FormulaValue } from "../sheet/formula";
-import { isPlainDecimalNumber } from "../sheet/typed";
+} from "./formulaEval";
+import type { FormulaValue } from "./formula";
+import { isPlainDecimalNumber } from "./typed";
 import { openActionContextMenu, openDatePicker, openFormulaEditor, openSheetContextMenu, type ContextMenuAction } from "../ui";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "./Block";
+import { Editor, SurfaceContext } from "../components/Block";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
-import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "../sheet/queryHydration";
+import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 import { compareSortKeys, measuredGridTracks, queryColumnFieldId, queryColumnName, querySortFieldName, reorderedQueryColumns,
-  SCHEMA_PROP_TYPES, type SchemaMenuType, type SortKey, type SortState } from "../sheet/tablePresentation";
-import { queryTableFooter, type QueryDisplayControl } from "../sheet/queryTableFooter";
+  SCHEMA_PROP_TYPES, type SchemaMenuType, type SortKey, type SortState } from "./tablePresentation";
+import { queryTableFooter, type QueryDisplayControl } from "./queryTableFooter";
 import { FieldValueView } from "./SheetFieldValue";
-import { displayFieldValue, isEnumFieldType } from "../sheet/cellPresentation";
-import { createRecordFieldsMemo, recordFacets, rowRaw, tableFieldOrder, tableRowTitle } from "../sheet/tableFields";
-import { createTableColumnResize } from "../sheet/tableColumnResize";
+import { displayFieldValue, isEnumFieldType } from "./cellPresentation";
+import { createRecordFieldsMemo, recordFacets, rowRaw, tableFieldOrder, tableRowTitle } from "./tableFields";
+import { createTableColumnResize } from "./tableColumnResize";
 import { windowOf } from "../windowRealm";
 
 interface RowRecord extends FormulaEvalRow {}

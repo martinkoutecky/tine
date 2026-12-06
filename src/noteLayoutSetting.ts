@@ -6,12 +6,14 @@ import { msg } from "./i18n";
 // direction is automatic (render/textDirection.ts).
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { activeLocaleDirection } from "./i18n";
 import { loadPreference, writePreference } from "./preferenceWrites";
 
-const KEY = "note_layout";
+const SETTING = filePref("note_layout");
 type Choice = "" | "ltr" | "rtl";
-const [choice, setChoice] = createSignal<Choice>("");
+const decodeChoice = (value: string): Choice => value === "rtl" || value === "ltr" ? value : "";
+const [choice, setChoice] = createSignal(decodeChoice(SETTING.defaultValue));
 
 /** Reactive: are note panes mirrored? O(1); read once per mounted row. */
 export const noteLayoutRtl = (): boolean => (choice() || activeLocaleDirection()) === "rtl";
@@ -24,10 +26,9 @@ export const noteLayoutDirAttr = (): "ltr" | "rtl" | undefined =>
 
 /** Apply at once and queue the device write; a failed write rolls back and reports. */
 export function setNoteLayoutRtl(on: boolean): void {
-  writePreference(choice, setChoice, on ? "rtl" : "ltr", next => backend().setAppString(KEY, next), msg("toast-save-note-layout-failed"));
+  writePreference(choice, setChoice, on ? "rtl" : "ltr", next => backend().setAppString(SETTING.key, next), msg("toast-save-note-layout-failed"));
 }
 
 export function initNoteLayoutSetting(): void {
-  loadPreference(choice, setChoice, () => backend().getAppString(KEY, ""),
-    value => (value === "rtl" || value === "ltr" ? value : ""), "note layout");
+  loadPreference(choice, setChoice, () => readFileString(backend(), SETTING), decodeChoice, "note layout");
 }
