@@ -30,16 +30,15 @@
 //! `BlockProjection.refs_page`, which aggregates the whole block's refs without
 //! saying which property value produced each (K11).
 
-use crate::doc::property_key_norm;
 use tine_config::date::JournalDate;
 use tine_query::ir::ObservedType;
+use tine_text::property_keys::fold_property_key;
 use unicode_normalization::UnicodeNormalization;
 
 mod parse_config;
-pub use parse_config::is_editable_linkable_built_in;
 pub use parse_config::ParseConfig;
-use parse_config::EDITABLE_LINKABLE_BUILT_IN_PROPERTIES;
 pub(crate) use parse_config::{reference_parsing_suppressed, separated_by_commas};
+use tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS;
 
 /// The comparison form of an atom's text: NFC-lowercased and trimmed.
 pub fn atom_key(text: &str) -> String {
@@ -119,13 +118,13 @@ pub struct Atom {
 /// O(configured keys).
 pub fn linkable_property_keys(config: &ParseConfig) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
-    for key in EDITABLE_LINKABLE_BUILT_IN_PROPERTIES.iter().copied().chain(
+    for key in LINKABLE_BUILT_IN_PROPERTY_KEYS.iter().copied().chain(
         config
             .separated_by_commas
             .iter()
             .map(|key| key.trim_start_matches(':')),
     ) {
-        let key = property_key_norm(key);
+        let key = fold_property_key(key);
         if !reference_parsing_suppressed(&key, config) && !keys.contains(&key) {
             keys.push(key);
         }
@@ -144,7 +143,7 @@ fn wrapped_by_quotes(value: &str) -> bool {
 use tine_outline::property_refs::{members, Grammar, Kind};
 
 /// The ONE atomizer (SPEC §6.2), as Tine runs it. `key` is the raw source key;
-/// it is normalized with the existing [`property_key_norm`] before every rule
+/// it is normalized with the existing [`fold_property_key`] before every rule
 /// test.
 pub fn property_atoms(
     key: &str,
@@ -152,7 +151,7 @@ pub fn property_atoms(
     format: AtomFormat,
     config: &ParseConfig,
 ) -> Vec<Atom> {
-    let key_norm = property_key_norm(key);
+    let key_norm = fold_property_key(key);
     let trimmed = value.trim();
     if trimmed.is_empty() {
         // A present key with an empty or whitespace value has presence and zero
@@ -248,7 +247,7 @@ pub fn property_value_completions(
     if trimmed.is_empty() {
         return Vec::new();
     }
-    let key_norm = property_key_norm(key);
+    let key_norm = fold_property_key(key);
     if reference_parsing_suppressed(&key_norm, config) || wrapped_by_quotes(trimmed) {
         return vec![trimmed.to_string()];
     }

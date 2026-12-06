@@ -516,7 +516,9 @@ fn valid_merge_deduplicates_retained_alias_members() {
                         let names: Vec<_> =
                             tine_core::page_header::page_property_lines(header, org)
                                 .into_iter()
-                                .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+                                .filter(|(k, _)| {
+                                    tine_text::property_keys::is_page_alias_property_key(k)
+                                })
                                 .flat_map(|(_, value)| {
                                     tine_core::property_refs::linkable_names(&value, org)
                                 })
@@ -628,7 +630,7 @@ fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
     )
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_core::page_header::is_alias_key(k))
+    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
     .collect()
 }

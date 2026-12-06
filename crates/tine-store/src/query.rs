@@ -7,7 +7,7 @@
 
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::doc::{property_key_norm, DocBlock, Document};
+use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
     Format, RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
@@ -18,6 +18,7 @@ use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, Quer
 use tine_core::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
+use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 pub(crate) mod eval;
 pub(crate) mod exec;
 mod export_hydration;
@@ -1222,7 +1223,7 @@ fn backlink_filter_entry(
         // property boundary and explicit reference tokens are parser-owned;
         // top-level plain text supplies the additional comma-separated names.
         for (key, value) in projection.properties() {
-            if !tine_core::query::atom::is_editable_linkable_built_in(key) {
+            if !tine_text::property_keys::is_og_linkable_property_key(key) {
                 continue;
             }
             let quoted = value.trim();
@@ -1802,44 +1803,6 @@ pub(crate) fn templates(graph: &ReadSnapshot) -> Vec<TemplateDto> {
     })
 }
 
-/// OG-visible property names and their distinct values for editor completion.
-/// This includes page preambles and editable built-ins such as
-/// `template`/`title`, while applying graph-configured hidden keys. OG sources:
-/// db/model.cljs:1394-1405,1422-1443; search.cljs:184-215;
-/// util/property.cljs:18-24 at checkout 6e7afa8eb.
-const OG_AUTOCOMPLETE_HIDDEN_PROPS: &[&str] = &[
-    "id",
-    "custom-id",
-    "background-color",
-    "background_color",
-    "heading",
-    "collapsed",
-    "created-at",
-    "updated-at",
-    "last-modified-at",
-    "created_at",
-    "last_modified_at",
-    "query-table",
-    "query-properties",
-    "query-sort-by",
-    "query-sort-desc",
-    "ls-type",
-    "hl-type",
-    "hl-page",
-    "hl-stamp",
-    "hl-color",
-    "logseq.macro-name",
-    "logseq.macro-arguments",
-    "logseq.order-list-type",
-    "logseq.tldraw.page",
-    "logseq.tldraw.shape",
-    "todo",
-    "doing",
-    "now",
-    "later",
-    "done",
-];
-
 #[cfg(test)]
 thread_local! {
     /// Test probe: pages the autocomplete facet walk visited on this thread.
@@ -1866,6 +1829,8 @@ pub(crate) enum AutocompleteFacets<'a> {
 /// Values are the strings OG's value autocomplete offers
 /// (`property_value_completions`): a multi-ref value contributes its individual
 /// refs, not the joined text.
+/// OG sources at checkout 6e7afa8eb: db/model.cljs:1394-1405,1422-1443;
+/// search.cljs:184-215; util/property.cljs:18-24.
 pub(crate) fn autocomplete_property_facets_scoped(
     graph: &ReadSnapshot,
     scope: AutocompleteFacets<'_>,
@@ -1874,15 +1839,16 @@ pub(crate) fn autocomplete_property_facets_scoped(
 ) -> (Vec<(String, Vec<String>)>, bool) {
     use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-    let hidden: HashSet<String> = OG_AUTOCOMPLETE_HIDDEN_PROPS
+    let hidden: HashSet<String> = HIDDEN_BUILT_IN_PROPERTY_KEYS
         .iter()
-        .map(|key| property_key_norm(key))
+        .copied()
+        .map(str::to_owned)
         .chain(
             graph
                 .config()
                 .block_hidden_properties
                 .iter()
-                .map(|key| property_key_norm(key.trim_start_matches(':'))),
+                .map(|key| fold_property_key(key.trim_start_matches(':'))),
         )
         .collect();
     let parse_config = tine_core::query::atom::ParseConfig::from_config(graph.config());
@@ -1893,7 +1859,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
     let facets = graph.with_pages(|pages| {
         let mut map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut offer = |source_key: String, source_value: String| {
-            let key = property_key_norm(&source_key);
+            let key = fold_property_key(&source_key);
             if key.is_empty() || hidden.contains(&key) {
                 return;
             }
@@ -1926,7 +1892,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
         // OG `get-property-values`: a value holding several page refs offers
         // each ref, never the joined string (GH #737). The parser decides.
         let mut offer_value = |entry: &PageEntry, key: String, value: String| {
-            let norm = property_key_norm(&key);
+            let norm = fold_property_key(&key);
             if hidden.contains(&norm) {
                 return;
             }
@@ -3549,7 +3515,7 @@ mod tests {
         .unwrap();
         fs::write(
             dir.join("pages/Properties.md"),
-            "Page_Only:: preamble\nTitle:: Page title\nhidden_config:: secret\n\n- first\n  alpha:: one\n  Alpha_Value:: two\n  template:: My template\n  id:: hidden\n  background_color:: hidden too\n  hidden_config:: block secret\n",
+            "Page_Only:: preamble\nTitle:: Page title\nhidden_config:: secret\n\n- first\n  alpha:: one\n  Alpha_Value:: two\n  template:: My template\n  id:: hidden\n  background_color:: hidden too\n  hidden_config:: block secret\n  card-ease-factor:: 2.5\n",
         )
         .unwrap();
 
@@ -3569,6 +3535,15 @@ mod tests {
             autocomplete_property_facets_scoped(&graph, AutocompleteFacets::Keys, 3, usize::MAX);
         assert!(exceeded);
         assert_eq!(bounded.len(), 3);
+        assert_eq!(
+            autocomplete_property_facets_scoped(
+                &graph,
+                AutocompleteFacets::ValuesOf("card-ease-factor"),
+                usize::MAX,
+                usize::MAX,
+            ),
+            (Vec::new(), false)
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

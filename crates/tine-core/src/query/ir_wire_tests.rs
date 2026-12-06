@@ -566,7 +566,7 @@ fn the_bounds_wire_format_is_stable() {
 /// declarations exactly the way the UI spells them, so this pins both
 /// directions of the one interesting case: a property authored with a SPACE.
 ///
-/// `property_key_norm` folds `due date` to `due-date`, and `build_registry`
+/// `fold_property_key` folds `due date` to `due-date`, and `build_registry`
 /// looks the declaration up under `tine_names::page_key(normalized_name)`. So the
 /// page that binds is `due-date`; a page literally named `due date` is a
 /// different page and must not bind, which is exactly why the UI is forbidden

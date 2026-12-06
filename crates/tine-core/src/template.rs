@@ -1,6 +1,6 @@
 //! Named templates: the one answer to "which blocks does this block define as
 //! a template, and what do they insert". A template is a block whose
-//! `template::` property (key folded by `property_key_norm`) is non-empty.
+//! `template::` property (key folded by `fold_property_key`) is non-empty.
 //! A page's property header (the document pre-block) is such a block too, as
 //! OG's `get-all-templates` / `get-template-by-name` match any entity whose
 //! `:block/properties` has `:template`, the pre-block included

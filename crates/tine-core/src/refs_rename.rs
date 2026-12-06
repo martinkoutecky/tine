@@ -44,7 +44,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use crate::doc::{property_key_norm, DocBlock};
+use crate::doc::DocBlock;
 use crate::outline;
 use crate::reference_evidence::RewriteTarget;
 use crate::refs::is_linkable_property_separator;
@@ -53,6 +53,7 @@ use tine_config::FileNameFormat;
 use tine_names::page_key;
 use tine_query::macro_text::{macro_safe, recognizable_macro};
 use tine_query::{query_macro_extents, FormFamily};
+use tine_text::property_keys::fold_property_key;
 use tine_text::Format;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
@@ -284,7 +285,7 @@ impl<'a> Renames<'a> {
     ) -> Self {
         let keys = pages
             .iter()
-            .map(|(old, to)| (property_key_norm(old), to.as_str()))
+            .map(|(old, to)| (fold_property_key(old), to.as_str()))
             .collect();
         Self {
             pages,
@@ -306,7 +307,7 @@ impl<'a> Renames<'a> {
     /// runs over the folded map, through the day pin (model r6 O1, O7).
     fn key(&self, name: &str) -> Option<Cow<'_, str>> {
         crate::refs::pinned_site(name, self.days, || {
-            crate::refs::renamed_page_name(&property_key_norm(&page_key(name)), &self.keys)
+            crate::refs::renamed_page_name(&fold_property_key(&page_key(name)), &self.keys)
         })
     }
 

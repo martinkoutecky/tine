@@ -1,7 +1,8 @@
 use tine_outline::{
     block_regions,
-    editor_text::{self, HidePolicy, BUILTIN_HIDDEN},
+    editor_text::{self, HidePolicy},
 };
+use tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
 
 #[test]
 fn source_edits_keep_all_properties_in_the_group_og_reads() {
@@ -253,7 +254,7 @@ fn every_hidden_builtin_and_configured_key_keeps_bytes_after_edit_and_clear() {
         keys: vec!["secret".into(), "tine.custom".into()],
         sheet_cell: false,
     };
-    for key in BUILTIN_HIDDEN
+    for key in HIDDEN_BUILT_IN_PROPERTY_KEYS
         .iter()
         .copied()
         .chain(["secret", "tine.custom"])

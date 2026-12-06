@@ -4,10 +4,11 @@
 //! meaning for IR and Friendly rows (`query_plan`) lives here too (I-12).
 
 use tine_config::date::JournalDate;
-use tine_core::doc::{property_key_norm, DocBlock};
+use tine_core::doc::DocBlock;
 use tine_core::query::statistics::StatisticsFold;
 use tine_names::{PageEntry, PageKind};
 use tine_query::sort::{lexical_property_sort_text, SortDecor};
+use tine_text::property_keys::fold_property_key;
 
 /// Preserve OG's pulled attribute types for an advanced result transform.
 pub(super) fn advanced_sort_row(
@@ -70,10 +71,10 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
 }
 
 fn first_property(properties: &[(String, String)], field: &str) -> Option<String> {
-    let field = property_key_norm(field);
+    let field = fold_property_key(field);
     properties
         .iter()
-        .find(|(key, _)| property_key_norm(key) == field)
+        .find(|(key, _)| fold_property_key(key) == field)
         .map(|(_, value)| value.clone())
 }
 

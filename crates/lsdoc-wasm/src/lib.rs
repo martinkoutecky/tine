@@ -139,11 +139,11 @@ pub fn page_alias_spellings(
 }
 
 /// OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
-/// `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
+/// `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
 /// frontend's fallback when the graph's `linkable_property_keys` is absent.
 #[wasm_bindgen]
 pub fn is_editable_linkable_built_in(key: &str) -> bool {
-    tine_core::query::atom::is_editable_linkable_built_in(key)
+    tine_text::property_keys::is_og_linkable_property_key(key)
 }
 
 /// Every page name one block's source references, in source order (may
@@ -170,7 +170,7 @@ pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
 /// OG built-ins excluded from default query-table property columns.
 #[wasm_bindgen]
 pub fn is_og_built_in_property(key: &str) -> bool {
-    tine_core::reference_evidence::is_og_built_in_property(key)
+    tine_text::property_keys::is_og_built_in_property_key(key)
 }
 
 /// Whether All pages leaves this name out (a UUID, a drawing, an OG built-in

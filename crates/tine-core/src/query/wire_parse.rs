@@ -313,7 +313,7 @@ pub fn parse_query_pair(
     let legacy_table = tine_query::query_edn::options(query.source.og_options())
         .is_some_and(|options| options.table)
         || block_properties.iter().any(|(key, value)| {
-            crate::doc::property_key_norm(key) == "query-table"
+            tine_text::property_keys::fold_property_key(key) == "query-table"
                 && !matches!(value.trim(), "false" | "nil")
         })
         || matches!(&query.source, tine_query::ir::Source::Og { original, .. }

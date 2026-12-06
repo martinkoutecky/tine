@@ -32,7 +32,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use tine_config::date::JournalDate;
-use tine_core::doc::{property_key_norm, DocBlock};
+use tine_core::doc::DocBlock;
 use tine_core::query::atom::{
     atom_key, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
 };
@@ -44,6 +44,7 @@ use tine_names::PageKind;
 use tine_query::ir::format_number;
 use tine_query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};
 use tine_query::text::LikePattern;
+use tine_text::property_keys::fold_property_key;
 use unicode_normalization::UnicodeNormalization;
 
 pub(crate) use tine_core::search_query::REGEX_PROGRAM_MAX_BYTES;
@@ -860,11 +861,11 @@ fn eval_props(quant: Quant, pred: &Filter, properties: &[(String, String)], ctx:
     let Some(key) = pred.props_key() else {
         return false;
     };
-    let key_norm = property_key_norm(&key);
+    let key_norm = fold_property_key(&key);
     let mut rows: Vec<&str> = Vec::new();
     let mut source_key: &str = key.as_str();
     for (name, value) in properties {
-        if key_norm_eq(name, &key_norm) {
+        if tine_text::property_keys::normalized_property_key_eq(name, &key_norm) {
             source_key = name.as_str();
             rows.push(value.as_str());
         }
@@ -897,19 +898,6 @@ fn eval_props(quant: Quant, pred: &Filter, properties: &[(String, String)], ctx:
         // Present, and no atom violates; an uncoercible atom IS a violator.
         Quant::Every => present && atoms.iter().all(matches),
     }
-}
-
-/// `property_key_norm(name) == key_norm` without allocating.
-fn key_norm_eq(name: &str, key_norm: &str) -> bool {
-    let name = name.trim();
-    name.len() == key_norm.len()
-        && name.bytes().zip(key_norm.bytes()).all(|(a, b)| {
-            let a = match a.to_ascii_lowercase() {
-                b' ' | b'_' => b'-',
-                other => other,
-            };
-            a == b
-        })
 }
 
 /// §5.8's flattening: atomize each source row of the key in source order,

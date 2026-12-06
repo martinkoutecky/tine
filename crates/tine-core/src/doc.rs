@@ -607,8 +607,6 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
     });
 }
 
-pub use tine_outline::property_visibility::normalize as property_key_norm;
-
 /// Rewrite every line terminator to `\n`. Page text ends a line at `\r\n`,
 /// `\n` or a lone `\r`, as mldoc (`eol_chars = ['\r'; '\n']`) and lsdoc's lexer
 /// do. Borrows when the text has no `\r`; otherwise two O(n) copies (CRLF

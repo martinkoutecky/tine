@@ -3,11 +3,12 @@
 use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
-use tine_core::doc::{property_key_norm, DocBlock, Document};
+use tine_core::doc::{DocBlock, Document};
 use tine_core::query::atom::ParseConfig;
 use tine_core::BlockId;
 use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
+use tine_text::property_keys::fold_property_key;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
 #[derive(Clone, serde::Deserialize)]
@@ -719,7 +720,7 @@ impl Snapshot {
                 let mut result: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 for (key, value) in crate::query::page_properties::page_facets(doc).0 {
                     result
-                        .entry(property_key_norm(&key))
+                        .entry(fold_property_key(&key))
                         .or_default()
                         .push(value);
                 }

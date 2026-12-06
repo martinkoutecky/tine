@@ -5152,6 +5152,7 @@ dependencies = [
  "tine-owner",
  "tine-query",
  "tine-store",
+ "tine-text",
  "tokio",
  "unicode-normalization",
  "uuid",
@@ -5370,7 +5371,6 @@ dependencies = [
  "sqlparser",
  "tine-base",
  "tine-config",
- "tine-outline",
  "tine-text",
 ]
 
@@ -5415,6 +5415,7 @@ dependencies = [
  "tine-outline",
  "tine-query",
  "tine-store",
+ "tine-text",
  "unicode-casefold",
  "unicode-normalization",
  "unicode-segmentation",

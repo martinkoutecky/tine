@@ -162,7 +162,7 @@ fn header_rows<'p>(
     let mut rows = Vec::new();
     for p in properties {
         let line = p.line.0..p.line.0 + p.line.slice(raw).trim_end_matches(['\n', '\r']).len();
-        let key = crate::doc::property_key_norm(&p.key);
+        let key = tine_text::property_keys::fold_property_key(&p.key);
         let form = match (r.org, p.directive) {
             (false, _) => NativeForm::Markdown,
             (true, true) => NativeForm::Directive,
@@ -174,7 +174,7 @@ fn header_rows<'p>(
             (HeaderRole::Title, title_row(raw, sites, line, value))
         } else {
             let text = atoms(raw, sites, line);
-            let aliases = crate::page_header::is_alias_key(&key);
+            let aliases = tine_text::property_keys::is_page_alias_property_key(&key);
             match aliases && text_has(&text, SiteKind::PropertyValue) {
                 true => (HeaderRole::Aliases, as_alias_names(text)),
                 false if aliases => (HeaderRole::Other, text),

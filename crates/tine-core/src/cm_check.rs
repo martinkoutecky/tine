@@ -162,7 +162,7 @@ pub struct Header {
     pub role: HeaderRole,
     pub form: NativeForm,
     /// The parser's property key, normalized as the parser compares keys
-    /// (`doc::property_key_norm`).
+    /// (`tine_text::property_keys::fold_property_key`).
     pub key: String,
     pub text: Vec<Atom>,
 }
@@ -579,7 +579,10 @@ fn map_content(rename: &Rename, skip: bool, c: &Content) -> Content {
                 // the parser normalizes a key.
                 let key = text_sites(&text)
                     .find(|s| s.kind == SiteKind::PropertyKey)
-                    .map_or_else(|| h.key.clone(), |s| crate::doc::property_key_norm(&s.name));
+                    .map_or_else(
+                        || h.key.clone(),
+                        |s| tine_text::property_keys::fold_property_key(&s.name),
+                    );
                 Header {
                     key,
                     text,

@@ -107,7 +107,7 @@ export function install_panic_hook(): void;
 
 /**
  * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
- * `tine_core::query::atom::is_editable_linkable_built_in` (census Q7). The
+ * `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
  * frontend's fallback when the graph's `linkable_property_keys` is absent.
  */
 export function is_editable_linkable_built_in(key: string): boolean;
