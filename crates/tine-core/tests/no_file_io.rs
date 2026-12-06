@@ -42,6 +42,7 @@ const SHARED_PURE: &[&str] = &[
     "edn.rs",
     "edn",
     "graph_paths.rs",
+    "hash.rs",
     "latency.rs",
     "media_mime.rs",
     "wasm_panic_report.rs",

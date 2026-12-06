@@ -53,13 +53,7 @@ pub trait Answer: Send + Sync {
 /// It names the graph's session and drafts and its command-line owner lock
 /// and endpoint (CLI PROTOCOL §1).
 pub fn graph_hash(root: &std::path::Path) -> u64 {
-    let text = root.to_string_lossy();
-    let mut hash = 0xcbf29ce484222325u64;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
+    tine_base::hash::fnv1a64(root.to_string_lossy().as_bytes())
 }
 
 /// The graph's per-device file name: a readable basename plus [`graph_hash`]
