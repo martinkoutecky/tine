@@ -126,8 +126,8 @@ pub fn page_title_from_header(content: &str, format: Format) -> Option<String> {
 /// The title field in an already selected and read page header. Coordinate
 /// consumers use the same selection as the existing title/span readers.
 pub(crate) fn title_property_in(
-    regions: &crate::block_regions::BlockRegions,
-) -> Option<&crate::block_regions::Property> {
+    regions: &tine_outline::block_regions::BlockRegions,
+) -> Option<&tine_outline::block_regions::Property> {
     regions
         .page_properties()
         .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
@@ -170,7 +170,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
         doc.pre_block.as_deref(),
         doc.roots.first().map(crate::doc::DocBlock::raw),
     )?;
-    let regions = crate::block_regions::parse_document(raw, format == Format::Org);
+    let regions = tine_outline::block_regions::parse_document(raw, format == Format::Org);
     let value = &title_property_in(&regions)?.value_range;
     let (from, to) = (value.0, value.1);
     // The parser owns the header selection and property recognition; the
@@ -181,7 +181,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
 
 fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
     let text = crate::org::lone_cr_to_lf(content);
-    let regions = crate::block_regions::parse_document(&text[..end], format == Format::Org);
+    let regions = tine_outline::block_regions::parse_document(&text[..end], format == Format::Org);
     let p = title_property_in(&regions)?;
     Some(TitleLine {
         value: p.value_range.0..p.value_range.1,

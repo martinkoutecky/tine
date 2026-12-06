@@ -10,10 +10,10 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use tine_core::block_regions::{edit, Edit};
 use tine_core::query::registry::Registry;
 use tine_core::query::QueryRows;
 use tine_names::PageId;
+use tine_outline::block_regions::{edit, Edit};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_input, QueryInput};
 use tine_store::{EditKind, IrAnswer, IrRequest, SaveBase, Store};
@@ -724,7 +724,7 @@ fn r6_an_empty_headline_keeps_its_id_drawer_through_a_fold_and_a_schedule() {
         let store = graph.open();
         let read = store.page(&PageId::from(graph.path)).expect("opens");
         let raw = &read.doc.blocks[0].raw;
-        tine_core::block_regions::parse(raw, graph.path.ends_with(".org"))
+        tine_outline::block_regions::parse(raw, graph.path.ends_with(".org"))
             .id
             .map(|p| p.value)
     };

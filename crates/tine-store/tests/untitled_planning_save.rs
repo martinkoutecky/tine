@@ -4,8 +4,8 @@
 //! `Store::open`, and a second save without an edit.
 use std::fs;
 
-use tine_core::block_regions::{self, edit, Edit};
 use tine_names::PageId;
+use tine_outline::block_regions::{self, edit, Edit};
 use tine_store::{EditKind, SaveBase, Store};
 
 const ID: &str = "6679a1b2-0000-4000-8000-000000000001";

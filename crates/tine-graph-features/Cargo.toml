@@ -22,7 +22,8 @@ tine-store = { path = "../tine-store" }
 tine-names = { path = "../tine-names" }
 # The PDF sidecar format the PDF operations read and write.
 tine-ops = { path = "../tine-ops" }
-# A block's read and its positions (`tine_text::block`); lsdoc only.
+tine-outline = { path = "../tine-outline" }
+# A block's read and its positions; lsdoc only.
 tine-text = { path = "../tine-text" }
 serde = { workspace = true }
 # `unbounded_depth`: quick share's `validate_document` reads a document nested

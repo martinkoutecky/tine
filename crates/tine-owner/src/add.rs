@@ -3,9 +3,9 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::block_regions::{self, Edit};
 use tine_core::model::BlockDto;
 use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
+use tine_outline::block_regions::{self, Edit};
 use tine_store::EditKind;
 
 use crate::claimants::journal_write_page;
@@ -243,7 +243,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     (2..=path.len()).any(|depth| {
                         block_at(&doc.blocks, &path[..depth]).is_some_and(|block| {
                             let regions = block_regions::parse(&block.raw, org);
-                            tine_core::editor_text::comment_quote(
+                            tine_outline::editor_text::comment_quote(
                                 regions
                                     .properties
                                     .iter()

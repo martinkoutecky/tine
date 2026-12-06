@@ -180,7 +180,7 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
     preamble_range_in(
         pre,
         is_org,
-        &crate::block_regions::parse_document(pre, is_org),
+        &tine_outline::block_regions::parse_document(pre, is_org),
     )
 }
 
@@ -190,7 +190,7 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
 /// candidate signatures, reference questions), so the prose costs no second
 /// parse of the pre-block.
 pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Range<usize>>) {
-    let regions = crate::block_regions::parse_document(pre, is_org);
+    let regions = tine_outline::block_regions::parse_document(pre, is_org);
     let mut raw = raw_from_lines(
         &crate::page_header::page_property_lines_in(&regions, is_org),
         is_org,
@@ -206,7 +206,7 @@ pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Ran
 pub fn preamble_range_in(
     pre: &str,
     is_org: bool,
-    regions: &crate::block_regions::BlockRegions,
+    regions: &tine_outline::block_regions::BlockRegions,
 ) -> Option<std::ops::Range<usize>> {
     tine_outline::page_preamble::preamble_content_range_in(pre, is_org, regions).map(|r| r.0..r.1)
 }
