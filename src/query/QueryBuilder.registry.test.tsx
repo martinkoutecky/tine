@@ -1,4 +1,4 @@
-// Ported from master src/query/QueryBuilder.registry.test.tsx. og: a registry
+// Ported from master src/components/QueryBuilder.registry.test.tsx. og: a registry
 // failure is a plain Error (no typed index readiness).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary, createSignal } from "solid-js";

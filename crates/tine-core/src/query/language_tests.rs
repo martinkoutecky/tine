@@ -99,7 +99,7 @@ fn declaration_reads_are_shared_by_each_entry_path() {
 
 /// I-12: `doc::property_key_norm` is the one property-key normaliser; the
 /// frontend's `propertyKeyNorm` and the legacy table's `columnKey` read this
-/// same golden (`src/components/legacyQueryTable.test.ts`), so a column named
+/// same golden (`src/query/legacyQueryTable.test.ts`), so a column named
 /// in `query-properties::` matches the key the engine stored.
 #[test]
 fn the_shared_property_key_golden_normalises_as_recorded() {

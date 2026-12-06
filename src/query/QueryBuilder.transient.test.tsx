@@ -1,4 +1,4 @@
-// Ported from master src/query/QueryBuilder.transient.test.tsx. og changes:
+// Ported from master src/components/QueryBuilder.transient.test.tsx. og changes:
 // the Display-panel popover family is Q4b's; registry keys are read off the
 // QueryListbox add-condition picker instead of the (Q4b) vocabulary picker.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

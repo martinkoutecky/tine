@@ -88,30 +88,6 @@ settings-could-not-load-collapsed-copy-preference = 无法加载复制折叠属�
 
 settings-could-not-load-block-reference-preference = 无法加载块引用偏好。
 
-settings-newest-first = 最新优先
-
-settings-most-recent-first-journal-pages-by = 最新优先：日记按日期排序，其他页面按文件最后修改时间排序
-
-settings-oldest-first = 最早优先
-
-settings-oldest-first-journal-pages-by-their = 最早优先：日记按日期排序，其他页面按文件修改时间排序
-
-settings-priority-a-c = 优先级 A→C
-
-settings-highest-priority-a-first-unprioritized-last = 最高优先级（[#A]）在前，未设优先级的在后
-
-settings-page-a-z = 页面 A→Z
-
-settings-alphabetically-by-the-page-each-result-lives = 按各结果所在页面的名称排序
-
-settings-deadline = 截止日期
-
-settings-soonest-deadline-first-blocks-without-a-deadline = 最早的 DEADLINE 在前，没有截止日期的块在后
-
-settings-scheduled = 计划日期
-
-settings-soonest-scheduled-first-blocks-without-one-last = 最早的 SCHEDULED 在前，没有计划日期的块在后
-
 settings-could-not-load-local-image-access-preference = 无法加载本地图片访问偏好。
 
 settings-could-not-load-editor-command = 无法加载 { $id } 编辑器命令。
