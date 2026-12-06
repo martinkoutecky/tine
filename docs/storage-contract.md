@@ -203,8 +203,8 @@ extensions) throughout the graph, except
 hidden and reserved folders such as `assets/`, `publish/`, and `node_modules/`.
 The graph-relative file path remains the write identity. A native path under
 the graph is spelled with forward slashes between components. On Unix, a
-backslash within a component stays literal in observation, including asset
-change events. The store refuses a path containing a literal backslash as a
+backslash within a component is part of the name: an external asset change
+event names such a file with its backslash. The store refuses a path containing a literal backslash as a
 guarded save or move target. An ordinary page's
 nonempty preamble `title::` (or Org title directive) is its logical name;
 without one, the configured filename decoder supplies the name. A file whose
