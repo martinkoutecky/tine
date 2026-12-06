@@ -17,6 +17,8 @@ pub fn from_path(name: &str) -> &'static str {
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
         "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "avif" => "image/avif",
         "mp4" | "m4v" => "video/mp4",
         "webm" => "video/webm",
         "ogv" => "video/ogg",
