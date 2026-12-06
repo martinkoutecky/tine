@@ -435,7 +435,6 @@ pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
 pub mod tine_core::doc
-pub use tine_core::doc::property_key_norm -> tine_outline::property_visibility::normalize
 pub mod tine_core::doc::native
 pub struct tine_core::doc::native::NativeAlias
 pub tine_core::doc::native::NativeAlias::movable: bool
@@ -1128,7 +1127,6 @@ pub fn tine_core::org::trailing_newlines(&str) -> usize
 pub mod tine_core::page_header
 pub const tine_core::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
 pub fn tine_core::page_header::header_alias_spellings(&str, bool) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_core::page_header::is_alias_key(&str) -> bool
 pub fn tine_core::page_header::is_page_header_candidate(&str) -> bool
 pub fn tine_core::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_core::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
@@ -1255,7 +1253,6 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_core::query::atom::ParseConf
 pub fn tine_core::query::atom::ParseConfig::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_core::query::atom::atom_key(&str) -> alloc::string::String
 pub fn tine_core::query::atom::classify_text(&str, tine_core::query::atom::AtomOrigin, &tine_core::query::atom::ParseConfig) -> tine_query::ir::ObservedType
-pub fn tine_core::query::atom::is_editable_linkable_built_in(&str) -> bool
 pub fn tine_core::query::atom::linkable_property_keys(&tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_core::query::atom::property_atoms(&str, &str, tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<tine_core::query::atom::Atom>
 pub fn tine_core::query::atom::property_value_completions(&str, &str, tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
@@ -1909,7 +1906,6 @@ pub fn tine_core::reference_evidence::SlottedPageRef::deref(&self) -> &Self::Tar
 pub fn tine_core::reference_evidence::has_occurrence_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> bool
 pub fn tine_core::reference_evidence::hidden_from_all_pages(&str) -> bool
 pub fn tine_core::reference_evidence::is_og_built_in_page(&str) -> bool
-pub fn tine_core::reference_evidence::is_og_built_in_property(&str) -> bool
 pub fn tine_core::reference_evidence::linkable_property_members(&tine_core::doc::DocBlock) -> alloc::vec::Vec<tine_core::reference_evidence::SlottedPageRef>
 pub fn tine_core::reference_evidence::linkable_property_names<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_outline::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a str>
 pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_outline::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_core::reference_evidence::ProjectedPageRef>
@@ -2043,10 +2039,8 @@ pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
 pub fn tine_core::render::parse_projection(&str, bool) -> (tine_text::block::BlockText, lsdoc::projection::Refs)
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
 pub mod tine_core::render_facets
-pub use tine_core::render_facets::RENDER_HIDDEN -> tine_outline::property_visibility::BUILTIN_HIDDEN
 pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
-pub fn tine_core::render_facets::normalize(&str) -> alloc::string::String
 pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search

@@ -906,19 +906,19 @@ impl BlockRegions {
 
     /// The first property, in the region an `Edit::Property` for `key` writes
     /// (an Org block's own drawer; every accepted line in Markdown), that
-    /// Logseq reads as the same key (`property_key_norm`: `Ready` and `ready`
+    /// Logseq reads as the same key (`fold_property_key`: `Ready` and `ready`
     /// are `ready`; `re_ady` and `Re-Ady` are `re-ady`) but whose source
     /// spelling is not exactly `key`. Compares the
     /// spelling at each line's `key_range`, never `Property::key`, which one
     /// parser node shares across its lines. O(properties), no parse.
     pub fn other_spelling(&self, raw: &str, org: bool, key: &str) -> Option<String> {
         let own = org.then(|| self.own_org_region(raw)).flatten();
-        let norm = crate::editor_text::property_key_norm(key);
+        let norm = tine_text::property_keys::fold_property_key(key);
         self.properties
             .iter()
             .filter(|p| !org || Some(p.region) == own)
             .map(|p| p.key_range.slice(raw).trim())
-            .find(|s| *s != key && crate::editor_text::property_key_norm(s) == norm)
+            .find(|s| *s != key && tine_text::property_keys::fold_property_key(s) == norm)
             .map(str::to_string)
     }
     fn remove_properties(

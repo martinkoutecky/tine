@@ -29,13 +29,14 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
-use tine_core::doc::{self, property_key_norm, DocBlock, Document};
+use tine_core::doc::{self, DocBlock, Document};
 use tine_core::model::{page_title_from_preamble, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_evidence::visit_reference_targets;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
+use tine_text::property_keys::fold_property_key;
 
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
 
@@ -279,7 +280,7 @@ pub fn alias_spellings(doc: &Document) -> Vec<String> {
     };
     let mut aliases = Vec::new();
     for (k, v) in tine_core::page_properties::page_property_lines(text, is_org) {
-        let key = property_key_norm(&k);
+        let key = fold_property_key(&k);
         if key == "alias" || key == "aliases" {
             let trimmed = v.trim();
             if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {

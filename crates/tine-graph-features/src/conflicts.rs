@@ -532,7 +532,7 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                 None => extra_props.push(line.to_owned()),
                 Some((_, mine_value)) if mine_value.trim() == value.trim() => {}
                 Some((at, mine_value))
-                    if tine_core::query::atom::is_editable_linkable_built_in(key) =>
+                    if tine_text::property_keys::is_og_linkable_property_key(key) =>
                 {
                     let split = |v: &str| -> Vec<String> {
                         v.split(tine_core::refs::is_linkable_property_separator)
