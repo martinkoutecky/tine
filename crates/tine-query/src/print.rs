@@ -32,7 +32,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
-use crate::{macro_text, FormFamily};
+use crate::{macro_dialect, macro_text};
 
 /// The four printed forms of a query (§4.3, §7.1).
 ///
@@ -129,7 +129,7 @@ pub fn query_print(
         }
     };
     if let Some(name) = dialect.macro_name() {
-        macro_text::macro_safe(&argument, FormFamily::for_macro_name(name))?;
+        macro_text::macro_safe(&argument, macro_dialect(name))?;
         macro_text::recognizable_macro(name, &argument)?;
     }
     Ok(argument)

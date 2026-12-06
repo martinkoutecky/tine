@@ -3,11 +3,10 @@
 // Two guards, in the house pattern of the `hmac::verify` source-count ratchet and
 // `src/plugins/capabilityBoundary.test.ts`:
 //
-//  1. **Doc-code consistency.** The TypeScript constant and the Rust constant are
-//     compared by READING the Rust source, so the pair cannot drift silently.
+//  1. **Expected spellings.** The Wasm artifact exports the names built from Rust.
 //
 //  2. **The source scan.** Every `{{query`-shaped matcher or writer in `src/` and
-//     `crates/` must read one of the two shared constants. This is the CHEAP half
+//     `crates/` must use the shared vocabulary. This is the CHEAP half
 //     of a guard pair: a grep cannot prove reachability, so it exists to make a
 //     NEW hand-spelled macro name visible in review — which is the failure Y1
 //     names. A packet may not write a macro name its own tree cannot recognise,
@@ -21,17 +20,14 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./text/queryMacroName";
+import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./text";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(REPO, "src");
 const CRATES = join(REPO, "crates");
-const RUST_CONSTANT_FILE = join(CRATES, "tine-query/src/macro_names.rs");
 
 const RULE =
-  `I-12 / SPEC §7.9 (Y1) — a query macro name is spelled in ONE place per language.\n`
-  + `  TypeScript: QUERY_MACRO_NAMES in src/text/queryMacroName.ts\n`
-  + `  Rust:       QUERY_MACRO_NAMES in crates/tine-query/src/macro_names.rs\n`
+  `I-12 / SPEC §7.9 (Y1) — use QUERY_MACRO_NAMES from tine-query.\n`
   + `A packet may not write a macro name its own tree cannot recognise, re-edit or\n`
   + `export — which is what happens when a new matcher spells "query" inline and the\n`
   + `{{tine-query}} half of the pair silently falls through to literal text.\n`
@@ -42,7 +38,7 @@ const RULE =
   + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
   + `                                   crates/tine-query/src/macro_extent.rs::query_macro_extents\n`
   + `  • WRITING a macro:               src/components/Macro.tsx::rewriteMacro (reads the authored name)\n`
-  + `                                   src/text/queryMacroName.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
+  + `                                   src/text/queryMacro.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
   + `\n`
   + `If your file legitimately contains a {{query …}} literal as DATA — a Guide page,\n`
   + `a sample graph, a test corpus — add it to DATA_FILES below with the reason.`;
@@ -137,34 +133,8 @@ const READS_SHARED = [
 ];
 
 describe("the one query macro-name list (§7.9)", () => {
-  it("keeps the TypeScript and Rust constants byte-identical in content", () => {
-    const rust = readFileSync(RUST_CONSTANT_FILE, "utf8");
-    const match = /pub const QUERY_MACRO_NAMES: \[&str; (\d+)\] = \[([^\]]*)\];/.exec(rust);
-    expect(
-      match,
-      `No \`pub const QUERY_MACRO_NAMES\` in ${relative(REPO, RUST_CONSTANT_FILE)}.\n\n${RULE}`,
-    ).not.toBeNull();
-    const declaredLength = Number(match![1]);
-    const names = match![2]
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => {
-        const literal = /^"(.*)"$/.exec(s);
-        expect(literal, `Rust QUERY_MACRO_NAMES entry ${s} is not a plain string literal`).not.toBeNull();
-        return literal![1];
-      });
-    expect(names.length, "the Rust array's declared length disagrees with its contents")
-      .toBe(declaredLength);
-    // Compared as SETS, then as sorted lists: §7.9 fixes the two names, and both
-    // readers take the longest match, so the array ORDER is deliberately not
-    // semantics. Requiring identical order anyway would invite a future author to
-    // "fix" one side's order and think they had changed behaviour.
-    expect(
-      [...names].sort(),
-      `The Rust and TypeScript macro-name lists disagree.\n\n${RULE}`,
-    ).toEqual([...QUERY_MACRO_NAMES].sort());
-    expect([...QUERY_MACRO_NAMES].sort()).toEqual(["query", "tine-query"]);
+  it("exports the supported spellings in authoring order", () => {
+    expect(QUERY_MACRO_NAMES).toEqual(["query", "tine-query"]);
   });
 
   it("derives the insert scaffold from the list rather than spelling it", () => {

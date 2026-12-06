@@ -1424,6 +1424,8 @@ pub fn tine_core::query::wire_parse::QueryTextDialect::clone(&self) -> tine_core
 impl core::cmp::Eq for tine_core::query::wire_parse::QueryTextDialect
 impl core::cmp::PartialEq for tine_core::query::wire_parse::QueryTextDialect
 pub fn tine_core::query::wire_parse::QueryTextDialect::eq(&self, &tine_core::query::wire_parse::QueryTextDialect) -> bool
+impl core::convert::From<tine_query::macro_extent::FormFamily> for tine_core::query::wire_parse::QueryTextDialect
+pub fn tine_core::query::wire_parse::QueryTextDialect::from(tine_query::macro_extent::FormFamily) -> Self
 impl core::fmt::Debug for tine_core::query::wire_parse::QueryTextDialect
 pub fn tine_core::query::wire_parse::QueryTextDialect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_core::query::wire_parse::QueryTextDialect
