@@ -47,7 +47,7 @@ struct Header {
 
 fn headers(text: &str, org: bool) -> Result<Vec<Header>, Refused> {
     use lsdoc::OutlineHeaderKind as K;
-    let events = tine_text::bound::parse_outline_bounded(text, org).ok_or(Refused)?;
+    let events = crate::bound::parse_outline_bounded(text, org).ok_or(Refused)?;
     let mut line_starts = vec![0usize];
     line_starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
     let mut out: Vec<Header> = Vec::with_capacity(events.len());

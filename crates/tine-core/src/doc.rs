@@ -397,11 +397,11 @@ impl DocBlock {
 }
 
 fn shared_regions(
-    mut regions: crate::block_regions::BlockRegions,
-) -> std::sync::Arc<crate::block_regions::BlockRegions> {
-    static EMPTY: std::sync::OnceLock<std::sync::Arc<crate::block_regions::BlockRegions>> =
+    mut regions: tine_outline::block_regions::BlockRegions,
+) -> std::sync::Arc<tine_outline::block_regions::BlockRegions> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<tine_outline::block_regions::BlockRegions>> =
         std::sync::OnceLock::new();
-    if regions == crate::block_regions::BlockRegions::default() {
+    if regions == tine_outline::block_regions::BlockRegions::default() {
         std::sync::Arc::clone(EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())))
     } else {
         // Published projections only borrow these buffers. Release parser
@@ -538,7 +538,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
         return;
     }
     let positions = text.positions();
-    let planning = crate::block_regions::top_level_render_planning(raw, text);
+    let planning = tine_outline::block_regions::top_level_render_planning(raw, text);
     let by_start: std::collections::HashMap<_, _> = planning
         .iter()
         .map(|token| (token.span_start, token))
@@ -1130,9 +1130,9 @@ mod projection_tests;
 
 fn deserialize_shared_regions<'de, D: serde::Deserializer<'de>>(
     d: D,
-) -> Result<std::sync::Arc<crate::block_regions::BlockRegions>, D::Error> {
+) -> Result<std::sync::Arc<tine_outline::block_regions::BlockRegions>, D::Error> {
     Ok(shared_regions(
-        crate::block_regions::BlockRegions::deserialize(d)?,
+        tine_outline::block_regions::BlockRegions::deserialize(d)?,
     ))
 }
 

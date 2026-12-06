@@ -1,5 +1,5 @@
 /** Per-graph publication evidence. Receiving stages keys; the existing refresh
- * gates release them after publication, independently of legacy dataRev readers. */
+ * gates release them after publication. */
 import { clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import type { ChangeSummary } from "./backendTypes";
 import { graphEpoch } from "./graphSession";

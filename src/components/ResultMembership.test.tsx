@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -7,7 +8,6 @@ import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { BlockReferences } from "./BlockReferences";
 import { startEditing, endEdit } from "../editorController";
-import { bumpDataRev } from "../graphSession";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetReferenceSectionState } from "../referenceSectionState";
@@ -30,7 +30,7 @@ it("GH #659 intentional difference from OG: retain the query result until editin
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
     startEditing("task");
     run.mockResolvedValue(blockRunResult([]));
-    bumpDataRev();
+    flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -45,7 +45,7 @@ it("GH #660: a disqualified backlink leaves after blur", async () => {
   const dispose = render(() => <LinkedReferences name="Target" />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
-    startEditing("task"); read.mockResolvedValue([]); bumpDataRev();
+    startEditing("task"); read.mockResolvedValue([]); flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -63,7 +63,7 @@ it.each(["unlinked", "block"] as const)("GH #660 shared lifecycle: %s references
   try {
     if (surface === "unlinked") (root.querySelector(".references-header") as HTMLElement).click();
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
-    startEditing("task"); read.mockResolvedValue([]); bumpDataRev();
+    startEditing("task"); read.mockResolvedValue([]); flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -80,7 +80,7 @@ it("embed shares retention and refreshes after the editing session ends", async 
   const dispose = render(() => <EmbedMacro body="embed [[Source]]" />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
-    startEditing("task"); read.mockResolvedValue(null); bumpDataRev();
+    startEditing("task"); read.mockResolvedValue(null); flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -105,7 +105,7 @@ it("GH #851: editing a live block shown under a result holds the answer until ed
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
     startEditing("grand");
     run.mockResolvedValue(blockRunResult([]));
-    bumpDataRev();
+    flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(run).toHaveBeenCalledTimes(1);
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");

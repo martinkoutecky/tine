@@ -90,7 +90,7 @@ fn clock_out_splices_only_the_accepted_row_with_its_line_endings() {
                 300
             );
             assert!(
-                tine_core::block_regions::parse(&out, format == LogbookFormat::Org)
+                tine_outline::block_regions::parse(&out, format == LogbookFormat::Org)
                     .drawers
                     .iter()
                     .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))

@@ -1,8 +1,8 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { setDoc } from "../document/model";
-import { bumpDataRev } from "../graphSession";
 import { requestBlockReferences, setBlockReferencesRequest } from "../ui";
 import { initParser } from "../render/parse";
 import { Block } from "./Block";
@@ -62,7 +62,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
     const dispose = render(() => <BlockReferences id={transient} />, root);
 
     try {
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => {
         expect(getReferrers).toHaveBeenCalledWith(durable);
         expect(root.textContent).toContain("2 Linked References");

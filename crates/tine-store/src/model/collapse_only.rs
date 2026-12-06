@@ -8,8 +8,8 @@
 //! or page name. A fold therefore changes no index, memo or claimant, and the
 //! publication carries them instead of re-deriving them.
 use std::sync::Arc;
-use tine_core::block_regions::{edit, Edit};
 use tine_core::doc::{DocBlock, Document};
+use tine_outline::block_regions::{edit, Edit};
 
 use super::ReadSnapshot;
 

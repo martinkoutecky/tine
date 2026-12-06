@@ -229,7 +229,7 @@ fn ordinary_block_projection_stays_small() {
 #[test]
 fn shared_projection_regions_release_parser_growth_capacity() {
     let raw = "TODO task\nkey:: value\nother:: text\nSCHEDULED: <2026-11-01 Sun>";
-    let mut regions = crate::block_regions::parse(raw, false);
+    let mut regions = tine_outline::block_regions::parse(raw, false);
     regions.properties.reserve(20);
     regions.literals.reserve(20);
     let expected = regions.clone();
@@ -388,7 +388,7 @@ fn org_properties_from_drawer_not_key_colons() {
 fn projection_wire_is_the_flat_field_list_and_round_trips() {
     #[derive(Serialize)]
     struct Flat<'a> {
-        regions: &'a crate::block_regions::BlockRegions,
+        regions: &'a tine_outline::block_regions::BlockRegions,
         visible: Option<&'a str>,
         visible_lower: Option<&'a str>,
         visible_literal: Option<Option<&'a str>>,
@@ -442,7 +442,7 @@ fn plain_ranges_past_u32_keep_their_exact_values() {
 
 #[test]
 fn compact_regions_keep_the_existing_flat_wire() {
-    use crate::block_regions::*;
+    use tine_outline::block_regions::*;
     #[derive(Serialize)]
     struct Flat<'a> {
         header: &'a Header,
@@ -465,7 +465,7 @@ fn compact_regions_keep_the_existing_flat_wire() {
         ("\n:PROPERTIES:\n:ID: custom-key\n:END:", true),
         ("body\n:PROPERTIES:\n:ID: custom-key\n:END:", true),
     ] {
-        let regions = crate::block_regions::parse(raw, org);
+        let regions = tine_outline::block_regions::parse(raw, org);
         let flat = Flat {
             header: &regions.header,
             literals: &regions.literals,

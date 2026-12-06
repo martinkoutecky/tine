@@ -396,8 +396,8 @@ pub fn layout(s: &str) -> bool {
         || t == "-"
         || t == "+"
         || t.bytes().all(|b| b == b'*')
-        || crate::block_regions::is_property_drawer_marker(body, true)
-        || crate::block_regions::is_property_drawer_marker(body, false)
+        || tine_outline::block_regions::is_property_drawer_marker(body, true)
+        || tine_outline::block_regions::is_property_drawer_marker(body, false)
 }
 
 /// Process-global counts of rename text work, for downstream cost tests of a

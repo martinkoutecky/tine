@@ -1,10 +1,10 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { clearTransientLayersForTest } from "../transientLayers";
-import { bumpDataRev } from "../dataRevision";
 import { ensurePageLoaded, node, resetStore } from "../document";
 
 // GH #735: the hover popup shows the page the way the page itself renders:
@@ -100,7 +100,7 @@ it("an open page preview refreshes its DTO folds when source data changes", asyn
       id: "pages/Probe.md", name: "Probe", title: "Probe", kind: "page", format: "md", pre_block: null,
       blocks: [{ ...parent, collapsed: true }],
     });
-    bumpDataRev();
+    flushChangeKeys();
     expect(await waitFor(() => !card.textContent?.includes("Child"))).toBe(true);
   } finally { dispose(); }
 });
@@ -143,7 +143,7 @@ describe("GH #735: block-reference popup and live content", () => {
           blk("r1", "Root", { children: [blk("r2", "tucked away")] }),
         ] },
       });
-      bumpDataRev();
+      flushChangeKeys();
       expect(await waitFor(() => !!popup()?.textContent?.includes("tucked away"))).toBe(true);
     } finally { dispose(); host.remove(); }
   });

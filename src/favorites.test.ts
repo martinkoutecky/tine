@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "./changeKeys";
 // Family 22 (master 5b3808ce2, d5bb17858, 7b162cb8d): the arrangement page as
 // user data. Drives the real entry points against a fake disk behind the
 // backend: page reads/writes through the document door, config through
@@ -7,7 +8,7 @@ import "./graph"; // installs the Favorites page door, as at app start
 import { backend } from "./backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { bindTestHost } from "./document/host/wiring.test.support";
-import { bumpDataRev, graphMeta, setGraphMeta } from "./graphSession";
+import { graphMeta, setGraphMeta } from "./graphSession";
 import { applyChangeSummary } from "./changeSummary";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favorites, favoritesLayout, moveFavoriteRow,
@@ -79,14 +80,14 @@ afterEach(() => { vi.restoreAllMocks(); setToasts([]); setGraphMeta(null); });
 describe("favorites arrangement page", () => {
   it("GX4: unrelated saves do not read the arrangement; its page key, full and gaps do", async () => {
     applyChangeSummary({ rev: "100000", full: true, pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false });
-    bumpDataRev(true);
+    flushChangeKeys(true);
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]")], rev: 1 });
     seedFavorites(["A"], "Favs"); await settle();
     const read = vi.mocked(backend().getPage);
     read.mockClear();
     const publish = (rev: string, pages: string[], full = false) => {
       applyChangeSummary({ rev, pages, full, blocks: [], linksTo: [], props: {}, inventoryChanged: false });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish("100001", ["other"]); await settle();
     expect(read).not.toHaveBeenCalled();
@@ -122,7 +123,7 @@ describe("favorites arrangement page", () => {
     expect(writes.some((w) => w.startsWith("config:"))).toBe(false);
     expect(shape(disk.get("Favorites")!).text).toContain(`((${uuid}))`);
     disk.set("Favorites", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]")], rev: 3 });
-    bumpDataRev(); await settle();
+    flushChangeKeys(); await settle();
     expect(favoritesLayout().some(node => node.blockId)).toBe(false);
   });
   it("a flat list never grows a page; the first label creates it, its name recorded first, then the page", async () => {
@@ -201,11 +202,11 @@ describe("favorites arrangement page", () => {
     seedFavorites(["A", "B"], "Favs");
     await settle();
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("Work", [b("[[B]]")]), b("[[D]]")], rev: 2 });
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     expect(md()).toBe("- Work\n\t- [[B]]\n- [[D]]\n");
     expect(writes).toEqual([]);
-    bumpDataRev(); // an unrelated save: the page is unchanged, nothing happens
+    flushChangeKeys(); // an unrelated save: the page is unchanged, nothing happens
     await settle();
     expect(writes).toEqual([]);
   });
@@ -219,7 +220,7 @@ describe("favorites arrangement page", () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", rev: 2, blocks: [
       b("[[A]]"), b("[[a]b]]"), b("Home", [b("[[C]]\nid:: 6679f1c2-0000-4000-8000-000000000002"), b("[[assets/x.pdf]]")]),
     ] });
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     expect(favorites().map((f) => f.name)).toEqual(["A", "a]b", "C"]);
     expect(writes).toEqual([]);
@@ -305,13 +306,13 @@ describe("favorites arrangement page", () => {
     expect(config.names).toEqual(["A", "C"]);
     expect(md()).toBe("- [[A]]\n- [[C]]\n");
     disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("[[B]]")], rev: 1 });
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     let answer: (ok: boolean) => void = () => {};
     vi.spyOn(backend(), "confirm").mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
     const done = writeFavoritesToConfig();
     disk.set("Favs", { pre_block: "tine.favorites:: true", blocks: [b("[[B]]")], rev: 2 });
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     answer(true);
     await done;
@@ -325,7 +326,7 @@ describe("favorites arrangement page", () => {
     await settle();
     expect(md()).toBe("- [[A]]\n- G\n");
     disk.delete("Favs");
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     expect(md()).toBe("- [[A]]\n- [[C]]\n");
     toggleFavorite("B");
@@ -335,7 +336,7 @@ describe("favorites arrangement page", () => {
     addFavoriteGroup("H"); // the page again, from that list
     await settle();
     disk.delete("Favs");
-    bumpDataRev();
+    flushChangeKeys();
     await settle();
     expect(md()).toBe("- [[A]]\n- [[C]]\n- [[B]]\n");
   });
@@ -372,7 +373,7 @@ describe("favorites arrangement page", () => {
     const edit = (blocks: BlockDto[]) => {
       const page = disk.get("Favorites")!;
       disk.set("Favorites", { ...page, blocks, rev: page.rev + 1 });
-      bumpDataRev();
+      flushChangeKeys();
     };
     edit([b("[[A]]"), b("G")]); // outside edit 1: B removed
     await settle();

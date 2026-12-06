@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { editorIn } from "../tests/editorDriver";
 // GH #417 (with #418's toolbar remainder): a block reference, block embed or
 // page embed offers Edit link, Open source and Remove for that ONE occurrence.
@@ -21,7 +22,6 @@ import { PeekContext } from "../render/PeekPopup";
 import { EmbedMacro } from "./Macro";
 import { removeOccurrence } from "../refOccurrence";
 import { toasts } from "../toasts";
-import { bumpDataRev } from "../graphSession";
 import { useEditorKind } from "../tests/editorKind";
 import { setActiveLocale, t } from "../i18n";
 
@@ -164,7 +164,7 @@ describe("embed actions (GH #417/#418)", () => {
       : { page: "Source", kind: "page" as const, blocks: [{ id: U, raw: `target text\nid:: ${U}`, collapsed: false, children: [] }] }));
     loadSingle({ name: "Host", title: "Host", kind: "page", pre_block: null,
       blocks: [{ id: "host", raw: `see ((${T}))`, collapsed: false, children: [] }] });
-    bumpDataRev(); // T resolved to a different block in earlier cases
+    flushChangeKeys(); // T resolved to a different block in earlier cases
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <Block id="host" />, root);
     try {

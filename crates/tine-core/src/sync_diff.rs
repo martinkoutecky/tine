@@ -1171,7 +1171,7 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
                     .apply(
                         b.raw(),
                         b.is_org(),
-                        crate::block_regions::Edit::Property {
+                        tine_outline::block_regions::Edit::Property {
                             key: "id".into(),
                             value: None,
                             exact: false,
@@ -1196,13 +1196,13 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
 
 #[cfg(test)]
 fn without_id_line(raw: &str, is_org: bool, id: &str) -> String {
-    let regions = crate::block_regions::parse(raw, is_org);
+    let regions = tine_outline::block_regions::parse(raw, is_org);
     if regions.id.as_ref().is_some_and(|p| p.value.trim() == id) {
         regions
             .apply(
                 raw,
                 is_org,
-                crate::block_regions::Edit::Property {
+                tine_outline::block_regions::Edit::Property {
                     key: "id".into(),
                     value: None,
                     exact: false,

@@ -34,11 +34,11 @@ fn cli_edit_keeps_builtin_srs_and_configured_hidden_lines() {
             } else {
                 tine_core::doc::parse(file)
             };
-            let hide = tine_core::editor_text::HidePolicy::Configured {
+            let hide = tine_outline::editor_text::HidePolicy::Configured {
                 keys: vec!["secret".into()],
                 sheet_cell: false,
             };
-            tine_core::editor_text::split(parsed.roots[0].raw(), org, &hide).hidden
+            tine_outline::editor_text::split(parsed.roots[0].raw(), org, &hide).hidden
         };
         let expected = hidden(&lines);
         for text in ["Revised", ""] {

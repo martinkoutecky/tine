@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from "vitest";
 import { applyChangeSummary, changeSummary, setChangeSummaryBaseline } from "./changeSummary";
 import { applyGraphAnswers } from "./graphAnswers";
 import { bumpGraphEpoch } from "./graphSession";
-import { dataRev } from "./dataRevision";
+import { fullChangeKeyFlushCount } from "./changeKeys";
 import type { ChangeSummary } from "./backendTypes";
 import { invalidateBinding } from "./binding";
 import { applyGraphChangesBulk } from "./document";
@@ -104,11 +104,11 @@ it("a store reset drops the baseline before a new graph epoch arrives", () => {
   expect(changeSummary()).toEqual(summary("1", true));
 });
 
-it("the existing answer ingress receives summaries without changing dataRev", () => {
-  const before = dataRev();
+it("the existing answer ingress receives summaries without a full refresh", () => {
+  const before = fullChangeKeyFlushCount();
   applyGraphAnswers({ rev: "4", inventoryChanged: false, blockRefCounts: {}, summary: summary("4") });
   expect(changeSummary()).toEqual(summary("4", true));
-  expect(dataRev()).toBe(before);
+  expect(fullChangeKeyFlushCount()).toBe(before);
   applyGraphAnswers({ rev: "5", inventoryChanged: false, blockRefCounts: {} });
   applyChangeSummary(undefined);
   applyGraphAnswers({ rev: "6", inventoryChanged: false, blockRefCounts: {}, summary: summary("6") });
@@ -117,13 +117,13 @@ it("the existing answer ingress receives summaries without changing dataRev", ()
 
 it("an own summary-only notification follows the existing binding gate and leaves refresh behavior unchanged", async () => {
   const { session: writerSession } = await bindTestHost();
-  const before = dataRev();
+  const before = fullChangeKeyFlushCount();
   const answers = { rev: "4", inventoryChanged: false, blockRefCounts: {}, summary: summary("4"), writerSession };
   try {
     await applyGraphChangesBulk({ changes: [], answers, binding_generation: -1 });
     expect(changeSummary()).toBeUndefined();
     await applyGraphChangesBulk({ changes: [], answers });
     expect(changeSummary()).toEqual(summary("4", true));
-    expect(dataRev()).toBe(before);
+    expect(fullChangeKeyFlushCount()).toBe(before);
   } finally { invalidateBinding(); }
 });
