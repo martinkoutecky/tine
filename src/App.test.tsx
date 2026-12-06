@@ -188,7 +188,7 @@ it("keeps Journals day scopes after a routed page leaves the scroller", async ()
     name: journalTitle(date), title: journalTitle(date), kind: "journal", id: `journals/${localDayKey(date)}.md`, pre_block: null,
     blocks: [{ id: `day-${index}`, raw: `Journal body ${index}`, collapsed: false, children: [] }],
   }));
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: days, next_before_day: null, done: true, as_of_day: localDayKey(today) });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: days, next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(today) });
   const routed: PageRead = { name: "Outline", title: "Outline", kind: "page", id: "pages/Outline.md", pre_block: null,
     blocks: [{ id: "page-root", raw: "Routed body", collapsed: false, children: [] }] };
   vi.spyOn(backend(), "getPage").mockResolvedValue(routed);
@@ -230,7 +230,7 @@ it.each(["zoom", "Journals day"].flatMap(surface =>
   const other: PageRead = { name: "Other", title: "Other", kind: "page", id: "pages/Other.md", pre_block: null, blocks: [outline("other-root")] };
   vi.spyOn(backend(), "getPage").mockImplementation(async name => [routed, other].find(page => page.name === name) ?? null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [routed, other].find(page => page.id === path) ?? null);
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: days, next_before_day: null, done: true, as_of_day: localDayKey(today) });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: days, next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(today) });
   const router = paneRouter("main");
   const journal = surface === "Journals day";
   setFirstLoadDone(false);
@@ -512,7 +512,7 @@ describe("journal watcher feed reconciliation", () => {
     const now = new Date();
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
+      view_rev: "1", as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
     });
     await handleGraphChange({ name, kind: "journal", created: false, removed: false });
     await Promise.resolve();
@@ -527,7 +527,7 @@ describe("journal watcher feed reconciliation", () => {
     const now = new Date();
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
+      view_rev: "1", as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
     });
     await handleGraphChange({ name, kind: "journal", created: false, removed: false });
     await Promise.resolve();
@@ -543,7 +543,7 @@ describe("journal watcher feed reconciliation", () => {
     const now = new Date();
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
+      view_rev: "1", as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
     });
     await handleGraphChange({ name, kind: "journal", created: false, removed: true });
     await Promise.resolve();
@@ -598,7 +598,7 @@ describe("journal watcher feed reconciliation", () => {
     const now = new Date();
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
+      view_rev: "1", as_of_day: now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate(),
     });
 
     await handleGraphChange({ name, kind: "journal", created: false, removed: false });

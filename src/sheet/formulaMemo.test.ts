@@ -1,8 +1,8 @@
+import { changed, flushChangeKeys } from "../changeKeys";
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import * as formula from "./formula";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
-import { dataRev } from "../dataRevision";
+import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
@@ -18,7 +18,7 @@ it("formula cells and filters ignore unrelated saves and refresh their row page,
   let rev = 0;
   const publish = (pages: string[] = [], full = false) => {
     applyChangeSummary({ rev: String(++rev), pages, blocks: [], linksTo: [], props: {}, inventoryChanged: false, full });
-    bumpDataRev(true);
+    flushChangeKeys(true);
   };
   publish();
   const rows = fixture(1);
@@ -62,11 +62,11 @@ it("one live row edit evaluates F cells, not N × F", () => {
       now: () => new Date(0), onEvaluate: () => evaluations++, warnThreshold: Infinity });
     expect(results().size).toBe(10000);
     evaluations = 0;
-    const revision = dataRev();
+    const revision = changed("publication");
     setDoc("byId", "r17", "raw", "Edited\nscore:: 100");
     expect(results()).toEqual(computeFormulaResults(rows, formulas, new Date(0)).results);
     expect(evaluations).toBe(10);
-    expect(dataRev()).toBe(revision);
+    expect(changed("publication")).toBe(revision);
     dispose();
   });
 });
@@ -170,7 +170,7 @@ it("reuses filter answers and retires removed or disposed row computations", () 
       filtered(); evaluator.mockClear();
       setDoc("byId", "r17", "raw", "Row\nscore:: 100");
       filtered(); expect(evaluator).toHaveBeenCalledTimes(1);
-      bumpDataRev(); filtered();
+      flushChangeKeys(); filtered();
       expect(evaluator).toHaveBeenCalledTimes(41);
       setRows(initial.slice(1)); filtered(); evaluator.mockClear();
       setDoc("byId", "r0", "raw", "Removed\nscore:: 100");

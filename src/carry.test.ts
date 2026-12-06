@@ -149,7 +149,7 @@ describe("carry binding", () => {
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
     vi.spyOn(backend(), "journalDay").mockResolvedValue(answer(canonical.day!, canonical));
-    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, as_of_day: 0 } as never);
+    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: 0 } as never);
 
     await carryDay(loadedDayDestination(sourceDto));
     expect(await flushAll()).toBe(true);

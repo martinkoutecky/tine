@@ -18,7 +18,7 @@ const blocks=MARKERS.map((marker,i)=>({id:`task-${marker.toLowerCase()}`,raw:`${
 blocks.push({id:targetId,raw:`DONE Referenced task\nid:: ${targetId}`,marker:"DONE",collapsed:false,children:[]});
 blocks.push({id:"completed-ref",raw:`DONE Completed containing ((${targetId}))`,marker:"DONE",collapsed:false,children:[]});
 const page={id:`journals/${name}.md`,name,title:name,kind:"journal" as const,pre_block:null,blocks};
-backend().journalFeedPage=async()=>({pages:[page],as_of_day:localDayKey(),next_before_day:null,done:true});
+backend().journalFeedPage=async()=>({pages:[page],as_of_day:localDayKey(),next_before_day:null,done:true,view_rev:"1"});
 backend().resolveBlocks=async()=>[{page:name,kind:"journal",blocks:[blocks[MARKERS.length]]}];
 render(()=><main style="max-width:900px;margin:32px auto"><PageView />
 {/* Exact nested marker shape introduced by #518, retained as a CSS boundary probe

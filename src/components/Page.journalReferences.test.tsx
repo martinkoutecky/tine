@@ -1,5 +1,6 @@
 import { pageTarget } from "../routeTypes";
 import { journalFeedDestination } from "../routeTypes";
+import { flushChangeKeys } from "../changeKeys";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -10,7 +11,7 @@ import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feed
 import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, localDayKey } from "../journal";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import { setGraphMeta, bumpDataRev } from "../graphSession";
+import { setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
@@ -27,7 +28,7 @@ it("GF4: immediate completion merges before first paint without viewport anchor 
   const current = day(journalTitle(new Date()));
   const old = day("Jan 1st, 2000");
   const late = day("Jan 2nd, 2000");
-  const response = (pages: PageRead[], pending = false): JournalFeedPage => ({ pages, references_pending: pending, as_of_day: currentDayKey(), done: true, next_before_day: null });
+  const response = (pages: PageRead[], pending = false): JournalFeedPage => ({ pages, view_rev: pending ? null : "1", as_of_day: currentDayKey(), done: true, next_before_day: null });
   const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValueOnce(response([current, old], true)).mockResolvedValue(response([current, late, old]));
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);
   const dispose = render(() => <PageView />, host);
@@ -58,7 +59,7 @@ it("GF4: bodies render while references load, then late days preserve the focuse
   const current = day(today, "gf4-today");
   const late = { ...day("Jan 3rd, 2000", "gf4-late"), blocks: [], rev: null };
   let finish!: (value: JournalFeedPage) => void;
-  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValueOnce({ pages: [current, old], as_of_day: currentDayKey(), done: true, next_before_day: null, references_pending: true } as JournalFeedPage)
+  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValueOnce({ pages: [current, old], as_of_day: currentDayKey(), done: true, next_before_day: null, view_rev: null } as JournalFeedPage)
     .mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);
   const dispose = render(() => <PageView />, host);
@@ -75,7 +76,7 @@ it("GF4: bodies render while references load, then late days preserve the focuse
     let lateHeight = 0;
     vi.spyOn(editor.element, "getBoundingClientRect").mockImplementation(() => ({ top: 30 + (host.querySelectorAll(".page-section").length === 2 ? 0 : 140 + lateHeight) - (host.scrollTop - 100) } as DOMRect));
     const value = editor.value();
-    finish({ pages: [current, late, old], as_of_day: currentDayKey(), done: true, next_before_day: null });
+    finish({ pages: [current, late, old], view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null });
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(3));
     expect([...host.querySelectorAll("h1.journal-title")].map(el => el.textContent?.trim())).toEqual([today, late.name, old.name]);
     expect(maybeEditorIn(host)?.element).toBe(editor.element);
@@ -99,7 +100,7 @@ it("GF4: completion covers days appended during loading, then retires with its r
   const old = makeDay("Jan 3rd, 2000", 20000103);
   const older = makeDay("Jan 1st, 2000", 20000101);
   const late = makeDay("Jan 2nd, 2000", 20000102);
-  const response = (pages: PageRead[], pending = false): JournalFeedPage => ({ pages, references_pending: pending, as_of_day: currentDayKey(), done: true, next_before_day: null });
+  const response = (pages: PageRead[], pending = false): JournalFeedPage => ({ pages, view_rev: pending ? null : "1", as_of_day: currentDayKey(), done: true, next_before_day: null });
   const completions: ((value: JournalFeedPage) => void)[] = [];
   const read = vi.spyOn(backend(), "journalFeedPage").mockResolvedValueOnce(response([current, old], true))
     .mockImplementation(() => new Promise(resolve => completions.push(resolve)));
@@ -128,14 +129,14 @@ it("GF4: a remaining Journals surface owns the merge when the surface that start
   let finish!: (value: JournalFeedPage) => void;
   vi.spyOn(backend(), "journalFeedPage").mockImplementation((_limit, _before, wait) => wait
     ? new Promise(resolve => { finish = resolve; })
-    : Promise.resolve({ pages: [current], references_pending: true, as_of_day: currentDayKey(), done: true, next_before_day: null }));
+    : Promise.resolve({ pages: [current], view_rev: null, as_of_day: currentDayKey(), done: true, next_before_day: null }));
   const first = document.createElement("div"); const second = document.createElement("div"); document.body.append(first, second);
   const disposeFirst = render(() => <PageView />, first);
   const disposeSecond = render(() => <PageView />, second);
   try {
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
     disposeSecond();
-    finish({ pages: [current, late], as_of_day: currentDayKey(), done: true, next_before_day: null });
+    finish({ pages: [current, late], view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null });
     await vi.waitFor(() => expect(first.textContent).toContain(late.name));
   } finally { disposeFirst(); disposeSecond(); }
 });
@@ -152,7 +153,7 @@ it.each(["before pagination", "after pagination", "between pagination pages"])("
   ordinals.set(today, currentDayKey());
   const response = (names: string[], cursor: number | null, pending = false): JournalFeedPage => ({
     pages: names.map(name => ({ id: `journals/${name}.md`, name, title: name, day: ordinals.get(name), kind: "journal", pre_block: null, blocks: [] })),
-    references_pending: pending, as_of_day: currentDayKey(), next_before_day: cursor, done: cursor === null,
+    view_rev: pending ? null : "1", as_of_day: currentDayKey(), next_before_day: cursor, done: cursor === null,
   });
   const completions: ((value: JournalFeedPage) => void)[] = [];
   const appends: ((value: JournalFeedPage) => void)[] = [];
@@ -214,7 +215,7 @@ it.each([true, false])("GF4: navigation retires pending completion and paginatio
   const late = day("Jan 18th, 2000");
   const pending: ((value: JournalFeedPage) => void)[] = [];
   const read = vi.spyOn(backend(), "journalFeedPage")
-    .mockResolvedValueOnce({ pages: [today, old], references_pending: true, as_of_day: currentDayKey(), next_before_day: 20000120, done: false })
+    .mockResolvedValueOnce({ pages: [today, old], view_rev: null, as_of_day: currentDayKey(), next_before_day: 20000120, done: false })
     .mockImplementation(() => new Promise(resolve => pending.push(resolve)));
   vi.spyOn(backend(), "getPage").mockResolvedValue({ ...day("Elsewhere"), kind: "page", id: "pages/Elsewhere.md" });
   const host = document.createElement("div"); document.body.append(host);
@@ -226,7 +227,7 @@ it.each([true, false])("GF4: navigation retires pending completion and paginatio
     currentRouter().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     for (const index of completionFirst ? [0, 1] : [1, 0]) {
-      pending[index]({ pages: [late], as_of_day: currentDayKey(), done: true, next_before_day: null });
+      pending[index]({ pages: [late], view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null });
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     await more;
@@ -252,7 +253,7 @@ it("GH #481: feed-source editing refreshes journal backlinks without leaving Jou
   const older = "Sep 20th, 2026";
   const block = { id: "feed-source", raw: `Reminder [[${older}]]`, children: [], collapsed: false };
   const pages: PageRead[] = [today, older].map((name, index) => ({ name, title: name, kind: "journal", id: `journals/live-${index}.md`, pre_block: null, blocks: index ? [] : [block] }));
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, as_of_day: currentDayKey(), next_before_day: null, done: true });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
   const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === older ? [{ page: today, kind: "journal", blocks: [block] }] : []);
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
@@ -260,7 +261,7 @@ it("GH #481: feed-source editing refreshes journal backlinks without leaving Jou
     await vi.waitFor(() => expect(host.querySelector(".references-count")?.textContent).toBe("1"));
     startEditing("feed-source");
     backlinks.mockResolvedValue([]);
-    bumpDataRev();
+    flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".linked-references")).toBeNull());
     expect(host.querySelector(".page-section")).not.toBeNull();
   } finally { dispose(); }
@@ -281,7 +282,7 @@ it("Journals feed loads each day's shared references only on approach, omits zer
     id: `journals/qc2-${i}.md`, name, title: name, kind: "journal", pre_block: null,
     blocks: [{ id: `qc2-${i}`, raw: `Journal body ${i}`, collapsed: false, children: [] }],
   }));
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, as_of_day: currentDayKey(), next_before_day: null, done: true });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
   const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === pages[2].name ? [] : [{
     page: "Planning", kind: "page", blocks: [{ id: `ref-${name}`, raw: `Reminder [[${name}]]`, collapsed: false, children: [] }],
   }]);
@@ -320,7 +321,7 @@ it("the feed displays a counted reference header on the mentioned day, even with
   const pages: PageRead[] = [today, "Sep 20th, 2026"].map((name, i) => ({
     id: `journals/qc2-outcome-${i}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [],
   }));
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, as_of_day: currentDayKey(), next_before_day: null, done: true });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
   vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? [] : [{
     page: "Planning", kind: "page", blocks: [{ id: "reminder", raw: `Reminder [[${pages[1].name}]]`, collapsed: false, children: [] }],
   }]);
@@ -348,7 +349,7 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
   const todayPage = day(today, currentDayKey());
   const past = day("Jan 3rd, 2000", 20000103);
   const future = day("Jan 3rd, 2099", 20990103);
-  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [past], today: todayPage, upcoming: [future], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
+  const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [past], today: todayPage, upcoming: [future], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
   const bodyByDay = vi.spyOn(backend(), "journalDay").mockImplementation(async ordinal => ({
     page: ordinal === future.day ? future : todayPage, journal: { day: ordinal, proposed: true, unreadable: null },
   }));
@@ -364,7 +365,7 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     expect(host.querySelector(".page-section")?.textContent).toContain(today);
     expect(host.querySelector(".journal-upcoming")).toBeNull();
     locate.mockResolvedValue({ anchor: "page", pages: [{ name: "Sections" }] } as never);
-    bumpDataRev();
+    flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".journal-upcoming")).not.toBeNull());
     const upcoming = host.querySelector<HTMLDetailsElement>(".journal-upcoming")!;
     expect(upcoming.open).toBe(false);
@@ -386,8 +387,8 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     resetTabsToJournals();
     await flushAll();
     expect(save).not.toHaveBeenCalled();
-    feed.mockResolvedValue({ pages: [], today: todayPage, upcoming: [], as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
-    bumpDataRev();
+    feed.mockResolvedValue({ pages: [], today: todayPage, upcoming: [], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true } as JournalFeedPage);
+    flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(1));
     expect(host.querySelector(".journal-upcoming")).toBeNull();
   } finally { dispose(); }

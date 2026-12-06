@@ -187,10 +187,10 @@ pub tine_graph_features::journals::FeedPage::as_of_day: i64
 pub tine_graph_features::journals::FeedPage::done: bool
 pub tine_graph_features::journals::FeedPage::next_before_day: core::option::Option<i64>
 pub tine_graph_features::journals::FeedPage::pages: alloc::vec::Vec<T>
-pub tine_graph_features::journals::FeedPage::references_pending: bool
 pub tine_graph_features::journals::FeedPage::today: core::option::Option<T>
 pub tine_graph_features::journals::FeedPage::unreadable: alloc::vec::Vec<alloc::string::String>
 pub tine_graph_features::journals::FeedPage::upcoming: alloc::vec::Vec<T>
+pub tine_graph_features::journals::FeedPage::view_rev: core::option::Option<tine_store::store::GraphRev>
 impl<T> serde_core::ser::Serialize for tine_graph_features::journals::FeedPage<T> where T: serde_core::ser::Serialize
 pub fn tine_graph_features::journals::FeedPage<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_graph_features::journals::FeedRead

@@ -1,9 +1,9 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { bumpDataRev } from "../graphSession";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 
@@ -59,7 +59,7 @@ describe("live inline block references (GH #166)", () => {
 
       // A later deletion is authoritative even if the old entity remains in the
       // bounded frontend working set until its page is evicted.
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => {
         expect(host.querySelector(".block-ref")?.classList.contains("block-ref-missing")).toBe(true);
         expect(host.querySelector(".block-ref")?.textContent).not.toContain(updatedText);
@@ -94,13 +94,13 @@ describe("live inline block references (GH #166)", () => {
       // This is the same signal an external watcher transaction or landed save
       // emits. The source never enters doc.byId, so only UUID re-resolution can
       // make the visible references current.
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(host.querySelectorAll(".block-ref")[0]?.textContent).toBe("Externally updated text"));
       expect(host.querySelectorAll(".block-ref")[1]?.textContent).toBe("Externally updated text");
       expect(resolveBlocks).toHaveBeenCalledTimes(2);
       expect(resolveBlocks).toHaveBeenLastCalledWith([id]);
 
-      bumpDataRev();
+      flushChangeKeys();
       await vi.waitFor(() => expect(host.querySelectorAll(".block-ref-missing")).toHaveLength(2));
       expect([...host.querySelectorAll(".block-ref")].map((element) => element.textContent))
         .not.toContain("Externally updated text");

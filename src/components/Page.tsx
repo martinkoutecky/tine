@@ -108,11 +108,11 @@ let publishedFeedEpoch: number | null = null;
 let publishedFeedNames: readonly string[] | null = null;
 let feedDone = false;
 let pendingFeedRestart = false;
-let feedReferencesPending = false;
+let feedHeadViewRev: JournalFeedPage["view_rev"] | undefined;
 let paintedFeedGeneration: number | null = null;
 const feedViewportAnchors = new Set<() => (() => void) | undefined>();
 const journalCompletionOwners = new Set<JournalsFeedOwner>();
-clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedReferencesPending = false; });
+clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedHeadViewRev = undefined; });
 const oldestFeedDay = () => {
   const name = feedNames().at(-1);
   return name ? journalFeedTarget(name)?.day ?? null : null;
@@ -200,7 +200,7 @@ async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promis
   const date = appNow();
   const day = localDayKey(date);
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
-  if (hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === day) return restartJournalFeed(owner);
+  if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
   if (!graphMeta()?.default_journal_template) return restartJournalFeed(owner, false, rollover);
   const current = journalRefreshFlight;
   if (current && current.graphEpoch === owner.graphEpoch && current.day === day) {
@@ -263,7 +263,7 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
   // must not steal the generation from a live request that is about to land.
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
-  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedReferencesPending && journalAsOfDay === localDayKey();
+  const mergeReferences = hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === localDayKey();
   const preserve = rollover || mergeReferences;
   const generation = ++feedGeneration; // invalidate starts/appends before checking edit safety
   const requestOwner = latestOwner(feedOwners, "restart", graphOwner(() => ownerIsLive(owner)));
@@ -322,11 +322,11 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
       journalAsOfDay = response.as_of_day;
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = response.references_pending === true;
+      feedHeadViewRev = response.view_rev;
       requestFrame(undefined, () => {
         if (generation === feedGeneration) paintedFeedGeneration = generation;
       });
-      if (feedReferencesPending) void completeJournalFeed(owner, generation, browserDay);
+      if (feedHeadViewRev === null) void completeJournalFeed(owner, generation, browserDay);
       return null;
     });
     if (result.kind === "stale") { recordFeedReason("read-stale"); return null; }
@@ -373,7 +373,7 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
       setUpcomingFeed({ epoch: owner.graphEpoch, pages: response.upcoming ?? [] });
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
-      feedReferencesPending = false;
+      feedHeadViewRev = response.view_rev;
     });
   } catch (error) {
     if (live()) {
@@ -660,11 +660,11 @@ export function PageView(): JSX.Element {
     const requestOwner: Owner = graphOwner(() => generation === feedGeneration && ownerIsLive(owner));
     const asOfDay = journalAsOfDay;
     let cursor = nextBeforeDay;
-    const includeReferences = !feedReferencesPending;
+    const includeReferences = feedHeadViewRev !== null;
     loadingGeneration = generation;
     try {
       const readWindow = () => readJournalFeedWindow(requestOwner, FEED_PAGE, cursor, includeReferences,
-        () => !feedReferencesPending ? { done: feedDone, before: nextBeforeDay } : null);
+        () => feedHeadViewRev !== null ? { done: feedDone, before: nextBeforeDay } : null);
       let restart = false;
       await admitRead(requestOwner, readWindow, window => window?.response.pages.map(page => page.name) ?? [], window => {
         if (!window) return;

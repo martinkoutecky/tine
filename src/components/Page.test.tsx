@@ -26,11 +26,11 @@ import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving } from "../document/host/wiring";
-import { pendingDataRevision } from "../changeKeys";
+import { flushChangeKeys, pendingDataRevision } from "../changeKeys";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
 import { clearRecent, closeContextMenu, contextMenu, recentPages, rightSidebar, setRecentPages, setRightSidebar } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
-import { bumpGraphEpoch, bumpDataRev, graphEpoch, setGraphMeta } from "../graphSession";
+import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { installReferenceChangeCounter, setToasts, toasts } from "../toasts";
 import { captureBlockReferenceCount } from "../blockRefCounts";
@@ -115,7 +115,7 @@ function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): J
   const today = pages.some(page => unpinned(page).day === day || page.name === name)
     ? undefined : { name, title: name, kind: "journal" as const, id: `journals/${day}.md`, day,
       proposed: true, rev: null, pre_block: null, blocks: [] };
-  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, as_of_day: day, ...patch };
+  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, view_rev: "1", as_of_day: day, ...patch };
 }
 
 describe("F2 merge hidden rows on routed pages and journals", () => {
@@ -193,7 +193,7 @@ describe("Journals feed generation lifecycle", () => {
     let rev = 0;
     const publish = (days = false, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, days });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish();
     const today = journalDto(journalTitle(new Date()));
@@ -223,7 +223,7 @@ describe("Journals feed generation lifecycle", () => {
     let rev = 0;
     const publish = (days = false, full = false) => {
       applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, days });
-      bumpDataRev(true);
+      flushChangeKeys(true);
     };
     publish();
     const api = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([journalDto("Keyed day")]));
@@ -2040,7 +2040,7 @@ describe("page route loading", () => {
     };
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
       pages: [], next_before_day: null, done: true,
-      as_of_day: new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate(),
+      view_rev: "1", as_of_day: new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate(),
     });
     let rejectSlow!: (reason: Error) => void;
     let resolveFast!: (value: typeof fast) => void;

@@ -1,4 +1,5 @@
 import { pageTarget } from "../routeTypes";
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { TaggedPages } from "./TaggedPages";
@@ -10,7 +11,6 @@ import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { bumpDataRev } from "../graphSession";
 import type { QueryResult } from "../query/queryIr";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { createSignal } from "solid-js";
@@ -58,7 +58,7 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
     expect([...host.querySelectorAll(".tagged-pages li")].map(row => row.textContent)).toEqual(["Alpha", "Zulu"]);
     const section = host.querySelector(".tagged-pages")!;
     expect(section.compareDocumentPosition(host.querySelector(".linked-references:not(.tagged-pages)")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    names = ["Updated"]; bumpDataRev();
+    names = ["Updated"]; flushChangeKeys();
     await vi.waitFor(() => expect(section.textContent).toContain("Updated"));
     expect(section.textContent).not.toContain("Alpha");
     (section.querySelector("a.page-ref") as HTMLElement).click();
@@ -81,7 +81,7 @@ it("sidebar page uses the same tagged-page section, folds, and omits an empty re
     fold.click(); expect(host.querySelector(".tagged-pages li")).toBeNull();
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     fold.click(); expect(host.querySelector(".tagged-pages li")).not.toBeNull();
-    run.mockResolvedValue(result([])); bumpDataRev();
+    run.mockResolvedValue(result([])); flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".tagged-pages")).toBeNull());
   } finally { dispose(); }
 });

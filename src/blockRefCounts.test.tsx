@@ -1,6 +1,7 @@
+import { flushChangeKeys } from "./changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { bumpDataRev, bumpGraphEpoch } from "./graphSession";
+import { bumpGraphEpoch } from "./graphSession";
 import { applyGraphAnswers } from "./graphAnswers";
 import { doc, setDoc } from "./document/model";
 import { deleteBlock, loadFeed, mergeWithNext, resetStore, resolveBlockRef } from "./document";
@@ -124,7 +125,7 @@ describe("block reference count refresh (GH #154)", () => {
     expect(blockRefCount("target-block")).toBe(0);
 
     applyGraphAnswers({ rev: "2", inventoryChanged: false, blockRefCounts: { "target-block": 1 } });
-    bumpDataRev();
+    flushChangeKeys();
 
     await waitUntil(() => blockRefCount("target-block") === 1);
     expect(getCounts).toHaveBeenCalledTimes(1);

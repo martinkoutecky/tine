@@ -54,7 +54,7 @@ function localDay() {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 function feedResponse(pages: PageDto[]): JournalFeedPage {
-  return { pages: pages as PageRead[], next_before_day: null, done: true, as_of_day: localDay() };
+  return { pages: pages as PageRead[], next_before_day: null, done: true, view_rev: "1", as_of_day: localDay() };
 }
 
 describe("batch 11e page identity and journal continuity", () => {

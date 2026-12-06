@@ -26,7 +26,7 @@ for (const invalidations of [2, 5]) it(`${invalidations} invalidated initial fee
     blocks: [{ id: "newest-today", raw: "newest saved journal content", collapsed: false, children: [] }] };
   const read = vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => {
     if (read.mock.calls.length <= invalidations) invalidatePageRead(name);
-    return { pages: [saved], next_before_day: null, done: true, as_of_day: localDayKey(), references_pending: false };
+    return { pages: [saved], next_before_day: null, done: true, as_of_day: localDayKey(), view_rev: "1" };
   });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <PageView />, root);
@@ -48,7 +48,7 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", day, rev: "B", pre_block: null,
     blocks: [{ id: "saved-today", raw: "today saved while feed was pending", collapsed: false, children: [] }] };
   const response = (pages: PageRead[]): JournalFeedPage => ({ pages, next_before_day: null, done: true,
-    as_of_day: localDayKey(), references_pending: false });
+    as_of_day: localDayKey(), view_rev: "1" });
   let deliver!: (value: JournalFeedPage) => void;
   const read = vi.spyOn(backend(), "journalFeedPage")
     .mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }))

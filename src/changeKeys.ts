@@ -8,7 +8,6 @@ import type { ChangeSummary } from "./backendTypes";
 import { graphEpoch } from "./graphSession";
 import { pageIdentityKey } from "./pageIdentity";
 import { refreshReadsIdle } from "./refreshReads";
-import { bumpDataRev, installDataRevisionRefresh } from "./dataRevision";
 
 export const [refreshEverything, setRefreshEverything] = createSignal(false);
 const [fullRevision, setFullRevision] = createSignal(0);
@@ -77,7 +76,7 @@ export function noteOwnPublication(): void {
       ownRound = afterRefreshRound(() => {
         ownRound = null;
         if (!asked.current()) return;
-        bumpDataRev(true);
+        flushChangeKeys(true);
         ownReleased();
       });
     });
@@ -88,7 +87,7 @@ export function noteOwnPublication(): void {
  * publication key is still staged. Repeated evidence can release still-staged
  * keys without a full refresh. */
 export function releaseOutsideChange(hasSummary: boolean): void {
-  if (!hasSummary || changeKeyPending("publication")) bumpDataRev(hasSummary);
+  if (!hasSummary || changeKeyPending("publication")) flushChangeKeys(hasSummary);
 }
 
 /** Read-only: derived membership waits for the coalesced own release. */
@@ -176,7 +175,7 @@ export function stageChangeKeys(change: ChangeSummary): void {
 
 /** A caller without summary evidence must fire every key. The save/external
  * callers opt into staged evidence; an absent summary still falls back to full. */
-export function flushChangeKeys(hasSummary = false): boolean {
+export function flushChangeKeys(hasSummary = false): void {
   ensureEpoch();
   const full = !hasSummary || !staged || pendingFull;
   const affected = pending;
@@ -190,6 +189,4 @@ export function flushChangeKeys(hasSummary = false): boolean {
     if (full) { fullFlushes++; setFullRevision(n => n + 1); }
     else for (const key of affected) keys.advance(key);
   });
-  return full;
 }
-installDataRevisionRefresh(flushChangeKeys);

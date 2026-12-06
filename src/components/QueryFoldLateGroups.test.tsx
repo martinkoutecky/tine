@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 // GH #1004: "Collapse (one level)" / "Expand (one level)" on a selected query block reach the result groups that
 // were not drawn yet. Results on many pages draw one group per page as it comes near the screen; the command only
 // saw the drawn groups, so the late ones drew later with their default folds. Now the list keeps the press that
@@ -22,7 +23,6 @@ import { paletteCommands, installKeybindings } from "../keybindings";
 import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
 import { advanceResultsEpoch } from "../queryResultsEpoch";
-import { bumpDataRev } from "../dataRevision";
 import { readOnlyFold } from "./block/readOnlyFold";
 import { editorIn } from "../tests/editorDriver";
 import { editingId } from "../editorController";
@@ -387,7 +387,7 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
       advanceResultsEpoch(); // the old answer's tickets go stale: the late group draws its stand-ins first
       await scroll();
       expect(rowOf(root, "L")).not.toBeNull();
-      bumpDataRev(); // a fresh answer for the same page and ids
+      flushChangeKeys(); // a fresh answer for the same page and ids
       await settle();
       await vi.waitFor(() => expect(root.querySelector('.query-group .ls-block[data-block-id="w0"]')).not.toBeNull());
       expect(Array.from({ length: 50 }, (_, i) => i).filter((i) => root.querySelector(`.query-group [data-block-id="k${i}"]`))).toEqual([]);

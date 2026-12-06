@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync } from "node:fs";
@@ -6,7 +7,6 @@ import { backend } from "../backend";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, setPageProperty } from "../document";
-import { bumpDataRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { acquireAssetBlob, clearAssetBlobCache, seedAssetBlob } from "../assetCache";
 import { applyObservedAssetChanges } from "../assetRefresh";
@@ -20,7 +20,7 @@ let root: HTMLDivElement;
 beforeEach(async () => {
   await bindTestHost();
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
-  bumpDataRev();
+  flushChangeKeys();
   let serial = 0;
   vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: vi.fn(() => `blob:bounds-${++serial}`), revokeObjectURL: vi.fn() }));
   root = document.createElement("div"); document.body.append(root);
@@ -61,7 +61,7 @@ it("updates namespace roots and descendants on unsaved edits and unloaded-page p
   setPageProperty("Top/Child", "icon", "AB");
   expect(root.querySelector(".ns-macro-tree")?.textContent).toContain("AB");
   expect(root.querySelector("img[data-page-image-icon]")).toBeNull();
-  icons.mockResolvedValue({ Top: "NEW" }); bumpDataRev();
+  icons.mockResolvedValue({ Top: "NEW" }); flushChangeKeys();
   await vi.waitFor(() => expect(root.querySelector(".ns-macro-head")?.textContent).toContain("NEW"));
 });
 
