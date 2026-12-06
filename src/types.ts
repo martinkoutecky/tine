@@ -783,7 +783,7 @@ export interface GraphMeta {
   disable_scheduled_and_deadline_query?: boolean;
   scheduled_future_days?: number | null;
   journal_config_diagnostics?: string[];
-  journal_title_format_missing_year?: boolean;
+  journal_title_format_refusal?: "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day" | null;
   root: string;
   /** Presentation only; root remains the canonical graph identity. */
   display_root?: string;
@@ -846,7 +846,7 @@ export interface GraphMeta {
   guide_announced: boolean; // :tine/guide-announced?, default false
 }
 
-export type JournalTitleSetting = Required<Pick<GraphMeta, "journal_page_title_format" | "journal_title_format_missing_year" | "journal_config_diagnostics">>;
+export type JournalTitleSetting = Required<Pick<GraphMeta, "journal_page_title_format" | "journal_title_format_refusal" | "journal_config_diagnostics">>;
 
 export interface Rect {
   top: number;

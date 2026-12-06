@@ -246,10 +246,44 @@ pub struct Format {
 /// cannot make an absent-day lookup allocate or stat exponentially many names.
 pub const WIDTH_RENDERINGS_MAX: usize = 16;
 impl Format {
-    pub(crate) fn has_full_year(&self) -> bool {
-        self.toks
-            .iter()
-            .any(|token| matches!(token, Tok::Year(1 | 4)))
+    pub(crate) fn title_refusal(&self) -> Option<crate::JournalTitleFormatRefusal> {
+        use crate::JournalTitleFormatRefusal::*;
+
+        // Century twins, the two readings of glued month/day fields, a leap
+        // day, and the end of the year. Use this pattern alone: filename
+        // patterns can read the same spelling as another day.
+        const PROBE_DAYS: [i64; 6] = [19261102, 20261102, 20260111, 20261101, 20240229, 20261231];
+        if PROBE_DAYS
+            .into_iter()
+            .map(JournalDate::from_ordinal)
+            .all(|day| self.parse(&self.format(day)) == Some(day))
+        {
+            return None;
+        }
+
+        let (mut has_year, mut has_full_year, mut has_month, mut has_day) =
+            (false, false, false, false);
+        for token in &self.toks {
+            match token {
+                Tok::Year(1 | 4) => {
+                    has_year = true;
+                    has_full_year = true;
+                }
+                Tok::Year(2) => has_year = true,
+                Tok::MonthNum(_) | Tok::MonthName(_) => has_month = true,
+                Tok::DayNum(_) | Tok::DayOrd => has_day = true,
+                _ => {}
+            }
+        }
+        Some(if !has_year {
+            MissingYear
+        } else if !has_full_year {
+            ShortYear
+        } else if !has_month || !has_day {
+            MissingMonthOrDay
+        } else {
+            AmbiguousDay
+        })
     }
 
     pub fn compile(pat: &str) -> Format {

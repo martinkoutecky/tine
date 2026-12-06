@@ -6,7 +6,13 @@ journal-sections-create-failed = 无法创建页面“{ $page }”：{ $error }
 journal-sections-ambiguous = 多个页面标记为 tine.journal-sections，将使用“{ $page }”。其他已标记页面：{ $others }。
 
 journal-config-diagnostic = config.edn：{ $message }
-journal-title-format-missing-year = config.edn 中的日记标题格式没有年份，或只使用两位数年份。Tine 正在使用 { $format }。
+journal-title-format-refused =
+    { $reason ->
+        [missing-year] config.edn 中的日记标题格式没有年份。
+        [short-year] config.edn 中的日记标题格式只有两位数年份。
+        [missing-month-or-day] config.edn 中的日记标题格式缺少月份或当月日期。
+       *[ambiguous-day] config.edn 中的日记标题格式生成的标题无法确定唯一的日期。
+    } Tine 正在使用 { $format }。
 
 journal-query-error = { $title }：{ $error }
 

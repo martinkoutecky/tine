@@ -32,7 +32,8 @@ export const wasmArtifacts = [
   // 2026-12-06: the title-format refusal on the merged source measured 1,694,979 bytes. Ceiling 1,696,979 (measured plus 2,000).
   { dir: "src/render/wasm", feature: null, maxBytes: 1_696_979 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
+  // 2026-12-06: The journal title round trip and refusal reasons measure 4,913,856 bytes.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_915_856 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

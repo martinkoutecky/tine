@@ -22,11 +22,12 @@ the oracle for behaviour; the mechanism here is develop's.
   before activation, refreshes it on every show, and accepts live config
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
-- **Journal titles.** The config reader uses the default title pattern when
-  the authored title pattern has no year or only two-digit years. A `yyyy` field
-  takes exactly four digits in links, typed dates, file stems and authored
-  titles. They use the effective formats and the usual fallbacks.
-  Graph metadata carries the effective pattern and the notice. A Settings
+- **Journal titles.** The config reader uses the default title pattern if one
+  of six sample titles fails to read back as its original day with the title
+  pattern alone. A `yyyy` field takes exactly four digits in links, typed
+  dates, file stems and authored titles. They use the effective formats and
+  the usual fallbacks. Graph metadata carries the effective pattern and any
+  refusal reason. A Settings
   write returns the same answer. The window applies it through
   `applyConfigDerivedState` if its graph binding and config publication still
   apply.
@@ -35,9 +36,6 @@ the oracle for behaviour; the mechanism here is develop's.
   name. On any other confirmed miss, the deleted-target navigation path
   removes matching pathless entries from pane histories, Recent and the right
   sidebar. The check runs when a view loads and needs no extra graph request.
-  When a saved journal view's read finds a file, the tab, split pane or sidebar
-  displays the returned title, kind and body. This applies to reads by saved
-  name as well as reads by exact path.
 - **Door (I-1).** Every settings write goes through
   `tine_ops::config::update`: a known store read problem returns
   the typed config failure without another file read. A writable attempt uses

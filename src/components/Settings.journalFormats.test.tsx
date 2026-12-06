@@ -17,6 +17,7 @@ afterEach(() => { closeSettings(); setGraphMeta(null); vi.restoreAllMocks(); vi.
 
 it.each([
   ["MM-dd", "[[Nov 2nd, 2026]]"],
+  ["yyyy-MM", "[[Nov 2nd, 2026]]"],
   ["yyyy-MM-dd", "[[2026-11-02]]"],
 ])("inserts template journal links with the effective title for %s", async (format, link) => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -33,10 +34,14 @@ it.each([
 });
 
 it.each([
-  ['11-02', ':journal/page-title-format "MM-dd"'],
-  ['26-11-02', ':journal/page-title-format "yy-MM-dd"'],
-  ['02.11.26', ':date-formatter "dd.MM.yy"'],
-])("shows the native fallback once for %s beside the journal title picker", async (_oldTitle, source) => {
+  [':journal/page-title-format "MM-dd"', "has no year"],
+  [':journal/page-title-format "yy-MM-dd"', "has only a two-digit year"],
+  [':date-formatter "dd.MM.yy"', "has only a two-digit year"],
+  [':journal/page-title-format "yyyy-MM"', "is missing a month or a day of the month"],
+  [':journal/page-title-format "yyyy"', "is missing a month or a day of the month"],
+  [':journal/page-title-format "yyyy-Md"', "its titles do not name one day"],
+  [':date-formatter "yyyyMdd"', "its titles do not name one day"],
+])("shows the fallback reason once for %s beside the journal title picker", async (source, reason) => {
   const graph = mockBackend({ files: {
     "logseq/config.edn": `{${source}}`,
   } });
@@ -49,7 +54,7 @@ it.each([
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("journals");
-    const text = "The journal title format in config.edn has no year or only a two-digit year.";
+    const text = `${reason}. Tine is using MMM do, yyyy.`;
     const warning = () => toasts().filter((toast) => toast.message.includes(text));
     const status = () => [...root.querySelectorAll('[role="status"]')].filter((node) => node.textContent?.includes(text));
     await vi.waitFor(() => expect(status()).toHaveLength(1));
@@ -59,7 +64,7 @@ it.each([
     applyConfigDerivedState({ ...loaded.meta }, graphMeta());
     expect(warning()).toHaveLength(1);
     applyConfigDerivedState({
-      ...loaded.meta, journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false,
+      ...loaded.meta, journal_page_title_format: "yyyy-MM-dd", journal_title_format_refusal: null,
     }, graphMeta());
     expect(status()).toHaveLength(0);
     expect(warning()).toHaveLength(0);
@@ -120,7 +125,7 @@ it("offers the OG built-ins with the current custom format first and writes a se
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2024, 0, 5));
   const saved = vi.spyOn(backend(), "setJournalTitleFormat").mockResolvedValue({
-    journal_page_title_format: "E, yyyy/MM/dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+    journal_page_title_format: "E, yyyy/MM/dd", journal_title_format_refusal: null, journal_config_diagnostics: [],
   });
   setGraphMeta({ root: "/fixture", journal_page_title_format: "EE, yyyy-MM-dd", journal_config_diagnostics: ["old pattern note"] } as GraphMeta);
   const root = document.createElement("div");

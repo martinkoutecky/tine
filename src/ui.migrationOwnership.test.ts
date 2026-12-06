@@ -18,7 +18,7 @@ it("does not publish an old graph's journal migration completion into the new gr
   expect(graphMeta()?.journal_page_title_format).toBe("Old");
   setGraphMeta({ ...loaded.meta, root: "/new", journal_page_title_format: "New", journal_config_diagnostics: ["new graph note"] });
   const before = graphEpoch();
-  finish({ journal_page_title_format: "Changed", journal_title_format_missing_year: false, journal_config_diagnostics: ["old graph note"] });
+  finish({ journal_page_title_format: "Changed", journal_title_format_refusal: null, journal_config_diagnostics: ["old graph note"] });
   await pending;
   expect(graphEpoch()).toBe(before);
   expect(graphMeta()?.journal_config_diagnostics).toEqual(["new graph note"]);
@@ -32,7 +32,7 @@ it("does not roll back a newer same-value journal format request", async () => {
   vi.spyOn(backend(), "setJournalTitleFormat")
     .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
     .mockImplementation(async (format) => ({
-      journal_page_title_format: format, journal_title_format_missing_year: false, journal_config_diagnostics: [],
+      journal_page_title_format: format, journal_title_format_refusal: null, journal_config_diagnostics: [],
     }));
   const oldest = changeJournalTitleFormat("X");
   await changeJournalTitleFormat("F");
@@ -57,7 +57,7 @@ it("keeps a config publication received while the journal format reply is pendin
     meta: { ...loaded.meta, journal_page_title_format: "dd.MM.yyyy" },
   });
   finish({
-    journal_page_title_format: "yyyy-MM-dd", journal_title_format_missing_year: false, journal_config_diagnostics: [],
+    journal_page_title_format: "yyyy-MM-dd", journal_title_format_refusal: null, journal_config_diagnostics: [],
   });
   await pending;
   expect(graphMeta()?.journal_page_title_format).toBe("dd.MM.yyyy");
