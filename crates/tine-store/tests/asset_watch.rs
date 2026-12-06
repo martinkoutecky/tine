@@ -127,6 +127,95 @@ fn nested_assets_use_the_assets_relative_id_and_temp_names_are_not_assets() {
 
 #[cfg(unix)]
 #[test]
+fn a_backslash_in_an_external_asset_name_keeps_its_own_id() {
+    use tine_names::FileId;
+    use tine_store::{Depth, FileRev, Refusal, TxOutcome, Why};
+
+    let _integration_guard = crate::integration_lock();
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for (literal, nested) in [
+        (r"assets/a\b.bin", "assets/a/b.bin"),
+        (r"assets/a\b/file.bin", "assets/a/b/file.bin"),
+    ] {
+        for nested_exists in [false, true] {
+            let graph = tempfile::tempdir().unwrap();
+            let root = graph.path();
+            graph_at(root);
+            let literal_path = root.join(literal);
+            let nested_path = root.join(nested);
+            std::fs::create_dir_all(literal_path.parent().unwrap()).unwrap();
+            std::fs::create_dir_all(nested_path.parent().unwrap()).unwrap();
+            std::fs::write(&literal_path, b"before").unwrap();
+            if nested_exists {
+                std::fs::write(&nested_path, b"nested").unwrap();
+            }
+            let (store, subscription) = open(root, WatchMode::Poll, None);
+            std::fs::write(&literal_path, b"external edit").unwrap();
+            store.refresh(Depth::Stamps).unwrap();
+            let mut observed = Vec::new();
+            while let Some(change) = subscription.try_recv().unwrap() {
+                if change.origin == Origin::External {
+                    observed.extend(change.files);
+                }
+            }
+            assert_eq!(
+                observed,
+                [(FileId::from(literal.to_owned()), ChangeKind::Modified, None)]
+            );
+            assert_eq!(nested_path.exists(), nested_exists);
+
+            let literal = FileId::from(literal.to_owned());
+            let nested = FileId::from(nested.to_owned());
+            let moved = FileId::from("assets/moved.bin".to_owned());
+            let mut save = store.transaction(None);
+            save.replace(
+                &literal,
+                FileRev::from_bytes(b"external edit"),
+                b"refused edit".to_vec(),
+            );
+            let mut movement = store.transaction(None);
+            movement.move_file(
+                &literal,
+                FileRev::from_bytes(b"external edit"),
+                &moved,
+                None,
+            );
+            for result in [save.commit(), movement.commit()] {
+                assert!(matches!(
+                    result,
+                    TxOutcome::NotCommitted {
+                        why: Why::Refused(Refusal::InvalidTarget(_)),
+                        ..
+                    }
+                ));
+            }
+            assert!(!root.join(moved.as_str()).exists());
+            if nested_exists {
+                assert_eq!(std::fs::read(&nested_path).unwrap(), b"nested");
+                let mut save = store.transaction(None);
+                save.replace(
+                    &nested,
+                    FileRev::from_bytes(b"nested"),
+                    b"nested edit".to_vec(),
+                );
+                assert!(matches!(save.commit(), TxOutcome::Committed { .. }));
+                let mut movement = store.transaction(None);
+                movement.move_file(&nested, FileRev::from_bytes(b"nested edit"), &moved, None);
+                assert!(matches!(movement.commit(), TxOutcome::Committed { .. }));
+                assert_eq!(
+                    std::fs::read(root.join(moved.as_str())).unwrap(),
+                    b"nested edit"
+                );
+            }
+            assert_eq!(std::fs::read(literal_path).unwrap(), b"external edit");
+            assert!(!nested_path.exists());
+            store.close();
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn an_approved_external_assets_root_is_observed_through_a_symlinked_path() {
     let _integration_guard = crate::integration_lock();
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());

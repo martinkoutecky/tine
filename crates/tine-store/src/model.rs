@@ -484,17 +484,13 @@ fn is_page_file(path: &Path) -> bool {
     crate::file_kind::is_graph_text_path(path)
 }
 
-fn slash_path(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
-}
-
 #[cfg(test)]
 fn rel_under_dir(rel_dir: &str, dir: &Path, path: &Path) -> String {
-    let tail = path.strip_prefix(dir).unwrap_or(path);
-    if tail.as_os_str().is_empty() {
+    let tail = tine_files::GraphPath::relative_or_native(dir, path).to_string_lossy();
+    if tail.is_empty() {
         rel_dir.to_string()
     } else {
-        format!("{rel_dir}/{}", slash_path(tail))
+        format!("{rel_dir}/{tail}")
     }
 }
 
@@ -3095,7 +3091,9 @@ impl Graph {
     /// to a SPECIFIC file (#21). Falls back to the input lossily if it's somehow
     /// outside the root (shouldn't happen for graph files).
     pub(crate) fn rel_path(&self, abs: &Path) -> String {
-        slash_path(abs.strip_prefix(&self.root).unwrap_or(abs))
+        tine_files::GraphPath::relative_or_native(&self.root, abs)
+            .to_string_lossy()
+            .into_owned()
     }
 
     /// Resolve a graph-root-relative path (as produced by [`rel_path`]) back to an

@@ -170,3 +170,10 @@ impl tine_files::root_binding::RootBinding
 pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
 pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
 pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
+pub struct tine_files::GraphPath<'a>(_)
+impl<'a> tine_files::GraphPath<'a>
+pub fn tine_files::GraphPath<'a>::as_path(&self) -> &'a std::path::Path
+pub fn tine_files::GraphPath<'a>::relative(&std::path::Path, &'a std::path::Path) -> core::option::Option<Self>
+pub fn tine_files::GraphPath<'a>::relative_or_native(&std::path::Path, &'a std::path::Path) -> Self
+pub fn tine_files::GraphPath<'a>::to_str(&self) -> core::option::Option<alloc::borrow::Cow<'a, str>>
+pub fn tine_files::GraphPath<'a>::to_string_lossy(&self) -> alloc::borrow::Cow<'a, str>

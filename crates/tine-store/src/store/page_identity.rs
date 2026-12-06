@@ -81,16 +81,15 @@ impl Store {
     pub(crate) fn disk_spelling(&self, id: &PageId) -> Option<PageId> {
         let root = canonical_existing_path(&self.graph.root).ok()?;
         let actual = canonical_existing_path(&root.join(id.as_str())).ok()?;
-        let rel = actual.strip_prefix(&root).ok()?;
-        let spelling = rel.to_str()?.replace('\\', "/");
+        let spelling = tine_files::GraphPath::relative(&root, &actual)?.to_str()?;
         if spelling == id.as_str()
-            || crate::model::entry_identity::fold_leaf(std::ffi::OsStr::new(&spelling))
+            || crate::model::entry_identity::fold_leaf(std::ffi::OsStr::new(spelling.as_ref()))
                 != crate::model::entry_identity::fold_leaf(std::ffi::OsStr::new(id.as_str()))
             || !crate::model::graph_text_eligible(&root, &actual, &self.graph.current_config())
         {
             return None;
         }
-        Some(PageId::from(spelling))
+        Some(PageId::from(spelling.into_owned()))
     }
 
     /// The one answer to "which entry occupies this move destination", for

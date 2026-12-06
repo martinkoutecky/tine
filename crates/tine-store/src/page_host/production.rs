@@ -1119,12 +1119,9 @@ impl HostIo for ProductionIo {
         let twin =
             crate::transaction::alternate_extension_twin(&self.page_path(page)).map_err(failure)?;
         Ok(twin.map(|path| {
-            let relative = path.strip_prefix(&self.graph).unwrap_or(&path);
-            relative
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/")
+            tine_files::GraphPath::relative_or_native(&self.graph, &path)
+                .to_string_lossy()
+                .into_owned()
         }))
     }
 
