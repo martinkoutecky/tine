@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_core::doc::DocBlock;
-use tine_core::editor_text::{set_text_with_policy, HidePolicy};
 use tine_core::model::{BlockDto, Format, PageDto};
 use tine_names::{PageId, Resolved};
+use tine_outline::editor_text::{set_text_with_policy, HidePolicy};
 use tine_store::host_write;
 use tine_store::{
     ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError,
@@ -801,8 +801,8 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
     // Check before flushing drafts or entering the guarded save path, using
     // parser-owned drawers so literal examples remain ordinary editor text.
     if rev.is_none()
-        && tine_core::block_regions::may_have_logbook(&new_text)
-        && tine_core::block_regions::parse(
+        && tine_outline::block_regions::may_have_logbook(&new_text)
+        && tine_outline::block_regions::parse(
             &new_text,
             Format::from_path(std::path::Path::new(page.as_str())) == Format::Org,
         )
@@ -831,7 +831,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
             // Raw CLI reads may be sent back verbatim. A copied buffer from
             // another block must not silently replace this block's identity.
             // Use accepted properties so fenced examples remain plain text.
-            let current = tine_core::block_regions::parse(&old, org);
+            let current = tine_outline::block_regions::parse(&old, org);
             // A parser failure leaves no way to tell retained properties from
             // text, so replacing it could lose them. `block.prop` refuses too.
             if current.quarantined {
@@ -841,7 +841,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                 ));
             }
             if let Some(id) = current.id {
-                let submitted = tine_core::block_regions::parse(&new_text, org);
+                let submitted = tine_outline::block_regions::parse(&new_text, org);
                 if let Some(other) = submitted.properties.iter().find(|p| {
                     p.primary
                         && p.key.eq_ignore_ascii_case("id")
@@ -875,10 +875,10 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
             );
             block.raw = match author_property.as_deref() {
                 None => transitioned,
-                Some(name) => tine_core::block_regions::edit(
+                Some(name) => tine_outline::block_regions::edit(
                     &transitioned,
                     org,
-                    tine_core::block_regions::Edit::Property {
+                    tine_outline::block_regions::Edit::Property {
                         key: tine_core::tine_keys::AUTHOR.into(),
                         value: Some(author_name(Some(name)).map_err(|e| kernel_refused(page, e))?),
                         exact: false,

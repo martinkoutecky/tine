@@ -1,31 +1,10 @@
 pub mod tine_text
-pub mod tine_text::block
-pub struct tine_text::block::BlockText
-impl tine_text::block::BlockText
-pub fn tine_text::block::BlockText::json(&self) -> alloc::string::String
-pub fn tine_text::block::BlockText::positions(&self) -> tine_text::block::Positions
-pub fn tine_text::block::BlockText::projected(&str, tine_text::Format) -> (Self, lsdoc::projection::Refs)
-pub fn tine_text::block::BlockText::titled(&str, tine_text::Format) -> Self
-pub fn tine_text::block::BlockText::tree(&self) -> &[lsdoc::projection::Block]
-pub fn tine_text::block::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
-pub fn tine_text::block::BlockText::untitled(&str, tine_text::Format) -> Self
-pub struct tine_text::block::Positions
-impl tine_text::block::Positions
-pub fn tine_text::block::Positions::content_start(self) -> usize
-pub fn tine_text::block::Positions::cover(self, usize) -> usize
-pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> core::ops::range::Range<usize>
-pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<core::ops::range::Range<usize>>
-impl core::clone::Clone for tine_text::block::Positions
-pub fn tine_text::block::Positions::clone(&self) -> tine_text::block::Positions
-impl core::marker::Copy for tine_text::block::Positions
 pub mod tine_text::bound
-pub const tine_text::bound::SOURCE_QUOTE_DEPTH_MAX: usize
 pub fn tine_text::bound::line_quote_depth(&str) -> usize
 pub fn tine_text::bound::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_outline_bounded(&str, bool) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>
 pub fn tine_text::bound::parse_property_references_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_text_bounded(&str, &str) -> core::option::Option<lsdoc::projection::Projection>
-pub fn tine_text::bound::quote_depth_within(&str, usize) -> bool
 pub fn tine_text::bound::trim_block_start(&str) -> &str
 pub enum tine_text::Format
 pub tine_text::Format::Markdown
@@ -53,14 +32,14 @@ pub fn tine_text::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fm
 impl core::marker::Copy for tine_text::Refusal
 impl core::marker::StructuralPartialEq for tine_text::Refusal
 pub struct tine_text::BlockText
-impl tine_text::block::BlockText
-pub fn tine_text::block::BlockText::json(&self) -> alloc::string::String
-pub fn tine_text::block::BlockText::positions(&self) -> tine_text::block::Positions
-pub fn tine_text::block::BlockText::projected(&str, tine_text::Format) -> (Self, lsdoc::projection::Refs)
-pub fn tine_text::block::BlockText::titled(&str, tine_text::Format) -> Self
-pub fn tine_text::block::BlockText::tree(&self) -> &[lsdoc::projection::Block]
-pub fn tine_text::block::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
-pub fn tine_text::block::BlockText::untitled(&str, tine_text::Format) -> Self
+impl tine_text::BlockText
+pub fn tine_text::BlockText::json(&self) -> alloc::string::String
+pub fn tine_text::BlockText::positions(&self) -> tine_text::Positions
+pub fn tine_text::BlockText::projected(&str, tine_text::Format) -> (Self, lsdoc::projection::Refs)
+pub fn tine_text::BlockText::titled(&str, tine_text::Format) -> Self
+pub fn tine_text::BlockText::tree(&self) -> &[lsdoc::projection::Block]
+pub fn tine_text::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
+pub fn tine_text::BlockText::untitled(&str, tine_text::Format) -> Self
 pub struct tine_text::Layout
 impl tine_text::Layout
 pub fn tine_text::Layout::block(&self, usize) -> core::ops::range::Range<usize>
@@ -84,14 +63,14 @@ pub fn tine_text::Layout::clone(&self) -> tine_text::Layout
 impl core::fmt::Debug for tine_text::Layout
 pub fn tine_text::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_text::Positions
-impl tine_text::block::Positions
-pub fn tine_text::block::Positions::content_start(self) -> usize
-pub fn tine_text::block::Positions::cover(self, usize) -> usize
-pub fn tine_text::block::Positions::covers(self, lsdoc::projection::Span) -> core::ops::range::Range<usize>
-pub fn tine_text::block::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<core::ops::range::Range<usize>>
-impl core::clone::Clone for tine_text::block::Positions
-pub fn tine_text::block::Positions::clone(&self) -> tine_text::block::Positions
-impl core::marker::Copy for tine_text::block::Positions
+impl tine_text::Positions
+pub fn tine_text::Positions::content_start(self) -> usize
+pub fn tine_text::Positions::cover(self, usize) -> usize
+pub fn tine_text::Positions::covers(self, lsdoc::projection::Span) -> core::ops::range::Range<usize>
+pub fn tine_text::Positions::cut(self, lsdoc::projection::Span) -> core::option::Option<core::ops::range::Range<usize>>
+impl core::clone::Clone for tine_text::Positions
+pub fn tine_text::Positions::clone(&self) -> tine_text::Positions
+impl core::marker::Copy for tine_text::Positions
 pub struct tine_text::Slot
 pub tine_text::Slot::dedent: usize
 pub tine_text::Slot::indent: usize

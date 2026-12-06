@@ -14,12 +14,13 @@
 //! Content equality: every block's content is develop's `DocBlock.raw`
 //! (`develop_reader`, the frozen reader).
 
+#[path = "develop_reader.rs"]
 mod develop_reader;
 
+use crate::{lf_form, Format, Layout, Refusal};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use tine_text::{lf_form, Format, Layout, Refusal};
 
 /// A page's layout with the text it was read from.
 #[derive(Debug)]
@@ -251,7 +252,7 @@ fn map_theorems_hold(page: &PageText<'_>) {
 /// this crate ends that physical line: the break kinds agree.
 fn check_breaks_against_lsdoc(page: &PageText<'_>, format: Format) {
     let org = format == Format::Org;
-    use tine_text::bound::{quote_depth_within, SOURCE_QUOTE_DEPTH_MAX};
+    use crate::bound::{quote_depth_within, SOURCE_QUOTE_DEPTH_MAX};
     if !quote_depth_within(page.text(), SOURCE_QUOTE_DEPTH_MAX) {
         return;
     }

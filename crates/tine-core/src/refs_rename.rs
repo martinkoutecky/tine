@@ -760,7 +760,7 @@ fn property_edits(
     if raw.is_empty() {
         return Vec::new();
     }
-    let regions = crate::block_regions::parse_document(pre, is_org);
+    let regions = tine_outline::block_regions::parse_document(pre, is_org);
     // (synthesized start, synthesized end, pre start) for each key and value.
     let mut pieces: Vec<(usize, usize, usize)> = Vec::new();
     let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
@@ -1072,7 +1072,7 @@ thread_local! {
 /// literal text (code, in the text or in a property's value) is no macro.
 fn query_edits(
     raw: &str,
-    regions: &crate::block_regions::BlockRegions,
+    regions: &tine_outline::block_regions::BlockRegions,
     is_org: bool,
     renames: &Renames<'_>,
 ) -> Vec<Edit> {

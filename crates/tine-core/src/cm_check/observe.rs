@@ -9,13 +9,13 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
-use crate::block_regions::{BlockRegions, Property};
 use crate::doc::DocBlock;
 use crate::model::Format;
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
 use tine_config::FileNameFormat;
+use tine_outline::block_regions::{BlockRegions, Property};
 
 #[cfg(test)]
 thread_local! {
@@ -79,7 +79,7 @@ pub(crate) fn observe_with_readings(
     };
     let mut roots = doc.roots.as_slice();
     if let Some(pre) = doc.pre_block.as_deref() {
-        let regions = crate::block_regions::parse_document(pre, org);
+        let regions = tine_outline::block_regions::parse_document(pre, org);
         let properties: Vec<&Property> = regions.page_properties().collect();
         let prose = tine_outline::page_preamble::preamble_content_range_in(pre, org, &regions);
         // The header is everything but the prose (the one boundary, an Org
@@ -88,7 +88,7 @@ pub(crate) fn observe_with_readings(
         let after = prose.filter(|p| !pre[p.1..].trim().is_empty());
         if let Some(p) = after.filter(|_| !properties.is_empty()) {
             let text = format!("{}{}", &pre[..p.0], &pre[p.1..]);
-            let regions = crate::block_regions::parse_document(&text, org);
+            let regions = tine_outline::block_regions::parse_document(&text, org);
             let block = projected(&text, org);
             content.header = header_rows(&block, reader, regions.page_properties());
             other_header_text(&block, reader, &regions, &mut content.header);

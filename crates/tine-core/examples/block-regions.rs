@@ -6,7 +6,10 @@ fn main() {
     let result: Vec<_> = fixtures
         .iter()
         .map(|f| {
-            tine_core::block_regions::parse(f["raw"].as_str().unwrap(), f["org"].as_bool().unwrap())
+            tine_outline::block_regions::parse(
+                f["raw"].as_str().unwrap(),
+                f["org"].as_bool().unwrap(),
+            )
         })
         .collect();
     println!("{}", serde_json::to_string(&result).unwrap());

@@ -34,7 +34,7 @@ fn open(fixture: &Fixture) -> (Arc<Store>, HostWriter) {
 
 #[test]
 fn folding_saves_and_reopens_without_changing_authored_rows() {
-    use tine_core::block_regions::{edit, Edit};
+    use tine_outline::block_regions::{edit, Edit};
 
     let _integration_guard = crate::test_transactions::integration_lock();
     for (org, path, source, after) in [
@@ -70,7 +70,7 @@ fn folding_saves_and_reopens_without_changing_authored_rows() {
 
 #[test]
 fn removing_last_org_drawer_entry_saves_only_the_edited_bytes() {
-    use tine_core::block_regions::{parse, Edit};
+    use tine_outline::block_regions::{parse, Edit};
 
     let _integration_guard = crate::test_transactions::integration_lock();
     for nl in ["\n", "\r\n"] {

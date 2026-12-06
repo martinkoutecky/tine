@@ -7,8 +7,8 @@
 //! offered nothing. Invariants: I-2 (one bad file must not refuse the graph),
 //! I-12 (the region answer is lsdoc's). Exemplar: `block_regions::parse`.
 
-use tine_core::block_regions::{parse, parse_document};
 use tine_core::model::{page_title_from_preamble, preamble_read, Format, PreambleRead};
+use tine_outline::block_regions::{parse, parse_document};
 
 /// Every shape lsdoc folds across a blank or whitespace-only line, in both
 /// formats, with LF, CRLF and a lone CR, as a block and as a page preamble.
@@ -28,7 +28,7 @@ const SHAPES: &[(&str, bool)] = &[
     ("#+BEGIN_SRC:\n\n- ", true),
 ];
 
-fn well_formed(raw: &str, r: &tine_core::block_regions::Range) -> bool {
+fn well_formed(raw: &str, r: &tine_outline::block_regions::Range) -> bool {
     r.0 <= r.1 && r.1 <= raw.len() && raw.is_char_boundary(r.0) && raw.is_char_boundary(r.1)
 }
 

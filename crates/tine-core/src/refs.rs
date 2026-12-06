@@ -191,7 +191,7 @@ impl ReferenceSourceExclusions {
 // `normalize`, `rename_*` (whose sites come from the same evidence, `refs_rename.rs`),
 // `block_id` and the bracket-link/block-ref helpers.
 
-pub use crate::block_regions::block_id;
+pub use tine_outline::block_regions::block_id;
 
 /// Read a `[label](target)` starting at the leading `[`. The target is read with
 /// BALANCED parens, so a URL that contains parens — `((uuid))`, `…/Foo_(bar)` — is
@@ -238,7 +238,7 @@ pub fn as_block_ref(url: &str) -> Option<&str> {
         .map(str::trim)
 }
 
-pub use crate::block_regions::is_linkable_property_separator;
+pub use tine_outline::block_regions::is_linkable_property_separator;
 
 #[path = "refs_rename.rs"]
 pub(crate) mod rename;

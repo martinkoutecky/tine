@@ -161,7 +161,7 @@ fn stored_queries(raw: &str, org: bool) -> Vec<Value> {
             _ => json!({"given": serde_json::to_string(f).unwrap()}),
         }
     }
-    let regions = tine_core::block_regions::parse(raw, org);
+    let regions = tine_outline::block_regions::parse(raw, org);
     query_macro_extents(raw)
         .into_iter()
         .filter(|extent| !regions.literal_at(extent.start))
@@ -1688,7 +1688,7 @@ pub fn compare_file_names(view: &WholeGraph, spec: &GraphSpec) -> Vec<Diff> {
             else {
                 continue;
             };
-            let decoded = tine_core::block_regions::reference_target_name(
+            let decoded = tine_outline::block_regions::reference_target_name(
                 "file",
                 &value,
                 &label,

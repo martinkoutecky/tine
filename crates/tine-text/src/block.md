@@ -1,4 +1,4 @@
-# `tine_text::block`: the interface
+# `tine_text::BlockText`: the interface
 
 The public items of `block.rs`, each with the question it answers.
 `tests/interface.rs` compares the first column with the module's `pub` items;

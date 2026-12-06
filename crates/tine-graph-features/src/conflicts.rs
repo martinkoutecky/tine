@@ -402,7 +402,7 @@ pub(crate) struct PreRegions {
 
 pub(crate) fn pre_regions(text: &str, fmt: Format) -> PreRegions {
     let org = fmt == Format::Org;
-    let regions = tine_core::block_regions::parse_document(text, org);
+    let regions = tine_outline::block_regions::parse_document(text, org);
     let mut found = PreRegions {
         props: HashMap::new(),
         containers: Vec::new(),
