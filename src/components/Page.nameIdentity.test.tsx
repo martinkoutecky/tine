@@ -3,10 +3,15 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
+import { applyConfigDerivedState } from "../graph";
+import { setGraphMeta } from "../graphSession";
+import { setJournalFormats } from "../journal";
+import { mockBackend } from "../mock";
 import { pageIdentityKey } from "../pageIdentity";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { applySidebarSession } from "../ui";
+import { setToasts } from "../toasts";
 import type { PageInventory, PageInventoryEntry, PageRead } from "../types";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
@@ -24,6 +29,9 @@ afterEach(() => {
   resetStore();
   resetTabsToJournals();
   resetPageIndex();
+  setGraphMeta(null);
+  setJournalFormats(null, null);
+  setToasts([]);
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -70,6 +78,44 @@ async function clickLink(host: HTMLElement, shiftKey = false) {
   });
   link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
 }
+
+it.each([
+  ["yy-MM-dd", "2026-11-02", "November 2026 entry"],
+  ["dd.MM.yy", "2026-11-02", "November 2026 entry"],
+  ["yy-MM-dd", "26-11-02", null],
+  ["dd.MM.yy", "02.11.26", null],
+  ["yyyy-MM-dd", "26-11-02", null],
+  ["yyyy-MM-dd", "26_11_02", null],
+  ["MMM do, yyyy", "Nov 2nd, 26", null],
+] as const)("follows a date-shaped link under %s: [[%s]]", async (pattern, name, content) => {
+  const graph = mockBackend({ files: {
+    "logseq/config.edn": `{:journal/page-title-format "${pattern}"}`,
+    "journals/1926_11_02.md": "- November 1926 entry\n",
+    "journals/2026_11_02.md": "- November 2026 entry\n",
+    "pages/Links.md": `- [[${name}]]\n`,
+  } });
+  const loaded = await graph.loadGraph("");
+  if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
+  applyConfigDerivedState(loaded.meta, null);
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  vi.spyOn(backend(), "pageInventory").mockImplementation(graph.pageInventory);
+  await refreshPageIndex();
+  mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Links", pageKind: "page" });
+  const host = mount(() => <PageView />);
+  await clickLink(host);
+  if (content) {
+    const journalRead = await vi.waitFor(() => {
+      const readIndex = read.mock.calls.findIndex(([, kind]) => kind === "journal");
+      expect(readIndex).toBeGreaterThanOrEqual(0);
+      return read.mock.results[readIndex].value;
+    });
+    expect(journalRead).toMatchObject({ id: "journals/2026_11_02.md", name: "Nov 2nd, 2026" });
+    await vi.waitFor(() => expect(host.textContent).toContain(content));
+  } else {
+    expect(mainPaneRouter.route()).toMatchObject({ name, pageKind: "page" });
+    await vi.waitFor(() => expect(host.querySelector(".page-trailing-block-target")).not.toBeNull());
+  }
+});
 
 it.each([
   ["Foo", "page", "pages/Foo.md", "pages/x.md"],

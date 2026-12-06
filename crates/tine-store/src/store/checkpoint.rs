@@ -169,7 +169,9 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // Older caches rebuild.
 // 44 (one read for the index): an indexed block's cached header carries the
 // parse's marker and priority ranges. Older caches rebuild.
-pub(crate) const FORMAT: u32 = 44;
+// 45 (four-digit journal years): rebuild cached day claims, name indexes and
+// memoized answers that used to accept a short year in a yyyy field.
+pub(crate) const FORMAT: u32 = 45;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.16";

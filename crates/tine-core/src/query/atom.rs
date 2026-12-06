@@ -356,14 +356,10 @@ fn classify_day(text: &str, config: &ParseConfig) -> Option<i64> {
 }
 
 fn iso_day(text: &str) -> Option<i64> {
-    let mut parts = text.split('-');
-    let year: i32 = parts.next()?.parse().ok()?;
-    let month: u32 = parts.next()?.parse().ok()?;
-    let day: u32 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || text.len() != 10 {
+    if text.len() != 10 || text.contains('_') {
         return None;
     }
-    valid_day(year, month, day)
+    JournalDate::from_file_stem(text).map(|day| day.ordinal_key())
 }
 
 fn compact_day(text: &str) -> Option<i64> {
