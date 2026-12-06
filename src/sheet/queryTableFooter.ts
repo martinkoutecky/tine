@@ -1,4 +1,4 @@
-import type { QueryFooterCell } from "../components/SheetAggregateFooter";
+import type { QueryFooterCell } from "./SheetAggregateFooter";
 import { querySummary, type QueryAggFn } from "../query";
 import type { QueryStatistics, ViewSettings } from "../query";
 import type { FieldId } from "./fields";

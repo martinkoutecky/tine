@@ -5,8 +5,10 @@ import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { datePicker, closeDatePicker, firstDayOfWeek, type DatePickerTarget } from "../ui";
 import { readSchedule, setSchedule } from "../document";
-import { fieldLabel, readField, writeCellVisibly, writeFieldVisibly, type FieldId } from "../sheet/fields";
-import { daysInCalendarMonth, parseIsoDateLike, utcCalendarMillis } from "../sheet/typed";
+import {
+  fieldLabel, readField, writeCellVisibly, writeFieldVisibly, type FieldId, daysInCalendarMonth,
+  parseIsoDateLike, utcCalendarMillis,
+} from "../sheet";
 import { registerTransientLayer } from "../transientLayers";
 import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 

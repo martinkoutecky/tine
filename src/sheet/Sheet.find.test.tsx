@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { cellSel } from "../actions";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../components/Block";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
-import { revealFindSheetBlock } from "../sheet/find";
+import { revealFindSheetBlock } from "./find";
 
 beforeAll(initParser);
 afterEach(() => { resetStore(); document.body.innerHTML = ""; });

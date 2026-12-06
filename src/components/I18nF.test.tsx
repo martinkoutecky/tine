@@ -10,7 +10,7 @@ import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilte
 import type { ConflictObject, DiffRow } from "../types";
 import type { Filter, Query } from "../query/queryIr";
 import { PdfOutlineTree } from "./PdfOutlineTree";
-import { SheetAggregateFooterCell } from "./SheetAggregateFooter";
+import { SheetAggregateFooterCell } from "../sheet/SheetAggregateFooter";
 import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu } from "../ui";
 import { buildBoardColumns } from "../sheet/boardColumns";

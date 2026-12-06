@@ -12,13 +12,13 @@ describe("OG-DUPAL1 shared computation owners", () => {
   });
   it("F08 I-12: sheet focus, offset and menu primitives use sheet/selection.ts and sheet/interactions.ts", () => {
     for (const panel of ["SheetBoard", "SheetTable", "SheetGrid"]) {
-      const text = source(`src/components/${panel}.tsx`);
+      const text = source(`src/sheet/${panel}.tsx`);
       expect(text).toContain("cellIsSelected(");
       expect(text).toContain("sheetCellMenu(");
       expect(text).not.toMatch(/openSheetCellContextMenu|caretRangeFromPoint|Math\.ceil\(\(row \+ 1\)/);
     }
-    expect(source("src/components/SheetGrid.tsx")).toContain("cellIsInLegacyRange(");
-    const grid = source("src/components/SheetGrid.tsx");
+    expect(source("src/sheet/SheetGrid.tsx")).toContain("cellIsInLegacyRange(");
+    const grid = source("src/sheet/SheetGrid.tsx");
     expect(grid.slice(grid.indexOf("function inSelectedRange"), grid.indexOf("function SheetGridCell"))).not.toMatch(/Math\.min\(sel\.anchor/);
   });
   it("F10 I-12: clipboard formatting and ancestry belong to edits/serialize.ts shared primitives", () => {

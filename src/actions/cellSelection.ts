@@ -5,8 +5,7 @@
 import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { blockIsGridView } from "../document";
-import type { SheetCellCtx } from "../sheet/context";
-import type { CellSel, RangeSel, SheetSel } from "../sheet/selection";
+import type { SheetCellCtx, CellSel, RangeSel, SheetSel } from "../sheet";
 
 const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
 const selectionOwners = new ChangeKeyRegistry();

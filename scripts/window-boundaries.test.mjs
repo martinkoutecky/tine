@@ -211,6 +211,53 @@ test("src/query is entered through its index only, by every import form", () => 
   ]);
 });
 
+test("src/sheet is entered through its index only", () => {
+  const sheet = {
+    "src/sheet/index.ts": 'export { SheetTable } from "./SheetTable";\n',
+    "src/sheet/SheetTable.tsx": "export const SheetTable = 1;\n",
+    "src/sheet/config.ts": "export const config = 1;\nexport type Config = number;\n",
+    "src/sheet/matrix.ts": "export const matrix = 1;\n",
+    "src/sheet/aggregate.ts": "export const aggregate = 1;\n",
+    "src/sheet/selection.ts": "export const selection = 1;\n",
+    "src/sheet/tablePresentation.ts": "export const presentation = 1;\n",
+    "src/sheet/inside.ts": 'export { config } from "./config";\n',
+    "src/site.ts": 'export { SheetTable } from "./sheet";\n',
+    "src/mock.ts": 'export { config } from "./sheet/config";\n',
+    "src/site.test.tsx": 'export { SheetTable } from "./sheet/SheetTable";\n',
+    "src/tests/driver.ts": 'export { config } from "../sheet/config";\n',
+    "src/testSetup.render.ts": 'export type S = typeof import("./sheet/config");\n',
+    "src/document/model.ts": 'export { config } from "../sheet/config";\n',
+    "src/document/history.ts": 'export { matrix } from "../sheet/matrix";\n',
+    "src/document/workingSet.ts": 'export { matrix } from "../sheet/matrix";\n',
+    "src/navigation/panes.ts": 'export { selection } from "../sheet/selection";\n',
+    "src/query/queryDisplayDraft.ts": 'export { aggregate } from "../sheet/aggregate";\nexport { presentation } from "../sheet/tablePresentation";\n',
+    "src/query/queryViewProperties.ts": 'export { aggregate } from "../sheet/aggregate";\n',
+  };
+  assert.deepEqual(violations(sheet), []);
+  assert.deepEqual(violations({
+    ...sheet,
+    "src/deep-component.ts": 'import { SheetTable } from "./sheet/SheetTable";\nexport const view = SheetTable;\n',
+    "src/deep-dynamic.ts": 'export const lazy = () => import("./sheet/SheetTable");\n',
+    "src/deep-reexport.ts": 'export { config } from "./sheet/config";\n',
+    "src/deep-type.ts": 'import type { Config } from "./sheet/config";\nexport const c: Config = 1;\n',
+    "src/document/model.ts": 'export { SheetTable } from "../sheet";\n',
+    "src/document/history.ts": 'export { config } from "../sheet/config";\n',
+    "src/navigation/panes.ts": 'export { SheetTable } from "../sheet";\n',
+    "src/query/queryDisplayDraft.ts": 'export { SheetTable } from "../sheet";\n',
+    "src/query/queryViewProperties.ts": 'export { presentation } from "../sheet/tablePresentation";\n',
+  }), [
+    "sheet-index-only: src/deep-component.ts -> src/sheet/SheetTable.tsx",
+    "sheet-index-only: src/deep-dynamic.ts -> src/sheet/SheetTable.tsx",
+    "sheet-index-only: src/deep-reexport.ts -> src/sheet/config.ts",
+    "sheet-index-only: src/deep-type.ts -> src/sheet/config.ts",
+    "sheet-document-matrix-only: src/document/history.ts -> src/sheet/config.ts",
+    "sheet-document-config-only: src/document/model.ts -> src/sheet/index.ts",
+    "sheet-panes-selection-only: src/navigation/panes.ts -> src/sheet/index.ts",
+    "sheet-query-aggregate-only: src/query/queryViewProperties.ts -> src/sheet/tablePresentation.ts",
+    "sheet-query-draft-codecs-only: src/query/queryDisplayDraft.ts -> src/sheet/index.ts",
+  ].sort());
+});
+
 test("src/text and src/render/export are entered through their index only, and src/document never imports src/editor", () => {
   const folders = {
     ...documentFolder,

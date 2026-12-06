@@ -4,6 +4,10 @@ The public items of `block.rs`, each with the question it answers.
 `tests/interface.rs` compares the first column with the module's `pub` items;
 an item added to or removed from either side fails it.
 
+When a caller has source without a read, `bound::block_content_start(raw)`
+answers where the same leading trim ends, in UTF-8 bytes. Its work is bounded
+by the leading whitespace. An existing read carries the offset in `Positions`.
+
 | Item | Question it answers |
 |---|---|
 | `BlockText` | one read of a block's stored text (closed: no `Deref`, `AsRef<str>`, `Display`, `Debug` or `Serialize`) |

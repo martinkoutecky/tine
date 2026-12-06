@@ -5,7 +5,7 @@ import { SheetBoard } from "./SheetBoard";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc, type Node, type FeedPage } from "../document/model";
-import * as formula from "../sheet/formula";
+import * as formula from "./formula";
 
 beforeAll(initParser);
 afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.innerHTML = ""; });

@@ -3,10 +3,10 @@ import { cellSel } from "../actions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
-import { Block, SurfaceContext } from "./Block";
-import { ContextMenu } from "./ContextMenu";
+import { Block, SurfaceContext } from "../components/Block";
+import { ContextMenu } from "../components/ContextMenu";
 import { __sheetTableTestHooks, SheetTable as ActualSheetTable } from "./SheetTable";
-import { DatePicker } from "./DatePicker";
+import { DatePicker } from "../components/DatePicker";
 import { initParser } from "../render/parse";
 import { blockProperty, pageByName, readPageProperty, redo, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
@@ -19,7 +19,7 @@ import {
   setCellRangeSelection,
   setCellSel,
   startCellEditing,
-} from "../sheet/selection";
+} from "./selection";
 import { editingId, editingOwner } from "../editorController";
 import type { RefGroup } from "../types";
 import { installKeybindings } from "../keybindings";

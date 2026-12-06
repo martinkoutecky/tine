@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "./Block";
+import { Block } from "../components/Block";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { doc, type Node, type FeedPage, setDoc } from "../document/model";
 import { current } from "../navigation";
-import { resetCellSelectionForTests } from "../sheet/selection";
+import { resetCellSelectionForTests } from "./selection";
 import { editingId } from "../editorController";
 
 beforeAll(async () => { await initParser(); });

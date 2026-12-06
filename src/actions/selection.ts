@@ -6,7 +6,7 @@ import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { activeSurface, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
 import { blockSelectionStarted, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
-import type { SheetSel } from "../sheet/selection";
+import type { SheetSel } from "../sheet";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../copySettings";
 import { pushToast } from "../toasts";

@@ -3,7 +3,7 @@ import { settings } from "./settingDefinitions";
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { filePref, readFileString } from "../prefs";
 import { backend } from "../backend";
-import { exportSheets } from "../sheet/exportSheets";
+import { exportSheets } from "../sheet";
 import { graphMeta } from "../graphSession";
 import { switchGraph } from "../graph";
 import { bindingOwner, readOwned, writeOwned } from "../owned";

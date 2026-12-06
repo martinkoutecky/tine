@@ -5,7 +5,7 @@ import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "../query";
 import { pageTarget, open, whereOf } from "../navigation";
-import { fieldLabel, isFieldId } from "../sheet/fields";
+import { fieldLabel, isFieldId } from "../sheet";
 import { openPagePropertiesFromRow } from "../queryPageProps";
 
 // Presentation parts of a query block's answer: page rows, the engine's

@@ -1,20 +1,20 @@
 import { t } from "../i18n";
 import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
-import { registerFindSheet, sheetFindChild } from "../sheet/find";
-import { sheetClickOffset, sheetCellMenu } from "../sheet/interactions";
+import { registerFindSheet, sheetFindChild } from "./find";
+import { sheetClickOffset, sheetCellMenu } from "./interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode } from "../document";
 import { visibleBody } from "../render/block";
 import { effectiveHeadingLevel, facetsOf } from "../render/facets";
-import { sheetConfig } from "../sheet/config";
+import { sheetConfig } from "./config";
 import {
   buildMatrixWindow,
   noteMatrixWindowColumns,
   observeMatrixDimensions,
   type MatrixCell,
-} from "../sheet/matrix";
-import { collectAggregateColumns } from "../sheet/aggregate";
-import { SheetCellContext, type SheetCellCtx } from "../sheet/context";
+} from "./matrix";
+import { collectAggregateColumns } from "./aggregate";
+import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
   cellSurfaceKey,
   colSeamSel,
@@ -25,19 +25,19 @@ import {
   setCellSel,
   startCellEditing,
   type SheetSel,
-} from "../sheet/selection";
+} from "./selection";
 import {
   beginCellPointerSelection,
   sheetGridIdFromEventTarget,
-} from "../sheet/pointerSelection";
-import { setColumnWidth } from "../sheet/mutations";
+} from "./pointerSelection";
+import { setColumnWidth } from "./mutations";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { editingId, editingOwner, startEditing } from "../editorController";
 import { openSheetContextMenu } from "../ui";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
-import { Editor, SurfaceContext } from "./Block";
-import { Rendered, detectMacro } from "./Rendered";
+import { Editor, SurfaceContext } from "../components/Block";
+import { Rendered, detectMacro } from "../components/Rendered";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";

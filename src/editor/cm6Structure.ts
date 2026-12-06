@@ -15,9 +15,7 @@ import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import { type CollapseSurfaceApi } from "../components/Block";
 import type { RowHost } from "../components/block/embedRowHost";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
-import type { SheetCellCtx } from "../sheet/context";
-import { gridNestedBlock, openGridTarget, type StructuralWriters } from "../sheet/gridEditMove";
-import { gridEntry } from "../sheet/gridNeighbour";
+import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, type KeySplice } from "./keyIntent";
 
