@@ -7,7 +7,7 @@ import { rawText, renderEnglish } from "../i18n";
 vi.mock("../owned", async (orig) => ({ ...await orig<typeof import("../owned")>(), graphOwner: () => () => true }));
 vi.mock("../sheet/exportSheets", () => ({ exportSheets: async () => [] }));
 vi.mock("../ui", async original => ({ ...await original<typeof import("../ui")>(), closeQueryExport: vi.fn(), openSettings: vi.fn() }));
-vi.mock("../toasts", () => ({ pushToast: vi.fn() }));
+vi.mock("../toasts", async original => ({ ...await original<typeof import("../toasts")>(), pushToast: vi.fn() }));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const request = { argument: "(task TODO)", dialect: "macro-query", properties: [], name: "Tasks" } as never;
 let dispose: (() => void) | undefined;

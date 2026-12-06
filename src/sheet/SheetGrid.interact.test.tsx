@@ -3,9 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { readFileSync } from "node:fs";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../components/Block";
 import { SheetGrid } from "./SheetGrid";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
 import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";
@@ -22,7 +22,7 @@ import {
   resetCellSelectionForTests,
   rowSeamSel,
   setCellSel,
-} from "../sheet/selection";
+} from "./selection";
 
 beforeAll(async () => {
   await initParser();

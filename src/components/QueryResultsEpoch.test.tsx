@@ -7,7 +7,7 @@ import { backend } from "../backend";
 import { adoptResults, beginResultsChange, captureResultsTicket, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { SheetTable } from "./SheetTable";
+import { SheetTable } from "../sheet/SheetTable";
 import { collapseQueryResults } from "./QueryCollapse";
 import { openQueryResultsCopy } from "./queryResultsCopy";
 import { closeExportModal, exportModal } from "../ui";

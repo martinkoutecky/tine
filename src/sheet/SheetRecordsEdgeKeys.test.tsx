@@ -8,7 +8,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block, OutlineScopeContext } from "./Block";
+import { Block, OutlineScopeContext } from "../components/Block";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
@@ -18,7 +18,7 @@ import type { RefGroup } from "../types";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { installKeybindings } from "../keybindings";
 import { editingId, editingOwner, endEdit } from "../editorController";
-import { resetCellSelectionForTests, setCellSel } from "../sheet/selection";
+import { resetCellSelectionForTests, setCellSel } from "./selection";
 import { maybeEditorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { setWorkflow } from "../ui";

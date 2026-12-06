@@ -1,8 +1,8 @@
 import type { JSX } from "solid-js";
 import { blockExternalId, pageByName } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
-import { recordFacets } from "../sheet/tableFields";
-import type { FormulaEvalRow } from "../sheet/formulaEval";
+import { recordFacets } from "../sheet";
+import type { FormulaEvalRow } from "../sheet";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { open, whereOf } from "../navigation";
 

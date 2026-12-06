@@ -55,7 +55,7 @@ import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, Med
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
-import type { SheetExport, SheetInput, SheetScope } from "./sheet/staticExport";
+import type { SheetExport, SheetInput, SheetScope } from "./sheet";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";

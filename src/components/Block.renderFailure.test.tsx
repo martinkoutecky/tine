@@ -9,7 +9,7 @@ import { endEdit } from "../editorController";
 import { Block } from "./Block";
 import { RefBlocks } from "./RefBlocks";
 import { FailureBoundary } from "./FailureBoundary";
-import { SheetTable } from "./SheetTable";
+import { SheetTable } from "../sheet/SheetTable";
 import { setDoc } from "../document/model";
 import { StickyAncestor } from "./StickyAncestor";
 import * as inline from "../render/inline";

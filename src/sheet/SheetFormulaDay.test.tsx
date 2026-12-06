@@ -14,7 +14,7 @@ import { SheetBoard } from "./SheetBoard";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc, type FeedPage, type Node } from "../document/model";
-import * as formula from "../sheet/formula";
+import * as formula from "./formula";
 import { localDayKey, resyncCurrentDayForTest, setCurrentDayKeyForTest } from "../journal";
 
 const FIRST = new Date(2030, 6, 15, 23, 0);

@@ -7,11 +7,12 @@ import {
 } from "../document";
 import { startEditing, type EditorSelection } from "../editorController";
 import { msg } from "../i18n";
-import type { SheetCellCtx } from "../sheet/context";
-import { gridEditKey, gridNestedBlock, type StructuralWriters } from "../sheet/gridEditMove";
-import { appendSheetCellChild } from "../sheet/mutations";
-import { sheetFaceGridId, sheetOutlineNeighbor } from "../sheet/outlineNavigation";
-import { cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit } from "../sheet/selection";
+import type { SheetCellCtx } from "../sheet";
+import {
+  gridEditKey, gridNestedBlock, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,
+  sheetOutlineNeighbor, cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit,
+  selectTopRowSeamAfterEdit,
+} from "../sheet";
 import {
   caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty,
   isPropertiesOnly, multilineExitTrim, SHEET_CELL_HIDE, splitProps, type HidePolicy,

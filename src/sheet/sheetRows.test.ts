@@ -18,7 +18,7 @@ describe("sheet source rows", () => {
   });
 
   it("is the only place the table and the board build their source rows (I-12)", () => {
-    for (const file of ["src/components/SheetTable.tsx", "src/components/SheetBoard.tsx"]) {
+    for (const file of ["src/sheet/SheetTable.tsx", "src/sheet/SheetBoard.tsx"]) {
       const source = readFileSync(file, "utf8");
       expect(source, file).toContain("sheetSourceRows(");
       expect(source, file).not.toMatch(/g\.blocks\.map\(/);

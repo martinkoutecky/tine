@@ -1,7 +1,7 @@
 // Browser component fixture: production math, swipe listeners and movable cards.
 import { render } from "solid-js/web";
 import { MathView } from "../../src/render/inline";
-import { SheetBoard } from "../../src/components/SheetBoard";
+import { SheetBoard } from "../../src/sheet/SheetBoard";
 import { setDoc } from "../../src/document/model";
 import { initParser } from "../../src/render/parse";
 import { attachBlockSwipe } from "../../src/blockSwipe";

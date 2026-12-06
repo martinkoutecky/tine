@@ -2,11 +2,11 @@ import { Show, createMemo, type JSX } from "solid-js";
 import { clearOnBindingInvalidated } from "../binding";
 import { InlineText } from "../render/inline";
 import { AstBody } from "../render/body";
-import { BlockRenderBoundary } from "./BlockRenderBoundary";
+import { BlockRenderBoundary } from "../components/BlockRenderBoundary";
 import { blockDirAttr } from "../render/textDirection";
 import { sourceFormatForPage } from "../document";
-import { rowRaw, tableRowTitle } from "../sheet/tableFields";
-import type { FormulaEvalRow } from "../sheet/formulaEval";
+import { rowRaw, tableRowTitle } from "./tableFields";
+import type { FormulaEvalRow } from "./formulaEval";
 
 // Render-once row bodies survive remounts, and reset when the graph changes.
 export const renderedSheetRows = new Set<string>();

@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { SheetAggregateFooterCell } from "../components/SheetAggregateFooter";
+import { SheetAggregateFooterCell } from "./SheetAggregateFooter";
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });

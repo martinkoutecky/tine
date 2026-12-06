@@ -18,8 +18,6 @@ import { TagTableToggle, TagPageTable } from "./Page";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (props: { blocks: BlockDto[] }) =>
   <div><For each={props.blocks}>{block => <span>{block.raw}</span>}</For></div> }));
-vi.mock("../sheet/SheetTable", () => ({ SheetTable: (props: { groups: RefGroup[] }) =>
-  <div><For each={props.groups}>{group => <span>{group.blocks[0]?.raw}</span>}</For></div> }));
 
 let rev = 0;
 let dispose: (() => void) | undefined;

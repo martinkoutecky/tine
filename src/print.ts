@@ -9,7 +9,7 @@ import { msg } from "./i18n";
 // drop most of a long page. The core-rendered document is complete and unstyled by
 // the app chrome, so the PDF is the page, nothing else.
 import { backend } from "./backend";
-import { exportSheets } from "./sheet/exportSheets";
+import { exportSheets } from "./sheet";
 import { graphOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { pushToast } from "./toasts";
