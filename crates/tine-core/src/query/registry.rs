@@ -21,10 +21,10 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::doc::property_key_norm;
 use crate::query::atom::ParseConfig;
 use crate::query::atom::{atom_key, Atom, AtomFormat};
 use tine_query::ir::{Cardinality, ObservedType, RegistryRow, RegistrySnapshot};
+use tine_text::property_keys::fold_property_key;
 
 /// The declaration key (Q9): `tine.type:: <type>` on the page whose name is the
 /// property key.
@@ -49,7 +49,7 @@ pub struct OwnerRow {
     pub page_id: String,
     /// The raw key as the source line spelled it.
     pub source_name: String,
-    /// `property_key_norm(source_name)` — the key rows of one owner group by.
+    /// `fold_property_key(source_name)` — the key rows of one owner group by.
     pub normalized_name: String,
     /// Source order of the property line within its owner — the same number the
     /// physical producers write into `properties.ordinal` (E3).
@@ -141,7 +141,7 @@ impl Registry {
 
     pub fn row(&self, key: &str) -> Option<&RegistryRow> {
         self.index
-            .get(&property_key_norm(key))
+            .get(&fold_property_key(key))
             .map(|index| &self.rows[*index])
     }
 
@@ -253,7 +253,7 @@ pub fn patch_registry(
                 rows.insert(row.normalized_name.clone(), row);
             }
             None => {
-                rows.remove(&property_key_norm(&key));
+                rows.remove(&fold_property_key(&key));
             }
         }
     }
@@ -286,14 +286,14 @@ pub fn is_internal_key(normalized: &str, config: &ParseConfig) -> bool {
     }
     if crate::query::internal_property_keys()
         .iter()
-        .any(|key| property_key_norm(key) == normalized)
+        .any(|key| fold_property_key(key) == normalized)
     {
         return true;
     }
     config
         .hidden_properties
         .iter()
-        .any(|key| property_key_norm(key.trim_start_matches(':')) == normalized)
+        .any(|key| fold_property_key(key.trim_start_matches(':')) == normalized)
 }
 
 /// Per-owner accumulation while the row stream is consumed.
@@ -333,9 +333,9 @@ pub fn build_registry(
             }
         };
         let normalized = if row.normalized_name.is_empty() {
-            property_key_norm(&row.source_name)
+            fold_property_key(&row.source_name)
         } else {
-            property_key_norm(&row.normalized_name)
+            fold_property_key(&row.normalized_name)
         };
         if normalized.is_empty() {
             continue;
@@ -641,7 +641,7 @@ mod tests {
             owner_id: owner.into(),
             page_id: "p1".into(),
             source_name: key.into(),
-            normalized_name: property_key_norm(key),
+            normalized_name: fold_property_key(key),
             ordinal,
             value: value.into(),
         }

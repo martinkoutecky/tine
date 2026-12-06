@@ -1,7 +1,7 @@
 //! A table or board cell's property write (`Edit::Property { exact: true }`)
 //! never changes a property line spelled differently from its column, such as
 //! `ready::` under a `Ready` column: Logseq reads every spelling that agrees
-//! under `property_key_norm` as one property. Rows without another spelling
+//! under `fold_property_key` as one property. Rows without another spelling
 //! write exactly as the non-cell (`exact: false`) form does.
 
 use tine_outline::block_regions::{edit, Edit, OTHER_SPELLING_ERROR};

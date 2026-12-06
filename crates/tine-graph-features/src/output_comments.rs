@@ -25,7 +25,7 @@ pub(crate) fn is_comment_properties(properties: &[(String, String)], has_parent:
 pub(crate) fn included(choice: Option<bool>, properties: &[(String, String)]) -> bool {
     choice.unwrap_or_else(|| {
         !properties.iter().any(|(k, v)| {
-            tine_core::doc::property_key_norm(k) == "tine.comments" && v.trim() == "false"
+            tine_text::property_keys::fold_property_key(k) == "tine.comments" && v.trim() == "false"
         })
     })
 }
@@ -65,10 +65,9 @@ pub(crate) fn open_annotation(properties: &[(String, String)], out: &mut String)
     }
     out.push_str("<aside class=\"comment\"><header>Comment");
     for key in ["tine.author", "tine.date"] {
-        if let Some((_, value)) = properties
-            .iter()
-            .find(|(k, v)| tine_core::doc::property_key_norm(k) == key && !v.trim().is_empty())
-        {
+        if let Some((_, value)) = properties.iter().find(|(k, v)| {
+            tine_text::property_keys::fold_property_key(k) == key && !v.trim().is_empty()
+        }) {
             out.push_str(" · ");
             out.push_str(&escape(&value));
         }

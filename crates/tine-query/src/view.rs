@@ -22,7 +22,7 @@ fn raw_property<'a>(block_properties: &'a [(String, String)], name: &str) -> Opt
     let wanted = format!("{VIEW_PROPERTY_PREFIX}{name}");
     block_properties
         .iter()
-        .find(|(key, _)| tine_outline::property_visibility::normalize(key) == wanted)
+        .find(|(key, _)| tine_text::property_keys::fold_property_key(key) == wanted)
         .map(|(_, value)| value.as_str())
 }
 

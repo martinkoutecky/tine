@@ -4,8 +4,8 @@
 
 use crate::block_regions::Range;
 use crate::editor_text::js_trim;
-use crate::property_visibility::normalized_chars;
 use lsdoc::ast::{Block, Span};
+use tine_text::property_keys::folded_property_key_bytes;
 use tine_text::{bound::trim_block_start, BlockText, Format, Positions};
 
 /// The text format of a block given as Org or not.
@@ -169,10 +169,12 @@ pub fn declared_property_value<'a>(
     properties: impl Iterator<Item = (&'a str, &'a str)>,
     key: &str,
 ) -> Option<&'a str> {
-    let key = normalized_chars(key);
-    properties
-        .into_iter()
-        .find_map(|(name, value)| normalized_chars(name).eq(key.clone()).then_some(value))
+    let key = folded_property_key_bytes(key);
+    properties.into_iter().find_map(|(name, value)| {
+        folded_property_key_bytes(name)
+            .eq(key.clone())
+            .then_some(value)
+    })
 }
 
 /// The block's own list type, trimmed.
