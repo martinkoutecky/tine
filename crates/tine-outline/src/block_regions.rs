@@ -44,7 +44,7 @@ pub fn is_linkable_property_separator(ch: char) -> bool {
     ch == ',' || ch == '，'
 }
 
-use crate::block_text::{content_start, first_line_end, headline_end, text_format, Coords};
+use crate::block_text::{headline_end, line_end_after, text_format, Coords};
 use crate::page_filename as reference_filename;
 pub use crate::swallowed_rows::{extend_author_facet, strip_swallowed_rows};
 use tine_text::{BlockText, Positions};
@@ -804,7 +804,9 @@ impl BlockRegions {
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
     fn title_end(&self, raw: &str, org: bool) -> usize {
-        let lead = content_start(raw);
+        #[cfg(test)]
+        crate::block_text::LEAD_SCANS.with(|n| n.set(n.get() + 1));
+        let lead = tine_text::bound::block_content_start(raw);
         // If the first thing is a literal container, insert after it, never into it.
         if let Some(r) = self.literals.iter().find(|r| r.0 == lead) {
             whole_line(raw, *r).1
@@ -821,7 +823,8 @@ impl BlockRegions {
             // An Org block's first line is its heading, so it stays the title.
             raw[..lead].rfind('\n').map_or(0, |p| p + 1)
         } else {
-            self.headline_end.unwrap_or_else(|| first_line_end(raw))
+            self.headline_end
+                .unwrap_or_else(|| line_end_after(raw, lead))
         }
     }
     fn head_end(&self, raw: &str, org: bool) -> usize {
@@ -1372,6 +1375,21 @@ impl BlockRegions {
 /// Parse and edit one block. Use `BlockRegions::apply` when its AST is cached.
 pub fn edit(raw: &str, org: bool, request: Edit) -> Result<String, String> {
     parse(raw, org).apply(raw, org, request)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block_text::LEAD_SCANS;
+
+    #[test]
+    fn title_placement_measures_padding_once() {
+        let raw = "\n \tTitle\nBody";
+        let regions = parse(raw, true);
+        LEAD_SCANS.with(|n| n.set(0));
+        assert_eq!(regions.title_end(raw, true), "\n \tTitle\n".len());
+        assert_eq!(LEAD_SCANS.with(|n| n.replace(0)), 1);
+    }
 }
 
 /// A `&'static str` field; an alias so serde does not infer a `'de: 'static`
