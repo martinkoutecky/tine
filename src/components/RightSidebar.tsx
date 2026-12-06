@@ -36,7 +36,7 @@ import { endEditForSurface } from "../editorController";
 import { FailureBoundary } from "./FailureBoundary";
 import { isHTMLElementNode, mainWindow } from "../windowRealm";
 import { rightSidebarFocusRequest } from "../ui";
-import { QueryMacro } from "./Macro";
+import { QueryMacro } from "../query/QueryMacro";
 import { openThreadsMacroBody, setCommentReviewAuthor } from "../commentReviewQuery";
 
 function surfaceKey(item: SidebarItem): string {

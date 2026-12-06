@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { QueryMacroActions } from "./QueryMacroActions";
+import { QueryMacroActions } from "../query/QueryMacroActions";
 import * as definitions from "../quickShare/definitions";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";

@@ -9,7 +9,7 @@ import { Sidebar } from "./components/Sidebar";
 import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon } from "./components/ShareIcon";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./components/Page";
-import { QueryWorkspace } from "./components/QueryWorkspace";
+import { QueryWorkspace } from "./query/ui";
 import { ConflictOverview } from "./components/ConflictOverview";
 import { AllPages } from "./components/AllPages";
 import { Namespaces } from "./components/Namespaces";

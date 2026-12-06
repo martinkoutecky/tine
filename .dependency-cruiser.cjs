@@ -48,11 +48,11 @@ module.exports = {
       to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
     },
     {
-      name: "query-index-only",
-      comment: "src/query is entered through src/query/index.ts only (tests, test setup and mocks excepted)",
+      name: "query-entry-only",
+      comment: "src/query exposes its model, UI, render and settings entry points (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/query/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/query/", pathNot: "^src/query/index\\.ts$" },
+      to: { path: "^src/query/", pathNot: "^src/query/((index|ui)\\.ts|(BeginQuery|QueryMacro|QueryExportLimitSetting)\\.tsx)$" },
     },
     {
       name: "text-index-only",

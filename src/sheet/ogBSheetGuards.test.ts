@@ -37,7 +37,7 @@ it("I-12: query footers format backend statistics through querySummary and use t
   expect(footer).toContain("querySummary({ statistics })");
   expect(table).toContain("values={props.queryDisplay ? [] : sortedRows()");
   expect(footer).toContain("control.apply({ ...control.view, aggregates: entries })");
-  const macro = readFileSync(new URL("../components/Macro.tsx", import.meta.url), "utf8");
+  const macro = readFileSync(new URL("../query/QueryMacro.tsx", import.meta.url), "utf8");
   expect(macro).toContain("statistics: displayed()?.statistics, statisticsView: runnable()?.view");
   const exporter = readFileSync(new URL("./staticExport.ts", import.meta.url), "utf8");
   const native = readFileSync(new URL("../../crates/tine-graph-features/src/render_sheets.rs", import.meta.url), "utf8");

@@ -3,7 +3,7 @@ import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected } from "../acti
 import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
-import { QueryResultTask, openQueryResult } from "./QueryResultTask";
+import { QueryResultTask, openQueryResult } from "../query/ui";
 import { displayLimitThrough, sheetCellMenu } from "../sheet/interactions";
 import { clearOnBindingInvalidated } from "../binding";
 import { resultWriteTarget } from "./queryResultIdentity";

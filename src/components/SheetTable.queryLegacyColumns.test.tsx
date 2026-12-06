@@ -12,7 +12,7 @@ import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { blockProperty, resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";
-import type { ViewSettings } from "../query/queryIr";
+import type { ViewSettings } from "../query";
 
 beforeAll(async () => {
   await initParser();

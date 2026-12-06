@@ -20,7 +20,7 @@ import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
 import { PropertyRows } from "../render/PropertyRows";
-import { BeginQuery } from "./BeginQuery";
+import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "../render/beginQuery";
 import { blockDtoExternalId } from "../blockIdentity";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";

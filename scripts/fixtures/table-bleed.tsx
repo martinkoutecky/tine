@@ -7,8 +7,8 @@ import { clearSeededFacets } from "../../src/render/facets";
 import "../../src/styles/theme.css";
 import "../../src/styles/inter.css";
 import "../../src/styles/app.css";
-import { QueryLegacyTable } from "../../src/components/QueryLegacyTable";
-import { QueryResultsRegion } from "../../src/components/QueryResultParts";
+import { QueryLegacyTable } from "../../src/query/QueryLegacyTable";
+import { QueryResultsRegion } from "../../src/query/QueryResultParts";
 import { SheetContainer } from "../../src/components/SheetContainer";
 import { SheetTable } from "../../src/components/SheetTable";
 

@@ -19,7 +19,7 @@ writeFileSync(`${out}/fixture.html`, `<html data-theme="dark"><head>${styles.map
 writeFileSync(`${out}/fixture.tsx`, `
 import { render } from "solid-js/web";
 import { initParser } from "/src/render/parse";
-import { QueryMacro } from "/src/components/Macro";
+import { QueryMacro } from "/src/query/QueryMacro";
 import { applyTheme, galleryThemes } from "/src/themeGallery";
 await initParser();
 window.__tineApplyTheme = applyTheme;

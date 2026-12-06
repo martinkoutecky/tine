@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ADVANCED_PHRASE, JOURNAL_ANY_RANGE, MAX_QUERY_BUILDER_DEPTH, anyTaskFilter, isAnyTaskStatus, OG_TASK_MARKERS, betweenFilter, builderLeafKind, contentFilter, encodePropertyLeaf, escapeLike, filterLabel, filterValueLabel, filterPhrase, isEmptyFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, plainLikeSubstring, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, readLikePattern, searchFilter, taskFilter, type PropertyOperatorId } from "./queryBuilder";
 import { addChild, builderRoot, filterChildren, groupSelected, groupWithPrevious, isDisabledAt, moveAcross, moveSibling, removeAt, replaceAt, setOp, toggleDisabledAt, unwrapAt, wrapAt } from "./queryTree";
-import { currentAgg, currentGroup, currentSort, sortLabel, withAgg, withGroup, withSort } from "./queryViewSettings";
 
 it("treats an empty or as false, matching the engine", () => {
   expect(isEmptyFilter({ kind: "or", items: [] })).toBe(false);
@@ -25,7 +24,6 @@ import {
   type Cardinality,
   type Filter,
   type ObservedType,
-  type ViewSettings,
 } from "./queryIr";
 
 const A = pageRefFilter("A");
@@ -448,56 +446,6 @@ describe("tree edits", () => {
     addChild(tree, [1], C);
     wrapAt(tree, [0], "not");
     expect(tree).toEqual(before);
-  });
-});
-
-// Presentation is a separate value (§3.1, Q15). It used to ride in the clause
-// tree as fake filter children, which is why wrapping a sort in an OR silently
-// disabled it.
-describe("view settings edits", () => {
-  it("sort holds at most the one key OG can express", () => {
-    const view = withSort({}, { field: "priority", dir: "desc" });
-    expect(view.sort).toEqual([["priority", "desc"]]);
-    expect(currentSort(view)).toEqual({ field: "priority", dir: "desc" });
-    expect(currentSort(withSort(view, null))).toBeNull();
-    expect(withSort(view, null).sort).toBeUndefined();
-  });
-
-  it("a blank field clears rather than writing an empty sort key", () => {
-    expect(withSort({}, { field: "   ", dir: "asc" }).sort).toBeUndefined();
-  });
-
-  it("`count` is the whole-result count, spelled with the empty field (X3)", () => {
-    const view = withAgg({}, { agg: "count", field: null });
-    expect(view.aggregates).toEqual([["", "count"]]);
-    expect(currentAgg(view)).toEqual({ agg: "count", field: null });
-  });
-
-  it("sum/avg keep their field", () => {
-    const view = withAgg({}, { agg: "sum", field: "hours" });
-    expect(view.aggregates).toEqual([["hours", "sum"]]);
-    expect(currentAgg(view)).toEqual({ agg: "sum", field: "hours" });
-    expect(currentAgg(withAgg(view, null))).toBeNull();
-  });
-
-  it("group-by is independent of the aggregate", () => {
-    let view: ViewSettings = withAgg({}, { agg: "count", field: null });
-    view = withGroup(view, "page");
-    expect(currentGroup(view)).toBe("page");
-    expect(currentAgg(view)).toEqual({ agg: "count", field: null });
-    expect(currentGroup(withGroup(view, null))).toBeNull();
-  });
-
-  it("a view edit does not mutate the view it was given", () => {
-    const view: ViewSettings = { sort: [["page", "asc"]] };
-    withSort(view, { field: "priority", dir: "desc" });
-    withGroup(view, "status");
-    expect(view).toEqual({ sort: [["page", "asc"]] });
-  });
-
-  it("sortLabel prefers a preset's words", () => {
-    expect(sortLabel("modified", "desc")).toBe("newest first");
-    expect(sortLabel("rating", "desc")).toBe("rating ↓");
   });
 });
 

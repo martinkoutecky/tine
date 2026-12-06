@@ -8,7 +8,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
-import { VideoMacro } from "./Macro";
+import { VideoMacro } from "./MediaMacros";
 import { Block } from "./Block";
 import { installKeybindings } from "../keybindings";
 

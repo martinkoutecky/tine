@@ -1,7 +1,7 @@
 import { canonical_group_field } from "../render/wasm/lsdoc_wasm.js";
 // Query display facts are read by query_parse in tine-core and written here
 // through src/document. This module only encodes the same property grammar.
-import type { ViewSettings } from "./queryIr";
+import type { ViewSettings } from "./queryView";
 import { decodeAggregateSegment, encodeQueryAggregate } from "../sheet/aggregate";
 export type DisplayNamespace = "legacy" | "page" | "block";
 

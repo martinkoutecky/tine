@@ -1,11 +1,9 @@
 // Device-local query display choices are validated before they enter a route or
 // session. This module does not parse a query or persist graph content.
-import type { FriendlyPageMatchScope, ViewSettings, ViewKind } from "./queryIr";
+import type { FriendlyPageMatchScope, QueryDisplayDraft, ViewSettings, ViewKind } from "./queryView";
 import { canonicalGroupField } from "./queryViewProperties";
 import { queryFieldEncodable } from "../sheet/tablePresentation";
 import { isQueryAggregateFn } from "../sheet/aggregate";
-
-export type QueryDisplayDraft = Omit<ViewSettings, "view">;
 
 /** Bounds of one draft: device-local disposable state, sized to keep a route small. */
 export const QUERY_DISPLAY_MAX_LIST = 64;

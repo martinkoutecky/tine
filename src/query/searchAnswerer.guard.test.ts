@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 it("I-12: search grammar, fold, regex and spans come from tine-search (exemplar src/query/searchQuery.ts)", () => {
   const query = readFileSync("src/query/searchQuery.ts", "utf8");
   const fold = readFileSync("src/query/searchFold.ts", "utf8");
-  const workspace = readFileSync("src/components/QueryWorkspace.tsx", "utf8");
+  const workspace = readFileSync("src/query/QueryWorkspace.tsx", "utf8");
   const native = readFileSync("crates/tine-core/src/search_query.rs", "utf8");
   const evalSource = readFileSync("crates/tine-store/src/query/eval.rs", "utf8");
   const plan = readFileSync("crates/tine-store/src/query_plan.rs", "utf8");

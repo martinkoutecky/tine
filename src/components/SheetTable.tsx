@@ -2,7 +2,7 @@ import { focusOnMount } from "../focusOnMount";
 import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "../sheet/sheetRows";
-import { QueryResultTask, openQueryResult } from "./QueryResultTask";
+import { QueryResultTask, openQueryResult } from "../query/ui";
 import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "../sheet/interactions";
 import { formulaReferenceName } from "../sheet/boardColumns";
 import { registerFindSheet, sheetFindChild } from "../sheet/find";

@@ -29,7 +29,7 @@ function tokenGrammars(source: string): string[] {
 
 it("I-12: aggregate segments use aggregate.ts and query field tokens use tablePresentation.ts", () => {
   for (const path of ["src/query/queryViewProperties.ts", "src/query/queryDisplayDraft.ts",
-    "src/components/QueryVocabularyPicker.tsx", "src/sheet/queryTableFooter.ts", "src/sheet/renameField.ts"]) {
+    "src/query/QueryVocabularyPicker.tsx", "src/sheet/queryTableFooter.ts", "src/sheet/renameField.ts"]) {
     expect(tokenGrammars(readFileSync(path, "utf8")),
       `I-12: ${path} must use decodeAggregateSegment in aggregate.ts or queryFieldEncodable in tablePresentation.ts`).toEqual([]);
   }
