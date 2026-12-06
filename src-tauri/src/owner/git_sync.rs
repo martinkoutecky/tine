@@ -14,31 +14,18 @@ use std::time::Duration;
 
 use git2::{AutotagOption, FetchOptions, FetchPrune, Oid, PushOptions, RemoteCallbacks};
 
-use super::git_run::{attribute_files_apply, checkout_conversion, open_repo_at, Repo, RUN_LOCK};
+use super::GIT;
+use tine_owner::git_autocommit::{check_config, INITIAL_MESSAGE};
+use tine_owner::git_run::{
+    attribute_files_apply, checkout_conversion, open_repo_at, Repo, RUN_LOCK,
+};
+
+use tine_owner::git_worker_sync::Credentials;
 
 pub(crate) mod clone;
 pub(crate) mod credentials;
 mod http;
 pub(crate) mod line_endings;
-
-/// No Debug/Serialize implementation: a status or log must not print a token.
-#[derive(Clone)]
-pub(crate) struct Token {
-    pub(crate) username: String,
-    pub(crate) secret: String,
-}
-
-pub(crate) trait Credentials: Send + Sync {
-    fn token(&self, repository_url: &str) -> Option<Token>;
-}
-
-/// Use while the credential storage choice is pending (public remotes work).
-pub(crate) struct NoCredentials;
-impl Credentials for NoCredentials {
-    fn token(&self, _: &str) -> Option<Token> {
-        None
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outcome {
@@ -123,7 +110,7 @@ impl Operation {
             let repo = checked(root)?;
             let target = Target::read(&repo)?;
             let head = repo.tip().map_err(|e| refused(&e.message))?.ok_or_else(|| refused("Make the first commit before publishing."))?;
-            if head.parent_count() != 0 || head.message_bytes() != super::git_autocommit::INITIAL_MESSAGE.as_bytes() {
+            if head.parent_count() != 0 || head.message_bytes() != INITIAL_MESSAGE.as_bytes() {
                 return Err(refused("Repository setup can publish only Tine's first graph commit."));
             }
             let mut remote = validated_remote(&repo, &target.push_url)?;
@@ -392,8 +379,8 @@ fn refused(message: &str) -> Outcome {
 fn git_error(error: git2::Error) -> Outcome {
     refused(&format!("git: {}", error.message()))
 }
-fn lock_error(error: super::git_run::LockRefusal) -> Outcome {
-    if matches!(error, super::git_run::LockRefusal::Held) {
+fn lock_error(error: tine_owner::git_run::LockRefusal) -> Outcome {
+    if matches!(error, tine_owner::git_run::LockRefusal::Held) {
         Outcome::Busy
     } else {
         refused(&error.message())
@@ -467,7 +454,7 @@ pub(crate) fn initial_push_pending(root: &Path) -> bool {
         return false;
     };
     head.parent_count() == 0
-        && head.message_bytes() == super::git_autocommit::INITIAL_MESSAGE.as_bytes()
+        && head.message_bytes() == INITIAL_MESSAGE.as_bytes()
         && repo
             .repo
             .find_reference(&target.tracking)
@@ -483,9 +470,7 @@ pub(crate) fn configure_initial_remote(root: &Path, url: &str) -> Result<(), Out
         .tip()
         .map_err(|e| refused(&e.message))?
         .ok_or_else(|| refused("Make the first graph commit first."))?;
-    if head.parent_count() != 0
-        || head.message_bytes() != super::git_autocommit::INITIAL_MESSAGE.as_bytes()
-    {
+    if head.parent_count() != 0 || head.message_bytes() != INITIAL_MESSAGE.as_bytes() {
         return Err(refused(
             "Only the initial graph commit can finish repository setup.",
         ));
@@ -564,14 +549,13 @@ fn checked(root: &Path) -> Result<Repo, Outcome> {
 }
 
 fn config_checked(root: &Path) -> Result<Repo, Outcome> {
-    let repo = open_repo_at(root).map_err(|e| Outcome::Refused(e.message))?;
+    let repo = open_repo_at(root, &GIT).map_err(|e| Outcome::Refused(e.message))?;
     if !repo.prefix.as_os_str().is_empty() {
         return Err(refused(
             "sync requires the graph to be the repository work tree root",
         ));
     }
-    super::git_autocommit::check_config(&repo)
-        .map_err(|e| Outcome::Refused(format!("{}: {}", e.code(), e.message())))?;
+    check_config(&repo).map_err(|e| Outcome::Refused(format!("{}: {}", e.code(), e.message())))?;
     let config = repo.repo.config().map_err(git_error)?;
     match config.get_entry("core.autocrlf") {
         Ok(_)

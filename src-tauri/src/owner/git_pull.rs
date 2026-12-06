@@ -40,9 +40,10 @@ use tine_store::{
     ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,
 };
 
-use super::git_autocommit::{self, Outcome, Unusable};
-use super::git_run::{LockRefusal, Repo, RUN_LOCK};
+use super::GIT;
 use crate::state::GraphSlot;
+use tine_owner::git_autocommit::{self, Outcome, Unusable};
+use tine_owner::git_run::{LockRefusal, Repo, RUN_LOCK};
 
 const REFLOG: &str = "tine: pull (fast-forward)";
 
@@ -462,7 +463,7 @@ pub(crate) fn pull(slot: &GraphSlot) -> PullOutcome {
 
 fn pull_locked(slot: &GraphSlot) -> PullOutcome {
     let root = &slot.root_key;
-    let repo = match git_autocommit::open_checked(root) {
+    let repo = match git_autocommit::open_checked(root, &GIT) {
         Ok(repo) => repo,
         Err(error) => return PullOutcome::Unusable(error),
     };
@@ -508,7 +509,7 @@ fn pull_locked(slot: &GraphSlot) -> PullOutcome {
     }
     // The pre-pull autocommit (ADR §3); the resume test inside it (P3)
     // keeps a half-applied pull from being committed as a local change.
-    match git_autocommit::commit_locked(root, git_autocommit::MESSAGE) {
+    match git_autocommit::commit_locked(root, git_autocommit::MESSAGE, &GIT) {
         Ok(Outcome::Committed(_)) => {
             return PullOutcome::Diverged(
                 "this device had changes, now committed; the remote has others".into(),
@@ -696,7 +697,8 @@ fn pre_check(
         let mut pending: Vec<&str> = Vec::new();
         for path in change.paths() {
             if let Some(attr) =
-                super::git_run::checkout_conversion(&repo.repo, Path::new(path)).map_err(git)?
+                tine_owner::git_run::checkout_conversion(&repo.repo, Path::new(path))
+                    .map_err(git)?
             {
                 return Err(refused(
                     path,
@@ -966,8 +968,8 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
                 None => (None, 0, change.old.as_ref().map_or(0o100644, |o| o.mode)),
             };
             match lock.set_committed(path, blob, size, mode, h, h) {
-                Ok(super::git_run::IndexSync::Synced) => {}
-                Ok(super::git_run::IndexSync::StagedKept) => {
+                Ok(tine_owner::git_run::IndexSync::Synced) => {}
+                Ok(tine_owner::git_run::IndexSync::StagedKept) => {
                     return late(refused(
                         path,
                         "a staged change other than this device's or the remote's",

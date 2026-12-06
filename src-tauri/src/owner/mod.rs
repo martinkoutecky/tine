@@ -13,20 +13,20 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::Value;
-use tine_names::{PageId, PageKind};
+use tine_names::PageKind;
 use tine_ops::pages::RenameReport;
+use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
+use tine_owner::git_worker_sync::{Credentials, Cycle, LineEndingsProbe};
 use tine_owner::lease::{Claimed, Lease};
-use tine_owner::verbs::RunVerb;
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_store::PageHost;
 
 use crate::state::GraphSlot;
 
-pub(crate) mod git_autocommit;
+pub(crate) mod git_ignore_setup;
 pub(crate) mod git_pull;
-pub(crate) mod git_run;
-pub(crate) mod git_stale_lock;
+pub(crate) mod git_status;
 pub(crate) mod git_sync;
 pub(crate) mod git_sync_cycle;
 #[cfg(desktop)]
@@ -36,10 +36,50 @@ pub(crate) mod terminal;
 pub(crate) mod window;
 
 // Both exercise `serve`, `client` and `terminal`, which are desktop only.
+#[cfg(test)]
+#[path = "git_harness_tests.rs"]
+mod git_autocommit;
 #[cfg(all(test, desktop))]
 mod output_tests;
 #[cfg(all(test, desktop))]
 mod owner_tests;
+
+pub(crate) static GIT: GitEnvironment = GitEnvironment {
+    user_name: crate::settings::your_name,
+    log: crate::debug::diag_private,
+    defers_autocommit: git_pull::defers_autocommit,
+};
+
+impl WorkerBinding for GraphSlot {
+    fn root_key(&self) -> &Path {
+        &self.root_key
+    }
+
+    fn store(&self) -> &Arc<tine_store::Store> {
+        &self.store
+    }
+
+    fn cancelled(&self) -> bool {
+        self.background_cancelled
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn sync_cycle(
+        &self,
+        credentials: &Arc<dyn Credentials>,
+        background: bool,
+    ) -> Option<(Cycle, Option<LineEndingsProbe>)> {
+        let cycle = if background {
+            git_sync_cycle::push_pending(self, credentials)?
+        } else {
+            git_sync_cycle::cycle(self, credentials)
+        };
+        // Transport reports the conversion refusal in words, pull as a code.
+        let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
+            .then(|| git_sync::line_endings::probe(&self.root_key));
+        Some((cycle, line_endings))
+    }
+}
 
 /// The app lease's requests reach the slot holding the host now.
 impl tine_owner::Answer for GraphSlot {
@@ -49,8 +89,12 @@ impl tine_owner::Answer for GraphSlot {
 }
 
 impl tine_owner::verbs::Binding for GraphSlot {
-    fn store(&self) -> &tine_store::Store {
+    fn store(&self) -> &Arc<tine_store::Store> {
         &self.store
+    }
+
+    fn git_environment(&self) -> &'static GitEnvironment {
+        &GIT
     }
 
     fn view(&self) -> Result<tine_store::WholeGraph, tine_store::LoadError> {
@@ -79,20 +123,6 @@ impl tine_owner::verbs::Binding for GraphSlot {
         crate::i18n_shell::shell_text("en", id)
     }
 
-    fn before_write(&self, page: &PageId) -> Result<(), ErrorBody> {
-        git_run::before_write(self, page)
-    }
-
-    fn after_write(
-        &self,
-        page: &PageId,
-        old: Option<&[u8]>,
-        new: Option<&[u8]>,
-        reply: &mut Value,
-    ) {
-        git_run::commit_if_in_run(self, page, old, new, reply)
-    }
-
     fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes {
         &self.block_search_lanes
     }
@@ -110,24 +140,6 @@ impl tine_owner::verbs::Binding for GraphSlot {
 
     fn log(&self) -> tine_owner::verbs::Log {
         debug_log
-    }
-
-    fn in_run(
-        &self,
-        args: &Value,
-        subject: &str,
-        verb: impl FnOnce() -> Result<Value, ErrorBody>,
-    ) -> Result<Value, ErrorBody> {
-        git_run::write_in_run(self, args, subject, verb)
-    }
-
-    fn run_verb(&self, verb: RunVerb, args: &Value) -> Result<Value, ErrorBody> {
-        match verb {
-            RunVerb::Begin => git_run::run_begin(self),
-            RunVerb::Show => git_run::run_show(self, args),
-            RunVerb::End => git_run::serialized(|| git_run::run_end(self, args)),
-            RunVerb::Revert => git_run::serialized(|| git_run::run_revert(self, args)),
-        }
     }
 
     fn renamed(

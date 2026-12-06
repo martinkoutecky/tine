@@ -1,23 +1,16 @@
 //! Repository-local escape from the sync conversion refusal (D-20261028-CRLF).
-use super::super::git_run::{open_repo_at, serialized, Repo};
+use super::super::GIT;
 use std::path::Path;
+use tine_owner::git_run::{open_repo_at, serialized, Repo};
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub(crate) struct Probe {
-    pub(crate) safe: bool,
-    pub(crate) differing: usize,
-    pub(crate) sample: Option<String>,
-    pub(crate) reason: Option<String>,
-}
+use tine_owner::git_worker_sync::LineEndingsProbe as Probe;
 
-impl Probe {
-    fn blocked(reason: impl Into<String>) -> Self {
-        Self {
-            safe: false,
-            differing: 0,
-            sample: None,
-            reason: Some(reason.into()),
-        }
+fn blocked(reason: impl Into<String>) -> Probe {
+    Probe {
+        safe: false,
+        differing: 0,
+        sample: None,
+        reason: Some(reason.into()),
     }
 }
 
@@ -29,7 +22,7 @@ impl Probe {
 pub(crate) fn probe(root: &Path) -> Probe {
     repository(root)
         .and_then(|repo| inspect(&repo))
-        .unwrap_or_else(Probe::blocked)
+        .unwrap_or_else(blocked)
 }
 
 /// Same process and index locks as an autocommit, across both check and change.
@@ -70,11 +63,11 @@ fn git_message(error: git2::Error) -> String {
 }
 
 fn repository(root: &Path) -> Result<Repo, String> {
-    let repo = open_repo_at(root).map_err(|e| e.message)?;
+    let repo = open_repo_at(root, &GIT).map_err(|e| e.message)?;
     if !repo.prefix.as_os_str().is_empty() {
         return Err("sync requires the graph to be the repository work tree root".into());
     }
-    super::super::git_autocommit::check_config(&repo).map_err(|e| e.message())?;
+    tine_owner::git_autocommit::check_config(&repo).map_err(|e| e.message())?;
     Ok(repo)
 }
 

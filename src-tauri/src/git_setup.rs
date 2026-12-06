@@ -1,7 +1,12 @@
 //! User-requested repository setup; automatic commits/sync remain off.
-use crate::owner::{git_autocommit as autocommit, git_run, git_sync};
+use crate::owner::{
+    git_ignore_setup::prepare_git_ignore,
+    git_status::{report_setup, GitStatus},
+    git_sync, GIT,
+};
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
+use tine_owner::{git_autocommit as autocommit, git_open, git_run};
 
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -85,8 +90,8 @@ pub(crate) fn init_graph(
         directory
             .check_path(&root.join(".git"))
             .map_err(|e| e.to_string())?;
-        git_run::configure_libgit2();
-        match git_run::discover(root) {
+        git_open::configure_libgit2();
+        match git_open::discover(root) {
             Ok(_) => return Err("This graph is already in a git repository.".into()),
             Err(e) if e.code() == git2::ErrorCode::NotFound => {}
             Err(e) => return Err(e.message().into()),
@@ -121,12 +126,13 @@ pub(crate) fn init_graph(
             .map_err(|e| e.message().to_owned())?;
         // The same Store revision check, atomic write and staging exclusions
         // used when autocommit is enabled. No page bytes are written here.
-        let setup = autocommit::prepare_git_ignore(store, root, Some(data));
+        let setup = prepare_git_ignore(store, root, Some(data));
         if let Err((_, message)) = &setup {
             return Err(message.clone());
         }
-        autocommit::report_ignore_setup(root, setup);
-        autocommit::commit_locked(root, autocommit::INITIAL_MESSAGE).map_err(|e| e.message())?;
+        autocommit::report_ignore_setup(root, setup, &GIT);
+        autocommit::commit_locked(root, autocommit::INITIAL_MESSAGE, &GIT)
+            .map_err(|e| e.message())?;
         Ok(())
     })
 }
@@ -136,7 +142,7 @@ pub(crate) async fn git_init_graph(
     remote_url: Option<String>,
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
-) -> Result<autocommit::GitStatus, String> {
+) -> Result<GitStatus, String> {
     let slot = crate::state::slot_for_context(&state)?;
     crate::state::off_ui(move || {
         let data = crate::graph::checkpoint_app_data(&app).ok_or("Tine has no app data folder")?;
@@ -186,7 +192,7 @@ fn finish_setup(
         &git_sync::TransportOptions::default(),
     )
     .map_err(|_| "Couldn't start git transport.")?;
-    autocommit::report_setup(&slot.root_key, op.push_initial(&slot.root_key));
+    report_setup(&slot.root_key, op.push_initial(&slot.root_key));
     Ok(())
 }
 
@@ -195,7 +201,7 @@ pub(crate) async fn git_finish_setup(
     remote_url: String,
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
-) -> Result<autocommit::GitStatus, String> {
+) -> Result<GitStatus, String> {
     let slot = crate::state::slot_for_context(&state)?;
     crate::state::off_ui(move || {
         if !git_sync::initial_push_pending(&slot.root_key) {
