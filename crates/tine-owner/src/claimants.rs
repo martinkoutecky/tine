@@ -2,7 +2,7 @@
 
 use serde_json::json;
 use tine_config::date::JournalDate;
-use tine_names::{PageId, Resolved};
+use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Day, WholeGraph};
 
 use crate::verbs::{graph_load_failed, not_found, Binding};
@@ -32,7 +32,10 @@ pub fn resolve_write_page(
     graph: &WholeGraph,
     name: &str,
 ) -> Result<PageId, ErrorBody> {
-    let resolved = lookup(slot, graph, name);
+    let mut resolved = lookup(slot, graph, name, PageKind::Page);
+    if matches!(resolved, Resolved::Absent { .. }) {
+        resolved = lookup(slot, graph, name, PageKind::Journal);
+    }
     if matches!(resolved, Resolved::Absent { .. }) {
         return Err(not_found(format!("no page is named `{name}`")));
     }
@@ -54,9 +57,12 @@ pub fn named_rewrite_page(graph: &WholeGraph, name: &str) -> Result<Option<PageI
 }
 
 /// One lookup of `name` in `graph` for a write, counted (`op_counts`).
-fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Resolved {
+fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str, kind: PageKind) -> Resolved {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-    graph.resolve(name)
+    graph
+        .resolve_target(tine_names::Request::held(name, kind))
+        .unwrap()
+        .into_answer()
 }
 
 /// Admit the name resolver's sole owner or proposed file for a write.
@@ -81,7 +87,7 @@ pub(crate) fn write_target(resolved: Resolved, name: &str) -> Result<PageId, Err
 /// name that is a date proposes a journal, and any other vacant name proposes
 /// an ordinary page. Cost: one captured name lookup.
 pub(crate) fn named_page(slot: &impl Binding, graph: &WholeGraph, name: &str) -> Resolved {
-    lookup(slot, graph, name)
+    lookup(slot, graph, name, PageKind::Page)
 }
 
 /// The journal file a write to `day` lands in; a day several files claim
@@ -99,7 +105,7 @@ pub(crate) fn journal_write_page(
         .config()
         .journal_format()
         .identifying_spelling(day);
-    if let Resolved::Existing { id, mut others, .. } = lookup(slot, graph, &title) {
+    if let Resolved::Existing { id, mut others, .. } = lookup(slot, graph, &title, PageKind::Journal) {
         if !others.is_empty() {
             others.insert(0, id);
             return Err(several_claimants(&title, &others, false));

@@ -385,7 +385,7 @@ impl WholeGraph {
                     .and_then(|&slot| self.graph.physical_pages.get(slot))
                     .map(|(entry, _)| InventoryEntry {
                         name: entry.name.clone(),
-                        target: self.resolve(&entry.name),
+                        target: self.resolve_held(&entry.name, entry.kind),
                         is_journal: entry.kind == PageKind::Journal,
                         day: entry.date_key.map(Day),
                         link: None,
@@ -425,7 +425,7 @@ impl WholeGraph {
                     .map(|day| {
                         let name = self.journal_format.title(JournalDate::from_ordinal(day.0));
                         InventoryEntry {
-                            target: self.resolve(&name),
+                            target: self.resolve_held(&name, PageKind::Journal),
                             name,
                             is_journal: true,
                             day: Some(day),
@@ -495,7 +495,9 @@ impl WholeGraph {
     /// as navigation. Indexed lookups, with no corpus scan or I/O.
     pub fn publication_home_name_taken(&self, name: &str) -> bool {
         let target = self._snapshot.names.resolve(tine_names::Request::Name(name)).unwrap();
-        target.identity().day().is_some() || target.opens().is_some()
+        target.identity().day().is_some()
+            || target.opens().is_some()
+            || self.resolve_held(name, PageKind::Journal).page_owner().is_some()
     }
 
     fn full_inventory(&self) -> Arc<Inventory> {
@@ -586,7 +588,9 @@ impl WholeGraph {
             });
         }
         entries.extend(self.graph.reference_only_pages().into_iter().map(|answer| {
-            let target = self.resolve(answer.opening_name.as_deref().unwrap_or(&answer.name));
+            let name = answer.opening_name.as_deref().unwrap_or(&answer.name);
+            let kind = if answer.day.is_some() { PageKind::Journal } else { PageKind::Page };
+            let target = self.resolve_held(name, kind);
             fileless_entry(answer, target)
         }));
         let mut entries: Vec<_> = claimed

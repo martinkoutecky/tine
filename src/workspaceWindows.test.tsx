@@ -47,7 +47,7 @@ import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, rese
 import { installWorkspaceWindowSession } from "./session";
 import { setGraphMeta } from "./graphSession";
 import { setJournalFormats } from "./journal";
-import { heldPage, writtenPage } from "./routeTypes";
+import { filePage, writtenPage } from "./routeTypes";
 import { publishNames } from "./tests/namePublication.test.support";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
 import { editingId, startEditing } from "./editorController";
@@ -97,7 +97,7 @@ async function openReady(name = "Alpha"): Promise<{ id: string; win: Realm }> {
 }
 
 describe("workspace window lifecycle (P4)", () => {
-  it("opens the journal displaying a held title in a new window", async () => {
+  it("forwards the held journal file to the new window when its title spells another day", async () => {
     const name = "2026_09_11";
     const format = "yyyy_dd_MM";
     const path = "journals/2026_11_09.md";
@@ -109,7 +109,7 @@ describe("workspace window lifecycle (P4)", () => {
     }, name);
     setJournalFormats(format, "yyyy_MM_dd");
     try {
-      const id = openPageInNewWindow(heldPage({ name, pageKind: "journal" }))!;
+      const id = openPageInNewWindow(filePage(name, "journal", path))!;
       const [paneId] = layoutPaneIds(layoutRoot(id));
       expect(paneRouter(paneId).route()).toMatchObject({ kind: "page", path });
     } finally {

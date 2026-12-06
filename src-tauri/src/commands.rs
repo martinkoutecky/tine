@@ -310,7 +310,7 @@ pub(crate) async fn resolve_page(
             return early;
         }
         graph_view(&slot, Publication::Served)
-            .map(|view| resolve_name(&view, &name))
+            .map(|view| resolve_name(&view, &name, kind))
     })
     .await
     .map_err(|error| error.to_string())?

@@ -23,7 +23,7 @@ import { readOr } from "../resourceRead";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { activeSurface } from "../editorController";
-import { navigationName } from "../pageIndex";
+import { referenceFacetName } from "../pageIndex";
 import { readPageProperty, setPageProperty } from "../document";
 import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../actions";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
@@ -226,7 +226,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
   // the shared identity boundary: chips, membership and legacy saved names
   // must all ask the same answerer, never scan the graph or build an alias map.
   const filters = createMemo<FilterMap>(() => Object.fromEntries(
-    Object.entries(rawFilters()).map(([name, state]) => [navigationName(name), state])
+    Object.entries(rawFilters()).map(([name, state]) => [referenceFacetName(name), state])
   ));
   // Working-set membership changes may invalidate the page lookup, but only a
   // changed filter value should rebuild the visible groups.
@@ -297,7 +297,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       ?? fallbackByRoot().get(filterKey(group.page, group.kind, block.id))!;
   const rootFacets = (group: RefGroup, block: BlockDto) => new Map(
     rootEntry(group, block).facets.map((name) => {
-      const canonical = navigationName(name);
+      const canonical = referenceFacetName(name);
       return [norm(canonical), canonical] as const;
     })
   );

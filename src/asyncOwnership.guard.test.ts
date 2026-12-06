@@ -60,8 +60,8 @@ describe("async ownership guard", () => {
       /writeOwned\(owner, deletePage\(\s*name, kind, captured\.path,[\s\S]*confirmedPath: expectedPath/,
     ]);
     const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
-    expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\} keyed>/);
-    expect(menu, `${RULE}: PageMenu retains the caller's explicit path`).toMatch(/path=\{\(page as \{ path\?: string \}\)\.path\}/);
+    expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\.kind === "page" \? m\(\) as Extract<[^\n]+> : undefined\} keyed>/);
+    expect(menu, `${RULE}: PageMenu retains the caller's physical path`).toMatch(/path=\{page\.proposed \? undefined : page\.path\}/);
     const inline = readFileSync("src/render/inline.tsx", "utf8");
     expect([...inline.matchAll(/const onGripDown = mediaResizeGrip\(/g)], `${RULE}: image and video use one owned gesture; exemplar mediaResizeGrip`).toHaveLength(2);
     check("src/render/inline.tsx", "function mediaResizeGrip(", "// Image embed:", [

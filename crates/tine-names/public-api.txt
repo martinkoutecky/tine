@@ -43,6 +43,8 @@ pub tine_names::Request::File(&'a tine_names::PageId)
 pub tine_names::Request::LegacyJournal(&'a str)
 pub tine_names::Request::Link(&'a str)
 pub tine_names::Request::Name(&'a str)
+impl<'a> tine_names::Request<'a>
+pub fn tine_names::Request<'a>::held(&'a str, tine_names::PageKind) -> Self
 pub enum tine_names::Resolved
 #[non_exhaustive] pub tine_names::Resolved::Absent
 pub tine_names::Resolved::Absent::id: tine_names::PageId

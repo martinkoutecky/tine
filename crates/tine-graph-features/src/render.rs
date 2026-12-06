@@ -2330,11 +2330,13 @@ pub(crate) fn publish_graph(
     }
     let mut exported_ids = HashMap::with_capacity(public.len());
     for (name, kind, _, _) in &public {
-        if let tine_names::Resolved::Existing { id, .. } =
-            graph.whole.resolve(name)
-        {
+        let target = graph
+            .whole
+            .resolve_target(tine_names::Request::held(name, *kind))
+            .unwrap();
+        if let Some(id) = target.claimant() {
             if let Some(slug) = slugs.get(&tine_names::page_key(name)) {
-                exported_ids.insert(id, slug.clone());
+                exported_ids.insert(id.clone(), slug.clone());
             }
         }
     }

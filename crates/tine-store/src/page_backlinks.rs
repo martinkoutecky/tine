@@ -29,7 +29,7 @@ impl WholeGraph {
             let Some(path) = entry.rel_path.as_ref() else {
                 continue;
             };
-            let owner = match self.resolve(&entry.name) {
+            let owner = match self.resolve_held(&entry.name, entry.kind) {
                 tine_names::Resolved::Existing { id, .. } => id,
                 _ => continue,
             };

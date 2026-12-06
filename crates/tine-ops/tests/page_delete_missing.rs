@@ -37,6 +37,31 @@ fn delete(
 }
 
 #[test]
+fn delete_named_month_journal_requires_a_sole_claimant() {
+    let _integration_guard = crate::integration_lock();
+    let config = ("logseq/config.edn", "{:journal/page-title-format \"yyyy-MM\"}");
+    let journal = ("journals/2026_11_04.md", "- November 4\n");
+    let page = ("pages/2026-11.md", "- Ordinary page\n");
+    let (root, store) = fixture(&[config, journal]);
+    assert_eq!(
+        delete(&store, "2026-11", PageKind::Journal, Some(journal.0)).unwrap(),
+        PageOperation::Applied
+    );
+    assert!(!root.path().join(journal.0).exists());
+
+    let (root, store) = fixture(&[config, journal, page]);
+    let error = delete(&store, "2026-11", PageKind::Journal, Some(journal.0)).unwrap_err();
+    assert!(matches!(
+        pages::RewriteBlocked::of(&error),
+        Some(pages::RewriteBlocked::DuplicateFiles { files })
+            if files.as_slice() == [journal.0, page.0]
+    ));
+    for (path, body) in [journal, page] {
+        assert_eq!(fs::read_to_string(root.path().join(path)).unwrap(), body);
+    }
+}
+
+#[test]
 fn delete_after_external_removal_accepts_the_displayed_path_without_writes() {
     let _integration_guard = crate::integration_lock();
     for (name, path, kind) in [

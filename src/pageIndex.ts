@@ -7,7 +7,7 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import type { LinkDestination } from "./inventoryRows";
+import { ownerPath, type LinkDestination } from "./inventoryRows";
 import { namedTarget } from "./routeTypes";
 import { journalTitle, parseJournalTitle } from "./journal";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
@@ -412,9 +412,13 @@ export function entityOpening(name: string, kind: PageKind): LinkDestination {
     ? entry.link : { name, kind };
 }
 
-/** The resolved owner's display name. */
-export function navigationName(name: string): string {
-  return namedTarget(name).name;
+/** The keyed inventory's owner name for a reference filter or facet. */
+export function referenceFacetName(name: string): string {
+  const row = displayedNameRow(name);
+  if (!row || row.target.kind === "absent") return name;
+  if (row.target.kind === "alias" && row.link) return row.link.name;
+  const path = ownerPath(row.target);
+  return (path === undefined ? undefined : pageNameForPath(path)) ?? name;
 }
 
 /** Physical owner's display name, using the inventory's existing identity map. */

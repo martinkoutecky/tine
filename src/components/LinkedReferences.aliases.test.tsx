@@ -2,9 +2,11 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { patchPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
+import * as pageIndex from "../pageIndex";
 import { readPageProperty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../render/parse";
+import { NameIndex } from "../render/wasm/lsdoc_wasm";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
@@ -79,6 +81,26 @@ it("loads alias-named OG filters and writes the canonical name on the next chang
   s.root.querySelector<HTMLButtonElement>(".reference-filter-clear")!.click();
   expect(readPageProperty("Target", "filters")).toBe("{}");
   s.dispose();
+});
+
+it("keeps the open filter and facets keyed when an unrelated alias changes", async () => {
+  const view = await setup('filters:: {"de" true}');
+  try {
+    await vi.waitFor(() => expect(visible(view.root)).toBe("26"));
+    const resolve = vi.spyOn(NameIndex.prototype, "resolve");
+    const readFacet = vi.spyOn(pageIndex, "referenceFacetName");
+    publication!.replace({ "pages/Unrelated.md": "alias:: Elsewhere\n\n- Body\n" });
+    const keys = ["unrelated", "elsewhere"];
+    const entries = publication!.inventory().entries.filter(entry => keys.includes(entry.key));
+    expect(entries).toHaveLength(keys.length);
+    expect(patchPageIndex(2n, { keys, entries })).not.toBeNull();
+    expect(resolve).not.toHaveBeenCalled();
+    expect(readFacet).not.toHaveBeenCalled();
+    expect(chips(view.root)).toEqual(["Germany 26", "Zebra 1"]);
+    expect(visible(view.root)).toBe("26");
+  } finally {
+    view.dispose();
+  }
 });
 
 it("maps alias-named device filters to the same chip", async () => {

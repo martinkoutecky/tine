@@ -107,10 +107,10 @@ export async function publishedName(name: string): Promise<NameAnswer> {
   return resolveName(name);
 }
 
-export function createNamedResolution(target: Accessor<{ name: string } | undefined>) {
+export function createNamedResolution(target: Accessor<{ name: string; pageKind?: PageKind } | undefined>) {
   return createMemo(() => {
     const subject = target();
-    return subject ? resolveName(subject.name) : unknown;
+    return subject ? resolveRequest(subject.name, subject.pageKind === "journal") : unknown;
   }, unknown, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 }
 

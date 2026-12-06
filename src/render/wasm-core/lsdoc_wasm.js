@@ -865,15 +865,16 @@ class __tine_raw_BrowserGraph {
     }
     /**
      * @param {string} name
+     * @param {boolean | null} [journal]
      * @returns {string}
      */
-    resolve_page_json(name) {
+    resolve_page_json(name, journal) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.browsergraph_resolve_page_json(this.__wbg_ptr, ptr0, len0);
+            const ret = wasm.browsergraph_resolve_page_json(this.__wbg_ptr, ptr0, len0, isLikeNone(journal) ? 0xFFFFFF : journal ? 1 : 0);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {

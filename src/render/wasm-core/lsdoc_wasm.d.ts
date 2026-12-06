@@ -119,7 +119,7 @@ export class BrowserGraph {
      */
     replace_files(paths: string[], files: any[]): string;
     resolve_blocks_json(uuids_json: string): string;
-    resolve_page_json(name: string): string;
+    resolve_page_json(name: string, journal?: boolean | null): string;
     /**
      * Options are the desktop search fields `explain`, `scope`,
      * `pageMatchScope`, `pageView`, `blockView`, and `transliteration`.
@@ -603,7 +603,7 @@ export interface InitOutput {
     readonly browsergraph_read_journal_file_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_replace_files: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly browsergraph_resolve_blocks_json: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly browsergraph_resolve_page_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly browsergraph_resolve_page_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly browsergraph_run_graph_search_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly browsergraph_search_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly browsergraph_submit_page_json: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number, number];

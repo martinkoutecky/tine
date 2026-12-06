@@ -109,15 +109,15 @@ fn absent_proposes_the_day_file_or_the_page_file() {
 }
 
 #[test]
-fn held_journal_titles_prefer_another_day_only_for_crossed_titles() {
+fn held_journal_titles_keep_the_typed_day_or_non_date_claimant() {
     for (title_format, title, days, ordinary_collision, winner, expected) in [
         (
             "yyyy_dd_MM",
             "2026_09_11",
             [20260911, 20261109],
             true,
-            Some(20261109),
-            "journals/2026_11_09.md",
+            Some(20260911),
+            "journals/2026_09_11.md",
         ),
         (
             "yyyy_dd_MM",
@@ -208,6 +208,13 @@ fn held_journal_titles_prefer_another_day_only_for_crossed_titles() {
         };
         assert_eq!((id.as_str(), day), (expected, winner));
         assert_eq!(window.resolve(title), inventory.resolve_wire(title));
+
+        if title_format == "yyyy_dd_MM" {
+            let missing = inventory.resolve(Request::LegacyJournal("2026_11_09")).unwrap();
+            assert_eq!(missing.identity().day(), Some(20261109));
+            let missing = inventory.resolve(Request::LegacyJournal("2026_11_10")).unwrap();
+            assert_eq!(missing.identity().day(), Some(20261110));
+        }
 
         let held = inventory
             .resolve(Request::LegacyJournal("2026-11-10"))

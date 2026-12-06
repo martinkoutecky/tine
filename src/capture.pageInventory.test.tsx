@@ -6,7 +6,7 @@
 // the capture window.
 import { beforeAll, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { allPageNames, navigationName, resolvedTarget } from "./pageIndex";
+import { allPageNames, referenceFacetName, resolvedTarget } from "./pageIndex";
 import { toasts } from "./toasts";
 import { initParser } from "./render/parse";
 import type { GraphMeta } from "./types";
@@ -37,7 +37,7 @@ beforeAll(async () => {
 
 it("UI-CAPTURE-NO-PAGE-INVENTORY: page-name lookups in Quick Capture never read the refused inventory", async () => {
   // What a `[[Fz` completion row and a rendered `[[Fuzzy Existing]]` link ask.
-  expect(navigationName("Fuzzy Existing")).toBe("Fuzzy Existing");
+  expect(referenceFacetName("Fuzzy Existing")).toBe("Fuzzy Existing");
   expect(resolvedTarget("Fuzzy Existing")).toBeUndefined();
   expect(allPageNames()).toEqual([]);
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));

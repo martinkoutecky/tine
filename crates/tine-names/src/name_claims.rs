@@ -82,35 +82,7 @@ impl Inventory {
     pub fn resolve(&self, request: Request<'_>) -> Option<Target> {
         let legacy = matches!(request, Request::LegacyJournal(_));
         let (name, day, physical_only) = match request {
-            Request::LegacyJournal(title) => {
-                let day = self.format.parse(title);
-                let journals = self.bucket(title, PageKind::Journal);
-                let both;
-                let displayed = match day {
-                    None if !journals.is_empty() => {
-                        both = self.both_buckets(title);
-                        both.as_slice()
-                    }
-                    Some(day)
-                        if !journals
-                            .iter()
-                            .any(|entry| entry.date_key == Some(day.ordinal_key())) =>
-                    {
-                        journals
-                    }
-                    _ => &[],
-                };
-                let entries = displayed
-                    .iter()
-                    .filter(|entry| day.is_none() || entry.date_key.is_some());
-                if let Some((claimant, answer)) =
-                    Resolved::from_claimants(&self.config.journals_dir, entries)
-                {
-                    return Some(Target::new(Identity::of(title, claimant.date_key), answer));
-                }
-                (title, day, false)
-            }
-            Request::Name(name) | Request::Link(name) => {
+            Request::Name(name) | Request::Link(name) | Request::LegacyJournal(name) => {
                 (name, self.format.parse(name), false)
             }
             Request::Day(day) => ("", Some(day), true),
@@ -130,9 +102,19 @@ impl Inventory {
                 let entries = self.bucket(&title, PageKind::Journal);
                 self.resolve_entries(name, entries.iter().filter(|e| e.date_key == ordinal), Some(day), physical_only)
             }
-            None if legacy => Resolved::Absent {
-                id: crate::proposed_file(&self.config, &self.format, name, true),
-            },
+            None if legacy => {
+                if !self.bucket(name, PageKind::Journal).is_empty() {
+                    let entries = self.both_buckets(name);
+                    if let Some((claimant, answer)) =
+                        Resolved::from_claimants(&self.config.journals_dir, entries.iter())
+                    {
+                        return Some(Target::new(Identity::of(name, claimant.date_key), answer));
+                    }
+                }
+                Resolved::Absent {
+                    id: crate::proposed_file(&self.config, &self.format, name, true),
+                }
+            }
             None => {
                 let entries = self.both_buckets(name);
                 self.resolve_entries(name, entries.iter().filter(|e| e.date_key.is_none()), None, false)

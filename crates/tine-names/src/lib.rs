@@ -168,11 +168,16 @@ pub fn opening_file(
     lookup: &ClaimLookup<'_>,
     discover: impl Fn(&str, PageKind) -> Vec<PageEntry>,
 ) -> Option<PageId> {
-    let mut entries = discover(&lookup.name, PageKind::Journal);
-    if lookup.kind == PageKind::Journal && lookup.day.is_none() && entries.is_empty() {
-        return None;
-    }
-    entries.extend(discover(&lookup.name, PageKind::Page));
+    let (mut entries, other) = if lookup.day.is_some() {
+        (discover(&lookup.name, PageKind::Page), PageKind::Journal)
+    } else {
+        let journals = discover(&lookup.name, PageKind::Journal);
+        if lookup.kind == PageKind::Journal && journals.is_empty() {
+            return None;
+        }
+        (journals, PageKind::Page)
+    };
+    entries.extend(discover(&lookup.name, other));
     first_claimant(dir, entries.iter().filter(|entry| lookup.holds(entry)))?
         .rel_path
         .clone()

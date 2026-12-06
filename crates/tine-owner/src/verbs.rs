@@ -487,10 +487,10 @@ pub(crate) fn resolve_read_page(graph: &WholeGraph, name: &str) -> Result<PageId
         }
         Resolved::Absent { .. } => {}
     }
-    match graph.resolve(name) {
-        Resolved::Existing { id, .. } => Ok(id),
-        _ => Err(not_found(format!("no page is named `{name}`"))),
-    }
+    graph
+        .resolve_target(tine_names::Request::LegacyJournal(name))
+        .and_then(|target| target.claimant().cloned())
+        .ok_or_else(|| not_found(format!("no page is named `{name}`")))
 }
 
 /// The journal day `date` names: today when absent, else `YYYY-MM-DD` (or

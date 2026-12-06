@@ -454,7 +454,11 @@ fn day_move(
     let same_day = days
         .parse(new)
         .is_some_and(|day| days.parse(old) == Some(day));
-    let Some(day_id) = existing(graph.resolve(old))
+    let resolved = graph
+        .resolve_target(tine_names::Request::LegacyJournal(old))
+        .unwrap()
+        .into_answer();
+    let Some(day_id) = existing(resolved)
         .into_iter()
         .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
     else {

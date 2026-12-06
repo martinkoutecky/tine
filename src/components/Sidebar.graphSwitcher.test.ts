@@ -5,6 +5,7 @@ import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
 import { resolvePageTarget } from "../navigation/router";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { backend, type Backend } from "../backend";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { invalidateBinding } from "../binding";
@@ -17,11 +18,13 @@ async function seedIndex(files: Record<string, string>, name: string) {
   const loaded = await api.loadGraph("");
   if (loaded.kind !== "loaded") throw new Error("Publication did not open");
   vi.spyOn(backend() as Backend & { nameSnapshot: NonNullable<Backend["nameSnapshot"]> }, "nameSnapshot").mockImplementation(() => api.nameSnapshot!());
+  vi.spyOn(backend(), "pageInventory").mockImplementation(() => api.pageInventory());
   setGraphMeta(loaded.meta);
   disposeIndex = createRoot(dispose => {
     installNameIndex();
     return dispose;
   });
+  await refreshPageIndex();
   await vi.waitFor(() => expect(resolveName(name)).toMatchObject({ kind: "existing", id: Object.keys(files)[0] }));
 }
 
@@ -31,6 +34,7 @@ afterEach(() => {
   invalidateBinding();
   bumpGraphEpoch();
   setGraphMeta(null);
+  resetPageIndex();
   vi.restoreAllMocks();
 });
 
@@ -57,8 +61,7 @@ describe("known graph open gesture", () => {
 });
 
 describe("favorite alias navigation", () => {
-  // Favourites open through the door (navigation/index.ts), whose page opens apply resolvePageTarget once;
-  // the highlight and the context menu read the same function.
+  // Navigation resolves the name once. The favorite marker reads the keyed inventory from the same graph.
   const resolved = (name: string) => resolvePageTarget(testPageTarget({ name, pageKind: "page" }));
 
   it("resolves an alias to its canonical page", async () => {

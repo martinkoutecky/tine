@@ -66,10 +66,10 @@ fn browser_core_command_wires() {
     .unwrap();
     files.sort_by_key(|(path, _)| recorded.0.iter().position(|(seen, _)| seen == path));
     record!("page_backlink_counts", (files, references, "0"));
-    record!("resolve_page", resolve_name(&view, "Org Notes"));
+    record!("resolve_page", resolve_name(&view, "Org Notes", PageKind::Page));
     record!(
         "resolve_namespace",
-        resolve_name(&view, "Team/Child")
+        resolve_name(&view, "Team/Child", PageKind::Page)
     );
     record!("page_alias_group", alias_group_wire(&view, "Shortcut"));
     let source = || PageSource::Live(&store);

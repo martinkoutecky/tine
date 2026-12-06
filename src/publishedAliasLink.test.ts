@@ -99,6 +99,9 @@ describe("published site: alias links use the core inventory", () => {
       }
     }
     expect(await open("2026-01")).toBeNull();
-    expect(await api.resolvePage("2026-01", "journal")).toEqual({ kind: "absent", id: "pages/2026-01.md" });
+    expect(await api.resolvePage("2026-01", "page")).toEqual({ kind: "absent", id: "pages/2026-01.md" });
+    expect(await api.resolvePage("2026-01", "journal")).toEqual({
+      kind: "existing", id: "journals/2026_01_04.md", others: ["journals/2026_01_05.org"],
+    });
   });
 });

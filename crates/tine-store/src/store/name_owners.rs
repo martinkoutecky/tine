@@ -50,6 +50,11 @@ impl WholeGraph {
         self.resolve_target(Request::Name(name)).unwrap().into_answer()
     }
 
+    /// Resolve a held title with its kind using the same captured publication.
+    pub(crate) fn resolve_held(&self, name: &str, kind: PageKind) -> Resolved {
+        self.resolve_target(Request::held(name, kind)).unwrap().into_answer()
+    }
+
     /// The file a new page `name` is created as ([`Self::resolve`]'s absent
     /// answer), whatever claims or declares the name now: for a name a
     /// helper frees first (a released alias). O(name bytes), no I/O.

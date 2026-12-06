@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { pageByName, resetStore } from "../document";
 import { endEdit, startEditing } from "../editorController";
+import { setJournalFormats } from "../journal";
 import { pageIdentityKey } from "../pageIdentity";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
@@ -25,6 +26,7 @@ afterEach(() => {
   resetStore();
   resetTabsToJournals();
   resetPageIndex();
+  setJournalFormats(null, null);
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -71,6 +73,50 @@ async function clickLink(host: HTMLElement, shiftKey = false) {
   });
   link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
 }
+
+it("loads the written day's proposal when only another journal displays its spelling", async () => {
+  const title = "2026_09_11";
+  const format = "yyyy_dd_MM";
+  const proposal = "journals/2026_09_11.md";
+  const source = page("Links", "pages/Links.md", `Written [[${title}]]`);
+  const publication = await publishNames({
+    "logseq/config.edn": `{:journal/page-title-format "${format}" :journal/file-name-format "yyyy_MM_dd"}`,
+    "journals/2026_11_09.md": "- November body\n",
+    [source.id!]: `- Written [[${title}]]\n`,
+  }, title);
+  disposers.push(publication.close);
+  setJournalFormats(format, "yyyy_MM_dd");
+  vi.spyOn(backend(), "pageInventory").mockImplementation(async () => publication.inventory());
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) =>
+    name === source.name ? source : publication.readName(name, kind));
+  await refreshPageIndex();
+  route(source);
+  const view = mount(() => <PageView />);
+  await clickLink(view);
+  await vi.waitFor(() => {
+    expect(pageByName(title)?.proposalPath).toBe(proposal);
+    expect(view.querySelector(".page-trailing-block-target")).not.toBeNull();
+    expect(view.textContent).not.toContain("November body");
+  });
+});
+
+it("retires a pathless month label when its published journal body has disappeared", async () => {
+  const title = "2026-11";
+  const publication = await publishNames({
+    "logseq/config.edn": '{:journal/page-title-format "yyyy-MM" :journal/file-name-format "yyyy_MM_dd"}',
+    "journals/2026_11_09.md": "- November body\n",
+  }, title);
+  disposers.push(publication.close);
+  setJournalFormats("yyyy-MM", "yyyy_MM_dd");
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  mainPaneRouter.replaceActiveRoute({ kind: "page", name: title, pageKind: "journal" });
+  mount(() => <PageView />);
+  await vi.waitFor(() => {
+    expect(read).toHaveBeenCalledWith(title, "journal");
+    expect(mainPaneRouter.route().kind).toBe("journals");
+  });
+  expect(pageByName(title)).toBeUndefined();
+});
 
 it.each([
   ["Foo", "page", "pages/Foo.md", "pages/x.md"],

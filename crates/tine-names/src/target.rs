@@ -1,14 +1,24 @@
-use crate::{page_key, PageId, Resolved};
+use crate::{page_key, PageId, PageKind, Resolved};
 use tine_config::date::JournalDate;
 
 /// A written name, a physical day, a page link or a known file.
 pub enum Request<'a> {
     Name(&'a str),
-    /// A held journal title selects a journal displaying it before parsing a day.
+    /// A held journal title uses the typed journal lookup for non-date labels.
     LegacyJournal(&'a str),
     Day(JournalDate),
     Link(&'a str),
     File(&'a PageId),
+}
+
+impl<'a> Request<'a> {
+    /// Carry the kind of a held entry through a named request.
+    pub fn held(name: &'a str, kind: PageKind) -> Self {
+        match kind {
+            PageKind::Page => Self::Name(name),
+            PageKind::Journal => Self::LegacyJournal(name),
+        }
+    }
 }
 use serde::Serialize;
 

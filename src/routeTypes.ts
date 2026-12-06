@@ -2,7 +2,7 @@ import type { PageKind } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
 import { resolveLegacyJournal, resolveName, type Target } from "./nameIndex";
 import { localDayKey, parseJournalTitle } from "./journal";
-import { displayedName } from "./pageIndex";
+import { displayedName, ownerPath, resolvedTarget } from "./pageIndex";
 import { parserReady } from "./render/parse";
 
 declare const pageTarget: unique symbol;
@@ -112,6 +112,22 @@ export function decodeSavedPage(location: NamedPageLocation): NamedPageTarget {
 
 /** Reuse the opening of a route that already has a destination. */
 export const targetOfRoute = heldPage;
+
+/** Match a held file or day against a loaded page, using the keyed row for a title-only target. */
+export function pageTargetMatchesLoaded(
+  target: PageLocation,
+  page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
+): boolean {
+  if (target.day !== undefined) return !!page && page.day === target.day && (page.id === target.path ||
+    (target.proposed === true && page.proposalPath === target.path));
+  const opening = target[openingAnswer];
+  if (opening?.kind === "absent" && opening.day !== null) {
+    return page?.day === opening.day && (page.id !== undefined || page.proposalPath === opening.id);
+  }
+  const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
+  return !!page && page.name === target.name && page.kind === target.pageKind
+    && (path === undefined || page.id === path);
+}
 
 /** A named rename can guard a file while its initiating route remains pathless. */
 export type RenameTarget = PageLocation & { expectedPath?: string };

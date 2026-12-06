@@ -86,7 +86,9 @@ pub fn source_path_for_os_handoff(
         match store
             .whole_graph()
             .map_err(PageReadError::Load)?
-            .resolve(name)
+            .resolve_target(tine_names::Request::held(name, kind))
+            .unwrap()
+            .into_answer()
         {
             Resolved::Absent { id, .. } => id,
             opened => opened
@@ -155,13 +157,20 @@ fn existing(target: Resolved) -> Vec<PageId> {
 }
 
 /// Pin a file for a name-based rewrite before the caller flushes its input.
-/// Aliases pin no file and duplicate files refuse. One indexed resolution,
-/// with no disk I/O.
+/// Aliases pin no file and duplicate files refuse. An absent written name
+/// can still be a held journal label. Indexed lookups, with no disk I/O.
 pub fn named_rewrite_target(
     graph: &tine_store::WholeGraph,
     name: &str,
 ) -> io::Result<Option<PageId>> {
-    rewrite_target(graph.resolve(name), None)
+    let mut resolved = graph.resolve(name);
+    if matches!(resolved, Resolved::Absent { .. }) {
+        resolved = graph
+            .resolve_target(tine_names::Request::LegacyJournal(name))
+            .unwrap()
+            .into_answer();
+    }
+    rewrite_target(resolved, None)
 }
 
 fn rewrite_target(resolved: Resolved, expected_path: Option<&str>) -> io::Result<Option<PageId>> {

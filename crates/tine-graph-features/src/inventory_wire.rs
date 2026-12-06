@@ -38,8 +38,11 @@ impl From<&Resolved> for ResolvedWire {
 }
 
 /// Resolve one name in the view, including its proposed path on absence.
-pub fn resolve_name(view: &WholeGraph, name: &str) -> ResolvedWire {
-    view.resolve(name).into()
+pub fn resolve_name(view: &WholeGraph, name: &str, kind: tine_names::PageKind) -> ResolvedWire {
+    view.resolve_target(tine_names::Request::held(name, kind))
+        .unwrap()
+        .into_answer()
+        .into()
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -94,10 +94,7 @@ pub fn get_page(
     match source {
         PageSource::Live(store) => Ok(store.page_named(name, kind)?.map(PageWire::from)),
         PageSource::View(view) => {
-            let request = match kind {
-                PageKind::Page => tine_names::Request::Name(name),
-                PageKind::Journal => tine_names::Request::LegacyJournal(name),
-            };
+            let request = tine_names::Request::held(name, kind);
             Ok(view.resolve_target(request)
                 .and_then(|target| PageWire::from_view(view, target.opens()?.clone())))
         }

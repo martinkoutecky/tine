@@ -193,7 +193,11 @@ fn run_graph_search_after_scope(
     let lease = lanes.begin_sequenced(lane, lane_seq);
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
-        None => match view.resolve(&scope.name) {
+        None => match view
+            .resolve_target(tine_names::Request::held(&scope.name, scope.kind))
+            .unwrap()
+            .into_answer()
+        {
             Resolved::Absent { id, .. } => id,
             opened => opened
                 .page_owner()

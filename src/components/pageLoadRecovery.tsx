@@ -17,8 +17,8 @@ import { removeDeletedFileFromNavigation } from "../ui";
 /** Retire a saved journal label when its name identifies neither a day nor a file. */
 export function retireInvalidJournal(target: PageLocation, read: { id?: string } | null): boolean {
   if (target.path || target.pageKind !== "journal" || read?.id) return false;
-  const resolved = resolveLegacyJournal(target.name);
-  if (resolved.kind === "unknown" ? parseJournalTitle(target.name) !== null : resolved.day !== null) return false;
+  const carried = openingAnswer in target ? target[openingAnswer] : undefined;
+  if (carried?.day != null || parseJournalTitle(target.name)) return false;
   batch(() => {
     removePageTargetAcrossPanes(target);
     removeDeletedFileFromNavigation(target, { pathlessOnly: true });
@@ -30,7 +30,7 @@ export function pageForMissingTarget(target: PageLocation) {
   if (target.path) return;
   const carried = openingAnswer in target ? target[openingAnswer] : undefined;
   const resolved = carried?.kind === "absent" ? carried
-    : carried?.kind === "legacy" ? resolveLegacyJournal(target.name) : resolveName(target.name);
+    : target.pageKind === "journal" ? resolveLegacyJournal(target.name) : resolveName(target.name);
   if (resolved.kind === "absent" && resolved.day !== null) {
     return withJournalProposal(emptyPage(target.name, "journal", formatOfFile(resolved.id)), resolved.day, resolved.id);
   }

@@ -41,17 +41,7 @@ export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?
   return { name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) };
 }
 
-export function pageTargetMatchesLoaded(
-  target: PageLocation,
-  page: { name: string; kind: PageKind; id?: string; day?: number; proposalPath?: string } | null | undefined,
-): boolean {
-  if (target.day !== undefined) return !!page && page.day === target.day && (page.id === target.path ||
-    (target.proposed === true && page.proposalPath === target.path && page.day === target.day));
-  // Named readers follow inventory ownership even while the slot is empty.
-  const path = target.path ?? ownerPath(resolvedTarget(target.name, target.pageKind));
-  return !!page && page.name === target.name && page.kind === target.pageKind
-    && (path === undefined || page.id === path);
-}
+export { pageTargetMatchesLoaded } from "../routeTypes";
 
 export interface Tab {
   id: string;

@@ -22,7 +22,7 @@ import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";
 import {
-  createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, resolvePageTarget, restorePaneLayout, type LayoutNode,
+  createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
   scheduleSessionSave, type PaneSnapshot,
 } from "./navigation";
 import type { PageTarget, Route } from "./routeTypes";
@@ -139,7 +139,7 @@ export function openWorkspaceWindow(spec: OpenWorkspaceWindowSpec): string | nul
 
 /** Open a page in a new workspace window: one pane, one tab. */
 export function openPageInNewWindow(target: PageTarget): string | null {
-  const route: Route = { kind: "page", ...resolvePageTarget(target) };
+  const route: Route = { kind: "page", ...target };
   return openWorkspaceWindow({ snapshot: { tabs: [{ history: [route], pos: 0, pinned: false }], activeIndex: 0 } });
 }
 

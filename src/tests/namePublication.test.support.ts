@@ -5,7 +5,7 @@ import { invalidateBinding } from "../binding";
 import { loadBrowserCore } from "../browserCore";
 import { applyNameDelta, installNameIndex, resolveName } from "../nameIndex";
 import { setGraphMeta } from "../graphSession";
-import type { GraphMeta, PageInventory } from "../types";
+import type { GraphMeta, PageInventory, PageKind, PageRead } from "../types";
 
 export async function publishNames(files: Record<string, string>, name: string) {
   const { BrowserGraph } = await loadBrowserCore();
@@ -22,6 +22,7 @@ export async function publishNames(files: Record<string, string>, name: string) 
   await vi.waitFor(() => expect(resolveName(name).kind).not.toBe("unknown"));
   return {
     inventory: (): PageInventory => JSON.parse(graph.page_inventory_json()),
+    readName: (name: string, kind: PageKind): PageRead | null => JSON.parse(graph.get_page_json(name, kind === "journal")),
     replace(changes: Record<string, string | null>) {
       const { answers } = JSON.parse(graph.replace_files(Object.keys(changes), Object.values(changes).map(text => text === null ? null : encode(text)))) as { answers: GraphAnswersChange };
       expect(typeof answers.nameDelta).toBe("string");

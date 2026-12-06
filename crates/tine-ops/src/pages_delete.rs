@@ -70,7 +70,10 @@ pub fn delete_target(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
-    let resolved = graph.resolve(name);
+    let resolved = graph
+        .resolve_target(tine_names::Request::held(name, kind))
+        .unwrap()
+        .into_answer();
     let expected_path = expected_path.filter(|path| !path.trim().is_empty());
     let existing_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
     let target = rewrite_target(resolved, existing_path)?;

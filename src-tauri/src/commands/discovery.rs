@@ -417,11 +417,11 @@ mod inventory_adapter_tests {
         assert!(wire.unreadable[0].starts_with("pages/Bad.md: "));
         assert!(wire.unreadable[0].to_ascii_lowercase().contains("utf-8"));
         assert!(matches!(
-            resolve_name(&store.whole_graph().unwrap(), "Good"),
+            resolve_name(&store.whole_graph().unwrap(), "Good", tine_names::PageKind::Page),
             ResolvedWire::Existing { .. }
         ));
         assert!(matches!(
-            resolve_name(&store.whole_graph().unwrap(), "Unknown"),
+            resolve_name(&store.whole_graph().unwrap(), "Unknown", tine_names::PageKind::Page),
             ResolvedWire::Absent { .. }
         ));
         std::fs::write(root.join("pages/Bad.md"), "- repaired\n").unwrap();

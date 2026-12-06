@@ -101,8 +101,9 @@ impl BrowserGraph {
         wire(inventory::page_backlink_counts_wire(&self.view))
     }
 
-    pub fn resolve_page_json(&self, name: &str) -> Result<String, JsValue> {
-        wire(inventory::resolve_name(&self.view, name))
+    pub fn resolve_page_json(&self, name: &str, journal: Option<bool>) -> Result<String, JsValue> {
+        let kind = if journal == Some(true) { PageKind::Journal } else { PageKind::Page };
+        wire(inventory::resolve_name(&self.view, name, kind))
     }
 
     pub fn journal_spelling_json(&self, path: &str, day: Option<i64>) -> Result<String, JsValue> {
