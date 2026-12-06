@@ -165,17 +165,18 @@ it.each(["capture", "share"])("%s creates the selected day when only an alias de
   expect(onDisk(page!.id)).toEqual(["captured on today's day"]);
 });
 
-it("keeps the selected ordinal through a delayed capture when two days share a title", async () => {
-  const earlier = "journals/2026_11_03.md";
-  const selected = "journals/2026_11_09.md";
+it("keeps the selected ordinal through a delayed capture when its title names another file", async () => {
+  const earlier = "journals/2026-01-11.md";
+  const selected = "journals/2026-11-01.md";
   await graph({
-    "logseq/config.edn": '{:journal/page-title-format "yyyy-MM"}',
-    [earlier]: "- November 3\n",
-    [selected]: "- November 9\n",
+    "logseq/config.edn": '{:journal/file-name-format "yyyy-MM-dd" :journal/page-title-format "yyyy-dd-MM"}',
+    [earlier]: "- January 11\n",
+    [selected]: "- November 1\n",
   });
-  const first = await backend().journalDay(20261103);
-  const second = await backend().journalDay(20261109);
-  expect(first.page?.title).toBe(second.page?.title);
+  const first = await backend().journalDay(20260111);
+  const second = await backend().journalDay(20261101);
+  expect(first.page).toMatchObject({ id: earlier, title: "2026-11-01" });
+  expect(second.page).toMatchObject({ id: selected, title: "2026-01-11" });
   expect(loadFeed([first.page!, second.page!])).toBe("published");
   const read = vi.mocked(backend().journalDay);
   const readDay = read.getMockImplementation()!;
@@ -184,14 +185,14 @@ it("keeps the selected ordinal through a delayed capture when two days share a t
   read.mockImplementationOnce(async day => { await pause; return readDay(day); });
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
-    vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
+    vi.setSystemTime(new Date(2026, 10, 1, 23, 59));
     const append = appendToTodayJournal("- selected before midnight");
-    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    vi.setSystemTime(new Date(2026, 10, 2, 0, 1));
     release();
     expect(await append).toBe(true);
   } finally { vi.useRealTimers(); }
-  expect(onDisk(earlier)).toEqual(["November 3"]);
-  expect(onDisk(selected)).toEqual(["November 9", "selected before midnight"]);
+  expect(onDisk(earlier)).toEqual(["January 11"]);
+  expect(onDisk(selected)).toEqual(["November 1", "selected before midnight"]);
   expect(writes).toEqual([selected]);
 });
 

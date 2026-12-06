@@ -126,10 +126,11 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
   if (fileNameFormatMoved) setFileNameFormat(meta.file_name_format);
   setGraphMeta(meta);
   if (!previous || journalFormatsMoved || fileNameFormatMoved || previous.preferred_format !== meta.preferred_format) bumpGraphEpoch();
-  if (!previous || !!previous.journal_title_format_missing_year !== !!meta.journal_title_format_missing_year) {
+  const refusal = meta.journal_title_format_refusal;
+  if (!previous || (previous.journal_title_format_refusal ?? null) !== (refusal ?? null)) {
     if (journalTitleNotice !== undefined) dismissToast(journalTitleNotice);
-    journalTitleNotice = meta.journal_title_format_missing_year
-      ? pushToast(msg("journal-title-format-missing-year", { format: meta.journal_page_title_format }), "warn")
+    journalTitleNotice = refusal
+      ? pushToast(msg("journal-title-format-refused", { reason: refusal, format: meta.journal_page_title_format }), "warn")
       : undefined;
   }
   if (!previous) seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);

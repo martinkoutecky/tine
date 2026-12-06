@@ -47,7 +47,7 @@ impl Config {
             disable_scheduled_and_deadline_query: _,
             scheduled_future_days: _,
             journal_config_diagnostics: _,
-            journal_title_format_missing_year: _,
+            journal_title_format_refusal: _,
             default_home: _,
             favorites: _,
             mobile_gestures_disabled_in_block_with_tags: _,

@@ -106,6 +106,24 @@ impl core::fmt::Debug for tine_config::FileNameFormat
 pub fn tine_config::FileNameFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_config::FileNameFormat
 impl core::marker::StructuralPartialEq for tine_config::FileNameFormat
+pub enum tine_config::JournalTitleFormatRefusal
+pub tine_config::JournalTitleFormatRefusal::AmbiguousDay
+pub tine_config::JournalTitleFormatRefusal::MissingMonthOrDay
+pub tine_config::JournalTitleFormatRefusal::MissingYear
+pub tine_config::JournalTitleFormatRefusal::ShortYear
+impl core::clone::Clone for tine_config::JournalTitleFormatRefusal
+pub fn tine_config::JournalTitleFormatRefusal::clone(&self) -> tine_config::JournalTitleFormatRefusal
+impl core::cmp::Eq for tine_config::JournalTitleFormatRefusal
+impl core::cmp::PartialEq for tine_config::JournalTitleFormatRefusal
+pub fn tine_config::JournalTitleFormatRefusal::eq(&self, &tine_config::JournalTitleFormatRefusal) -> bool
+impl core::fmt::Debug for tine_config::JournalTitleFormatRefusal
+pub fn tine_config::JournalTitleFormatRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_config::JournalTitleFormatRefusal
+impl core::marker::StructuralPartialEq for tine_config::JournalTitleFormatRefusal
+impl serde_core::ser::Serialize for tine_config::JournalTitleFormatRefusal
+pub fn tine_config::JournalTitleFormatRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_config::JournalTitleFormatRefusal
+pub fn tine_config::JournalTitleFormatRefusal::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_config::ShortcutBinding
 pub tine_config::ShortcutBinding::Multiple(alloc::vec::Vec<alloc::string::String>)
 pub tine_config::ShortcutBinding::Single(alloc::string::String)
@@ -154,7 +172,7 @@ pub tine_config::Config::ignored_page_references_keywords: alloc::vec::Vec<alloc
 pub tine_config::Config::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
 pub tine_config::Config::journal_file_name_format: core::option::Option<alloc::string::String>
 pub tine_config::Config::journal_page_title_format: core::option::Option<alloc::string::String>
-pub tine_config::Config::journal_title_format_missing_year: bool
+pub tine_config::Config::journal_title_format_refusal: core::option::Option<tine_config::JournalTitleFormatRefusal>
 pub tine_config::Config::journals_dir: alloc::string::String
 pub tine_config::Config::linked_references_collapsed_threshold: u32
 pub tine_config::Config::logbook: tine_config::LogbookSettings

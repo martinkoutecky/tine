@@ -144,6 +144,94 @@ fn write_checkpoint(root: &Path, cp: &Path) {
 }
 
 #[test]
+fn short_year_day_claims_from_format_44_are_rebuilt() {
+    let root = graph();
+    let cache = tempfile::tempdir().unwrap();
+    let cp = cache.path().join("launch.bin");
+    let config = root.path().join("logseq/config.edn");
+    let files = [
+        (
+            "pages/26-11-02.md",
+            "- page stem\r\n",
+            PageKind::Page,
+            "26-11-02",
+        ),
+        (
+            "journals/26_11_02.md",
+            "- journal stem\n",
+            PageKind::Journal,
+            "26_11_02",
+        ),
+        (
+            "pages/Title.md",
+            "title:: 26-11-03\n\n- authored title\n",
+            PageKind::Page,
+            "26-11-03",
+        ),
+    ];
+    for (rel, text, _, _) in files {
+        fs::write(root.path().join(rel), text).unwrap();
+        set_mtime(&root.path().join(rel), old());
+    }
+
+    // Generate the old short-year claims for this fixture with variable-width
+    // patterns, then stamp the cache with the unchanged graph's build key.
+    let unchanged = fs::read(&config).unwrap();
+    fs::write(
+        &config,
+        r#"{:journal/file-name-format "y_MM_dd" :journal/page-title-format "y-MM-dd"}"#,
+    )
+    .unwrap();
+    let legacy = open_cp(root.path(), &cp);
+    let legacy_view = legacy.whole_graph_reconciled().unwrap();
+    assert!(matches!(
+        legacy_view.resolve("26-11-02", true),
+        Resolved::Existing { id, .. } if id.as_str() == "journals/26_11_02.md"
+    ));
+    assert!(legacy.journal_days().contains(&Day(261102)));
+    assert!(legacy.journal_days().contains(&Day(261103)));
+    let (body, _) = publisher(&legacy).capture().unwrap();
+    legacy.close();
+    fs::write(&config, &unchanged).unwrap();
+    let key = tine_config::Config::parse(std::str::from_utf8(&unchanged).unwrap()).build_key();
+    let (mut bytes, _) = encode(&root.path().canonicalize().unwrap(), key, &body).unwrap();
+    bytes[8..12].copy_from_slice(&44_u32.to_le_bytes());
+    fs::write(&cp, bytes).unwrap();
+
+    let identities = |store: &Store| {
+        let view = store.whole_graph_reconciled().unwrap();
+        for day in [Day(261102), Day(261103)] {
+            assert!(!store.journal_days().contains(&day));
+        }
+        for (rel, text, kind, name) in files {
+            let id = PageId::from(rel);
+            assert!(
+                matches!(
+                    view.resolve(name, kind == PageKind::Journal),
+                    Resolved::Existing { id: found, .. } if found == id
+                ),
+                "{rel}"
+            );
+            let read = store.page(&id).unwrap();
+            assert_eq!(
+                (read.doc.kind, read.doc.name.as_str()),
+                (kind, name),
+                "{rel}"
+            );
+            assert_eq!(fs::read(root.path().join(rel)).unwrap(), text.as_bytes());
+        }
+        assert_eq!(fs::read(&config).unwrap(), unchanged);
+    };
+    let cold = Store::open(root.path(), Default::default()).unwrap().0;
+    identities(&cold);
+    cold.close();
+    let reopened = open_cp(root.path(), &cp);
+    identities(&reopened);
+    assert_eq!(load_outcome(&reopened), "format");
+    reopened.close();
+}
+
+#[test]
 fn pre_ecmascript_editor_trim_checkpoints_are_rebuilt() {
     let root = graph();
     fs::write(
@@ -1544,7 +1632,7 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (44, GOLDEN),
+        (45, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }
@@ -1608,7 +1696,7 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
     use tine_config::Config;
     const BASE: &str = ":preferred-format :markdown";
     // (field, the edited config's entries, keyed)
-    let cases: [(&str, String, bool); 43] = [
+    let cases: [(&str, String, bool); 44] = [
         (
             "default_journal_queries",
             format!("{BASE} :default-queries {{:journals [{{:query (task TODO)}}]}}"),
@@ -1684,6 +1772,11 @@ fn a_config_edit_while_closed_rebuilds_only_for_a_setting_the_build_reads() {
             "journal_page_title_format",
             format!("{BASE} :journal/page-title-format \"yyyy-MM-dd\""),
             true,
+        ),
+        (
+            "refused_journal_page_title_format",
+            format!("{BASE} :journal/page-title-format \"yy-MM-dd\""),
+            false,
         ),
         (
             "preferred_format",
