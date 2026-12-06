@@ -37,7 +37,7 @@ const RULE =
   + `                                   crates/tine-query/src/macro_extent.rs::is_query_macro_name\n`
   + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
   + `                                   crates/tine-query/src/macro_extent.rs::query_macro_extents\n`
-  + `  • WRITING a macro:               src/components/Macro.tsx::rewriteMacro (reads the authored name)\n`
+  + `  • WRITING a macro:               src/query/QueryMacro.tsx::rewriteMacro (reads the authored name)\n`
   + `                                   src/text/queryMacro.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
   + `\n`
   + `If your file legitimately contains a {{query …}} literal as DATA — a Guide page,\n`

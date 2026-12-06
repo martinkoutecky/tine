@@ -3,7 +3,7 @@
 // offers rewrites. Clicking **Open tasks** rewrites the block on disk to explicit open markers through the
 // ordinary query save, and the query then lists the open tasks (WAITING included, DONE / CANCELED not).
 // A real engine, renderer and save path are the point (parse_query -> og_hint -> print -> page file), which the
-// jsdom test (src/components/QueryBareHint.test.tsx) can only mock.
+// jsdom test (src/query/QueryBareHint.test.tsx) can only mock.
 import { spawn } from "node:child_process";
 import { remote } from "webdriverio";
 import { setTimeout as sleep } from "node:timers/promises";

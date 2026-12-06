@@ -11,7 +11,7 @@ import "../../src/styles/query.css";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../src/backend";
-import { QueryBuilder, type BuilderSession } from "../../src/components/QueryBuilder";
+import { QueryBuilder, type BuilderSession } from "../../src/query/ui";
 import { taskFilter } from "../../src/query/queryBuilder";
 
 const params = new URLSearchParams(location.search);

@@ -404,7 +404,8 @@ export function scanSource(rel, text) {
   // Query validation reaches visible alerts through result objects and signal
   // setters, including helpers exported from .ts files (GH #107). Keep syntax
   // fields such as source/dsl and backend diagnostics outside this text sink.
-  const queryUi = /^src\/components\/(?:Query\w*|querySheetParts)\.tsx$/.test(rel)
+  const queryUi = /^src\/query\/(?:Query\w*|querySheetParts)\.tsx$/.test(rel)
+    && rel !== "src/query/QueryMacro.tsx"
     || rel === "src/query/searchQuery.ts";
   const visit = (node) => {
     if (ts.isJsxText(node)) {

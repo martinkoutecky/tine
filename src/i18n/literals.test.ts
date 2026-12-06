@@ -78,7 +78,7 @@ describe("the localization ratchet", () => {
     expect(sites.map(site => site.text)).toEqual(["Include a search term."]);
     const alerts = sitesOf(`
       export function QueryBuilder() { setError("Edit options with Display."); setSaveNotice(\`Saved \${name}.\`); }
-    `, "src/components/QueryBuilder.tsx");
+    `, "src/query/QueryBuilderView.tsx");
     expect(alerts.map(site => site.text).sort()).toEqual(["Edit options with Display.", "Saved {}."]);
   });
 

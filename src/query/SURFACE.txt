@@ -3,6 +3,7 @@ AggFn
 Anchor
 BETWEEN_FIELDS
 BetweenField
+BothFamilies  # why: query execution shares the result family type; batch-query
 BuilderLeafKind
 Cardinality
 CmpOp
@@ -91,6 +92,7 @@ queryListOptions
 queryScopedDisplayPropertyPatch
 querySentence
 querySummary
+queryWorkspaceDsl  # why: sharing reads the authored workspace source; batch-query
 quoteEdnString
 readEdn
 readEdnOptions
@@ -99,6 +101,7 @@ registryRowFor
 removeAt
 replaceAt
 resolveDateToken
+resultTruncated  # why: query execution shares the truncation check; batch-query
 savedDslToFriendlySearch
 searchFilter
 searchFold
@@ -112,4 +115,5 @@ taskFilter
 toggleDisabledAt
 unquoteEdnString
 unwrapAt
+withoutHostBlock  # why: query execution excludes the originating block; batch-query
 wrapAt

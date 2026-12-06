@@ -5,7 +5,7 @@ import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from
 import { Block } from "../components/Block";
 import { ContextMenu } from "../components/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
-import * as resultActions from "../components/QueryResultTask";
+import * as resultActions from "../query/QueryResultTask";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore, setRaw, undo } from "../document";
 import { hasSelection, cellSel, cellOwner } from "../actions";

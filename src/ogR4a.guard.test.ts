@@ -9,7 +9,7 @@ describe("OG-R4A shared boundaries", () => {
     expect(source("src-tauri/src/commands/read_highlights_worker.rs")).toContain("run(move ||");
   });
   it("owns query option structure once in Rust", () => {
-    const macro = source("src/components/Macro.tsx");
+    const macro = source("src/query/QueryMacro.tsx");
     expect(macro, "I-12: query options use query_edn.rs spans; imitate editEdnTitle").toContain("editEdnTitle(opts(), title)");
     expect(macro).not.toContain("/:title");
     expect(macro).not.toContain("/:collapsed");

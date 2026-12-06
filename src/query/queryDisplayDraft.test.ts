@@ -11,9 +11,8 @@ import {
   QUERY_DISPLAY_MAX_FIELD,
   QUERY_DISPLAY_MAX_LIST,
   QUERY_DISPLAY_MAX_SAMPLE,
-  type QueryDisplayDraft,
 } from "./queryDisplayDraft";
-import type { ViewSettings } from "./queryIr";
+import type { QueryDisplayDraft, ViewSettings } from "./queryView";
 
 const norm = normalizeQueryDisplayDraft;
 
