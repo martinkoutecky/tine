@@ -97,8 +97,8 @@ it("uses bounded raw IPC and keeps native conversion off the UI thread", () => {
   const native = readFileSync("src-tauri/src/platform.rs", "utf8");
   expect(native).toContain("tauri::ipc::InvokeBody::Raw");
   expect(native).toContain("spawn_blocking(move ||");
-  expect(native).toContain("64 * 1024 * 1024");
   const command = native.slice(native.indexOf("pub(crate) async fn copy_image_to_clipboard"), native.indexOf("fn decode_clipboard_image"));
+  expect(command).toContain("len > ASSET_INGRESS_MAX_BYTES");
   expect(command).not.toContain("Image::from_bytes");
   expect(command).toContain("Image::new_owned(rgba.into_raw(), width, height)");
 });

@@ -9,7 +9,7 @@ import type { GraphVerificationReport } from "./graphVerification";
 import { filePref } from "./prefs";
 import type { Backend, GpuEnv, DebugInfo, DiagnosticFrontendKind, DiagnosticReport, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
 import type { ConfirmOptions } from "./backendInterface";
-import { ASSET_INGRESS_MAX_BYTES } from "./clipboardImage";
+import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";
 import { mockGraphFiles, openMockGraph } from "./mockGraph";

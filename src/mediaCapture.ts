@@ -2,12 +2,12 @@
 // Recording is a single app-wide state (one mic), toggled from the focused
 // editor's toolbar button; the block editor owns the actual start/stop + insert.
 import { createSignal } from "solid-js";
+import { DESKTOP_RECORDING_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
 /** True while a voice-memo recording is in progress (drives the mic button's
  *  stop icon + pulsing state in the toolbar). */
 export const [isRecordingAudio, setRecordingAudio] = createSignal(false);
 
-export const DESKTOP_RECORDING_MAX_BYTES = 32 * 1024 * 1024;
 export const DESKTOP_RECORDING_MAX_MS = 30 * 60 * 1000;
 
 type DesktopRecordingCallbacks = {

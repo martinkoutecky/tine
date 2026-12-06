@@ -1,9 +1,7 @@
-// Clipboard image ingress: a bounded decode of a native clipboard image to PNG
-// bytes, and the asset ingress byte limit the asset IPC shares.
+import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
 export const CLIPBOARD_IMAGE_MAX_PIXELS = 32 * 1024 * 1024;
 export const CLIPBOARD_IMAGE_MAX_RGBA_BYTES = 128 * 1024 * 1024;
-export const ASSET_INGRESS_MAX_BYTES = 64 * 1024 * 1024;
 
 // A content provider can report zero or no length. Admit a bounded read in that
 // case; actual bytes must still be checked before the audited asset save.

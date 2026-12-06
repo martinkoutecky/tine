@@ -6,3 +6,5 @@ export const WASM_B64 = "AGFzbQEAAAABxwZhYAJ/fwBgAn9/AX9gA39/fwBgA39/fwF/YAF/AGA
 export const TASK_MARKERS = [["TODO","DOING","DONE","NOW","LATER","WAITING","WAIT","CANCELED","CANCELLED","STARTED","IN-PROGRESS"],["DONE","CANCELED","CANCELLED"]] as const;
 export const QUERY_MACRO_NAMES = ["query","tine-query"] as const;
 export const BEGIN_QUERY_OPENER = "#+BEGIN_QUERY";
+export const ASSET_INGRESS_MAX_BYTES = 67108864;
+export const DESKTOP_RECORDING_MAX_BYTES = 33554432;
