@@ -1,8 +1,9 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary, setChangeSummaryBaseline } from "../changeSummary";
 import { TagTableToggle } from "./Page";
 import { resetStore } from "../document";
@@ -26,7 +27,7 @@ it("opening a page requests only availability, ignores unrelated body changes an
   expect(groups).not.toHaveBeenCalled();
   applyChangeSummary({ rev: "1", full: false, pages: ["unrelated"], blocks: ["shown"],
     linksTo: [], textTo: [], tagsTo: [], tagTableTo: ["target"], tagTableMembershipTo: [], refsTo: [], props: {}, inventoryChanged: false });
-  bumpDataRev(true);
+  flushChangeKeys(true);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(available).toHaveBeenCalledTimes(1);
   available.mockResolvedValue(false);
@@ -45,7 +46,7 @@ it("adopts membership removal without fetching groups", async () => {
   available.mockResolvedValue(false);
   applyChangeSummary({ rev: "1", full: false, pages: [], blocks: [], linksTo: [], textTo: [], tagsTo: [],
     tagTableTo: [], tagTableMembershipTo: ["target"], refsTo: [], props: {}, inventoryChanged: false });
-  bumpDataRev(true);
+  flushChangeKeys(true);
   await vi.waitFor(() => expect(root.querySelector(".tag-table-toggle")).toBeNull());
   expect(available).toHaveBeenCalledTimes(2);
 });

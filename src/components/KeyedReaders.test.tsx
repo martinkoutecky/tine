@@ -1,9 +1,10 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { applyChangeSummary } from "../changeSummary";
-import { bumpDataRev, bumpGraphEpoch } from "../graphSession";
+import { bumpGraphEpoch } from "../graphSession";
 import { resetStore } from "../document";
 import { InlineText } from "../render/inline";
 import { EmbedMacro } from "./EmbedMacro";
@@ -30,7 +31,7 @@ let dispose: (() => void) | undefined;
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 function publish(fields: Partial<ChangeSummary> = {}) {
   applyChangeSummary({ rev: String(++rev), full: false, pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, ...fields });
-  bumpDataRev(true);
+  flushChangeKeys(true);
 }
 const block = (raw: string): BlockDto => ({ id, raw, children: [], collapsed: false });
 const group = (raw: string): RefGroup => ({ page: "Source", kind: "page", blocks: [block(raw)] });

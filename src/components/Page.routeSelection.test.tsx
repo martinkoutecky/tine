@@ -212,7 +212,7 @@ it("paging and scrolling to another journal day preserves the still-visible sele
   };
   const today = journal(0), yesterday = journal(1), older = journal(2);
   vi.spyOn(backend(), "journalFeedPage").mockImplementation(async (_limit, before) => ({
-    pages: before == null ? [today, yesterday] : [older], as_of_day: localDayKey(),
+    pages: before == null ? [today, yesterday] : [older], view_rev: "1", as_of_day: localDayKey(),
     done: before != null, next_before_day: before == null ? localDayKey() - 2 : null,
   }));
   mainPaneRouter.resetTabsToJournals();

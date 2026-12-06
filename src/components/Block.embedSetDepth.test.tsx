@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 // GH #794: Set depth N on a block embed. The embed root is level 0: its fold is the
 // embedding block's own `collapsed::` (GH #360); rows below it are the source's own
 // folds (D-20261030-EMB). Harness shared with Block.embedCollapse.test.tsx.
@@ -13,7 +14,6 @@ import { Block, SurfaceContext } from "./Block";
 import { endEdit } from "../editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
-import { bumpDataRev } from "../graphSession";
 
 // GH #360 (Martin-approved embed contract):
 //   1. Embedded content is live and source-authoritative: a source fold or
@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(() => disposeKeys());
 
 beforeEach(() => {
-  bumpDataRev();
+  flushChangeKeys();
   vi.stubGlobal("IntersectionObserver", AllNearObserver);
 });
 

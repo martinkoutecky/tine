@@ -1,8 +1,9 @@
+import { flushChangeKeys } from "../changeKeys";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "./Settings";
 import { closeSettings, openSettings } from "../ui";
-import { bumpDataRev, bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
+import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applyConfigDerivedState } from "../graph";
 import { backend } from "../backend";
@@ -65,7 +66,7 @@ it("GX4: the sections-page note follows marker changes, full and gaps while unre
   bumpGraphEpoch(); let rev = 0;
   const publish = (props: Record<string, string[]> = {}, full = false) => {
     applyChangeSummary({ rev: String(++rev), full, pages: [], blocks: [], linksTo: [], props, inventoryChanged: false });
-    bumpDataRev(true);
+    flushChangeKeys(true);
   };
   publish();
   const read = vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: [], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false });

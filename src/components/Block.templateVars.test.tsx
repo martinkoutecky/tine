@@ -1,3 +1,4 @@
+import { flushChangeKeys } from "../changeKeys";
 import { editorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { For } from "solid-js";
@@ -9,7 +10,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { GraphMeta, PageDto } from "../types";
-import { bumpGraphEpoch, bumpDataRev, setGraphMeta } from "../graphSession";
+import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { Block } from "./Block";
 
@@ -107,7 +108,7 @@ it("reuses slash templates after unrelated saves and refreshes related edits, fu
   let rev = 0;
   const publish = (templates = false, full = false) => {
     applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full, templates });
-    bumpDataRev(true);
+    flushChangeKeys(true);
   };
   publish();
   const list = vi.spyOn(backend(), "listTemplates").mockResolvedValue([]);

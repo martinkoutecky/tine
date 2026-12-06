@@ -169,7 +169,7 @@ it("the browser core's read wires match the pinned desktop answers", () => {
           day: as_of_day, proposed: true, blocks: [],
         });
         else expect.soft(today).toBeUndefined();
-        expect.soft(JSON.stringify(window), name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day }));
+        expect.soft(JSON.stringify(window), name).toBe(JSON.stringify({ ...feed, pages: feed.pages.map(viewPage), as_of_day, view_rev: "0" }));
       } else {
         expect.soft(answer, name).toBe(expected);
       }
@@ -227,7 +227,7 @@ it("the browser journal feed extends through a referenced day and includes upcom
   try {
     const files = JSON.parse(graph.journal_feed_page_json(1, null, false, null));
     expect(files.pages.map(({ id }: { id: string }) => id)).toEqual(["journals/2000_03_01.md"]);
-    expect(files.references_pending).toBe(false);
+    expect(files.view_rev).toBe("0");
     const first = JSON.parse(graph.journal_feed_page_json(1, null, true, 20000102n));
     expect(first.pages.map(({ id }: { id: string }) => id)).toEqual([
       "journals/2000_03_01.md",

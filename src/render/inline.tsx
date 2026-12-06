@@ -328,7 +328,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   onCleanup(longPress.dispose);
   const [previewPage, setPreviewPage] = createSignal<string>();
   const [previewResource] = createGraphResource(
-    // Source-page revisions include descendant folds and dataRev full refreshes.
+    // Source-page revisions include descendant folds and full key releases.
     // An alias also follows the canonical page the backend answered with.
     () => (peek.open() && !isGuidePageName(targetName()) ? `${targetName()}\0${changedAny([
       ...new Set([pageChangeKey(targetName()), pageChangeKey(previewPage() ?? targetName())]),
