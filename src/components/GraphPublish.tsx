@@ -1,6 +1,7 @@
 import { settingLabel, settingAttributes, settingDescription } from "./settingsField";
 import { settings } from "./settingDefinitions";
 import { Show, createSignal, onCleanup, type JSX } from "solid-js";
+import { filePref, readFileString } from "../prefs";
 import { backend } from "../backend";
 import { exportSheets } from "../sheet/exportSheets";
 import { graphMeta } from "../graphSession";
@@ -9,6 +10,8 @@ import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { platformKind } from "../platform";
 import { t } from "../i18n";
 import { pushToast } from "../toasts";
+
+const EXPORT_DIRECTORY = filePref("html_export_directory");
 
 /** The Graph settings publication control. A picked external folder receives
  * one create-only site; the app snapshot and static HTML contain only the
@@ -27,7 +30,7 @@ export function GraphPublish(): JSX.Element {
     const owner = bindingOwner(() => mounted);
     setBusy(true);
     try {
-      const previous = await readOwned(owner, backend().getAppString("html_export_directory", ""));
+      const previous = await readOwned(owner, readFileString(backend(), EXPORT_DIRECTORY));
       if (previous.kind !== "current") return;
       const selected = await readOwned(owner, backend().pickFolder("Choose a folder outside this graph for the export", previous.value || undefined));
       if (selected.kind !== "current" || !owner() || !selected.value) return;
@@ -45,7 +48,7 @@ export function GraphPublish(): JSX.Element {
       if (result.kind !== "current" || !owner()) return;
       setExportPath(result.value.path);
       try {
-        await writeOwned(owner, backend().setAppString("html_export_directory", destination));
+        await writeOwned(owner, backend().setAppString(EXPORT_DIRECTORY.key, destination));
       } catch (error) { if (owner()) pushToast(t("export-remember-failed", { error: String(error) }), "error"); }
       const platform = await readOwned(owner, platformKind());
       if (platform.kind === "current") setDesktop(platform.value === "desktop");

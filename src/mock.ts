@@ -6,6 +6,7 @@
 // highlight records, plugins, session, settings, the conflict demo); the
 // store's write paths beyond one page's text are refused.
 import type { GraphVerificationReport } from "./graphVerification";
+import { filePref } from "./prefs";
 import type { Backend, GpuEnv, DebugInfo, DiagnosticFrontendKind, DiagnosticReport, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
 import type { ConfirmOptions } from "./backendInterface";
 import { ASSET_INGRESS_MAX_BYTES } from "./clipboardImage";
@@ -359,18 +360,18 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async editGlobalCss(): Promise<void> {},
     async editCustomCss(): Promise<void> {},
     async getBackupKeep(): Promise<number> {
-      return 12;
+      return filePref("backup_keep").defaultValue;
     },
     async setBackupKeep(): Promise<void> {},
     async getCaptureEnterFiles(): Promise<boolean> {
-      return false;
+      return filePref("capture_enter_files").defaultValue;
     },
     async setCaptureEnterFiles(): Promise<void> {},
     async getLinkFirstMatch(): Promise<boolean> {
-      return false; // the legacy key is read-only (migration source); never set
+      return filePref("link_first_match").defaultValue;
     },
     async getWatchMode(): Promise<string> {
-      return "inotify";
+      return filePref("watch_mode").defaultValue;
     },
     async setWatchMode(): Promise<void> {},
     async listBackups() {
@@ -412,7 +413,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return null;
     },
     async getSmoothScroll(): Promise<boolean> {
-      return false;
+      return filePref("smooth_scroll").defaultValue;
     },
     async setSmoothScroll(_value: boolean): Promise<void> {},
     async getAppBool(key: string, fallback: boolean): Promise<boolean> {

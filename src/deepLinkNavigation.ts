@@ -6,6 +6,7 @@ import { msg } from "./i18n";
  * with no creation or current-graph fallback. Native queue installation returns
  * an idempotent disposer and drains again after subscription (cold/warm race). */
 import { ownedWhen, readOwned, writeOwned, readOwnedResource } from "./owned";
+import { filePref, readFileString } from "./prefs";
 import { backend, isTauri } from "./backend";
 import { captureBinding, stillBound } from "./binding";
 import { loadGraphPath } from "./graph";
@@ -58,8 +59,8 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
       if (candidates.length > 1) {
         const commonId = candidates[0].graphId;
         const graphId = commonId && candidates.every((candidate) => candidate.graphId === commonId) ? commonId : undefined;
-        const key = `tine-link-choice:${request.graph ?? graphId ?? request.block}`;
-        const remembered = await readOwned(owner, api.getAppString(key, ""));
+        const choice = filePref("linkChoice", String(request.graph ?? graphId ?? request.block));
+        const remembered = await readOwned(owner, readFileString(api, choice));
         if (remembered.kind === "stale") return;
         const match = candidates.find((candidate) => candidate.root === remembered.value);
         if (match) target = match;
@@ -67,7 +68,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
           const chosen = await chooseLinkGraph(candidates);
           if (!chosen || !current()) return;
           target = chosen;
-          await writeOwned(owner, api.setAppString(key, target.root));
+          await writeOwned(owner, api.setAppString(choice.key, target.root));
           if (!current()) return;
         }
       }

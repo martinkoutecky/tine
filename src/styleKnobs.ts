@@ -22,6 +22,7 @@
  *  element and of the knob classes (guarded by styleKnobs.test.ts). */
 import { createSignal } from "solid-js";
 import { msg, type Msg } from "./i18n";
+import { filePref, readFileString } from "./prefs";
 import { backend } from "./backend";
 import { readOwned, revisionOwner } from "./owned";
 import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./preferenceWrites";
@@ -31,7 +32,8 @@ import { pushToast } from "./toasts";
 
 export const STYLE_KNOBS_STYLE_ID = "tine-knobs";
 /** Device preference key: JSON `{ knobId: value }`. Unknown ids are kept. */
-export const STYLE_KNOBS_KEY = "style.knobs.v1";
+const KNOB_PREF = filePref("style.knobs.v1");
+export const STYLE_KNOBS_KEY = KNOB_PREF.key;
 
 export type KnobOption = { label: string | Msg; value: string };
 type KnobBase = { id: string; title: string | Msg; description?: string | Msg };
@@ -291,7 +293,7 @@ export async function initStyleKnobs(): Promise<void> {
   const owner = revisionOwner(values, revision, () => preferenceReadCurrent(values, revision));
   let stored: KnobValues = {};
   try {
-    const result = await readOwned(owner, backend().getAppString(STYLE_KNOBS_KEY, ""));
+    const result = await readOwned(owner, readFileString(backend(), KNOB_PREF));
     if (result.kind === "stale") return;
     stored = decodeKnobValues(result.value);
   } catch {

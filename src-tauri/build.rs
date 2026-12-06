@@ -5,6 +5,7 @@
 // rewrites every derived place).
 fn main() {
     generate_command_names();
+    generate_file_preferences();
     println!("cargo:rerun-if-changed=app-identity.json");
     let read = |file: &str| -> serde_json::Value {
         serde_json::from_str(&std::fs::read_to_string(file).expect(file)).expect(file)
@@ -158,6 +159,28 @@ fn main() {
             ),
     )
     .expect("failed to run tauri-build");
+}
+
+/// Embed the same fixed key/default tuples that the window imports.
+fn generate_file_preferences() {
+    const SOURCE: &str = "../src/prefs/settingsFile.json";
+    println!("cargo:rerun-if-changed={SOURCE}");
+    let entries: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(SOURCE).expect(SOURCE)).expect(SOURCE);
+    let mut generated = String::from("macro_rules! file_pref {\n");
+    for (key, value) in entries {
+        let literal = match value {
+            serde_json::Value::String(value) => format!("{value:?}"),
+            serde_json::Value::Bool(value) => value.to_string(),
+            serde_json::Value::Number(value) if value.is_u64() => value.to_string(),
+            serde_json::Value::Array(_) => continue, // Window-only parameterized keys.
+            _ => panic!("invalid settings-file default for {key}"),
+        };
+        generated.push_str(&format!("    ({key:?}) => {{ ({key:?}, {literal}) }};\n"));
+    }
+    generated.push_str("}\npub(crate) use file_pref;\n");
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output"));
+    std::fs::write(out.join("file_preferences.rs"), generated).expect("generated file preferences");
 }
 
 /// Diagnostics accepts registered names, never arbitrary IPC text. Derive

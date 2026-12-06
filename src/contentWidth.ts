@@ -3,6 +3,7 @@ import { msg } from "./i18n";
 // explicit user override is stored, in the device-settings store beside the other
 // remembered preferences (`getAppString`/`setAppString`; "" means no override).
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "./prefs";
 import { backend } from "./backend";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
@@ -13,8 +14,8 @@ export const MIN_CONTENT_WIDTH = 320;
 export const MAX_CONTENT_WIDTH = 8192;
 export const CONTENT_WIDTH_SLIDER_MAX = 2400;
 
-const STANDARD_KEY = "content_width_standard";
-const WIDE_KEY = "content_width_wide";
+const STANDARD = filePref("content_width_standard");
+const WIDE = filePref("content_width_wide");
 const standardSlot = {};
 const wideSlot = {};
 
@@ -56,18 +57,18 @@ function remember(key: string, slot: object, value: number | null): void {
 /** Hydrate both overrides once at startup. A user's later change wins a delayed
  * read; a read failure keeps the theme defaults and reports an error. */
 export async function initContentWidths(): Promise<void> {
-  const load = async (key: string, slot: object, set: (value: number | null) => void) => {
+  const load = async (setting: typeof STANDARD, slot: object, set: (value: number | null) => void) => {
     const owner = revisionOwner(slot, currentRevision(slot));
     try {
-      const loaded = await readOwned(owner, backend().getAppString(key, ""));
+      const loaded = await readOwned(owner, readFileString(backend(), setting));
       if (loaded.kind === "current") set(parseWidth(loaded.value));
     } catch (error) {
       pushToast(msg("content-width-could-not-load-the-page-width", { error: String(error) }), "error");
     }
   };
   await Promise.all([
-    load(STANDARD_KEY, standardSlot, setStandardContentWidthSignal),
-    load(WIDE_KEY, wideSlot, setWideContentWidthSignal),
+    load(STANDARD, standardSlot, setStandardContentWidthSignal),
+    load(WIDE, wideSlot, setWideContentWidthSignal),
   ]);
   applyContentWidths();
 }
@@ -76,13 +77,13 @@ export function changeStandardContentWidth(value: number): void {
   if (!Number.isFinite(value)) return;
   const next = normalizeContentWidth(value);
   setStandardContentWidthSignal(next);
-  remember(STANDARD_KEY, standardSlot, next);
+  remember(STANDARD.key, standardSlot, next);
   applyContentWidths();
 }
 
 export function resetStandardContentWidth(): void {
   setStandardContentWidthSignal(null);
-  remember(STANDARD_KEY, standardSlot, null);
+  remember(STANDARD.key, standardSlot, null);
   applyContentWidths();
 }
 
@@ -91,6 +92,6 @@ export function changeWideContentWidth(value: number | null): void {
   if (value !== null && !Number.isFinite(value)) return;
   const next = value === null ? null : normalizeContentWidth(value);
   setWideContentWidthSignal(next);
-  remember(WIDE_KEY, wideSlot, next);
+  remember(WIDE.key, wideSlot, next);
   applyContentWidths();
 }

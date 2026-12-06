@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { filePref, readFileString } from "./prefs";
 import { backend } from "./backend";
 import { bindingOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "./owned";
 import { applyCustomCss, applyGlobalCss, customCssVersion } from "./customCss";
@@ -55,7 +56,8 @@ export async function openCssEditor(global: boolean): Promise<void> {
   if (!(await flushCssEditor())) return;
   if (cssEditorBusy()) return;
   const generation = ++opening;
-  const draftKey = global ? "css_draft_global_v1" : `css_draft_graph_v1:${graphMeta()?.root ?? ""}`;
+  const draftPref = global ? filePref("css_draft_global_v1") : filePref("cssDraft", graphMeta()?.root ?? "");
+  const draftKey = draftPref.key;
   const baseOwner = global ? ownedWhen(() => true) : bindingOwner();
   const requestOwner = ownedWhen(baseOwner, () => generation === opening);
   // A failed read must not retire the editor it was going to replace. The
@@ -66,7 +68,7 @@ export async function openCssEditor(global: boolean): Promise<void> {
     const result = await readOwned(requestOwner, backend().readCssFile(global));
     if (result.kind !== "current") return;
     await draftWrites;
-    const recovery = await readOwned(requestOwner, backend().getAppString(draftKey, ""));
+    const recovery = await readOwned(requestOwner, readFileString(backend(), draftPref));
     if (recovery.kind !== "current") return;
     let draft: CssDraft | undefined;
     if (recovery.value) {

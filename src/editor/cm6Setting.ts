@@ -2,11 +2,11 @@ import { msg } from "../i18n";
 // Device-local engine choice. Absence means CM6; stored choices remain explicit.
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
+import { filePref, readFileBool } from "../prefs";
 import { revisionOwner, writeOwned } from "../owned";
 import { loadPreference, preferenceRevision, preferenceChangedElsewhere, writePreference } from "../preferenceWrites";
 
-const KEY = "experimental_cm6_editor";
-const DEFAULT_ENABLED = true;
+const SETTING = filePref("experimental_cm6_editor");
 const CHANGED = "cm6-editor-setting-changed";
 const thisWindow = crypto.randomUUID();
 let changeListener: Promise<void> | undefined;
@@ -24,7 +24,7 @@ function listenForChanges(): Promise<void> {
     } catch { /* Published pages and tests have no native event bus. */ }
   })();
 }
-const [enabled, setEnabled] = createSignal(DEFAULT_ENABLED);
+const [enabled, setEnabled] = createSignal(SETTING.defaultValue);
 const [loading, setLoading] = createSignal(false);
 let loadsInFlight = 0;
 /** True while a read of the stored choice is in flight. An editor chooses its
@@ -39,7 +39,7 @@ export const cm6EditorEnabled = enabled;
 export function setCm6EditorEnabled(on: boolean): void {
   writePreference(enabled, setEnabled, on,
     async next => {
-      await writeOwned(revisionOwner(enabled, preferenceRevision(enabled)), backend().setAppBool(KEY, next));
+      await writeOwned(revisionOwner(enabled, preferenceRevision(enabled)), backend().setAppBool(SETTING.key, next));
       try {
         const { emit } = await import("@tauri-apps/api/event");
         await emit(CHANGED, { origin: thisWindow });
@@ -59,6 +59,6 @@ function loadStored(): Promise<void> {
   loadsInFlight++;
   setLoading(true);
   const landed = loadPreference(enabled, setEnabled,
-    () => backend().getAppBool(KEY, DEFAULT_ENABLED), value => value, "CodeMirror editor");
+    () => readFileBool(backend(), SETTING), value => value, "CodeMirror editor");
   return landed.finally(() => { if (--loadsInFlight === 0) setLoading(false); });
 }

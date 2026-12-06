@@ -6,12 +6,14 @@
 import { createSignal } from "solid-js";
 import { msg } from "./i18n";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { graphMeta } from "./graphSession";
 import { changeGraphSetting } from "./graphPreferences";
 import { loadPreference, writePreference } from "./preferenceWrites";
 
-const KEY = "hover_preview_delay_seconds";
-const [delay, setDelay] = createSignal(1);
+const SETTING = filePref("hover_preview_delay_seconds");
+const defaultDelay = Number(SETTING.defaultValue);
+const [delay, setDelay] = createSignal(defaultDelay);
 export const hoverPreviewDelaySeconds = delay;
 
 const valid = (value: number) => Number.isFinite(value) && value >= 0;
@@ -19,14 +21,14 @@ const valid = (value: number) => Number.isFinite(value) && value >= 0;
 /** Apply valid seconds and queue persistence. Failed writes roll back and toast. */
 export function setHoverPreviewDelaySeconds(value: number): void {
   if (!valid(value)) return;
-  writePreference(delay, setDelay, value, next => backend().setAppString(KEY, String(next)), msg("toast-save-hover-delay-failed"));
+  writePreference(delay, setDelay, value, next => backend().setAppString(SETTING.key, String(next)), msg("toast-save-hover-delay-failed"));
 }
 
 /** Restore the device value; malformed stored values use the one-second default. */
 export function initHoverPreviewSettings(): void {
-  loadPreference(delay, setDelay, () => backend().getAppString(KEY, "1"), value => {
+  loadPreference(delay, setDelay, () => readFileString(backend(), SETTING), value => {
     const parsed = value.trim() === "" ? NaN : Number(value);
-    return valid(parsed) ? parsed : 1;
+    return valid(parsed) ? parsed : defaultDelay;
   }, "hover preview delay");
 }
 

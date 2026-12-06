@@ -1,12 +1,13 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { rememberableLinkScheme } from "./linkSchemePolicy";
 import { loadPreference, preferenceChangedElsewhere, preferenceRevision, writePreference } from "./preferenceWrites";
 import { revisionOwner, writeOwned } from "./owned";
 import { msg, t } from "./i18n";
 
 // A JSON array in the existing device-local string accessor: no graph writes or sync.
-const KEY = "always_open_link_schemes";
+const SETTING = filePref("always_open_link_schemes");
 const CHANGED = "link-scheme-consent-changed";
 const origin = crypto.randomUUID();
 const [schemes, setSchemes] = createSignal<string[]>([]);
@@ -41,7 +42,7 @@ function decode(value: string): string[] {
  * O(saved scheme bytes), one device read. */
 export function initLinkSchemeSettings(): Promise<void> {
   void listenForChanges();
-  return loaded = loadPreference(schemes, setSchemes, () => backend().getAppString(KEY, "[]"), decode, t("links-remembered-schemes"));
+  return loaded = loadPreference(schemes, setSchemes, () => readFileString(backend(), SETTING), decode, t("links-remembered-schemes"));
 }
 
 /** A link clicked before startup hydration settles waits for that same read. */
@@ -58,7 +59,7 @@ export function setLinkSchemeRemembered(scheme: string, remember: boolean): void
   if (remember) next.push(scheme);
   next.sort();
   writePreference(schemes, setSchemes, next, async value => {
-    await writeOwned(revisionOwner(schemes, preferenceRevision(schemes)), backend().setAppString(KEY, JSON.stringify(value)));
+    await writeOwned(revisionOwner(schemes, preferenceRevision(schemes)), backend().setAppString(SETTING.key, JSON.stringify(value)));
     try {
       const { emit } = await import("@tauri-apps/api/event");
       await emit(CHANGED, { origin });

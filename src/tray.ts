@@ -6,13 +6,14 @@ import { msg } from "./i18n";
 // owns what they DO; this module only names the keys, the Settings note and
 // the persist-then-apply step. Absent on mobile: the native `tray_apply` reports
 // `supported: false` there and the Settings section renders nothing.
+import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { pushToast } from "./toasts";
 import type { TrayStatus } from "./backendTypes";
 
-export const KEY_TRAY_SHOW = "tray_show";
-export const KEY_TRAY_MINIMIZE = "tray_minimize";
-export const KEY_TRAY_START_MINIMIZED = "tray_start_minimized";
+export const TRAY_SHOW = filePref("tray_show");
+export const TRAY_MINIMIZE = filePref("tray_minimize");
+export const TRAY_START_MINIMIZED = filePref("tray_start_minimized");
 
 /** The one-line Settings note: shown only when the icon was requested and the
  *  desktop could not show it. O(1). */

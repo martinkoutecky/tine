@@ -2,6 +2,7 @@
  * Graph reads use the native wire adapters over one memory graph. The browser
  * owns publication identity, session state, assets and handoff policy.
  */
+import { filePref } from "./prefs";
 import type { Backend, LoadGraphResult } from "./backend";
 import type { ConfirmOptions } from "./backendInterface";
 import { graphIdentity, graphReads } from "./graphForwards";
@@ -106,7 +107,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     },
   }] });
   let notices = '{"dismissed":[]}';
-  let smoothScroll = false;
+  let smoothScroll = filePref("smooth_scroll").defaultValue;
   let activationSeq = 0;
   const unsubscribed = async () => () => {};
 
@@ -334,10 +335,10 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return true;
     },
     async getLinkFirstMatch() {
-      return false;
+      return filePref("link_first_match").defaultValue;
     },
     async getWatchMode() {
-      return "inotify";
+      return filePref("watch_mode").defaultValue;
     },
     async listSpellcheckDictionaries() {
       return [];

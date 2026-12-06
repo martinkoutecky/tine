@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileString } from "./prefs";
 import { msg, render, type Msg } from "./i18n";
 import { loadPreference, writePreference } from "./preferenceWrites";
 
@@ -20,7 +21,7 @@ export const toolbarActions = Object.entries(labels).map(([id, label]) => ({ id:
 export function toolbarActionLabel(id: ToolbarActionId): Msg { return labels[id]; }
 export type ToolbarChoice = { bar: ToolbarActionId[]; menu: ToolbarActionId[] };
 const ids = toolbarActions.map(action => action.id);
-const KEY = "toolbar_actions";
+const SETTING = filePref("toolbar_actions");
 const [choice, setChoice] = createSignal<ToolbarChoice | null>(null);
 /** Device-local choice, or null for the shipped responsive default. O(1). */
 export const toolbarChoice = choice;
@@ -47,13 +48,13 @@ export function decodeToolbarChoice(raw: string): ToolbarChoice | null {
 /** Apply immediately and queue one audited device write; null deletes the
  * record. Failure rolls back and toasts through the shared writer. O(buttons). */
 export function saveToolbarChoice(value: ToolbarChoice | null): void {
-  writePreference(choice, setChoice, value, next => backend().setAppString(KEY, next === null ? null : JSON.stringify(next)), msg("toolbar-save-failed"));
+  writePreference(choice, setChoice, value, next => backend().setAppString(SETTING.key, next === null ? null : JSON.stringify(next)), msg("toolbar-save-failed"));
 }
 
 /** Load once at startup or on a device-preference reload. Late reads cannot
  * overwrite a newer choice. One IPC read; O(optional actions). */
 export function initToolbarChoice(): Promise<void> {
-  return loadPreference(choice, setChoice, () => backend().getAppString(KEY, ""), decodeToolbarChoice, render(msg("toolbar-title")));
+  return loadPreference(choice, setChoice, () => readFileString(backend(), SETTING), decodeToolbarChoice, render(msg("toolbar-title")));
 }
 
 export type ToolbarPlacement = ToolbarChoice & { overflow: boolean };

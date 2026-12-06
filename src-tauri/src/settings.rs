@@ -45,6 +45,8 @@ pub(crate) fn settings_path(app: &tauri::AppHandle) -> Option<PathBuf> {
 
 const SETTINGS_FILE: &str = "tine-settings.json";
 
+include!(concat!(env!("OUT_DIR"), "/file_preferences.rs"));
+
 /// The settings file under `app_data`, for a process without a Tauri handle.
 pub(crate) fn settings_path_in(app_data: &std::path::Path) -> PathBuf {
     app_data.join(SETTINGS_FILE)
@@ -183,9 +185,6 @@ pub(crate) fn read_settings_value_at(path: &std::path::Path) -> Option<serde_jso
     read_settings_at(path).ok().flatten()
 }
 
-/// The "Your name" device setting (D-20261017-LD1), written by
-/// `src/commentIdentity.ts` through `set_app_string`.
-pub(crate) const YOUR_NAME_KEY: &str = "comment_author_name";
 static APP_DATA: OnceLock<PathBuf> = OnceLock::new();
 
 /// Record the app-data directory once at launch, so code without a Tauri
@@ -199,12 +198,13 @@ pub(crate) fn note_app_data(dir: &std::path::Path) {
 /// to go stale): one line, single spaces, trimmed, as the frontend stores it.
 /// Empty when unset, unreadable, or before launch recorded the app data.
 pub(crate) fn your_name() -> String {
+    let (key, default) = file_pref!("comment_author_name");
     APP_DATA
         .get()
         .and_then(|dir| read_settings_value_at(&settings_path_in(dir)))
-        .and_then(|value| value.get(YOUR_NAME_KEY)?.as_str().map(str::to_owned))
+        .and_then(|value| value.get(key)?.as_str().map(str::to_owned))
         .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "))
-        .unwrap_or_default()
+        .unwrap_or_else(|| default.to_owned())
 }
 
 /// The device-settings JSON, if it can be read and parsed.
@@ -375,16 +375,9 @@ pub(crate) fn last_graph_path(app: &tauri::AppHandle) -> Option<String> {
 /// Quick-capture Enter behaviour (app-level, in tine-settings.json): true → a
 /// plain Enter files the capture; false (default) → Enter makes a new block and
 /// Cmd/Ctrl+Enter files.
-fn capture_enter_files(app: &tauri::AppHandle) -> bool {
-    settings_path(app)
-        .and_then(|p| read_settings_value_at(&p))
-        .and_then(|v| v.get("capture_enter_files").and_then(|x| x.as_bool()))
-        .unwrap_or(false)
-}
-
 #[tauri::command]
 pub(crate) fn get_capture_enter_files(app: tauri::AppHandle) -> bool {
-    capture_enter_files(&app)
+    device_bool(&app, file_pref!("capture_enter_files"))
 }
 
 #[tauri::command]
@@ -394,7 +387,7 @@ pub(crate) async fn set_capture_enter_files(
 ) -> Result<(), String> {
     crate::state::off_ui(move || {
         update_settings(&app, |json| {
-            json["capture_enter_files"] = serde_json::Value::Bool(value);
+            json[file_pref!("capture_enter_files").0] = serde_json::Value::Bool(value);
         })
     })
     .await
@@ -404,38 +397,24 @@ pub(crate) async fn set_capture_enter_files(
 /// true → Enter links the first match; false (default, OG) → Enter creates a new
 /// page/tag unless an exact match exists. Read-only: it is the migration source
 /// for the three-mode `linkAutocompletePolicy` string key, which is the only writer.
-fn link_first_match(app: &tauri::AppHandle) -> bool {
-    settings_path(app)
-        .and_then(|p| read_settings_value_at(&p))
-        .and_then(|v| v.get("link_first_match").and_then(|x| x.as_bool()))
-        .unwrap_or(false)
-}
-
 #[tauri::command]
 pub(crate) fn get_link_first_match(app: tauri::AppHandle) -> bool {
-    link_first_match(&app)
+    device_bool(&app, file_pref!("link_first_match"))
 }
 
 /// Smooth-scrolling preference (app-level, in tine-settings.json). Experimental,
 /// default false. Read at startup by the frontend to (re-)install Lenis. Device-
 /// local because it's a feel preference, not graph data.
-fn smooth_scroll(app: &tauri::AppHandle) -> bool {
-    settings_path(app)
-        .and_then(|p| read_settings_value_at(&p))
-        .and_then(|v| v.get("smooth_scroll").and_then(|x| x.as_bool()))
-        .unwrap_or(false)
-}
-
 #[tauri::command]
 pub(crate) fn get_smooth_scroll(app: tauri::AppHandle) -> bool {
-    smooth_scroll(&app)
+    device_bool(&app, file_pref!("smooth_scroll"))
 }
 
 #[tauri::command]
 pub(crate) async fn set_smooth_scroll(value: bool, app: tauri::AppHandle) -> Result<(), String> {
     crate::state::off_ui(move || {
         update_settings(&app, |json| {
-            json["smooth_scroll"] = serde_json::Value::Bool(value);
+            json[file_pref!("smooth_scroll").0] = serde_json::Value::Bool(value);
         })
     })
     .await
@@ -452,7 +431,7 @@ pub(crate) fn get_app_bool(
     state: GraphContext<'_>,
 ) -> bool {
     if key != "queryCrossingNoticeDismissed" {
-        return device_bool(&app, &key, default);
+        return device_bool(&app, (&key, default));
     }
     slot_for_context(&state)
         .ok()
@@ -460,7 +439,7 @@ pub(crate) fn get_app_bool(
         .is_some_and(|(slot, dir)| master_crossing_notice_dismissed(&dir, &slot.root_key))
 }
 
-pub(crate) fn device_bool(app: &tauri::AppHandle, key: &str, default: bool) -> bool {
+pub(crate) fn device_bool(app: &tauri::AppHandle, (key, default): (&str, bool)) -> bool {
     settings_path(app)
         .map(|path| app_bool_at(&path, key, default))
         .unwrap_or(default)
@@ -574,10 +553,17 @@ pub(crate) async fn set_app_bool(
 /// preference, read once at startup and applied in the frontend tokenizer).
 #[tauri::command]
 pub(crate) fn get_app_string(key: String, default: String, app: tauri::AppHandle) -> String {
-    settings_path(&app)
+    device_string(&app, (&key, default))
+}
+
+pub(crate) fn device_string(
+    app: &tauri::AppHandle,
+    (key, default): (&str, impl Into<String>),
+) -> String {
+    settings_path(app)
         .and_then(|p| read_settings_value_at(&p))
-        .and_then(|v| v.get(&key).and_then(|x| x.as_str().map(str::to_string)))
-        .unwrap_or(default)
+        .and_then(|v| v.get(key).and_then(|x| x.as_str().map(str::to_owned)))
+        .unwrap_or_else(|| default.into())
 }
 
 #[tauri::command]

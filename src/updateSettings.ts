@@ -6,18 +6,19 @@ import { msg } from "./i18n";
  * never consult this preference. */
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import { filePref, readFileBool } from "./prefs";
 import { writePreference, seedPreference, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { ownedWhen, readOwned } from "./owned";
 import { pushToast } from "./toasts";
 
-const KEY = "check_for_updates_automatically";
-const [automatic, setAutomatic] = createSignal(true);
+const SETTING = filePref("check_for_updates_automatically");
+const [automatic, setAutomatic] = createSignal(SETTING.defaultValue);
 export const checkForUpdatesAutomatically = automatic;
 let loaded: Promise<boolean> | undefined;
 
 /** Apply the device-local preference; save failure rolls back and toasts. */
 export function setCheckForUpdatesAutomatically(on: boolean): void {
-  writePreference(automatic, setAutomatic, on, (next) => backend().setAppBool(KEY, next), msg("toast-save-automatic-updates-failed"));
+  writePreference(automatic, setAutomatic, on, (next) => backend().setAppBool(SETTING.key, next), msg("toast-save-automatic-updates-failed"));
 }
 
 /** Load once (default ON). Resolve false after a visible read failure. */
@@ -25,7 +26,7 @@ export function initUpdateSettings(): Promise<boolean> {
   return loaded ??= (async () => {
     const revision = preferenceRevision(automatic);
     try {
-      const result = await readOwned(ownedWhen(() => preferenceReadCurrent(automatic, revision)), backend().getAppBool(KEY, true));
+      const result = await readOwned(ownedWhen(() => preferenceReadCurrent(automatic, revision)), readFileBool(backend(), SETTING));
       if (result.kind === "current") { setAutomatic(result.value); seedPreference(automatic); }
       return true;
     } catch {
