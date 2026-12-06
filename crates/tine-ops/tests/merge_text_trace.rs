@@ -1,5 +1,6 @@
 //! Complete-text merge outcomes, through the production host and disk reader.
 use std::{fs, sync::Arc};
+use tine_base::format::Format;
 use tine_ops::pages;
 use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
@@ -1443,11 +1444,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
             assert_eq!(
                 tine_core::model::page_title_from_preamble(
                     text,
-                    if org {
-                        tine_core::model::Format::Org
-                    } else {
-                        tine_core::model::Format::Md
-                    }
+                    if org { Format::Org } else { Format::Md }
                 )
                 .as_deref()
                 .unwrap_or("dst"),

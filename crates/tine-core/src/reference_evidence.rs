@@ -575,6 +575,7 @@ pub fn occurrences(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_base::format::Format;
     use tine_text::property_keys::{is_og_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 
     const OTHER_BUILT_IN_SPELLINGS: &[&str] = &[
@@ -834,11 +835,7 @@ mod tests {
                 wrong.push((text.clone(), rows));
             }
             if v.key == "title" {
-                let format = if org {
-                    crate::model::Format::Org
-                } else {
-                    crate::model::Format::Md
-                };
+                let format = if org { Format::Org } else { Format::Md };
                 let title = crate::model::page_title_from_header(text, format);
                 if title != v.value.clone().filter(|_| v.page) {
                     wrong.push((text.clone(), Vec::from_iter(title)));

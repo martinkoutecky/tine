@@ -3,7 +3,8 @@
 //! block's first line as its title and takes no date from it. Enter and merge
 //! on that shape keep the date off the first line.
 use crate::support;
-use tine_outline::outline::{self, Format, KeySource, OutlinePage, Verb};
+use tine_base::format::Format;
+use tine_outline::outline::{self, KeySource, OutlinePage, Verb};
 
 const S: &str = "SCHEDULED: <2026-10-03 Sat>";
 const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Wed 10:00]\n:END:";

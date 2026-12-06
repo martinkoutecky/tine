@@ -1,7 +1,7 @@
 //! Preflight validation and byte preparation for graph transactions.
 
 use super::*;
-use tine_core::model::Format;
+use tine_base::format::Format;
 
 impl<'a> PagePlan<'a> {
     pub(super) fn path(&self, file: &FileId) -> Result<PathBuf, Why> {

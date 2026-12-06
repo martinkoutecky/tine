@@ -14,6 +14,7 @@
 use crate::edit_kind::EditKind;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use tine_base::format::Format;
 
 mod apply;
 mod header;
@@ -35,19 +36,6 @@ pub const OUTLINE_MAX_DEPTH: usize = 128;
 
 /// A block key: the window's runtime id. Durable `id::` values are text.
 pub type Key = String;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Format {
-    Md,
-    Org,
-}
-
-impl Format {
-    pub fn is_org(self) -> bool {
-        self == Format::Org
-    }
-}
 
 /// A block's text and its children's keys. The text is the kernel's: it
 /// enters through [`Block::new`] or serde and leaves through serde, or through

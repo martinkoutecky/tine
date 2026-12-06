@@ -21,7 +21,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::model::Format;
+use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_query::FormFamily;
 

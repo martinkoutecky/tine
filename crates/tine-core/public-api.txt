@@ -766,7 +766,6 @@ pub fn tine_core::local_target::pdf_asset_file(&str) -> alloc::string::String
 pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String
 pub fn tine_core::local_target::resolve_file(&tine_core::local_target::Route, &str) -> core::option::Option<alloc::string::String>
 pub mod tine_core::model
-pub use tine_core::model::Format -> tine_base::format::Format
 pub enum tine_core::model::PreambleRead
 pub tine_core::model::PreambleRead::More
 pub tine_core::model::PreambleRead::Settled(core::option::Option<alloc::string::String>)

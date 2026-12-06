@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use git2::{Delta, FileMode, ObjectType, Oid};
-use tine_core::model::Format;
+use tine_base::format::Format;
 use tine_names::{FileId, PageId};
 use tine_store::{
     ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,

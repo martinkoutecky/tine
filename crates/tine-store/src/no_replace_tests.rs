@@ -5,6 +5,7 @@
 //! reaches the one no-replace owner.
 use crate::{Area, EditKind, SaveBase, Store, TxOutcome};
 use std::fs;
+use tine_base::format::Format;
 use tine_core::model::PageDto;
 use tine_files::no_replace::REFUSE_NOREPLACE_FLAG;
 
@@ -83,7 +84,7 @@ fn gh538_host_creates_and_renames_pages_where_the_flag_is_refused() {
         kind: tine_names::PageKind::Page,
         title: new_name.clone(),
         pre_block: None,
-        format: tine_core::model::Format::Md,
+        format: Format::Md,
         blocks: vec![tine_core::model::BlockDto {
             id: "gh538-block".into(),
             raw: "created".into(),

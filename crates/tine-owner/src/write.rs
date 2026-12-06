@@ -12,9 +12,10 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tine_base::format::Format;
 use tine_core::doc::DocBlock;
 use tine_core::editor_text::{set_text_with_policy, HidePolicy};
-use tine_core::model::{BlockDto, Format, PageDto};
+use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Resolved};
 use tine_store::host_write;
 use tine_store::{

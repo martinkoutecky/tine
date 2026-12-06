@@ -43,6 +43,7 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use tine_base::format::Format;
 
 use crate::doc::DocBlock;
 use crate::outline;
@@ -54,7 +55,6 @@ use tine_names::page_key;
 use tine_query::macro_text::{macro_safe, recognizable_macro};
 use tine_query::{query_macro_extents, FormFamily};
 use tine_text::property_keys::fold_property_key;
-use tine_text::Format;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that
@@ -165,11 +165,7 @@ impl RenameProposal {
     /// O(page pieces).
     pub fn rebind_title(&mut self, org: bool, name: &str) -> Result<(), TraceError> {
         let original = &self.trace.inputs[0];
-        let format = if org {
-            crate::model::Format::Org
-        } else {
-            crate::model::Format::Md
-        };
+        let format = if org { Format::Org } else { Format::Md };
         let Some(range) = crate::model::title_name_span(original, format) else {
             return Ok(());
         };
@@ -479,11 +475,7 @@ fn proposal_read<T>(
         headers,
         map,
     } = crate::doc::parse_outlined(text, is_org, mapped);
-    let format = if is_org {
-        crate::model::Format::Org
-    } else {
-        crate::model::Format::Md
-    };
+    let format = if is_org { Format::Org } else { Format::Md };
     let observed =
         crate::cm_check::observe_with_readings(&doc, format, renames.file_name_format, &readings);
     let edits = if renames.pages.is_empty() {
@@ -641,9 +633,9 @@ fn page_edits(
     #[cfg(feature = "test-counters")]
     crate::text_trace::work::page_walk();
     let format = if is_org {
-        Format::Org
+        tine_text::Format::Org
     } else {
-        Format::Markdown
+        tine_text::Format::Markdown
     };
     // An outline lsdoc cannot represent has no blocks: the page parse reads the
     // whole text as the pre-block (`doc::parse`), and so does the rename.
@@ -1251,6 +1243,7 @@ mod tests {
     use super::{HashMap, HashSet};
     use crate::query::page_names::VALUE_PARSES;
     use std::time::{Duration, Instant};
+    use tine_base::format::Format;
     use tine_config::FileNameFormat;
 
     /// O2 per site (round 2 finding 1): page `2026 10 26` is no day, but its
@@ -1416,11 +1409,7 @@ mod tests {
                 true,
             ),
         ] {
-            let format = if org {
-                crate::model::Format::Org
-            } else {
-                crate::model::Format::Md
-            };
+            let format = if org { Format::Org } else { Format::Md };
             let span = crate::model::own_title_span(text, format, "Old").unwrap();
             assert_eq!(&text[span], "Old");
             let mut p = crate::refs::rename_proposal(

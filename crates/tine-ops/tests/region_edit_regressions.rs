@@ -1,8 +1,6 @@
 use std::collections::HashSet;
-use tine_core::{
-    doc::{DocBlock, Document},
-    model::Format,
-};
+use tine_base::format::Format;
+use tine_core::doc::{DocBlock, Document};
 use tine_ops::pdf::{self, Highlight};
 
 #[test]

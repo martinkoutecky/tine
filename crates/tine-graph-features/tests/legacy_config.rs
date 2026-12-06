@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use tine_base::format::Format;
 use tine_config::Config;
-use tine_core::model::Format;
 use tine_ops::config;
 use tine_store::Store;
 

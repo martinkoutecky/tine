@@ -223,7 +223,8 @@ fn textarea_normalization_of_an_org_terminal_cr_keeps_the_source_layout() {
 
 #[test]
 fn merge_keeps_survivor_heading_and_drops_absorbed_heading_per_f2() {
-    use tine_outline::outline::{self, Format, KeySource, OutlinePage, Verb};
+    use tine_base::format::Format;
+    use tine_outline::outline::{self, KeySource, OutlinePage, Verb};
     let page: OutlinePage = serde_json::from_value(serde_json::json!({
         "name": "P", "format": Format::Md, "roots": ["a", "b"],
         "blocks": {
@@ -332,7 +333,8 @@ fn org_hidden_crlf_bytes_survive_lf_textarea_edits() {
 
 #[test]
 fn configured_projection_keeps_metadata_on_enter_and_drops_it_on_merge_per_f2() {
-    use tine_outline::outline::{self, Format, KeySource, OutlinePage, Verb};
+    use tine_base::format::Format;
+    use tine_outline::outline::{self, KeySource, OutlinePage, Verb};
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,

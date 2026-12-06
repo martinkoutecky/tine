@@ -101,7 +101,7 @@ Raw identity, logbook and repeater APIs require a format. Published anchors,
 block-reference targets and referrer links thread the document block's format.
 Visible-body labels and export projections also require that source format;
 unloaded pages use the existing inventory's physical owner and the same
-`tine-outline::page_format::Format` rule as native code, without another read.
+`tine_base::format::Format::from_path` rule as native code, without another read.
 Native reference and query groups carry the format of the file that supplied
 the row. Result bodies, titles and breadcrumbs use that format before the
 source page loads. Frontend search groups can supply a path for format lookup.

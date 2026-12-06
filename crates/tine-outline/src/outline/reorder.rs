@@ -62,8 +62,9 @@ pub(super) fn replace_child_orders(cx: &mut Cx, orders: &[(Key, Vec<Key>)]) -> R
 
 #[cfg(test)]
 mod tests {
-    use super::super::{apply, Block, Format, KeySource, OutlinePage, Verb, OUTLINE_MAX_DEPTH};
+    use super::super::{apply, Block, KeySource, OutlinePage, Verb, OUTLINE_MAX_DEPTH};
     use super::*;
+    use tine_base::format::Format;
 
     #[test]
     fn replacing_child_orders_refuses_a_subtree_beyond_the_depth_cap() {

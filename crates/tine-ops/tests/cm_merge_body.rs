@@ -1,6 +1,7 @@
 //! Deterministic native-body placements through both checked merge entries.
 use super::*;
-use tine_core::{cm_check, model::Format};
+use tine_base::format::Format;
+use tine_core::cm_check;
 use tine_store::io_error::MergeRefused;
 
 struct Case {
