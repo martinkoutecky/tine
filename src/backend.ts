@@ -60,7 +60,8 @@ import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";
 import type { QuickShareCheckOutcome, QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareDeleteOutcome, QuickShareFound, QuickShareListing, QuickSharePrepared } from "./quickShare/commands";
-import { ASSET_INGRESS_MAX_BYTES, clipboardImageToPng } from "./clipboardImage";
+import { clipboardImageToPng } from "./clipboardImage";
+import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
 // Encode asset bytes as one base64 string for save_* and Android image-copy
 // IPC (Android cannot receive raw InvokeBody). The old

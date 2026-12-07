@@ -11,13 +11,13 @@ import { resolveMediaEditorCommand } from "../mediaEditorSettings";
 import { refreshAssetOnReturn } from "../assetRefresh";
 import { seedAssetBlob } from "../assetCache";
 import { clipboardSizeAllowed } from "../clipboardImage";
+import { ASSET_INGRESS_MAX_BYTES } from "../render/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
 import { isRecordingAudio, setRecordingAudio, cancelDesktopVoiceRecording, desktopVoiceRecordingActive, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
 
 // One recorder app-wide: Stop anywhere stores into the initiating graph.
 let mobileRecordingEditorToken: AssetEditorToken | null = null;
-const MAX_BYTE_CLIPBOARD_FILE = 64 * 1024 * 1024;
 const MAX_CLIPBOARD_FILES = 32;
 
 /** Shared native acquisition, durable import and owned reference landing.
@@ -118,7 +118,7 @@ export function editorAssets(ctx: {
           const result = await readOwned(bindingOwner(() => assetEditorCurrent(editorToken)), backend().readClipboardImage());
           if (result.kind === "stale") return;
           const bytes = result.value;
-          if (bytes?.length && bytes.length <= MAX_BYTE_CLIPBOARD_FILE) {
+          if (bytes?.length && bytes.length <= ASSET_INGRESS_MAX_BYTES) {
             await insertAssetBytes(editorToken, bytes);
             return;
           }
@@ -142,7 +142,7 @@ export function editorAssets(ctx: {
                 if (result.kind === "stale") return;
                 bytes = result.value;
               }
-              if (bytes?.length && bytes.length <= MAX_BYTE_CLIPBOARD_FILE) {
+              if (bytes?.length && bytes.length <= ASSET_INGRESS_MAX_BYTES) {
                 // A Windows bitmap clipboard can appear as one invalid native
                 // path plus one valid WebView2 image File. Once the bytes win,
                 // suppress that native pseudo-entry's skipped count (GH #78).
@@ -162,7 +162,7 @@ export function editorAssets(ctx: {
           }
           try {
             const bytes = new Uint8Array(await file.arrayBuffer());
-            if (!bytes.length || bytes.length > MAX_BYTE_CLIPBOARD_FILE) {
+            if (!bytes.length || bytes.length > ASSET_INGRESS_MAX_BYTES) {
               skipped += 1;
               continue;
             }
