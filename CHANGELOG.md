@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
-- Moving a journal's notes to a page, or carrying unfinished tasks to today, no longer deletes the word you are still composing (an Android keyboard or CJK input) in that page's empty bullet: the bullet stays, the moved notes go below it, and the word lands when you finish it (internal UI-IME-MOVE-INTO-BLANK-BULLET).
+- Moving a journal's notes to a page, or carrying unfinished tasks to today, no longer deletes the word you are still composing with an input method in that page's empty bullet: the bullet stays, the moved notes go below it, and the word lands when you finish it (internal UI-IME-MOVE-INTO-BLANK-BULLET).
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.
 - Published pages render query macros spelled in mixed case, such as `{{Query …}}` and `{{TINE-QUERY …}}`, as queries.
 - Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
