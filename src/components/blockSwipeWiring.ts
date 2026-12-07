@@ -3,7 +3,7 @@ import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "..
 import { graphMeta } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
-import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName } from "../document";
+import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable } from "../document";
 import { clearSelection, indentSelection, outdentSelection, selectBlock } from "../actions";
 import type { OutlineScope } from "../document";
 import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "../editorCommandBridge";
@@ -79,7 +79,7 @@ export function wireBlockSwipe(row: HTMLElement, deps: BlockRowSwipeDeps): () =>
     cueAllowed(action) {
       if (deps.readOnly()) return false;
       const block = docNode(deps.id);
-      if (!block || pageByName(block.page)?.guide) return false;
+      if (!block || !pageEditable(block.page)) return false;
       if (deps.editing() && focusedEditorCommandBridge()?.blockId !== (deps.editorId ?? deps.id)) return false;
       if (action === "actions") return true;
       if (threadRootOf(deps.id) !== null) return false;

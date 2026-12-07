@@ -11,7 +11,7 @@ export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
 import { retainResultDraft } from "../queryResultDrafts";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, pageReadOnly, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
+import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE } from "../text";
@@ -387,12 +387,7 @@ export function SheetTable(props: {
     if (docNode(props.ownerId)) return { kind: "block", id: props.ownerId, value: "" };
     return props.schemaPage ? { kind: "page", name: props.schemaPage, value: "" } : null;
   };
-  const schemaWriteAllowed = () => {
-    const home = schemaHome() ?? createSchemaHome();
-    if (!home) return false;
-    if (home.kind === "block") return blockWritable(home.id);
-    return !pageReadOnly(pageByName(home.name));
-  };
+  const schemaWriteAllowed = () => propertyHomeEditable(schemaHome() ?? createSchemaHome());
   const writeSchemaFields = (next: readonly FieldSpec[]) => {
     const home = schemaHome() ?? createSchemaHome();
     if (!home || !schemaWriteAllowed()) return;
@@ -412,16 +407,11 @@ export function SheetTable(props: {
       else setPageProperty(home.name, "tine.fields", value || null);
     });
   };
-  const formulaWriteAllowed = (home: FormulaHome | null) => {
-    if (!home) return false;
-    if (home.kind === "block") return blockWritable(home.id);
-    return !pageReadOnly(pageByName(home.name));
-  };
   const removeFormula = (field: FieldId) => {
     const name = formulaNameFromField(field);
     if (!name) return;
     const home = formulaHomes().get(name) ?? null;
-    if (!formulaWriteAllowed(home)) return;
+    if (!propertyHomeEditable(home)) return;
     const key = `tine.formula.${name}`;
     if (home?.kind === "block") setBlockProperty(home.id, key, null);
     else if (home) setPageProperty(home.name, key, null);
@@ -630,7 +620,7 @@ export function SheetTable(props: {
         },
         {
           get label() { return render(msg("sheet-sheet-table-edit-formula")); },
-          disabled: !name || !formulaWriteAllowed(home),
+          disabled: !name || !propertyHomeEditable(home),
           run: () => {
             if (!name) return;
             openFormulaEditor({
@@ -647,7 +637,7 @@ export function SheetTable(props: {
             });
           },
         },
-        { get label() { return render(msg("sheet-sheet-table-remove-formula")); }, disabled: !formulaWriteAllowed(home), run: () => removeFormula(field) },
+        { get label() { return render(msg("sheet-sheet-table-remove-formula")); }, disabled: !propertyHomeEditable(home), run: () => removeFormula(field) },
         { get label() { return render(msg("sheet-sheet-table-add-formula")); }, disabled: !schemaWriteAllowed(), run: () => addFormula(e.clientX, e.clientY) },
       ]);
       return;
