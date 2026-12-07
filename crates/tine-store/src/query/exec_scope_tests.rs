@@ -1,5 +1,47 @@
 use super::*;
 
+thread_local! {
+    pub(super) static EXISTS_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[test]
+fn advanced_exists_runs_once_and_stops_at_the_first_block() {
+    let rows = format!("- DONE witness\n{}", "- TODO result\n".repeat(200));
+    let (whole, _) = crate::WholeGraph::from_files(
+        vec![("pages/Tasks.md".into(), rows.into_bytes())],
+        Vec::new(),
+        false,
+    )
+    .unwrap();
+    let today = JournalDate::today();
+    let plain = r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"]]"#;
+    let source =
+        r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"] [?w :block/marker "DONE"]]"#;
+    for (text, graph_wide) in [(plain, false), (source, true)] {
+        let (query, _) = parse_query_input(text, QueryInput::Advanced, today, &());
+        let resolved = resolve_for_execution(&query, &ExecutionContext::none(), today);
+        assert!(resolved.is_executable(), "{:?}", resolved.report());
+        let plan = plan(&whole.graph, resolved.query(), today, false, false);
+        assert_eq!(plan.reads_links(), graph_wide);
+        assert_eq!(
+            plan.filter
+                .any_leaf(&mut |leaf| matches!(leaf, Leaf::Exists { .. })),
+            graph_wide
+        );
+        EXISTS_RUNS.with(|runs| runs.set(0));
+        let polls = std::cell::Cell::new(0);
+        let total = count::<false>(&whole.graph, &plan, &|| {
+            polls.set(polls.get() + 1);
+            false
+        });
+        assert_eq!(total, Some(200));
+        assert_eq!(EXISTS_RUNS.with(|runs| runs.get()), usize::from(graph_wide));
+        // The extra check is made by the witness scan before visiting a block.
+        // Visiting any significant part of the 200 later blocks exceeds it.
+        assert!(polls.get() < 12, "{}", polls.get());
+    }
+}
+
 fn open() -> (tempfile::TempDir, crate::Store) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("pages")).unwrap();

@@ -442,13 +442,15 @@ pub(crate) struct LinkAnswers {
     /// Per leaf, one bit per node: the element condition (`links`,
     /// `linked_by`) or the selected ball (`near`).
     sets: HashMap<usize, Vec<bool>>,
+    /// Per `exists` leaf, whether some row of the graph matches it.
+    exists: HashMap<usize, bool>,
 }
 
 impl LinkAnswers {
-    pub(crate) fn new(table: Arc<LinkGraph>) -> Self {
+    pub(crate) fn new(table: Option<Arc<LinkGraph>>) -> Self {
         Self {
-            table: Some(table),
-            sets: HashMap::new(),
+            table,
+            ..Self::default()
         }
     }
 
@@ -459,6 +461,14 @@ impl LinkAnswers {
 
     pub(crate) fn insert(&mut self, leaf: &Leaf, set: Vec<bool>) {
         self.sets.insert(leaf as *const Leaf as usize, set);
+    }
+
+    pub(crate) fn insert_exists(&mut self, leaf: &Leaf, hit: bool) {
+        self.exists.insert(leaf as *const Leaf as usize, hit);
+    }
+
+    pub(crate) fn exists(&self, leaf: &Leaf) -> bool {
+        self.exists.get(&(leaf as *const Leaf as usize)) == Some(&true)
     }
 
     fn set(&self, leaf: &Leaf) -> Option<(&LinkGraph, &[bool])> {
