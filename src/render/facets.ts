@@ -11,11 +11,10 @@
 // parses. A miss happens only for a raw the backend hasn't seen yet (the block being
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
-import { blockRegions, parseBlock, renderPlanningOf } from "./parse";
+import { blockRegions, parseBlock, renderPlanningOf, visibleTagsOf } from "./parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
-import { inlineLabel } from "./inlineLabel";
 import { facetKey as keyOf, seededFacetsOf } from "./seededFacets";
 export { seedFacets, clearSeededFacets, seededFacetCount } from "./seededFacets";
 
@@ -188,35 +187,15 @@ export function tagIdentityKey(tag: string): string {
   return tag.trim().toLowerCase();
 }
 
-function pushTag(out: string[], seen: Set<string>, tag: string): void {
-  const t = tag.trim();
-  const key = tagIdentityKey(t);
-  if (!t || seen.has(key)) return;
-  seen.add(key);
-  out.push(t);
-}
-
-function collectTagsFromInline(inlines: readonly Inline[], out: string[], seen: Set<string>): void {
-  for (const i of inlines) {
-    if (i.k === "tag") {
-      pushTag(out, seen, inlineLabel(i.children, "bare"));
-      collectTagsFromInline(i.children, out, seen);
-    } else if (i.k === "emphasis" || i.k === "subscript" || i.k === "superscript") {
-      collectTagsFromInline(i.children, out, seen);
-    } else if (i.k === "link" && i.label) {
-      collectTagsFromInline(i.label, out, seen);
-    }
-  }
-}
-
-function tagsOf(blocks: readonly Block[]): string[] {
+function tagsOf(blocks: Block[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const b of blocks) {
-    if ((b.kind === "bullet" || b.kind === "heading") && b.htags) {
-      for (const tag of b.htags) pushTag(out, seen, tag);
-    }
-    if ("inline" in b && Array.isArray(b.inline)) collectTagsFromInline(b.inline, out, seen);
+  for (const [name] of visibleTagsOf(blocks)) {
+    const tag = name.trim();
+    const key = tagIdentityKey(tag);
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
   }
   return out;
 }
