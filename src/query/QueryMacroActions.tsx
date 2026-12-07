@@ -8,10 +8,10 @@ import { openQueryExport } from "../ui";
 import { pushToastUnique } from "../toasts";
 import { t } from "../i18n";
 import { QueryActions } from "./QueryActions";
-import { ShareIcon } from "../components/ShareIcon";
+import { ShareIcon } from "../references";
 import { openQueryResultsCopy } from "../components/queryResultsCopy";
 import { queryResultsHaveCollapsed } from "./QueryCollapse";
-import { QuickShareExportActions } from "../components/QuickShareExportActions";
+import { QuickShareExportActions } from "../references";
 
 /** Graph-owned macro actions. Editing, export and folding enter the host's
  * existing guarded paths; this component introduces no writer. */

@@ -13,8 +13,8 @@ import { readOr } from "../resourceRead";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
 import { activeWindow, listen } from "../windowRealm";
 import { registerModalLayer } from "../transientLayers";
-import { FolderExportMembership } from "../components/FolderExportMembership";
-import { saveExportComments } from "../exportComments";
+import { FolderExportMembership } from "../references";
+import { saveExportComments } from "../comments";
 
 /** Review complete owner pages, then publish a graph query leaf as a static
  * site and read-only browser app, preserving/reporting replaced output. The backend rechecks the fingerprint

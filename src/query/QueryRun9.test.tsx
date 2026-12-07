@@ -8,7 +8,7 @@ import { applyGraphChange, resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { backend } from '../backend';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
-import { LiveRefGroup } from '../components/LiveRefGroup';
+import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { SheetTable } from '../sheet/SheetTable';
 import { QueryResultTask } from './QueryResultTask';
 import { DatePicker } from '../components/DatePicker';

@@ -26,7 +26,7 @@ const REQUIRED_SEAMS: Array<{ file: string; component: string }> = [
   { file: "src/components/RightSidebar.tsx", component: "SidebarItemView" },
   { file: "src/query/QueryMacro.tsx", component: "QueryMacroContent" },
   { file: "src/query/QueryLivePreview.tsx", component: "QueryLivePreviewContent" },
-  { file: "src/components/PluginsTab.tsx", component: "PluginsTabContent" },
+  { file: "src/plugins/view/PluginsTab.tsx", component: "PluginsTabContent" },
 
   { file: "src/components/Page.tsx", component: "LinkedReferences" },
   { file: "src/components/Page.tsx", component: "UnlinkedReferences" },

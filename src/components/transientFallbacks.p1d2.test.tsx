@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { HelpPopup } from "./HelpShortcuts";
-import { InPageFind } from "./InPageFind";
+import { InPageFind } from "../references/view/InPageFind";
 import { PageProps } from "../render/PageProps";
 import { installKeybindings } from "../keybindings";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindOpen, inPageFindQuery, openInPageFind } from "../inpageFind";

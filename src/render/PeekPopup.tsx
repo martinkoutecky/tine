@@ -7,7 +7,7 @@ import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { placePopover } from "../components/popoverFit";
 import { RefBlocks } from "./RefBlocks";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references";
 import { editingId, endEdit } from "../editorController";
 import type { BlockDto } from "../types";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";

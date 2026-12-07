@@ -14,8 +14,8 @@ vi.mock("../render/BlockView", async (original) => {
     return <div data-test-block={props.id}>{value()}</div>;
   } };
 });
-vi.mock("./LinkedReferences", () => ({ LinkedReferences: () => <div>Linked references</div> }));
-vi.mock("./UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked references</div> }));
+vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div>Linked references</div> }));
+vi.mock("../references/view/UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked references</div> }));
 vi.mock("../debug", () => ({ dbg: () => {}, recordDiagnostic: async () => {} }));
 
 afterEach(() => {

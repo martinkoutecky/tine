@@ -48,10 +48,10 @@ function fabricated(source: string): number {
 const TS_BASELINE: Record<string, number> = {
   "src/assetCache.ts": 1,
   "src/backend.ts": 1,
-  "src/components/ExportModal.tsx": 1,
-  "src/components/LinkedReferences.tsx": 1,
+  "src/references/view/ExportModal.tsx": 1,
+  "src/references/view/LinkedReferences.tsx": 1,
   "src/render/MediaMacros.tsx": 1,
-  "src/components/UnlinkedReferences.tsx": 1,
+  "src/references/view/UnlinkedReferences.tsx": 1,
   "src/editor/htmlPaste.ts": 1,
   "src/favorites.ts": 1,
   "src/gpu.ts": 1,

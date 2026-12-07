@@ -8,7 +8,7 @@ import { answerOpensFromDocument } from "../document/host/documentHost.test.supp
 import { editingId, endEdit } from "../editorController";
 import { initParser } from "../render/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
-import { LiveRefGroup } from "./LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { Block } from "../render/BlockView";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { useEditorKind } from "../tests/editorKind";

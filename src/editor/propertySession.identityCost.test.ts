@@ -4,7 +4,7 @@ import { clearSeededFacets, facetsFromDto, seedFacets } from "../render/facets";
 import { loadSingle, resetStore } from "../document/workingSet";
 import * as parser from "../render/parse";
 import { blockExternalId, existingBlockId, resolveBlockRef } from "../document/edits/identity";
-import { blockRefCount } from "../blockRefCounts";
+import { blockRefCount } from "../references/blockRefCounts";
 import { readFileSync } from "node:fs";
 
 beforeAll(() => parser.initParser());
@@ -66,7 +66,7 @@ it("keeps exact editor-owned identity authoritative and rejects mismatched buffe
 
 it("routes editor and badge identity through the shared answerer", () => {
   const editor = readFileSync(new URL("./propertySession.ts", import.meta.url), "utf8");
-  const badges = readFileSync(new URL("../blockRefCounts.ts", import.meta.url), "utf8");
+  const badges = readFileSync(new URL("../references/blockRefCounts.ts", import.meta.url), "utf8");
   expect(editor, "I-12: ordinary editor identity uses existingBlockId; exemplar document/edits/identity.ts").toContain("value: existingBlockId(raw, format)");
   expect(editor).not.toContain("knownIdentityAbsent");
   expect(badges, "I-12: badges use blockExternalId, which delegates to existingBlockId").toContain("blockExternalId(id)");

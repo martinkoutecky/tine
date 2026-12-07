@@ -35,7 +35,7 @@ import { Show, Switch, Match, For, createMemo, createSignal, createContext, useC
 import { editorCompletions } from "../editor/editorCompletions";
 import { reportUiFailure } from "../uiFailure";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
-import { pluginManager } from "../plugins/manager";
+import { pluginManager } from "../plugins";
 import { doubleRefKind } from "../editor/autopair";
 import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret, selectionWrapOnKey } from "../editor/typingRules";
 import { spellcheckEnabled } from "../spellcheckSettings";
@@ -44,7 +44,7 @@ import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, setCollapsed, beginPageHeaderEdit, finishPageHeaderEdit, insertSiblingAfterSubtree, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, moveBlockFeed, moveItem, isBlockMoving, withBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
 import { selectBlock, selectBlockSubtree, isSelected, cellOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
-import { pasteAsLinkEdit } from "../blockRefActions";
+import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
   editingId,
@@ -128,14 +128,14 @@ import { noticeMoveOutOfView } from "../moveNotice";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
-import { commentFromEditor } from "../commentActions";
+import { commentFromEditor } from "../comments";
 import { setCollapsedBlocks } from "../document";
-import { CommentMessages } from "../components/CommentMessages";
+import { CommentMessages } from "../comments";
 import { commentKey } from "../editor/commentKeys";
-import { quoteInGroup } from "../components/CommentGroup";
-import { CommentBelowChip } from "../components/CommentBelowChip";
-import { AuthorChip, CommentComposer, CommentHeader, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider } from "../components/CommentParts";
-import { commentEditorHide, commentFacts, marginNavigation, marginOutline } from "../components/blockComments";
+import {
+  AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider,
+  commentEditorHide, commentFacts, marginNavigation, marginOutline, quoteInGroup,
+} from "../comments";
 import { BlockRefCountBadge } from "./BlockRefCountBadge";
 import { authorMarksHidden } from "../authorMarksPref";
 import type { AuthorNeighbors } from "./authorRuns";

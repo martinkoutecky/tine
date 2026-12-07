@@ -63,7 +63,7 @@ import { bothFamilies } from "../queryTwin";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "../querySubscription";
 import { createAnswerDay } from "../journal";
-import { SearchResultRow } from "../components/SearchResultRow";
+import { SearchResultRow } from "../references";
 import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { registerModalLayer } from "../transientLayers";

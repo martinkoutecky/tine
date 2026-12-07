@@ -1,6 +1,6 @@
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "../outlineViewport";
-import { revealCommentMarginFor } from "../commentMargin";
+import { revealCommentMarginFor } from "../comments/commentMargin";
 // Tab-based routing with per-tab navigation history. Each tab holds a back/
 // forward stack of routes; the active tab's current route drives the page view.
 // Middle-click opens links in a new tab. The whole tab session is persisted, so
@@ -18,7 +18,7 @@ import { renderedBlocks } from "../lazyObserve";
 import { navReuseTabs } from "../navSettings";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
-import { retirePdfNavigationIntent } from "../pdfNavigation";
+import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
 import { pageTarget, type PageFollower, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";

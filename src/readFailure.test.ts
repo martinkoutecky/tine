@@ -11,7 +11,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 it("keeps native last-good counts and reports a failed initial snapshot read", async () => {
   let reject!: (error: Error) => void;
   api.getBlockRefCounts.mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
-  const { blockRefCount } = await import("./blockRefCounts");
+  const { blockRefCount } = await import("./references/blockRefCounts");
   const { applyGraphAnswers } = await import("./graphAnswers");
   const { toasts, setToasts } = await import("./toasts");
   setToasts([]);
@@ -39,7 +39,7 @@ it("reference-count owner construction failures report without escaping module l
   vi.spyOn(owned, "latestOwner").mockImplementation(() => { throw new Error("owner lookup failed"); });
   const { toasts, setToasts } = await import("./toasts");
   setToasts([]);
-  await import("./blockRefCounts");
+  await import("./references/blockRefCounts");
   await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error")).toBe(true));
   expect(api.getBlockRefCounts).not.toHaveBeenCalled();
 });

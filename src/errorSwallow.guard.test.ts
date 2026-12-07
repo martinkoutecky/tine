@@ -14,7 +14,7 @@ const PROSE_BRANCH = /(?:\b(?:message|msg|errorText|errText)|\b\w+\.message|(?<!
 
 const NAMED_BEST_EFFORT_HELPERS: Record<string, string[]> = {
   "src/assetCache.ts": ["ignoreEvictedAssetCleanupFailure", "revokeEvictedUrl"],
-  "src/components/pdfViewerPrimitives.ts": ["ignorePdfDestroyFailure", "discardPdfDocument"],
+  "src/pdf/view/pdfViewerPrimitives.ts": ["ignorePdfDestroyFailure", "discardPdfDocument"],
   "src/document/host/wiring.ts": ["ignoreSaveHintFailure", "ignoreLostFlushAnswer"],
   "src/plugins/startup.ts": ["observePluginInitializationFailure"],
   "src/workspaceWindows.ts": ["ignoreOpenStageDiagnosticFailure"],
