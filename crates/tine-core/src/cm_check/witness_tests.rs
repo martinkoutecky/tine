@@ -144,8 +144,15 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
         if h["path"] != want_path.as_str() {
             return Err(format!("path {want_path:?}, after {}", h["path"]));
         }
-        let content = observe(text, format, NAMES);
-        let absorbed = source.map(|s| observe(s["text"].as_str().unwrap(), format_of(s), NAMES));
+        let content = observe(text, format, NAMES, fixture_reader::parse);
+        let absorbed = source.map(|s| {
+            observe(
+                s["text"].as_str().unwrap(),
+                format_of(s),
+                NAMES,
+                fixture_reader::parse,
+            )
+        });
         let input = match (is_survivor, &absorbed) {
             (true, Some(s)) => Expect::Survivor {
                 source: s,
@@ -157,7 +164,12 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
             },
         };
         let want = expected(&rename, format, input);
-        let got = observe(h["text"].as_str().unwrap(), format_of(h), NAMES);
+        let got = observe(
+            h["text"].as_str().unwrap(),
+            format_of(h),
+            NAMES,
+            fixture_reader::parse,
+        );
         if !matches(&want, &got, is_survivor) {
             return Err(format!("{path}: expected {want:#?}\nobserved {got:#?}"));
         }
@@ -204,7 +216,7 @@ fn expected_matches_every_admitted_witness_row() {
 #[test]
 fn the_reexpressed_header_row_reads_as_intended() {
     let roles = |text: &str| -> Vec<HeaderRole> {
-        observe(text, Format::Md, NAMES)
+        observe(text, Format::Md, NAMES, fixture_reader::parse)
             .header
             .iter()
             .map(|h| h.role)
@@ -212,7 +224,7 @@ fn the_reexpressed_header_row_reads_as_intended() {
     };
     let (_, _, text) = REEXPRESSED[0];
     assert_eq!(roles(text), [HeaderRole::Title, HeaderRole::Aliases]);
-    let kid = &observe(text, Format::Md, NAMES).blocks[0];
+    let kid = &observe(text, Format::Md, NAMES, fixture_reader::parse).blocks[0];
     assert!(kid.under_header && kid.depth == 1);
     let row = fixture("header_children_leftover");
     let original = row["before"][0]["text"].as_str().unwrap();

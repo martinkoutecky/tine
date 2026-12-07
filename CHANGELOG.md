@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Modified clicks mean the same on the calendar (a day, **Today** and the calendar button), Conflicts rows, the reference count badge and Linked References breadcrumbs as on a link: Ctrl/Cmd-click opens a background tab and Alt-click the other pane, and Shift with another modifier no longer opens the right sidebar there. Middle-clicking a Conflicts row or a block's breadcrumb in the right sidebar opens a background tab, instead of the right sidebar or replacing the sidebar item.
+- Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
 - Git sync refuses a repository whose `core.autocrlf` is set to anything but `false` at every step, as pulling already did: `no`, `off`, `0` or an empty value no longer let fetch and push run and then stop at the pull. For those values and for an unrecognized one, Settings now offers **Turn off line-ending conversion for this repository** when it is safe.
 - Carrying unfinished tasks keeps the journal selected when you start, even across midnight. If that journal becomes unavailable or shares its title with a source journal, Tine explains why the carry stopped (internal REG-CARRY-HELD-JOURNAL).
 - The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
@@ -28,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
+- Moving a journal's notes to a page, or carrying unfinished tasks to today, no longer deletes the word you are still composing with an input method in that page's empty bullet: the bullet stays, the moved notes go below it, and the word lands when you finish it (internal UI-IME-MOVE-INTO-BLANK-BULLET).
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.
 - Published pages render query macros spelled in mixed case, such as `{{Query …}}` and `{{TINE-QUERY …}}`, as queries.
 - Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
