@@ -71,12 +71,8 @@ tine-graph-features = { path = "../crates/tine-graph-features" }
 # data_home: probe the app-data home with an unnamed temporary file (og I1a).
 tempfile = "3"
 # Quick share's device-flow poll waits (DESIGN §3.4); tokio is already in the
-# lock through tauri and reqwest. Smart git HTTP runs async reqwest IO on one
-# private multi-thread runtime while libgit2 stays on the dedicated blocking
-# git thread; bytes shares buffered retry bodies without duplicating a push
-# pack. TLS/proxy are target-defined below.
+# lock through tauri and reqwest. TLS/proxy are target-defined below.
 tokio = { version = "1", default-features = false, features = ["time", "sync", "rt-multi-thread"] }
-bytes = "1"
 # Git autocommit, sync, seen and CLI runs on all five shipped targets (ADR 0078
 # slices 1-3, D-20261028-GM). libgit2 per git-sync G7, vendored, no built-in
 # https/ssh (git sync registers reqwest HTTPS); libgit2-sys for

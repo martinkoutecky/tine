@@ -18,11 +18,11 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::device_io::read_app_text;
+use crate::git_worker_sync::{Credentials, Token};
 use tine_files::atomic_file::atomic_write_private;
-use tine_owner::git_worker_sync::{Credentials, Token};
+use tine_files::regular_file::read_app_text;
 
-pub(crate) const FILE: &str = "git-credentials.json";
+pub const FILE: &str = "git-credentials.json";
 const VERSION: u32 = 1;
 const MAX_USERNAME: usize = 256;
 const MAX_TOKEN: usize = 4096;
@@ -47,12 +47,12 @@ struct Account {
 
 /// This device's git tokens, in the app-data folder `dir`.
 #[derive(Clone)]
-pub(crate) struct Tokens {
+pub struct Tokens {
     dir: PathBuf,
 }
 
 impl Tokens {
-    pub(crate) fn new(dir: impl Into<PathBuf>) -> Self {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self { dir: dir.into() }
     }
 
@@ -87,7 +87,7 @@ impl Tokens {
     }
 
     /// The username signed in for `origin`, if any.
-    pub(crate) fn signed_in(&self, origin: &str) -> Option<String> {
+    pub fn signed_in(&self, origin: &str) -> Option<String> {
         self.accounts()
             .into_iter()
             .find(|a| a.origin == origin)
@@ -96,7 +96,7 @@ impl Tokens {
 
     /// Keep `token` for `origin`, replacing an earlier sign-in there. The
     /// error never contains the token.
-    pub(crate) fn sign_in(&self, origin: &str, username: &str, token: &str) -> Result<(), String> {
+    pub fn sign_in(&self, origin: &str, username: &str, token: &str) -> Result<(), String> {
         let username = username.trim();
         let token = token.trim();
         if username.is_empty()
@@ -125,7 +125,7 @@ impl Tokens {
     }
 
     /// Forget the token for `origin`.
-    pub(crate) fn sign_out(&self, origin: &str) -> Result<(), String> {
+    pub fn sign_out(&self, origin: &str) -> Result<(), String> {
         let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let mut accounts = self.accounts();
         let before = accounts.len();

@@ -3,51 +3,51 @@
 # Strings use the JSON-compatible TOML basic-string subset enforced by i01.
 
 [[site]]
-file = "src-tauri/src/git_setup.rs"
+file = "crates/tine-owner/src/git_setup.rs"
 fn = "init_graph"
 domain = "dotgit"
 guard = "crates/tine-store/src/root_binding.rs#BoundDirectory::check_path"
-test = "src-tauri/src/git_setup_tests.rs#init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes"
+test = "crates/tine-owner/src/git_setup_tests.rs#init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes"
 oracle = false
 note = "D-20261031-GCL: explicit user init, under RUN_LOCK, checks the bound graph root, refuses any existing .git entry and disables reinit/external templates. Two local git config booleans for raw bytes and Unicode are initial metadata only. Existing Store ignore transaction and autocommit own ignore/first-commit writes; no existing page file write. Libgit2 internals and final check-to-call races retain the native metadata limit."
 mutations = ".set_bool=2"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync.rs"
+file = "crates/tine-owner/src/git_sync.rs"
 fn = "Operation::push_initial"
 domain = "dotgit"
 guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
-test = "src-tauri/src/owner/git_sync/transport_tests.rs#initial_setup_pushes_to_empty_remote_and_sets_upstream_with_resumable_confirmation"
+test = "crates/tine-owner/src/git_sync/transport_tests.rs#initial_setup_pushes_to_empty_remote_and_sets_upstream_with_resumable_confirmation"
 oracle = false
 note = "D-20261031-GCL: initial publication only, under RUN_LOCK. The existing push is non-forcing and bound to the admitted first tip. After server acceptance, check_ref repeats metadata containment before create-only tracking-ref publication. Exact-tip retries confirm an interrupted accepted push. Setup's local config uses bound config/config.lock paths and the local backend only; no graph page write. Internal/final-call races retain existing libgit2 metadata scope."
 mutations = ".reference=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/clone.rs"
+file = "crates/tine-owner/src/git_sync/clone.rs"
 fn = "Operation::clone_on_volume"
 domain = "create-root"
 guard = ""
-test = "src-tauri/src/owner/git_sync/transport_tests.rs#clone_default_branch_sets_upstream_and_refuses_nonempty_target"
+test = "crates/tine-owner/src/git_sync/transport_tests.rs#clone_default_branch_sets_upstream_and_refuses_nonempty_target"
 oracle = false
 note = "D-20261031-GCL: explicit clone only into a new/empty nonsymlink target. Tine creates only the child, binds its identity and captures the initialized .git in remote_create before endpoint checks/network IO. Checkout stays disabled until whole-tree case/NFC inspection. Before checkout, all failures pass through CloneFolder::cleanup; existing empty destinations are retained. Once checkout starts, all files stay retained. Libgit2 internal clone/cleanup and native check-to-call races are not per-syscall containment proof."
 mutations = ".set_bool=2, fs::create_dir=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/clone.rs"
+file = "crates/tine-owner/src/git_sync/clone.rs"
 fn = "CloneFolder::cleanup"
 domain = "create-root"
 guard = "crates/tine-store/src/root_binding.rs#BoundDirectory::check_path"
-test = "src-tauri/src/owner/git_sync/clone_cleanup_tests.rs#clone_cleanup_retains_unknown_contents_and_names_the_folder"
+test = "crates/tine-owner/src/git_sync/clone_cleanup_tests.rs#clone_cleanup_retains_unknown_contents_and_names_the_folder"
 oracle = false
 note = "Refused-clone cleanup only before checkout: rechecks bound root and owned .git identity/containment; short-lived directory handles pin identity even on Android/FUSE. A full top-level census permits only this attempt's .git, with a recursive metadata preflight rejecting symlinks, Windows reparse points and special entries. std remove_dir_all does not follow symlinks. Only an attempt-created child is removed, non-recursively; any uncertain ownership/contents or IO failure retains the folder and names it in the error. Native check-to-syscall race limits remain. No existing graph page deletion."
 mutations = "fs::remove_dir=1, fs::remove_dir_all=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/clone.rs"
+file = "crates/tine-owner/src/git_sync/clone.rs"
 fn = "directory_identity"
 domain = "primitive"
 guard = ""
-test = "src-tauri/src/owner/git_sync/clone_cleanup_tests.rs#clone_cleanup_retains_a_replaced_destination"
+test = "crates/tine-owner/src/git_sync/clone_cleanup_tests.rs#clone_cleanup_retains_a_replaced_destination"
 oracle = false
 note = "Read-only identity handles for an explicit clone attempt, not content mutation. Unix opens the directory with O_NOFOLLOW; Windows uses OPEN_REPARSE_POINT and explicit delete sharing, so libgit2 and cleanup can remove the owned directory while its identity is pinned. Missing identity refuses cleanup. Both platform OpenOptions constructors are counted."
 mutations = "OpenOptions::new=2"
@@ -123,7 +123,7 @@ note = "Only publish_move's source-identity/parent checks plus the unlisted same
 mutations = "atomic_file::rename_replace=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_ignore_setup.rs"
+file = "crates/tine-owner/src/git_ignore_setup.rs"
 fn = "append_git_ignore"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -133,7 +133,7 @@ note = "D-20261026-GI, D-20261029-GT: fixed root .gitignore only (appends .synct
 mutations = ".commit=1, .create=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_pull.rs"
+file = "crates/tine-owner/src/git_pull.rs"
 fn = "plan_pages"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -143,7 +143,7 @@ note = "ADR 0078 §4 rev 2 step 2 (s3.7): a pull's pages as one page-host operat
 mutations = ".create=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_pull.rs"
+file = "crates/tine-owner/src/git_pull.rs"
 fn = "plan_other"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -153,7 +153,7 @@ note = "ADR 0078 §4 rev 2 step 3: plan one non-page pulled file per store trans
 mutations = ".create=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_pull.rs"
+file = "crates/tine-owner/src/git_pull.rs"
 fn = "apply_pull"
 domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
@@ -163,7 +163,7 @@ note = "ADR 0078 §4 rev 2 step 3 (SB1-GITSYNC census): commit each non-page tra
 mutations = ".commit=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_pull.rs"
+file = "crates/tine-owner/src/git_pull.rs"
 fn = "barrier"
 domain = "graph"
 guard = "crates/tine-store/src/root_binding.rs#BoundDirectory::check_path"
@@ -2135,11 +2135,11 @@ note = "SB1 libgit2 metadata mutation: recheck graph and gitdir/commondir identi
 mutations = ".blob_writer=1, .commit=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync.rs"
+file = "crates/tine-owner/src/git_sync.rs"
 fn = "Operation::fetch_locked"
 domain = "dotgit"
 guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
-test = "src-tauri/src/owner/git_sync/transport_tests.rs#file_fetch_updates_only_tracking_ref_and_preserves_dirty_worktree_and_index"
+test = "crates/tine-owner/src/git_sync/transport_tests.rs#file_fetch_updates_only_tracking_ref_and_preserves_dirty_worktree_and_index"
 oracle = false
 note = "ADR 0078 fetch (SB1-GITSYNC census): under index.lock, an anonymous remote downloads exactly the tracked branch (libgit2 writes the pack under .git/objects/pack), then the tracking ref moves by Git's ref lock with old-oid comparison. check_ref runs check_git on the tracking ref before the download and again after network IO; no FETCH_HEAD, tags, HEAD, index or work-tree write. libgit2's internal pack write is not containment-checked per syscall (same limit as Repo::advance)."
 mutations = ".download=1, .reference=1, .reference_matching=1"
@@ -2185,41 +2185,41 @@ note = "SB1 libgit2 metadata mutation: recheck graph and gitdir/commondir identi
 mutations = ".commit=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/credentials.rs"
+file = "crates/tine-owner/src/git_sync/credentials.rs"
 fn = "Tokens::sign_in"
 domain = "app"
 guard = ""
-test = "src-tauri/src/owner/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
+test = "crates/tine-owner/src/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
 oracle = false
 note = "Private app-data git HTTPS tokens (git-credentials.json, owner-only), atomic JSON publication; the last sign-out deletes the file. Never in a graph (ADR 0078 §5, PENDING GIT-CRED)."
 mutations = ".write=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/credentials.rs"
+file = "crates/tine-owner/src/git_sync/credentials.rs"
 fn = "Tokens::sign_out"
 domain = "app"
 guard = ""
-test = "src-tauri/src/owner/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
+test = "crates/tine-owner/src/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
 oracle = false
 note = "Private app-data git HTTPS tokens (git-credentials.json, owner-only), atomic JSON publication; the last sign-out deletes the file. Never in a graph (ADR 0078 §5, PENDING GIT-CRED)."
 mutations = ".write=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/credentials.rs"
+file = "crates/tine-owner/src/git_sync/credentials.rs"
 fn = "Tokens::write"
 domain = "app"
 guard = ""
-test = "src-tauri/src/owner/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
+test = "crates/tine-owner/src/git_sync/credentials.rs#tokens_are_kept_per_origin_owner_only_and_never_in_errors"
 oracle = false
 note = "Private app-data git HTTPS tokens (git-credentials.json, owner-only), atomic JSON publication; the last sign-out deletes the file. Never in a graph (ADR 0078 §5, PENDING GIT-CRED)."
 mutations = "atomic_write_private=1, directory_durability::sync_directory_entry=1, fs::create_dir_all=1, fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/owner/git_sync/line_endings.rs"
+file = "crates/tine-owner/src/git_sync/line_endings.rs"
 fn = "disable"
 domain = "dotgit"
 guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_path"
-test = "src-tauri/src/owner/git_sync/line_endings.rs#crlf_fix_overrides_inherited_true_and_input_only_locally_without_file_changes"
+test = "crates/tine-owner/src/git_sync/line_endings.rs#crlf_fix_overrides_inherited_true_and_input_only_locally_without_file_changes"
 oracle = false
 note = "D-20261028-CRLF: explicit user repair only. RUN_LOCK and index.lock protect a repeated raw-byte probe; bound common-dir config and config.lock containment checks precede libgit2's locked local-config replace. No graph, index or ref publication; a crash leaves conversion enabled or disabled, both safe for the checked bytes. Included/global/system files are never written."
 mutations = ".set_bool=1, .set_multivar=1"
