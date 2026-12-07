@@ -124,7 +124,7 @@ describe("LiveRefGroup reference context", () => {
     };
     try {
       await expect.poll(() => view.root.textContent).toContain("First hit");
-      expect([...view.root.querySelectorAll(".ref-crumb-label")].map((c) => c.textContent)).toEqual(["Outer context", "Parent A  ", "Outer context", " "]);
+      expect([...view.root.querySelectorAll(".ref-crumb-label")].map((c) => c.textContent)).toEqual(["Outer context", "Parent A  ", "Outer context", "…"]);
       const currentRoute = current().route();
       clickCrumb("Parent A  ", true);
       expect(rightSidebar()[0]).toMatchObject({ kind: "block", uuid: "parent-a", page: page.name });

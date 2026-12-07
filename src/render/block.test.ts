@@ -44,7 +44,7 @@ it.each<[string, Format, string]>([
   ["Note:: see [[Foo]]\n:PROPERTIES:\n:key: value\n:END:", "org", "Note:: see [[Foo]]"],
   ["```js\nlet x = 1;\n```", "md", "```js"],
   [`${"long ".repeat(60)}line  \nsecond line`, "md", `${"long ".repeat(60)}line  `],
-  ["   ", "md", "   "],
+  ["   ", "md", "…"],
 ])("crumbLineLabel(%j, %s) is %j", (raw, format, label) => expect(crumbLineLabel(raw, format)).toBe(label));
 
 describe("aliasNames", () => {
