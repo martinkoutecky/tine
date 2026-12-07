@@ -106,6 +106,7 @@ pub(super) fn page_claimants(journals_dir: &str, entries: &[PageEntry]) -> Claim
 #[cfg(test)]
 mod cold_index_tests {
     use super::*;
+    use tine_names::Request;
 
     /// R-CREATE-UNREADABLE-OWNER: which names an unreadable entry could own.
     #[test]
@@ -197,7 +198,7 @@ mod cold_index_tests {
             ("2026_10_05", PageKind::Journal),
             ("Bad", PageKind::Page),
         ] {
-            let read = store.page_named(name, kind);
+            let read = store.page_named(Request::legacy(name, kind));
             assert!(matches!(read, Ok(Some(_))), "{name}: {:?}", read.err());
         }
         store.close();
@@ -255,7 +256,8 @@ mod cold_index_tests {
         let feed_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.get());
         fs::remove_file(dir.join(".tine-test-pause-load")).unwrap();
         let graph = store.whole_graph().unwrap();
-        let tine_names::Resolved::Existing { id, others, .. } = graph.resolve("Claimed", false)
+        let tine_names::Resolved::Existing { id, others, .. } =
+            graph.resolve(Request::legacy("Claimed", PageKind::Page))
         else {
             panic!("late title claimant missing")
         };
@@ -263,7 +265,7 @@ mod cold_index_tests {
         assert_eq!(id.as_str(), "pages/Org.org");
         assert_eq!(store.page(&id).unwrap().doc.name, "Claimed");
         assert!(
-            matches!(graph.resolve("Elsewhere", false), tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Claimed.md")
+            matches!(graph.resolve(Request::legacy("Elsewhere", PageKind::Page)), tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Claimed.md")
         );
         drop(graph);
         store.close();
@@ -722,7 +724,11 @@ pub(crate) fn journal_listing_covers(
         || path
             .file_stem()
             .and_then(|stem| stem.to_str())
-            .is_some_and(|stem| format.parse(&decode_page_name(stem, name_format)).is_some())
+            .is_some_and(|stem| {
+                format
+                    .parse_stem(&decode_page_name(stem, name_format))
+                    .is_some()
+            })
 }
 
 fn list_pages(

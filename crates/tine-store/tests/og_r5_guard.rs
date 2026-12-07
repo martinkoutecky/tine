@@ -23,10 +23,10 @@ fn save_publication_reuses_only_verified_prepared_bytes() {
         publish.contains("self.cache_upsert(entry, saved.clone(), DiskObs::of(content))"),
         "I-15: publish the checked serialization parse; exemplar model/transaction_publish.rs verified saved branch"
     );
-    assert!(!publish.contains("parse(") && !publish.contains("parse_page_content("),
+    assert!(!publish.contains("parse(") && !publish.contains("parse_page(") && !publish.contains("parse_page_content("),
         "I-15: do not reparse a verified prepared page during publication; exemplar model/transaction_publish.rs verified saved branch");
     let layout = include_str!("../src/model/layout_retention.rs");
-    assert!(layout.contains("let (reparsed, _) = super::parse("),
+    assert!(layout.contains("let (reparsed, _) = super::parse_page("),
         "I-4: retained layout must reparse the splice before publication; exemplar model/layout_retention.rs");
 }
 
@@ -50,7 +50,7 @@ fn move_twin_checks_use_the_published_name_answerer() {
     );
     let resolver = include_str!("../../tine-names/src/lib.rs");
     assert!(
-        resolver.contains("read.bucket(&lookup.name, lookup.kind)"),
+        resolver.contains("read.bucket(&lookup.name, kind)"),
         "I-12: the resolver reads the same typed bucket"
     );
 }

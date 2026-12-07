@@ -8,10 +8,11 @@
 // renaming the page keeps it working and no config key is written.
 import type { BlockDto, Format, PageDto } from "./types";
 import { backend } from "./backend";
-import { graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { journalSectionsPage } from "./document";
 import { JOURNAL_SECTIONS_MARKER, markerQuery } from "./tineKeys";
+import { comparePageListNames } from "./pages";
 
 export const JOURNAL_SECTIONS_PROPERTY = JOURNAL_SECTIONS_MARKER;
 export const DEFAULT_JOURNAL_SECTIONS_PAGE = "Journal sections";
@@ -21,14 +22,15 @@ export const DEFAULT_JOURNAL_SECTIONS_PAGE = "Journal sections";
 export const sectionsMarker = (format: Format) =>
   format === "org" ? `#+${JOURNAL_SECTIONS_PROPERTY}: true` : `${JOURNAL_SECTIONS_PROPERTY}:: true`;
 
-/** Names of the pages carrying the marker, from the engine's page-property
- *  index (one evaluation, memoized per snapshot). */
+/** Names of the pages carrying the marker, in page-name order. The first is
+ *  the page both the journal and Settings use. One memoized query per snapshot. */
 export async function locateSectionsPages(): Promise<string[]> {
   const owner = graphOwner();
   const parsed = await readOwned(owner, backend().parseQuery(markerQuery(JOURNAL_SECTIONS_MARKER), "og"));
   if (parsed.kind === "stale") return [];
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  return result.kind === "current" && result.value.anchor === "page" ? result.value.pages.map((page) => page.name) : [];
+  return result.kind === "current" && result.value.anchor === "page"
+    ? result.value.pages.map((page) => page.name).sort(comparePageListNames) : [];
 }
 
 export type SectionItem = { kind: "upcoming" | "query" | "begin-query"; id: string; raw: string; format: Format };
@@ -57,13 +59,13 @@ export function sectionItems(blocks: readonly BlockDto[], format: Format,
  *  agenda unless config.edn disables it. `agenda` is the agenda's TQL macro
  *  block text: its scheduled/deadline window has no `{{query}}` form (D-18). */
 export function seedSectionsPage(name: string, format: Format, agenda: string): PageDto {
-  const meta = graphMeta();
+  const config = graphConfig();
   const block = (raw: string): BlockDto => ({ id: "", raw, collapsed: false, children: [] });
-  const queries = (meta?.default_journal_queries ?? []).flatMap((query) => query.seed ? [block(query.seed)] : []);
+  const queries = config.default_journal_queries.flatMap((query) => query.seed ? [block(query.seed)] : []);
   const blocks = [
     block("Queries on this page show under today's journal in Tine, in this order. To show future journal references, add a separate block containing {{upcoming}}. Logseq keeps using :default-queries in config.edn. Delete this page to go back to config.edn."),
     ...queries,
-    ...(meta?.disable_scheduled_and_deadline_query ? [] : [block(agenda)]),
+    ...(config.disable_scheduled_and_deadline_query ? [] : [block(agenda)]),
   ];
   return journalSectionsPage(name, sectionsMarker(format), blocks);
 }

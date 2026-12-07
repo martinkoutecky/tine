@@ -14,7 +14,7 @@ import { msg } from "./i18n";
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { backend } from "./backend";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
-import { graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
@@ -298,7 +298,7 @@ async function writeArrangementPage(next: FavLayout, base: string, names: string
     }
     // An existing page keeps its format; a new one takes the graph's preferred
     // format, which is where the store puts it (pages/<name>.org in an Org graph).
-    const format: Format = disk?.format ?? graphMeta()?.preferred_format ?? "md";
+    const format: Format = disk?.format ?? graphConfig().preferred_format;
     ownWrites += 1;
     await createPage(name, favoritesArrangementPage(name, disk?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: disk?.rev ?? null });
     if (!owner()) throw new Error("graph changed during the Favorites page write");

@@ -84,11 +84,12 @@ fn query_publish_inventory_work_tracks_only_selected_pages() {
         );
         store.close();
     }
-    // Static output inventories the selected page and its reference-only TODO page.
+    // Static output builds no name inventory: each written link asks the
+    // owner, whatever the source graph's size.
     assert_eq!(
         inventory_work,
-        [2, 2],
-        "one two-row build inventory, independent of source graph size"
+        [0, 0],
+        "no inventory build, independent of source graph size"
     );
 }
 

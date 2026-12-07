@@ -13,7 +13,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::outline;
-use tine_text::Format;
+use tine_base::format::Format;
+use tine_text::Format as OutlineFormat;
 
 pub mod native;
 mod search;
@@ -35,9 +36,6 @@ pub struct Document {
     #[serde(default)]
     pub org: bool,
 }
-
-pub(crate) type ParsePage =
-    fn(tine_base::format::Format, &str, bool) -> (Document, Option<SerializeOpts>);
 
 /// One parsed block with raw text and nested children.
 #[deny(missing_docs)]
@@ -664,19 +662,50 @@ pub fn line_terminator(line: &str) -> &'static str {
 /// text is the pre-block, so a save writes it back unchanged. Pure,
 /// infallible; one lsdoc parse, O(page bytes).
 pub fn parse(content: &str) -> Document {
-    parse_outlined(content, false, false).document
+    read_document(content, false, false).0
 }
 
-/// Parse a Markdown page and infer its serialization layout from the SAME
-/// lsdoc outline. Returns the document and formatting knobs together, so a
-/// writer inspecting old content need not parse it again to detect layout.
-/// Pure, infallible; one lsdoc outline parse, O(page bytes). Line terminators
-/// are normalized for parsing; the store restores them when writing.
-pub fn parse_with_opts(content: &str) -> (Document, SerializeOpts) {
-    let content = &normalize_line_endings(content);
-    let page = outline::page_or_preamble(content, content, Format::Markdown);
-    let opts = SerializeOpts::of_page(&page, content);
-    (document_of(&page, content, false).0, opts)
+#[cfg(any(test, feature = "test-counters"))]
+thread_local! {
+    static PAGE_PARSE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Page parses through [`parse_page`] on this thread, for cost tests.
+#[cfg(any(test, feature = "test-counters"))]
+pub fn page_parse_calls() -> usize {
+    PAGE_PARSE_CALLS.with(|count| count.get())
+}
+
+/// Read a page in its file format. When requested, infer Markdown serialization
+/// layout from the same outline. Org has no Markdown layout. Infallible, no
+/// I/O, O(page bytes). Callers enforce file admission such as nesting limits.
+pub fn parse_page(format: Format, text: &str, layout: bool) -> (Document, Option<SerializeOpts>) {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::parse();
+    #[cfg(any(test, feature = "test-counters"))]
+    PAGE_PARSE_CALLS.with(|count| count.set(count.get() + 1));
+    read_document(text, format.is_org(), layout)
+}
+
+pub(crate) fn read_document(
+    text: &str,
+    is_org: bool,
+    layout: bool,
+) -> (Document, Option<SerializeOpts>) {
+    let lf = normalize_line_endings(text);
+    if is_org && lf.trim_end_matches('\n').is_empty() {
+        return (
+            Document {
+                org: true,
+                ..Document::default()
+            },
+            None,
+        );
+    }
+    let (page, document, _) = read_page_outline(text, &lf, is_org);
+    let opts = (layout && !is_org)
+        .then(|| SerializeOpts::of_page(&page, text, crate::org::trailing_newlines(&lf)));
+    (document, opts)
 }
 
 pub use crate::outline::SourceMap;
@@ -693,17 +722,11 @@ pub(crate) struct Outlined<'a> {
     pub map: Option<SourceMap>,
 }
 
-pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined<'_> {
+pub(crate) fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlined<'_> {
     // A stray `\r` in the model would pollute property / `id::` values; the
     // physical layer reads the native text and joins its lines with `\n`.
     let lf = normalize_line_endings(text);
-    let format = if is_org {
-        Format::Org
-    } else {
-        Format::Markdown
-    };
-    let page = outline::page_or_preamble(text, &lf, format);
-    let (document, pre) = document_of(&page, text, is_org);
+    let (page, document, pre) = read_page_outline(text, &lf, is_org);
     let headers = page.slots().to_vec();
     Outlined {
         lf,
@@ -713,20 +736,25 @@ pub(crate) fn parse_outlined(text: &str, is_org: bool, mapped: bool) -> Outlined
     }
 }
 
-/// The reader's document of `page` and the pre-block's line count. Markdown
-/// drops the pre-block's trailing blank lines; the lines the physical layer
-/// does not read (its tail) are in neither. O(page bytes).
-pub(crate) fn document_of(page: &tine_text::Layout, text: &str, is_org: bool) -> (Document, usize) {
+/// Read the outline and its document together, with the pre-block's line
+/// count. Markdown drops the pre-block's trailing blank lines. O(page bytes).
+fn read_page_outline(text: &str, lf: &str, is_org: bool) -> (tine_text::Layout, Document, usize) {
+    let format = if is_org {
+        OutlineFormat::Org
+    } else {
+        OutlineFormat::Markdown
+    };
+    let page = outline::page_or_preamble(text, lf, format);
     let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
     while !is_org && pre > 0 && text[page.payload(pre - 1)].trim().is_empty() {
         pre -= 1;
     }
     let document = Document {
         pre_block: (pre > 0).then(|| page.content(text, 0..pre)),
-        roots: outline::blocks(page, text, is_org),
+        roots: outline::blocks(&page, text, is_org),
         org: is_org,
     };
-    (document, pre)
+    (page, document, pre)
 }
 
 /// Whether lsdoc reads `line` alone as an unbulleted Markdown ATX heading
@@ -780,15 +808,19 @@ impl SerializeOpts {
             None => SerializeOpts::default(),
             Some(s) => {
                 let s = normalize_line_endings(s);
-                Self::of_page(&outline::page_or_preamble(&s, &s, Format::Markdown), &s)
+                Self::of_page(
+                    &outline::page_or_preamble(&s, &s, OutlineFormat::Markdown),
+                    &s,
+                    crate::org::trailing_newlines(&s),
+                )
             }
         }
     }
-    /// The knobs of a page read from its LF form `text`, from the reader's
-    /// own lines and slots. O(lines before the first slot + slots).
-    fn of_page(page: &tine_text::Layout, text: &str) -> Self {
+    /// The knobs of a page from its lines and slots and its LF trailing count.
+    /// O(lines before the first slot + slots).
+    fn of_page(page: &tine_text::Layout, text: &str, trailing_newlines: usize) -> Self {
         Self {
-            trailing_newlines: crate::org::trailing_newlines(text),
+            trailing_newlines,
             blank_after_props: match page.slots().first() {
                 Some(slot) if slot.line > 0 => text[page.payload(slot.line - 1)].trim().is_empty(),
                 _ => true,

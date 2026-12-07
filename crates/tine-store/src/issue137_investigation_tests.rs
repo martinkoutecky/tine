@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tine_core::model::ReferenceKind;
 use tine_core::RefGroup;
+use tine_names::Request;
 use tine_names::{PageId, PageKind, Resolved};
 use tine_ops::pages;
 use tine_store::{SaveBase, Store};
@@ -68,7 +69,7 @@ impl FixtureGraph {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(Request::legacy(name, kind))
         {
             Resolved::Existing { id, .. } => Some(id),
             Resolved::Alias { .. } | Resolved::Absent { .. } => None,

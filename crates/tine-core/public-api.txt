@@ -271,7 +271,7 @@ impl core::marker::StructuralPartialEq for tine_core::cm_check::Site
 pub fn tine_core::cm_check::expected(&tine_core::cm_check::Rename<'_>, tine_base::format::Format, tine_core::cm_check::Expect<'_>) -> tine_core::cm_check::Semantic
 pub fn tine_core::cm_check::expected_path(&tine_core::cm_check::Rename<'_>, &str, &str, bool) -> alloc::string::String
 pub fn tine_core::cm_check::matches(&tine_core::cm_check::Semantic, &tine_core::cm_check::Content, bool) -> bool
-pub fn tine_core::cm_check::observe(&str, tine_base::format::Format, tine_config::FileNameFormat, fn(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)) -> tine_core::cm_check::Content
+pub fn tine_core::cm_check::observe(&str, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
 pub fn tine_core::cm_check::observe_parsed(&tine_core::doc::Document, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
 pub fn tine_core::cm_check::skip_file(&str, tine_base::format::Format, &str, &str) -> bool
 pub mod tine_core::concord_queue
@@ -592,7 +592,7 @@ pub fn tine_core::doc::line_convention(&str) -> &'static str
 pub fn tine_core::doc::line_terminator(&str) -> &'static str
 pub fn tine_core::doc::normalize_line_endings(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::doc::parse(&str) -> tine_core::doc::Document
-pub fn tine_core::doc::parse_with_opts(&str) -> (tine_core::doc::Document, tine_core::doc::SerializeOpts)
+pub fn tine_core::doc::parse_page(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)
 pub fn tine_core::doc::serialize(&tine_core::doc::Document) -> alloc::string::String
 pub fn tine_core::doc::serialize_with(&tine_core::doc::Document, &tine_core::doc::SerializeOpts) -> alloc::string::String
 pub fn tine_core::doc::strip_planning_lines(&mut tine_text::block::BlockText, &str)
@@ -944,8 +944,6 @@ impl core::fmt::Debug for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::GraphMeta
-pub fn tine_core::model::GraphMeta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::JournalConflict
 pub tine_core::model::JournalConflict::files: alloc::vec::Vec<tine_core::model::JournalFile>
 pub tine_core::model::JournalConflict::title: alloc::string::String
@@ -2181,11 +2179,11 @@ pub struct tine_core::sync_diff::TrimmedDiff
 pub tine_core::sync_diff::TrimmedDiff::head: usize
 pub tine_core::sync_diff::TrimmedDiff::rows: alloc::vec::Vec<tine_core::sync_diff::DiffRow>
 pub tine_core::sync_diff::TrimmedDiff::tail: usize
-pub fn tine_core::sync_diff::diff3_docs(&tine_core::doc::Document, &tine_core::doc::Document, &tine_core::doc::Document, core::option::Option<&tine_core::doc::Document>, fn(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)) -> tine_core::sync_diff::SyncConflictDiff
+pub fn tine_core::sync_diff::diff3_docs(&tine_core::doc::Document, &tine_core::doc::Document, &tine_core::doc::Document, core::option::Option<&tine_core::doc::Document>) -> tine_core::sync_diff::SyncConflictDiff
 pub fn tine_core::sync_diff::diff_blocks(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock]) -> alloc::vec::Vec<tine_core::sync_diff::DiffRow>
 pub fn tine_core::sync_diff::diff_blocks_trimmed(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], usize, usize, &mut tine_core::sync_diff::PersistedIds) -> core::option::Option<tine_core::sync_diff::TrimmedDiff>
 pub fn tine_core::sync_diff::diff_docs(&tine_core::doc::Document, &tine_core::doc::Document) -> tine_core::sync_diff::SyncConflictDiff
-pub fn tine_core::sync_diff::merge_blocks3(core::option::Option<&[tine_core::doc::DocBlock]>, &[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], core::option::Option<&[tine_core::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, fn(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)) -> core::result::Result<alloc::vec::Vec<tine_core::doc::DocBlock>, tine_core::sync_diff::MergeRefused>
+pub fn tine_core::sync_diff::merge_blocks3(core::option::Option<&[tine_core::doc::DocBlock]>, &[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], core::option::Option<&[tine_core::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<tine_core::doc::DocBlock>, tine_core::sync_diff::MergeRefused>
 pub mod tine_core::template
 pub fn tine_core::template::may_define_template(&[u8]) -> bool
 pub fn tine_core::template::template_copy(&tine_core::doc::DocBlock, bool) -> tine_core::model::BlockDto
@@ -2480,8 +2478,6 @@ impl core::fmt::Debug for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::GraphMeta
-pub fn tine_core::model::GraphMeta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::PageDto
 pub tine_core::PageDto::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::PageDto::format: tine_base::format::Format

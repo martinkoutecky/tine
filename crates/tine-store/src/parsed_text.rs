@@ -1,11 +1,10 @@
 //! Shared reads for feature clients that parse stored text: a file's text admitted as parser
-//! input, the parser for its format, and an area's listing with its unreadable entries.
+//! input and an area's listing with its unreadable entries.
 
 use crate::io_error::store_error;
 use crate::{Area, FileEntry, FileRev, Store};
 use std::io;
 use tine_base::format::Format;
-use tine_core::doc::{self, Document};
 use tine_names::FileId;
 
 /// The text of `file` and its revision, admitted as parser input (size, UTF-8, nesting).
@@ -24,23 +23,6 @@ pub fn read(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
         ));
     }
     Ok((text, rev))
-}
-
-/// Parse a page in its file format. When requested, infer Markdown serialization
-/// layout from the same outline. Org has no Markdown layout. O(page bytes).
-pub fn parse(format: Format, text: &str, layout: bool) -> (Document, Option<doc::SerializeOpts>) {
-    #[cfg(feature = "test-faults")]
-    tine_base::cost_counters::parse();
-    #[cfg(test)]
-    crate::model::unchanged_save::counted_parse();
-    match format {
-        Format::Org => (tine_core::org::parse_org(text), None),
-        Format::Md if layout => {
-            let (document, opts) = doc::parse_with_opts(text);
-            (document, Some(opts))
-        }
-        Format::Md => (doc::parse(text), None),
-    }
 }
 
 /// The pages or journals listing (callers pass `Area::Pages` or

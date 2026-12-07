@@ -187,7 +187,7 @@ pub fn tine_interface::page_read_wire::PageWire::from(tine_store::store::page_re
 impl serde_core::ser::Serialize for tine_interface::page_read_wire::PageWire
 pub fn tine_interface::page_read_wire::PageWire::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_interface::page_read_wire::get_journal_day(tine_interface::page_read_wire::PageSource<'_>, tine_store::store::Day) -> core::result::Result<tine_interface::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
-pub fn tine_interface::page_read_wire::get_page(tine_interface::page_read_wire::PageSource<'_>, &str, tine_names::identity::PageKind) -> core::result::Result<core::option::Option<tine_interface::page_read_wire::PageWire>, tine_store::store::StoreError>
+pub fn tine_interface::page_read_wire::get_page(tine_interface::page_read_wire::PageSource<'_>, &str, core::option::Option<tine_names::identity::PageKind>) -> core::result::Result<core::option::Option<tine_interface::page_read_wire::PageWire>, tine_store::store::StoreError>
 pub fn tine_interface::page_read_wire::get_page_by_path(tine_interface::page_read_wire::PageSource<'_>, tine_names::identity::PageId) -> core::result::Result<tine_interface::page_read_wire::PagePathAnswer, tine_store::store::StoreError>
 pub fn tine_interface::page_read_wire::journal_feed_page(tine_interface::page_read_wire::PageSource<'_>, usize, core::option::Option<i64>, core::option::Option<i64>, bool) -> std::io::error::Result<tine_interface::journals::FeedPage<tine_interface::page_read_wire::PageWire>>
 pub mod tine_interface::query_error_wire

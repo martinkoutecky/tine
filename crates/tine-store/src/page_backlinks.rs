@@ -3,6 +3,7 @@
 //! References panel lists ([`crate::query::page_counts`]).
 use crate::store::WholeGraph;
 use tine_names::PageKind;
+use tine_names::Request;
 
 impl WholeGraph {
     /// The counts All pages shows, unfiltered (A14), as `(files, references)`:
@@ -29,7 +30,7 @@ impl WholeGraph {
             let Some(path) = entry.rel_path.as_ref() else {
                 continue;
             };
-            let owner = match self.resolve(&entry.name, entry.kind == PageKind::Journal) {
+            let owner = match self.resolve(Request::legacy(&entry.name, entry.kind)) {
                 tine_names::Resolved::Existing { id, .. } => id,
                 _ => continue,
             };

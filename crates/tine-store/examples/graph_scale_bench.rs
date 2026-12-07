@@ -5,6 +5,7 @@ use std::hint::black_box;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use tine_names::{PageKind, Request};
 
 use tine_core::RefGroup;
 use tine_names::Resolved;
@@ -475,7 +476,11 @@ fn bench_find_entry(root: &Path, names: &[String]) -> io::Result<(f64, f64)> {
         let started = Instant::now();
         for name in names {
             let call_started = Instant::now();
-            let id = match store.whole_graph().unwrap().resolve(name, false) {
+            let id = match store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy(name, PageKind::Page))
+            {
                 Resolved::Existing { id, .. } => id,
                 _ => panic!("generated page not found: {name}"),
             };

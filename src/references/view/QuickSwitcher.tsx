@@ -9,7 +9,8 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { coalescedRead } from "../../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
-  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter,
+  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, whereOf,
+  type Where,
 } from "../../navigation";
 import { pageTarget, type PageTarget } from "../../routeTypes";
 import { createLongPress } from "../../render/longPress";
@@ -422,21 +423,27 @@ export function QuickSwitcher(): JSX.Element {
     closeSwitcher();
   };
 
-  const chooseSidebar = async (it: Extract<Item, { t: "page" | "block" }>) => {
-    recordChoice(it);
-    // Search results can target a page that is not loaded in the frontend.
-    // Opening is read-only (OG writes an id:: only when a reference is created).
-    open(hitTarget(it), "sidebar");
-    closeSwitcher();
+  // The embryo pane opens nothing elsewhere but a background tab; Create and command rows have no sidebar or
+  // background-tab meaning, so a modified click on them opens here (a middle press on them does nothing).
+  const allows = (it: Item): Where[] => {
+    const hit = it.t === "page" || it.t === "block";
+    if (switcherEmbryo()) return hit ? ["here", "background"] : ["here"];
+    return hit ? ["here", "background", "sidebar", "pane"] : ["here", "pane"];
   };
 
-  // Middle-click: open in a background tab and KEEP the switcher open, so you can
-  // fan several results out without re-searching. A block opens zoomed into
-  // itself (self-contained and durable — the tab shows exactly what you found);
-  // create/command have no background-tab meaning, so they're ignored.
-  const openInBackground = async (it: Item) => {
-    recordChoice(it);
-    if (it.t === "page" || it.t === "block") open(hitTarget(it), "background");
+  // A background tab KEEPS the switcher open, so you can fan several results out
+  // without re-searching. A block opens zoomed into itself (self-contained and
+  // durable — the tab shows exactly what you found). Search results can target a
+  // page that is not loaded in the frontend; opening is read-only (OG writes an
+  // id:: only when a reference is created).
+  const chooseAt = (it: Item, where: Exclude<Where, "tab">) => {
+    if (where === "here") void choose(it);
+    else if (where === "pane") void chooseOther(it);
+    else if (it.t === "page" || it.t === "block") {
+      recordChoice(it);
+      open(hitTarget(it), where);
+      if (where === "sidebar") closeSwitcher();
+    }
   };
 
   // `stale` means the graph changed while the page was being created: the caller
@@ -519,16 +526,8 @@ export function QuickSwitcher(): JSX.Element {
     } else if (e.key === "Enter") {
       e.preventDefault();
       const it = flat()[sel()];
-      if (it) {
-        // GH #463: the keyboard ladder mirrors the row's mousedown ladder;
-        // Ctrl/Cmd+Enter opens a background tab and keeps Search open.
-        const shiftOnly = e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
-        const cmdCtrlOnly = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
-        if (shiftOnly && !switcherEmbryo() && (it.t === "page" || it.t === "block")) void chooseSidebar(it);
-        else if (cmdCtrlOnly && (it.t === "page" || it.t === "block")) void openInBackground(it);
-        else if (e.altKey && !switcherEmbryo()) void chooseOther(it);
-        else void choose(it);
-      }
+      // GH #463: Enter's modifiers mean what the row's click means.
+      if (it) chooseAt(it, whereOf(e, { allows: allows(it) }));
     } else if (e.key === "Escape") {
       if (imeOwnsKey(e)) return;
       if (dismissTopTransient("escape")) e.preventDefault();
@@ -622,25 +621,16 @@ export function QuickSwitcher(): JSX.Element {
                               return;
                             }
                             // preventDefault keeps input focus (and kills the
-                            // middle-click autoscroll). Left opens + closes;
-                            // middle opens a background tab, switcher stays open.
+                            // middle-click autoscroll). A right press opens nothing.
                             e.preventDefault();
+                            if (e.button > 1) return;
                             if (e.button === 1) {
                               // Swallow the PRIMARY-selection paste this click
                               // triggers into the (still-focused) search input.
                               swallowNextPaste = true;
                               setTimeout(() => (swallowNextPaste = false), 200);
-                              openInBackground(it);
-                            } else if (e.button === 0) {
-                              const mod = e.ctrlKey || e.metaKey;
-                              if (mod && !e.altKey && !e.shiftKey && (it.t === "page" || it.t === "block"))
-                                void openInBackground(it);
-                              else if (!switcherEmbryo() && e.shiftKey && !e.altKey && !mod && (it.t === "page" || it.t === "block"))
-                                void chooseSidebar(it);
-                              else if (!switcherEmbryo() && e.altKey)
-                                void chooseOther(it);
-                              else void choose(it);
                             }
+                            chooseAt(it, whereOf(e, { allows: allows(it) }));
                           }}
                           onPointerDown={(e) => { if (it.t === "page") longPress.onPointerDown(e); }}
                           onPointerMove={(e) => { if (it.t === "page") longPress.onPointerMove(e); }}

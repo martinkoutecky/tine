@@ -17,7 +17,7 @@ import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";
-import { graphEpoch, graphMeta } from "../graphSession";
+import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
 import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
@@ -1163,7 +1163,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             title={props.page.guide ? t("page-ui-bundled-guide-page") : t("page-ui-double-click-to-rename-shift-click-sidebar-ctrl-middle")}
             onMouseDown={linkMouseDown}
             // A guide page's own title ignores modified clicks.
-            onClick={(e) => open(pageTarget(), props.page.guide ? "here" : whereOf(e), { router })}
+            onClick={(e) => open(pageTarget(), whereOf(e, { allows: props.page.guide ? ["here"] : undefined }), { router })}
             onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
             onDblClick={startRename}
             onContextMenu={(e) => {
@@ -1275,10 +1275,10 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
         inGraph={!props.page.guide}
         onEdit={editPageHeader}
       />
-      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties)).length}>
+      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties)).length}>
         <div class="page-properties" onClick={editPageHeader}>
           {/* `alias` is surfaced by AliasGroupHeader. */}
-          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties))}>
+          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties))}>
             {([key, value]) => (
               <div class="prop-row">
                 <span class="prop-key"><Show when={!props.page.guide} fallback={key}><PropertyKey name={key} /></Show></span>{props.page.guide ? " " : ": "}

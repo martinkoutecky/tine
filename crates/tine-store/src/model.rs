@@ -7,6 +7,8 @@ mod active_pages;
 mod backlink_membership;
 #[cfg(test)]
 pub(crate) use backlink_membership::ONE_PANEL_SOURCE_VISITS;
+#[cfg(test)]
+use tine_names::Request;
 mod checkpoint_state;
 mod collapse_only;
 mod completion_rank;
@@ -20,8 +22,8 @@ mod inline_map;
 mod launch_patch;
 mod layout_retention;
 pub(crate) mod persistent;
-use crate::parsed_text::parse;
 use persistent::{EntryList, Map as SharedMap, Pages};
+use tine_core::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
 pub(crate) mod file_source;
@@ -512,7 +514,7 @@ pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) 
     let content = std::str::from_utf8(&bytes)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let (doc, _) = parse(Format::from_path(path), content, false);
+        let (doc, _) = parse_page(Format::from_path(path), content, false);
         collect_document_asset_refs(&doc, names);
     }))
     .map_err(|_| io::Error::other("asset reference parser panicked"))?;
@@ -550,7 +552,7 @@ pub(crate) fn bytes_hold_block_id(path: &Path, bytes: &[u8], id: &str) -> bool {
         return false;
     };
     let mut found = false;
-    let (doc, _) = parse(Format::from_path(path), content, false);
+    let (doc, _) = parse_page(Format::from_path(path), content, false);
     SnapshotBlockIndex::for_each_block_id(&doc, |block| {
         found |= block == id;
     });
@@ -3252,7 +3254,7 @@ impl Graph {
                     // extension follows the graph's :preferred-format.
                     let stem = self
                         .current_journal_format()
-                        .parse(name)
+                        .parse_stem(name)
                         .map(|d| self.current_journal_format().file_stem(d))
                         .unwrap_or_else(|| name.to_string());
                     self.journals_path().join(format!("{stem}.{}", pref.ext()))
@@ -4152,7 +4154,7 @@ impl Graph {
         {
             panic!("injected external sync parser panic");
         }
-        let (mut newdoc, _) = parse(Format::from_path(path), content, false);
+        let (mut newdoc, _) = parse_page(Format::from_path(path), content, false);
         match self.kept_row(path, &newdoc) {
             None => {
                 #[cfg(test)]
@@ -4251,7 +4253,7 @@ impl Graph {
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
-            let (mut old, opts) = parse(format, source, true);
+            let (mut old, opts) = parse_page(format, source, true);
             let cached = self
                 .with_cached(path, |row| row.map(|(_, cached)| Arc::clone(cached)))
                 .flatten();
@@ -4521,7 +4523,7 @@ fn count_cache_linear_scan(n: usize) {
 /// the file list names journal files by: a stem the format cannot parse names
 /// itself and claims no day.
 pub(crate) fn journal_stem_name(fmt: &JournalFormat, stem: &str) -> (String, Option<i64>) {
-    match fmt.parse(stem) {
+    match fmt.parse_stem(stem) {
         Some(d) => (fmt.title(d), Some(d.ordinal_key())),
         None => (stem.to_string(), None),
     }
@@ -5498,7 +5500,11 @@ mod tests {
         let disk = fs::read_to_string(dir.join("pages").join("books.md")).unwrap();
         assert_eq!(disk, "alias:: book\n\n- I like reading\n");
         assert_eq!(
-            match store.whole_graph().unwrap().resolve("book", false) {
+            match store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("book", PageKind::Page))
+            {
                 tine_names::Resolved::Alias { owners, .. } =>
                     store.page(&owners[0]).unwrap().doc.name,
                 _ => panic!("book alias missing"),
@@ -5535,7 +5541,10 @@ mod tests {
         assert_eq!(crate::query::quick_switch(&after, "SSE", 8)[0].name, "Sse");
         assert_eq!(crate::query::quick_switch(&before, "sse", 8)[0].name, "SSE");
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("sSE", false),
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("sSE", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         store.close();
@@ -5716,7 +5725,7 @@ mod tests {
         let target = store
             .whole_graph()
             .unwrap()
-            .resolve(&page.name, page.kind == PageKind::Journal);
+            .resolve(Request::legacy(&page.name, page.kind));
         let id = match target {
             tine_names::Resolved::Existing { id, .. } | tine_names::Resolved::Absent { id, .. } => {
                 id
@@ -5744,7 +5753,11 @@ mod tests {
         edit: impl FnOnce(&mut PageDto),
     ) {
         let host_writer = crate::test_host_writer::HostWriter::start(store);
-        let id = match store.whole_graph().unwrap().resolve(name, false) {
+        let id = match store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy(name, PageKind::Page))
+        {
             tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("missing page {name}"),
         };
@@ -5922,7 +5935,11 @@ mod tests {
 
         // Normal save/cache-upsert removes both projections without rebuilding
         // the graph cache.
-        let source_id = match store.whole_graph().unwrap().resolve("Source", false) {
+        let source_id = match store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Source", PageKind::Page))
+        {
             tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("source page missing"),
         };
@@ -6377,7 +6394,10 @@ mod tests {
             "stale cache/index must not serve the deleted entry"
         );
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Gone", false),
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("Gone", PageKind::Page)),
             tine_names::Resolved::Absent { .. }
         ));
         let _ = fs::remove_dir_all(&dir);
@@ -6404,7 +6424,10 @@ mod tests {
             "old entry must not be served after rename"
         );
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Old", false),
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("Old", PageKind::Page)),
             tine_names::Resolved::Absent { .. }
         ));
         let new_page = store
@@ -6425,11 +6448,11 @@ mod tests {
 
         let before = store.whole_graph().unwrap();
         assert!(matches!(
-            before.resolve("Rescued", false),
+            before.resolve(Request::legacy("Rescued", PageKind::Page)),
             tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
-            before.resolve("Loose", true),
+            before.resolve(Request::legacy("Loose", PageKind::Journal)),
             tine_names::Resolved::Existing { .. }
         ));
 
@@ -6437,11 +6460,11 @@ mod tests {
             .unwrap();
         let after = store.whole_graph().unwrap();
         assert!(matches!(
-            after.resolve("Loose", true),
+            after.resolve(Request::legacy("Loose", PageKind::Journal)),
             tine_names::Resolved::Absent { .. }
         ));
         assert!(matches!(
-            after.resolve("Rescued", false),
+            after.resolve(Request::legacy("Rescued", PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         ));
         drop(host);
@@ -6727,7 +6750,7 @@ mod tests {
             rel_path: Some(format!("pages/{name}.md").into()),
             path: dir.join("pages").join(format!("{name}.md")),
         };
-        let doc = |_: &str, content: &str| Arc::new(parse(Format::Md, content, false).0);
+        let doc = |_: &str, content: &str| Arc::new(parse_page(Format::Md, content, false).0);
         let ballast = (0..16)
             .map(|i| format!("- ballast {i}\n  id:: ballast-{i}\n"))
             .collect::<String>();
@@ -6847,7 +6870,7 @@ mod tests {
             rel_path: Some(format!("pages/{name}.md").into()),
             path: dir.join("pages").join(format!("{name}.md")),
         };
-        let doc = |_: &str, content: &str| Arc::new(parse(Format::Md, content, false).0);
+        let doc = |_: &str, content: &str| Arc::new(parse_page(Format::Md, content, false).0);
         let ballast = (0..16)
             .map(|i| format!("- ballast {i}\n  id:: ballast-{i}\n"))
             .collect::<String>();
@@ -7194,7 +7217,10 @@ mod tests {
             "guarded save/cache-upsert must not leak a future day into warm feed membership"
         );
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Jul 17th, 2030", true),
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("Jul 17th, 2030", PageKind::Journal)),
             tine_names::Resolved::Existing { .. }
         ));
         assert!(store
@@ -7227,7 +7253,7 @@ mod tests {
                 .all(|(day, _)| day.0 != 20300717)
         );
         assert!(
-            matches!(duplicate.whole_graph().unwrap().resolve("Jul 17th, 2030", true), tine_names::Resolved::Existing { others, .. } if !others.is_empty()),
+            matches!(duplicate.whole_graph().unwrap().resolve(Request::legacy("Jul 17th, 2030", PageKind::Journal)), tine_names::Resolved::Existing { others, .. } if !others.is_empty()),
             "future duplicate remains discoverable outside feed"
         );
         let _ = fs::remove_dir_all(&dir);
@@ -7428,7 +7454,10 @@ mod tests {
         let id = tine_names::PageId::from("pages/Org Notes.org");
 
         // Listed, recognized as an org page.
-        let entry = store.whole_graph().unwrap().resolve("Org Notes", false);
+        let entry = store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Org Notes", PageKind::Page));
         assert!(
             matches!(entry, tine_names::Resolved::Existing { id: ref found, .. } if found == &id)
         );
@@ -8664,7 +8693,11 @@ mod tests {
                 guide: false,
             };
             saved_rev(save_on_store(&store, &page, None));
-            let id = match store.whole_graph().unwrap().resolve(&page.name, false) {
+            let id = match store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy(&page.name, PageKind::Page))
+            {
                 tine_names::Resolved::Existing { id, .. } => id,
                 _ => panic!("saved page missing"),
             };
@@ -9920,11 +9953,11 @@ mod tests {
         let mut pages = Arc::new(Pages::from(vec![
             (
                 entry("Ballast"),
-                Arc::new(parse(Format::Md, &ballast, false).0),
+                Arc::new(parse_page(Format::Md, &ballast, false).0),
             ),
             (
                 entry("Active"),
-                Arc::new(parse(Format::Md, "- row\n  id:: active-0\n", false).0),
+                Arc::new(parse_page(Format::Md, "- row\n  id:: active-0\n", false).0),
             ),
         ]));
         let mut index = SnapshotBlockIndex::build(&pages);
@@ -9933,7 +9966,9 @@ mod tests {
                 pages[0].clone(),
                 (
                     entry("Active"),
-                    Arc::new(parse(Format::Md, &format!("- row\n  id:: active-{edit}\n"), false).0),
+                    Arc::new(
+                        parse_page(Format::Md, &format!("- row\n  id:: active-{edit}\n"), false).0,
+                    ),
                 ),
             ]));
             index = SnapshotBlockIndex::capture(
@@ -10492,7 +10527,7 @@ mod tests {
             .unwrap();
         assert_eq!(by_name.blocks[0].raw, "canonical body");
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Friday, 26-06-2026", true),
+            store.whole_graph().unwrap().resolve(Request::legacy("Friday, 26-06-2026", PageKind::Journal)),
             tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_06_26.org"
         ));
 
@@ -10615,7 +10650,7 @@ mod tests {
             .expect("open nested page by name");
         assert_eq!(dto.blocks[0].raw, "nestedsentinel body");
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("foo", false),
+            store.whole_graph().unwrap().resolve(Request::legacy("foo", PageKind::Page)),
             tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/client-a/foo.md"
         ));
 
@@ -10641,7 +10676,11 @@ mod tests {
         let store = loaded_store(&dir);
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let id = match store.whole_graph().unwrap().resolve("foo", false) {
+        let id = match store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("foo", PageKind::Page))
+        {
             tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("nested page must resolve by name to an existing page"),
         };
@@ -11136,7 +11175,11 @@ mod tests {
 
         // The stray became a normal page, reachable by its new unique name.
         assert!(!dir.join("journals").join("Friday, 26-06-2026.org").exists());
-        let id = match store.whole_graph().unwrap().resolve("Old Friday", false) {
+        let id = match store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Old Friday", PageKind::Page))
+        {
             tine_names::Resolved::Existing { id, .. } => id,
             _ => panic!("rescue did not publish page"),
         };

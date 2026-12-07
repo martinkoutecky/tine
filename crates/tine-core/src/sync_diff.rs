@@ -22,7 +22,7 @@
 //! Similarity pairing is exact for ordinary gaps and falls back to a linear,
 //! no-data-loss alignment when a gap would require excessive pair comparisons.
 
-use crate::doc::{DocBlock, Document, ParsePage};
+use crate::doc::{parse_page, DocBlock, Document};
 use serde::{Deserialize, Serialize};
 use tine_base::format::Format;
 
@@ -219,7 +219,6 @@ pub fn diff3_docs(
     mine: &crate::doc::Document,
     theirs: &crate::doc::Document,
     artifact: Option<&crate::doc::Document>,
-    parse: ParsePage,
 ) -> SyncConflictDiff {
     let nodes = align_nodes(&mine.roots, &theirs.roots, "");
     let mut rows = nodes_to_rows(&nodes);
@@ -228,7 +227,6 @@ pub fn diff3_docs(
         &mine.roots,
         &theirs.roots,
         artifact.map(|doc| doc.roots.as_slice()),
-        parse,
     );
     annotate_rows(&mut rows, &nodes, &proposals);
     keep_one_of_a_block_suggested_away_twice(&mut rows);
@@ -267,7 +265,6 @@ impl<'a> AlignmentPairs<'a> {
 struct Proposals<'a> {
     base: AlignmentPairs<'a>,
     artifact: Option<AlignmentPairs<'a>>,
-    parse: ParsePage,
 }
 
 impl<'a> Proposals<'a> {
@@ -276,12 +273,10 @@ impl<'a> Proposals<'a> {
         mine: &'a [DocBlock],
         theirs: &'a [DocBlock],
         artifact: Option<&'a [DocBlock]>,
-        parse: ParsePage,
     ) -> Self {
         Self {
             base: AlignmentPairs::new(base, mine, theirs),
             artifact: artifact.map(|doc| AlignmentPairs::new(doc, mine, theirs)),
-            parse,
         }
     }
 
@@ -291,16 +286,15 @@ impl<'a> Proposals<'a> {
         mine: &DocBlock,
         theirs: &DocBlock,
     ) -> Option<MergedProposal> {
-        let (text, source) =
-            if let Some(text) = merged_body(base.0, base.1, mine, theirs, self.parse) {
-                (text, MergedSource::Computed)
-            } else {
-                let (left, right) = self.artifact.as_ref()?.pair(mine, theirs);
-                (
-                    artifact_body(left, right, mine, theirs, self.parse)?,
-                    MergedSource::Artifact,
-                )
-            };
+        let (text, source) = if let Some(text) = merged_body(base.0, base.1, mine, theirs) {
+            (text, MergedSource::Computed)
+        } else {
+            let (left, right) = self.artifact.as_ref()?.pair(mine, theirs);
+            (
+                artifact_body(left, right, mine, theirs)?,
+                MergedSource::Artifact,
+            )
+        };
         Some(MergedProposal { text, source })
     }
 }
@@ -492,14 +486,13 @@ fn merged_body(
     base_theirs: Option<&DocBlock>,
     mine: &DocBlock,
     theirs: &DocBlock,
-    parse: ParsePage,
 ) -> Option<String> {
     let (base_mine, base_theirs) = (base_mine?, base_theirs?);
     if base_mine.raw != base_theirs.raw {
         return None;
     }
     let text = crate::text_merge::merge_disjoint(&base_mine.raw, &mine.raw, &theirs.raw)?;
-    merged_body_is_valid(&text, mine.is_org, parse).then_some(text)
+    merged_body_is_valid(&text, mine.is_org).then_some(text)
 }
 
 /// The merge tool's own proposed body for one aligned `BothChanged` pair, or
@@ -518,7 +511,6 @@ fn artifact_body(
     art_theirs: Option<&DocBlock>,
     mine: &DocBlock,
     theirs: &DocBlock,
-    parse: ParsePage,
 ) -> Option<String> {
     let (art_mine, art_theirs) = (art_mine?, art_theirs?);
     if art_mine.raw != art_theirs.raw {
@@ -528,7 +520,7 @@ fn artifact_body(
     if *text == mine.raw || *text == theirs.raw {
         return None;
     }
-    merged_body_is_valid(text, mine.is_org, parse).then(|| text.to_string())
+    merged_body_is_valid(text, mine.is_org).then(|| text.to_string())
 }
 
 /// Whether a merged body still IS one block: serialized the way the page
@@ -540,7 +532,7 @@ fn artifact_body(
 /// line that now starts a new bullet, an unbalanced `:LOGBOOK:` drawer, an org
 /// body that breaks its headline. Such a body is never offered and never
 /// applied; the org firewall at write time remains the final authority.
-fn merged_body_is_valid(merged: &str, is_org: bool, parse: ParsePage) -> bool {
+fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
     // Complementary disjoint deletions can compose to an empty body. Emptying
     // the block is a deletion the user must choose deliberately — it is never
     // offered (or applied) as a "merge" of the two sides.
@@ -563,7 +555,7 @@ fn merged_body_is_valid(merged: &str, is_org: bool, parse: ParsePage) -> bool {
         return false;
     }
     let format = if is_org { Format::Org } else { Format::Md };
-    let (reparsed, _) = parse(format, &serialized, false);
+    let (reparsed, _) = parse_page(format, &serialized, false);
     reparsed.pre_block.is_none()
         && reparsed.roots.len() == 1
         && reparsed.roots[0].children.is_empty()
@@ -964,9 +956,8 @@ pub fn merge_blocks(
     mine: &[DocBlock],
     theirs: &[DocBlock],
     decisions: &std::collections::HashMap<String, String>,
-    parse: ParsePage,
 ) -> Result<Vec<DocBlock>, MergeRefused> {
-    merge_blocks3(None, mine, theirs, None, decisions, parse)
+    merge_blocks3(None, mine, theirs, None, decisions)
 }
 
 /// 3-way form of [`merge_blocks`]: with `base` present, a row may also decide
@@ -988,14 +979,13 @@ pub fn merge_blocks3(
     theirs: &[DocBlock],
     artifact: Option<&[DocBlock]>,
     decisions: &std::collections::HashMap<String, String>,
-    parse: ParsePage,
 ) -> Result<Vec<DocBlock>, MergeRefused> {
     let nodes = align_nodes(mine, theirs, "");
     let mut owned = std::collections::HashSet::new();
     owned_ids(&nodes, decisions, &mut owned);
     let ctx = MergeCtx {
         decisions,
-        proposals: base.map(|base| Proposals::new(base, mine, theirs, artifact, parse)),
+        proposals: base.map(|base| Proposals::new(base, mine, theirs, artifact)),
         owned: &owned,
     };
     nodes_to_merged(&nodes, &ctx)

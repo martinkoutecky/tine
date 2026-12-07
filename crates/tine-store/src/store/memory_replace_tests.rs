@@ -5,12 +5,13 @@
 //! host gives the host's bytes.
 use super::subgraph_tests::answers;
 use crate::model::file_source::MEMORY_ROOT;
-use crate::model::unchanged_save::take_parses;
 use crate::{ChangeKind, FileRev, OpenOptions, Store, WatchMode, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tine_core::doc::page_parse_calls;
+use tine_names::Request;
 use tine_names::{FileId, PageId, PageKind};
 
 pub(super) type Files = BTreeMap<String, Vec<u8>>;
@@ -106,10 +107,10 @@ fn a_replace_of_one_page_recaptures_only_that_page() {
             .map(|i| format!("- edited {i} [[P9]]\n"))
             .collect();
         let changes = apply(&mut files, &[("pages/P7.md", Some(&text))]);
-        take_parses();
+        let before_parses = page_parse_calls();
         let started = std::time::Instant::now();
         let pages = view.replace_files(changes).unwrap().pages;
-        let (elapsed, parses) = (started.elapsed(), take_parses());
+        let (elapsed, parses) = (started.elapsed(), page_parse_calls() - before_parses);
         eprintln!("replace of a {blocks}-block page: {parses} parse(s), {elapsed:?}");
         assert_eq!(parses, 1, "{blocks} blocks");
         assert_eq!(
@@ -193,8 +194,14 @@ fn a_config_change_applies() {
     assert_eq!(replaced.files, vec![config_file]);
     assert_eq!(replaced.graph_rev, view.rev());
     assert_eq!(
-        format!("{:?}", view.resolve("Nov 23rd, 2026", true)),
-        format!("{:?}", open(&files).resolve("Nov 23rd, 2026", true))
+        format!(
+            "{:?}",
+            view.resolve(Request::legacy("Nov 23rd, 2026", PageKind::Journal))
+        ),
+        format!(
+            "{:?}",
+            open(&files).resolve(Request::legacy("Nov 23rd, 2026", PageKind::Journal))
+        )
     );
     assert_opens_alike(&view, &files);
     assert!(!format!("{:?}", view.inventory(crate::InventoryScope::All)).contains("Hidden"));

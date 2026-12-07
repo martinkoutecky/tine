@@ -3,6 +3,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
+use tine_names::Request;
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -184,7 +185,12 @@ fn main() {
     let start = Instant::now();
     let opened: Vec<_> = names
         .iter()
-        .map(|(name, kind)| store.page_named(name, *kind).unwrap().unwrap())
+        .map(|(name, kind)| {
+            store
+                .page_named(Request::legacy(name, *kind))
+                .unwrap()
+                .unwrap()
+        })
         .collect();
     stages.push(stage("five_pages_with_dtos", start));
     let dto_before = LIVE.load(SeqCst);

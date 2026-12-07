@@ -19,7 +19,7 @@ thread_local! {
     pub(crate) static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Where the reader took its answer from (`doc::parse_outlined`): the
+/// Where the reader took its answer from (`doc::read_native_page`): the
 /// physical layer it read ([`tine_text::Layout`], whose answers it derefs to)
 /// and how many of its lines are the pre-block. LF, CRLF and lone-CR lines
 /// share line indices, so offsets in the reader's LF text map to native bytes

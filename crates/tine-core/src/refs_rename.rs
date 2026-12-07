@@ -475,7 +475,7 @@ fn proposal_read<T>(
         document: doc,
         headers,
         map,
-    } = crate::doc::parse_outlined(text, is_org, mapped);
+    } = crate::doc::read_native_page(text, is_org, mapped);
     let format = if is_org { Format::Org } else { Format::Md };
     let observed =
         crate::cm_check::observe_with_readings(&doc, format, renames.file_name_format, &readings);

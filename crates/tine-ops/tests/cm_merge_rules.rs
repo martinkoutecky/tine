@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_names::{PageKind, Request};
 
 use tine_names::Resolved;
 use tine_ops::pages::{
@@ -64,7 +65,10 @@ fn rename(
 }
 
 fn resolve(store: &Store, name: &str) -> Resolved {
-    store.whole_graph().unwrap().resolve(name, false)
+    store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(name, PageKind::Page))
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {
@@ -585,7 +589,8 @@ fn selected_spelling_at(site: &str) {
                 }
                 "namespace" => {
                     let view = store.whole_graph().unwrap();
-                    let Resolved::Existing { id, .. } = view.resolve("Machine Learning/sub", false)
+                    let Resolved::Existing { id, .. } =
+                        view.resolve(Request::legacy("Machine Learning/sub", PageKind::Page))
                     else {
                         panic!("the child must move under the selected member: {files:?}");
                     };

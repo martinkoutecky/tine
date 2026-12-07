@@ -600,6 +600,7 @@ pub(crate) fn start_slot_events(app: tauri::AppHandle, label: String, slot: &Arc
 mod tests {
     use super::*;
     use tine_names::PageKind;
+    use tine_names::Request;
 
     #[test]
     fn live_config_publications_carry_the_read_problem_and_its_recovery() {
@@ -1212,7 +1213,7 @@ mod tests {
             .expect("conflict copy publishes");
         assert_eq!(window_events(&change), (vec![], true));
         assert!(matches!(
-            slot.store.whole_graph().unwrap().resolve("New", false),
+            slot.store.whole_graph().unwrap().resolve(Request::legacy("New", PageKind::Page)),
             tine_names::Resolved::Existing { id, others, .. }
                 if id.as_str() == "pages/New.md" && others.is_empty()
         ));

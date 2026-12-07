@@ -7,6 +7,7 @@
 
 use std::path::PathBuf;
 use tine_names::Resolved;
+use tine_names::{PageKind, Request};
 use tine_store::{OpenOptions, Store};
 
 fn write(root: &std::path::Path, path: &str, bytes: &str) {
@@ -58,13 +59,19 @@ fn documents_outside_the_configured_roots_follow_the_graph_text_policy() {
     let graph = store.whole_graph().unwrap();
     for (path, name) in accepted {
         assert!(
-            matches!(graph.resolve(name, false), Resolved::Existing { .. }),
+            matches!(
+                graph.resolve(Request::legacy(name, PageKind::Page)),
+                Resolved::Existing { .. }
+            ),
             "{path} must be discoverable as {name}"
         );
     }
     for (path, name) in excluded {
         assert!(
-            !matches!(graph.resolve(name, false), Resolved::Existing { .. }),
+            !matches!(
+                graph.resolve(Request::legacy(name, PageKind::Page)),
+                Resolved::Existing { .. }
+            ),
             "{path} must stay outside the graph text scope"
         );
     }

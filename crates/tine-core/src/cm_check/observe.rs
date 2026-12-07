@@ -9,7 +9,7 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
-use crate::doc::{DocBlock, ParsePage};
+use crate::doc::{parse_page, DocBlock};
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
@@ -26,9 +26,9 @@ struct Reader<'a> {
     names: FileNameFormat,
 }
 
-/// Observe file text using the supplied page parser. One document read, O(page bytes).
-pub fn observe(text: &str, format: Format, names: FileNameFormat, parse: ParsePage) -> Content {
-    observe_parsed(&parse(format, text, false).0, format, names)
+/// Observe file text. One document read, O(page bytes).
+pub fn observe(text: &str, format: Format, names: FileNameFormat) -> Content {
+    observe_parsed(&parse_page(format, text, false).0, format, names)
 }
 
 /// Observe the caller's whole-document parse (the store parses a candidate

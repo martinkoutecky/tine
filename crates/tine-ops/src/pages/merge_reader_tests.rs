@@ -4,7 +4,6 @@
 //! counted; each outcome includes all survivor bytes or the refusal kind and file.
 use super::*;
 use sha2::{Digest, Sha256};
-use tine_store::parsed_text::parse;
 
 #[test]
 fn reader_redesign_preserves_parent_bytes_and_refusal_provenance() {
@@ -384,7 +383,7 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
         )
         .unwrap_or_else(|e| panic!("{text:?}: {e:?}"));
         assert_eq!(proposal.text, merged, "{text:?}");
-        let observe = |t: &str| cm_check::observe(t, Format::Org, names, parse);
+        let observe = |t: &str| cm_check::observe(t, Format::Org, names);
         let expected = cm_check::expected(
             &cm_check::Rename::none(None, names),
             Format::Org,
@@ -433,7 +432,7 @@ fn a_no_break_space_header_line_is_content_for_insertion() {
         )
         .unwrap();
         assert_eq!(proposal.text, format!("{target}{source}"));
-        let observe = |t: &str| cm_check::observe(t, Format::Md, names, parse);
+        let observe = |t: &str| cm_check::observe(t, Format::Md, names);
         let expected = cm_check::expected(
             &cm_check::Rename::none(None, names),
             Format::Md,

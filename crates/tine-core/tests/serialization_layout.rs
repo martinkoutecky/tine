@@ -1,3 +1,4 @@
+use tine_base::format::Format;
 use tine_core::doc::{self, SerializeOpts};
 
 #[test]
@@ -6,7 +7,7 @@ fn formatting_detection_uses_only_parser_owned_headers() {
     let opts = SerializeOpts::detect(Some(source));
     assert_eq!(
         opts.indent, "\t",
-        "I-12: only lsdoc headers reveal layout; exemplar doc::parse_with_opts"
+        "I-12: only lsdoc headers reveal layout; exemplar doc::parse_page"
     );
 }
 
@@ -21,7 +22,8 @@ fn parse_and_layout_share_the_outline_for_all_line_endings() {
             "preamble\n",
         ] {
             let input = source.replace('\n', eol);
-            let (document, opts) = doc::parse_with_opts(&input);
+            let (document, opts) = doc::parse_page(Format::Md, &input, true);
+            let opts = opts.expect("Markdown layout");
             assert_eq!(document, doc::parse(&input));
             let detected = SerializeOpts::detect(Some(&input));
             assert_eq!(opts.indent, detected.indent);
@@ -33,21 +35,20 @@ fn parse_and_layout_share_the_outline_for_all_line_endings() {
     }
 }
 
-/// Save preparation reads the page's lines once: `parse_with_opts` asks the
-/// allocator for no more than `parse` does plus the knobs, on a block of
-/// 100,000 continuation lines, with LF, CRLF and bare-CR endings.
+/// Asking for layout allocates at most 1 KiB more than the plain read, on a
+/// block of 100,000 continuation lines, with LF, CRLF and bare-CR endings.
 #[test]
 fn layout_detection_reads_the_lines_the_reader_already_has() {
     use crate::og_p10_journal_date_cost::requested_bytes;
     let block = format!("- a\n{}", "  x\n".repeat(100_000));
     for eol in ["\n", "\r\n", "\r"] {
         let input = block.replace('\n', eol);
-        let (_, parse) = requested_bytes(|| doc::parse(&input));
-        let (_, with_opts) = requested_bytes(|| doc::parse_with_opts(&input));
-        println!("{eol:?}: parse {parse} bytes, parse_with_opts {with_opts}");
+        let (_, parse) = requested_bytes(|| doc::parse_page(Format::Md, &input, false));
+        let (_, with_opts) = requested_bytes(|| doc::parse_page(Format::Md, &input, true));
+        println!("{eol:?}: parse {parse} bytes, with layout {with_opts}");
         assert!(
             with_opts <= parse + 1024,
-            "{eol:?}: parse_with_opts asked for {with_opts} bytes, parse {parse}"
+            "{eol:?}: parse with layout asked for {with_opts} bytes, parse {parse}"
         );
     }
 }

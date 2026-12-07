@@ -9,6 +9,7 @@ use crate::model::{content_rev, Source};
 use crate::store::Store;
 use std::sync::Arc;
 use tine_names::PageId;
+use tine_names::{PageKind, Request};
 
 /// A graph with `files`, opened on a non-canonical spelling of its root,
 /// its whole graph loaded.
@@ -245,7 +246,11 @@ fn a_hold_retires_an_installed_colliding_entry() {
         None,
         "REVIEW-3a4 #3: the hold left an unknown entry's disk row installed"
     );
-    let claimants = match store.whole_graph().unwrap().resolve("a", false) {
+    let claimants = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("a", PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, others, .. } => (id, others),
         _ => panic!("the held page is unnamed"),
     };

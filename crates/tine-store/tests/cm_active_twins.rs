@@ -1,5 +1,6 @@
 use crate::{Depth, InventoryScope, OpenOptions, QueryDialect, QueryResult, Store, WatchMode};
 use tine_names::Resolved;
+use tine_names::{PageKind, Request};
 
 fn rows(store: &Store, query: &str) -> Vec<String> {
     let result = store
@@ -91,7 +92,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
         );
         // The physical corpus is the mutation input, including inactive sites.
         assert_eq!(view.corpus(None, false).pages.len(), 2);
-        match view.resolve("Shared", false) {
+        match view.resolve(Request::legacy("Shared", PageKind::Page)) {
             Resolved::Existing { id, others, .. } => {
                 assert_eq!(
                     id.as_str(),
@@ -106,7 +107,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
     std::fs::write(&hold, "").unwrap();
     let store = open();
     let cold = store
-        .page_named("Shared", tine_names::PageKind::Page)
+        .page_named(Request::legacy("Shared", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(cold.id.as_str(), "pages/A.org");
@@ -227,8 +228,10 @@ fn cross_kind_claims_prefer_the_journals_directory_and_keep_all_physical_files()
     .0;
     let view = store.whole_graph().unwrap();
     for is_journal in [false, true] {
-        let Resolved::Existing { id, others, .. } = view.resolve("Nov 6th, 2026", is_journal)
-        else {
+        let Resolved::Existing { id, others, .. } = view.resolve(Request::legacy(
+            "Nov 6th, 2026",
+            PageKind::from_journal(is_journal),
+        )) else {
             panic!("real file")
         };
         assert_eq!(id.as_str(), "journals/2026-11-06.org");
@@ -261,8 +264,10 @@ fn cross_kind_claims_prefer_the_journals_directory_and_keep_all_physical_files()
         let view = store.whole_graph().unwrap();
         for spelling in ["Nov 6th, 2026", "2026-11-06", "2026_11_06"] {
             for is_journal in [false, true] {
-                let Resolved::Existing { id, others, .. } = view.resolve(spelling, is_journal)
-                else {
+                let Resolved::Existing { id, others, .. } = view.resolve(Request::legacy(
+                    spelling,
+                    PageKind::from_journal(is_journal),
+                )) else {
                     panic!("the day file")
                 };
                 assert_eq!(

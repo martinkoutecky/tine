@@ -19,13 +19,15 @@ it("I-12: static queries substitute the owning page and published homes carry th
   expect(source("crates/tine-graph-features/src/publish_query.rs")).toContain("let argument = request.argument.trim()");
   expect(cache).toMatch(/current_page:\s*current_page.map\(str::to_owned\)/);
 });
-it("I-15: the model obtains document/layout together; exemplar doc::parse_with_opts", () => {
+it("I-15: the model obtains document/layout together through doc::parse_page", () => {
   const model = source("crates/tine-store/src/model.rs");
-  const parsedText = source("crates/tine-store/src/parsed_text.rs");
+  const parsedText = source("crates/tine-core/src/doc.rs");
   expect(model).not.toContain("SerializeOpts::detect(");
-  expect(parsedText).not.toContain("SerializeOpts::detect(");
-  expect(parsedText).toContain("doc::parse_with_opts(text)");
+  const reader = parsedText.split("pub(crate) fn read_document(")[1].split("\npub use")[0];
+  expect(reader).not.toContain("SerializeOpts::detect(");
+  expect(reader).toContain("let (page, document, _) = read_page_outline(");
+  expect(reader).toContain("SerializeOpts::of_page(&page,");
   // The save's parse of the bytes it replaces (an external write's
   // reconciliation compares documents alone and reads no layout).
-  expect(model).toContain("let (mut old, opts) = parse(format, source, true)");
+  expect(model).toContain("let (mut old, opts) = parse_page(format, source, true)");
 });

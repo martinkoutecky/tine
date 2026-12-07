@@ -16,12 +16,13 @@ use tine_store::io_error::{
 
 use tine_base::format::Format;
 use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
+use tine_core::doc::parse_page;
 use tine_core::doc::Document;
 use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::sync_diff::{self, SyncConflictDiff};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
-use tine_store::parsed_text::{area_listing, parse};
+use tine_store::parsed_text::area_listing;
 use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
 
 mod queue;
@@ -82,7 +83,7 @@ pub(crate) fn format(id: &FileId) -> Format {
 
 pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
     let (content, _) = read_text(store, file)?;
-    let (document, _) = parse(format(file), &content, false);
+    let (document, _) = parse_page(format(file), &content, false);
     Ok(document
         .pre_block
         .as_deref()
@@ -189,7 +190,7 @@ fn marker_row_name(store: &Store, kind: PageKind, stem: &str) -> String {
     if kind == PageKind::Journal {
         let journal_format = config.journal_format();
         journal_format
-            .parse(stem)
+            .parse_stem(stem)
             .map(|day| journal_format.title(day))
             .unwrap_or_else(|| stem.to_owned())
     } else {
@@ -375,13 +376,13 @@ pub fn sync_conflict_diff(
     };
     let fmt = format(&win);
     let (mine_doc, theirs_doc) = (
-        parse(fmt, &mine, false).0,
-        parse(format(&conf), &theirs, false).0,
+        parse_page(fmt, &mine, false).0,
+        parse_page(format(&conf), &theirs, false).0,
     );
     let mut diff = match pick_base(bases, &mine, &theirs) {
         Some((base, token)) => {
-            let base = parse(fmt, base, false).0;
-            let mut diff = sync_diff::diff3_docs(&base, &mine_doc, &theirs_doc, None, parse);
+            let base = parse_page(fmt, base, false).0;
+            let mut diff = sync_diff::diff3_docs(&base, &mine_doc, &theirs_doc, None);
             diff.merge_base_rev = Some(token);
             diff
         }
@@ -890,8 +891,8 @@ fn folded(
             "an org file in this pair does not round-trip; not merging",
         ));
     }
-    let (mine_doc, _) = parse(fmt, &mine, false);
-    let (their_doc, _) = parse(format(conf), &theirs, false);
+    let (mine_doc, _) = parse_page(fmt, &mine, false);
+    let (their_doc, _) = parse_page(format(conf), &theirs, false);
     // Only a `"merged"` row reads the base (mine/theirs/both do not), so a
     // base that is gone or different blocks nothing else: a ledger read
     // failure never refuses a resolve. For a merged row, scenario:
@@ -901,7 +902,7 @@ fn folded(
     let wants_merged = decisions.values().any(|d| d == "merged");
     let base_doc = match (merge_base_rev, wants_merged) {
         (Some(token), true) => match pick_base(bases, &mine, &theirs) {
-            Some((base, current)) if current == token => Some(parse(fmt, base, false).0),
+            Some((base, current)) if current == token => Some(parse_page(fmt, base, false).0),
             _ => {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
@@ -919,7 +920,6 @@ fn folded(
         &their_doc.roots,
         None,
         decisions,
-        parse,
     )
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine_doc, &their_doc)?;
@@ -1170,20 +1170,19 @@ pub fn vcs_marker_conflict_diff(
         return Ok(None);
     };
     let fmt = format(&file);
-    let (mine, _) = parse(fmt, &sides.mine, false);
-    let (theirs, _) = parse(fmt, &sides.theirs, false);
+    let (mine, _) = parse_page(fmt, &sides.mine, false);
+    let (theirs, _) = parse_page(fmt, &sides.theirs, false);
     let mut diff = match sides.base.as_deref() {
         Some(base) => {
             let artifact = sides
                 .suggested
                 .as_deref()
-                .map(|text| parse(fmt, text, false).0);
+                .map(|text| parse_page(fmt, text, false).0);
             sync_diff::diff3_docs(
-                &parse(fmt, base, false).0,
+                &parse_page(fmt, base, false).0,
                 &mine,
                 &theirs,
                 artifact.as_ref(),
-                parse,
             )
         }
         // No ancestor: no `BothChanged` verdict, so no proposal of either kind.
@@ -1297,20 +1296,22 @@ fn marker_resolution(
             "an org side of this merge does not round-trip; not resolving",
         ));
     }
-    let (mine, _) = parse(fmt, &sides.mine, false);
-    let (theirs, _) = parse(fmt, &sides.theirs, false);
-    let base = sides.base.as_deref().map(|text| parse(fmt, text, false).0);
+    let (mine, _) = parse_page(fmt, &sides.mine, false);
+    let (theirs, _) = parse_page(fmt, &sides.theirs, false);
+    let base = sides
+        .base
+        .as_deref()
+        .map(|text| parse_page(fmt, text, false).0);
     let artifact = sides
         .suggested
         .as_deref()
-        .map(|text| parse(fmt, text, false).0);
+        .map(|text| parse_page(fmt, text, false).0);
     let roots = sync_diff::merge_blocks3(
         base.as_ref().map(|doc| doc.roots.as_slice()),
         &mine.roots,
         &theirs.roots,
         artifact.as_ref().map(|doc| doc.roots.as_slice()),
         decisions,
-        parse,
     )
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine, &theirs)?;

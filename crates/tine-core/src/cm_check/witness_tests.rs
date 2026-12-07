@@ -15,6 +15,41 @@ use tine_config::FileNameFormat;
 const MATRIX: &str = include_str!("witness-fixtures-r6.json");
 const NAMES: FileNameFormat = FileNameFormat::Legacy;
 
+#[test]
+fn merge_input_observation_matches_the_page_reader() {
+    let renames = HashMap::from([("old".into(), "New".into())]);
+    for (format, title, root, child) in [
+        (Format::Md, "title:: Page", "- ", "  - "),
+        (Format::Org, "#+TITLE: Page", "* ", "** "),
+    ] {
+        for line_break in ["\n", "\r\n", "\r"] {
+            for block_count in 0..5 {
+                for preamble in ["", title] {
+                    let mut lines = Vec::new();
+                    if !preamble.is_empty() {
+                        lines.push(preamble.to_owned());
+                        lines.push(String::new());
+                    }
+                    for block in 0..block_count {
+                        lines.push(format!("{root}block {block} [[Old]]"));
+                        lines.push(format!("{child}child {block} [[Keep]]"));
+                    }
+                    let text = lines.join(line_break);
+                    let (proposal, _) = crate::refs::rename_described_proposal(
+                        &text,
+                        format.is_org(),
+                        &renames,
+                        NAMES,
+                    )
+                    .unwrap();
+                    let observed = observe(&text, format, NAMES);
+                    assert_eq!(proposal.observed.as_deref(), Some(&observed), "{text:?}");
+                }
+            }
+        }
+    }
+}
+
 /// Rows whose text Tine reads differently from the observation the row means
 /// (manager rulings Q-a/Q-b, 2026-11-16: the model's observations are what the
 /// parser reports; the toy reader that generated the texts is not the model,
@@ -139,20 +174,13 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
         );
         let is_survivor = Some(f) == survivor;
         let name = page_name(f);
-        let journal = days.parse(&name).is_some();
+        let journal = days.parse_stem(&name).is_some();
         let want_path = expected_path(&rename, path, &name, journal || is_survivor);
         if h["path"] != want_path.as_str() {
             return Err(format!("path {want_path:?}, after {}", h["path"]));
         }
-        let content = observe(text, format, NAMES, fixture_reader::parse);
-        let absorbed = source.map(|s| {
-            observe(
-                s["text"].as_str().unwrap(),
-                format_of(s),
-                NAMES,
-                fixture_reader::parse,
-            )
-        });
+        let content = observe(text, format, NAMES);
+        let absorbed = source.map(|s| observe(s["text"].as_str().unwrap(), format_of(s), NAMES));
         let input = match (is_survivor, &absorbed) {
             (true, Some(s)) => Expect::Survivor {
                 source: s,
@@ -164,12 +192,7 @@ fn check_row(row: &Value, days: &JournalFormat) -> Result<(), String> {
             },
         };
         let want = expected(&rename, format, input);
-        let got = observe(
-            h["text"].as_str().unwrap(),
-            format_of(h),
-            NAMES,
-            fixture_reader::parse,
-        );
+        let got = observe(h["text"].as_str().unwrap(), format_of(h), NAMES);
         if !matches(&want, &got, is_survivor) {
             return Err(format!("{path}: expected {want:#?}\nobserved {got:#?}"));
         }
@@ -216,7 +239,7 @@ fn expected_matches_every_admitted_witness_row() {
 #[test]
 fn the_reexpressed_header_row_reads_as_intended() {
     let roles = |text: &str| -> Vec<HeaderRole> {
-        observe(text, Format::Md, NAMES, fixture_reader::parse)
+        observe(text, Format::Md, NAMES)
             .header
             .iter()
             .map(|h| h.role)
@@ -224,7 +247,7 @@ fn the_reexpressed_header_row_reads_as_intended() {
     };
     let (_, _, text) = REEXPRESSED[0];
     assert_eq!(roles(text), [HeaderRole::Title, HeaderRole::Aliases]);
-    let kid = &observe(text, Format::Md, NAMES, fixture_reader::parse).blocks[0];
+    let kid = &observe(text, Format::Md, NAMES).blocks[0];
     assert!(kid.under_header && kid.depth == 1);
     let row = fixture("header_children_leftover");
     let original = row["before"][0]["text"].as_str().unwrap();

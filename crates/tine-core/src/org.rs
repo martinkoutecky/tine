@@ -73,15 +73,7 @@ pub fn lone_cr_to_lf(content: &str) -> std::borrow::Cow<'_, str> {
 /// representable one block per line is all pre-block. Does not check nesting
 /// depth (the store's reader does). Pure, infallible; one lsdoc parse, O(n).
 pub fn parse_org(content: &str) -> Document {
-    let content = &*normalize_line_endings(content);
-    if content.trim_end_matches('\n').is_empty() {
-        return Document {
-            org: true,
-            ..Document::default()
-        };
-    }
-    let page = outline::page_or_preamble(content, content, Format::Org);
-    crate::doc::document_of(&page, content, true).0
+    crate::doc::read_document(content, true, false).0
 }
 
 /// Serialize a [`Document`] to org text with one trailing newline (the common

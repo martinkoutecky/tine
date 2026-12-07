@@ -333,6 +333,8 @@ mod sorted_search_budget;
 
 #[path = "whole_graph.rs"]
 mod whole_graph;
+#[path = "written_names.rs"]
+mod written_names;
 
 #[path = "page_set_changes.rs"]
 mod page_set_changes;
