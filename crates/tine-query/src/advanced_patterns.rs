@@ -16,6 +16,8 @@ use tine_config::date::JournalDate;
 mod joins;
 #[path = "advanced_ref_journals.rs"]
 mod ref_journals;
+#[path = "advanced_scope.rs"]
+mod scope;
 use joins::{lower_current_page_patterns, lower_date_disjunctions, lower_named_page_query};
 
 fn list(value: &Edn) -> Option<&[Edn]> {
@@ -53,34 +55,6 @@ fn advanced_find(items: &[Edn]) -> Option<(&str, bool)> {
     } else {
         Some((variable(first)?, false))
     }
-}
-
-/// Open conjunctions and one-branch disjunctions without spending a frame
-/// per nested wrapper.
-/// The clauses of `:where` with wrappers opened, and for each whether it came
-/// out of a one-branch `or-join`. `and` and a one-branch `or` hide no variable;
-/// an `or-join` does, and opening it erases that scope.
-fn flatten_single_branch_groups(groups: &[Edn]) -> (Vec<&Edn>, Vec<bool>) {
-    let (mut result, mut scoped) = (Vec::new(), Vec::new());
-    let mut pending: Vec<_> = groups.iter().rev().map(|group| (group, false)).collect();
-    while let Some((group, inside)) = pending.pop() {
-        match list(group) {
-            Some([head, rest @ ..]) if head.symbol() == Some("and") => {
-                pending.extend(rest.iter().rev().map(|group| (group, inside)));
-            }
-            Some([head, branch]) if head.symbol() == Some("or") => pending.push((branch, inside)),
-            Some([head, vars, branch])
-                if head.symbol() == Some("or-join") && vector(vars).is_some() =>
-            {
-                pending.push((branch, true));
-            }
-            _ => {
-                result.push(group);
-                scoped.push(inside);
-            }
-        }
-    }
-    (result, scoped)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,17 +111,9 @@ fn advanced_on_target(target: AdvTarget, filter: Filter) -> Filter {
 }
 
 fn advanced_var_uses(value: &Edn, name: &str) -> usize {
-    match value {
-        Edn::Symbol(symbol) => usize::from(symbol == name),
-        Edn::Vec(items) | Edn::List(items) | Edn::Set(items) => {
-            items.iter().map(|item| advanced_var_uses(item, name)).sum()
-        }
-        Edn::Map(entries) => entries
-            .iter()
-            .map(|(k, v)| advanced_var_uses(k, name) + advanced_var_uses(v, name))
-            .sum(),
-        _ => 0,
-    }
+    let mut count = 0;
+    scope::for_each_variable(value, &mut |var| count += usize::from(var == name));
+    count
 }
 
 fn groups_use(groups: &[&Edn], name: &str) -> usize {
@@ -456,6 +422,7 @@ pub(super) fn lower_advanced(
     let suggestion = if ignored == ["result-transform"] {
         lower_declaration(source, &declaration, current_page, day, false)
             .0
+            .filter(|query| !query.filter.has_exists())
             .map(|query| super::print::print_tql(&query))
     } else {
         None
@@ -508,15 +475,10 @@ fn lower_declaration(
         .iter()
         .position(|value| value.keyword() == Some("where"));
     let authored = where_at.map_or(&[][..], |index| &declaration.vector[index + 1..]);
-    let (groups, scoped) = flatten_single_branch_groups(authored);
-    let anchor = if joins::page_property_result(&groups, find) {
-        Anchor::Page
-    } else {
-        Anchor::Block
+    let resolved = match scope::resolve(authored, &input_bindings, find) {
+        Ok(resolved) => resolved,
+        Err(reason) => return (None, ran, vec![reason.into()]),
     };
-    if !joins::rules_target_result(&groups, find, anchor) {
-        return (None, ran, vec!["rule result binding".into()]);
-    }
     // Authored rules may replace even familiar rule names. Never execute or
     // silently substitute our built-ins for a graph's rule definitions.
     if declaration.has_rules {
@@ -525,79 +487,66 @@ fn lower_declaration(
     if unsupported_sort {
         ignored.push("result-transform".into());
     }
-    if !pulls_entity {
-        if let Some(query) = lower_named_page_query(query_src, find, &groups, &inputs) {
-            return if ignored.is_empty() {
-                (Some(query), vec!["named-pages".into()], ignored)
-            } else {
-                (None, Vec::new(), ignored)
-            };
+    let (main, independent) = resolved.parts();
+    let parts = std::iter::once((main, find)).chain(
+        independent
+            .iter()
+            .map(|(clauses, root)| (clauses.as_slice(), root.as_str())),
+    );
+    let mut anchor = Anchor::Block;
+    let mut preds = Vec::new();
+    for (index, (clauses, root)) in parts.clone().enumerate() {
+        let groups: Vec<_> = clauses.iter().collect();
+        let local_anchor = if joins::page_property_result(&groups, root) {
+            Anchor::Page
+        } else {
+            Anchor::Block
+        };
+        if !joins::rules_target_result(&groups, root, local_anchor) {
+            return (None, Vec::new(), vec!["rule result binding".into()]);
+        }
+        if index == 0 {
+            anchor = local_anchor;
+            if !pulls_entity && independent.is_empty() {
+                if let Some(query) = lower_named_page_query(query_src, find, &groups, &inputs) {
+                    return if ignored.is_empty() {
+                        (Some(query), vec!["named-pages".into()], ignored)
+                    } else {
+                        (None, Vec::new(), ignored)
+                    };
+                }
+            }
+        }
+        let filters = lower_component(
+            &groups,
+            root,
+            local_anchor,
+            &inputs,
+            today,
+            &mut ran,
+            &mut ignored,
+        );
+        if index == 0 {
+            preds = filters;
+        } else if filters.is_empty() {
+            ignored.push("independent clause".into());
+        } else {
+            ran.push("exists".into());
+            preds.push(Filter::exists(local_anchor, Filter::and(filters)));
         }
     }
-    // Existing attribute/property-map lowerers describe blocks and their page.
-    // Page-entity queries only lower their supported rules; unrelated patterns
-    // stay visible as unsupported instead of being interpreted as block facts.
-    let block_groups = if anchor == Anchor::Block {
-        &groups[..]
-    } else {
-        &[]
-    };
-    let (lowered_current_pages, current_page_patterns) =
-        lower_current_page_patterns(block_groups, &inputs, Some(find));
-    // Property-map/get patterns stay unsupported: neither a page hop nor OG's
-    // entity-level truthiness follows from a property-map binding (L7s1-02).
-    let consumed_patterns = current_page_patterns;
-    let taken = consumed_patterns
-        .iter()
-        .copied()
-        .chain(lowered_current_pages.keys().copied())
-        .collect::<std::collections::HashSet<_>>();
-    let (mut lowered_attributes, mut attribute_patterns) =
-        lower_attribute_patterns(block_groups, &taken, Some(find), &inputs);
-    // Docs example 14 and GH #1017: every alternative binds the SAME date
-    // variable. Move its predicates into each branch before OR, retaining
-    // existential semantics when a block has two dates (one outside, one inside).
-    let (date_or, date_or_patterns) =
-        lower_date_disjunctions(&scoped, block_groups, &taken, Some(find), &inputs);
-    lowered_attributes.extend(date_or);
-    attribute_patterns.extend(date_or_patterns);
-    let preds: Vec<Filter> = groups
-        .iter()
-        .enumerate()
-        .filter_map(|(index, group)| {
-            if let Some((pred, label)) = lowered_current_pages.get(&index) {
-                ran.push((*label).into());
-                return Some(pred.clone());
-            }
-            if let Some((pred, label)) = lowered_attributes.get(&index) {
-                ran.push((*label).into());
-                return Some(pred.clone());
-            }
-            if consumed_patterns.contains(&index) || attribute_patterns.contains(&index) {
-                return None;
-            }
-            let ignored_before = ignored.len();
-            let lowered = parse_adv_group(group, &inputs, today, &mut ran, &mut ignored, anchor, 0);
-            if lowered.is_none() && ignored.len() == ignored_before {
-                // Every clause that does not lower is named: refusing is the
-                // contract (below), so a silent drop would be a silent widening.
-                ignored.push("clause".into());
-            }
-            lowered
-        })
-        .collect();
     // An `:in` variable the `:inputs` do not bind to a value Tine resolves
     // (`:current-block`, `:parent-block`, a `:current-page` with no current
     // page, ...) leaves every clause that reads it unevaluable.
     for variable in input_bindings {
-        if !inputs.contains_key(variable) && groups_use(&groups, variable) > 0 {
+        if !inputs.contains_key(variable)
+            && parts
+                .clone()
+                .flat_map(|(clauses, _)| clauses)
+                .any(|clause| advanced_var_uses(clause, variable) > 0)
+        {
             ignored.push(format!("input {variable}"));
         }
-    }
-    // GH #542: a `:result-transform` is a Clojure function (ADR 0042 keeps
-    // scripting out). It reorders or reshapes the answer, so say it did not run.
-    if ignored.iter().any(|item| item == "query-nesting-too-deep") {
-        return (None, Vec::new(), ignored);
     }
     // OG executes the whole DataScript query. A clause Tine cannot lower can
     // only be dropped by answering a different (broader or narrower) question,
@@ -626,6 +575,60 @@ fn lower_declaration(
         },
     );
     (Some(query), ran, ignored)
+}
+
+/// Lower one connected set of clauses about `find` (the result, or an
+/// independent component's root) into filters on that row.
+fn lower_component(
+    groups: &[&Edn],
+    find: &str,
+    anchor: Anchor,
+    inputs: &std::collections::HashMap<String, AdvancedInput>,
+    today: &LoweringDay,
+    ran: &mut Vec<String>,
+    ignored: &mut Vec<String>,
+) -> Vec<Filter> {
+    // Existing attribute/property-map lowerers describe blocks and their page.
+    // Page-entity queries only lower their supported rules; unrelated patterns
+    // stay visible as unsupported instead of being interpreted as block facts.
+    let block_groups = if anchor == Anchor::Block { groups } else { &[] };
+    let (lowered_current_pages, current_page_patterns) =
+        lower_current_page_patterns(block_groups, inputs, Some(find));
+    let consumed_patterns = current_page_patterns;
+    let taken = consumed_patterns
+        .iter()
+        .copied()
+        .chain(lowered_current_pages.keys().copied())
+        .collect::<std::collections::HashSet<_>>();
+    let (mut lowered_attributes, mut attribute_patterns) =
+        lower_attribute_patterns(block_groups, &taken, Some(find), inputs);
+    let (date_or, date_or_patterns) =
+        lower_date_disjunctions(block_groups, &taken, Some(find), inputs);
+    lowered_attributes.extend(date_or);
+    attribute_patterns.extend(date_or_patterns);
+    groups
+        .iter()
+        .enumerate()
+        .filter_map(|(index, group)| {
+            if let Some((pred, label)) = lowered_current_pages.get(&index) {
+                ran.push((*label).into());
+                return Some(pred.clone());
+            }
+            if let Some((pred, label)) = lowered_attributes.get(&index) {
+                ran.push((*label).into());
+                return Some(pred.clone());
+            }
+            if consumed_patterns.contains(&index) || attribute_patterns.contains(&index) {
+                return None;
+            }
+            let ignored_before = ignored.len();
+            let lowered = parse_adv_group(group, inputs, today, ran, ignored, anchor, 0);
+            if lowered.is_none() && ignored.len() == ignored_before {
+                ignored.push("clause".into());
+            }
+            lowered
+        })
+        .collect()
 }
 
 fn page_operand(

@@ -105,7 +105,6 @@ fn gh628_arbitrary_joins_rules_projections_and_transforms_refuse_whole() {
         r#"[:find (pull ?b [*]) :where []]"#,
         r#"[:find ?name :where [?p :block/name ?name]]"#,
         r#"[:find (pull ?b [*]) :where [?b :block/page ?p] [?p :block/journal? _]]"#,
-        r#"{:query [:find (pull ?b [*]) :in $ ?tag :where [?b :block/marker "TODO"] (page-ref ?other ?tag)] :inputs ["project"]}"#,
         r#"{:query [:find (pull ?b [*]) :where (task ?b #{"TODO"})] :rules [[(task ?b ?m) [?b :block/content ?m]]]}"#,
         r#"{:query [:find (pull ?b [*]) :in $ % :where (task ?b #{"TODO"})] :inputs [[[(task ?b ?m) [?b :block/content ?m]]]]}"#,
         r#"[:find (pull ?b [*]) :where (or [?b :block/scheduled ?d] [?b :block/deadline ?d]) [(> ?d 20261008)] [?other :block/scheduled ?d]]"#,

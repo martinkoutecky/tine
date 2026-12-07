@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
 - Carrying unfinished tasks keeps the journal selected when you start, even across midnight. If that journal becomes unavailable or shares its title with a source journal, Tine explains why the carry stopped (internal REG-CARRY-HELD-JOURNAL).
 - The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
 - Journal title formats without a year use the default `MMM do, yyyy`. Tine shows a notice and explains the fallback in Journals settings. A saved journal view whose old title matches no file or date closes when opened (UI-RESTORED-JOURNAL-TITLE).
