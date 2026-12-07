@@ -106,8 +106,8 @@ describe("LiveRefGroup reference context", () => {
     const page: PageDto = {
       name: "Context", title: "Context", kind: "page", pre_block: null,
       blocks: [{ id: "outer", raw: "Outer context", collapsed: true, children: [
-        { id: "parent-a", raw: "Parent A", collapsed: true, children: [first, leaf("sibling", "Nonmatching sibling")] },
-        { id: "parent-b", raw: "Parent B", collapsed: false, children: [second] },
+        { id: "parent-a", raw: "Parent A  ", collapsed: true, children: [first, leaf("sibling", "Nonmatching sibling")] },
+        { id: "parent-b", raw: "   ", collapsed: false, children: [second] },
       ] }],
     };
     loadSingle(page);
@@ -124,11 +124,12 @@ describe("LiveRefGroup reference context", () => {
     };
     try {
       await expect.poll(() => view.root.textContent).toContain("First hit");
+      expect([...view.root.querySelectorAll(".ref-crumb-label")].map((c) => c.textContent)).toEqual(["Outer context", "Parent A  ", "Outer context", " "]);
       const currentRoute = current().route();
-      clickCrumb("Parent A", true);
+      clickCrumb("Parent A  ", true);
       expect(rightSidebar()[0]).toMatchObject({ kind: "block", uuid: "parent-a", page: page.name });
       expect(view.root.textContent).not.toContain("Nonmatching sibling");
-      clickCrumb("Parent A");
+      clickCrumb("Parent A  ");
       await expect.poll(() => view.root.textContent).toContain("Nonmatching sibling");
       expect([...view.root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")))
         .toEqual(["parent-a", "hit-a", "sibling", "hit-b"]);

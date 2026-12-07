@@ -8,7 +8,6 @@ import { InlineText } from "./inline";
 import { backend } from "../backend";
 import { ExportModal } from "../components/ExportModal";
 import { closeExportModal, openExportModal } from "../ui";
-import { StickyAncestor } from "./StickyAncestor";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { pageIdentityKey } from "../pageIdentity";
 import "../graph";
@@ -131,17 +130,6 @@ it("shows an Org backlink's body", () => {
     id: "org-note", raw: "Note:: see [[Foo]]", children: [], collapsed: false,
   }]} />, host);
   try { expect(host.textContent).toContain("Note:: see [[Foo]]"); }
-  finally { dispose(); }
-});
-
-it("keeps Org body text in an ancestor label", () => {
-  const raw = "Note:: see [[Foo]]";
-  setDoc({ byId: { ancestor: { id: "ancestor", raw, collapsed: false, children: [], parent: null, page: "Org notes" } },
-    pages: [{ name: "Org notes", title: "Org notes", kind: "page", preBlock: null,
-      roots: ["ancestor"], format: "org", readOnly: false, guide: false }], feed: [], loaded: true });
-  const host = document.createElement("div");
-  const dispose = render(() => <StickyAncestor id="ancestor" raw={raw} />, host);
-  try { expect(host.querySelector(".sticky-ancestor-label")?.textContent).toContain(raw); }
   finally { dispose(); }
 });
 

@@ -5,7 +5,7 @@
 import { ErrorBoundary, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { newIntersectionObserver, windowOf } from "../windowRealm";
 import { revealOutlineBlock } from "../outlineViewport";
-import { visibleBody } from "./block";
+import { crumbLineLabel } from "./block";
 import { InlineText } from "./inline";
 import { formatForBlock } from "../document";
 import { stickyRow } from "../stickyGeometry";
@@ -66,7 +66,7 @@ export function StickyAncestor(props: { id: string; raw: string }): JSX.Element 
           breadcrumb renders it (marks, links and block refs, not raw syntax). */}
       <span class="sticky-ancestor-toggle" aria-hidden="true" />
       <span class="sticky-ancestor-bullet" aria-hidden="true"><span class="sticky-ancestor-dot" /></span>
-      <span class="sticky-ancestor-label"><ErrorBoundary fallback={error => <span title={String(error)}>{props.raw.split("\n", 1)[0] || "…"}</span>}><InlineText text={visibleBody(props.raw, formatForBlock(props.id))[0] || "…"} format={formatForBlock(props.id)} /></ErrorBoundary></span>
+      <span class="sticky-ancestor-label"><ErrorBoundary fallback={error => <span title={String(error)}>{crumbLineLabel(props.raw, formatForBlock(props.id))}</span>}><InlineText text={crumbLineLabel(props.raw, formatForBlock(props.id))} format={formatForBlock(props.id)} /></ErrorBoundary></span>
     </button>
   </div>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
+import { crumbLineLabel, firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
 import { HIDE_ALL } from "../text";
 import { page_alias_spellings } from "./wasm/lsdoc_wasm.js";
 import type { Format } from "../types";
@@ -32,6 +32,20 @@ describe("visibleBody (body text for labels / reference render)", () => {
     expect(body).toContain("lang:: rust"); // fenced → stays as code content
   });
 });
+
+it.each<[string, Format, string]>([
+  ["Ordinary **bold** [[Some page]]", "md", "Ordinary **bold** [[Some page]]"],
+  ["status:: open\nBody after the property", "md", "Body after the property"],
+  ["status:: open\npriority:: high", "md", "…"],
+  ["", "md", "…"],
+  ["\nAfter a blank line", "md", "After a blank line"],
+  ["## Heading text", "md", "Heading text"],
+  ["TODO Task text\nSCHEDULED: <2026-12-07 Mon>", "md", "Task text"],
+  ["Note:: see [[Foo]]\n:PROPERTIES:\n:key: value\n:END:", "org", "Note:: see [[Foo]]"],
+  ["```js\nlet x = 1;\n```", "md", "```js"],
+  [`${"long ".repeat(60)}line  \nsecond line`, "md", `${"long ".repeat(60)}line  `],
+  ["   ", "md", "   "],
+])("crumbLineLabel(%j, %s) is %j", (raw, format, label) => expect(crumbLineLabel(raw, format)).toBe(label));
 
 describe("aliasNames", () => {
   it("parses a comma-separated alias:: line", () => {

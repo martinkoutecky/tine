@@ -19,8 +19,7 @@ import type { BlockDto, Format, PageKind, ReferenceBlockEvidence } from "../type
 import { graphEpoch, graphMeta } from "../graphSession";
 import { OccurrenceControls, ReferenceExcerptBlocks, occurrenceSelection } from "./ReferenceEvidence";
 import { editingId, startEditing } from "../editorController";
-import { visibleBody } from "../render/block";
-import { InlineText } from "../render";
+import { crumbLineLabel, InlineText } from "../render";
 import { LinkDepthContext } from "../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
 import { readOr } from "../resourceRead";
@@ -568,7 +567,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     if (!trail) return null;
     // Labels are markup, rendered inline like the block itself (OG block.cljs
     // `breadcrumb`: `map-inline` over the title, no character cut); CSS caps width.
-    const tail = trail.ids.map((parent): Crumb => ({ id: parent, label: (visibleBody(docNode(parent)!.raw, format)[0] ?? "").trim() }));
+    const tail = trail.ids.map((parent): Crumb => ({ id: parent, label: crumbLineLabel(docNode(parent)!.raw, format) }));
     return trail.more ? [{ label: "…" }, ...tail] : tail;
   };
   // A ref/query/embed group can render a block that ALSO lives in the main outline
