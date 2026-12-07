@@ -69,7 +69,7 @@ import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
-import { mobileDrawerMode, restoreDrawerFocus } from "./mobileDrawers";
+import { restoreDrawerFocus } from "./mobileDrawers";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
 import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
@@ -108,7 +108,7 @@ import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
-import { pdfTakesOverPane, tabStripFits } from "./viewportClass";
+import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClass";
 import { paneSel, samePaneTarget } from "./paneSelect";
 import { SurfaceContext } from "./render";
 import { endEdit } from "./editorController";
@@ -1306,11 +1306,8 @@ export function App(): JSX.Element {
           <Show when={!toolbarChoice() && showWorkspaces() && !sidebarOpen() && !isPublishedExport()}>
             <FailureBoundary region="The workspace switcher"><WorkspaceSwitcher compact toolbarStyle={toolbar.style("workspaces")} /></FailureBoundary>
           </Show>
-          {/* The tab strip shows whenever the top bar has room for it, on any
-              platform (D-20261018-W1); in a drawer-width window (< 640 px) it
-              would only crowd the single-row toolbar, so the sidebar's Tabs
-              section is the way to switch there. A flex spacer keeps the
-              right-side icons pinned to the edge. */}
+          {/* In drawer mode, the sidebar's Tabs section takes the place of
+              the tab strip. A flex spacer keeps the right-side icons pinned. */}
           <Show when={toolbarHasTabs()} fallback={<div class="topbar-spacer" data-tauri-drag-region />}>
             {/* Keyed on the SOLE pane's id: after closing panes the survivor
                 need not be "main", and TabBar freezes its router at mount. */}

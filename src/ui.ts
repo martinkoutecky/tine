@@ -23,7 +23,8 @@ export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts 
 import { pageTarget, parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
-import { clearDrawerOpener, mobileDrawerMode, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
+import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
+import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
 import { changeGraphSetting } from "./graphPreferences";
 import { pref, setPref, type PrefValue } from "./prefs";

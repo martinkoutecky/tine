@@ -1,29 +1,8 @@
-import { createSignal } from "solid-js";
 import { topTransientLayer } from "./transientLayers";
 import { isNodeValue, mainWindow } from "./windowRealm";
 
 export type DrawerSide = "left" | "right";
 export type DrawerDismissReason = "explicit" | "scrim" | "escape" | "back" | "navigation";
-
-export function isMobileDrawerViewport(width: number) {
-  return width < 640;
-}
-export function mobileDrawerMatches(media = typeof mainWindow?.matchMedia === "function" && mainWindow.matchMedia("(max-width: 639px)").matches) {
-  return media;
-}
-
-const [mobileDrawerMode, setMobileDrawerMode] = createSignal(mobileDrawerMatches());
-export { mobileDrawerMode };
-
-/** Installs the sole reactive classifier.  It deliberately has no CSS twin. */
-export function installMobileDrawerMode(): () => void {
-  if (typeof mainWindow?.matchMedia !== "function") return () => {};
-  const query = mainWindow.matchMedia("(max-width: 639px)");
-  const update = () => setMobileDrawerMode(mobileDrawerMatches(query.matches));
-  update();
-  query.addEventListener?.("change", update);
-  return () => query.removeEventListener?.("change", update);
-}
 
 let opener: HTMLElement | null = null;
 /** The open sidebar signals in ui.ts are the sole active-drawer source.  This

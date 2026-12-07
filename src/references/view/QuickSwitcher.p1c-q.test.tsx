@@ -3,7 +3,8 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { installKeybindings } from "../../keybindings";
 import { clearTransientLayersForTest, registerTransientLayer, topTransientLayer } from "../../transientLayers";
-import { installMobileDrawerMode, mobileDrawerMode, takeDrawerOpener } from "../../mobileDrawers";
+import { takeDrawerOpener } from "../../mobileDrawers";
+import { installMainViewportLayout, mobileDrawerMode } from "../../viewportClass";
 import { activeDrawer, closeSwitcher, openSwitcher, setLeftSidebarOpen, setRightSidebarOpen, switcherEmbryo, switcherOpen } from "../../ui";
 import { layoutPaneIds, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 
@@ -55,7 +56,7 @@ function installMobileDrawerHarness() {
     dispatchEvent() { return true; },
   } as unknown as MediaQueryList;
   Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: () => query });
-  disposeMobileMode = installMobileDrawerMode();
+  disposeMobileMode = installMainViewportLayout();
 }
 
 afterEach(() => {

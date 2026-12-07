@@ -1,11 +1,38 @@
-// The one place that turns the window's size into a layout class
-// (D-20261018-W1): UI depends on available room, never on a device name.
-// Mobile drawers (< 640 px wide) own their own classifier in mobileDrawers.ts;
-// the questions below build on it or on the same viewport reads.
-import { createSignal } from "solid-js";
+// Shell layout follows available room and input capability.
+import { createSignal, onCleanup } from "solid-js";
 import { touchPrimary } from "./inputCapability";
-import { mobileDrawerMode } from "./mobileDrawers";
 import { mainWindow } from "./windowRealm";
+
+function watchLayoutQuery(query: MediaQueryList | undefined, setMatches: (matches: boolean) => void): () => void {
+  if (!query) return () => {};
+  const update = () => setMatches(query.matches);
+  update();
+  query.addEventListener?.("change", update);
+  return () => query.removeEventListener?.("change", update);
+}
+
+const drawerQuery = () => mainWindow?.matchMedia?.("(max-width: 639px)");
+const [mobileDrawerMode, setMobileDrawerMode] = createSignal(drawerQuery()?.matches ?? false);
+const [viewportTick, bumpViewportTick] = createSignal(0);
+export { mobileDrawerMode };
+
+/** Observe drawer width and split-pane room for the mounted main shell. */
+export function installMainViewportLayout(): () => void {
+  const stopDrawer = watchLayoutQuery(drawerQuery(), setMobileDrawerMode);
+  const resize = () => bumpViewportTick((n) => n + 1);
+  mainWindow.addEventListener?.("resize", resize);
+  return () => {
+    mainWindow.removeEventListener?.("resize", resize);
+    stopDrawer();
+  };
+}
+
+/** Reactive Settings phone layout for the given window, observed for the Solid owner's lifetime. */
+export function settingsPhoneLayout(win: Window): () => boolean {
+  const [phone, setPhone] = createSignal(false);
+  onCleanup(watchLayoutQuery(win.matchMedia?.("(max-width: 480px) and (pointer: coarse)"), setPhone));
+  return phone;
+}
 
 /** Tablet-or-larger: the shorter viewport edge has room for two documents
  *  side by side. iPad mini portrait is 744pt across; every iPhone in either
@@ -15,13 +42,6 @@ export function isTabletViewport(
   height = mainWindow?.innerHeight ?? 0,
 ): boolean {
   return Math.min(width, height) >= 700;
-}
-
-// A reactive tick for "the viewport changed size", so computations that call
-// isSinglePaneShell() follow a rotation or a window resize.
-const [viewportTick, bumpViewportTick] = createSignal(0);
-if (typeof mainWindow?.addEventListener === "function") {
-  mainWindow.addEventListener("resize", () => bumpViewportTick((n) => n + 1));
 }
 
 /** Is the layout single-pane (no split panes, PDFs open in place, no restored
@@ -34,17 +54,13 @@ export function isSinglePaneShell(): boolean {
   return touchPrimary() && !isTabletViewport();
 }
 
-/** Does the top bar have room for the tab strip? The window is wide enough
- *  that the left sidebar is not a drawer (>= 640 px). Below that the sidebar's
- *  Tabs section is the way to switch. Reactive. */
+/** The tab strip fits when the sidebar is docked. Reactive. */
 export function tabStripFits(): boolean {
   return !mobileDrawerMode();
 }
 
-/** Does a PDF fill its pane instead of opening in a companion pane beside the
- *  notes? True in a single-pane shell, and in any window under 640 px whatever
- *  the pointer: a half of that is too narrow for the reader's toolbar. A split
- *  the user made keeps working. Automatic placement only; reactive. */
+/** A PDF fills its pane in a single-pane shell or in drawer mode, where half
+ *  the window is too narrow for the reader toolbar. Automatic placement only. */
 export function pdfTakesOverPane(): boolean {
   return isSinglePaneShell() || mobileDrawerMode();
 }

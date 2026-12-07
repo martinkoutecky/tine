@@ -54,7 +54,7 @@ const REALM_ALLOW: Record<string, string> = {
   "src/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",
   "src/viewportClass.ts *":
-    "Classifies the main window's shell (single-pane layout, tab-strip room, D-20261018-W1); a workspace window has no sidebars or restored layout of its own to classify.",
+    "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",
   "src/inputCapability.ts *":
     "Pointer capability (pointer/any-pointer media features) is a device-wide fact asked of the main window; a workspace window shares the same input devices.",
   "src/themePreference.ts window.matchMedia":
@@ -95,8 +95,6 @@ const REALM_ALLOW: Record<string, string> = {
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/components/RightSidebar.tsx mainWindow.removeEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/mobileDrawers.ts mainWindow.matchMedia":
-    "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.querySelector":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.activeElement":

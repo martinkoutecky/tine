@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { installMobileDrawerMode } from "../mobileDrawers";
+import { installMainViewportLayout } from "../viewportClass";
 import { initParser } from "../render/parse";
 import { flushAll, isDirty, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -54,7 +54,7 @@ const tempDirs: string[] = [];
 function forceMobileMode(matches: boolean) {
   disposeMode();
   vi.stubGlobal("matchMedia", vi.fn(() => mediaQuery(matches)));
-  disposeMode = installMobileDrawerMode();
+  disposeMode = installMainViewportLayout();
 }
 
 function mountRightSidebar(mobile = false) {

@@ -25,6 +25,7 @@ const productionInputs = [
   "src/components/MobileDrawerShell.tsx",
   "src/mobileDrawerMotion.ts",
   "src/mobileDrawers.ts",
+  "src/viewportClass.ts",
   "src/ui.ts",
   "src/styles/theme.css",
   "src/styles/app.css",
@@ -65,7 +66,7 @@ const entrySource = String.raw`
     MobileDrawerPanel,
     dismissDrawerAndRestore,
   } from "/src/components/MobileDrawerShell.tsx";
-  import { mobileDrawerMode } from "/src/mobileDrawers.ts";
+  import { mobileDrawerMode } from "/src/viewportClass.ts";
   import {
     activeDrawer,
     rightSidebarOpen,
