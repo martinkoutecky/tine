@@ -1,6 +1,6 @@
 import { createEffect, onCleanup, untrack } from "solid-js";
 import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "../blockSwipe";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
 import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable } from "../document";
@@ -68,7 +68,7 @@ export function wireBlockSwipe(row: HTMLElement, deps: BlockRowSwipeDeps): () =>
     disabledByTags: (el) =>
       swipeDisabledByTags(
         el,
-        (graphMeta()?.mobile_gestures_disabled_in_block_with_tags ?? []).map(pageIdentityKey),
+        graphConfig().mobile_gestures_disabled_in_block_with_tags.map(pageIdentityKey),
         (blockId) => {
           const block = docNode(blockId);
           if (!block) return [];

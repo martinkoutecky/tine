@@ -3,13 +3,13 @@ import { bindingIdentity, invalidateBinding } from "../binding";
 import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "../graphSession";
 import { setGraphTransitioning } from "../ui";
 import type { GraphMeta } from "../types";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent } from "./ownership";
 
 function meta(root: string): GraphMeta {
   return {
+    ...GRAPH_CONFIG_DEFAULTS, display_root: root,
     root,
-    journals_dir: "journals",
-    pages_dir: "pages",
     preferred_workflow: "now",
     shortcuts: {},
     start_of_week: 6,

@@ -17,10 +17,10 @@ import { primeQuickShareGate, quickShareOffered } from "../quickShareGate";
 import { JournalFilenamePanel } from "./JournalFilenamePanel";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { AnnotationVisibilitySettings } from "./AnnotationVisibilitySettings";
-import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAhead, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
+import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAheadInEffect, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
 import { changeJournalTitleFormat } from "../graph";
 import { pendingConflictCount } from "../liveConflicts";
-import { graphMeta } from "../graphSession";
+import { graphConfig, graphMeta } from "../graphSession";
 import { changedAny } from "../changeKeys";
 import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../tineKeys";
 import { locateSectionsPages } from "../journalSections";
@@ -193,7 +193,7 @@ export function Settings(): JSX.Element {
   };
 
     const shortcuts = () => {
-    const cfg = graphMeta()?.shortcuts ?? {};
+    const cfg = graphConfig().shortcuts;
     const ov = shortcutOverrides();
     return commandDefaults().map((c) => ({
       ...c,
@@ -280,7 +280,7 @@ export function Settings(): JSX.Element {
       const index = recordingIndex();
       if (index === null) {
         // Adding keeps both the primary default and any built-in alias.
-        if (row.alias && !row.overridden && !(id in (graphMeta()?.shortcuts ?? {}))) values.push(row.alias);
+        if (row.alias && !row.overridden && !(id in graphConfig().shortcuts)) values.push(row.alias);
         values.push(b);
       } else values[index] = b;
       setShortcutOverride(id, shortcutValue([...new Set(values)]));
@@ -764,11 +764,11 @@ function EditorTab(props: { search: string }): JSX.Element {
       >
         <div class="settings-segment">
           <button
-            classList={{ active: (graphMeta()?.preferred_format ?? "md") === "md" }}
+            classList={{ active: graphConfig().preferred_format === "md" }}
             onClick={() => changePreferredFormat("md")}
           >{t("settings-ui-markdown")}</button>
           <button
-            classList={{ active: graphMeta()?.preferred_format === "org" }}
+            classList={{ active: graphConfig().preferred_format === "org" }}
             onClick={() => changePreferredFormat("org")}
           >{t("settings-ui-org")}</button>
         </div>
@@ -947,7 +947,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
       >
         <DateFormatSelect />
         <Show when={graphMeta()?.journal_title_format_refusal}>
-          {(reason) => <div class="config-diagnostic" role="status">{t("journal-title-format-refused", { reason: reason(), format: graphMeta()?.journal_page_title_format ?? "" })}</div>}
+          {(reason) => <div class="config-diagnostic" role="status">{t("journal-title-format-refused", { reason: reason(), format: graphConfig().journal_page_title_format })}</div>}
         </Show>
         <For each={graphMeta()?.journal_config_diagnostics ?? []}>
           {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
@@ -962,7 +962,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
       >
         <select
           class="settings-select"
-          value={String(graphMeta()?.start_of_week ?? 6)}
+          value={String(graphConfig().start_of_week)}
           onChange={(e) => changeStartOfWeek(Number(e.currentTarget.value))}
         >
           {/* Logseq convention: 0=Monday … 6=Sunday. */}
@@ -1026,7 +1026,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
       <Field
         setting={settings["settings-ui-time-tracking"]}
         hint={
-          <><Rich message={settingHint(settings["settings-ui-time-tracking"], { choice1: graphMeta()?.logbook_with_second_support ?? true ? "yes" : "no" })} /></>
+          <><Rich message={settingHint(settings["settings-ui-time-tracking"], { choice1: graphConfig().logbook_with_second_support ? "yes" : "no" })} /></>
         }
       >
         <Toggle on={timetrackingEnabled()} onClick={() => changeTimetrackingEnabled(!timetrackingEnabled())} />
@@ -1066,7 +1066,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
           min="0"
           max="3650"
           class="settings-num"
-          value={graphMeta()?.scheduled_future_days ?? agendaDaysAhead()}
+          value={agendaDaysAheadInEffect()}
           disabled={graphMeta()?.scheduled_future_days != null}
           onChange={(e) => setAgendaDaysAhead(Number(e.currentTarget.value))}
         />

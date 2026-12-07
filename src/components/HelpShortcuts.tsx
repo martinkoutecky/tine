@@ -4,7 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX 
 import { openExternal } from "./primitives";
 import { closeHelpPopup, closeSettings, helpPopupOpen, openSettings, openWelcome, toggleHelpPopup } from "../ui";
 import { showHelpButton } from "../navSettings";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "../keybindings";
 import { shortcutBindingsConflict } from "../actions";
 import { bindingAlternatives, type ShortcutBinding } from "../shortcutBindings";
@@ -305,7 +305,7 @@ const SYNTAX_ROWS: SyntaxRow[] = [
 ];
 
 function SyntaxTable(): JSX.Element {
-  const format = createMemo<SyntaxFormat>(() => graphMeta()?.preferred_format === "org" ? "org" : "md");
+  const format = createMemo<SyntaxFormat>(() => graphConfig().preferred_format);
   const learnMore = () =>
     format() === "org"
       ? "https://orgmode.org/worg/dev/org-syntax.html"

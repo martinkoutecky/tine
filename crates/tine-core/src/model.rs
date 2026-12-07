@@ -649,25 +649,9 @@ pub struct PageDto {
     #[serde(default)]
     pub guide: bool,
 }
-fn default_true() -> bool {
-    true
-}
-fn default_linkable_property_keys() -> Vec<String> {
-    crate::query::atom::linkable_property_keys(crate::query::atom::ParseConfig::default_ref())
-}
-/// OG's default when `:ref/linked-references-collapsed-threshold` is absent.
-fn default_linked_references_collapsed_threshold() -> u32 {
-    tine_config::DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD
-}
-
-/// OG's default when `:ref/default-open-blocks-level` is absent or not an integer.
-fn default_ref_open_blocks_level() -> i32 {
-    tine_config::DEFAULT_REF_OPEN_BLOCKS_LEVEL
-}
-
 /// Effective graph settings returned when opening a store.
 #[deny(missing_docs)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct GraphMeta {
     /// Ordered Logseq default journal queries.
     pub default_journal_queries: Vec<tine_config::JournalQuery>,
@@ -679,12 +663,11 @@ pub struct GraphMeta {
     /// Visible journal config parse diagnostics.
     pub journal_config_diagnostics: Vec<String>,
     /// The reason the authored title pattern was refused, if the default applies.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub journal_title_format_refusal: Option<tine_config::JournalTitleFormatRefusal>,
     /// Canonical graph root for identity, persistence and OS handoff.
     pub root: String,
     /// Presentable spelling, never used for graph identity or filesystem access.
-    #[serde(default)]
     pub display_root: String,
     /// "now" (LATER/NOW) or "todo" (TODO/DOING) — display form of the
     /// graph configuration's `Workflow`, not an independent edit setting.
@@ -700,13 +683,11 @@ pub struct GraphMeta {
     pub property_pages_enabled: bool,
     /// Backlink count at which a page opens its Linked References collapsed
     /// (`:ref/linked-references-collapsed-threshold`, OG default 100).
-    #[serde(default = "default_linked_references_collapsed_threshold")]
     pub linked_references_collapsed_threshold: u32,
     /// Level to which references and query results open by default
     /// (`:ref/default-open-blocks-level`, OG default 2; GH #793). A block at
     /// this level or deeper that has children starts folded in those views;
     /// the file's `collapsed::` is never written for it.
-    #[serde(default = "default_ref_open_blocks_level")]
     pub ref_default_open_blocks_level: i32,
     /// Template name for the caller to apply to a new, empty journal page (if
     /// configured); match it exactly against `TemplateDto.name`. The store
@@ -760,12 +741,10 @@ pub struct GraphMeta {
     pub show_brackets: bool,
     /// `:ui/enable-tooltip?` effective value; default true. False turns the
     /// page, tag and block-reference previews off (GH #824).
-    #[serde(default = "default_true")]
     pub enable_tooltip: bool,
     /// `:feature/enable-journals?` effective value; default true. False turns
     /// the sidebar's Journals entry into the configured home page (OG
     /// `container.cljs` `home-nav`).
-    #[serde(default = "default_true")]
     pub enable_journals: bool,
     /// Normalized keys whose value renders each comma item as a page link: OG's
     /// `separated-by-commas?` (built-in `alias`/`aliases`/`tags` plus
@@ -773,7 +752,6 @@ pub struct GraphMeta {
     /// parsed (`:ignored-page-references-keywords`, unparsed built-ins). One
     /// answerer with the index (`query::atom`), so a key the index counts as a
     /// reference is a link on screen (F12).
-    #[serde(default = "default_linkable_property_keys")]
     pub linkable_property_keys: Vec<String>,
     /// `:shortcut/doc-mode-enter-for-new-block?` effective value; default false.
     pub doc_mode_enter_for_new_block: bool,
