@@ -179,7 +179,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor commands, one outcome in 
   });
 
   // A toolbar command never acts while an input method is composing: the composition owns the text.
-  it.each(["cycle-todo", "soft-newline", "indent", "move-block-down"])("toolbar %s waits for an open composition", async command => {
+  it.each(["cycle-todo", "soft-newline", "indent", "move-block-down"])("toolbar %s is refused while an input method composes, writing nothing", async command => {
     fixture("whole-selection");
     const root = document.createElement("div");
     document.body.appendChild(root);
