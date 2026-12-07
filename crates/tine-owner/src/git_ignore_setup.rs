@@ -6,8 +6,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use super::GIT;
-use tine_owner::git_autocommit::{open_checked, prefix_of};
+use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
 
 /// The `.gitignore` lines autocommit adds once per device and graph: the
 /// device-local notice key that remembers the attempt, the line, and the
@@ -36,16 +35,17 @@ static IGNORE_SETUP_LOCK: Mutex<()> = Mutex::new(());
 
 /// The ignore lines [`prepare_git_ignore`] added, or with the error those it
 /// was attempting.
-pub(crate) type IgnoreSetup = Result<Vec<&'static str>, (Vec<&'static str>, String)>;
+pub type IgnoreSetup = Result<Vec<&'static str>, (Vec<&'static str>, String)>;
 
 /// One durable attempt per line and device/graph, before any graph write;
 /// every line still due goes into one write. Marking first favours respecting
 /// a later removal over retrying after a crash or I/O error. A broader/parent
 /// git rule counts; staging remains the unconditional backstop.
-pub(crate) fn prepare_git_ignore(
+pub fn prepare_git_ignore(
     store: &tine_store::Store,
     root: &Path,
     app_data: Option<&Path>,
+    git: &'static GitEnvironment,
 ) -> IgnoreSetup {
     let Some(app_data) = app_data else {
         let lines = IGNORE_LINES.iter().map(|(_, line, _)| *line).collect();
@@ -57,14 +57,14 @@ pub(crate) fn prepare_git_ignore(
     let _setup = IGNORE_SETUP_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let due: Vec<_> = IGNORE_LINES
         .iter()
-        .filter(|(key, _, _)| !crate::settings::notice_dismissed(app_data, root, key))
+        .filter(|(key, _, _)| !(git.notice_dismissed)(app_data, root, key))
         .collect();
     let lines: Vec<&'static str> = due.iter().map(|(_, line, _)| *line).collect();
     if due.is_empty() {
         return Ok(Vec::new());
     }
     let fail = |error: String| (lines.clone(), error);
-    let repo = open_checked(root, &GIT).map_err(|e| fail(e.message()))?;
+    let repo = open_checked(root, git).map_err(|e| fail(e.message()))?;
     let mut missing = Vec::new();
     for (_, line, probes) in &due {
         for probe in *probes {
@@ -80,10 +80,10 @@ pub(crate) fn prepare_git_ignore(
         }
     }
     for (key, _, _) in &due {
-        crate::settings::set_notice_at(app_data, root, key, true).map_err(fail)?;
+        (git.set_notice)(app_data, root, key, true).map_err(fail)?;
     }
     if !missing.is_empty() {
-        append_git_ignore(store, &missing).map_err(|e| (missing.clone(), e))?;
+        append_git_ignore(store, &missing, git).map_err(|e| (missing.clone(), e))?;
     }
     Ok(missing)
 }
@@ -103,7 +103,11 @@ fn git_ignores(repo: &git2::Repository, path: &str) -> Result<bool, git2::Error>
 
 /// Fixed non-page target; read exact bytes once, then create without replacing
 /// an occupied path or replace against that byte revision under Store's lock.
-fn append_git_ignore(store: &tine_store::Store, lines: &[&str]) -> Result<(), String> {
+fn append_git_ignore(
+    store: &tine_store::Store,
+    lines: &[&str],
+    git: &'static GitEnvironment,
+) -> Result<(), String> {
     use tine_names::FileId;
     use tine_store::{Content, StoreError, TxOutcome};
     let id = FileId::from(".gitignore".to_owned());
@@ -133,7 +137,7 @@ fn append_git_ignore(store: &tine_store::Store, lines: &[&str]) -> Result<(), St
     match tx.commit() {
         TxOutcome::Committed { .. } => Ok(()),
         other => {
-            crate::debug::diag_private("git-ignore-write-failed", format!("{other:?}"));
+            (git.log)("git-ignore-write-failed", format!("{other:?}"));
             Err("the file changed or could not be safely written".into())
         }
     }

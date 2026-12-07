@@ -109,6 +109,7 @@ import { writePreference, loadPreference } from "../preferenceWrites";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { activeWindow, listen } from "../windowRealm";
+import { settingsPhoneLayout } from "../viewportClass";
 import { filePref, pref, setPref } from "../prefs";
 const TABS: { id: SettingsTabId; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
@@ -128,11 +129,7 @@ const TABS: { id: SettingsTabId; label: Msg }[] = [
 const SEARCH_SCROLL_WAIT_MS = 1000;
 const SETTINGS_FLASH_MS = 2000;
 export function Settings(): JSX.Element {
-  const phoneQuery = activeWindow().matchMedia?.("(max-width: 480px) and (pointer: coarse)");
-  const [phone, setPhone] = createSignal(phoneQuery?.matches ?? false);
-  const updatePhone = () => setPhone(phoneQuery?.matches ?? false);
-  phoneQuery?.addEventListener("change", updatePhone);
-  onCleanup(() => phoneQuery?.removeEventListener("change", updatePhone));
+  const phone = settingsPhoneLayout(activeWindow());
   const [paneOpen, setPaneOpen] = createSignal(false);
   const [tab, setTab] = createSignal<SettingsTabId>("appearance");
   const [settingsQuery, setSettingsQuery] = createSignal("");

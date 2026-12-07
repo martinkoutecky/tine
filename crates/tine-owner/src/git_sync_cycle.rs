@@ -1,7 +1,7 @@
 //! One git sync cycle (ADR 0078 §3–§5, slice 2 on desktop): fetch, then the
 //! §4 fast-forward, then push, on the binding's git thread (the autocommit
 //! worker's; no new thread, no async worker). Each step takes the runs' lock
-//! itself ([`tine_owner::git_run::RUN_LOCK`]), so an autocommit, a run commit or a
+//! itself ([`crate::git_run::RUN_LOCK`]), so an autocommit, a run commit or a
 //! structural bracket never falls inside one, and the worker never runs two at
 //! once. A cycle changes the graph only through the pull ([`git_pull::pull`]).
 //!
@@ -18,11 +18,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use super::git_pull::{self, Held, PullOutcome};
-use super::git_sync::{Operation, Outcome as Net, TransportOptions};
-use crate::state::GraphSlot;
-use tine_owner::git_autocommit::Unusable;
-use tine_owner::git_worker_sync::{Class, Credentials, Cycle};
+use crate::git_autocommit::{GitEnvironment, Unusable, WorkerBinding};
+use crate::git_pull::{self, Held, PullOutcome};
+use crate::git_sync::{line_endings, Operation, Outcome as Net, TransportOptions};
+use crate::git_worker_sync::{Class, Credentials, Cycle, LineEndingsProbe};
 
 fn cycle_of(class: Class, code: &'static str, message: impl Into<String>) -> Cycle {
     Cycle {
@@ -52,7 +51,7 @@ fn cancel() -> Arc<AtomicBool> {
 /// cancelled at its next transfer callback (a cancelled push may already
 /// have reached the server; the next start fetches first). The exit flush
 /// then waits only for the local quit autocommit.
-pub(crate) fn stop_network() {
+pub fn stop_network() {
     STOPPED.store(true, Ordering::Release);
     cancel().store(true, Ordering::Release);
 }
@@ -63,24 +62,56 @@ fn stopped() -> bool {
 
 // ---- the cycle ------------------------------------------------------------------
 
-fn operation(credentials: &Arc<dyn Credentials>) -> Result<Operation, Net> {
-    Operation::new(credentials.clone(), cancel(), &TransportOptions::default())
+fn operation(
+    credentials: &Arc<dyn Credentials>,
+    git: &'static GitEnvironment,
+) -> Result<Operation, Net> {
+    Operation::new(
+        credentials.clone(),
+        cancel(),
+        &TransportOptions::default(),
+        git,
+    )
+}
+
+/// One cycle for the worker, or with `background` only the push of what the
+/// remote lacks (`None`: nothing to push), with the line-endings probe when
+/// the cycle was refused for a conversion.
+pub(crate) fn on_worker(
+    slot: &dyn WorkerBinding,
+    credentials: &Arc<dyn Credentials>,
+    background: bool,
+    git: &'static GitEnvironment,
+) -> Option<(Cycle, Option<LineEndingsProbe>)> {
+    let cycle = if background {
+        push_pending(slot, credentials, git)?
+    } else {
+        cycle(slot, credentials, git)
+    };
+    // Transport reports the conversion refusal in words, pull as a code.
+    let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
+        .then(|| line_endings::probe(slot.root_key(), git));
+    Some((cycle, line_endings))
 }
 
 /// Fetch, fast-forward, push. The pull's own pre-pull autocommit (ADR §3)
 /// runs inside [`git_pull::pull`].
-pub(crate) fn cycle(slot: &GraphSlot, credentials: &Arc<dyn Credentials>) -> Cycle {
-    let root = &slot.root_key;
+pub fn cycle(
+    slot: &dyn WorkerBinding,
+    credentials: &Arc<dyn Credentials>,
+    git: &'static GitEnvironment,
+) -> Cycle {
+    let root = slot.root_key();
     if stopped() {
         return cycle_of(Class::Quit, "cancelled", "");
     }
-    let (ahead, behind) = match operation(credentials).map(|op| op.fetch(root)) {
+    let (ahead, behind) = match operation(credentials, git).map(|op| op.fetch(root)) {
         Ok(Net::UpToDate) => return ok("up-to-date"),
         Ok(Net::Fetched { ahead, behind, .. }) => (ahead, behind),
         Ok(other) | Err(other) => return network_outcome(other),
     };
     if behind > 0 {
-        match git_pull::pull(slot) {
+        match git_pull::pull(slot, git) {
             PullOutcome::Landed { .. } | PullOutcome::UpToDate => {}
             other => return pull_outcome(other),
         }
@@ -93,14 +124,18 @@ pub(crate) fn cycle(slot: &GraphSlot, credentials: &Arc<dyn Credentials>) -> Cyc
     if ahead == 0 {
         return ok("up-to-date");
     }
-    push_branch(root, credentials)
+    push_branch(root, credentials, git)
 }
 
-fn push_branch(root: &std::path::Path, credentials: &Arc<dyn Credentials>) -> Cycle {
+fn push_branch(
+    root: &std::path::Path,
+    credentials: &Arc<dyn Credentials>,
+    git: &'static GitEnvironment,
+) -> Cycle {
     if stopped() {
         return cycle_of(Class::Quit, "cancelled", "");
     }
-    match operation(credentials).map(|op| op.push_upstream(root)) {
+    match operation(credentials, git).map(|op| op.push_upstream(root)) {
         Ok(Net::UpToDate) => ok("pushed"),
         Ok(other) | Err(other) => network_outcome(other),
     }
@@ -113,12 +148,17 @@ fn push_branch(root: &std::path::Path, credentials: &Arc<dyn Credentials>) -> Cy
 /// freezes or ends leaves the repository as it was; the server takes the
 /// ref only with the whole pack. A remote that moved meanwhile rejects it
 /// as `diverged`, as a fetch would have found.
-pub(crate) fn push_pending(slot: &GraphSlot, credentials: &Arc<dyn Credentials>) -> Option<Cycle> {
-    let root = &slot.root_key;
-    (!stopped() && super::git_sync::push_pending(root)).then(|| push_branch(root, credentials))
+fn push_pending(
+    slot: &dyn WorkerBinding,
+    credentials: &Arc<dyn Credentials>,
+    git: &'static GitEnvironment,
+) -> Option<Cycle> {
+    let root = slot.root_key();
+    (!stopped() && crate::git_sync::push_pending(root, git))
+        .then(|| push_branch(root, credentials, git))
 }
 
-pub(super) fn network_outcome(outcome: Net) -> Cycle {
+pub(crate) fn network_outcome(outcome: Net) -> Cycle {
     match outcome {
         Net::UpToDate => ok("up-to-date"),
         Net::Fetched { .. } => ok("up-to-date"),

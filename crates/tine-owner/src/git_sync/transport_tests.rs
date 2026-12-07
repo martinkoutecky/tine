@@ -1,4 +1,6 @@
 use super::*;
+use crate::git_autocommit::test_git::GIT;
+use crate::git_worker_sync::{NoCredentials, Token};
 use git2::{Repository, Signature};
 use serde_json::Value;
 use std::fs;
@@ -9,7 +11,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::time::Instant;
-use tine_owner::git_worker_sync::{NoCredentials, Token};
 
 fn tempdir() -> tempfile::TempDir {
     // Self-deleting, so a panic leaves nothing behind (testTempDirs guard).
@@ -67,6 +68,7 @@ fn operation() -> Operation {
         Arc::new(NoCredentials),
         Arc::new(AtomicBool::new(false)),
         &TransportOptions::default(),
+        &GIT,
     )
     .unwrap()
 }
@@ -174,13 +176,13 @@ fn initial_setup_pushes_to_empty_remote_and_sets_upstream_with_resumable_confirm
         .delete()
         .unwrap();
     let root = initial_graph(&f, &f.url);
-    assert!(initial_push_pending(&root));
+    assert!(initial_push_pending(&root, &GIT));
     assert_eq!(operation().push_initial(&root), Outcome::UpToDate);
     let repo = Repository::open(&root).unwrap();
     let tip = repo.head().unwrap().target().unwrap();
     assert_eq!(f.bare.head().unwrap().target(), Some(tip));
     assert_eq!(repo.refname_to_id("refs/remotes/origin/main").unwrap(), tip);
-    assert!(!initial_push_pending(&root));
+    assert!(!initial_push_pending(&root, &GIT));
     assert_eq!(operation().fetch(&root), Outcome::UpToDate);
     assert_eq!(
         fs::read(root.join("pages/a.md")).unwrap(),
@@ -193,9 +195,9 @@ fn initial_setup_pushes_to_empty_remote_and_sets_upstream_with_resumable_confirm
         .unwrap()
         .delete()
         .unwrap();
-    assert!(initial_push_pending(&root));
+    assert!(initial_push_pending(&root, &GIT));
     assert_eq!(operation().push_initial(&root), Outcome::UpToDate);
-    assert!(!initial_push_pending(&root));
+    assert!(!initial_push_pending(&root, &GIT));
 }
 
 #[test]
@@ -206,9 +208,9 @@ fn initial_setup_refuses_a_nonempty_remote_and_can_keep_only_local_history() {
         matches!(operation().push_initial(&root), Outcome::Refused(m) if m.contains("not empty"))
     );
     assert_eq!(f.bare.head().unwrap().target(), Some(f.base));
-    assert!(initial_push_pending(&root));
-    configure_initial_remote(&root, "").unwrap();
-    assert!(!initial_push_pending(&root));
+    assert!(initial_push_pending(&root, &GIT));
+    configure_initial_remote(&root, "", &GIT).unwrap();
+    assert!(!initial_push_pending(&root, &GIT));
     assert_eq!(
         fs::read(root.join("pages/a.md")).unwrap(),
         b"- first graph\r\n"
@@ -649,7 +651,7 @@ fn python() -> &'static str {
     }
 }
 fn harness() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/owner/git_sync/fixture.py")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/git_sync/fixture.py")
 }
 fn certs() -> tempfile::TempDir {
     // Cache bytes, not a static TempDir (statics are not dropped at exit).
@@ -761,7 +763,7 @@ impl Server {
             test_root_pem: Some(fs::read(certs().path().join("ca.pem")).unwrap()),
         };
         (
-            Operation::new(credentials.clone(), cancel, &options).unwrap(),
+            Operation::new(credentials.clone(), cancel, &options, &GIT).unwrap(),
             credentials,
         )
     }
@@ -798,7 +800,13 @@ fn https_clone_uses_the_existing_private_token_store_after_auth_required() {
         test_root_pem: Some(fs::read(certs().path().join("ca.pem")).unwrap()),
         ..TransportOptions::default()
     };
-    let op = Operation::new(Arc::new(tokens), Arc::new(AtomicBool::new(false)), &options).unwrap();
+    let op = Operation::new(
+        Arc::new(tokens),
+        Arc::new(AtomicBool::new(false)),
+        &options,
+        &GIT,
+    )
+    .unwrap();
     assert_eq!(op.clone_graph(&server.remote(), &root), Outcome::UpToDate);
     assert_eq!(fs::read(root.join("pages/a.md")).unwrap(), b"- base\n");
     let config = fs::read_to_string(root.join(".git/config")).unwrap();
@@ -822,7 +830,7 @@ fn https_initial_setup_uses_existing_token_store_and_retries_without_another_com
         server.operation(None).0.push_initial(&root),
         Outcome::AuthRequired
     );
-    assert!(initial_push_pending(&root));
+    assert!(initial_push_pending(&root, &GIT));
     let tokens = credentials::Tokens::new(f._dir.path().join("device-token"));
     tokens
         .sign_in(&server.url, "token-user", "fixture-token")
@@ -831,11 +839,17 @@ fn https_initial_setup_uses_existing_token_store_and_retries_without_another_com
         test_root_pem: Some(fs::read(certs().path().join("ca.pem")).unwrap()),
         ..TransportOptions::default()
     };
-    let op = Operation::new(Arc::new(tokens), Arc::new(AtomicBool::new(false)), &options).unwrap();
+    let op = Operation::new(
+        Arc::new(tokens),
+        Arc::new(AtomicBool::new(false)),
+        &options,
+        &GIT,
+    )
+    .unwrap();
     assert_eq!(op.push_initial(&root), Outcome::UpToDate);
     assert_eq!(repo.head().unwrap().target(), tip);
     assert_eq!(f.bare.head().unwrap().target(), tip);
-    assert!(!initial_push_pending(&root));
+    assert!(!initial_push_pending(&root, &GIT));
     assert!(!fs::read_to_string(root.join(".git/config"))
         .unwrap()
         .contains("fixture-token"));
@@ -1311,13 +1325,13 @@ fn attribute_repo(root: &Path, files: usize) -> Repository {
 /// The sync admission check's answer, attribute lookups and `.gitattributes`
 /// probes.
 fn sync_check(root: &Path) -> (Result<(), Outcome>, (usize, usize)) {
-    let repo = config_checked(root).unwrap_or_else(|e| panic!("{e:?}"));
+    let repo = config_checked(root, &GIT).unwrap_or_else(|e| panic!("{e:?}"));
     attr_counts::take();
     let result = check_paths(&repo);
     (result, attr_counts::take())
 }
 
-use tine_owner::git_run::{attr_counts, shared_attribute_files};
+use crate::git_run::{attr_counts, shared_attribute_files};
 
 #[test]
 fn sync_check_without_attribute_files_costs_no_lookup_per_file() {
@@ -1407,7 +1421,7 @@ fn sync_still_refuses_conversion_from_every_attribute_source() {
         .set_str("core.autocrlf", "true")
         .unwrap();
     assert!(
-        matches!(config_checked(dir.path()), Err(Outcome::Refused(m)) if m.contains("core.autocrlf"))
+        matches!(config_checked(dir.path(), &GIT), Err(Outcome::Refused(m)) if m.contains("core.autocrlf"))
     );
     // An attribute file that converts nothing: every file is still asked.
     let dir = tempdir();
@@ -1425,7 +1439,7 @@ fn sync_still_refuses_conversion_from_every_attribute_source() {
 /// The #1034 shape on this machine: 25,000 tracked files, no attribute file.
 /// Android itself is not measured here.
 #[test]
-#[ignore = "measurement: cargo test -p tine --lib sync_check_measure_25k -- --ignored --nocapture"]
+#[ignore = "measurement: cargo test -p tine-owner --lib sync_check_measure_25k -- --ignored --nocapture"]
 fn sync_check_measure_25k() {
     let dir = tempdir();
     attribute_repo(dir.path(), 25_000);

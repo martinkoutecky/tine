@@ -33,6 +33,17 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+mod asset_limits;
+
+#[path = "../examples/wasm_window_constants.rs"]
+mod wasm_window_constants;
+
+#[test]
+fn committed_window_constants_match_rust() {
+    let _integration_guard = integration_lock();
+    wasm_window_constants::assert_window_constants_current();
+}
+
 #[path = "c3w_rename_refs.rs"]
 mod c3w_rename_refs;
 

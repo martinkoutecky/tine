@@ -31,16 +31,9 @@ const rustflags = [
 ].filter(Boolean).join(" ");
 
 // Build and validate both modules (glue, size) before replacing any vendored file.
-const markerWords = execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-text", "--example", "task_markers"], {
+const windowConstants = execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-ops", "--example", "wasm_window_constants"], {
   cwd: root, encoding: "utf8",
 });
-const markers = markerWords.trimEnd().split(/\r?\n/).map(line => line.split(" "));
-const [queryMacroNames, beginQueryOpener] = JSON.parse(execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-query", "--example", "query_vocabulary"], {
-  cwd: root, encoding: "utf8",
-}));
-const [assetIngressMaxBytes, desktopRecordingMaxBytes] = JSON.parse(execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-ops", "--example", "asset_intake_limits"], {
-  cwd: root, encoding: "utf8",
-}));
 const built = wasmArtifacts.map(build);
 for (const { dir, rawBytes, maxBytes } of built) assertWithinCeiling(dir, rawBytes, maxBytes);
 for (const { dir, rawBytes, base64Chars, files } of built) {
@@ -246,13 +239,7 @@ __tineHandleMethods(${n}, __tine_raw_${n}, ${JSON.stringify(n)});
     throw new Error("build-wasm: __tineReinstantiate already present in generated .d.ts; refuse to duplicate it.");
   }
   dts = dts.replace(dtsAnchor, `${dtsAnchor}\nexport function __tineReinstantiate(): void;\n`);
-  if (!feature) {
-    bytesTs += `export const TASK_MARKERS = ${JSON.stringify(markers)} as const;\n`;
-    bytesTs += `export const QUERY_MACRO_NAMES = ${JSON.stringify(queryMacroNames)} as const;\n`;
-    bytesTs += `export const BEGIN_QUERY_OPENER = ${JSON.stringify(beginQueryOpener)};\n`;
-    bytesTs += `export const ASSET_INGRESS_MAX_BYTES = ${assetIngressMaxBytes};\n`;
-    bytesTs += `export const DESKTOP_RECORDING_MAX_BYTES = ${desktopRecordingMaxBytes};\n`;
-  }
+  if (!feature) bytesTs += windowConstants;
   return {
     dir,
     maxBytes,

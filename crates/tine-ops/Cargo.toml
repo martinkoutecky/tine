@@ -52,5 +52,5 @@ name = "integration"
 path = "tests/integration.rs"
 
 [[example]]
-name = "asset_intake_limits"
+name = "wasm_window_constants"
 required-features = ["store"]

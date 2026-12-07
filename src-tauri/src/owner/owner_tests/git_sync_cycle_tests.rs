@@ -10,12 +10,13 @@ use std::time::{Duration, Instant};
 use git2::{Oid, Repository, Signature};
 
 use super::Graph;
-use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
-use crate::owner::git_sync_cycle::cycle;
-use crate::owner::{git_status::git_status, GIT};
+use crate::owner::GIT;
 use tine_owner::git_autocommit::{
     self, commit_now, settings_from_json, settings_into_json, GitSettings, Outcome, Policy, MESSAGE,
 };
+use tine_owner::git_status::git_status;
+use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
+use tine_owner::git_sync_cycle::cycle;
 use tine_owner::git_worker_sync::{Class, Credentials, NoCredentials};
 
 fn me() -> Signature<'static> {
@@ -27,6 +28,7 @@ fn operation() -> Operation {
         Arc::new(NoCredentials),
         Arc::new(AtomicBool::new(false)),
         &TransportOptions::default(),
+        &GIT,
     )
     .unwrap()
 }
@@ -133,7 +135,7 @@ fn a_cycle_pushes_pulls_and_stops_at_divergence_without_touching_the_graph() {
     let s = Synced::new();
     let slot = s.graph.slot();
     // Nothing changed on either side: one fetch, no push.
-    let quiet = cycle(&slot, &credentials());
+    let quiet = cycle(&slot, &credentials(), &GIT);
     assert_eq!((quiet.class, quiet.code), (Class::Ok, "up-to-date"));
 
     std::fs::write(s.graph.root.join("pages/b.md"), "- mine\n").unwrap();
@@ -141,16 +143,16 @@ fn a_cycle_pushes_pulls_and_stops_at_divergence_without_touching_the_graph() {
         commit_now(&s.graph.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
-    let pushed = cycle(&slot, &credentials());
+    let pushed = cycle(&slot, &credentials(), &GIT);
     assert_eq!(pushed.code, "pushed");
     assert_eq!(s.remote_tip(), head(&s.repo));
 
     let theirs = s.peer_pushes("pages/a.md", "- from the laptop\n");
-    let pulled = cycle(&slot, &credentials());
+    let pulled = cycle(&slot, &credentials(), &GIT);
     assert_eq!(pulled.code, "pulled", "{pulled:?}");
     assert_eq!(head(&s.repo), theirs);
     assert_eq!(s.disk("pages/a.md"), "- from the laptop\n");
-    let again = cycle(&slot, &credentials());
+    let again = cycle(&slot, &credentials(), &GIT);
     assert_eq!(again.code, "up-to-date", "a pull leaves nothing to push");
 
     // Both sides move: phase 1 stops, the graph and the remote stay as they are.
@@ -160,7 +162,7 @@ fn a_cycle_pushes_pulls_and_stops_at_divergence_without_touching_the_graph() {
         Ok(Outcome::Committed(oid)) => oid,
         other => panic!("{other:?}"),
     };
-    let diverged = cycle(&slot, &credentials());
+    let diverged = cycle(&slot, &credentials(), &GIT);
     assert_eq!(
         (diverged.class, diverged.code),
         (Class::NeedsUser, "diverged")
@@ -181,10 +183,10 @@ fn a_cycle_and_settings_name_a_missing_upstream() {
         .unwrap()
         .remove("branch.main.merge")
         .unwrap();
-    let missing = cycle(&slot, &credentials());
+    let missing = cycle(&slot, &credentials(), &GIT);
     assert_eq!((missing.class, missing.code), (Class::NeedsUser, "refused"));
     assert!(missing.message.contains("upstream"), "{missing:?}");
-    let status = git_status(&s.graph.root, GitSettings::default());
+    let status = git_status(&s.graph.root, GitSettings::default(), &GIT);
     assert!(status.remote.is_none());
     assert!(status.sync_unusable.unwrap().1.contains("upstream"));
 }
@@ -192,7 +194,7 @@ fn a_cycle_and_settings_name_a_missing_upstream() {
 #[test]
 fn settings_name_the_remote_and_refuse_sync_for_a_graph_inside_a_bigger_repository() {
     let s = Synced::new();
-    let status = git_status(&s.graph.root, GitSettings::default());
+    let status = git_status(&s.graph.root, GitSettings::default(), &GIT);
     let remote = status.remote.expect("the tracked remote");
     assert_eq!(
         (remote.name.as_str(), remote.url.as_str()),
@@ -209,7 +211,7 @@ fn settings_name_the_remote_and_refuse_sync_for_a_graph_inside_a_bigger_reposito
     let repo = Repository::init(&outer).unwrap();
     configure(&repo);
     commit_all(&repo, "initial");
-    let nested_status = git_status(&nested, GitSettings::default());
+    let nested_status = git_status(&nested, GitSettings::default(), &GIT);
     assert_eq!(nested_status.unusable, None, "autocommit still works");
     let why = nested_status.sync_unusable.expect("sync is refused").1;
     assert!(why.contains("work tree root"), "{why}");

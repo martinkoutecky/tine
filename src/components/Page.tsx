@@ -6,7 +6,7 @@ import { BlockList } from "../render";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, toLoadablePage, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
@@ -544,7 +544,7 @@ export function PageView(): JSX.Element {
           if (!pageTargetMatchesLoaded(r, held)) {
             const result = await admitRead(routeOwner, () => readJournalTarget(r, routeOwner), dto => dto ? [dto.name] : [], dto => {
               if (!dto) throw new Error(t("journal-selection-unavailable"));
-              const refusal = loadRoutedPage(toLoadablePage(dto, dto.name));
+              const refusal = loadRoutedPage(dto);
               if (refusal) {
                 cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
                 throw new Error(pageLoadRefusalMessage(refusal));
@@ -612,7 +612,7 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            const page = dto ? toLoadablePage(dto, r.name) : pageForMissingTarget(routePageTarget(r));
+            const page = dto ?? pageForMissingTarget(routePageTarget(r));
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {

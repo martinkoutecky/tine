@@ -1,4 +1,5 @@
 use super::*;
+use crate::git_autocommit::test_git::GIT;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -23,8 +24,8 @@ fn payloads(root: &Path) -> BTreeMap<std::path::PathBuf, Vec<u8>> {
 
 pub(crate) fn initialize_fixture(root: &Path, data: &Path, url: &str) {
     let store = tine_store::Store::open(root, Default::default()).unwrap().0;
-    init_graph(&store, root, data).unwrap();
-    configure_remote(root, url).unwrap();
+    init_graph(&store, root, data, &GIT).unwrap();
+    configure_remote(root, url, &GIT).unwrap();
 }
 
 #[test]
@@ -37,7 +38,7 @@ fn init_refuses_an_existing_invalid_git_entry_without_changing_pages() {
         .unwrap()
         .0;
     fs::create_dir(root.join(".git")).unwrap();
-    assert!(init_graph(&store, &root, &dir.path().join("device")).is_err());
+    assert!(init_graph(&store, &root, &dir.path().join("device"), &GIT).is_err());
     assert_eq!(
         fs::read(root.join("pages/a.md")).unwrap(),
         b"- unchanged\r\n"
@@ -83,7 +84,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
         .unwrap()
         .0;
     let before = payloads(&root);
-    init_graph(&store, &root, &dir.path().join("app-data")).unwrap();
+    init_graph(&store, &root, &dir.path().join("app-data"), &GIT).unwrap();
     let after = payloads(&root);
     let changed: Vec<_> = after
         .iter()
@@ -102,7 +103,7 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
     let commit = repo.head().unwrap().peel_to_commit().unwrap();
     assert_eq!(commit.parent_count(), 0);
     assert_eq!(commit.message().unwrap(), "Tine: initial graph");
-    let identity = tine_owner::git_identity::user_identity(&repo, &crate::settings::your_name());
+    let identity = crate::git_identity::user_identity(&repo, &(GIT.user_name)());
     assert_eq!(commit.author().name().unwrap(), identity.name.as_str());
     let tree = commit.tree().unwrap();
     assert!(tree
@@ -115,8 +116,10 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
         page
     );
     assert!(!autocommit::GitSettings::default().policy.commits());
-    assert!(init_graph(&store, &root, &dir.path().join("app-data"))
-        .unwrap_err()
-        .contains("already"));
+    assert!(
+        init_graph(&store, &root, &dir.path().join("app-data"), &GIT)
+            .unwrap_err()
+            .contains("already")
+    );
     report_footprint("init", &root);
 }
