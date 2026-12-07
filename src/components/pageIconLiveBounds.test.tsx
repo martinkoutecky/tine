@@ -10,7 +10,7 @@ import { resetStore, setPageProperty } from "../document";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { acquireAssetBlob, clearAssetBlobCache, seedAssetBlob } from "../assetCache";
 import { applyObservedAssetChanges } from "../assetRefresh";
-import { PageIcon } from "./PageIcon";
+import { PageIcon } from "../render/PageIcon";
 import { NamespaceMacro } from "./Namespace";
 
 const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOkAAAAASUVORK5CYII="), c => c.charCodeAt(0));

@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { pageByName } from "../../src/document/model";
-import { Block, SurfaceContext } from "../../src/components/Block";
+import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { startEditing, endEdit } from "../../src/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
 import { setNoteLayoutRtl } from "../../src/noteLayoutSetting";

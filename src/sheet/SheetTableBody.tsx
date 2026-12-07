@@ -1,8 +1,8 @@
 import { Show, createMemo, type JSX } from "solid-js";
 import { clearOnBindingInvalidated } from "../binding";
-import { InlineText } from "../render/inline";
-import { AstBody } from "../render/body";
-import { BlockRenderBoundary } from "../components/BlockRenderBoundary";
+import { InlineText } from "../render";
+import { AstBody } from "../render";
+import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { blockDirAttr } from "../render/textDirection";
 import { sourceFormatForPage } from "../document";
 import { rowRaw, tableRowTitle } from "./tableFields";

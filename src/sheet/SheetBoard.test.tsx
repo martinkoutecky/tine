@@ -2,7 +2,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { ContextMenu } from "../components/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
 import * as resultActions from "../query/QueryResultTask";

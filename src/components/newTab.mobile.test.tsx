@@ -15,7 +15,7 @@ vi.mock("../inputCapability", async (original) => ({
 }));
 import { ContextMenu } from "./ContextMenu";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { closeContextMenu, closeSwitcher, openContextMenu, openPageContextMenu, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

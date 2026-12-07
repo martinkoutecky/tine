@@ -1,5 +1,5 @@
 import { createMemo, For, Show, type JSX } from "solid-js";
-import { Block } from "./Block";
+import { Block } from "../render";
 import { node } from "../document";
 import { datedThreadRoot, commentMessageIds } from "../document";
 import { t } from "../i18n";

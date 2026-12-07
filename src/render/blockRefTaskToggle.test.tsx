@@ -5,7 +5,7 @@ import { isDirty, node as docNode, pageByName, resetStore, setRaw, undo } from "
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { RefBlocks } from "../components/RefBlocks";
+import { RefBlocks } from "./RefBlocks";
 import { current } from "../navigation";
 import type { BlockDto, PageRead } from "../types";
 import { taskCheckboxState } from "../markers";

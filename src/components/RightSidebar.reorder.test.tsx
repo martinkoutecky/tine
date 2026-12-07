@@ -9,7 +9,7 @@ import { pageByName, resetStore } from "../document";
 import { doc } from "../document/model";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { loadSingle } from "../document/workingSet";
 import { current } from "../navigation";
 import { applySidebarSession, openPageInSidebar, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";

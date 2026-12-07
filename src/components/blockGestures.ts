@@ -29,7 +29,7 @@ import { isRtlContext } from "../render/textDirection";
 import { textareaCaretPoints } from "../editor/caretRows";
 import { FOREIGN_SOURCE_ATTR, clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange } from "../render/spans";
 import { documentOf, isElementTag } from "../windowRealm";
-import { rowHostOf, rowPositionOf, type RowHost } from "./block/embedRowHost";
+import { rowHostOf, rowPositionOf, type RowHost } from "../render/block/embedRowHost";
 import { bodyScopeOf } from "../document";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).

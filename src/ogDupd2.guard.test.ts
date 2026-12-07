@@ -12,11 +12,11 @@ function regexes(path: string): string[] {
   visit(file); return found;
 }
 it("I-12 D15: sole macro recognition belongs to standalone_macro::sole_macro", () => {
-  const ui = readFileSync("src/components/Rendered.tsx","utf8");
+  const ui = readFileSync("src/render/Rendered.tsx","utf8");
   const detect = ui.slice(ui.indexOf("export function detectMacro"), ui.indexOf("// `Block`"));
-  expect(callsImported("src/components/Rendered.tsx", "soleBlockMacro", "src/render/parse", "detectMacro"), "I-12: imitate soleBlockMacro in render/parse.ts; never strip property lines or recognize embed braces").toBe(true);
-  expect(callsImported("src/components/Block.tsx", "detectMacro", "src/components/Rendered"), "I-12: Block recognizes macros through detectMacro").toBe(true);
-  expect(readFileSync("src/components/Block.tsx","utf8"), "I-12: retain the containing format; a Markdown parse of Org adds per-keystroke work").toMatch(/detectMacro\(node\(\)\.raw,\s*fmt\(\)\)/);
+  expect(callsImported("src/render/Rendered.tsx", "soleBlockMacro", "src/render/parse", "detectMacro"), "I-12: imitate soleBlockMacro in render/parse.ts; never strip property lines or recognize embed braces").toBe(true);
+  expect(callsImported("src/render/BlockView.tsx", "detectMacro", "src/render/Rendered"), "I-12: Block recognizes macros through detectMacro").toBe(true);
+  expect(readFileSync("src/render/BlockView.tsx","utf8"), "I-12: retain the containing format; a Markdown parse of Org adds per-keystroke work").toMatch(/detectMacro\(node\(\)\.raw,\s*fmt\(\)\)/);
   expect(detect).not.toMatch(/\.split\(|\.filter\(|\.exec\(/);
   const native = readFileSync("crates/tine-graph-features/src/render_sheets.rs","utf8");
   const sole = native.slice(native.indexOf("pub(super) fn sole_query_macro"),native.indexOf("/// FNV", native.indexOf("pub(super) fn sole_query_macro")));

@@ -3,7 +3,7 @@ import { cellSel } from "../actions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
-import { Block, SurfaceContext } from "../components/Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { ContextMenu } from "../components/ContextMenu";
 import { __sheetTableTestHooks, SheetTable as ActualSheetTable } from "./SheetTable";
 import { DatePicker } from "../components/DatePicker";

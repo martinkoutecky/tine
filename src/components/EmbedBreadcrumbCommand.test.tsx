@@ -6,7 +6,7 @@ import { initParser } from "../render/parse";
 import { STYLE_KNOBS_KEY, initStyleKnobs, styleKnobValues } from "../styleKnobs";
 import { useEditorKind } from "../tests/editorKind";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "../ui";
-import { EmbedMacro } from "./EmbedMacro";
+import { EmbedMacro } from "../render/EmbedMacro";
 import { StyleKnobsSettings } from "./StyleKnobsSettings";
 
 const COMMAND = "ui/toggle-embed-breadcrumbs";

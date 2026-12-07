@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import { pluginManager } from "../../src/plugins/manager";
 import type { PluginSettings } from "../../src/plugins/settings";
 import { galleryThemes } from "../../src/styles/themes";

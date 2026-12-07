@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { doc } from "../../src/document/model";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import { setWorkflow } from "../../src/ui";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";

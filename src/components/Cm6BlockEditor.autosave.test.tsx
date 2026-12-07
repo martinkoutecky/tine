@@ -9,7 +9,7 @@ import { editingId, endEdit } from "../editorController";
 import { initParser } from "../render/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { useEditorKind } from "../tests/editorKind";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";

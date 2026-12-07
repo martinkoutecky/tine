@@ -21,7 +21,7 @@ import { t } from "../i18n";
 import { QueryMacro } from "../query/QueryMacro";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "../render/beginQuery";
-import { detectMacro } from "./Rendered";
+import { detectMacro } from "../render";
 import { ResourceFailure } from "./ResourceFailure";
 import { DEFAULT_JOURNAL_SECTIONS_PAGE, locateSectionsPages, sectionItems, seedSectionsPage, type SectionItem } from "../journalSections";
 import type { Format } from "../types";

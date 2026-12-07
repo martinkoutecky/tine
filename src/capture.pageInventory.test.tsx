@@ -12,7 +12,7 @@ import { initParser } from "./render/parse";
 import type { GraphMeta } from "./types";
 import { mountCapture } from "./tests/captureApp";
 
-vi.mock("./components/Block", () => ({ Block: () => null,
+vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (p: { children: unknown }) => p.children },
 }));
 vi.mock("./editorController", async (original) => ({ ...await original<typeof import("./editorController")>(), startEditing: () => {} }));

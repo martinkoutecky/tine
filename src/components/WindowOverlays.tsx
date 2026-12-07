@@ -9,7 +9,7 @@ import { DatePicker } from "./DatePicker";
 import { FormulaEditor } from "./FormulaEditor";
 import { RenameAliasDialog } from "./RenameAliasDialog";
 import { RenameHelperDialog } from "./RenameHelperDialog";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../render/PageProps";
 import { ExportModal } from "./ExportModal";
 import { PdfExportDialog } from "./PdfExportDialog";
 import { QueryExportDialog } from "../query/ui";

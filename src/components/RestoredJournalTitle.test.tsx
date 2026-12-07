@@ -15,7 +15,7 @@ import { applyParsedSession, buildPersistedSession, parsePersistedSession } from
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
 import { applySidebarSession, rightSidebar } from "../ui";
-import { SurfaceContext } from "./Block";
+import { SurfaceContext } from "../render/BlockView";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
 

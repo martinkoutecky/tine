@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { AstBody } from "../render/body";
-import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
+import { DeferredStandaloneMacro } from "../render/DeferredStandaloneMacro";
 import { renderedBlocks, resetNearObserverForTests } from "../lazyObserve";
 import { boardGroupField, formulaReferenceName } from "../sheet/boardColumns";
 import { stepMonth, optionsUpdater } from "./primitives";

@@ -9,6 +9,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { idOf, mockBlockIds } from "./lib/mock-block-ids.mjs";
+import { screenshotBaseline } from "./lib/screenshot-baseline.mjs";
 
 const out = path.resolve(process.env.E2E_ARTIFACT_DIR || "target/artifacts/og-embed-sticky-898");
 const label = process.env.STICKY_LABEL || (process.env.STICKY_BASE ? "before" : "after");
@@ -30,14 +31,12 @@ const fixtures = [
   dto("Sticky block host", [b("intro-block", "[[Sticky block host]]"), b("block-outer", "Block host ancestor [[Sticky source]]", [b("block-host", `{{embed ((${uuid}))}}`)]), ...tail()]),
 ];
 writeFileSync(path.join(out, "synthetic-graph.json"), JSON.stringify(fixtures, null, 2));
-const beforeFiles = ["src/components/Block.tsx", "src/components/StickyAncestor.tsx", "src/editor/caretReveal.ts"];
-const server = await createServer({ server: { port: Number(process.env.STICKY_PORT || 5298), strictPort: false }, plugins: [{
-  name: "sticky-embed-baseline", enforce: "pre",
-  load(id) {
-    const old = beforeFiles.find(name => id.split("?")[0].endsWith(`/${name}`));
-    if (old && process.env.STICKY_BASE) return execFileSync("git", ["show", `${process.env.STICKY_BASE}:${old}`], { encoding: "utf8" });
-  },
-}] });
+const baseline = screenshotBaseline(process.env.STICKY_BASE, [
+  ["src/render/BlockView.tsx", "src/components/Block.tsx"],
+  ["src/render/StickyAncestor.tsx", "src/components/StickyAncestor.tsx"],
+  ["src/editor/caretReveal.ts"],
+]);
+const server = await createServer({ server: { port: Number(process.env.STICKY_PORT || 5298), strictPort: false }, plugins: [baseline] });
 // Fixture block -> the core's id: source root and branch, the 70 embedded rows, the two embed hosts.
 let id;
 let browser, page;

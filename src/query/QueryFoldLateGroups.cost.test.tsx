@@ -4,7 +4,7 @@
 // often as a root drawn with no press does.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block, SurfaceContext } from "../components/Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetStore } from "../document";

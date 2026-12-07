@@ -7,8 +7,8 @@ import { resetStore } from "../document";
 import { RightSidebar } from "./RightSidebar";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
-vi.mock("./Block", async (original) => {
-  const actual = await original<typeof import("./Block")>();
+vi.mock("../render/BlockView", async (original) => {
+  const actual = await original<typeof import("../render/BlockView")>();
   return { ...actual, Block: (props: { id: string }) => {
     const [value] = createResource(() => load(props.id));
     return <div data-test-block={props.id}>{value()}</div>;

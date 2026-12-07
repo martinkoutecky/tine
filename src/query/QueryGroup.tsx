@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, onMount, onCleanup, untrack, useContext, type JSX } from "solid-js";
-import { SurfaceContext } from "../components/Block";
+import { SurfaceContext } from "../render";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import type { RefGroup, PageKind } from "../types";

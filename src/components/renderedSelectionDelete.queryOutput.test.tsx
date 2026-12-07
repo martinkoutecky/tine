@@ -15,9 +15,9 @@ import { editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { editorIn } from "../tests/editorDriver";
-import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
+import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
 
 beforeAll(async () => {
   await initParser();

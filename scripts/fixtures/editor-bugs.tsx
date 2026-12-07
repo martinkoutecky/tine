@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { pageByName } from "../../src/document/model";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";

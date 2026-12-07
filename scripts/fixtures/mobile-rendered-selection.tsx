@@ -4,7 +4,7 @@ import { initParser } from "../../src/render/parse";
 import { loadSingle } from "../../src/document/workingSet";
 import { node, pageByName } from "../../src/document/model";
 import { editingId, startEditing } from "../../src/editorController";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import { MobileKeyboardToolbar } from "../../src/components/MobileKeyboardToolbar";
 import { RenderedSelectionToolbar } from "../../src/components/RenderedSelectionToolbar";
 import "../../src/styles/inter.css";
