@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_core::doc::Document;
+use tine_names::{PageKind, Request};
 
 /// Every file under `root`, graph-relative, with its bytes (hidden and
 /// non-page files included: the listing must leave them out itself).
@@ -68,7 +69,10 @@ pub(super) fn answers(graph: &WholeGraph, root: &str, times: bool) -> Vec<String
         out.push(clean(format!(
             "{} -> {:?} / {:?}",
             entry.name,
-            graph.resolve(&entry.name, entry.is_journal),
+            graph.resolve(Request::legacy(
+                &entry.name,
+                PageKind::from_journal(entry.is_journal)
+            )),
             graph.backlinks(&entry.name).map(|groups| groups.len())
         )));
     }

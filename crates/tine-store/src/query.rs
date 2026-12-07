@@ -618,7 +618,7 @@ pub(crate) fn graph_equivalent_page_names_with(
     let target_day = (!ordinary(&target_key))
         .then(|| {
             format
-                .parse(target)
+                .parse_stem(target)
                 .or_else(|| edges.date(&target_key).map(JournalDate::from_ordinal))
         })
         .flatten();
@@ -633,7 +633,7 @@ pub(crate) fn graph_equivalent_page_names_with(
             edges
                 .date(key)
                 .map(JournalDate::from_ordinal)
-                .or_else(|| format.parse(key))
+                .or_else(|| format.parse_stem(key))
         };
         let Some(day) = day else { return Vec::new() };
         if !visited_days.borrow_mut().insert(day) {
@@ -2440,6 +2440,7 @@ fn touch_page() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_names::Request;
 
     #[test]
     fn malformed_advanced_query_returns_unsupported() {
@@ -2473,15 +2474,15 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("Plain", false),
+            graph.resolve(Request::legacy("Plain", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
-            graph.resolve("Blocky", false),
+            graph.resolve(Request::legacy("Blocky", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(!matches!(
-            graph.resolve("Left", false),
+            graph.resolve(Request::legacy("Left", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         drop(graph);
@@ -2507,11 +2508,11 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(matches!(
-            graph.resolve("Novel", false),
+            graph.resolve(Request::legacy("Novel", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         assert!(matches!(
-            graph.resolve("Vacant", false),
+            graph.resolve(Request::legacy("Vacant", PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         ));
         let snapshot = graph.test_read_snapshot();

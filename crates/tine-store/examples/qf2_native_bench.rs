@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
+use tine_names::Request;
 use tine_names::{PageId, PageKind};
 use tine_query::{ir::ExecutionContext, parse_query_text, QueryDialect as Dialect};
 use tine_store::{
@@ -126,7 +127,7 @@ fn main() {
     };
     let first = timed(|| {
         store
-            .page_named(first_name, PageKind::Page)
+            .page_named(Request::legacy(first_name, PageKind::Page))
             .unwrap()
             .unwrap()
             .doc
@@ -158,8 +159,16 @@ fn main() {
         // First open after readiness, then identical repeat, through the command's store door.
         for name in ["QF2 Small", "QF2 Sixty"] {
             out[name] = json!([
-                timed(|| store.page_named(name, PageKind::Page).unwrap().unwrap().doc),
-                timed(|| store.page_named(name, PageKind::Page).unwrap().unwrap().doc),
+                timed(|| store
+                    .page_named(Request::legacy(name, PageKind::Page))
+                    .unwrap()
+                    .unwrap()
+                    .doc),
+                timed(|| store
+                    .page_named(Request::legacy(name, PageKind::Page))
+                    .unwrap()
+                    .unwrap()
+                    .doc),
             ]);
             out[format!("{name}ById")] = timed(|| {
                 store
@@ -184,7 +193,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(2));
         out["pageDuringFocus"] = timed(|| {
             store
-                .page_named("QF2 Sixty", PageKind::Page)
+                .page_named(Request::legacy("QF2 Sixty", PageKind::Page))
                 .unwrap()
                 .unwrap()
                 .doc
@@ -198,7 +207,10 @@ fn main() {
             let begin = Instant::now();
             for i in 0..600 {
                 let name = ["QF2 Small", "QF2 Sixty", "QF2 Big"][i % 3];
-                let _ = store.page_named(name, PageKind::Page).unwrap().unwrap();
+                let _ = store
+                    .page_named(Request::legacy(name, PageKind::Page))
+                    .unwrap()
+                    .unwrap();
                 if i % 6 == 0 {
                     search(&store, ["the", "qf2rareprobe"][i / 6 % 2]);
                 }

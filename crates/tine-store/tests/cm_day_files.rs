@@ -8,6 +8,7 @@
 
 use std::fs;
 use std::path::Path;
+use tine_names::Request;
 
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Day, EditKind, InventoryScope, SaveBase, Store};
@@ -46,7 +47,8 @@ fn existing(target: &Resolved) -> Vec<String> {
 
 /// The file `name` opens through `page_named`, with the kind it reads as.
 fn opens(store: &Store, name: &str, kind: PageKind) -> Option<(String, PageKind)> {
-    (store.page_named(name, kind).unwrap()).map(|read| (read.id.as_str().to_owned(), read.doc.kind))
+    (store.page_named(Request::legacy(name, kind)).unwrap())
+        .map(|read| (read.id.as_str().to_owned(), read.doc.kind))
 }
 
 #[test]
@@ -71,7 +73,7 @@ fn a_date_named_pages_file_alone_is_the_day_and_stays_where_it_is() {
         ("Nov 2nd, 2026", false),
     ] {
         assert_eq!(
-            existing(&view.resolve(name, is_journal)),
+            existing(&view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))),
             [day.clone()],
             "{name}"
         );
@@ -125,7 +127,11 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     let view = store.whole_graph().unwrap();
     let both = ["journals/2026_11_02.md", "pages/2026-11-02.md"];
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
-        assert_eq!(existing(&view.resolve(name, is_journal)), both, "{name}");
+        assert_eq!(
+            existing(&view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))),
+            both,
+            "{name}"
+        );
     }
     assert_eq!(store.journal_id(NOV_2, true).as_str(), both[0]);
     assert_eq!(store.journal_id(NOV_2, false).as_str(), both[0]);
@@ -146,9 +152,12 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     // Only the opening file contributes: the loser's alias names nothing and
     // its reference counts for no page.
     assert!(
-        matches!(view.resolve("Loser Alias", false), Resolved::Absent { .. }),
+        matches!(
+            view.resolve(Request::legacy("Loser Alias", PageKind::Page)),
+            Resolved::Absent { .. }
+        ),
         "{:?}",
-        view.resolve("Loser Alias", false)
+        view.resolve(Request::legacy("Loser Alias", PageKind::Page))
     );
     assert!(view.backlinks("Only From The Loser").unwrap().is_empty());
     assert_eq!(
@@ -203,7 +212,7 @@ fn before_the_first_view_a_day_opens_the_same_file() {
         );
         let view = store.whole_graph().unwrap();
         assert_eq!(
-            existing(&view.resolve("Nov 2nd, 2026", true))[0],
+            existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal)))[0],
             expected,
             "journal file present: {journal}"
         );
@@ -218,16 +227,16 @@ fn a_title_that_is_a_date_makes_the_file_that_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve("Nov 2nd, 2026", true)),
+        existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal))),
         ["pages/meeting.md"]
     );
     assert_eq!(
-        existing(&view.resolve("2026-11-02", false)),
+        existing(&view.resolve(Request::legacy("2026-11-02", PageKind::Page))),
         ["pages/meeting.md"]
     );
     assert_eq!(store.journal_id(NOV_2, true).as_str(), "pages/meeting.md");
     assert!(matches!(
-        view.resolve("meeting", false),
+        view.resolve(Request::legacy("meeting", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     assert_eq!(bytes(dir.path(), &files), before);
@@ -241,7 +250,7 @@ fn a_date_named_org_file_is_the_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve("Nov 2nd, 2026", true)),
+        existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal))),
         ["pages/2026-11-02.org"]
     );
     assert_eq!(
@@ -327,7 +336,10 @@ fn short_year_stems_read_like_other_non_date_files() {
                         || read.doc.kind != control.doc.kind
                         || row.day.is_some()
                         || !matches!(
-                            view.resolve(&format!("{padded}-11-02"), true),
+                            view.resolve(Request::legacy(
+                                &format!("{padded}-11-02"),
+                                PageKind::Journal
+                            )),
                             Resolved::Absent { .. }
                         )
                     {
@@ -358,7 +370,10 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
         let store = Arc::new(store);
         let view = store.whole_graph().unwrap();
         let link = view.link_target("0026-11-02");
-        let target = view.resolve(&link.name, link.is_journal);
+        let target = view.resolve(Request::legacy(
+            &link.name,
+            PageKind::from_journal(link.is_journal),
+        ));
         let Resolved::Absent { id, .. } = target else {
             panic!("the padded day has no file beside {path}: {target:?}");
         };
@@ -431,7 +446,7 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
     let link = view.link_target(spelling);
     assert!(link.is_journal);
     assert_eq!(
-        existing(&view.resolve(&link.name, true)),
+        existing(&view.resolve(Request::legacy(&link.name, PageKind::Journal))),
         [
             "journals/0026-11-02.md",
             "pages/02-11-26.md",
@@ -439,7 +454,7 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
         ]
     );
     assert_eq!(
-        existing(&view.resolve("0002-11-26", true)),
+        existing(&view.resolve(Request::legacy("0002-11-26", PageKind::Journal))),
         ["journals/0002-11-26.md"]
     );
     assert_eq!(
@@ -465,7 +480,10 @@ fn a_short_year_authored_title_opens_as_an_ordinary_page() {
             exact.doc.name,
             exact.doc.kind,
             opens(&store, "Nov 2nd, 26", PageKind::Page),
-            matches!(view.resolve("Nov 2nd, 0026", true), Resolved::Absent { .. }),
+            matches!(
+                view.resolve(Request::legacy("Nov 2nd, 0026", PageKind::Journal)),
+                Resolved::Absent { .. }
+            ),
         ));
         assert_eq!(exact.doc.blocks[0].raw, "notes");
         assert_eq!(bytes(dir.path(), &files), before);
@@ -495,7 +513,9 @@ fn a_short_year_link_opens_the_existing_ordinary_page() {
     let link = view.link_target("26-11-02");
     assert_eq!(link.name, "26-11-02");
     assert!(!link.is_journal);
-    let opened = store.page_named(&link.name, PageKind::Page).unwrap();
+    let opened = store
+        .page_named(Request::legacy(&link.name, PageKind::Page))
+        .unwrap();
     assert_eq!(bytes(dir.path(), &files), before);
     let opened = opened.expect("the linked page opens");
     assert_eq!(opened.id.as_str(), path);
@@ -516,7 +536,10 @@ fn configured_file_names_use_their_own_year_field() {
         let view = store.whole_graph().unwrap();
         actual.push((
             opens(&store, query, PageKind::Journal),
-            matches!(view.resolve(query, true), Resolved::Absent { .. }),
+            matches!(
+                view.resolve(Request::legacy(query, PageKind::Journal)),
+                Resolved::Absent { .. }
+            ),
         ));
         assert_eq!(
             store.page(&PageId::from(path)).unwrap().doc.blocks[0].raw,
@@ -581,7 +604,10 @@ fn a_short_year_link_reopens_the_page_it_created() {
         let link = view.link_target(name);
         assert_eq!(link.name, name);
         assert!(!link.is_journal);
-        let Resolved::Absent { id, .. } = view.resolve(&link.name, link.is_journal) else {
+        let Resolved::Absent { id, .. } = view.resolve(Request::legacy(
+            &link.name,
+            PageKind::from_journal(link.is_journal),
+        )) else {
             panic!("expected an uncreated page for {name}");
         };
         assert_eq!(id.as_str(), path);
@@ -621,7 +647,9 @@ fn a_short_year_link_reopens_the_page_it_created() {
         let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
         let view = reopened.whole_graph().unwrap();
         let link = view.link_target(name);
-        let opened = reopened.page_named(&link.name, PageKind::Page).unwrap();
+        let opened = reopened
+            .page_named(Request::legacy(&link.name, PageKind::Page))
+            .unwrap();
         if link.is_journal
             || !opened.is_some_and(|read| {
                 read.id == id
@@ -667,14 +695,20 @@ fn month_day_page(day_file: &str) {
             .map(|e| (&e.name, e.is_journal))
             .collect::<Vec<_>>()
     );
-    assert_eq!(existing(&view.resolve("11-02", false)), ["pages/11-02.md"]);
+    assert_eq!(
+        existing(&view.resolve(Request::legacy("11-02", PageKind::Page))),
+        ["pages/11-02.md"]
+    );
     assert!(!view.link_target("11-02").is_journal);
     assert_eq!(
         opens(&store, "11-02", PageKind::Page),
         Some(("pages/11-02.md".to_owned(), PageKind::Page))
     );
     // The day itself is still reached by a spelling that names it.
-    assert_eq!(existing(&view.resolve("2026-11-02", false)), [day_file]);
+    assert_eq!(
+        existing(&view.resolve(Request::legacy("2026-11-02", PageKind::Page))),
+        [day_file]
+    );
     let row = view.inventory(InventoryScope::File(&PageId::from(day_file)));
     assert_eq!(row.0[0].name, "Nov 2nd, 2026");
     assert_eq!(store.journal_id(NOV_2, true).as_str(), day_file);
@@ -700,7 +734,7 @@ fn day_answers(store: &Store, days: &[Day], names: &[&str]) -> Vec<String> {
         for is_journal in [false, true] {
             out.push(format!(
                 "{name} ({is_journal}): {:?}",
-                view.resolve(name, is_journal)
+                view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))
             ));
         }
     }
@@ -759,7 +793,7 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
     settle(&store, "outside retitle", |store| {
         let view = store.whole_graph().unwrap();
         matches!(
-            view.resolve("Nov 4th, 2026", true),
+            view.resolve(Request::legacy("Nov 4th, 2026", PageKind::Journal)),
             Resolved::Existing { .. }
         )
     });
@@ -801,7 +835,7 @@ fn deleting_a_short_year_day_winner_promotes_its_twin() {
     fs::remove_file(dir.path().join(rels[1])).unwrap();
     settle(&store, "outside delete", |store| {
         let view = store.whole_graph().unwrap();
-        matches!(view.resolve("2026-11-02", true), Resolved::Existing { id, others, .. }
+        matches!(view.resolve(Request::legacy("2026-11-02", PageKind::Journal)), Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/B.md" && others.is_empty())
     });
     let (days, names) = ([NOV_2], ["2026-11-02"]);
@@ -821,7 +855,7 @@ fn a_day_with_no_file_is_created_in_the_journals_directory() {
     let (_dir, store) = graph(&files);
     let view = store.whole_graph().unwrap();
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
-        match view.resolve(name, is_journal) {
+        match view.resolve(Request::legacy(name, PageKind::from_journal(is_journal))) {
             Resolved::Absent { id, .. } => {
                 assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}")
             }

@@ -7,7 +7,6 @@ import { pageLink, blockLink } from "./deepLinks";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { ContextMenu } from "./components/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
-import { pageIdentityKey } from "./pageIdentity";
 import { resetPageIndex } from "./pageIndex";
 import { journalTitle, appNow } from "./journal";
 import { editingId } from "./editorController";
@@ -20,6 +19,8 @@ import { setToasts, toasts } from "./toasts";
 import { invalidateBinding } from "./binding";
 import { resetPaneLayoutToSingle, splitPane, focusPane, paneRouter } from "./navigation/panes";
 import { current as currentRouter } from "./navigation";
+import { openMockGraph } from "./mockGraph";
+import { graphReads } from "./graphForwards";
 const id = "11111111-1111-4111-8111-111111111111";
 const root = "/fixture";
 const dto = { id: "pages/日本.md", name: "日本", kind: "page" as const, title: "日本", pre_block: null,
@@ -165,14 +166,30 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("a graph-less page (Spotlight, Open page intent) opens the existing page of the open graph", async () => {
     const api = await setup();
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
-      { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] } });
+    const read = vi.spyOn(api, "getPage").mockResolvedValue(dto);
     await openTineLink({ kind: "url", url: `tine://page/${encodeURIComponent(dto.name.toLowerCase())}` });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
+    // One owner read of the written name, with no kind.
+    expect(read.mock.calls).toEqual([[dto.name.toLowerCase()]]);
+  });
+  it("a graph-less page address opens what the owner opens for the written name", async () => {
+    const api = await setup();
+    const core = openMockGraph(new Map(Object.entries({
+      "logseq/config.edn": '{:journal/page-title-format "yyyy_dd_MM" :journal/file-name-format "yyyy_MM_dd"}\n',
+      "journals/2026_11_04.md": "- November 4 body\n",
+      "pages/Owner.md": "alias:: Al\n\n- Owner body\n",
+    })));
+    vi.spyOn(api, "getPage").mockImplementation(graphReads(core.read).getPage);
+    // Crossed formats: `2026_04_11` is Nov 4's own title.
+    await openTineLink({ kind: "url", url: "tine://page/2026_04_11" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", path: "journals/2026_11_04.md" });
+    await openTineLink({ kind: "url", url: "tine://page/al" });
+    expect(currentRouter().route()).toMatchObject({ kind: "page", path: "pages/Owner.md" });
+    core.current().retire();
   });
   it("a missing page is an error and nothing is created", async () => {
     const api = await setup(); const before = currentRouter().route(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [] } });
+    vi.spyOn(api, "getPage").mockResolvedValue(null);
     await openTineLink({ kind: "url", url: "tine://page/Gone" });
     expect(currentRouter().route()).toEqual(before);
     expect(save).not.toHaveBeenCalled();

@@ -10,6 +10,7 @@ use tine_graph_features::publish_query::{
 };
 use tine_graph_features::quick_share;
 use tine_names::Resolved;
+use tine_names::{PageKind, Request};
 use tine_store::Store;
 
 use crate::quick_share::snapshot_graph;
@@ -249,7 +250,7 @@ fn files(private: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'stati
 /// exported ones, so the closure test is not vacuous.
 fn assert_private_pages_matter(store: &Store) {
     let view = store.whole_graph().unwrap();
-    match view.resolve("Topic", false) {
+    match view.resolve(Request::legacy("Topic", PageKind::Page)) {
         tine_names::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
         other => panic!("Topic resolves to {other:?}"),
     }
@@ -365,11 +366,11 @@ fn source_snapshots_are_closed_by_the_exported_documents() {
     // name (the private declarer would make it an empty alias live).
     let browser = snapshot_graph(&doc_b["snapshot"]);
     assert!(
-        matches!(browser.resolve("Empty Name", false), Resolved::Existing { id, .. }
+        matches!(browser.resolve(Request::legacy("Empty Name", PageKind::Page)), Resolved::Existing { id, .. }
         if id.as_str() == "pages/Empty Name.md")
     );
     assert!(
-        matches!(browser.resolve("Topic", false), Resolved::Existing { others, .. }
+        matches!(browser.resolve(Request::legacy("Topic", PageKind::Page)), Resolved::Existing { others, .. }
         if others.is_empty())
     );
 
@@ -458,7 +459,7 @@ fn a_generated_home_never_shadows_an_answered_name() {
         let graph = snapshot_graph(&snapshot);
         assert_eq!(graph.config().default_home.as_deref(), Some(renamed));
         assert!(
-            matches!(graph.resolve(renamed, false), Resolved::Existing { id, .. } if !id.as_str().is_empty())
+            matches!(graph.resolve(Request::legacy(renamed, PageKind::Page)), Resolved::Existing { id, .. } if !id.as_str().is_empty())
         );
         let target = graph.link_target(name);
         let expected = match name {
@@ -480,7 +481,7 @@ fn a_generated_home_never_shadows_an_answered_name() {
     let graph = snapshot_graph(&doc["snapshot"]);
     assert_eq!(graph.config().default_home.as_deref(), Some("Nowhere"));
     assert!(matches!(
-        graph.resolve("Nowhere", false),
+        graph.resolve(Request::legacy("Nowhere", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     let root = tempfile::tempdir().unwrap();
@@ -587,7 +588,7 @@ fn multiline_journal_name_uses_ordinary_home_collision_rules() {
             Some("Nov 22nd, 2026 (export)")
         );
         let home = graph.corpus(Some("Nov 22nd, 2026 (export)"), true);
-        assert_eq!(home.pages[0].kind, tine_names::PageKind::Page);
+        assert_eq!(home.pages[0].kind, PageKind::Page);
         let root = tempfile::tempdir().unwrap();
         let refused = share_document(root.path(), CLASH, &request).unwrap_err();
         assert!(refused.contains("journal date"), "{refused}");

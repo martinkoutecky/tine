@@ -104,6 +104,19 @@ beforeEach(() => {
 });
 
 describe("today's sections (GH #605)", () => {
+  it("uses the same marked page as Settings when file order and name order differ", async () => {
+    h.marked = ["Zebra", "apple"];
+    for (const name of h.marked) {
+      h.pages.set(name, { name, kind: "page", title: name, pre_block: null, blocks: [block(`{{query (page "${name}")}}`)] });
+    }
+    const { div, dispose } = await mount();
+    try {
+      expect(bodies(div)).toEqual(['query (page "apple")']);
+      const [settingsPage] = await locateSectionsPages();
+      expect(settingsPage).toBe(div.querySelector("[data-sections-page]")?.getAttribute("data-sections-page"));
+    } finally { dispose(); }
+  });
+
   it("GX4: unrelated saves leave discovery and content alone; page, marker, full and gaps refresh the right answers", async () => {
     bumpGraphEpoch();
     let rev = 0;

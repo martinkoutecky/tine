@@ -600,6 +600,7 @@ pub(crate) fn start_slot_events(app: tauri::AppHandle, label: String, slot: &Arc
 mod tests {
     use super::*;
     use tine_names::PageKind;
+    use tine_names::Request;
 
     #[test]
     fn live_config_publications_carry_the_read_problem_and_its_recovery() {
@@ -760,7 +761,12 @@ mod tests {
         assert_eq!(selected_watch_mode(Some("poll")), WatchMode::Poll);
         let source = include_str!("watcher.rs");
         let selection = &source[source.find("fn watch_mode(").unwrap()..];
-        let selection = &selection[..selection.find("#[tauri::command]").unwrap()];
+        let end = ["#[tauri::command]", "#[tine_interface::command]"]
+            .into_iter()
+            .filter_map(|attribute| selection.find(attribute))
+            .min()
+            .unwrap();
+        let selection = &selection[..end];
         assert!(
             !selection.contains("target_os"),
             "the watch-mode default must not vary by platform (master 7e1b6ec42)"
@@ -1207,7 +1213,7 @@ mod tests {
             .expect("conflict copy publishes");
         assert_eq!(window_events(&change), (vec![], true));
         assert!(matches!(
-            slot.store.whole_graph().unwrap().resolve("New", false),
+            slot.store.whole_graph().unwrap().resolve(Request::legacy("New", PageKind::Page)),
             tine_names::Resolved::Existing { id, others, .. }
                 if id.as_str() == "pages/New.md" && others.is_empty()
         ));

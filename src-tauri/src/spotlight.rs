@@ -32,6 +32,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use tine_base::format::Format;
 use tine_names::PageKind;
+use tine_names::Request;
 
 /// The longest excerpt shown under a result, in characters.
 const EXCERPT_CHARS: usize = 120;
@@ -368,10 +369,10 @@ fn changed_page(
     kind: Option<PageKind>,
 ) -> Result<Option<tine_store::PageRead>, tine_store::StoreError> {
     match kind {
-        Some(kind) => store.page_named(name, kind),
-        None => match store.page_named(name, PageKind::Page)? {
+        Some(kind) => store.page_named(Request::legacy(name, kind)),
+        None => match store.page_named(Request::legacy(name, PageKind::Page))? {
             Some(read) => Ok(Some(read)),
-            None => store.page_named(name, PageKind::Journal),
+            None => store.page_named(Request::legacy(name, PageKind::Journal)),
         },
     }
 }

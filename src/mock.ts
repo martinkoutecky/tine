@@ -86,7 +86,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
         meta: { ...meta, root: "/mock/graph", guide_announced: mockGuideAnnounced } };
     },
     async listKnownGraphs() {
-      return [{ path: "/mock/graph", name: "graph" }];
+      return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
     },
     async inspectGraphAccess(path: string) {
       return { graph_root: path || "/mock/graph", external_assets_path: null, approved: true };

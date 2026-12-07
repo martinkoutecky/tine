@@ -1,5 +1,6 @@
 //! GH #905: an external move must retire the checkpoint's old path.
 use super::*;
+use tine_names::Request;
 
 #[test]
 fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
@@ -27,7 +28,11 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
             vec![],
         );
     }
-    match store.whole_graph().unwrap().resolve("A", false) {
+    match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("A", PageKind::Page))
+    {
         Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/sub/A.md");
             assert!(others.is_empty());
@@ -52,7 +57,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let store = open_cp(root.path(), &cp);
     store.whole_graph_reconciled().unwrap();
     let read = store
-        .page_named("Survey test", PageKind::Page)
+        .page_named(Request::legacy("Survey test", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(read.id.as_str(), old_path);
@@ -66,7 +71,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let store = open_cp(root.path(), &cp);
     let view = store.whole_graph_reconciled().unwrap();
     assert_eq!(load_outcome(&store), "loaded");
-    match view.resolve("Survey test", false) {
+    match view.resolve(Request::legacy("Survey test", PageKind::Page)) {
         Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), new_path);
             assert!(others.is_empty(), "stale claimant: {others:?}");
@@ -75,7 +80,7 @@ fn an_external_move_while_closed_retires_every_old_path() {
     }
     assert_eq!(
         store
-            .page_named("Survey test", PageKind::Page)
+            .page_named(Request::legacy("Survey test", PageKind::Page))
             .unwrap()
             .unwrap()
             .id
@@ -131,7 +136,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     let store = open_cp(root.path(), &cp);
     let view = store.whole_graph_reconciled().unwrap();
     assert_eq!(load_outcome(&store), "decode");
-    match view.resolve("A", false) {
+    match view.resolve(Request::legacy("A", PageKind::Page)) {
         Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/sub/A.md");
             assert!(
@@ -143,7 +148,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     }
     assert_eq!(
         store
-            .page_named("A", PageKind::Page)
+            .page_named(Request::legacy("A", PageKind::Page))
             .unwrap()
             .unwrap()
             .id
@@ -201,7 +206,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         let view = store.whole_graph_reconciled().unwrap();
         assert_eq!(load_outcome(&store), "decode", "{site}");
         assert!(
-            matches!(view.resolve("A", false), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
+            matches!(view.resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
         );
         assert_eq!(fs::read(&real).unwrap(), bytes);
         assert!(!root.path().join("pages/A.md").exists());
@@ -234,12 +239,12 @@ fn a_sync_style_move_while_running_retires_the_old_path() {
     .unwrap();
     store.refresh(Depth::Stamps).unwrap();
     assert!(
-        matches!(store.whole_graph().unwrap().resolve("A", false), Resolved::Existing { others, .. } if others.len() == 1)
+        matches!(store.whole_graph().unwrap().resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { others, .. } if others.len() == 1)
     );
     fs::remove_file(root.path().join("pages/A.md")).unwrap();
     store.refresh(Depth::Stamps).unwrap();
     assert!(
-        matches!(store.whole_graph().unwrap().resolve("A", false), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
+        matches!(store.whole_graph().unwrap().resolve(Request::legacy("A", PageKind::Page)), Resolved::Existing { id, others, .. } if id.as_str() == "pages/sub/A.md" && others.is_empty())
     );
     store.close();
 }

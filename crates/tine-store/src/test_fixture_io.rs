@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_names::PageKind;
+use tine_names::Request;
 use tine_store::{PageHost, PageOperation, Store};
 
 pub(crate) fn atomic_write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
@@ -75,7 +76,7 @@ pub(crate) fn delete(
         let file = match store
             .whole_graph()
             .unwrap()
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(Request::legacy(name, kind))
         {
             tine_names::Resolved::Existing { id, .. } => {
                 Some(store.path_for_os_handoff(&id.file(), false).unwrap())

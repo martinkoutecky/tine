@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use tine_names::{PageKind, Request};
 
 use tine_query::ir::ExecutionContext;
 
@@ -375,8 +376,11 @@ fn parity(root: &Path) -> (usize, usize) {
             for reference in block.projection().reference_source().explicit {
                 let key = page_key(&reference.name);
                 for name in tine_core::refs::namespace_refs(&key) {
-                    if format.parse(name).is_none()
-                        && matches!(graph.resolve(name, false), Resolved::Absent { .. })
+                    if format.parse_stem(name).is_none()
+                        && matches!(
+                            graph.resolve(Request::legacy(name, PageKind::Page)),
+                            Resolved::Absent { .. }
+                        )
                     {
                         fileless.insert(name.to_owned());
                     }
@@ -492,7 +496,7 @@ fn links_near_k2_on_the_realistic_graph() {
         .corpus(None, false)
         .pages
         .iter()
-        .filter(|page| page.kind == tine_names::PageKind::Page)
+        .filter(|page| page.kind == PageKind::Page)
         .map(|page| page.name.clone())
         .collect();
     // Two seeds: an ordinary page, and the most linked-to of a sample (a hub,

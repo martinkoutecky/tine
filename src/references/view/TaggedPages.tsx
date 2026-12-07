@@ -14,6 +14,7 @@ import { createCollapsedRevision } from "../../collapsedRevision";
 import { StaleReferenceCount } from "./StaleReferenceCount";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { createGraphResource } from "../../graphResource";
+import { comparePageListNames } from "../../pages";
 
 /** OG page.cljs tagged-pages: list pages whose page tags contain this name or,
  * unlike OG (GH #715), any name in its alias group, the same group Linked
@@ -40,7 +41,7 @@ export function TaggedPages(props: { name: string }): JSX.Element {
       const diagnostic = answer.diagnostics?.find(item => !item.disabled);
       if (diagnostic) throw new Error(diagnostic.message);
       if (answer.anchor !== "page") throw new Error("Expected tagged pages");
-      return { key: key(), at: { rev: BigInt(rev), tick: startTick }, answer: { ...answer, pages: [...answer.pages].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())) } };
+      return { key: key(), at: { rev: BigInt(rev), tick: startTick }, answer: { ...answer, pages: [...answer.pages].sort((a, b) => comparePageListNames(a.name, b.name)) } };
     },
   );
   const shown = () => readOr(answer, undefined, "tagged pages");

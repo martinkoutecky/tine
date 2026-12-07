@@ -1,4 +1,5 @@
 use std::fs;
+use tine_names::Request;
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{EditKind, SaveBase, Store};
 
@@ -64,7 +65,10 @@ fn normalization_alias_opens_only_the_listed_disk_spelling() {
     store.whole_graph().unwrap();
     let read = store.page(&PageId::from(alias)).unwrap();
     assert_eq!(read.id.as_str(), listed);
-    let Resolved::Existing { id, others, .. } = store.whole_graph().unwrap().resolve("café", false)
+    let Resolved::Existing { id, others, .. } = store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("café", PageKind::Page))
     else {
         panic!("the listed page must resolve");
     };
@@ -88,7 +92,10 @@ fn nonportable_graph_text_path_is_outside_page_scope() {
     .unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Unsafe path", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Unsafe path", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     drop(store);
@@ -115,11 +122,14 @@ fn title_property_owns_page_name_through_store() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Effective", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Effective", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     let page = store
-        .page_named("Effective", PageKind::Page)
+        .page_named(Request::legacy("Effective", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(page.doc.name, "Effective");
@@ -138,11 +148,17 @@ fn title_property_owns_page_name_through_store() {
     .unwrap();
     store.refresh(tine_store::Depth::Stamps).unwrap();
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Renamed", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Renamed", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Effective", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Effective", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     assert!(store
@@ -153,7 +169,7 @@ fn title_property_owns_page_name_through_store() {
         .iter()
         .any(|group| group.page == "Referrer"));
     let mut renamed = store
-        .page_named("Renamed", PageKind::Page)
+        .page_named(Request::legacy("Renamed", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(renamed.doc.name, "Renamed");
@@ -167,11 +183,17 @@ fn title_property_owns_page_name_through_store() {
         )
         .unwrap();
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Saved", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Saved", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Renamed", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Renamed", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     assert!(store
@@ -209,16 +231,22 @@ fn ordinary_page_outside_standard_directories_is_discoverable() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Archived", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Archived", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     let mut page = store
-        .page_named("Archived", PageKind::Page)
+        .page_named(Request::legacy("Archived", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(page.id.as_str(), "archive/Physical.md");
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Excluded", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Excluded", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     page.doc.blocks[0].raw = "edited".into();
@@ -244,19 +272,31 @@ fn ordinary_page_outside_standard_directories_is_discoverable() {
     fs::write(root.join("Top Level.md"), "- top\n").unwrap();
     store.refresh(tine_store::Depth::Stamps).unwrap();
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Later", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Later", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Markdown", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Markdown", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Org title", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Org title", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Top Level", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Top Level", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     drop(store);
@@ -272,7 +312,11 @@ fn the_first_path_wins_even_when_its_claim_comes_from_a_title() {
     fs::write(root.join("pages/A.md"), "title:: Z\n\n- other\n").unwrap();
     fs::write(root.join("pages/Z.md"), "- canonical\n").unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
-    let id = match store.whole_graph().unwrap().resolve("Z", false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("Z", PageKind::Page))
+    {
         Resolved::Existing { id, .. } => id,
         _ => panic!("Z must resolve"),
     };
@@ -297,13 +341,17 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let title = "2026-07-23_18:01:20";
-    let id = match store.whole_graph().unwrap().resolve(title, false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(title, PageKind::Page))
+    {
         Resolved::Absent { id, .. } => id,
         _ => panic!("new page expected"),
     };
     assert_eq!(id.as_str(), "pages/2026-07-23_18%3A01%3A20.md");
     let mut doc = store
-        .page_named("Template", PageKind::Page)
+        .page_named(Request::legacy("Template", PageKind::Page))
         .unwrap()
         .unwrap()
         .doc;
@@ -317,7 +365,10 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let store = Store::open(&root, Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
-    let mut reopened = store.page_named(title, PageKind::Page).unwrap().unwrap();
+    let mut reopened = store
+        .page_named(Request::legacy(title, PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert_eq!(reopened.id, id);
     reopened.doc.blocks[0].raw = "edited and durable".into();
     host_writer
@@ -338,7 +389,7 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     assert_eq!(
         store
-            .page_named(title, PageKind::Page)
+            .page_named(Request::legacy(title, PageKind::Page))
             .unwrap()
             .unwrap()
             .doc
@@ -347,7 +398,7 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
         "edited and durable"
     );
     let legacy = store
-        .page_named("Release 1.0", PageKind::Page)
+        .page_named(Request::legacy("Release 1.0", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(legacy.id.as_str(), "pages/Release 1.0.md");
@@ -398,17 +449,17 @@ fn page_name_agrees_with_the_outline_preamble() {
     let store = Store::open(&root, Default::default()).unwrap().0;
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("Physical", false),
+        graph.resolve(Request::legacy("Physical", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert!(matches!(
-        graph.resolve("Not The Page", false),
+        graph.resolve(Request::legacy("Not The Page", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     // Opening text (the fence) before the property node makes it opening
     // text: no title (named difference; OG reads it; REG-CM-HEADER-TEXT-HIDDEN).
     assert!(matches!(
-        graph.resolve("Fenced Title", false),
+        graph.resolve(Request::legacy("Fenced Title", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     let heading = store.page(&PageId::from("pages/Physical.md")).unwrap();
@@ -487,7 +538,7 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
             let id = PageId::from(format!("pages/{stem}.md"));
             let read = store.page(&id).unwrap();
             assert_eq!(read.doc.name, want, "{stem}.md ({config:?})");
-            match graph.resolve(want, false) {
+            match graph.resolve(Request::legacy(want, PageKind::Page)) {
                 Resolved::Existing { id: found, .. } => {
                     assert_eq!(found, id, "{want:?} ({config:?})")
                 }
@@ -496,7 +547,9 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
         }
         // Creating such a page: the proposed file reads back as that page.
         for name in ["%E9", "bad%E9", "lead", "50%25 of 100%"] {
-            let Resolved::Absent { id, .. } = graph.resolve(&format!("{name} new"), false) else {
+            let Resolved::Absent { id, .. } =
+                graph.resolve(Request::legacy(&format!("{name} new"), PageKind::Page))
+            else {
                 panic!("{name} new exists");
             };
             let stem = id

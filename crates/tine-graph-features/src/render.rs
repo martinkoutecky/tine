@@ -16,7 +16,7 @@ use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::refs::block_id;
 use tine_core::{Corpus, CorpusPage};
-use tine_names::PageKind;
+use tine_names::{PageKind, Request};
 use tine_query::{begin_query_payload, is_query_macro_name, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
 
@@ -166,8 +166,7 @@ pub(crate) fn slug(name: &str) -> String {
     out.trim_matches('-').to_string()
 }
 
-/// Output slugs for physical names and owned aliases, assigned after filenames.
-/// A published alias link reaches its owner's file.
+/// Output slugs for the exported pages' names, assigned after filenames.
 type SlugMap = std::collections::HashMap<String, String>; // keyed by `tine_names::page_key`
 
 /// FNV-1a 64-bit hash → 8 lowercase hex chars. Deterministic across runs (unlike
@@ -225,8 +224,20 @@ fn build_slug_map(names: &[&str]) -> (SlugMap, Vec<(String, String, String)>) {
     (map, collisions)
 }
 
-/// Resolve a page or alias slug. Unknown names and single-page print use the
-/// raw slug fallback; publication callers check membership before linking.
+/// Where an exported link to the written `name` goes: the file the owner
+/// opens for it (one owner call), when that file is public; `None` renders
+/// the link inert. Single-page print, which has no public set, keeps the raw
+/// slug.
+fn link_slug(ctx: &Ctx, name: &str) -> Option<String> {
+    let (Some(files), Some(graph)) = (ctx.files, ctx.graph) else {
+        return Some(page_slug(ctx, name));
+    };
+    let file = graph.whole.page_owner(Request::Written(name))?;
+    files.get(file.as_str()).cloned()
+}
+
+/// A public page's slug by its stored name. Unknown names and single-page
+/// print use the raw slug fallback.
 fn page_slug(ctx: &Ctx, name: &str) -> String {
     ctx.slugs
         .and_then(|m| m.get(&tine_names::page_key(name)))
@@ -513,10 +524,10 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
         if name == "a" && has_class(inner, "page-ref") && !has_class(inner, "tag") {
             if let Some(page) = tag_attr(inner, "data-page") {
                 let page = unescape(page);
-                if publish_page_allowed(ctx, &page) {
+                if let Some(slug) = link_slug(ctx, &page) {
                     out.push_str(&format!(
                         "<a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">",
-                        page_slug(ctx, &page),
+                        slug,
                         esc_attr(&tine_names::page_key(&page))
                     ));
                 } else {
@@ -533,10 +544,10 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
         if name == "a" && has_class(inner, "tag") {
             if let Some(page) = tag_attr(inner, "data-page") {
                 let page = unescape(page);
-                if publish_page_allowed(ctx, &page) {
+                if let Some(slug) = link_slug(ctx, &page) {
                     out.push_str(&format!(
                         "<a class=\"tag\" href=\"{}.html\" data-ref=\"{}\">",
-                        page_slug(ctx, &page),
+                        slug,
                         esc_attr(&tine_names::page_key(&page))
                     ));
                 } else {
@@ -968,6 +979,8 @@ struct Ctx<'a> {
     /// Public page files and documents keyed by Logseq page identity. Page
     /// embeds use this projection; print looks up absent embeds in the corpus.
     pages: Option<&'a HashMap<String, (&'a str, &'a doc::Document)>>,
+    /// The site export's public files and their slugs: where a link goes.
+    files: Option<&'a HashMap<&'a str, String>>,
 }
 
 impl Ctx<'_> {
@@ -1835,6 +1848,7 @@ pub fn page_print_html(
         print_asset_budget: Some(&print_asset_budget),
         query_cache: None,
         pages: None,
+        files: None,
     };
     let mut blocks: Vec<serde_json::Value> = Vec::new();
     let mut body = String::new();
@@ -2206,33 +2220,12 @@ pub(crate) fn publish_graph(
         public.push((e.name.as_str(), e.kind, Arc::clone(&parsed), e.id.as_str()));
     }
 
-    // Assign unique filenames to physical exported pages, then project aliases
-    // through WholeGraph's resolution answer. A published alias reaches the
-    // same physical file as navigation; unresolved names retain the legacy
-    // raw-slug fallback in page_slug.
+    // Assign unique filenames to physical exported pages; a link asks the
+    // owner which file it opens and goes to that file's page when public.
     let names: Vec<&str> = public.iter().map(|(n, _, _, _)| *n).collect();
-    let (mut slugs, collisions) = build_slug_map(&names);
+    let (slugs, collisions) = build_slug_map(&names);
     for _ in &collisions {
         tine_base::diag_line::diagnostic_line("tine export: page slug collision resolved");
-    }
-    let mut exported_ids = HashMap::with_capacity(public.len());
-    for (name, kind, _, _) in &public {
-        if let tine_names::Resolved::Existing { id, .. } =
-            graph.whole.resolve(name, *kind == PageKind::Journal)
-        {
-            if let Some(slug) = slugs.get(&tine_names::page_key(name)) {
-                exported_ids.insert(id, slug.clone());
-            }
-        }
-    }
-    for entry in &graph.whole.inventory(tine_store::InventoryScope::All).0 {
-        if let alias @ tine_names::Resolved::Alias { .. } = &entry.target {
-            if let Some(slug) = alias.page_owner().and_then(|owner| exported_ids.get(owner)) {
-                slugs
-                    .entry(tine_names::page_key(&entry.name))
-                    .or_insert_with(|| slug.clone());
-            }
-        }
     }
     let slug_of = |name: &str| -> String {
         slugs
@@ -2253,6 +2246,9 @@ pub(crate) fn publish_graph(
         collect_block_refs(&parsed.roots, &slug_of(name), &mut refs);
     }
 
+    let public_files: HashMap<&str, String> = (public.iter())
+        .map(|(name, _, _, file)| (*file, slug_of(name)))
+        .collect();
     let page_docs: HashMap<String, (&str, &doc::Document)> = public
         .iter()
         .map(|(name, _, parsed, file)| (tine_names::page_key(name), (*file, parsed.as_ref())))
@@ -2289,6 +2285,7 @@ pub(crate) fn publish_graph(
         print_asset_budget: None,
         query_cache: Some(&query_cache),
         pages: Some(&page_docs),
+        files: Some(&public_files),
     };
     for (name, kind, parsed, _) in &public {
         let slug = slug_of(name);
@@ -2417,6 +2414,7 @@ mod tests {
             print_asset_budget: None,
             query_cache: None,
             pages: None,
+            files: None,
         };
         decorate(&body_html(&mut body_blocks(raw, false), false), &ctx, 0)
     }
@@ -2747,6 +2745,7 @@ mod tests {
                 print_asset_budget: None,
                 query_cache: None,
                 pages: None,
+                files: None,
             },
             0,
         );

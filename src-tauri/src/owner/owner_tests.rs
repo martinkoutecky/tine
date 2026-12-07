@@ -904,7 +904,8 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         ),
     ] {
         assert!(
-            !source.contains(concat!("tauri::", "command")),
+            !source.contains(concat!("tauri::", "command"))
+                && !source.contains(concat!("tine_interface::", "command")),
             "owner/{name}.rs: no Tauri command may reach the owner endpoint (PROTOCOL §6)"
         );
     }
@@ -921,8 +922,12 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         assert_eq!(files, count, "scan every {dir}/*.rs file");
     }
     let lib = include_str!("../lib.rs");
-    let start = lib.find("generate_handler![").expect("the invoke handler");
-    let handlers = &lib[start..start + lib[start..].find("])").unwrap()];
+    let (_, handlers) = lib
+        .split_once("tine_interface::commands! {")
+        .expect("the invoke handler");
+    let (handlers, _) = handlers
+        .split_once("\n}")
+        .expect("the end of the invoke handler");
     assert!(
         !handlers.contains("owner::"),
         "the invoke handler must not name the owner module (PROTOCOL §6)"

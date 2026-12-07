@@ -54,7 +54,7 @@ use tine_core::model::{
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
-use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Resolved};
+use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Request, Resolved};
 
 use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
 
@@ -418,6 +418,8 @@ mod query_request;
 mod subgraph_tests;
 pub(crate) use inventory::InventoryDelta;
 pub use inventory::{Inventory, InventoryEntry, InventoryScope, LinkTarget};
+#[cfg(test)]
+mod legacy_request_tests;
 #[cfg(any(test, feature = "test-faults"))]
 mod link_oracle;
 #[cfg(test)]
@@ -1945,7 +1947,10 @@ impl Store {
                                             .file_stem()
                                             .and_then(|stem| stem.to_str())
                                             .and_then(|stem| {
-                                                store.graph.current_journal_format().parse(stem)
+                                                store
+                                                    .graph
+                                                    .current_journal_format()
+                                                    .parse_stem(stem)
                                             })
                                             .map(|date| Day(date.ordinal_key()))
                                     } else {
@@ -2000,7 +2005,8 @@ impl Store {
         Ok(listing)
     }
 
-    /// Resolve a page name (or alias) and read its file: the one page-by-name door (GH #623).
+    /// Resolve a named request (a page name or alias) and read its file: the one page-by-name
+    /// door (GH #623).
     /// Once ready, cost O(index lookup + page bytes). Before ready or after a failed parse,
     /// a title-only or uncached lookup can build an O(P) file/preamble index (P graph files),
     /// reused until invalidation. Before ready, a file claiming the name opens without
@@ -2022,30 +2028,30 @@ impl Store {
     /// A hit that still resolves absent and whose canonical title CM leaves
     /// unclaimed (an owner before its first publication, an unreadable file)
     /// answers with its own read or read error, never an empty day.
-    pub fn page_named(&self, name: &str, kind: PageKind) -> Result<Option<PageRead>, StoreError> {
+    pub fn page_named(&self, request: Request<'_>) -> Result<Option<PageRead>, StoreError> {
         if matches!(*self.load.status.lock().unwrap(), LoadStatus::Loading) {
-            let read = self.page_named_from_files(name, kind)?;
+            let (read, journal) = self.page_named_from_files(request)?;
             // Journal/date-page fallback claimants are files only (BqbeQ);
             // a served checkpoint answers an unclaimed day itself.
-            if read.is_some() || (kind == PageKind::Journal && self.first_view_pending()) {
+            if read.is_some() || (journal && self.first_view_pending()) {
                 return Ok(read);
             }
         }
-        let journal = kind == PageKind::Journal;
         let mut looked = false;
         let mut day = None;
         let id = loop {
             let view = match self.whole_graph() {
                 Ok(view) => view,
-                Err(LoadError::Failed { .. }) => return self.page_named_from_files(name, kind),
+                Err(LoadError::Failed { .. }) => return Ok(self.page_named_from_files(request)?.0),
                 Err(LoadError::Closed) => return Err(StoreError::Closed),
             };
-            if let Some(id) = view.page_owner(name, kind) {
-                break id;
+            let target = view.names().resolve(request);
+            if let Some(id) = target.file() {
+                break id.clone();
             }
-            if journal && !looked {
+            if let Some(unindexed) = target.unindexed_day().filter(|_| !looked) {
                 looked = true;
-                day = self.reconcile_unindexed_day(name, &view)?;
+                day = self.reconcile_unindexed_day(unindexed, &view)?;
                 if day.is_some() {
                     continue;
                 }
@@ -3385,7 +3391,7 @@ mod rev5_tests {
                 .filter(|(alias, _, _)| tine_core::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
-            match view.resolve(name, false) {
+            match view.resolve(Request::legacy(name, PageKind::Page)) {
                 Resolved::Alias { owners, .. } => {
                     assert_eq!(owners, legacy, "alias owners for {name}")
                 }
@@ -3399,7 +3405,10 @@ mod rev5_tests {
             }
         }
         for entry in &inventory.0 {
-            let actual = view.resolve(&entry.name, entry.is_journal);
+            let actual = view.resolve(Request::legacy(
+                &entry.name,
+                PageKind::from_journal(entry.is_journal),
+            ));
             let target = &entry.target;
             match (actual, target) {
                 (Resolved::Alias { owners: a, .. }, Resolved::Alias { owners: b, .. }) => {
@@ -3533,7 +3542,10 @@ mod rev5_tests {
         let id = PageId::from("pages/A.md");
         let read = store.page(&id).unwrap();
         assert!(read.doc.blocks[0].raw.contains("changed outside"));
-        assert!(store.page_named("A", PageKind::Page).unwrap().is_some());
+        assert!(store
+            .page_named(Request::legacy("A", PageKind::Page))
+            .unwrap()
+            .is_some());
         assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
         assert!(changes.try_recv().unwrap().is_none());
 
@@ -3820,7 +3832,7 @@ mod rev5_tests {
             .iter()
             .any(|page| page.name == "Meta"));
         assert!(matches!(
-            view.resolve("Meta", false),
+            view.resolve(Request::legacy("Meta", PageKind::Page)),
             Resolved::Existing { .. }
         ));
         assert!(view
@@ -3881,7 +3893,10 @@ mod rev5_tests {
             );
             host_writer.apply(create.plan().unwrap()).unwrap();
             assert!(matches!(
-                store.whole_graph().unwrap().resolve("A", false),
+                store
+                    .whole_graph()
+                    .unwrap()
+                    .resolve(Request::legacy("A", PageKind::Page)),
                 Resolved::Existing { .. }
             ));
 
@@ -3917,11 +3932,11 @@ mod rev5_tests {
             host_writer.apply(moving.plan().unwrap()).unwrap();
             let moved = store.whole_graph().unwrap();
             assert!(matches!(
-                moved.resolve("B", false),
+                moved.resolve(Request::legacy("B", PageKind::Page)),
                 Resolved::Existing { .. }
             ));
             assert!(!matches!(
-                moved.resolve("A", false),
+                moved.resolve(Request::legacy("A", PageKind::Page)),
                 Resolved::Existing { .. }
             ));
 
@@ -3942,11 +3957,11 @@ mod rev5_tests {
                 .unwrap();
             let restored = store.whole_graph().unwrap();
             assert!(matches!(
-                restored.resolve("C", false),
+                restored.resolve(Request::legacy("C", PageKind::Page)),
                 Resolved::Existing { .. }
             ));
             assert!(!matches!(
-                restored.resolve("B", false),
+                restored.resolve(Request::legacy("B", PageKind::Page)),
                 Resolved::Existing { .. }
             ));
             assert!(restored.corpus(None, false).pages.iter().any(|page| {
@@ -4455,7 +4470,10 @@ mod rev5_tests {
             .iter()
             .any(|entry| entry.name == "Present"));
         assert!(matches!(
-            store.whole_graph().unwrap().resolve("Present", false),
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(Request::legacy("Present", PageKind::Page)),
             Resolved::Existing { .. }
         ));
         store.close();
@@ -4741,7 +4759,7 @@ mod rev5_tests {
                 let acquired = reader_store.whole_graph().unwrap();
                 let result = (
                     reader_view.backlinks("Target").unwrap().len(),
-                    acquired.resolve("Source", false),
+                    acquired.resolve(Request::legacy("Source", PageKind::Page)),
                 );
                 send.send(result).unwrap();
             });
@@ -4886,7 +4904,7 @@ mod rev5_tests {
                     let page_count = view.corpus(None, false).pages.len();
                     let _ = view.backlinks("Target").unwrap();
                     let _ = view.query("[[Target]]", QueryDialect::Simple).unwrap();
-                    let _ = view.resolve("External", false);
+                    let _ = view.resolve(Request::legacy("External", PageKind::Page));
                     let _ = view.inventory(crate::InventoryScope::All);
                     assert_eq!(view.rev(), rev);
                     assert_eq!(view.corpus(None, false).pages.len(), page_count);
@@ -4945,7 +4963,7 @@ mod rev5_tests {
             QueryResult::Simple(rows) => format!("{rows:?}"),
             QueryResult::Advanced(rows) => format!("{rows:?}"),
         };
-        let resolved = |name| match view.resolve(name, false) {
+        let resolved = |name| match view.resolve(Request::legacy(name, PageKind::Page)) {
             Resolved::Existing { id, others, .. } => format!("existing:{id:?}:{others:?}"),
             Resolved::Alias { owners, .. } => format!("alias:{owners:?}"),
             Resolved::Absent { id, .. } => format!("absent:{id:?}"),
@@ -5092,7 +5110,7 @@ mod rev5_tests {
         let old_backlinks = old.backlinks("Target").unwrap().len();
         let old_inventory = old.inventory(crate::InventoryScope::All).0.len();
         assert!(matches!(
-            old.resolve("Added", false),
+            old.resolve(Request::legacy("Added", PageKind::Page)),
             Resolved::Absent { .. }
         ));
 
@@ -5159,15 +5177,15 @@ mod rev5_tests {
             old_inventory
         );
         assert!(matches!(
-            old.resolve("Added", false),
+            old.resolve(Request::legacy("Added", PageKind::Page)),
             Resolved::Absent { .. }
         ));
         assert!(matches!(
-            fresh.resolve("Added", false),
+            fresh.resolve(Request::legacy("Added", PageKind::Page)),
             Resolved::Existing { .. }
         ));
         assert!(matches!(
-            fresh.resolve("New Alias", false),
+            fresh.resolve(Request::legacy("New Alias", PageKind::Page)),
             Resolved::Alias { .. }
         ));
         assert_eq!(view_answers(&old), original_answers);

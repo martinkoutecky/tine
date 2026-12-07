@@ -146,7 +146,10 @@ fn owner<'a>(dir: &str, claimants: &'a [PageEntry], declarers: &'a [PageId]) -> 
 fn claimants(read: &NameClaims, lookup: &ClaimLookup<'_>) -> Vec<PageEntry> {
     select_claimants(
         lookup,
-        || read.bucket(&lookup.name, lookup.kind).to_vec(),
+        || match lookup.kind {
+            Some(kind) => read.bucket(&lookup.name, kind).to_vec(),
+            None => read.both_buckets(&lookup.name),
+        },
         || read.both_buckets(&lookup.name),
     )
 }
@@ -158,7 +161,7 @@ fn select_claimants(
 ) -> Vec<PageEntry> {
     let mut entries = typed();
     entries.retain(|entry| lookup.holds(entry));
-    if !entries.is_empty() && lookup.day.is_none() {
+    if !entries.is_empty() && lookup.day.is_none() && lookup.kind.is_some() {
         // A name that is no day is one identity across both kinds.
         entries = both();
         entries.retain(|entry| lookup.holds(entry));
@@ -179,10 +182,10 @@ fn opening_file(
         entries.extend(discover(&lookup.name, PageKind::Journal));
         entries
     };
-    let entries = if lookup.day.is_some() {
-        select_claimants(lookup, both, Vec::new)
-    } else {
-        select_claimants(lookup, || discover(&lookup.name, lookup.kind), both)
+    let entries = match (lookup.day, lookup.kind) {
+        (Some(_), _) => select_claimants(lookup, both, Vec::new),
+        (None, Some(kind)) => select_claimants(lookup, || discover(&lookup.name, kind), both),
+        (None, None) => select_claimants(lookup, both, Vec::new),
     };
     match lookup.day {
         Some(_) => entries.into_iter().next()?.rel_path,
@@ -190,18 +193,15 @@ fn opening_file(
     }
 }
 
-fn resolve_lookup(
-    read: &NameClaims,
-    lookup: ClaimLookup<'_>,
-    name: &str,
-    is_journal: bool,
-) -> Resolved {
+/// The answer to a named lookup: its claimants, else (except for a non-date
+/// journal request) its alias declarers, else the file it is created as.
+fn resolve_lookup(read: &NameClaims, lookup: ClaimLookup<'_>, name: &str) -> Resolved {
     let config = &read.config;
     let format = &read.format;
     if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
         return found;
     }
-    if !is_journal || lookup.day.is_some() {
+    if lookup.kind != Some(PageKind::Journal) || lookup.day.is_some() {
         let day = lookup.day.map(JournalDate::from_ordinal);
         let owners = read.alias_declarers(name, day);
         if !owners.is_empty() {
@@ -213,32 +213,24 @@ fn resolve_lookup(
     }
 }
 
-fn requested_kind(is_journal: bool) -> PageKind {
-    if is_journal {
-        PageKind::Journal
-    } else {
-        PageKind::Page
-    }
-}
-
-/// The file a new page `name` is created as (the resolver's absent
-/// answer), whatever claims or declares the name now: for a name a
-/// helper frees first (a released alias). O(name bytes), no I/O.
-pub fn proposed_file(config: &Config, format: &JournalFormat, name: &str, journal: bool) -> PageId {
-    proposed_for_lookup(
-        config,
-        format,
-        claim_lookup(format, name, requested_kind(journal)),
-    )
+/// The file a new page is created as (the resolver's absent answer to
+/// `request`), whatever claims or declares the name now: for a name a
+/// helper frees first (a released alias). O(name bytes), no I/O. `None`
+/// for a day or file request.
+pub fn proposed_file(
+    config: &Config,
+    format: &JournalFormat,
+    request: Request<'_>,
+) -> Option<PageId> {
+    let (lookup, _, _) = request.named(format)?;
+    Some(proposed_for_lookup(config, format, lookup))
 }
 
 fn proposed_for_lookup(config: &Config, format: &JournalFormat, lookup: ClaimLookup<'_>) -> PageId {
     match (lookup.kind, lookup.day) {
-        (PageKind::Page, _) => proposed_page_file(config, &lookup.name),
-        (PageKind::Journal, None) => proposed_journal_id(config, &lookup.name),
-        (PageKind::Journal, Some(day)) => {
-            proposed_day_file(config, format, JournalDate::from_ordinal(day))
-        }
+        (_, Some(day)) => proposed_day_file(config, format, JournalDate::from_ordinal(day)),
+        (Some(PageKind::Journal), None) => proposed_journal_id(config, &lookup.name),
+        _ => proposed_page_file(config, &lookup.name),
     }
 }
 
