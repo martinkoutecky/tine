@@ -18,6 +18,7 @@ use tine_interface::inventory_wire::{
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
 use tine_names::{PageId, PageKind};
+use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
 use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
 use tine_store::{StoreError, WholeGraph};
@@ -1362,8 +1363,6 @@ pub(crate) async fn import_native_capture(
     // The copy into the graph takes the store writer and fsyncs (R3): off the
     // main thread. Choosing the target (registry + settings reads) stays here.
     crate::state::off_ui(move || {
-        const MAX_PHOTO_BYTES: u64 = 64 * 1024 * 1024;
-        const MAX_RECORDING_BYTES: u64 = 32 * 1024 * 1024;
         let source = std::path::Path::new(&path);
         let filename = source
             .file_name()

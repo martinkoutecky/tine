@@ -44,7 +44,7 @@ pub(crate) struct RefClass {
     real: crate::query::RealPageOwners,
     /// Per day, the day of month and the year mod 100 in decimal: the digit
     /// runs every accepted spelling of that day contains
-    /// (`JournalFormat::may_spell_day`), so most names skip the date parse.
+    /// (`JournalFormat::day_spelling_prefilter`), so most names skip the date parse.
     needles: Vec<Box<dyn Fn(&str) -> bool + Send + Sync>>,
 }
 
