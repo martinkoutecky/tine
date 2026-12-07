@@ -56,17 +56,17 @@ describe("CM6 pass file selection", () => {
     // the plain-paste textarea half), a Settings toggle for the switch itself, and files
     // that mount a CodeMirror view directly, which measures through the stubbed Range.
     for (const file of [
-      "src/components/Block.commitExitParity.test.tsx",
-      "src/components/Block.embedOneBullet.test.tsx",
-      "src/components/Block.rtlArrows.test.tsx",
-      "src/components/Block.plainPaste.test.tsx",
-      "src/components/Block.referenceAuthoring.test.tsx",
+      "src/render/Block.commitExitParity.test.tsx",
+      "src/render/Block.embedOneBullet.test.tsx",
+      "src/render/Block.rtlArrows.test.tsx",
+      "src/render/Block.plainPaste.test.tsx",
+      "src/render/Block.referenceAuthoring.test.tsx",
       "src/components/Settings.cm6Beta.test.tsx",
       "src/tests/editorDriver.cm6.test.tsx",
       "src/components/MobileKeyboardToolbar.cm6CaretFollow.test.tsx",
     ]) expect(selected).toContain(file);
     // Pure policy and a dialog that never imports an editor.
-    expect(selected).not.toContain("src/components/Block.contextMenu.test.tsx");
+    expect(selected).not.toContain("src/render/Block.contextMenu.test.tsx");
     expect(selected).not.toContain("src/components/AboutTab.test.tsx");
   });
 });

@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";

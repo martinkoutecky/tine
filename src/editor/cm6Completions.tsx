@@ -10,7 +10,7 @@ import { spaceAfterRefCompletion } from "../refCompletionSettings";
 import { youtubeTimestampMacroFor } from "../components/youtubeTimestampEdit";
 import { openDatePicker } from "../ui";
 import { ResultWriteTargetContext, liveWriteTarget } from "../components/queryResultIdentity";
-import { CaptureCtx } from "../components/Block";
+import { CaptureCtx } from "../render";
 import { registerTransientLayer } from "../transientLayers";
 import { EditorAutocomplete } from "../components/EditorAutocomplete";
 import { editorAssets } from "./editorAssets";

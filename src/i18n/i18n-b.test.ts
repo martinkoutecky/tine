@@ -4,9 +4,9 @@ import { t } from "./index";
 import { scanSource } from "../../scripts/i18n-literals.mjs";
 
 const files = import.meta.glob([
-  "../components/{Block,BlockReferences,FormulaEditor,PdfExportDialog,PdfViewer,pdfHighlightState,pdfOutline,pdfViewerView}.ts*",
+  "../components/{FormulaEditor,PdfExportDialog,PdfViewer,pdfHighlightState,pdfOutline,pdfViewerView}.ts*",
   "../editor/{autocomplete,dateExpr,linkDefault,properties,queryAggregate,searchQuery,selectionActions,templateVars}.ts",
-  "../render/{PeekPopup,body,inline,rawHtml}.tsx",
+  "../render/{BlockView,BlockReferences,PeekPopup,body,inline,rawHtml}.tsx",
   "../sheet/{conversions,mutations,selection,tableColumnResize}.ts*",
   "!../**/*.test.ts*",
 ], { query: "?raw", import: "default", eager: true }) as Record<string, string>;

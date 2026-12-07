@@ -10,7 +10,7 @@ import { backend } from "../../src/backend";
 import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import type { Filter, ParsedQuery, QueryResult } from "../../src/query/queryIr";
 import { propertyFilter, taskFilter } from "../../src/query/queryBuilder";
 

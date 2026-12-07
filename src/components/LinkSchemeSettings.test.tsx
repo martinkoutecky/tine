@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { ExternalLink, openOutboundLink } from "./ExternalLink";
+import { ExternalLink, openOutboundLink } from "../render/ExternalLink";
 import { LinkSchemePrompt } from "./LinkSchemePrompt";
 import { initLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../linkSchemeSettings";
 import { Settings } from "./Settings";

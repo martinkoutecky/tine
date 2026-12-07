@@ -59,7 +59,7 @@ import { openActionContextMenu, openDatePicker, openFormulaEditor, openSheetCont
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
-import { Editor, SurfaceContext } from "../components/Block";
+import { Editor, SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";

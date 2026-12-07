@@ -13,7 +13,7 @@ import type { BlockDto, PageDto } from "./types";
 import { focusMode, setFocusMode } from "./ui";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 import { pageByName } from "./document";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 
 beforeAll(async () => {
   await initParser();

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { SurfaceContext } from "./Block";
-import { BlockList } from "./BlockList";
+import { SurfaceContext } from "../render/BlockView";
+import { BlockList } from "../render/BlockList";
 import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentSurface } from "./CommentSurface";

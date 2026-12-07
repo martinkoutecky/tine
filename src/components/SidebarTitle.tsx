@@ -5,7 +5,7 @@
 import { createEffect, onCleanup, type JSX } from "solid-js";
 import { EmojiText } from "../render/emoji";
 import { newResizeObserver } from "../windowRealm";
-import { PageIcon } from "./PageIcon";
+import { PageIcon } from "../render/PageIcon";
 import { Show } from "solid-js";
 
 /** Render an emoji-safe label; horizontal overflow on pointer hover exposes

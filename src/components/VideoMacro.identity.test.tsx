@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { VideoMacro } from "./MediaMacros";
+import { VideoMacro } from "../render/MediaMacros";
 
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 

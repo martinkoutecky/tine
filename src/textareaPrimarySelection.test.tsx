@@ -7,7 +7,7 @@ import { initParser } from "./render/parse";
 import { resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { pageByName } from "./document/model";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
 
 // GH #530. jsdom cannot show WebKitGTK's PRIMARY flavours; the native journey

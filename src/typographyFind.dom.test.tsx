@@ -12,7 +12,7 @@ import { replaceActiveInPageFindMatch } from "./inpageReplace";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { setTypographyModeSig, typographyMode } from "./ui";
 import type { PaneSnapshot } from "./navigation/router";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import { blk, installBlockEditorLifecycle, mount, page } from "./tests/blockEditorTestkit";
 
 installBlockEditorLifecycle();

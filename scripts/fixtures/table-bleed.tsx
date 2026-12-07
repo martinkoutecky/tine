@@ -1,5 +1,5 @@
 import { render } from "solid-js/web";
-import { Block } from "../../src/components/Block";
+import { Block } from "../../src/render/BlockView";
 import { loadSingle } from "../../src/document/workingSet";
 import { initParser } from "../../src/render/parse";
 import { renderedBlocks } from "../../src/lazyObserve";

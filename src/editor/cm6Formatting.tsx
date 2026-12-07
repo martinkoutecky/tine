@@ -7,13 +7,13 @@ import { selectionWrapOnKey } from "./typingRules";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { workflow } from "../ui";
 import { commentFromEditor } from "../commentActions";
-import { CaptureCtx } from "../components/Block";
+import { CaptureCtx } from "../render";
 import { selectionActionLabel } from "../components/SelectionActionLabel";
 import { registerTransientLayer } from "../transientLayers";
 import { touchPrimary } from "../inputCapability";
 import { t } from "../i18n";
 import { guardedCommands } from "./cm6Commands";
-import { selectionToolbarPlacement } from "../components/block/selectionToolbarPlacement";
+import { selectionToolbarPlacement } from "../render/block/selectionToolbarPlacement";
 
 const inlineCommands: Readonly<Record<string, InlineFormat>> = {
   "editor/bold": "bold", "editor/italics": "italic",

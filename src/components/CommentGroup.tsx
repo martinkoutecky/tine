@@ -1,5 +1,5 @@
 import { createContext, createUniqueId, For, Show, useContext, type JSX } from "solid-js";
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render";
 import { CommentQuoteHeader } from "./CommentParts";
 import { blockWritable, formatForBlock, node } from "../document";
 import { ownSelectionSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../actions";

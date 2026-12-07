@@ -10,7 +10,7 @@ import { initParser } from "../render/parse";
 import { resetStore, setRaw, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { ContextMenu } from "./ContextMenu";
 import { endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";

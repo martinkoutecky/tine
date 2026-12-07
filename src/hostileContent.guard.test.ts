@@ -21,7 +21,7 @@ function tsxSources(root: string): string[] {
 describe("I-22 hostile-content link shape (master b61bb9d25303)", () => {
   it("every component/render anchor with an href opens natively instead of navigating the WebView", () => {
     const offenders = [...tsxSources("src/components"), ...tsxSources("src/editor"), ...tsxSources("src/render")].flatMap((path) => {
-      if (path === "src/components/ExternalLink.tsx") return [];
+      if (path === "src/render/ExternalLink.tsx") return [];
       const text = source(path);
       return [...text.matchAll(/<a\b[\s\S]{0,240}?\bhref\s*=/g)].flatMap((match) => {
         // A hand-written anchor must cancel the default navigation itself.
@@ -29,6 +29,6 @@ describe("I-22 hostile-content link shape (master b61bb9d25303)", () => {
         return opening.includes("preventDefault()") ? [] : [`${path}@${match.index}`];
       });
     });
-    expect(offenders, "I-22: graph-authored hrefs compose ExternalLink (exemplar src/components/ExternalLink.tsx) or cancel navigation and open natively").toEqual([]);
+    expect(offenders, "I-22: graph-authored hrefs compose ExternalLink (exemplar src/render/ExternalLink.tsx) or cancel navigation and open natively").toEqual([]);
   });
 });

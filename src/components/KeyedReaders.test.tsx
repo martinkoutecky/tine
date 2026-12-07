@@ -7,7 +7,7 @@ import { applyChangeSummary } from "../changeSummary";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetStore } from "../document";
 import { InlineText } from "../render/inline";
-import { EmbedMacro } from "./EmbedMacro";
+import { EmbedMacro } from "../render/EmbedMacro";
 import { SidebarFavorites } from "./SidebarFavorites";
 import type { ChangeSummary } from "../backendTypes";
 import type { BlockDto, RefGroup } from "../types";

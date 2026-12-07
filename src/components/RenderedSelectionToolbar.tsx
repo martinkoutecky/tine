@@ -15,7 +15,7 @@ import {
 } from "../editor/renderedSelection";
 import { selectionActionLabel } from "./SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
-import { trackSelectionToolbarHeight } from "./block/selectionToolbarPlacement";
+import { trackSelectionToolbarHeight } from "../render/block/selectionToolbarPlacement";
 import { commentOnRenderedSelection } from "../commentActions";
 import { BUILTIN_HIDE, splitProps } from "../text";
 

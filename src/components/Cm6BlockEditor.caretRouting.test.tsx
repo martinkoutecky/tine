@@ -8,7 +8,7 @@ import { render } from "solid-js/web";
 vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
 vi.unmock("../editor/cm6Setting");
 
-import { Block, SurfaceContext } from "./Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "./RightSidebar";
 import { backend } from "../backend";
 import { node, pageByName, resetStore } from "../document";

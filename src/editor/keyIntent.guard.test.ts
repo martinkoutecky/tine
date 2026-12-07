@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-it.each(["components/Block.tsx", "editor/cm6Structure.ts", "editor/cm6SheetKeys.ts"])(
+it.each(["render/BlockView.tsx", "editor/cm6Structure.ts", "editor/cm6SheetKeys.ts"])(
   "%s uses the shared structural-key decisions",
   adapter => {
     const source = readFileSync(new URL(`../${adapter}`, import.meta.url), "utf8");

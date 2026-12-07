@@ -1,6 +1,6 @@
 import type { Edit } from "../text";
-import { youtubeTimestampMacroFor } from "./MediaMacros";
-export { youtubeTimestampMacroFor } from "./MediaMacros";
+import { youtubeTimestampMacroFor } from "../render/MediaMacros";
+export { youtubeTimestampMacroFor } from "../render/MediaMacros";
 
 /** OG commands.cljs insert-youtube-timestamp: macro plus space, or no edit
  * without a ready player. The slash command uses the same player selector. */

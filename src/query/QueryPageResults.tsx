@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { PropertyKey, visiblePageProperties } from "../render/PropertyKey";
+import { PropertyKey, visiblePageProperties } from "../render";
 /** Page half of a friendly-search result. It receives already bounded and
  * ordered hits from graph search, renders O(returned rows), and only navigates.
  * The caller supplies the route operation; no file write or lookup occurs here. */

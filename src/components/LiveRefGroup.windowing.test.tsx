@@ -8,7 +8,7 @@ import { closeInPageFind, openInPageFind } from "../inpageFind";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { BlockDto, PageRead } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { RefBlocks } from "./RefBlocks";
+import { RefBlocks } from "../render/RefBlocks";
 
 class Observer {
   static all: Observer[] = [];

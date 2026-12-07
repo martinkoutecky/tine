@@ -7,11 +7,11 @@ import { resetStore } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { setDoc } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { inspectBeginQuery, wholeBeginQueryPayload } from "../render/beginQuery";
 import containerGolden from "../../tests/fixtures/i12-begin-query-container-golden.json";
 import { LiveRefGroup } from "../components/LiveRefGroup";
-import { RefBlocks } from "../components/RefBlocks";
+import { RefBlocks } from "../render/RefBlocks";
 
 /** The engine's answer for an advanced BEGIN_QUERY (`query_parse` + `query_run`);
  *  the real parser and evaluator are pinned by the Rust query tests. */

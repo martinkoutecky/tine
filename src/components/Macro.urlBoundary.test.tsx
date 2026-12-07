@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { TweetMacro, VideoMacro } from "./MediaMacros";
+import { TweetMacro, VideoMacro } from "../render/MediaMacros";
 import { backend } from "../backend";
 import { setToasts, toasts } from "../toasts";
 

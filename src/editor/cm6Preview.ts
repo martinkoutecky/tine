@@ -2,7 +2,7 @@ import { blockRegions, parseBlock, renderPlanningOf } from "../render/parse";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import type { Block, Inline } from "../render/ast";
 import { typographicSegments } from "../render/typography";
-import { calloutLead } from "../render/body";
+import { calloutLead } from "../render";
 
 export interface PreviewSpan {
   from: number;

@@ -14,7 +14,7 @@ import "/src/styles/theme.css";
 import "/src/styles/app.css";
 import { initParser } from "/src/render/parse";
 import { loadSingle } from "/src/document/workingSet";
-import { Block } from "/src/components/Block";
+import { Block } from "/src/render";
 await initParser();
 let dispose;
 window.fixture = ({ depth, multiline, sidebar, scale, zoom, short }) => {

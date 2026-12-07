@@ -26,7 +26,7 @@ const GRAMMAR_CALLERS: Record<string, readonly string[]> = {
   // moved from the deleted save engine's settleSavedTitleIdentity, step 3b P2b).
   "src/document/host/wiring.ts": ["pagePropertyEntries"],
   // A backend search hit (`page_property` block raw); no loaded page exists.
-  "src/components/RefBlocks.tsx": ["pageProperties"],
+  "src/render/RefBlocks.tsx": ["pageProperties"],
 };
 const GRAMMAR = new Set(["pagePropertyEntries", "pageProperties"]);
 // Other property parsers that must never be pointed at a page's pre-block.

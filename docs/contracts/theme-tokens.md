@@ -347,8 +347,8 @@ Tine ships no icon of its own.
 ## Tests
 
 - src/commentIdentity.test.tsx (public comment selectors rendered by real components, stored data-author and absent attribution)
-- src/components/Block.authorRuns.test.tsx (section 8: the authored and run classes on real rows, runs across depth, folds, embeds, comments, results lists, data-author values)
-- src/components/authorRuns.test.ts (the run definition on plain trees and the thread look's stylesheet hooks)
+- src/render/Block.authorRuns.test.tsx (section 8: the authored and run classes on real rows, runs across depth, folds, embeds, comments, results lists, data-author values)
+- src/render/authorRuns.test.ts (the run definition on plain trees and the thread look's stylesheet hooks)
 - scripts/shot-author-thread.mjs (browser: the Guide's thread and icon examples as written, the thread look in light and dark, the tint)
 - scripts/shot-comment-styling.mjs (routed browser custom.css: comment tokens and author rules at wide, compact and phone widths)
 

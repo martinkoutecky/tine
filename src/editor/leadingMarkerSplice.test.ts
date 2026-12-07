@@ -6,7 +6,7 @@ import { initParser } from "../render/parse";
 import { node as docNode, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";
 import { setWorkflow } from "../ui";
-import { toggleBlockCheckbox } from "../components/blockParts";
+import { toggleBlockCheckbox } from "../render/blockParts";
 import { cycleField, writeField } from "../sheet/fields";
 import { cycleMarkerSmart, rollRepeat, toggleTaskDone } from "../text/repeat";
 

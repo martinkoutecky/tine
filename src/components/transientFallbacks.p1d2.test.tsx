@@ -3,7 +3,7 @@ import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { HelpPopup } from "./HelpShortcuts";
 import { InPageFind } from "./InPageFind";
-import { PageProps } from "./PageProps";
+import { PageProps } from "../render/PageProps";
 import { installKeybindings } from "../keybindings";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindOpen, inPageFindQuery, openInPageFind } from "../inpageFind";
 import { closeHelpPopup, closePageProps, helpPopupOpen, openPageProps, pagePropsPanel, toggleHelpPopup } from "../ui";

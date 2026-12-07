@@ -1,6 +1,6 @@
 import { For, Match, Switch, createMemo, type JSX } from "solid-js";
 import { sourceFormatForPage } from "../document";
-import { InlineText } from "../render/inline";
+import { InlineText } from "../render";
 import { isFormulaField, type FieldId, type FieldValue } from "./fields";
 import { type FieldType } from "./config";
 import { cellView, isEnumFieldType, type CellView } from "./cellPresentation";
