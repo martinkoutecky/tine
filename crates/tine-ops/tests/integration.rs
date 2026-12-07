@@ -3,11 +3,8 @@
 #[path = "logseq_pdf_edn.rs"]
 mod logseq_pdf_edn;
 
-// tine-store owns how a test starts its own binary again; tine-ops' one such
-// test compiles the same source.
 #[cfg(unix)]
-#[path = "../../tine-store/src/test_binary.rs"]
-mod test_binary;
+use tine_store::test_binary;
 
 #[path = "region_edit_regressions.rs"]
 mod region_edit_regressions;
