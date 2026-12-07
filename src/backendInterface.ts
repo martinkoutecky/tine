@@ -43,7 +43,8 @@ import type {
   QueryPublicationPlan,
   PublicationReceipt,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { DisplayKnownGraph } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetInput, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
@@ -81,7 +82,7 @@ export interface Backend {
   /** Lease the graph selected for this Quick Capture show before issuing
    * graph-scoped reads from its independent WebView, returning its config. */
   bindCaptureGraph(): Promise<GraphMeta>;
-  listKnownGraphs(): Promise<KnownGraph[]>;
+  listKnownGraphs(): Promise<DisplayKnownGraph[]>;
   forgetKnownGraph(path: string): Promise<void>;
   /** Reveal a remembered graph's folder in the desktop file manager. */
   revealKnownGraph(path: string): Promise<void>;

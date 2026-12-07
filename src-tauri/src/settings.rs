@@ -18,6 +18,7 @@ pub(crate) struct KnownGraph {
 
 /// UI reply only: device settings continue serializing KnownGraph unchanged.
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct DisplayKnownGraph {
     pub(crate) path: String,
     name: String,
@@ -323,7 +324,7 @@ pub(crate) fn remember_graph(app: &tauri::AppHandle, path: &str) -> Result<(), S
     update_settings(app, |json| remember_graph_json(json, path))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn list_known_graphs(app: tauri::AppHandle) -> Vec<DisplayKnownGraph> {
     settings_path(&app)
         .and_then(|p| read_settings_value_at(&p))
@@ -336,7 +337,7 @@ pub(crate) fn list_known_graphs(app: tauri::AppHandle) -> Vec<DisplayKnownGraph>
         .unwrap_or_default()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn forget_known_graph(path: String, app: tauri::AppHandle) -> Result<(), String> {
     crate::state::off_ui(move || {
         update_settings(&app, |json| forget_graph_json(json, &path))?;
@@ -356,7 +357,7 @@ pub(crate) async fn forget_known_graph(path: String, app: tauri::AppHandle) -> R
 /// platforms return an error. Cost: O(known graphs) plus one OS handoff.
 /// The file-manager handoff waits for `dbus-send`'s reply, so it runs on the
 /// blocking pool, off the UI thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn reveal_known_graph(path: String, app: tauri::AppHandle) -> Result<(), String> {
     if !list_known_graphs(app)
         .iter()
@@ -391,12 +392,12 @@ pub(crate) fn last_graph_path(app: &tauri::AppHandle) -> Option<String> {
 /// Quick-capture Enter behaviour (app-level, in tine-settings.json): true → a
 /// plain Enter files the capture; false (default) → Enter makes a new block and
 /// Cmd/Ctrl+Enter files.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_capture_enter_files(app: tauri::AppHandle) -> bool {
     device_bool(&app, file_prefs::CAPTURE_ENTER_FILES)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_capture_enter_files(
     value: bool,
     app: tauri::AppHandle,
@@ -413,7 +414,7 @@ pub(crate) async fn set_capture_enter_files(
 /// true → Enter links the first match; false (default, OG) → Enter creates a new
 /// page/tag unless an exact match exists. Read-only: it is the migration source
 /// for the three-mode `linkAutocompletePolicy` string key, which is the only writer.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_link_first_match(app: tauri::AppHandle) -> bool {
     device_bool(&app, file_prefs::LINK_FIRST_MATCH)
 }
@@ -421,12 +422,12 @@ pub(crate) fn get_link_first_match(app: tauri::AppHandle) -> bool {
 /// Smooth-scrolling preference (app-level, in tine-settings.json). Experimental,
 /// default false. Read at startup by the frontend to (re-)install Lenis. Device-
 /// local because it's a feel preference, not graph data.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_smooth_scroll(app: tauri::AppHandle) -> bool {
     device_bool(&app, file_prefs::SMOOTH_SCROLL)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_smooth_scroll(value: bool, app: tauri::AppHandle) -> Result<(), String> {
     crate::state::off_ui(move || {
         update_settings(&app, |json| {
@@ -439,7 +440,7 @@ pub(crate) async fn set_smooth_scroll(value: bool, app: tauri::AppHandle) -> Res
 /// Device-local boolean preference, O(settings bytes). The query crossing key
 /// is graph-scoped: it reads/writes the current bound graph's master-compatible
 /// notices record instead of tine-settings.json. Other keys are device-wide.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_app_bool(
     key: String,
     default: bool,
@@ -540,7 +541,7 @@ fn set_crossing_notice_at(
     set_notice_at(dir, root, "query-crossing", value)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_app_bool(
     key: String,
     value: bool,
@@ -567,7 +568,7 @@ pub(crate) async fn set_app_bool(
 /// Generic device-local STRING preference (tine-settings.json) — the string twin of
 /// `get_app_bool`. Used for the asset-filename format template (a personal naming
 /// preference, read once at startup and applied in the frontend tokenizer).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_app_string(key: String, default: String, app: tauri::AppHandle) -> String {
     device_string(&app, FilePref { key: &key, default })
 }

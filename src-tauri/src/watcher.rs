@@ -760,7 +760,12 @@ mod tests {
         assert_eq!(selected_watch_mode(Some("poll")), WatchMode::Poll);
         let source = include_str!("watcher.rs");
         let selection = &source[source.find("fn watch_mode(").unwrap()..];
-        let selection = &selection[..selection.find("#[tauri::command]").unwrap()];
+        let end = ["#[tauri::command]", "#[tine_interface::command]"]
+            .into_iter()
+            .filter_map(|attribute| selection.find(attribute))
+            .min()
+            .unwrap();
+        let selection = &selection[..end];
         assert!(
             !selection.contains("target_os"),
             "the watch-mode default must not vary by platform (master 7e1b6ec42)"

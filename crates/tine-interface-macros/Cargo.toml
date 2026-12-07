@@ -1,0 +1,15 @@
+[package]
+name = "tine-interface-macros"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+proc-macro = true
+doctest = false
+
+[dependencies]
+heck = "0.5"
+quote = "1"
+syn = { version = "2", features = ["full"] }
