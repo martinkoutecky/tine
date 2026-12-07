@@ -171,7 +171,8 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // parse's marker and priority ranges. Older caches rebuild.
 // 45 (four-digit journal years): rebuild cached day claims, name indexes and
 // memoized answers that used to accept a short year in a yyyy field.
-pub(crate) const FORMAT: u32 = 45;
+// 46 (advanced query scope): rebuild memoized answers using resolved join scopes.
+pub(crate) const FORMAT: u32 = 46;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.16";

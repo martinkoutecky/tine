@@ -171,14 +171,11 @@ struct DateAlternative<'a> {
 /// Lower `(or B1 … Bn)` or `(or-join [?h ?d] B1 … Bn)` when every alternative
 /// is one of the four [`DateKind`]s on the same date variable, and every other
 /// use of that variable is a predicate after the group. Anything else is left
-/// for the caller to report as unsupported. `groups` has wrappers opened;
-/// `scoped[i]` says clause `i` came out of a one-branch `or-join`, whose scope
-/// the opening erased: such a clause never takes part here, as group or as
-/// predicate. One filter is lowered per kind present (at most four), each
+/// for the caller to report as unsupported. `groups` has wrappers opened.
+/// One filter is lowered per kind present (at most four), each
 /// with the trailing predicates, which must be ones the predicate lowerer
 /// translates. A group is refused at the first disqualifying use of its date.
 pub(super) fn lower_date_disjunctions(
-    scoped: &[bool],
     groups: &[&Edn],
     taken: &std::collections::HashSet<usize>,
     find: Option<&str>,
@@ -201,7 +198,7 @@ pub(super) fn lower_date_disjunctions(
     for (index, group) in groups
         .iter()
         .enumerate()
-        .filter(|(i, _)| !taken.contains(i) && !scoped[*i])
+        .filter(|(i, _)| !taken.contains(i))
     {
         let Some(alternatives) = date_alternatives(group, find) else {
             continue;
@@ -216,9 +213,7 @@ pub(super) fn lower_date_disjunctions(
         // must be a predicate that comes after the group. The scan
         // stops at the first use that is not, before anything is collected.
         let others = || users(date).filter(|&i| i != index);
-        if others()
-            .any(|i| i < index || taken.contains(&i) || !is_predicate(groups[i]) || scoped[i])
-        {
+        if others().any(|i| i < index || taken.contains(&i) || !is_predicate(groups[i])) {
             continue;
         }
         let predicates = others().collect::<Vec<_>>();
@@ -411,20 +406,13 @@ fn is_predicate(group: &Edn) -> bool {
 fn same_variables(branches: &[Edn]) -> bool {
     let mut sets = branches.iter().map(|branch| {
         let mut set = std::collections::BTreeSet::new();
-        variables(branch, &mut set);
+        scope::for_each_variable(branch, &mut |name| {
+            set.insert(name);
+        });
         set
     });
     let first = sets.next();
     sets.all(|set| Some(set) == first)
-}
-
-fn variables<'a>(value: &'a Edn, out: &mut std::collections::BTreeSet<&'a str>) {
-    match value {
-        Edn::Vec(items) | Edn::List(items) | Edn::Set(items) => {
-            items.iter().for_each(|item| variables(item, out))
-        }
-        _ => out.extend(variable(value)),
-    }
 }
 
 /// Lower the exact DataScript relationship Logseq uses to connect the typed

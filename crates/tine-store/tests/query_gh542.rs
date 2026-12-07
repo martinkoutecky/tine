@@ -753,11 +753,8 @@ fn gh1017_reporter_or_join_over_dates_lists_each_branch_once() {
 
 /// GH #1017: a date disjunction runs only when each alternative is a scheduled
 /// date, a deadline, the journal day of the block's page or of a journal it
-/// references, on the one date variable, the group is not inside an `or-join`
-/// that Tine opens, and that variable is used afterwards only by predicates
-/// that are not inside one either. Every shape below is outside that list, so Tine refuses it
-/// whole instead of listing rows (DataScript refuses most of them or answers
-/// them differently).
+/// references, using one date variable visible to its later comparisons.
+/// Cases outside the supported list stay refused after resolving join scope.
 #[test]
 fn gh1017_date_disjunctions_outside_the_closed_list_are_refused() {
     let _integration_guard = crate::integration_lock();
@@ -781,8 +778,7 @@ fn gh1017_date_disjunctions_outside_the_closed_list_are_refused() {
         "(or-join [?h ?d] (and (or (or-join [?h] [?h :block/page ?p]) [?h :block/ref-pages ?p]) [?p :block/journal-day ?d]) [?h :block/deadline ?d])".to_owned(),
         // A nested `and`.
         "(or-join [?h ?d] (and (and [?h :block/page ?p] [?p :block/journal-day ?d])) [?h :block/deadline ?d])".to_owned(),
-        // Join vectors that are not the block and the date as plain variables.
-        format!("(or-join [[?h] ?d] {journal} [?h :block/scheduled ?d])"),
+        // An unbound required date or an invalid join vector.
         format!("(or-join [[?d] ?h] {journal} [?h :block/scheduled ?d])"),
         format!("(or-join [?h [?d]] {journal} [?h :block/scheduled ?d])"),
         // A predicate inside an arm.
@@ -832,11 +828,7 @@ fn gh1017_date_disjunctions_outside_the_closed_list_are_refused() {
         assert!(raws.is_empty(), "{group}");
     }
 
-    // An `or-join` around the group, or around its trailing predicate, decides
-    // which variables DataScript sees outside it. Tine opens a one-branch
-    // `or-join` for its other clauses, so a group or a predicate that came out
-    // of one never takes part in a date disjunction. This includes the two-arm
-    // `or` that Tine ran inside such a wrapper before.
+    // Wrappers can hide a date or an input from the comparison that needs it.
     let comparison = "[(< ?d ?next)]";
     for group in [
         format!("(or-join [?h ?d] {journal} [?h :block/scheduled ?d] [?h :block/deadline ?d])"),
@@ -846,7 +838,6 @@ fn gh1017_date_disjunctions_outside_the_closed_list_are_refused() {
         for clauses in [
             format!("(or-join [?h] {group}) {comparison}"),
             format!("(or-join [[?d] ?h] {group}) {comparison}"),
-            format!("(or-join [?d] {group}) {comparison}"),
             format!("(and (or-join [?h] {group})) {comparison}"),
             format!("{group} (or-join [?h] {comparison})"),
             format!("{group} (or-join [?h] (not {comparison}))"),
@@ -860,6 +851,264 @@ fn gh1017_date_disjunctions_outside_the_closed_list_are_refused() {
             assert!(raws.is_empty(), "{clauses}");
             assert!(!result.ignored.is_empty(), "{clauses}");
         }
+    }
+}
+
+#[test]
+fn gh1017_date_wrappers_match_logseq_rows() {
+    let _integration_guard = crate::integration_lock();
+    let graph = gh1017_graph("gh1017-scope", None);
+    let near = tine_config::date::JournalDate::today().add_days(2).title();
+    let far = tine_config::date::JournalDate::today().add_days(20).title();
+    let far_reference = format!("TODO refs a far journal [[{far}]]");
+    let journal =
+        "(and (or [?h :block/page ?p] [?h :block/ref-pages ?p]) [?p :block/journal-day ?d])";
+    let required = format!("(or-join [[?h] ?d] {journal} [?h :block/scheduled ?d])");
+    let bounded = [
+        "TODO on a past journal",
+        &format!("TODO refs a near journal [[{near}]]"),
+        "TODO scheduled and deadline soon",
+        &format!("TODO scheduled far but refs a near journal [[{near}]]"),
+        "TODO scheduled soon",
+    ];
+    let unbounded = [
+        bounded.as_slice(),
+        &[
+            "TODO on a later journal",
+            &far_reference,
+            "TODO scheduled far",
+        ],
+    ]
+    .concat();
+    for (clauses, expected) in [
+        (required.clone(), unbounded.as_slice()),
+        (format!("{required} [(< ?d ?next)]"), bounded.as_slice()),
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!("{{:query [:find (pull ?h [*]) :in $ ?next :where [?h :block/marker \"TODO\"] {clauses}] :inputs [:7d-after]}}"),
+        );
+        assert!(result.supported, "{clauses}: {:?}", result.ignored);
+        assert_eq!(raws, sorted(expected), "{clauses}");
+    }
+    let all_todos = [
+        unbounded.as_slice(),
+        &["TODO refs an ordinary page [[Ordinary]]"],
+    ]
+    .concat();
+    for group in [
+        format!("(or-join [?h ?d] {journal} [?h :block/scheduled ?d] [?h :block/deadline ?d])"),
+        "(or [?h :block/scheduled ?d] [?h :block/deadline ?d] [?h :block/scheduled ?d])".into(),
+        "(or [?h :block/scheduled ?d] [?h :block/deadline ?d])".into(),
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!("{{:query [:find (pull ?h [*]) :in $ ?next :where [?h :block/marker \"TODO\"] (or-join [?d] {group}) [(< ?d ?next)]] :inputs [:7d-after]}}"),
+        );
+        assert!(result.supported, "{group}: {:?}", result.ignored);
+        assert_eq!(raws, sorted(&all_todos), "{group}");
+    }
+}
+
+fn scoped_graph(witness: bool) -> Graph {
+    let done = if witness {
+        "- DONE finished\n  DEADLINE: <2026-12-01 Tue>\n"
+    } else {
+        "- DONE finished\n"
+    };
+    open(
+        "gh1017-scope-witness",
+        &[
+            ("journals/2026_12_01.md", "- TODO journal task\n"),
+            ("pages/Done.md", done),
+            (
+                "pages/Pending.md",
+                "- TODO scheduled\n  SCHEDULED: <2026-12-01 Tue>\n\
+                 - TODO due\n  DEADLINE: <2026-12-02 Wed>\n\
+                 - TODO both\n  SCHEDULED: <2026-12-01 Tue>\n  DEADLINE: <2026-12-05 Sat>\n\
+                 - TODO refs journal [[Dec 1st, 2026]]\n",
+            ),
+        ],
+    )
+}
+
+#[test]
+fn advanced_scope_independent_sibling_uses_a_graph_witness() {
+    let _integration_guard = crate::integration_lock();
+    for witness in [true, false] {
+        let graph = scoped_graph(witness);
+        let (raws, result) = answer(
+            &graph,
+            r#"[:find (pull ?h [*]) :where
+                [?h :block/marker "TODO"]
+                (or-join [?h ?d] (and [?h :block/page ?p] [?p :block/journal-day ?d]) [?h :block/scheduled ?d])
+                (or-join [?other] (and [?h :block/marker "DONE"] [?h :block/deadline ?other]))
+                [(< ?d 20261203)]]"#,
+        );
+        assert!(result.supported, "{:?}", result.ignored);
+        let expected = if witness {
+            sorted(&["TODO journal task", "TODO both", "TODO scheduled"])
+        } else {
+            Vec::new()
+        };
+        assert_eq!(raws, expected);
+    }
+}
+
+#[test]
+fn advanced_scope_alpha_renaming_keeps_the_same_rows() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+    for subject in ["?h", "?local"] {
+        let (raws, result) = answer(
+            &graph,
+            &format!(
+                r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"]
+                    (or-join [?other] [{subject} :block/deadline ?other])]"#
+            ),
+        );
+        assert!(result.supported, "{:?}", result.ignored);
+        assert_eq!(
+            raws,
+            sorted(&[
+                "TODO journal task",
+                "TODO both",
+                "TODO due",
+                "TODO refs journal [[Dec 1st, 2026]]",
+                "TODO scheduled"
+            ])
+        );
+    }
+}
+
+#[test]
+fn advanced_scope_not_join_matches_its_not_twin() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+    for clause in [
+        "(not [?h :block/deadline _])",
+        "(not-join [?h] [?h :block/deadline _])",
+        "(not-join [?h] (or-join [?h] [?h :block/deadline ?local]))",
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!(r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"] {clause}]"#),
+        );
+        assert!(result.supported, "{clause}: {:?}", result.ignored);
+        assert_eq!(
+            raws,
+            sorted(&[
+                "TODO journal task",
+                "TODO refs journal [[Dec 1st, 2026]]",
+                "TODO scheduled"
+            ])
+        );
+    }
+}
+
+#[test]
+fn advanced_scope_required_join_needs_a_prior_binding() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+    for (clauses, reason) in [
+        (
+            r#"(or-join [[?d] ?h] [?h :block/marker "TODO"])
+               (or [?h :block/scheduled ?d] [?h :block/deadline ?d]) [(< ?d 20261203)]"#,
+            "or-join required variable",
+        ),
+        (
+            r#"(and (not [?h :block/deadline ?d])) (or-join [[?d] ?h] [?h :block/marker "TODO"])"#,
+            "or-join required variable",
+        ),
+        (
+            r#"(or-join [?h ?d] [?h :block/marker "TODO"]) (or-join [[?d] ?h] [?h :block/marker "TODO"])"#,
+            "or-join branch variables",
+        ),
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!(r#"[:find (pull ?h [*]) :where [?h :block/marker "TODO"] {clauses}]"#),
+        );
+        assert!(!result.supported, "{clauses}");
+        assert!(raws.is_empty(), "{clauses}");
+        assert_eq!(result.ignored, [reason], "{clauses}");
+    }
+}
+
+#[test]
+fn advanced_scope_top_level_and_cannot_add_an_independent_witness() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+    let (raws, result) = answer(
+        &graph,
+        r#"[:find (pull ?h [*]) :where
+            (and [?h :block/marker "TODO"]
+                (or (or-join [?other] (and [?h :block/marker "DONE"] [?h :block/deadline ?other]))))]"#,
+    );
+    assert!(!result.supported);
+    assert!(raws.is_empty());
+}
+
+#[test]
+fn advanced_scope_inputs_are_bound_only_where_visible() {
+    let _integration_guard = crate::integration_lock();
+    let graph = gh1017_graph("gh1017-scoped-input", None);
+    for (bindings, supported) in [
+        ("[[?next] ?h]", true),
+        ("[?next ?h]", true),
+        ("[?h]", false),
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!(
+                r#"{{:query [:find (pull ?h [*]) :in $ ?next :where [?h :block/marker "TODO"]
+                (or-join {bindings} (and [?h :block/scheduled ?d] [(< ?d ?next)]))]
+                :inputs [:7d-after]}}"#
+            ),
+        );
+        assert_eq!(
+            result.supported, supported,
+            "{bindings}: {:?}",
+            result.ignored
+        );
+        assert_eq!(
+            raws,
+            if supported {
+                sorted(&["TODO scheduled and deadline soon", "TODO scheduled soon"])
+            } else {
+                Vec::new()
+            },
+            "{bindings}"
+        );
+    }
+}
+
+#[test]
+fn advanced_scope_page_ref_can_use_an_independent_subject() {
+    let _integration_guard = crate::integration_lock();
+    let graph = scoped_graph(true);
+    for (page, expected) in [
+        (
+            "dec 1st, 2026",
+            sorted(&[
+                "TODO journal task",
+                "TODO both",
+                "TODO due",
+                "TODO refs journal [[Dec 1st, 2026]]",
+                "TODO scheduled",
+            ]),
+        ),
+        ("project", Vec::new()),
+    ] {
+        let (raws, result) = answer(
+            &graph,
+            &format!(
+                r#"{{:query [:find (pull ?h [*]) :in $ ?tag :where [?h :block/marker "TODO"]
+                (page-ref ?other ?tag)] :inputs ["{page}"]}}"#
+            ),
+        );
+        assert!(result.supported, "{:?}", result.ignored);
+        assert_eq!(raws, expected);
     }
 }
 
