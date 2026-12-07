@@ -149,6 +149,11 @@ export function visibleBlockExcerpt(raw: string, format: Format | null | undefin
   return format ? visibleBody(raw, format).join(" ") : raw;
 }
 
+/** The line that labels a block as an ancestor in a breadcrumb: its first
+ * visible body line, with inline markup kept, or `…` when that line is blank.
+ * Formats one block body. */
+export function crumbLineLabel(raw: string, format: Format): string { const line = visibleBody(raw, format)[0]; return line?.trim() ? line : "…"; }
+
 /** Whether `raw` can hold anything the block regions would remove: more than one
  *  line or a colon (property separator, planning keyword). Admission only (skips the parse of the
  *  common one-line label); lsdoc decides the rest. */

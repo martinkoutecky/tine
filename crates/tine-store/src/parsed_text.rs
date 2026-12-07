@@ -26,12 +26,20 @@ pub fn read(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
     Ok((text, rev))
 }
 
-/// The parser for `fmt`: Org headlines or Markdown bullets.
-pub fn parse(raw: &str, fmt: Format) -> Document {
-    if fmt == Format::Org {
-        tine_core::org::parse_org(raw)
-    } else {
-        doc::parse(raw)
+/// Parse a page in its file format. When requested, infer Markdown serialization
+/// layout from the same outline. Org has no Markdown layout. O(page bytes).
+pub fn parse(format: Format, text: &str, layout: bool) -> (Document, Option<doc::SerializeOpts>) {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::parse();
+    #[cfg(test)]
+    crate::model::unchanged_save::counted_parse();
+    match format {
+        Format::Org => (tine_core::org::parse_org(text), None),
+        Format::Md if layout => {
+            let (document, opts) = doc::parse_with_opts(text);
+            (document, Some(opts))
+        }
+        Format::Md => (doc::parse(text), None),
     }
 }
 

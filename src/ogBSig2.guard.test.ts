@@ -21,9 +21,11 @@ it("I-12: static queries substitute the owning page and published homes carry th
 });
 it("I-15: the model obtains document/layout together; exemplar doc::parse_with_opts", () => {
   const model = source("crates/tine-store/src/model.rs");
+  const parsedText = source("crates/tine-store/src/parsed_text.rs");
   expect(model).not.toContain("SerializeOpts::detect(");
-  expect(model).toContain("doc::parse_with_opts(source)");
+  expect(parsedText).not.toContain("SerializeOpts::detect(");
+  expect(parsedText).toContain("doc::parse_with_opts(text)");
   // The save's parse of the bytes it replaces (an external write's
   // reconciliation compares documents alone and reads no layout).
-  expect(model).toContain("let (mut old, opts) = parse_doc_with_opts(path, source)");
+  expect(model).toContain("let (mut old, opts) = parse(format, source, true)");
 });

@@ -25,6 +25,7 @@
 //!    bare `not(windows)` stub would also compile for a target Tine forgot;
 //!    `every_shipped_target_is_named_exactly_once` pins the set.
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
 
 /// What the probe could establish about Defender real-time protection.
@@ -130,27 +131,8 @@ pub(crate) const EXIT_NOT_ELEVATED: i32 = 2;
 /// `-EncodedCommand` wants base64 of UTF-16LE.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))] // only the Windows module calls this; tests cover it everywhere
 pub(crate) fn encode_command(script: &str) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16)
-            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*chunk.get(2).unwrap_or(&0));
-        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
-        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 {
-            ALPHABET[(n >> 6) as usize & 63] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            ALPHABET[n as usize & 63] as char
-        } else {
-            '='
-        });
-    }
-    out
+    STANDARD.encode(bytes)
 }
 
 /// How the user's click on "Add an exclusion" ended.

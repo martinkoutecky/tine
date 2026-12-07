@@ -7,7 +7,7 @@ import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, formatForBlock, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "./blockTrail";
-import { visibleBody } from "./block";
+import { crumbLineLabel } from "./block";
 import { CollapseSurfaceContext } from "./BlockView";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { hostFolded } from "../components/macroFold";
@@ -181,7 +181,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                     event.stopPropagation();
                     if (!docNode(id)) return;
                     open(id, whereOf(event), { source: pane?.paneId, show: "ref" });
-                  }}><InlineText text={visibleBody(docNode(id)?.raw ?? "", formatForBlock(id))[0] || "…"} format={formatForBlock(id)} /></span></>}</For>
+                  }}><InlineText text={crumbLineLabel(docNode(id)?.raw ?? "", formatForBlock(id))} format={formatForBlock(id)} /></span></>}</For>
               </Show>
             </div>
           </Show>

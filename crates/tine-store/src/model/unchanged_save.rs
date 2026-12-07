@@ -16,8 +16,8 @@ thread_local! {
 }
 
 /// Count one whole-document parse (every store parse of a page text).
-pub(super) fn counted_parse() {
-    #[cfg(test)]
+#[cfg(test)]
+pub(crate) fn counted_parse() {
     SAVE_WORK.with(|w| w.set((w.get().0 + 1, w.get().1)));
 }
 
@@ -106,7 +106,7 @@ pub(super) fn parser_unwind<T>(prepare: impl FnOnce() -> io::Result<T>) -> io::R
 /// [`save_content`], whose preparation (runtime ids, projections, the page
 /// as an editor holds it) runs inside the parser-panic boundary, after the
 /// firewalls, as every save's does. `parsed` is `candidate` parsed by the store
-/// (`parse_doc_with_opts`), so a caller that also reads the text for P2
+/// ([`parse`]), so a caller that also reads the text for P2
 /// parses it once.
 ///
 /// Cost: no parse of `candidate` (the caller's); a validation scan of the
@@ -169,7 +169,8 @@ pub(super) fn save_content(
     let old = base.map(|(_, old, _)| old);
     let default_opts = doc::SerializeOpts::default();
     let opts = base.map_or(&default_opts, |(_, _, opts)| opts);
-    let dto_is_org = matches!(Format::from_path(path), Format::Org);
+    let format = Format::from_path(path);
+    let dto_is_org = format.is_org();
     // Data-preservation firewall for page-header properties (GH #163).
     // A frontend/store bug once reclassified a suffix of the page pre-block
     // as the first outline block (`A::` stayed in the header while `B::` and
@@ -217,7 +218,7 @@ pub(super) fn save_content(
     {
         promote_first_root_page_header(&mut doc);
     }
-    let (content, mut parsed) = match Format::from_path(path) {
+    let (content, mut parsed) = match format {
         Format::Md => {
             let retained = existing
                 .zip(old)
@@ -227,7 +228,7 @@ pub(super) fn save_content(
             let (mut content, reparsed) = retained.unwrap_or_else(|| {
                 counted_serialization();
                 let content = line_endings::restore(doc::serialize_with(&doc, opts), existing);
-                let parsed = parse_doc(path, &content);
+                let (parsed, _) = parse(format, &content, false);
                 (content, parsed)
             });
             if let Some(e) = existing {
@@ -268,7 +269,7 @@ pub(super) fn save_content(
                 Some((source, old)) => layout_retention::restore_org(content, &doc, source, old),
                 None => content,
             };
-            let parsed = parse_doc(path, &content);
+            let (parsed, _) = parse(format, &content, false);
             (content, parsed)
         }
     };
