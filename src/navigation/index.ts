@@ -5,8 +5,7 @@
 //
 // GH #283: ONE modified-click decision (`whereOf`), used by every surface that opens something (links,
 // references, query and search results, the switcher's click and Enter, Favorites, Recent, namespaces, the
-// calendar, Journals, Conflicts, crumbs, the reference count badge), so destinations can only be chosen here,
-// not drifted per surface. A surface passes its pointer or key event:
+// calendar, Journals, Conflicts, crumbs, the reference count badge). A surface passes its pointer or key event:
 //
 //   plain click or Enter             → here (the surface's ordinary navigation, or its own action);
 //   Shift+click                      → right sidebar (Tine's convention);
