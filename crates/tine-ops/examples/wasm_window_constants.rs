@@ -1,0 +1,48 @@
+use std::fs;
+use std::path::Path;
+use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, MAX_RECORDING_BYTES};
+
+fn window_constant_declarations() -> String {
+    let markers = serde_json::to_string(&(tine_text::MARKERS, tine_text::DONE_MARKERS)).unwrap();
+    let macro_names = serde_json::to_string(&tine_query::QUERY_MACRO_NAMES).unwrap();
+    let query_opener = serde_json::to_string(tine_query::BEGIN_QUERY_OPENER).unwrap();
+    format!(
+        "export const TASK_MARKERS = {markers} as const;\n\
+         export const QUERY_MACRO_NAMES = {macro_names} as const;\n\
+         export const BEGIN_QUERY_OPENER = {query_opener};\n\
+         export const ASSET_INGRESS_MAX_BYTES = {ASSET_INGRESS_MAX_BYTES};\n\
+         export const DESKTOP_RECORDING_MAX_BYTES = {MAX_RECORDING_BYTES};\n"
+    )
+}
+
+pub(crate) fn assert_window_constants_current() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/render/wasm/lsdoc_wasm_bytes.ts");
+    let source =
+        fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let committed: Vec<_> = source
+        .lines()
+        .filter(|line| {
+            line.starts_with("export const ")
+                && !line.starts_with("export const LSDOC_TAG = ")
+                && !line.starts_with("export const WASM_B64 = ")
+        })
+        .collect();
+    let rendered = window_constant_declarations();
+    let expected: Vec<_> = rendered.lines().collect();
+    assert_eq!(
+        committed,
+        expected,
+        "{} is stale. Run npm run build:wasm",
+        path.display()
+    );
+}
+
+#[cfg(not(test))]
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--check") {
+        assert_window_constants_current();
+    } else {
+        print!("{}", window_constant_declarations());
+    }
+}

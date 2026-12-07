@@ -30,8 +30,8 @@ class FakeRecorder {
     queueMicrotask(() => this.onstop?.(new Event("stop")));
   }
 
-  emitClaimedBytes(size: number): void {
-    const data = new Blob([new Uint8Array([1])], { type: this.mimeType });
+  emitClaimedBytes(size: number, bytes = new Uint8Array([1])): void {
+    const data = new Blob([bytes], { type: this.mimeType });
     Object.defineProperty(data, "size", { value: size });
     this.ondataavailable?.({ data } as BlobEvent);
   }
@@ -88,17 +88,14 @@ describe("desktop voice-recording ownership and bounds", () => {
     expect(desktopVoiceRecordingActive()).toBe(false);
   });
 
-  it.each([-1, 0, 1])("admits generated recording bytes at 32 MiB %+d", async (delta) => {
+  it.each([-1, 0, 1])("admits recording bytes at the generated limit %+d", async (delta) => {
     vi.stubGlobal("Blob", NodeBlob);
     const complete = vi.fn();
     const error = vi.fn();
     await startDesktopVoiceRecording(Symbol("boundary"), { complete, error });
     const recorder = FakeRecorder.instances[0];
-    const bytes = new Uint8Array(32 * 1024 * 1024 + delta);
-    bytes[0] = 3;
-    bytes[bytes.length - 1] = 7;
-    const data = new Blob([bytes], { type: recorder.mimeType });
-    recorder.ondataavailable?.({ data } as BlobEvent);
+    const bytes = new Uint8Array([3, 7]);
+    recorder.emitClaimedBytes(DESKTOP_RECORDING_MAX_BYTES + delta, bytes);
     expect(recorder.state).toBe(delta < 0 ? "recording" : "inactive");
     if (delta < 0) stopDesktopVoiceRecording();
 
