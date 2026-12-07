@@ -1,8 +1,12 @@
 import type { PageEntry } from "./types";
 
 // All Pages and the namespace name list are views of the one page index
-// (`pageIndex.ts`); this module keeps only the list labels.
+// (`pageIndex.ts`); this module owns how those names are presented.
 export { allPages, allPageNames } from "./pageIndex";
+
+/** Compare displayed page names in the process locale. Ignore case, distinguish
+ * accents and compare digits as text. Equal names keep their input order in a stable sort. */
+export const comparePageListNames = new Intl.Collator(undefined, { sensitivity: "accent" }).compare;
 
 function parentPathLabel(p: PageEntry): string {
   const root = p.kind === "journal" ? "journals/" : "pages/";

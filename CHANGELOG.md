@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- All pages uses the same name order as tagged pages, alias groups, namespaces and Today's sections. For example, Page 10 comes before Page 2.
 - Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
 - Git sync refuses a repository whose `core.autocrlf` is set to anything but `false` at every step, as pulling already did: `no`, `off`, `0` or an empty value no longer let fetch and push run and then stop at the pull. For those values and for an unrecognized one, Settings now offers **Turn off line-ending conversion for this repository** when it is safe.
 - Carrying unfinished tasks keeps the journal selected when you start, even across midnight. If that journal becomes unavailable or shares its title with a source journal, Tine explains why the carry stopped (internal REG-CARRY-HELD-JOURNAL).

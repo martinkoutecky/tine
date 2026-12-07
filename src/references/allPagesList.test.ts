@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PageEntry } from "../types";
-import { arrangeAllPages, DEFAULT_SORT, formatPageDay, formatUpdated, listablePages, nextSort, visibleRange } from "./allPagesList";
+import { buildAllPagesRows, DEFAULT_SORT, formatPageDay, formatUpdated, listablePages, nextSort, visibleRange } from "./allPagesList";
 import { parsePersistedSession } from "../session";
 import { routeTitle, sameRoute } from "../navigation/router";
 
@@ -19,27 +19,27 @@ describe("All Pages list", () => {
     expect(listablePages(pages, true)).toHaveLength(6);
   });
 
-  it("sorts titles case-insensitively with numbers in numeric order, both ways", () => {
+  it("uses page-name order for the title column and reverses it on request", () => {
     const shown = listablePages(pages, false);
-    expect(names(arrangeAllPages(shown, "", TITLE))).toEqual(["Apple", "banana", "cherry 9", "cherry 10"]);
-    expect(names(arrangeAllPages(shown, "", { key: "title", desc: true }))).toEqual(["cherry 10", "cherry 9", "banana", "Apple"]);
+    expect(names(buildAllPagesRows(shown, "", TITLE))).toEqual(["Apple", "banana", "cherry 10", "cherry 9"]);
+    expect(names(buildAllPagesRows(shown, "", { key: "title", desc: true }))).toEqual(["cherry 9", "cherry 10", "banana", "Apple"]);
   });
 
   it("sorts by journal day, newest first, and keeps day-less pages after every journal in both directions", () => {
-    expect(names(arrangeAllPages(pages, "", { key: "day", desc: true }))).toEqual([
-      "J 20260301", "J 20260102", "Apple", "banana", "cherry 9", "cherry 10",
+    expect(names(buildAllPagesRows(pages, "", { key: "day", desc: true }))).toEqual([
+      "J 20260301", "J 20260102", "Apple", "banana", "cherry 10", "cherry 9",
     ]);
-    expect(names(arrangeAllPages(pages, "", { key: "day", desc: false })).slice(0, 2)).toEqual(["J 20260102", "J 20260301"]);
-    expect(names(arrangeAllPages(pages, "", { key: "day", desc: false })).slice(2)).toEqual(["Apple", "banana", "cherry 9", "cherry 10"]);
+    expect(names(buildAllPagesRows(pages, "", { key: "day", desc: false })).slice(0, 2)).toEqual(["J 20260102", "J 20260301"]);
+    expect(names(buildAllPagesRows(pages, "", { key: "day", desc: false })).slice(2)).toEqual(["Apple", "banana", "cherry 10", "cherry 9"]);
   });
 
   it("filters by name substring, case-insensitively, and an unmatched filter is empty", () => {
-    expect(names(arrangeAllPages(pages, "  CHERRY ", TITLE))).toEqual(["cherry 9", "cherry 10"]);
-    expect(arrangeAllPages(pages, "zzz", TITLE)).toEqual([]);
+    expect(names(buildAllPagesRows(pages, "  CHERRY ", TITLE))).toEqual(["cherry 10", "cherry 9"]);
+    expect(buildAllPagesRows(pages, "zzz", TITLE)).toEqual([]);
   });
 
   it("disambiguates two pages with one name by folder, and keeps both rows", () => {
-    const rows = arrangeAllPages([page("Same", "pages/a/Same.md"), page("Same", "pages/b/Same.md")], "", TITLE);
+    const rows = buildAllPagesRows([page("Same", "pages/a/Same.md"), page("Same", "pages/b/Same.md")], "", TITLE);
     expect(rows.map((row) => row.label)).toEqual(["Same — a/", "Same — b/"]);
   });
 
@@ -54,16 +54,16 @@ describe("All Pages list", () => {
     expect(DEFAULT_SORT).toEqual({ key: "updated", desc: true });
     const modified = new Map([["pages/banana.md", 300], ["pages/Apple.md", 100], ["pages/cherry 9.md", 200]]);
     const shown = listablePages(pages, false);
-    expect(names(arrangeAllPages(shown, "", DEFAULT_SORT, undefined, modified))).toEqual(["banana", "cherry 9", "Apple", "cherry 10"]);
-    expect(names(arrangeAllPages(shown, "", { key: "updated", desc: false }, undefined, modified))).toEqual(["Apple", "cherry 9", "banana", "cherry 10"]);
-    expect(arrangeAllPages(shown, "", DEFAULT_SORT, undefined, modified)[0].modified).toBe(300);
+    expect(names(buildAllPagesRows(shown, "", DEFAULT_SORT, undefined, modified))).toEqual(["banana", "cherry 9", "Apple", "cherry 10"]);
+    expect(names(buildAllPagesRows(shown, "", { key: "updated", desc: false }, undefined, modified))).toEqual(["Apple", "cherry 9", "banana", "cherry 10"]);
+    expect(buildAllPagesRows(shown, "", DEFAULT_SORT, undefined, modified)[0].modified).toBe(300);
   });
 
   it("puts a page with no recorded time last in both directions, ordered by name", () => {
     const shown = [page("zed"), page("Alpha"), page("timed")];
     const modified = new Map([["pages/timed.md", 5]]);
-    expect(names(arrangeAllPages(shown, "", DEFAULT_SORT, undefined, modified))).toEqual(["timed", "Alpha", "zed"]);
-    expect(names(arrangeAllPages(shown, "", { key: "updated", desc: false }, undefined, modified))).toEqual(["timed", "Alpha", "zed"]);
+    expect(names(buildAllPagesRows(shown, "", DEFAULT_SORT, undefined, modified))).toEqual(["timed", "Alpha", "zed"]);
+    expect(names(buildAllPagesRows(shown, "", { key: "updated", desc: false }, undefined, modified))).toEqual(["timed", "Alpha", "zed"]);
   });
 
   it("the Updated column's first click is newest-first, the title column's is A to Z", () => {
