@@ -29,16 +29,18 @@ pub fn tine_interface::graph_read_wire::AutocompleteFacetScope::fmt(&self, &mut 
 impl<'de> serde_core::de::Deserialize<'de> for tine_interface::graph_read_wire::AutocompleteFacetScope
 pub fn tine_interface::graph_read_wire::AutocompleteFacetScope::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_interface::graph_read_wire::backlink_filter_context(&tine_store::store::WholeGraph, &str, &[tine_core::model::BacklinkFilterTarget]) -> core::result::Result<tine_core::model::BacklinkFilterContext, alloc::string::String>
-pub fn tine_interface::graph_read_wire::backlinks(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_store::store::Served<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>>, tine_store::store::QueryError>
-pub fn tine_interface::graph_read_wire::block_ref_counts(&tine_store::store::WholeGraph) -> tine_store::store::Served<alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>>
-pub fn tine_interface::graph_read_wire::block_referrers(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_store::store::Served<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>>, alloc::string::String>
+pub fn tine_interface::graph_read_wire::backlinks(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_interface::graph_read_wire::ServedGroups, tine_store::store::QueryError>
+pub fn tine_interface::graph_read_wire::block_ref_counts(&tine_store::store::WholeGraph) -> tine_interface::graph_read_wire::BlockRefCounts
+pub fn tine_interface::graph_read_wire::block_referrers(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_interface::graph_read_wire::ServedGroups, alloc::string::String>
 pub fn tine_interface::graph_read_wire::graph_meta_wire(alloc::string::String, &tine_store::store::ConfigState) -> tine_core::model::GraphMeta
 pub fn tine_interface::graph_read_wire::journal_content_days(&tine_store::store::WholeGraph) -> alloc::vec::Vec<i64>
 pub fn tine_interface::graph_read_wire::page_icons(&tine_store::store::WholeGraph, &[alloc::string::String]) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub fn tine_interface::graph_read_wire::preview_block(&tine_store::store::WholeGraph, &str, usize) -> core::result::Result<core::option::Option<tine_core::model::BlockPreview>, alloc::string::String>
 pub fn tine_interface::graph_read_wire::query_facets(&tine_store::store::WholeGraph, tine_store::store::FacetPolicy) -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_interface::graph_read_wire::resolve_blocks(&tine_store::store::WholeGraph, &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<core::option::Option<tine_core::model::RefGroup>>, alloc::string::String>
-pub fn tine_interface::graph_read_wire::unlinked_refs(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_store::store::Served<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>>, tine_store::store::QueryError>
+pub fn tine_interface::graph_read_wire::unlinked_refs(&tine_store::store::WholeGraph, &str) -> core::result::Result<tine_interface::graph_read_wire::ServedGroups, tine_store::store::QueryError>
+pub type tine_interface::graph_read_wire::BlockRefCounts = tine_store::store::Served<alloc::sync::Arc<std::collections::hash::map::HashMap<alloc::string::String, usize>>>
+pub type tine_interface::graph_read_wire::ServedGroups = tine_store::store::Served<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>>
 pub mod tine_interface::inventory_wire
 pub enum tine_interface::inventory_wire::ResolvedWire
 pub tine_interface::inventory_wire::ResolvedWire::Absent
@@ -122,9 +124,10 @@ pub fn tine_interface::inventory_wire::completion_entries(alloc::vec::Vec<(tine_
 pub fn tine_interface::inventory_wire::entry_wire(&tine_store::store::inventory::InventoryEntry) -> tine_interface::inventory_wire::PageInventoryEntryWire
 pub fn tine_interface::inventory_wire::page_backlink_counts_wire(&tine_store::store::WholeGraph) -> tine_store::store::Served<tine_interface::inventory_wire::PageBacklinkCounts>
 pub fn tine_interface::inventory_wire::page_inventory_wire(&tine_store::store::WholeGraph) -> tine_store::store::Served<tine_interface::inventory_wire::PageInventoryWire>
-pub fn tine_interface::inventory_wire::page_modified_wire(&tine_store::store::WholeGraph) -> tine_store::store::Served<alloc::vec::Vec<(alloc::string::String, i64)>>
+pub fn tine_interface::inventory_wire::page_modified_wire(&tine_store::store::WholeGraph) -> tine_interface::inventory_wire::PageModifiedWire
 pub fn tine_interface::inventory_wire::resolve_name(&tine_store::store::WholeGraph, &str, bool) -> tine_interface::inventory_wire::ResolvedWire
 pub type tine_interface::inventory_wire::PageBacklinkCounts = (alloc::vec::Vec<(alloc::string::String, usize)>, alloc::vec::Vec<(alloc::string::String, usize)>)
+pub type tine_interface::inventory_wire::PageModifiedWire = tine_store::store::Served<alloc::vec::Vec<(alloc::string::String, i64)>>
 pub mod tine_interface::journals
 pub struct tine_interface::journals::DayProposal(_)
 impl core::clone::Clone for tine_interface::journals::DayProposal

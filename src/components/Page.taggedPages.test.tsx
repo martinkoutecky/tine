@@ -15,6 +15,7 @@ import type { QueryResult } from "../query/queryIr";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { createSignal } from "solid-js";
 import { current } from "../navigation";
+import { bumpGraphEpoch } from "../graphSession";
 vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
 vi.mock("../references/view/UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
 beforeAll(initParser);
@@ -114,5 +115,18 @@ it("GH #715: a page tagged with its own alias lists itself, as Logseq lists a se
   try {
     await vi.waitFor(() => expect([...host.querySelectorAll(".tagged-pages li")].map(row => row.textContent)).toEqual(["Other", "Selfie"]));
     expect(tagged).toHaveBeenCalledWith("Selfie");
+  } finally { dispose(); }
+});
+it("a graph epoch change re-asks Pages tagged with", async () => {
+  let names = ["Old title"];
+  const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => ({ rev: "5", answer: result(names) }));
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <TaggedPages name="Research" />, host);
+  try {
+    await vi.waitFor(() => expect(host.querySelector(".tagged-pages li")?.textContent).toBe("Old title"));
+    names = ["New title"];
+    bumpGraphEpoch();
+    await vi.waitFor(() => expect(host.querySelector(".tagged-pages li")?.textContent).toBe("New title"), { timeout: 2000 });
+    expect(run).toHaveBeenCalledTimes(2);
   } finally { dispose(); }
 });

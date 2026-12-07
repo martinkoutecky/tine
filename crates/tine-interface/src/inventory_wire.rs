@@ -160,8 +160,11 @@ pub fn page_inventory_wire(view: &WholeGraph) -> Served<PageInventoryWire> {
 }
 
 /// The captured times used by All Pages. Graphs without mtimes return no rows.
+/// Captured page times and the revision of the view that served them.
+pub type PageModifiedWire = Served<Vec<(String, i64)>>;
+
 /// O(P) in captured page times, with no stat or file read.
-pub fn page_modified_wire(view: &WholeGraph) -> Served<Vec<(String, i64)>> {
+pub fn page_modified_wire(view: &WholeGraph) -> PageModifiedWire {
     view.served(view.page_modified())
 }
 

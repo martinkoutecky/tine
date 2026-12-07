@@ -15,7 +15,7 @@ use tine_interface::graph_read_wire::{self, AutocompleteFacetScope};
 use tine_interface::inventory_wire::{
     alias_group_wire, capture_quick_switch as capture_completion, completion_entries,
     page_inventory_wire, page_modified_wire, resolve_name, AliasGroupWire, CompletionPageEntry,
-    PageInventoryWire, ResolvedWire,
+    PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
 use tine_names::{PageId, PageKind};
 use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
@@ -267,9 +267,7 @@ pub(crate) async fn page_inventory(
 /// column: a one-shot read of times the store already holds (no stat, no
 /// persisted record). Graph-wide off-thread.
 #[tauri::command]
-pub(crate) async fn page_modified(
-    state: GraphContext<'_>,
-) -> Result<Served<Vec<(String, i64)>>, String> {
+pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifiedWire, String> {
     off_ui_graph_read(&state, |_, view| Ok(page_modified_wire(&view))).await
 }
 

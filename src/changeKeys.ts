@@ -113,10 +113,11 @@ function reset(): void {
   pendingFull = false;
   keys.clear();
   setFullFloor(0n);
+  setTick(n => n + 1);
 }
 clearOnBindingInvalidated(() => {
   pending.clear();
-  batch(() => { epoch = -1; reset(); setTick(n => n + 1); });
+  batch(() => { epoch = -1; reset(); });
   if (ownTimer) clearTimeout(ownTimer);
   ownTimer = undefined;
   ownRound?.();
