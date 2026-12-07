@@ -11,8 +11,7 @@ import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content. */
 export function emptyPage(name: string, kind: PageDto["kind"], format?: Format): PageDto {
-  return { name, kind, title: name, pre_block: null, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }],
-    ...(format ? { format } : {}) };
+  return { name, kind, title: name, pre_block: null, blocks: [], ...(format ? { format } : {}) };
 }
 
 /** The format of the graph text file `path` names: the store's `Format::from_path`
@@ -28,10 +27,6 @@ export function formatOfFile(path: string): Format {
  * syntax, e.g. a Markdown `id::` line in an `.org` file. */
 export function inFileFormat(dto: PageDto, path: string): PageDto {
   return { ...dto, format: formatOfFile(path) };
-}
-
-export function toLoadablePage<T extends PageDto>(dto: T, name: string): T {
-  return dto.blocks.length ? dto : { ...dto, blocks: [{ id: `new-${name}`, raw: "", collapsed: false, children: [] }] };
 }
 
 export function captureScratchPage(name: string, blockId: string): PageDto {
@@ -285,6 +280,17 @@ export function foldMarkedPageHeader(p: ReadonlyFeedPage): { preBlock: string | 
   return { preBlock: canonicalRaw ? canonicalRaw + (p.preBlock ?? "") : p.preBlock, rootIds: p.roots.slice(1) };
 }
 
+/** The blank placeholder of a page body `rootIds`: its one root when that is a
+ *  childless block whose text is blank (JavaScript `trim`), else null. A body
+ *  with no blocks is shown as such a bullet (`ensureEmptyBlock`, the one
+ *  seeder), so saving drops it and writes no body: a page that exists only for
+ *  its properties keeps its file as it was. The one answer for the save, the
+ *  host echo comparison and the day move's destination. O(1). */
+export function lonePlaceholder(rootIds: readonly string[]): string | null {
+  const only = rootIds.length === 1 ? doc.byId[rootIds[0]] : undefined;
+  return only && !only.children.length && only.raw.trim() === "" ? only.id : null;
+}
+
 /** Project one loaded page for guarded save. Cost: O(blocks and
  * text bytes of this page). Ordinary loaded blocks with unchanged raw keep it exactly;
  * edited ones get OG's trailing-space trim (which retains a bare list marker's
@@ -312,15 +318,7 @@ export function pageToDto(pageName: string): PageDto | null {
     preBlock = first.raw.replace(/\n+$/, "");
     rootIds = rootIds.slice(1);
   }
-  let blocks = rootIds.map(toDto);
-  // Don't persist a lone placeholder block. A page that exists only for its
-  // properties is loaded with one empty editable bullet (toLoadable); saving it
-  // — e.g. after a page-property edit — must NOT write that bullet back as a
-  // stray "- " and corrupt the round-trip. Symmetric with the load side;
-  // reopening re-adds the editable bullet.
-  if (blocks.length === 1 && blocks[0].raw.trim() === "" && blocks[0].children.length === 0) {
-    blocks = [];
-  }
+  const blocks = (lonePlaceholder(rootIds) ? [] : rootIds).map(toDto);
   return {
     name: p.name,
     kind: p.kind,

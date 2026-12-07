@@ -12,14 +12,14 @@ use bytes::Bytes;
 use git2::transport::{Service, SmartSubtransport, SmartSubtransportStream, Transport};
 
 use super::{Outcome, TransportOptions};
-use tine_owner::git_worker_sync::{Credentials, Token};
+use crate::git_worker_sync::{Credentials, Token};
 
 thread_local! {
     static SESSION: RefCell<Option<Arc<Session>>> = const { RefCell::new(None) };
 }
 
-/// `reqwest::Response::status` under another name: the host-slot guard
-/// (host_slot_guard_tests.rs) matches calls by name, and a call named like
+/// `reqwest::Response::status` under another name: the app's host-lock
+/// reacquisition guard matches calls by name, and a call named like
 /// `owner::client::status`, which takes the host lock, would mark every
 /// caller of this transport as taking it too.
 const HTTP_STATUS: fn(&reqwest::Response) -> reqwest::StatusCode = reqwest::Response::status;

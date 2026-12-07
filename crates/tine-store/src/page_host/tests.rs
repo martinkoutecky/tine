@@ -985,7 +985,7 @@ const CENSUS_CALL_SITES: &[&str] = &[
     "src-tauri/src/owner/mod.rs",
     "crates/tine-owner/src/pages.rs",
     // ADR 0078: audited HostOps, already in write_sites.toml.
-    "src-tauri/src/owner/git_pull.rs",
+    "crates/tine-owner/src/git_pull.rs",
 ];
 
 /// Production `PageHost::start(` lines the census below saw.

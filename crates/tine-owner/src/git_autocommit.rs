@@ -46,14 +46,16 @@ use super::git_run::{
     open_repo_at, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
 use crate::git_open::discover;
-use crate::git_worker_sync::{Credentials, Cycle, LineEndingsProbe, NoCredentials, SyncStatus};
+use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
 
-/// Device services used by Git writers. The pull check receives the open
-/// repository so it can decide whether autocommit would capture a pending pull.
+/// Device services used by Git writers: the commit author, the private log,
+/// and the device-local notices that remember each ignore-line attempt
+/// (`app data`, graph root, notice key).
 pub struct GitEnvironment {
     pub user_name: fn() -> String,
     pub log: fn(&'static str, String),
-    pub defers_autocommit: fn(&Repo) -> bool,
+    pub notice_dismissed: fn(&Path, &Path, &str) -> bool,
+    pub set_notice: fn(&Path, &Path, &str, bool) -> Result<(), String>,
 }
 
 /// The graph binding retained weakly by its Git worker.
@@ -61,11 +63,12 @@ pub trait WorkerBinding: Send + Sync {
     fn root_key(&self) -> &Path;
     fn store(&self) -> &Arc<tine_store::Store>;
     fn cancelled(&self) -> bool;
-    fn sync_cycle(
+    /// A pull's page operation on the bound page host; `Err` names why no
+    /// host runs.
+    fn apply_on_host(
         &self,
-        credentials: &Arc<dyn Credentials>,
-        background: bool,
-    ) -> Option<(Cycle, Option<LineEndingsProbe>)>;
+        op: tine_store::HostOp,
+    ) -> Result<Result<(), tine_store::ApplyRefusal>, String>;
 }
 
 #[path = "git_commit_cadence.rs"]
@@ -282,6 +285,17 @@ pub fn open_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, U
     Ok(repo)
 }
 
+/// Representative graph paths (graph-relative), so Settings can name a
+/// conversion rule before any such file exists: autocommit and sync check them.
+pub const SAMPLE_PATHS: [&str; 6] = [
+    "pages/a.md",
+    "journals/a.md",
+    "pages/a.org",
+    "a.md",
+    "logseq/config.edn",
+    "assets/a.png",
+];
+
 /// Refuse what would make a raw-bytes commit wrong. Autocommits store the
 /// files' exact bytes, so eol normalisation (`core.autocrlf`, `text`, `eol`)
 /// only costs `git status` noise here; sync refuses it (G5), since a checkout
@@ -292,16 +306,8 @@ pub fn open_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, U
 pub fn check_config(repo: &Repo) -> Result<(), Unusable> {
     let config = repo.repo.config().map_err(failed)?;
     let flag = |key: &str| config.get_bool(key).ok();
-    // Representative graph paths, so Settings can say so up front;
     // `stage` checks every file it adds (`.gitattributes` applies by pattern).
-    for sample in [
-        "pages/a.md",
-        "journals/a.md",
-        "pages/a.org",
-        "a.md",
-        "logseq/config.edn",
-        "assets/a.png",
-    ] {
+    for sample in SAMPLE_PATHS {
         if let Some(attr) = converting(&repo.repo, &repo.prefix.join(sample)).map_err(failed)? {
             return Err(Unusable::Conversion(format!("{attr} for {sample}")));
         }
@@ -407,7 +413,7 @@ pub enum Outcome {
     Clean,
     /// A pull is half applied: what differs from `HEAD` is the fetched
     /// upstream's, so committing it would be a false local change (s3.7 P3,
-    /// the binding's pull-deferral check).
+    /// [`crate::git_pull::defers_autocommit`]).
     PullPending,
 }
 
@@ -429,7 +435,7 @@ pub fn commit_locked(
     git: &'static GitEnvironment,
 ) -> Result<Outcome, Unusable> {
     let repo = open_checked(root, git)?;
-    if (git.defers_autocommit)(&repo) {
+    if crate::git_pull::defers_autocommit(&repo) {
         return Ok(Outcome::PullPending);
     }
     let prefix = prefix_of(&repo);
@@ -1098,11 +1104,11 @@ pub(crate) fn bound_store(root: &Path) -> Option<Arc<tine_store::Store>> {
 /// on: `EXITING` makes one in flight abort, which releases its
 /// `index.lock`, and taking [`RUN_LOCK`] for good, within the grace, makes
 /// sure none is left when the process ends (review N2).
-pub fn flush_all(budget: Duration, stop_network: fn()) {
+pub fn flush_all(budget: Duration) {
     let deadline = Instant::now() + budget.saturating_sub(EXIT_GRACE);
     // The quit commit is local and comes first: no network step starts, and
     // one in flight is cancelled rather than waited on.
-    stop_network();
+    crate::git_sync_cycle::stop_network();
     let workers = registry::all();
     let mut waits = Vec::new();
     for worker in &workers {
@@ -1324,7 +1330,9 @@ fn sync_on_worker(
         worker.state.lock().unwrap().last.sync.running = false;
         return None;
     };
-    let Some((cycle, line_endings)) = slot.sync_cycle(&credentials, background) else {
+    let Some((cycle, line_endings)) =
+        crate::git_sync_cycle::on_worker(&*slot, &credentials, background, git)
+    else {
         worker.state.lock().unwrap().last.sync.running = false;
         return None;
     };
@@ -1454,13 +1462,14 @@ pub use lifecycle::{backgrounded_at, foregrounded_at};
 mod tests;
 
 #[cfg(test)]
-mod test_git {
+pub(crate) mod test_git {
     use super::*;
 
-    pub(super) static GIT: GitEnvironment = GitEnvironment {
+    pub(crate) static GIT: GitEnvironment = GitEnvironment {
         user_name: String::new,
         log: |_, _| {},
-        defers_autocommit: |_| false,
+        notice_dismissed: |_, _, _| false,
+        set_notice: |_, _, _, _| Ok(()),
     };
 }
 

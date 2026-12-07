@@ -1433,7 +1433,7 @@ describe("merge (Backspace at 0)", () => {
     expect(doc.byId[id!].raw).toBe("");
   });
 
-  it("ensureEmptyBlock seeds a phantom, non-dirty root that mirrors emptyPage", () => {
+  it("ensureEmptyBlock seeds a phantom, non-dirty root", () => {
     setDoc({
       byId: {},
       pages: [{ name: "Empty", kind: "page", title: "Empty", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
@@ -2614,7 +2614,9 @@ describe("save engine (persistence)", () => {
 
     expect(doc.feed).toEqual([today, "Older"]); // today back on top…
     const page = pageByName(today)!;
-    expect(page.roots).toHaveLength(1); // …as a single empty editable block
+    expect(page.roots).toEqual([]); // …with no body, until the feed shows it…
+    ensureEmptyBlock(today, { afterProperties: true }); // …as a single empty editable block
+    expect(page.roots).toHaveLength(1);
     expect(doc.byId[page.roots[0]].raw).toBe("");
 
     // The placeholder is writable: the delete tombstone was lifted, so the first
