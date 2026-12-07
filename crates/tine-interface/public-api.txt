@@ -1,4 +1,6 @@
 pub mod tine_interface
+pub use tine_interface::command -> tine_interface_macros::command
+pub use tine_interface::commands -> tine_interface_macros::commands
 pub mod tine_interface::graph_change_wire
 pub struct tine_interface::graph_change_wire::GraphChange
 pub tine_interface::graph_change_wire::GraphChange::created: bool
