@@ -164,7 +164,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
     {
         return None;
     }
-    let read = crate::doc::parse_outlined(content, format == Format::Org, true);
+    let read = crate::doc::read_native_page(content, format.is_org(), true);
     let doc = &read.document;
     let raw = crate::page_header::page_header_text(
         doc.pre_block.as_deref(),

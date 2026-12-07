@@ -128,7 +128,7 @@ fn file_link_labels_are_not_alias_members() {
 }
 
 fn read(text: &str, format: Format) -> Content {
-    observe(text, format, NAMES, fixture_reader::parse)
+    observe(text, format, NAMES)
 }
 
 fn kinds(text: &str, format: Format) -> Vec<SiteKind> {

@@ -96,7 +96,7 @@ impl Cache {
             let format = Format::from_path(Path::new(path));
             #[cfg(test)]
             count(3);
-            let (mut doc, _) = tine_store::parsed_text::parse(format, current, false);
+            let (mut doc, _) = tine_core::doc::parse_page(format, current, false);
             normalize(&mut doc.roots, format.is_org());
             let working = align(&head.roots, &doc.roots, &mut PersistedIds::new());
             let mut result = Vec::new();

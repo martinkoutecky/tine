@@ -1,6 +1,5 @@
 use super::*;
 use tine_base::format::Format;
-use tine_store::parsed_text::parse;
 
 #[test]
 fn parent_success_header_bytes_are_preserved() {
@@ -68,8 +67,8 @@ fn a_header_after_a_blank_line_is_observed_once_as_prose() {
             })
             .collect::<String>()
     };
-    let source = cm_check::observe("a:: x\n \nb:: y\n", Format::Md, names, parse);
-    let target = cm_check::observe("- target\n", Format::Md, names, parse);
+    let source = cm_check::observe("a:: x\n \nb:: y\n", Format::Md, names);
+    let target = cm_check::observe("- target\n", Format::Md, names);
     let expected = cm_check::expected(
         &cm_check::Rename::none(None, names),
         Format::Md,
@@ -147,14 +146,14 @@ fn prose_uses_the_readers_content_end_and_excludes_only_layout() {
             &rename,
             fmt,
             tine_core::cm_check::Expect::Survivor {
-                source: &tine_core::cm_check::observe(source, fmt, names, parse),
-                target: &tine_core::cm_check::observe(target, fmt, names, parse),
+                source: &tine_core::cm_check::observe(source, fmt, names),
+                target: &tine_core::cm_check::observe(target, fmt, names),
             },
         );
         assert!(
             tine_core::cm_check::matches(
                 &expected,
-                &tine_core::cm_check::observe(&proposal.text, fmt, names, parse),
+                &tine_core::cm_check::observe(&proposal.text, fmt, names),
                 true
             ),
             "{:?}",
