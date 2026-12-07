@@ -6,7 +6,8 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use super::{open_checked, prefix_of, registry};
+use super::GIT;
+use tine_owner::git_autocommit::{open_checked, prefix_of};
 
 /// The `.gitignore` lines autocommit adds once per device and graph: the
 /// device-local notice key that remembers the attempt, the line, and the
@@ -63,7 +64,7 @@ pub(crate) fn prepare_git_ignore(
         return Ok(Vec::new());
     }
     let fail = |error: String| (lines.clone(), error);
-    let repo = open_checked(root).map_err(|e| fail(e.message()))?;
+    let repo = open_checked(root, &GIT).map_err(|e| fail(e.message()))?;
     let mut missing = Vec::new();
     for (_, line, probes) in &due {
         for probe in *probes {
@@ -134,27 +135,6 @@ fn append_git_ignore(store: &tine_store::Store, lines: &[&str]) -> Result<(), St
         other => {
             crate::debug::diag_private("git-ignore-write-failed", format!("{other:?}"));
             Err("the file changed or could not be safely written".into())
-        }
-    }
-}
-
-/// Keep this setup result on the existing Settings git status surface. A later
-/// no-op check must not erase the notice before the user can read it.
-pub(crate) fn report_ignore_setup(root: &Path, result: IgnoreSetup) {
-    if let Some(worker) = registry::get(root) {
-        let mut state = worker.state.lock().unwrap();
-        match result {
-            Ok(lines) if lines.is_empty() => {}
-            Ok(lines) => {
-                state.last.gitignore_added = Some(root.join(".gitignore").display().to_string());
-                state.last.gitignore_lines = lines.into_iter().map(str::to_owned).collect();
-                state.last.gitignore_failed = false;
-            }
-            Err((lines, error)) => {
-                crate::debug::diag_private("git-ignore-setup-failed", error);
-                state.last.gitignore_lines = lines.into_iter().map(str::to_owned).collect();
-                state.last.gitignore_failed = true;
-            }
         }
     }
 }

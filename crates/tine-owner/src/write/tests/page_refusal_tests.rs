@@ -1,6 +1,6 @@
 use super::super::{apply_refused, page_turn, write_page_in_turn, Flushed, TURN_WAIT};
 use crate::pages::{delete_named_page, host_deleted, rename_named_page};
-use crate::verbs::{Binding, Log, RunVerb};
+use crate::verbs::{Binding, Log};
 use crate::wire::ErrorBody;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -160,8 +160,11 @@ impl UnsavedWindow {
 }
 
 impl Binding for UnsavedWindow {
-    fn store(&self) -> &Store {
+    fn store(&self) -> &Arc<Store> {
         &self.store
+    }
+    fn git_environment(&self) -> &'static crate::git_autocommit::GitEnvironment {
+        unreachable!()
     }
     fn view(&self) -> Result<WholeGraph, LoadError> {
         self.store.whole_graph_reconciled()
@@ -181,12 +184,6 @@ impl Binding for UnsavedWindow {
     fn shell_text(&self, _: &'static str) -> &'static str {
         unreachable!()
     }
-    fn before_write(&self, _: &PageId) -> Result<(), ErrorBody> {
-        Ok(())
-    }
-    fn after_write(&self, _: &PageId, _: Option<&[u8]>, _: Option<&[u8]>, _: &mut Value) {
-        unreachable!()
-    }
     fn search_lanes(&self) -> &SearchLanes {
         unreachable!()
     }
@@ -198,17 +195,6 @@ impl Binding for UnsavedWindow {
     }
     fn log(&self) -> Log {
         |_, _| {}
-    }
-    fn in_run(
-        &self,
-        _: &Value,
-        _: &str,
-        _: impl FnOnce() -> Result<Value, ErrorBody>,
-    ) -> Result<Value, ErrorBody> {
-        unreachable!()
-    }
-    fn run_verb(&self, _: RunVerb, _: &Value) -> Result<Value, ErrorBody> {
-        unreachable!()
     }
     fn renamed(
         &self,

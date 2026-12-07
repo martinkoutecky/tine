@@ -78,7 +78,7 @@ records H plus U's changes (no reversion; the pull ends diverged and phase 2 mer
 the next cycle resumes (`qGitCrashAfterIndexCommit`, `…Diverges`, `…Resume`).
 
 **P1b — the installed index must be durable before the ref moves (MGD).** `IndexLock::install`
-(`src-tauri/src/owner/git_run.rs`) fsyncs the lock file and renames it over the index, with no fsync of
+(`crates/tine-owner/src/git_run.rs`) fsyncs the lock file and renames it over the index, with no fsync of
 `.git` after the rename; the ref move is durable (libgit2). A power cut after the pull can revert the
 index to H's entries under HEAD = U: the same reversion as P1. Trace: full pull, power cut (index
 reverts), plain commit → `plain-commit-reverts`. **Repair:** fsync the `.git` directory after the rename,

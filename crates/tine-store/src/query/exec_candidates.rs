@@ -232,9 +232,13 @@ impl<'a> Selector<'a> {
                 let Some(root) = self.root else { return };
                 for key in name_keys(name, &self.format) {
                     for path in self.named.paths(&key) {
-                        if let Ok(rel) = path.strip_prefix(root) {
-                            let rel = rel.to_string_lossy().replace('\\', "/");
-                            out.extend(self.pages.positions.get(rel.as_str()).copied());
+                        if let Some(rel) = tine_files::GraphPath::relative(root, path) {
+                            out.extend(
+                                self.pages
+                                    .positions
+                                    .get(rel.to_string_lossy().as_ref())
+                                    .copied(),
+                            );
                         }
                     }
                 }

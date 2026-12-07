@@ -7,7 +7,8 @@ import type { GraphMeta } from "../types";
 
 afterEach(() => { vi.restoreAllMocks(); setGraphMeta(null); document.body.innerHTML = ""; });
 
-const repo = (over: Partial<GitAutocommitStatus> = {}): GitAutocommitStatus => ({
+type NativeStatus = Extract<GitAutocommitStatus, { available: true }>;
+const repo = (over: Partial<NativeStatus> = {}): NativeStatus => ({
   available: true, repository: true, branch: "main", unusable: null, policy: "off", interval_minutes: 10,
   last: { committed_at: null, commit: null, refused: null, stale_lock: null }, ...over,
 });

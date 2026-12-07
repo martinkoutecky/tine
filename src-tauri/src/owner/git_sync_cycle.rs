@@ -1,7 +1,7 @@
 //! One git sync cycle (ADR 0078 §3–§5, slice 2 on desktop): fetch, then the
 //! §4 fast-forward, then push, on the binding's git thread (the autocommit
 //! worker's; no new thread, no async worker). Each step takes the runs' lock
-//! itself ([`super::git_run::RUN_LOCK`]), so an autocommit, a run commit or a
+//! itself ([`tine_owner::git_run::RUN_LOCK`]), so an autocommit, a run commit or a
 //! structural bracket never falls inside one, and the worker never runs two at
 //! once. A cycle changes the graph only through the pull ([`git_pull::pull`]).
 //!
@@ -17,55 +17,12 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
 
-use serde::Serialize;
-
-use super::git_autocommit::Unusable;
 use super::git_pull::{self, Held, PullOutcome};
-use super::git_sync::{Credentials, Operation, Outcome as Net, TransportOptions};
+use super::git_sync::{Operation, Outcome as Net, TransportOptions};
 use crate::state::GraphSlot;
-
-/// Cycles in a row a self-clearing problem lasts before the app shows it
-/// outside Settings.
-pub(crate) const PERSIST_AFTER: u32 = 3;
-/// The longest an automatic retry waits after repeated failures.
-const BACKOFF_CAP: Duration = Duration::from_secs(60 * 60);
-
-/// How a cycle ended, for scheduling and the notice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Class {
-    Ok,
-    /// Held, busy or incomplete: retried at the next cycle.
-    Held,
-    /// The remote could not be reached: backs off.
-    Network,
-    /// The user must act (diverged, sign in, a refused path or setup).
-    NeedsUser,
-    /// Tine is quitting; nothing is recorded.
-    Quit,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Cycle {
-    pub(crate) class: Class,
-    /// The refusal-table row: `up-to-date`, `pulled`, `pushed`, `diverged`,
-    /// `auth-required`, `network`, `pull-held-unsaved`, `pull-held-changed`,
-    /// `pull-held-busy`, `busy`, `pull-incomplete`, `pull-refused`,
-    /// `no-upstream`, `refused`.
-    pub(crate) code: &'static str,
-    pub(crate) message: String,
-    /// The file a held or refused pull names.
-    pub(crate) path: Option<String>,
-}
-
-impl Cycle {
-    /// Network and needs-the-user rows wait out their back-off even when a
-    /// new autocommit would otherwise sync at once.
-    pub(crate) fn backs_off(&self) -> bool {
-        matches!(self.class, Class::Network | Class::NeedsUser)
-    }
-}
+use tine_owner::git_autocommit::Unusable;
+use tine_owner::git_worker_sync::{Class, Credentials, Cycle};
 
 fn cycle_of(class: Class, code: &'static str, message: impl Into<String>) -> Cycle {
     Cycle {
@@ -220,116 +177,9 @@ fn pull_outcome(outcome: PullOutcome) -> Cycle {
 
 // ---- what Settings and the notice show ------------------------------------------
 
-/// The last sync cycle, as Settings and the app's notice show it.
-#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-pub(crate) struct SyncStatus {
-    /// A cycle is running now.
-    pub(crate) running: bool,
-    /// Unix seconds when the last cycle finished.
-    pub(crate) at: Option<i64>,
-    /// Its row ([`Cycle::code`]) and message, and the path it names.
-    pub(crate) code: Option<String>,
-    pub(crate) message: Option<String>,
-    pub(crate) path: Option<String>,
-    /// Unix seconds of the last cycle that succeeded.
-    pub(crate) ok_at: Option<i64>,
-    /// Failed cycles in a row.
-    pub(crate) failures: u32,
-    /// The problem should show outside Settings too.
-    pub(crate) persistent: bool,
-    /// Raw-byte precondition for the repository-local autocrlf repair.
-    pub(crate) line_endings: Option<super::git_sync::line_endings::Probe>,
-    /// Only on the app's notice (row `stale-lock`): the stale `index.lock`
-    /// it offers to remove ([`super::git_stale_lock`]).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) stale_lock: Option<super::git_stale_lock::StaleLock>,
-}
-
-impl SyncStatus {
-    /// Record a finished cycle; answers when the next automatic one is due.
-    pub(crate) fn record(&mut self, cycle: &Cycle, interval: Duration) -> Duration {
-        let now = chrono::Utc::now().timestamp();
-        self.running = false;
-        if cycle.class == Class::Quit {
-            return interval;
-        }
-        self.at = Some(now);
-        self.code = Some(cycle.code.to_string());
-        self.message = Some(cycle.message.clone()).filter(|m| !m.is_empty());
-        self.path = cycle.path.clone();
-        self.line_endings = None;
-        if cycle.class == Class::Ok {
-            self.ok_at = Some(now);
-            self.failures = 0;
-            self.persistent = false;
-            return interval;
-        }
-        self.failures = self.failures.saturating_add(1);
-        self.persistent = cycle.class == Class::NeedsUser || self.failures >= PERSIST_AFTER;
-        if cycle.class == Class::Held {
-            return interval;
-        }
-        let doubled = interval.saturating_mul(1 << (self.failures - 1).min(6));
-        doubled.min(BACKOFF_CAP.max(interval))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn needs_user_rows_persist_at_once_and_others_after_three_failures_with_backoff() {
-        let minute = Duration::from_secs(60);
-        let interval = 10 * minute;
-        let mut status = SyncStatus::default();
-        let net = cycle_of(Class::Network, "network", "HTTP request timed out");
-        assert_eq!(status.record(&net, interval), interval);
-        assert!(!status.persistent);
-        assert_eq!(status.record(&net, interval), 20 * minute);
-        assert_eq!(status.record(&net, interval), 40 * minute);
-        assert!(
-            status.persistent,
-            "a third failure in a row shows outside Settings"
-        );
-        assert_eq!(
-            status.record(&net, interval),
-            60 * minute,
-            "capped at an hour"
-        );
-        assert_eq!(status.record(&ok("up-to-date"), interval), interval);
-        assert!(!status.persistent);
-        assert_eq!((status.failures, status.message.as_deref()), (0, None));
-
-        let diverged = cycle_of(Class::NeedsUser, "diverged", "both moved");
-        assert_eq!(status.record(&diverged, interval), interval);
-        assert!(status.persistent, "diverged needs the user at once");
-        assert_eq!(
-            status.record(&diverged, interval),
-            20 * minute,
-            "no retry loop"
-        );
-
-        let mut held = SyncStatus::default();
-        let unsaved = Cycle {
-            class: Class::Held,
-            code: "pull-held-unsaved",
-            message: String::new(),
-            path: Some("pages/a.md".into()),
-        };
-        for _ in 0..3 {
-            assert_eq!(
-                held.record(&unsaved, interval),
-                interval,
-                "held retries next cycle"
-            );
-        }
-        assert!(held.persistent);
-        assert_eq!(held.path.as_deref(), Some("pages/a.md"));
-        let before = held.clone();
-        held.record(&cycle_of(Class::Quit, "cancelled", ""), interval);
-        assert_eq!(held, before, "quitting records nothing");
-    }
 
     #[test]
     fn every_pull_and_transport_outcome_names_its_row() {

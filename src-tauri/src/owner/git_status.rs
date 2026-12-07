@@ -1,6 +1,12 @@
 //! Shared Settings status and the explicit repository-setup result.
-use super::*;
+use super::GIT;
 use crate::owner::{git_sync, git_sync_cycle};
+use serde::Serialize;
+use std::path::Path;
+use tine_owner::git_autocommit::{
+    last_attempt, record_setup, repository_status, GitSettings, LastAttempt, Policy,
+};
+use tine_owner::git_worker_sync::LineEndingsProbe;
 
 /// What Settings → Graph → Git shows.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -21,35 +27,14 @@ pub(crate) struct GitStatus {
     pub(crate) remote: Option<git_sync::Remote>,
     /// Why the sync options are refused (`code`, message), when they are.
     pub(crate) sync_unusable: Option<(String, String)>,
-    pub(crate) line_endings: Option<git_sync::line_endings::Probe>,
+    pub(crate) line_endings: Option<LineEndingsProbe>,
     /// The username this device signed in with for the remote's host.
     pub(crate) signed_in: Option<String>,
     pub(crate) setup_pending: bool,
 }
 
 pub(crate) fn git_status(root: &Path, settings: GitSettings) -> GitStatus {
-    let checked = open_checked(root).and_then(|repo| {
-        let prefix = prefix_of(&repo);
-        if let Ok(index) = repo.repo.index() {
-            if has_skip_worktree(&index, &prefix) {
-                return Err(Unusable::Sparse);
-            }
-        }
-        Ok(repo)
-    });
-    let (repository, branch, unusable) = match checked {
-        Ok(repo) => (
-            true,
-            Some(repo.branch.trim_start_matches("refs/heads/").to_string()),
-            None,
-        ),
-        Err(Unusable::NotARepository) => (false, None, None),
-        Err(error) => (
-            true,
-            None,
-            Some((error.code().to_string(), error.message())),
-        ),
-    };
+    let (repository, branch, unusable) = repository_status(root, &GIT);
     let (remote, sync_unusable) = match (&unusable, repository) {
         (Some(why), _) => (None, Some(why.clone())),
         (None, false) => (None, None),
@@ -80,12 +65,5 @@ pub(crate) fn git_status(root: &Path, settings: GitSettings) -> GitStatus {
 }
 
 pub(crate) fn report_setup(root: &Path, result: git_sync::Outcome) {
-    if let Some(worker) = registry::get(root) {
-        let mut state = worker.state.lock().unwrap();
-        let interval = state.settings.interval;
-        state
-            .last
-            .sync
-            .record(&git_sync_cycle::network_outcome(result), interval);
-    }
+    record_setup(root, || git_sync_cycle::network_outcome(result));
 }

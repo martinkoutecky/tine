@@ -488,7 +488,7 @@ pub(crate) fn write_page_in_turn(
     create: bool,
     mut compute: impl FnMut(&PageDto, &PageId, &[u8], bool) -> Result<Planned, ErrorBody>,
 ) -> Result<Value, ErrorBody> {
-    slot.before_write(page)?;
+    crate::git_run::before_write(slot, page)?;
     let flush = || {
         count(slot.root_key(), Op::Flush);
         slot.with_host(|host| host.flush_input(std::slice::from_ref(page)))?
@@ -669,7 +669,8 @@ pub(crate) fn write_page_in_turn(
                         Err(error) => json!({ "error": error.to_string() }),
                     };
                 }
-                slot.after_write(
+                crate::git_run::commit_if_in_run(
+                    slot,
                     &read.page,
                     (!absent).then_some(&bytes[..]),
                     Some(&new_bytes),

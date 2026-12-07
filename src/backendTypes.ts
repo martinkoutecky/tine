@@ -177,15 +177,16 @@ export interface SeenPageChanges {
 }
 export type GitCloneResult = { kind: "cloned"; root: string } | { kind: "auth-required" };
 
-export interface GitAutocommitStatus {
-  available: boolean;
+export type GitAutocommitStatus = (
+  | { available: true; interval_minutes: number }
+  | { available: false; interval_minutes?: never }
+) & {
   /** The graph is inside a git work tree. */
   repository?: boolean;
   branch?: string | null;
   /** Why Tine cannot commit here: [code, message]. */
   unusable?: [string, string] | null;
   policy?: GitPolicy;
-  interval_minutes?: number;
   last?: {
     /** One `.gitignore` setup event, retained until the graph worker ends:
      *  the file, and the lines added (or attempted, when it failed). */
@@ -212,7 +213,7 @@ export interface GitAutocommitStatus {
   signed_in?: string | null;
   /** Explicit setup still needs to publish its first commit to the empty remote. */
   setup_pending?: boolean;
-}
+};
 
 export interface BackupInfo {
   /** Present for an on-demand old-location snapshot; restore requires confirmation. */

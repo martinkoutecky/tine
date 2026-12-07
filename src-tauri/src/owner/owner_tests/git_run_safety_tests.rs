@@ -1,7 +1,8 @@
 //! L7s5-01/02: synthetic real repositories through owner run and edit verbs.
 use super::*;
-use crate::owner::git_run::lock_test_hook;
+use crate::owner::GIT;
 use std::path::Path;
+use tine_owner::git_run::lock_test_hook;
 
 #[cfg(not(target_os = "android"))]
 #[test]
@@ -10,14 +11,14 @@ fn sb1_run_refuses_the_root_replaced_since_store_open() {
     let original = repo(&graph);
     let original_objects = objects(&original);
     let slot = graph.slot();
-    let run = crate::owner::git_run::run_of(&json!({"run": begin(&slot)}))
+    let run = tine_owner::git_run::run_of(&json!({"run": begin(&slot)}))
         .unwrap()
         .unwrap();
     let moved = graph.root.with_extension("moved");
     std::fs::rename(&graph.root, &moved).unwrap();
     std::fs::create_dir(&graph.root).unwrap();
     Repository::init(&graph.root).unwrap();
-    let error = crate::owner::git_run::commit_write(
+    let error = tine_owner::git_run::commit_write(
         &slot,
         &run,
         &tine_names::PageId::from("pages/a.md"),
@@ -125,10 +126,10 @@ fn run_commit_boundary_refuses_conversion_before_objects() {
     let tip = head(&repo).id();
     let index = std::fs::read(repo.path().join("index")).unwrap();
     let ids = objects(&repo);
-    let run = crate::owner::git_run::run_of(&json!({"run": id}))
+    let run = tine_owner::git_run::run_of(&json!({"run": id}))
         .unwrap()
         .unwrap();
-    let result = crate::owner::git_run::commit_write(
+    let result = tine_owner::git_run::commit_write(
         &slot,
         &run,
         &tine_names::PageId::from("pages/a.md"),
@@ -258,7 +259,7 @@ fn autocommit_checkout_uses_the_same_branch_ownership_rule() {
         repo.set_head("refs/heads/other").unwrap();
         repo.checkout_head(None).unwrap();
     });
-    let result = crate::owner::git_autocommit::commit_now(&graph.root, "autosave");
+    let result = tine_owner::git_autocommit::commit_now(&graph.root, "autosave", &GIT);
     let error = result.expect_err("a checkout must not silently retry onto B");
     assert!(error.message().contains("branch"), "{error:?}");
     assert_eq!(repo.refname_to_id(&branch_a).unwrap(), tip);

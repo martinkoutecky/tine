@@ -18,9 +18,9 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Credentials, Token};
 use crate::device_io::read_app_text;
 use tine_files::atomic_file::atomic_write_private;
+use tine_owner::git_worker_sync::{Credentials, Token};
 
 pub(crate) const FILE: &str = "git-credentials.json";
 const VERSION: u32 = 1;

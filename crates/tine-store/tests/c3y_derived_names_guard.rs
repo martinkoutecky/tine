@@ -56,6 +56,30 @@ pub(crate) fn production_lines(text: &str) -> Vec<(usize, &str)> {
     out
 }
 
+#[test]
+fn graph_id_separators_are_folded_by_the_files_crate() {
+    let _integration_guard = crate::integration_lock();
+    let mut files = Vec::new();
+    sources(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let mut violations = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        for (number, line) in production_lines(&text) {
+            if line.contains(r#"replace('\\', "/")"#) {
+                violations.push(format!("{}:{number}: {}", file.display(), line.trim()));
+            }
+        }
+    }
+    assert!(
+        violations.is_empty(),
+        "GraphPath owns native graph ID spelling:\n{}",
+        violations.join("\n")
+    );
+}
+
 /// String literals on one line (no escapes in the formats this guard polices).
 fn literals(line: &str) -> Vec<&str> {
     let code = line.split("//").next().unwrap_or("");
