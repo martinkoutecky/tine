@@ -144,7 +144,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "setAppBool").mockResolvedValue(undefined);
   resetQueryRegistryRevisionForTests();
   vi.spyOn(backend(), "queryFacets").mockResolvedValue([]);
-  vi.spyOn(backend(), "queryRegistry").mockResolvedValue(EMPTY_REGISTRY);
+  vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: EMPTY_REGISTRY });
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task is TODO");
 });
 

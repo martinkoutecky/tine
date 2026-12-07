@@ -1285,7 +1285,7 @@ describe("SheetBoard", () => {
       feed: ["Sheet"],
       loaded: true,
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(queryGroups(["todo"]))); // master: the engine run
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(queryGroups(["todo"])) }); // master: the engine run
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await tick();
@@ -1315,7 +1315,7 @@ describe("SheetBoard", () => {
       feed: ["Sheet"],
       loaded: true,
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(queryGroups(["todo"]))); // master: the engine run
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(queryGroups(["todo"])) }); // master: the engine run
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await tick();
@@ -1341,7 +1341,7 @@ describe("SheetBoard", () => {
       feed: ["Sheet"],
       loaded: true,
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(queryGroups(["todo"]))); // master: the engine run
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(queryGroups(["todo"])) }); // master: the engine run
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await tick();

@@ -30,7 +30,7 @@ vi.mock("../../backend", () => ({
     queryRun: async () => {
       h.queryRuns += 1;
       if (h.locateFails) throw new Error("engine down");
-      return { anchor: "page", pages: h.marked.map((name) => ({ name })) };
+      return { rev: "0", answer: { anchor: "page", pages: h.marked.map((name) => ({ name })) } };
     },
     getPage: async (name: string) => { h.pageReads++; await h.getPageWait; if (h.lookupFails) throw new Error("lookup failed"); return h.pages.get(name) ?? null; },
   }),

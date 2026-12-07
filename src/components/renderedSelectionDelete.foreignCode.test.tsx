@@ -80,7 +80,7 @@ async function mountHost(raw: string, foreignSelector: string): Promise<HTMLElem
     ids.map(id => (id === "target" ? { page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] } : null)));
   vi.spyOn(backend(), "getPage").mockResolvedValue(foreign as never);
   backendReadsQueries({ "(task TODO)": { form: "(task TODO)", opts: "" } });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{ page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] }]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] }]) });
   const root = document.createElement("div");
   document.body.append(root);
   cleanup.push(render(() => <For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For>, root));

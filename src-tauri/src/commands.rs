@@ -21,7 +21,7 @@ use tine_names::{PageId, PageKind};
 use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
 use tine_ops::journals::{self, JournalFilenameMigration};
 use tine_store::io_error::IncompleteTransaction as IncompleteTx;
-use tine_store::{StoreError, WholeGraph};
+use tine_store::{Served, StoreError, WholeGraph};
 pub(crate) mod block_reference_counts;
 #[cfg(test)]
 mod browser_core_fixture_tests;
@@ -257,7 +257,9 @@ pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 ///
 /// Graph-wide off-thread; unreadable files are listed, never fail the inventory.
 #[tauri::command]
-pub(crate) async fn page_inventory(state: GraphContext<'_>) -> Result<PageInventoryWire, String> {
+pub(crate) async fn page_inventory(
+    state: GraphContext<'_>,
+) -> Result<Served<PageInventoryWire>, String> {
     off_ui_graph_read(&state, |_, view| Ok(page_inventory_wire(&view))).await
 }
 
@@ -397,7 +399,7 @@ pub(crate) async fn copy_guide_into_graph(
 pub(crate) async fn get_backlinks(
     name: String,
     state: GraphContext<'_>,
-) -> Result<Arc<Vec<RefGroup>>, String> {
+) -> Result<Served<Arc<Vec<RefGroup>>>, String> {
     off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::backlinks(&view, &name).map_err(reference_error)
     })
@@ -440,7 +442,7 @@ pub(crate) async fn register_unlinked_reference(
 pub(crate) async fn get_unlinked_refs(
     name: String,
     state: GraphContext<'_>,
-) -> Result<Arc<Vec<RefGroup>>, String> {
+) -> Result<Served<Arc<Vec<RefGroup>>>, String> {
     off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::unlinked_refs(&view, &name).map_err(reference_error)
     })
@@ -453,7 +455,7 @@ pub(crate) async fn get_unlinked_refs(
 pub(crate) async fn block_referrers(
     uuid: String,
     state: GraphContext<'_>,
-) -> Result<Arc<Vec<RefGroup>>, String> {
+) -> Result<Served<Arc<Vec<RefGroup>>>, String> {
     off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::block_referrers(&view, &uuid)
     })
@@ -623,7 +625,7 @@ pub(crate) async fn run_graph_search(
     block_view: Option<tine_query::ir::ViewSettings>,
     transliteration: Option<bool>,
     state: GraphContext<'_>,
-) -> Result<tine_core::query_plan::QueryExecution, String> {
+) -> Result<Served<tine_core::query_plan::QueryExecution>, String> {
     let slot = slot_for_context(&state)?;
     // A final on-screen answer needs pages added while Tine was closed.
     off_ui_slot_read(slot, Publication::Ready, move |slot, view| {

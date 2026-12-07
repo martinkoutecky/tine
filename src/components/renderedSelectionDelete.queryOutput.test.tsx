@@ -45,7 +45,7 @@ async function mountQueryBlock(
   };
   const node: StoreNode = { id: "host", raw, collapsed: false, parent: null, page: "Host", children: [] };
   setDoc({ byId: { host: node }, pages: [page], feed: ["Host"], loaded: true });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   if (notice?.fail) {
     // The query component alone asks about the bare macro; every host here has
     // more text around it, so only the component's own render throws.

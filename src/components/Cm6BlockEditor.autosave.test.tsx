@@ -31,7 +31,7 @@ it("clicking the mounted query-result editor autosaves the source while retainin
   ensurePageLoaded({ id: "pages/Tasks.md", name: "Tasks", title: "Tasks", kind: "page", format: "md", pre_block: null, blocks: [block] });
   ensurePageLoaded({ id: "pages/Queries.md", name: "Queries", title: "Queries", kind: "page", format: "md", pre_block: null,
     blocks: [{ id: "query", raw: query, collapsed: false, children: [] }] });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{ page: "Tasks", kind: "page", blocks: [block] }]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [block] }]) });
   const submit = vi.spyOn(backend(), "pageSubmit");
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Block id="query" />, root);

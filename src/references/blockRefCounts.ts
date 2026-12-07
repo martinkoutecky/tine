@@ -31,7 +31,7 @@ const countsMap = createRoot(() => {
       try {
         const result = await readOwned(owner, backend().getBlockRefCounts());
         if (result.kind !== "current") return null;
-        return { rev: BigInt(result.value.rev), rows: new Map(Object.entries(result.value.counts)) };
+        return { rev: BigInt(result.value.rev), rows: new Map(Object.entries(result.value.answer)) };
       } catch (error) {
         if (owner()) reportUiFailure("block-counts", error);
       }

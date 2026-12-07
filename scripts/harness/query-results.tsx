@@ -10,7 +10,7 @@ import { initParser } from "../../src/render/parse";
 import { setDoc, doc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/render/BlockView";
-import type { ParsedQuery, QueryResult } from "../../src/query/queryIr";
+import type { ParsedQuery } from "../../src/query/queryIr";
 
 await initParser();
 const ids = ["default", "missing", "grouped"];
@@ -31,9 +31,9 @@ b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => 
 });
 b.queryOgExpressible = async () => true;
 b.printQuery = async () => "(page-property tags gptpro)";
-b.queryRegistry = async () => ({ generation: 1, rows: [{ normalized_name: "anchor", cardinality: "one",
-  observed_type: "text", count_blocks: 0, count_pages: 1, mismatch_count: 0 }] });
-b.queryRun = async (_query, view): Promise<QueryResult> => ({
+b.queryRegistry = async () => ({ rev: "0", answer: { generation: 1, rows: [{ normalized_name: "anchor", cardinality: "one",
+  observed_type: "text", count_blocks: 0, count_pages: 1, mismatch_count: 0 }] } });
+b.queryRun = async (_query, view): ReturnType<typeof b.queryRun> => ({ rev: "0", answer: {
   anchor: "page", pages: ["Notebook A", "Notebook B", "Notebook C"].map((name) => ({
     name, path: `pages/${name}.md`, kind: "page", properties: [
       ["type", "research"], ["status", "open"], ["source", "Synthetic corpus"], ["date", "2026-10-04"], ["tags", "gptpro"],
@@ -44,7 +44,7 @@ b.queryRun = async (_query, view): Promise<QueryResult> => ({
     groups: [{ key: view.group_by === "prop:anchor" ? null : "open", count: 3,
       cells: [{ kind: "number", value: 3, skipped: 0 }] }],
   } : undefined,
-});
+} });
 (window as unknown as { __qbvRaw: () => string[] }).__qbvRaw = () => ids.map((id) => doc.byId[id].raw);
 render(() => <main style="max-width:800px;margin:24px auto;padding:16px">
   <h2>Page query results</h2>

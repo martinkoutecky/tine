@@ -84,6 +84,7 @@ fn declaration_reads_are_shared_by_each_entry_path() {
         once("execution lowering, child policy and sort", &mut || {
             let context = ExecutionContext {
                 current_page: Some("Focus".into()),
+                day: None,
             };
             let resolved = resolve_for_execution(&parsed.query, &context, TODAY);
             assert!(resolved.is_executable());

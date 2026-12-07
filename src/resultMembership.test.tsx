@@ -25,7 +25,8 @@ afterEach(() => {
 function mount(load: (id: string) => Promise<string[]>, identity = () => "Target") {
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
-    const [answer] = createMembershipResource(identity, identity, load, (rows, id) => rows.includes(id));
+    const [answer] = createMembershipResource(identity, identity, async id => ({ rev: "0", answer: await load(id) }),
+      (rows, id) => rows.includes(id));
     return <div>{answer()?.join(",")}</div>;
   }, root));
   return root;
@@ -48,7 +49,10 @@ it.each([true, false])("GH #944: a deferred replacement keeps the previous answe
   let answer!: ReturnType<typeof createMembershipResource<string, string[] | undefined>>[0];
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
-    [answer] = createMembershipResource(() => `Target:${revision()}`, () => "Target", load,
+    [answer] = createMembershipResource(() => `Target:${revision()}`, () => "Target", async input => {
+      const answer = await load(input);
+      return answer === undefined ? undefined : { rev: "0", answer };
+    },
       () => false, () => expanded, true, revision);
     return <div>{answer()?.join(",")}</div>;
   }, root));
@@ -141,7 +145,7 @@ it("embedded descendant editing retains the containing answer", () => {
 it.each([["replacement", true], ["transfer", true], ["replacement", false], ["transfer", false]] as const)(
   "source %s retires a held answer (after local split: %s)", async (change, localSplit) => {
   const { beginResultsChange } = await import("./queryResultsEpoch");
-  const load = vi.fn(async () => ["task"]);
+  const load = vi.fn(async () => ({ rev: "0", answer: ["task"] }));
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
     const [answer] = createMembershipResource(() => "Target", () => "Target", load,
@@ -150,7 +154,7 @@ it.each([["replacement", true], ["transfer", true], ["replacement", false], ["tr
   }, root));
   await vi.waitFor(() => expect(root.textContent).toBe("task"));
   startEditing("task");
-  load.mockResolvedValue(["replacement"]);
+  load.mockResolvedValue({ rev: "0", answer: ["replacement"] });
   if (localSplit) { beginResultsChange()(); await turn(); }
   expect(root.textContent).toBe("task");
   expect(load).toHaveBeenCalledTimes(1);
@@ -164,7 +168,7 @@ it.each([["replacement", true], ["transfer", true], ["replacement", false], ["tr
 it("D-10: a suppressed (collapsed) guarded read is not rerun by structural result epochs", async () => {
   const { beginResultsChange } = await import("./queryResultsEpoch");
   const [expanded, setExpanded] = createSignal(false);
-  const load = vi.fn(async (_id: string): Promise<string[]> => ["task"]);
+  const load = vi.fn(async (_id: string) => ({ rev: "0", answer: ["task"] }));
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
     const [answer] = createMembershipResource(() => "Target", () => "Target", load,
@@ -182,13 +186,13 @@ it("D-10: a suppressed (collapsed) guarded read is not rerun by structural resul
 it("GH #907: a precise reader reuses an unrelated epoch but never renews a coalesced stale answer's action ticket", async () => {
   const { beginResultsChange, resultTicket, resultsTicketCurrent } = await import("./queryResultsEpoch");
   const [revision, setRevision] = createSignal(0);
-  const [current, setCurrent] = createSignal(true);
-  const load = vi.fn(async () => ({ rows: [{ id: "task", raw: "TODO original" }] }));
-  let answer!: ReturnType<typeof createMembershipResource<string, Awaited<ReturnType<typeof load>>>>[0];
+  const [due, setDue] = createSignal(0n);
+  const load = vi.fn(async () => ({ rev: String(due()), answer: { rows: [{ id: "task", raw: "TODO original" }] } }));
+  let answer!: ReturnType<typeof createMembershipResource<string, Awaited<ReturnType<typeof load>>["answer"]>>[0];
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
     [answer] = createMembershipResource(() => "Target", () => "Target", load,
-      () => false, () => true, true, revision, { current });
+      () => false, () => true, true, revision, { due });
     return <div>{answer()?.rows[0].raw}</div>;
   }, root));
   await turn();
@@ -198,11 +202,11 @@ it("GH #907: a precise reader reuses an unrelated epoch but never renews a coale
   expect(load).toHaveBeenCalledTimes(1);
   expect(answer()).toBe(original);
   expect(resultsTicketCurrent(resultTicket(original.rows[0]))).toBe(true);
-  setCurrent(false);
+  setDue(1n);
   beginResultsChange()(); await turn();
   expect(load).toHaveBeenCalledTimes(1);
   expect(resultsTicketCurrent(resultTicket(original.rows[0]))).toBe(false);
-  setCurrent(true); setRevision(1); await turn();
+  setRevision(1); await turn();
   expect(load).toHaveBeenCalledTimes(2);
   expect(resultsTicketCurrent(resultTicket(answer()!.rows[0]))).toBe(true);
 });

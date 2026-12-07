@@ -278,9 +278,9 @@ const surfaces: Surface[] = [
       const fx = outline(n, "sp");
       loadSingle(pageDto("Side", fx.blocks) as never);
       applySidebarSession({ right: true, items: [{ kind: "page", name: "Side", pageKind: "page" }] });
-      vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+      vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body")).not.toBeNull());
@@ -294,9 +294,9 @@ const surfaces: Surface[] = [
       const fx = outline(n, "sb");
       loadSingle(pageDto("Side", fx.blocks) as never);
       applySidebarSession({ right: true, items: [{ kind: "block", uuid: fx.child, page: "Side", pageKind: "page" }] });
-      vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+      vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body .ls-block")).not.toBeNull());
@@ -411,7 +411,7 @@ surfaces.push(
       const host = pageDto("Window", [blk("h-q", `{{query ${q}}}`), blk("h-0", "Intro")]);
       const groups = refGroups(n);
       serve(host, ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -430,7 +430,7 @@ surfaces.push(
       const host = pageDto("Window", [blk("h-q", `{{query ${q}}}`), ...fx.blocks]);
       const groups = refGroups(30);
       serve(host, ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -449,7 +449,7 @@ surfaces.push(
       const host = pageDto("Window", [blk("h-q", `{{query ${adv}}}`), blk("h-0", "Intro")]);
       const groups = refGroups(n);
       serve(host, ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -468,7 +468,7 @@ surfaces.push(
       const host = pageDto("Window", [blk("h-q", `{{query ${q}}}\nquery-table:: true`), blk("h-0", "Intro")]);
       const groups = refGroups(n);
       serve(host, ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -486,8 +486,8 @@ surfaces.push(
     mount: async (n) => {
       setGraphMeta({ linked_references_collapsed_threshold: 1_000_000 } as never);
       const groups = refGroups(n);
-      vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
-      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+      vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
       const m = await mountPage("Target", pageDto("Target", [blk("t-0", "Target page text")]), ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
       const target = `rr-${Math.floor(n / 2)}`;
       await vi.waitFor(() => expect(doc.byId[target]).toBeDefined(), { timeout: 20000 });
@@ -503,8 +503,8 @@ surfaces.push(
       setGraphMeta({ linked_references_collapsed_threshold: 1_000_000 } as never);
       const fx = outline(n, "pg");
       const groups = refGroups(30);
-      vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
-      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+      vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
       const m = await mountPage("Target", pageDto("Target", fx.blocks), ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
       await vi.waitFor(() => expect(doc.byId["rr-5"]).toBeDefined(), { timeout: 20000 });
       return { ...m, editId: fx.grand };
@@ -619,8 +619,8 @@ surfaces.push({
   mount: async (n) => {
     setGraphMeta({ linked_references_collapsed_threshold: 1_000_000 } as never);
     const groups = refGroups(n);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
     const m = await mountPage("Target", pageDto("Target", [blk("t-0", "Target page text")]), ...groups.map(g => pageDto(g.page, g.blocks as Blk[])));
     // Unlinked references start collapsed: open the disclosure the way a user does.
     await vi.waitFor(() => expect(m.host.querySelector(".references-header")).not.toBeNull(), { timeout: 20000 });

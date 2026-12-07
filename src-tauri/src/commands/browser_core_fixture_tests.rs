@@ -45,27 +45,44 @@ fn browser_core_command_wires() {
             record($name, serde_json::to_string(&$answer).unwrap())
         };
     }
+    let normalized_stamp = |wire: String| {
+        let revision = format!(r#"{{"rev":"{}","answer":"#, String::from(view.rev()));
+        assert!(wire.starts_with(&revision), "{wire}");
+        wire.replacen(&revision, r#"{"rev":"0","answer":"#, 1)
+    };
+    macro_rules! record_served {
+        ($name:literal, $answer:expr) => {
+            record(
+                $name,
+                normalized_stamp(serde_json::to_string(&$answer).unwrap()),
+            )
+        };
+    }
 
     record!(
         "graph_meta",
         graph_read_wire::graph_meta_wire("/tine-memory-graph".into(), &store.config(),)
     );
-    let mut modified = page_modified_wire(&view);
-    assert_eq!(modified.rev, String::from(view.rev()));
-    modified.rev = "0".into();
-    record!("page_modified", modified);
-    let (mut files, references, rev) = page_backlink_counts_wire(&view);
-    assert_eq!(rev, String::from(view.rev()));
+    record_served!("page_modified", page_modified_wire(&view));
+    let counts = page_backlink_counts_wire(&view);
+    let _ = normalized_stamp(serde_json::to_string(&counts).unwrap());
+    let (mut files, references) = counts.into_answer();
     // The wire lists files by page slot, and slot order follows the directory listing, which differs between
     // filesystems. All Pages reads the counts by path, so compare by path: put the files in the recorded order.
-    let recorded: (Vec<(String, usize)>, Value, Value) = serde_json::from_str(
+    let recorded: Value = serde_json::from_str(
         fixture["expected"]["page_backlink_counts"]
             .as_str()
             .unwrap(),
     )
     .unwrap();
-    files.sort_by_key(|(path, _)| recorded.0.iter().position(|(seen, _)| seen == path));
-    record!("page_backlink_counts", (files, references, "0"));
+    files.sort_by_key(|(path, _)| {
+        recorded["answer"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|row| row[0] == *path)
+    });
+    record_served!("page_backlink_counts", view.served((files, references)));
     record!("resolve_page", resolve_name(&view, "Org Notes", false));
     record!(
         "resolve_namespace",
@@ -125,7 +142,9 @@ fn browser_core_command_wires() {
     let backlinks = graph_read_wire::backlinks(&view, "Target")
         .map_err(reference_error)
         .unwrap();
+    record_served!("get_backlinks", backlinks);
     let targets = backlinks
+        .into_answer()
         .iter()
         .flat_map(|group| {
             group.blocks.iter().map(|block| BacklinkFilterTarget {
@@ -135,22 +154,21 @@ fn browser_core_command_wires() {
             })
         })
         .collect::<Vec<_>>();
-    record!("get_backlinks", backlinks);
     record!(
         "get_backlink_filter_context",
         graph_read_wire::backlink_filter_context(&view, "Target", &targets).unwrap()
     );
-    record!(
+    record_served!(
         "get_unlinked_refs",
         graph_read_wire::unlinked_refs(&view, "Target")
             .map_err(reference_error)
             .unwrap()
     );
-    let mut counts = graph_read_wire::block_ref_counts(&view);
-    assert_eq!(counts.rev, String::from(view.rev()));
-    counts.rev = "0".into();
-    record!("get_block_ref_counts", counts);
-    record!(
+    record_served!(
+        "get_block_ref_counts",
+        graph_read_wire::block_ref_counts(&view)
+    );
+    record_served!(
         "get_block_referrers",
         graph_read_wire::block_referrers(&view, UUID).unwrap()
     );
@@ -195,8 +213,8 @@ fn browser_core_command_wires() {
     )
     .unwrap();
     record!("parse_query", parsed);
-    record!("query_run", run);
-    record!(
+    record_served!("query_run", run);
+    record_served!(
         "run_graph_search",
         search::run_graph_search_sequenced(
             &view,

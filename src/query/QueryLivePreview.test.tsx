@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe("live results in the sheet", () => {
   it("shows the query's results inside the open sheet", async () => {
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(groupOf("write the report", "file the tax form"));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: groupOf("write the report", "file the tax form") });
     const view = mountBuilder(NARROW);
     try {
       await vi.waitFor(() => expect(view.live()?.textContent).toContain("write the report"));
@@ -73,8 +73,8 @@ describe("live results in the sheet", () => {
   it("follows an edit: removing a condition re-runs the query and the sheet shows the new answer", async () => {
     const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
       JSON.stringify(query.filter).includes("page_ref") || JSON.stringify(query.filter).includes("Alpha")
-        ? groupOf("narrow hit")
-        : groupOf("wide hit one", "wide hit two", "wide hit three"));
+        ? { rev: "0", answer: groupOf("narrow hit") }
+        : { rev: "0", answer: groupOf("wide hit one", "wide hit two", "wide hit three") });
     const view = mountBuilder(NARROW);
     try {
       await vi.waitFor(() => expect(view.live()?.textContent).toContain("narrow hit"));
@@ -91,8 +91,8 @@ describe("live results in the sheet", () => {
     const pending: Array<(result: QueryResult) => void> = [];
     vi.spyOn(backend(), "queryRun").mockImplementation((query) =>
       JSON.stringify(query.filter).includes("Alpha")
-        ? new Promise<QueryResult>((resolve) => pending.push(resolve))
-        : Promise.resolve(groupOf("the fresh answer")));
+        ? new Promise<QueryResult>((resolve) => pending.push(resolve)).then(answer => ({ rev: "0", answer }))
+        : Promise.resolve({ rev: "0", answer: groupOf("the fresh answer") }));
     const view = mountBuilder(NARROW);
     try {
       await wait(20);
@@ -106,7 +106,7 @@ describe("live results in the sheet", () => {
   });
 
   it("runs one query for a burst of edits, not one per keystroke", async () => {
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(groupOf("hit"));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: groupOf("hit") });
     const view = mountBuilder(NARROW);
     try {
       await settled();
@@ -121,7 +121,7 @@ describe("live results in the sheet", () => {
   });
 
   it("says so when nothing matches, and shows the engine's error instead of an empty void", async () => {
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(groupOf());
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: groupOf() });
     const view = mountBuilder(NARROW);
     try {
       await vi.waitFor(() => expect(view.live()?.querySelector(".qs-live-empty")).not.toBeNull());
@@ -145,7 +145,7 @@ describe("live results in Pages and blocks mode", () => {
       return text.startsWith("@page") ? { ...parsed, query: { ...parsed.query, anchor: "page" as const } } : parsed;
     });
     vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
-      query.anchor === "page" ? pageResult(7) : groupOf("a block hit"));
+      query.anchor === "page" ? { rev: "0", answer: pageResult(7) } : { rev: "0", answer: groupOf("a block hit") });
     const host = document.createElement("div");
     document.body.append(host);
     const [current] = createSignal<BuilderSession>(session(WIDE));
@@ -181,9 +181,10 @@ describe("live results across a date change", () => {
     setCurrentDayKeyForTest(localDayKey());
     let backendDay = currentDayKey();
     let dayRelative = true;
-    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => {
-      const result = groupOf(`due as of ${backendDay}`);
-      return dayRelative ? { ...result, as_of_day: backendDay } : result;
+    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (_query, _view, context) => {
+      expect(context?.day).toBe(backendDay);
+      const result = groupOf(`due as of ${context?.day}`);
+      return dayRelative ? { rev: "0", answer: { ...result, as_of_day: context?.day } } : { rev: "0", answer: result };
     });
     const view = mountBuilder(NARROW);
     try {

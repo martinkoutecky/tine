@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(async (_cmd?: string, _args?: unknown) => ({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false })) }));
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn(async (_cmd?: string, _args?: unknown) => ({
+  rev: "1", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false },
+})) }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.resetModules(); invoke.mockClear(); });

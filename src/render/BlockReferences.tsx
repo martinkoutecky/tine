@@ -31,7 +31,7 @@ export function BlockReferences(props: { id: string }): JSX.Element {
     () => blockExternalId(props.id) ?? props.id,
     (id) => backend().getBlockReferrers(id),
     groupsContainEdit,
-    undefined, false, dependency.revision,
+    undefined, false, dependency.revision, dependency,
   );
   // Unlike the page-level panels this one has no fetcher wrapper, so it owns
   // both halves: readOr keeps a failed read out of the page's render, and the

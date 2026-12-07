@@ -33,12 +33,15 @@ afterEach(() => { endEdit("blur"); dispose?.(); dispose = undefined; vi.restoreA
 
 it("a late larger answer cannot auto-collapse references while an edited result is retained", async () => {
   let answer = [group("Retained original result")];
-  const read = vi.spyOn(backend(), "getBacklinks").mockImplementation(async () => answer);
+  const read = vi.spyOn(backend(), "getBacklinks").mockImplementation(async () => ({ rev: String(rev), answer }));
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <LinkedReferences name="Target" />, root);
   await vi.waitFor(() => expect(root.textContent).toContain("Retained original result"));
   let finish!: (groups: RefGroup[]) => void;
-  read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  read.mockImplementationOnce(() => new Promise(resolve => {
+    const servedAt = String(rev);
+    finish = value => resolve({ rev: servedAt, answer: value });
+  }));
   publish({ linksTo: ["target"] });
   await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   startEditing("shown");
@@ -57,9 +60,10 @@ it.each(["linked", "unlinked", "referrers", "tagged", "table", "toggle"])("%s sk
   const method = reader === "linked" ? "getBacklinks" : reader === "unlinked" ? "getUnlinkedRefs"
     : reader === "referrers" ? "getBlockReferrers" : reader === "tagged" ? "taggedPages" : reader === "toggle" ? "tagTableAvailable" : "queryRun";
   const read = vi.spyOn(backend(), method).mockImplementation(async () =>
-    (reader === "toggle" ? true : reader === "tagged" ? { anchor: "page", pages: [{ path: "pages/Source.md", name: text, kind: "page", properties: [] }], exceeded: false }
-      : reader === "table" || reader === "toggle" ? { anchor: "block", groups: [group(text)], exceeded: false }
-      : [group(text)]) as never);
+    (reader === "toggle" ? true : { rev: String(rev), answer:
+      reader === "tagged" ? { anchor: "page", pages: [{ path: "pages/Source.md", name: text, kind: "page", properties: [] }], exceeded: false }
+        : reader === "table" ? { anchor: "block", groups: [group(text)], exceeded: false } : [group(text)],
+    }) as never);
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => reader === "linked" ? <LinkedReferences name="Target" />
     : reader === "unlinked" ? <UnlinkedReferences name="Target" />
@@ -113,7 +117,7 @@ it("unlinked registration waits for expansion, precedes the first read, retarget
   const registration = vi.fn((_id: string, target: string | null, _generation: number) => target
     ? new Promise<void>(resolve => pending.push(resolve)) : Promise.resolve());
   host.registerUnlinkedReference = registration;
-  const read = vi.spyOn(host, "getUnlinkedRefs").mockResolvedValue([group("answer")]);
+  const read = vi.spyOn(host, "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [group("answer")] });
   const [name, setName] = createSignal("Target");
   // "Other" was left expanded earlier this session: retargeting to it registers at once.
   setSectionOverride("unlinked", "Other", true);
@@ -146,7 +150,7 @@ it.each(["linked", "unlinked", "referrers", "table"])("%s keeps displayed ancest
   const read = vi.spyOn(backend(), reader === "linked" ? "getBacklinks" : reader === "unlinked" ? "getUnlinkedRefs" : reader === "referrers" ? "getBlockReferrers" : "queryRun")
     .mockImplementation(async () => {
       const nested = group(text); nested.blocks[0].breadcrumb = ["Ancestor"];
-      return (reader === "table" ? { anchor: "block", groups: [nested], exceeded: false } : [nested]) as never;
+      return { rev: String(rev), answer: reader === "table" ? { anchor: "block", groups: [nested], exceeded: false } : [nested] } as never;
     });
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => reader === "linked" ? <LinkedReferences name="Target" />
@@ -163,7 +167,9 @@ it.each(["linked", "unlinked", "referrers", "table"])("%s keeps displayed ancest
 it.each(["linked", "unlinked", "referrers", "table"])("%s adopts membership removal after a shown member has already changed", async reader => {
   let groups = [group("Present answer")];
   const read = vi.spyOn(backend(), reader === "linked" ? "getBacklinks" : reader === "unlinked" ? "getUnlinkedRefs" : reader === "referrers" ? "getBlockReferrers" : "queryRun")
-    .mockImplementation(async () => (reader === "table" ? { anchor: "block", groups, exceeded: false } : groups) as never);
+    .mockImplementation(async () => ({
+      rev: String(rev), answer: reader === "table" ? { anchor: "block", groups, exceeded: false } : groups,
+    }) as never);
   const related = reader === "linked" ? { linksTo: ["target"] } : reader === "unlinked" ? { textTo: ["target"] }
     : reader === "referrers" ? { refsTo: ["target-id"] } : { tagTableTo: ["target"] };
   const root = document.createElement("div"); document.body.append(root);

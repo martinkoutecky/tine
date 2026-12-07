@@ -44,7 +44,7 @@ it.each(["search", "list", "table", "board"] as const)("GH #907: external write 
   const search = vi.fn(async () => {
     const copy = structuredClone(answer);
     if (search.mock.calls.length > 1) await new Promise<void>(resolve => { complete = resolve; });
-    return copy;
+    return { rev: "1", answer: copy };
   });
   const route: QueryRoute = { kind: "query", id: "churn", sourceKind: "search", source: "needle", presentation };
   const router = { updateActiveQuery: vi.fn(), openPageAtBlockInNewTab: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter;

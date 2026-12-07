@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { PageInventory } from "../../types";
+import type { PageInventory, Served } from "../../types";
 
 // UI-CM-SLASH-DAY-TREE-PARENT: the namespace tree lists `a/b/` and `a/c` below
 // `a`. That tree is generated output, not the block's text: selecting from its
@@ -8,16 +8,16 @@ import type { PageInventory } from "../../types";
 // every construct that can hold the macro.
 const backendMock = vi.hoisted(() => ({
   graphBindingGeneration: () => 0,
-  pageInventory: vi.fn(async (): Promise<PageInventory> => ({
+  pageInventory: vi.fn(async (): Promise<Served<PageInventory>> => ({
     rev: "1",
-    entries: [
+    answer: { entries: [
       { key: "a", name: "a", is_journal: false, day: null, namespace_parent: true,
         target: { kind: "existing" as const, id: "pages/a.md", others: [] } },
       { key: "a/b/", name: "a/b/", is_journal: false, day: null, parent: { name: "a", kind: "page" as const },
         target: { kind: "absent" as const, id: "pages/a___b___.md" } },
       { key: "a/c", name: "a/c", is_journal: false, day: null, parent: { name: "a", kind: "page" as const },
         target: { kind: "existing" as const, id: "pages/a___c.md", others: [] } },
-    ],
+    ] },
   })),
 }));
 vi.mock("../../backend", async (orig) => ({ ...(await orig() as object), backend: () => backendMock }));

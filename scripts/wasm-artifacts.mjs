@@ -34,7 +34,8 @@ export const wasmArtifacts = [
   { dir: "src/render/wasm", feature: null, maxBytes: 1_696_994 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_942_342 },
+  // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_944_743 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

@@ -99,7 +99,7 @@ function load() {
     groups.push({ page: `P${i}`, kind: "page", blocks: [dto] });
   }
   setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
   return {
     groups,
     /** From now on, count id reads of the DTOs of groups `from`.. */

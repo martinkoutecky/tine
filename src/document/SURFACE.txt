@@ -152,6 +152,7 @@ outdentRoots  # why: outdent the subtree roots the block selection supplies, wit
 outlineFits  # why: one placement cap shared by editor paste and structural sheet paste; batch15b-followup
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageByName
+pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker
 pageLoadRefusalMessage  # why: a surface shows why its page did not load inline; batchJ1
@@ -165,6 +166,7 @@ pinPageNearViewport  # why: a page a live reference row shows near the viewport 
 pinPageWhileDrafting  # why: a draft outside the block editor (sheet prop cell) pins the page its commit writes, so eviction cannot drop it (K17a); batch15a
 prevVisible
 promotePagePreamble
+propertyHomeEditable  # why: whether a property panel, formula, schema or column width can be written to its block or page home, the page part through pageEditable; batch-crate-wdocument-3a
 queryBlockRaw  # why: quick-share Delete recognises the definition appendQueryBlock wrote (D-20261026-QSD); batch-og-qs-delete-definition
 queryWorkspacePage
 rawToWrite  # why: the text an edit would write, so a structural gesture can ask the kernel before publishing it (a refused Enter over a selection changes nothing); batch-og-wasm-enter-trap

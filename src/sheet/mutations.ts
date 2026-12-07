@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, pageByName, pageReadOnly, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, outlineFits, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { clipboardWriteRevision, copyRich } from "../clipboard";
 import { captureBinding, bindingCurrent } from "../binding";
 import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
@@ -49,9 +49,7 @@ function gridPage(gridId: string): string | null {
   // null for read-only pages too (the org round-trip gate): every structural
   // grid mutation resolves its page through here, so this is the single choke
   // that keeps sheet writes off pages the block editor already refuses to edit.
-  const page = docNode(gridId)?.page ?? null;
-  if (page && pageReadOnly(pageByName(page))) return null;
-  return page;
+  return blockWritable(gridId) ? docNode(gridId).page : null;
 }
 
 function colCount(rows: readonly string[]): number {

@@ -166,7 +166,7 @@ pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Day, Depth, FacetPolicy,
     FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory, InventoryEntry,
     InventoryScope, IrAnswer, IrRequest, LinkTarget, Listing, LoadError, OpenError, OpenOptions,
-    Origin, PageRead, PageReadSource, PlanView, QueryError, SaveBase, SearchRequest, Store,
+    Origin, PageRead, PageReadSource, PlanView, QueryError, SaveBase, SearchRequest, Served, Store,
     StoreError, Subscription, SubscriptionEnd, TrashKind, WatchBatch, WatchMode, WholeGraph,
 };
 #[cfg(any(test, feature = "test-faults"))]

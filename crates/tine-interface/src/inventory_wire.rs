@@ -6,7 +6,7 @@ use serde::Serialize;
 use tine_core::query_plan::ObjectiveMatchClass;
 use tine_names::{PageEntry, PageId, Resolved};
 use tine_names::{PageKind, Request};
-use tine_store::{InventoryEntry, InventoryScope, WholeGraph};
+use tine_store::{InventoryEntry, InventoryScope, Served, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -143,48 +143,37 @@ pub fn alias_group_wire(view: &WholeGraph, name: &str) -> AliasGroupWire {
 /// unreadable files the window reports (I-2).
 #[derive(Serialize)]
 pub struct PageInventoryWire {
-    /// The `GraphRev` the inventory was read at. The frontend drops a response
-    /// older than one it already holds.
-    pub rev: String,
     pub entries: Vec<PageInventoryEntryWire>,
     /// Graph-relative paths and read reasons, as on the journal feed wire.
     pub unreadable: Vec<String>,
 }
 
-pub fn page_inventory_wire(view: &WholeGraph) -> PageInventoryWire {
-    PageInventoryWire {
-        rev: view.rev().into(),
+pub fn page_inventory_wire(view: &WholeGraph) -> Served<PageInventoryWire> {
+    view.served(PageInventoryWire {
         entries: (view.inventory(InventoryScope::All).0.iter())
             .map(entry_wire)
             .collect(),
         unreadable: (view.unreadable_files().iter())
             .map(|(id, reason)| format!("{}: {reason}", id.as_str()))
             .collect(),
-    }
+    })
 }
 
 /// The captured times used by All Pages. Graphs without mtimes return no rows.
-#[derive(Serialize)]
-pub struct PageModifiedWire {
-    pub rev: String,
-    pub modified: Vec<(String, i64)>,
-}
+/// Captured page times and the revision of the view that served them.
+pub type PageModifiedWire = Served<Vec<(String, i64)>>;
 
 /// O(P) in captured page times, with no stat or file read.
 pub fn page_modified_wire(view: &WholeGraph) -> PageModifiedWire {
-    PageModifiedWire {
-        rev: view.rev().into(),
-        modified: view.page_modified(),
-    }
+    view.served(view.page_modified())
 }
 
-/// Owner files by path, reference-only pages by name, and publication revision.
-pub type PageBacklinkCounts = (Vec<(String, usize)>, Vec<(String, usize)>, String);
+/// Owner files by path and reference-only pages by name.
+pub type PageBacklinkCounts = (Vec<(String, usize)>, Vec<(String, usize)>);
 
 /// Copy the graph-wide count snapshot for the initial All Pages view.
-pub fn page_backlink_counts_wire(view: &WholeGraph) -> PageBacklinkCounts {
-    let (files, references) = view.page_backlink_counts();
-    (files, references, view.rev().into())
+pub fn page_backlink_counts_wire(view: &WholeGraph) -> Served<PageBacklinkCounts> {
+    view.served(view.page_backlink_counts())
 }
 
 /// A page completion with its match class.

@@ -71,7 +71,7 @@ function load(raw: string): void {
     feed: ["Sheet"],
     loaded: true,
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
 }
 
 // The argument that survives only if the RAW source is read: a literal comma

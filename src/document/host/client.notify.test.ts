@@ -24,8 +24,9 @@ it('the dropped query answer is replaced after the close is admitted', async () 
   startEditing('P-1');
   await vi.waitFor(() => expect(resultsSettled()).toBe(true));
   let finishRead!: (value: string[]) => void;
-  const load = vi.fn().mockImplementationOnce(() => new Promise<string[]>(resolve => { finishRead = resolve; }))
-    .mockResolvedValue(['matching result']);
+  const load = vi.fn().mockImplementationOnce(() => new Promise(resolve => {
+    finishRead = answer => resolve({ rev: '0', answer });
+  })).mockResolvedValue({ rev: '0', answer: ['matching result'] });
   await createRoot(async dispose => {
     try {
       const [value] = createMembershipResource(() => 'query', () => 'query', load, () => false, () => true, true);

@@ -93,7 +93,7 @@ function observed(c: Case, ex: ReturnType<typeof expected>, before: string[]) {
 }
 
 beforeAll(async () => {
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue(inventory);
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "0", answer: inventory });
   installPageIndex();
   await vi.waitFor(() => expect(navigationName("Short")).toBe("Real"));
   vi.useFakeTimers(); // an in-page open polls for its block to scroll to; nothing renders here

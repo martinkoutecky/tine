@@ -44,7 +44,7 @@ it.each([
     key: "oct 26th, 2026", name: "Oct 26th, 2026", is_journal: true, day: 20261026,
     target: { kind: "existing", id: "journals/2026_10_26.md", others: [] },
   });
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
   await refreshPageIndex();
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Source", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   const router = paneRouter("main");
@@ -64,13 +64,13 @@ it("a link in a loaded routed page displays the existing date page's content", a
     blocks: [{ id: "source-link", raw: `[[${name}]]`, collapsed: false, children: [] }] };
   const target = { ...source, id: "pages/imported.md", name, title: name,
     blocks: [{ id: "target-content", raw: "Imported date page content", collapsed: false, children: [] }] };
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
     { key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: target.id, others: [] } },
-  ] });
+  ] } });
   await refreshPageIndex();
   vi.spyOn(backend(), "getPage").mockImplementation(async (requested, kind) => requested === "Source" ? source : kind === "page" ? target : null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : target);
-  vi.spyOn(backend(), "taggedPages").mockResolvedValue({ anchor: "page", pages: [], total: 0, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } });
+  vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: [], total: 0, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } } });
   loadSingle(source);
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Source", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   const host = document.createElement("div"); document.body.append(host);

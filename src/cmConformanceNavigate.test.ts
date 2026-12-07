@@ -66,7 +66,7 @@ function sorted(v: unknown): unknown {
 }
 
 async function runCase(c: Case): Promise<string[]> {
-  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", entries: c.inventory });
+  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
   await (await import("./render/parse")).initParser();
   const journal = await import("./journal");
   // graph.ts: setJournalFormats(meta.journal_page_title_format, meta.journal_file_name_format).
