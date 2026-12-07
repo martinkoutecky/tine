@@ -19,7 +19,8 @@ impl Config {
     /// no longer read.
     pub fn build_key(&self) -> [u8; 32] {
         let Config {
-            layout,
+            journals_dir,
+            pages_dir,
             hidden,
             hidden_parse_failed_closed,
             block_hidden_properties,
@@ -66,8 +67,8 @@ impl Config {
             guide_announced: _,
         } = self;
         let fields: [(&str, String); 15] = [
-            ("journals_dir", format!("{:?}", layout.journals.as_str())),
-            ("pages_dir", format!("{:?}", layout.pages.as_str())),
+            ("journals_dir", format!("{journals_dir:?}")),
+            ("pages_dir", format!("{pages_dir:?}")),
             ("hidden", format!("{hidden:?}")),
             (
                 "hidden_parse_failed_closed",

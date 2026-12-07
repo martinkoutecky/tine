@@ -5,6 +5,7 @@ use super::file_source::DirItem;
 use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
+use tine_config::layout;
 use tine_core::model::PreambleRead;
 use tine_files::atomic_file::EntryKind;
 use tine_names::claims::{matches_page_claim, page_file_claim, set_page_file_claim};
@@ -25,8 +26,7 @@ impl Graph {
     }
 
     pub(crate) fn in_journals(&self, path: &Path) -> bool {
-        let config = self.current_config();
-        config.layout.journals.contains_at(&self.root, path)
+        layout::contains_at(&self.current_config().journals_dir, &self.root, path)
     }
 
     /// Whether the unreadable graph-text entry `failed` (a row of
@@ -549,7 +549,8 @@ impl Graph {
     ) -> io::Result<bool> {
         let config = self.current_config();
         let format = self.current_journal_format();
-        let journals = &config.layout.journals;
+        let journals = config.journals_dir.as_str();
+        let formats = (&*format, journals, config.file_name_format);
         let mut possible = false;
         let mut failure = None;
         let errors = walk_graph_page_files(self, &self.root, &self.root, &config, |path| {
@@ -559,13 +560,11 @@ impl Graph {
             let probe = if let Some(id) = block {
                 file_contains_link_id(&self.source, &path, id)
             } else if let Some(name) = page {
-                let entry = listed_entry(
-                    self,
-                    (&format, journals, config.file_name_format),
-                    path.clone(),
-                );
+                let entry = listed_entry(self, formats, path.clone());
                 let claimed = match entry {
-                    Some(entry) if journals.contains_at(&self.root, &path) => Ok(Some(entry)),
+                    Some(entry) if layout::contains_at(journals, &self.root, &path) => {
+                        Ok(Some(entry))
+                    }
                     Some(mut entry) => effective_page_name(
                         &self.source,
                         &path,
@@ -726,7 +725,7 @@ pub(crate) fn journal_listing_covers(
     root: &Path,
     path: &Path,
 ) -> bool {
-    config.layout.journals.contains_at(root, path)
+    layout::contains_at(&config.journals_dir, root, path)
         || path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -751,7 +750,7 @@ fn list_pages(
     }
     let mut failures = Vec::new();
     let walk_errors = walk_graph_page_files(graph, root, root, &config, |path| {
-        let in_journals = config.layout.journals.contains_at(root, &path);
+        let in_journals = layout::contains_at(&config.journals_dir, root, &path);
         match kind {
             Some(PageKind::Page) if in_journals => return,
             Some(PageKind::Journal) if !journal_listing_covers((&format, &config), root, &path) => {
@@ -844,7 +843,8 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
     let root = &graph.root;
     let format = graph.current_journal_format();
     let config = graph.current_config();
-    let formats = (&*format, &config.layout.journals, config.file_name_format);
+    let journals = config.journals_dir.as_str();
+    let formats = (&*format, journals, config.file_name_format);
     if !graph_text_directory_scannable(root, root, &config) {
         return (entries, tracked_only, Vec::new(), stamps);
     }
@@ -874,15 +874,11 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
 /// listing.
 pub(super) fn listed_entry(
     graph: &Graph,
-    (format, journals, name_format): (
-        &JournalFormat,
-        &tine_config::layout::Directory,
-        FileNameFormat,
-    ),
+    (format, journals, name_format): (&JournalFormat, &str, FileNameFormat),
     path: PathBuf,
 ) -> Option<PageEntry> {
     let stem = path.file_stem().and_then(|stem| stem.to_str())?;
-    let (name, kind, date_key) = if journals.contains_at(&graph.root, &path) {
+    let (name, kind, date_key) = if layout::contains_at(journals, &graph.root, &path) {
         let (name, date_key) = super::journal_stem_name(format, stem);
         (name, PageKind::Journal, date_key)
     } else {

@@ -452,7 +452,7 @@ fn scan_refresh_refuses_an_unsafe_configured_page_directory() {
         graph.store.refresh(crate::Depth::Stamps),
         Err(LoadError::Failed { .. })
     ));
-    assert_eq!(graph.store.config().pages_dir(), "pages");
+    assert_eq!(graph.store.config().pages_dir, "pages");
     std::fs::remove_dir_all(outside).unwrap();
 }
 

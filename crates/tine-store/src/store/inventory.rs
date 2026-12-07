@@ -436,7 +436,7 @@ impl WholeGraph {
                     |parent| format!("{}/", tine_names::page_key(parent)),
                 );
                 let owners = self.graph.real_page_owners();
-                let dir = self.config.config.journals_dir();
+                let dir = &self.config.config.journals_dir;
                 Arc::new(Inventory(
                     owners
                         .under(&prefix)
@@ -510,7 +510,7 @@ impl WholeGraph {
                     .into_iter()
                     .flatten()
                     .filter_map(|entry| {
-                        let dir = self.config.config.journals_dir();
+                        let dir = &self.config.config.journals_dir;
                         Some(InventoryEntry {
                             target: Resolved::claimed(dir, std::slice::from_ref(&entry))?,
                             name: entry.name,
@@ -844,7 +844,7 @@ impl WholeGraph {
         let is_journal = winner.kind == PageKind::Journal;
         let day = winner.date_key.map(Day);
         claimants.retain(|claimant| claimant.rel_path.is_some());
-        let Some(target) = Resolved::claimed(self.config.config.journals_dir(), &claimants) else {
+        let Some(target) = Resolved::claimed(&self.config.config.journals_dir, &claimants) else {
             return Vec::new();
         };
         let mut names: Vec<String> = Vec::new();

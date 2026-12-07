@@ -246,7 +246,7 @@ impl Store {
             let files = self.observe_day_paths(
                 date,
                 &format,
-                &[config.config.journals_dir(), config.config.pages_dir()],
+                &[&config.config.journals_dir, &config.config.pages_dir],
             )?;
             let published = self.indexed_journal_file(day);
             let entries = files.into_iter().filter_map(|(id, _)| {
@@ -257,7 +257,7 @@ impl Store {
             });
             let discovered = entries
                 .min_by(|a, b| {
-                    tine_names::compare_page_claimants(config.config.journals_dir(), a, b)
+                    tine_names::compare_page_claimants(&config.config.journals_dir, a, b)
                 })
                 .and_then(|entry| entry.rel_path);
             if let Some(id) = published.or(discovered) {
@@ -461,7 +461,7 @@ impl Store {
         if !matches!(*self.load.status.lock().unwrap(), LoadStatus::Ready) {
             return Ok(None);
         }
-        let directory = self.graph.current_config().journals_dir().to_owned();
+        let directory = self.graph.current_config().journals_dir.clone();
         let writer = self.writer.lock().unwrap();
         if self.is_closed() {
             return Ok(None);

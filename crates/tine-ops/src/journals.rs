@@ -368,7 +368,7 @@ pub fn read_journal_file(store: &Store, name: &str) -> io::Result<String> {
 /// the bytes the view holds. Cost O(file bytes).
 pub fn read_view_journal_file(view: &WholeGraph, name: &str) -> io::Result<String> {
     journal_name(name)?;
-    let rel = format!("{}/{name}", view.config().config.journals_dir());
+    let rel = format!("{}/{name}", view.config().config.journals_dir);
     let bytes = view.file_bytes(&rel, Some(tine_store::PARSE_INPUT_MAX_BYTES))?;
     String::from_utf8(bytes).map_err(|_| tine_store::not_utf8())
 }

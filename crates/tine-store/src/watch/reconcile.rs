@@ -732,7 +732,7 @@ impl Core {
                 let config = self.graph.current_config();
                 let journal_set_changed = files.iter().any(|(id, kind, _)| {
                     matches!(kind, ChangeKind::Created | ChangeKind::Removed)
-                        && config.layout.journals.contains(id.as_str())
+                        && tine_config::layout::contains(&config.journals_dir, id.as_str())
                 });
                 self.changes.defer_publication(
                     Origin::External,

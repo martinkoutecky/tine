@@ -63,6 +63,28 @@ fn claimed_ranks_an_ordinary_claim_then_the_journals_directory_then_the_path() {
 }
 
 #[test]
+fn claimed_uses_configured_journal_membership_for_the_winner() {
+    let other = "a/2026_11_02.md";
+    let day = Some(20261102);
+    for (directory, path, winner) in [
+        ("x", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("x/", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("x//", "x/2026_11_02.md", other),
+        ("x//", "x///2026_11_02.md", "x///2026_11_02.md"),
+        ("x/.", "x/2026_11_02.md", other),
+        ("x.md", "x.md", "x.md"),
+    ] {
+        let entries = [entry(Some(path), day), entry(Some(other), day)];
+        let found = Resolved::claimed(directory, &entries).unwrap();
+        assert_eq!(
+            found.page_owner().unwrap().as_str(),
+            winner,
+            "{directory:?}"
+        );
+    }
+}
+
+#[test]
 fn claimed_is_none_without_entries_or_when_the_least_has_no_path() {
     assert_eq!(Resolved::claimed("journals", &[]), None);
     let entries = [entry(None, None), entry(Some("pages/a.md"), None)];
@@ -105,7 +127,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
         Resolved::Absent { id, .. } => id.as_str().to_owned(),
         other => panic!("not absent: {other:?}"),
     };
-    let day_file = format!("{}/{stem}.{ext}", config.journals_dir());
+    let day_file = format!("{}/{stem}.{ext}", config.journals_dir);
     assert_eq!(
         absent(Resolved::absent_day(&config, &format, day)),
         day_file
@@ -113,9 +135,9 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     assert_eq!(absent(resolve(&format.title(day), false)), day_file);
     assert_eq!(
         absent(resolve("notes", true)),
-        format!("{}/notes.{ext}", config.journals_dir())
+        format!("{}/notes.{ext}", config.journals_dir)
     );
-    let page_file = format!("{}/notes.{ext}", config.pages_dir());
+    let page_file = format!("{}/notes.{ext}", config.pages_dir);
     assert_eq!(absent(resolve("notes", false)), page_file);
     assert_eq!(absent(Resolved::absent_page(&config, "notes")), page_file);
 }

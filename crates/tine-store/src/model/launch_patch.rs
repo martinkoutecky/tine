@@ -108,7 +108,7 @@ impl Graph {
         // Successful reads name their own parsed rows. Retain just the
         // physical names for unreadable, unparsed or withheld pages.
         let config = self.current_config();
-        let journals = &config.layout.journals;
+        let journals = &config.journals_dir;
         let mut discovery: Vec<(tine_names::FileId, crate::IoError)> = Vec::new();
         // Per-file phase time accumulates across the worker threads (atomics, no
         // allocation): read/parse/stat are summed THREAD time, so with N workers
@@ -153,7 +153,7 @@ impl Graph {
                 // launch diff reconciles whatever is there now.
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
                 Err(error) => {
-                    if !journals.contains_at(&self.root, &e.path) {
+                    if !tine_config::layout::contains_at(journals, &self.root, &e.path) {
                         name_failure = Some(io::Error::new(error.kind(), error.to_string()));
                     }
                     let result = PageParseFailure::unreadable(
@@ -414,7 +414,7 @@ impl Graph {
     fn rederive(&self, pass: &mut LaunchPass, paths: &BTreeSet<PathBuf>) -> Option<()> {
         let config = self.current_config();
         let format = self.current_journal_format();
-        let journals = &config.layout.journals;
+        let journals = config.journals_dir.as_str();
         for path in paths {
             // A config change rereads every page (eligibility, formats).
             if *path == self.root.join("logseq/config.edn") {
@@ -472,7 +472,7 @@ impl Graph {
                 Ok(content) => content,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => {
-                    if !journals.contains_at(&self.root, path) {
+                    if !tine_config::layout::contains_at(journals, &self.root, path) {
                         let failure = io::Error::new(error.kind(), error.to_string());
                         pass.discovery
                             .push((tine_names::FileId::from(rel.clone()), failure.into()));

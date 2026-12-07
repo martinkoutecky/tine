@@ -36,7 +36,7 @@ fn develop_typed(
     }
     let paths = |ids: Vec<&PageId>| ids.iter().map(|id| id.as_str().to_owned()).collect();
     if let Some(Resolved::Existing { id, others, .. }) =
-        Resolved::claimed(config.journals_dir(), &entries)
+        Resolved::claimed(&config.journals_dir, &entries)
     {
         return (
             "existing",
@@ -55,7 +55,7 @@ fn develop_typed(
             Resolved::Absent { id, .. } => id.as_str().to_owned(),
             _ => unreachable!(),
         },
-        (PageKind::Journal, None) => format!("{}/{lookup}.{ext}", config.journals_dir()),
+        (PageKind::Journal, None) => format!("{}/{lookup}.{ext}", config.journals_dir),
         (PageKind::Journal, Some(day)) => match Resolved::absent_day(config, format, day) {
             Resolved::Absent { id, .. } => id.as_str().to_owned(),
             _ => unreachable!(),

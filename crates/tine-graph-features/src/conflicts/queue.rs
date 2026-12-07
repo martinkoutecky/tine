@@ -29,7 +29,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
     let mut out = Vec::new();
     bad.journal_days.clear();
     let config = store.config();
-    let journals = &config.layout.journals;
+    let journals = &config.journals_dir;
     let mut view = None;
     for (day_name, day) in crate::journals::journal_conflict_days(store)? {
         // A file outside the journals directory can claim this day too
@@ -50,7 +50,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         {
             if std::iter::once(&id)
                 .chain(&others)
-                .any(|id| !journals.contains(id.as_str()))
+                .any(|id| !tine_config::layout::contains(journals, id.as_str()))
             {
                 continue;
             }
@@ -268,7 +268,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
         .whole_graph()
         .map_err(|error| io::Error::other(format!("{error:?}")))?;
     let config = store.config();
-    let journals = &config.layout.journals;
+    let journals = &config.journals_dir;
     let inventory = view.inventory(tine_store::InventoryScope::ConflictingFiles(names));
     let mut buckets = std::collections::BTreeMap::<String, Vec<_>>::new();
     for entry in &inventory.0 {
@@ -287,9 +287,9 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
         .into_values()
         .into_iter()
         .filter(|claims| {
-            !claims
-                .iter()
-                .all(|entry| entry.is_journal && journals.contains(file(entry)))
+            !claims.iter().all(|entry| {
+                entry.is_journal && tine_config::layout::contains(journals, file(entry))
+            })
         })
         .map(|claims| {
             let winner = &claims[0];

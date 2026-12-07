@@ -105,7 +105,7 @@ impl<'a> Inventory<'a> {
             },
             Self::Listing(format, config, discover) => match request.named(format) {
                 Some((lookup, _, journal)) => {
-                    let file = opening_file(config().journals_dir(), &lookup, discover);
+                    let file = opening_file(&config().journals_dir, &lookup, discover);
                     Answer::Listed(file, journal)
                 }
                 None => Answer::Missing,

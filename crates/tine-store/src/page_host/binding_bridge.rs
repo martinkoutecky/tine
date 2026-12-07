@@ -175,7 +175,7 @@ pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
     if pending && publication.own.is_none() && bytes.is_some() && deferred.is_none() {
         store.defer_retired();
         if kind == ChangeKind::Created
-            && graph.current_config().layout.journals.contains(id.as_str())
+            && tine_config::layout::contains(&graph.current_config().journals_dir, id.as_str())
         {
             store.refresh_journal_names();
         }

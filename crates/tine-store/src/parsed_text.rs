@@ -34,8 +34,8 @@ pub fn area_listing(store: &Store, area: Area) -> io::Result<(Vec<FileEntry>, Ve
     let listing = store.scan_area(area, None).map_err(store_error)?;
     let config = store.config();
     let dir = match area {
-        Area::Journals => config.journals_dir(),
-        _ => config.pages_dir(),
+        Area::Journals => &config.journals_dir,
+        _ => &config.pages_dir,
     };
     let unreadable = listing
         .unreadable

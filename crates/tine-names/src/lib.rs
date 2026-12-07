@@ -198,7 +198,7 @@ fn opening_file(
 fn resolve_lookup(read: &NameClaims, lookup: ClaimLookup<'_>, name: &str) -> Resolved {
     let config = &read.config;
     let format = &read.format;
-    if let Some(found) = Resolved::claimed(config.journals_dir(), &claimants(read, &lookup)) {
+    if let Some(found) = Resolved::claimed(&config.journals_dir, &claimants(read, &lookup)) {
         return found;
     }
     if lookup.kind != Some(PageKind::Journal) || lookup.day.is_some() {
@@ -244,7 +244,7 @@ pub fn proposed_day_file(config: &Config, format: &JournalFormat, day: JournalDa
 /// directory, the encoded name and the preferred format (the resolver's
 /// absent answer for an ordinary page).
 fn proposed_page_file(config: &Config, name: &str) -> PageId {
-    let dir = config.pages_dir();
+    let dir = &config.pages_dir;
     let leaf = proposed_page_leaf(config, name, config.preferred_format);
     PageId::from(format!("{dir}/{leaf}"))
 }
@@ -260,6 +260,6 @@ pub fn proposed_page_leaf(config: &Config, name: &str, format: Format) -> String
 }
 
 fn proposed_journal_id(config: &Config, stem: &str) -> PageId {
-    let (dir, ext) = (config.journals_dir(), config.preferred_format.ext());
+    let (dir, ext) = (&config.journals_dir, config.preferred_format.ext());
     PageId::from(format!("{dir}/{stem}.{ext}"))
 }

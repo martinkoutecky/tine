@@ -157,10 +157,9 @@ impl Unreadable {
 /// a journal (K SPEC §2.1).
 fn graph_text_stem(store: &Store, file: &FileId) -> Option<(PageKind, String)> {
     let config = store.config();
-    let layout = &config.layout;
-    let kind = if layout.journals.contains(file.as_str()) {
+    let kind = if tine_config::layout::contains(&config.journals_dir, file.as_str()) {
         PageKind::Journal
-    } else if layout.pages.contains(file.as_str()) {
+    } else if tine_config::layout::contains(&config.pages_dir, file.as_str()) {
         PageKind::Page
     } else {
         return None;
@@ -636,7 +635,7 @@ pub(crate) fn dto(store: &Store, id: &PageId, mut doc: Document) -> PageDto {
     // stem.
     let pre = doc.pre_block.as_deref().unwrap_or("");
     let (kind, name) = page_answer_of(store, id, pre.as_bytes()).unwrap_or_else(|| {
-        let kind = if store.config().layout.journals.contains(id.as_str()) {
+        let kind = if tine_config::layout::contains(&store.config().journals_dir, id.as_str()) {
             PageKind::Journal
         } else {
             PageKind::Page

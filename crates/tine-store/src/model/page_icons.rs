@@ -146,7 +146,7 @@ impl ReadSnapshot {
                 icons
                     .get(
                         &tine_names::page_key(name),
-                        (&self.pages, self.config.journals_dir()),
+                        (&self.pages, &self.config.journals_dir),
                     )
                     .map(|icon| (name.clone(), icon.clone()))
             })

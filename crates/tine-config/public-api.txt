@@ -68,24 +68,9 @@ pub fn tine_config::edit::set_default_journal_template(&str, core::option::Optio
 pub fn tine_config::edit::set_favorites(&str, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<alloc::string::String>
 pub fn tine_config::edit::set_scalar(&str, &str, &str) -> std::io::error::Result<alloc::string::String>
 pub mod tine_config::layout
-pub struct tine_config::layout::Directory
-impl tine_config::layout::Directory
-pub fn tine_config::layout::Directory::as_str(&self) -> &str
-pub fn tine_config::layout::Directory::contains(&self, &str) -> bool
-pub fn tine_config::layout::Directory::contains_at(&self, &std::path::Path, &std::path::Path) -> bool
-impl core::clone::Clone for tine_config::layout::Directory
-pub fn tine_config::layout::Directory::clone(&self) -> tine_config::layout::Directory
-impl core::fmt::Debug for tine_config::layout::Directory
-pub fn tine_config::layout::Directory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_config::layout::Layout
-pub tine_config::layout::Layout::journals: tine_config::layout::Directory
-pub tine_config::layout::Layout::pages: tine_config::layout::Directory
-impl tine_config::layout::Layout
-pub fn tine_config::layout::Layout::file_id_parts<'path, Area>(&self, &'path str, [Area; 2]) -> core::option::Option<(Area, &'path str)>
-impl core::clone::Clone for tine_config::layout::Layout
-pub fn tine_config::layout::Layout::clone(&self) -> tine_config::layout::Layout
-impl core::fmt::Debug for tine_config::layout::Layout
-pub fn tine_config::layout::Layout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_config::layout::contains(&str, &str) -> bool
+pub fn tine_config::layout::contains_at(&str, &std::path::Path, &std::path::Path) -> bool
+pub fn tine_config::layout::file_id_parts<'id>(&str, &str, &'id str) -> core::option::Option<(bool, &'id str)>
 pub enum tine_config::FileNameFormat
 pub tine_config::FileNameFormat::Legacy
 pub tine_config::FileNameFormat::TripleLowbar
@@ -165,12 +150,13 @@ pub tine_config::Config::journal_config_diagnostics: alloc::vec::Vec<alloc::stri
 pub tine_config::Config::journal_file_name_format: core::option::Option<alloc::string::String>
 pub tine_config::Config::journal_page_title_format: core::option::Option<alloc::string::String>
 pub tine_config::Config::journal_title_format_refusal: core::option::Option<tine_config::JournalTitleFormatRefusal>
-pub tine_config::Config::layout: tine_config::layout::Layout
+pub tine_config::Config::journals_dir: alloc::string::String
 pub tine_config::Config::linked_references_collapsed_threshold: u32
 pub tine_config::Config::logbook: tine_config::LogbookSettings
 pub tine_config::Config::logical_outdenting: bool
 pub tine_config::Config::macros: std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
 pub tine_config::Config::mobile_gestures_disabled_in_block_with_tags: alloc::vec::Vec<alloc::string::String>
+pub tine_config::Config::pages_dir: alloc::string::String
 pub tine_config::Config::preferred_format: tine_base::format::Format
 pub tine_config::Config::preferred_workflow: tine_config::Workflow
 pub tine_config::Config::property_pages_enabled: bool
@@ -190,13 +176,10 @@ impl tine_config::Config
 pub fn tine_config::Config::build_key(&self) -> [u8; 32]
 impl tine_config::Config
 pub fn tine_config::Config::journal_format(&self) -> tine_config::date::JournalFormat
-pub fn tine_config::Config::journals_dir(&self) -> &str
 pub fn tine_config::Config::over_read_limit() -> tine_config::Config
-pub fn tine_config::Config::pages_dir(&self) -> &str
 pub fn tine_config::Config::parse(&str) -> tine_config::Config
 pub fn tine_config::Config::parse_for_publication(&str) -> core::option::Option<Self>
 pub fn tine_config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_base::edn::Edn)>
-pub fn tine_config::Config::with_directories(self, alloc::string::String, alloc::string::String) -> Self
 pub fn tine_config::Config::with_recorded_hidden(&self, &[alloc::string::String]) -> tine_config::Config
 impl core::clone::Clone for tine_config::Config
 pub fn tine_config::Config::clone(&self) -> tine_config::Config

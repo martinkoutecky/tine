@@ -77,7 +77,7 @@ impl HomePage {
         if leaf.len() > 255 {
             leaf = format!("export-{:x}.md", Sha256::digest(name.as_bytes()));
         }
-        let dir = Path::new(config.pages_dir())
+        let dir = Path::new(&config.pages_dir)
             .components()
             .map(|component| {
                 component
@@ -892,8 +892,8 @@ mod tests {
                     .collect()
             );
             assert!(actual.favorites.is_empty());
-            assert_eq!(actual.pages_dir(), expected.pages_dir());
-            assert_eq!(actual.journals_dir(), expected.journals_dir());
+            assert_eq!(actual.pages_dir, expected.pages_dir);
+            assert_eq!(actual.journals_dir, expected.journals_dir);
             assert_eq!(
                 actual.journal_page_title_format,
                 expected.journal_page_title_format

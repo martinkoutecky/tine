@@ -374,7 +374,7 @@ impl Graph {
         let format = self.current_journal_format();
         listed_entry(
             self,
-            (&format, &config.layout.journals, config.file_name_format),
+            (&format, &config.journals_dir, config.file_name_format),
             path,
         )
     }

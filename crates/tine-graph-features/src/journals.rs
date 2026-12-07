@@ -64,7 +64,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             .ok()
             .flatten()
             .map(|read| read.id.as_str().to_owned());
-        let journals_dir = store.config().config.journals_dir().to_owned();
+        let journals_dir = store.config().config.journals_dir.clone();
         journal_files.sort_by(|a, b| {
             let opens = |file: &JournalFile| opened.as_deref() == Some(file.path.as_str());
             let claimant = |file: &JournalFile| tine_names::PageEntry {

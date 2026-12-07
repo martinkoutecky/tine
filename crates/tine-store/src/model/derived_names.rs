@@ -230,11 +230,11 @@ impl Graph {
         if let Some(failures) = failures {
             if let Some(kind) = kind {
                 cache.discovery.retain(|(id, _)| {
-                    config
-                        .layout
-                        .journals
-                        .contains_at(Path::new(""), Path::new(id.as_str()))
-                        != (kind == PageKind::Journal)
+                    tine_config::layout::contains_at(
+                        &config.journals_dir,
+                        Path::new(""),
+                        Path::new(id.as_str()),
+                    ) != (kind == PageKind::Journal)
                 });
                 cache.discovery.extend(failures);
             } else {
@@ -313,7 +313,7 @@ impl Graph {
             // A duplicate-day journal (canonical + leftover title-named file)
             // shows once in quick-switch and All Pages: both resolve to one page.
             let entries = Arc::new(EntryList::from(
-                dedup_journal_days(self.current_config().journals_dir(), entries.0).as_slice(),
+                dedup_journal_days(&self.current_config().journals_dir, entries.0).as_slice(),
             ));
             let installed = self.install_names(stamp, None, failures, |_| {
                 *self.derived.page_list_cache.write().unwrap() =
@@ -334,7 +334,7 @@ impl Graph {
                 return found;
             }
             let (listed, failures) = self.walk_names(Some(kind));
-            let journals_dir = self.current_config().journals_dir().to_owned();
+            let journals_dir = self.current_config().journals_dir.clone();
             let mut built = FindEntryIndex::new();
             built.entries = Arc::new(page_claimants(&journals_dir, &listed.0));
             built.mark_kind_loaded(kind);
@@ -450,7 +450,7 @@ impl Graph {
             let mut bucket = entries.get(&key).cloned().unwrap_or_default();
             bucket.push(entry.clone());
             bucket
-                .sort_by(|a, b| compare_page_claimants(self.current_config().journals_dir(), a, b));
+                .sort_by(|a, b| compare_page_claimants(&self.current_config().journals_dir, a, b));
             entries.insert(key, bucket);
         });
         if observed.is_none() {
@@ -469,7 +469,7 @@ impl Graph {
             let (entries, failures) = self.walk_names(kind);
             let mut index = FindEntryIndex::new();
             index.entries = Arc::new(page_claimants(
-                self.current_config().journals_dir(),
+                &self.current_config().journals_dir,
                 &entries.0,
             ));
             index.mark_kind_loaded(PageKind::Journal);
@@ -511,9 +511,9 @@ impl Graph {
             let stamp = self.name_stamp();
             let (entries, failures) = self.observed_names(stamp.0);
             let config = self.current_config();
-            let claimants = Arc::new(page_claimants(config.journals_dir(), &entries.0));
+            let claimants = Arc::new(page_claimants(&config.journals_dir, &entries.0));
             let list = Arc::new(EntryList::from(
-                dedup_journal_days(config.journals_dir(), entries.0).as_slice(),
+                dedup_journal_days(&config.journals_dir, entries.0).as_slice(),
             ));
             let installed = self.install_names(stamp, None, failures, |cache| {
                 *self.derived.find_entry_cache.write().unwrap() = Some((

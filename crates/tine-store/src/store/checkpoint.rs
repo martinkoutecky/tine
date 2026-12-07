@@ -609,7 +609,7 @@ impl ChangeFeed {
             Arc::default(),
         );
         *self.journal_ids.lock().unwrap() =
-            journal_ids_from_entries(config.config.journals_dir(), list.iter());
+            journal_ids_from_entries(&config.config.journals_dir, list.iter());
         let mut state = self.state.lock().unwrap();
         state.rev += 1;
         let mut snapshot = Snapshot {

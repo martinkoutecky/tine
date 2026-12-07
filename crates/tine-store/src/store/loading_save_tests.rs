@@ -115,10 +115,8 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         let lookup = std::thread::spawn(move || lookup.page_named(Request::legacy(name, kind)));
         wait_hook(&hook);
         *store.graph.discovery_walk_pause.lock().unwrap() = None;
-        let current = store.graph.current_config();
-        let config = (*current)
-            .clone()
-            .with_directories(current.pages_dir().into(), "znew".into());
+        let mut config = (*store.graph.current_config()).clone();
+        config.journals_dir = "znew".into();
         let reloaded = store.graph.reload_config(config);
         release_hook(&hook);
         let read = lookup.join().unwrap().unwrap().unwrap();

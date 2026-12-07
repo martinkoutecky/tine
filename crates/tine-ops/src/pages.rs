@@ -324,11 +324,11 @@ fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
 /// Cost O(path length), with no I/O.
 pub fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
     let invalid = || error(io::ErrorKind::InvalidInput, "invalid file path");
-    let (area, tail) = store
-        .config()
-        .layout
-        .file_id_parts(rel, [Area::Pages, Area::Journals])
-        .ok_or_else(invalid)?;
+    let config = store.config();
+    let (journal, tail) =
+        tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, rel)
+            .ok_or_else(invalid)?;
+    let area = if journal { Area::Journals } else { Area::Pages };
     let file = store.file_id(area, tail).map_err(|_| invalid())?;
     tine_store::is_graph_text(&file)
         .then_some(file)

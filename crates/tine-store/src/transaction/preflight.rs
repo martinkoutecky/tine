@@ -393,7 +393,7 @@ impl<'a> PagePlan<'a> {
                 // Reject an unreadable replacement before further native
                 // validation walks; its byte bound is already known.
                 validation::page_bytes(&file, &new)?;
-                if !merge && config.layout.pages.contains(file.as_str()) {
+                if !merge && tine_config::layout::contains(&config.pages_dir, file.as_str()) {
                     validation::title_identity(
                         &old,
                         &new,
@@ -470,7 +470,7 @@ impl<'a> PagePlan<'a> {
                 if let (Some(old), Some(new)) = (&old, &new) {
                     if let Some(map) = renames
                         .as_ref()
-                        .filter(|_| config.layout.pages.contains(file.as_str()))
+                        .filter(|_| tine_config::layout::contains(&config.pages_dir, file.as_str()))
                     {
                         validation::title_identity(
                             old,

@@ -217,7 +217,8 @@ impl Store {
         }
         // D-20261026-GI: only this fixed graph-root non-page file joins the
         // existing areas, for autocommit's guarded ignore-rule append.
-        if config.layout.file_id_parts(path, [(), ()]).is_none()
+        if tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, path)
+            .is_none()
             && !path.starts_with("assets/")
             && !path.starts_with("logseq/")
             && !crate::model::graph_text_relative_eligible(path, config)
@@ -232,9 +233,14 @@ impl Store {
         let path = file.as_str();
         let config = self.graph.current_config();
         self.validate_file_with_config(file, &config)?;
-        let areas = [config.pages_dir(), config.journals_dir()];
-        let area = if let Some((area, _)) = config.layout.file_id_parts(path, areas) {
-            area
+        let area = if let Some((journal, _)) =
+            tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, path)
+        {
+            if journal {
+                &config.journals_dir
+            } else {
+                &config.pages_dir
+            }
         } else if path == ".gitignore" || crate::model::graph_text_relative_eligible(path, &config)
         {
             return Ok(self.graph.root.clone());

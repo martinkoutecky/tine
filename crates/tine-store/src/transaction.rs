@@ -1221,10 +1221,9 @@ impl<'a> PagePlan<'a> {
     fn trash_id(&self, file: &FileId) -> FileId {
         let rel = file.as_str();
         let config = self.store.graph.current_config();
-        let layout = &config.layout;
         let path = Path::new(rel);
-        let in_pages = layout.pages.contains(rel);
-        let in_journals = layout.journals.contains(rel);
+        let in_pages = tine_config::layout::contains(&config.pages_dir, rel);
+        let in_journals = tine_config::layout::contains(&config.journals_dir, rel);
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
         let kind = if (in_pages || in_journals) && tine_core::model::is_sync_conflict(stem) {
             "conflicts"
