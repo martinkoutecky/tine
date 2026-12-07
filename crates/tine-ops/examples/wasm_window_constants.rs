@@ -1,14 +1,34 @@
 use std::fs;
 use std::path::Path;
 use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, MAX_RECORDING_BYTES};
+use tine_query::{
+    macro_text::{format_macro_literal, format_query_macro},
+    FormFamily,
+};
 
 fn window_constant_declarations() -> String {
     let markers = serde_json::to_string(&(tine_text::MARKERS, tine_text::DONE_MARKERS)).unwrap();
     let macro_names = serde_json::to_string(&tine_query::QUERY_MACRO_NAMES).unwrap();
     let query_opener = serde_json::to_string(tine_query::BEGIN_QUERY_OPENER).unwrap();
+    let query_templates =
+        [FormFamily::Edn, FormFamily::Tql].map(|family| format_query_macro("$1", family));
+    let query_templates = serde_json::to_string(&query_templates).unwrap();
+    let exports_overview = serde_json::to_string(&format_query_macro(
+        &tine_core::export_definition::definitions_query(),
+        FormFamily::Edn,
+    ))
+    .unwrap();
+    let macro_literals = serde_json::to_string(&[
+        format_macro_literal("$1", None),
+        format_macro_literal("$1", Some("$2")),
+    ])
+    .unwrap();
     format!(
         "export const TASK_MARKERS = {markers} as const;\n\
          export const QUERY_MACRO_NAMES = {macro_names} as const;\n\
+         export const QUERY_MACRO_TEMPLATES = {query_templates} as const;\n\
+         export const EXPORTS_OVERVIEW = {exports_overview};\n\
+         export const MACRO_LITERAL_TEMPLATES = {macro_literals} as const;\n\
          export const BEGIN_QUERY_OPENER = {query_opener};\n\
          export const ASSET_INGRESS_MAX_BYTES = {ASSET_INGRESS_MAX_BYTES};\n\
          export const DESKTOP_RECORDING_MAX_BYTES = {MAX_RECORDING_BYTES};\n"

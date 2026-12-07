@@ -20,9 +20,10 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::refs::rename::tag_for;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
-use tine_query::{macro_dialect, FormFamily};
+use tine_query::{macro_dialect, print::respell_page_operand};
 
 mod observe;
 pub(crate) use observe::observe_with_readings;
@@ -260,7 +261,7 @@ impl<'a> Rename<'a> {
     /// tokens follow together or it keeps its bytes, O7). One reading per
     /// macro, however many tokens it holds.
     fn macro_legal(&self, q: &Arc<QueryMacro>) -> bool {
-        use tine_query::macro_text::{macro_safe, recognizable_macro};
+        use tine_query::macro_text::check_macro_argument;
         let key = Arc::as_ptr(q) as usize;
         if let Some((_, legal)) = self.macros.borrow().get(&key) {
             return *legal;
@@ -272,11 +273,13 @@ impl<'a> Rename<'a> {
         for (at, native, name) in q.tokens.iter().rev() {
             let n = self.mapped_name(name);
             if n != *name {
-                argument.replace_range(*at..at + native.len(), &query_token(family, native, &n));
+                argument.replace_range(
+                    *at..at + native.len(),
+                    &respell_page_operand(family, native, &n, tag_for),
+                );
             }
         }
-        let legal =
-            macro_safe(&argument, family).is_ok() && recognizable_macro(&q.name, &argument).is_ok();
+        let legal = check_macro_argument(&argument, family).is_ok();
         self.macros.borrow_mut().insert(key, (Arc::clone(q), legal));
         legal
     }
@@ -395,15 +398,7 @@ fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
     let family = macro_dialect(&q.name);
     rename
         .macro_legal(q)
-        .then(|| query_token(family, &site.native, name))
-}
-
-/// A query token respelled for `name`, keeping its form.
-fn query_token(family: FormFamily, native: &str, name: &str) -> String {
-    match family {
-        FormFamily::Tql => tine_query::print::sql_string(name),
-        FormFamily::Edn => crate::refs::rename::og_token_spelling(native, name),
-    }
+        .then(|| respell_page_operand(family, &site.native, name, tag_for))
 }
 
 /// Lean `siteResult` (the site only; dispositions are reports, not P2). The

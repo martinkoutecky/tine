@@ -52,8 +52,9 @@ use crate::refs::is_linkable_property_separator;
 use crate::text_trace::{TextTrace, TraceError};
 use tine_config::FileNameFormat;
 use tine_names::page_key;
-use tine_query::macro_text::{macro_safe, recognizable_macro};
-use tine_query::{query_macro_extents, FormFamily};
+use tine_query::macro_text::check_macro_argument;
+use tine_query::print::respell_page_operand;
+use tine_query::query_macro_extents;
 use tine_text::property_keys::fold_property_key;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
@@ -1078,10 +1079,7 @@ fn query_edits(
                 continue;
             };
             let token = &raw[range.clone()];
-            let spelled = match family {
-                FormFamily::Tql => tine_query::print::sql_string(&to),
-                FormFamily::Edn => og_token_spelling(token, &to),
-            };
+            let spelled = respell_page_operand(family, token, &to, tag_for);
             let (range, spelled) = if let Some(at) = token.find(&name).filter(|_| !name.is_empty())
             {
                 let prefix = &token[..at];
@@ -1106,9 +1104,7 @@ fn query_edits(
         for (range, to, _) in local.iter().rev() {
             argument.replace_range(range.start - argument_start..range.end - argument_start, to);
         }
-        if macro_safe(&argument, family).is_ok()
-            && recognizable_macro(&query.name, &argument).is_ok()
-        {
+        if check_macro_argument(&argument, family).is_ok() {
             edits.extend(local);
         } else {
             for (range, _, _) in local {
@@ -1117,22 +1113,6 @@ fn query_edits(
         }
     }
     edits
-}
-
-/// An OG DSL page-name token respelled for `to`, keeping its form.
-pub(crate) fn og_token_spelling(token: &str, to: &str) -> String {
-    use tine_query::print::{quote_str, word};
-    if token.starts_with("\"[[") {
-        quote_str(&format!("[[{to}]]"))
-    } else if token.starts_with("[[") {
-        format!("[[{to}]]")
-    } else if token.starts_with('#') {
-        tag_for(to)
-    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
-        quote_str(to)
-    } else {
-        word(to)
-    }
 }
 
 /// `#to` if `to` is a bare-tag-safe name, else `#[[to]]`.
