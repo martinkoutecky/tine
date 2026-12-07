@@ -96,10 +96,6 @@ export function cm6Clipboard(ctx: ClipboardContext) {
   const commands = guardedCommands<[EditorView]>(available, {
     "editor/paste-as-link": v => { void pasteAsLink(v); return true; },
     "editor/paste-plain": v => { plainPaste.request(() => capturePlainPaste(v)); return true; },
-    "editor/copy-embed": v => {
-      if (!v.state.selection.main.empty) return false;
-      ctx.commit(v.state.doc.toString()); void copyBlockLink(ctx.id, "embed"); return true;
-    },
   });
   const keydown = (e: EditorOriginalKey, v: EditorView) => {
     if (plainPaste.keydown(e, () => capturePlainPaste(v))) return e.defaultPrevented;

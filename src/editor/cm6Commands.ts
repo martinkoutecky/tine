@@ -13,8 +13,8 @@ export function guardedCommands<Args extends unknown[]>(available: (...args: Arg
 export function cm6CommandHandlers(ctx: {
   text: Parameters<typeof textCommandHandlers>[0];
   view(): EditorView;
-  structure: CommandHandlers<[EditorView]>;
-  formatting: CommandHandlers;
+  /** The shared command table (`editorCommandTable`). */
+  table: CommandHandlers;
   completion: CommandHandlers;
   clipboard: CommandHandlers<[EditorView]>;
   capture(): boolean;
@@ -26,7 +26,7 @@ export function cm6CommandHandlers(ctx: {
     Object.fromEntries(Object.entries(handlers).map(([id, run]) => [id, () => run(ctx.view())]));
   return {
     ...textCommandHandlers(ctx.text),
-    ...bindView(ctx.structure), ...ctx.formatting, ...ctx.completion, ...bindView(ctx.clipboard),
+    ...ctx.table, ...ctx.completion, ...bindView(ctx.clipboard),
     "editor/quick-capture-file": ctx.capture,
     "editor/upload-asset": () => { ctx.upload(); return true; },
     "editor/capture-photo": () => { ctx.photo(); return true; },

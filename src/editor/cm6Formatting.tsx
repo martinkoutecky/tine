@@ -1,32 +1,22 @@
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, useContext } from "solid-js";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
-import { insertLink, toggleInlineFormat, type Edit, type InlineFormat, cycleMarkerSmart } from "../text";
+import type { Edit } from "../text";
 import { doubleRefKind } from "./autopair";
 import { selectionWrapOnKey } from "./typingRules";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
-import { workflow } from "../ui";
-import { commentFromEditor } from "../comments";
 import { CaptureCtx } from "../render";
 import { selectionActionLabel } from "../components/SelectionActionLabel";
 import { registerTransientLayer } from "../transientLayers";
 import { touchPrimary } from "../inputCapability";
 import { t } from "../i18n";
-import { guardedCommands } from "./cm6Commands";
 import { selectionToolbarPlacement } from "../render/block/selectionToolbarPlacement";
 
-const inlineCommands: Readonly<Record<string, InlineFormat>> = {
-  "editor/bold": "bold", "editor/italics": "italic",
-  "editor/strike-through": "strikethrough", "editor/highlight": "highlight",
-};
-
-/** Formatting shares the textarea's pure edits and document commands. CM owns
- * the selection, including its active end; no DOM draft or second undo stack. */
+/** The selection toolbar and the formatting edit path. CM owns the selection,
+ * including its active end; no DOM draft or second undo stack. */
 export function cm6Formatting(ctx: {
-  id: string; surface: string; format: "md" | "org";
-  owner?: string | null;
-  current(): boolean; view(): EditorView | undefined; commit(text: string): void;
-  closeCompletion(): void; refreshCompletion(): void;
+  format: "md" | "org"; current(): boolean; view(): EditorView | undefined;
+  closeCompletion(): void; refreshCompletion(): void; comment(): void;
 }) {
   const cap = useContext(CaptureCtx);
   const [selected, setSelected] = createSignal(false);
@@ -57,33 +47,6 @@ export function cm6Formatting(ctx: {
     const view = ctx.view()!, s = view.state.selection.main;
     apply(action.apply(view.state.doc.toString(), s.from, s.to, ctx.format, s.anchor > s.head ? "backward" : "forward"));
   };
-  const comment = () => {
-    if (!current() || cap) return;
-    const view = ctx.view()!, s = view.state.selection.main;
-    ctx.closeCompletion();
-    commentFromEditor(ctx.id, { value: view.state.doc.toString(), selectionStart: s.from, selectionEnd: s.to },
-      ctx.commit, ctx.surface, ctx.owner);
-  };
-  const commands = guardedCommands(current, {
-    ...Object.fromEntries(Object.entries(inlineCommands).map(([id, kind]) => [id, () => {
-      const view = ctx.view()!, s = view.state.selection.main;
-      apply(toggleInlineFormat(view.state.doc.toString(), s.from, s.to, ctx.format, kind, s.anchor > s.head ? "backward" : "forward"));
-      return true;
-    }])),
-    "editor/insert-link": () => {
-      const view = ctx.view()!, s = view.state.selection.main;
-      apply(insertLink(view.state.doc.toString(), s.from, s.to, ctx.format));
-      return true;
-    },
-    "editor/comment": () => { comment(); return true; },
-    "editor/cycle-todo": () => {
-      const view = ctx.view()!, s = view.state.selection.main, text = view.state.doc.toString();
-      const { raw, delta } = cycleMarkerSmart(text, workflow(), ctx.format);
-      const pos = Math.max(0, Math.min(raw.length, s.from + delta));
-      apply({ text: raw, start: pos, end: pos });
-      return true;
-    },
-  });
   const keydown = (event: EditorOriginalKey, command: string | null) => {
     if (!current()) return false;
     const view = ctx.view()!, s = view.state.selection.main;
@@ -126,7 +89,7 @@ export function cm6Formatting(ctx: {
       <div class="sel-toolbar-secondary"><For each={secondarySelectionActions}>{item => button(item)}</For></div>
       <button type="button" class="sel-toolbar-more" title={t("editor-block-more-formatting")} aria-label={t("editor-block-more-formatting")}
         aria-haspopup="menu" aria-expanded={overflow()} onClick={() => setOverflow(value => !value)}>…</button>
-      <Show when={!cap}><button type="button" data-selection-action="comment" title={t("comment-toolbar-shortcut")} aria-label={t("comment-toolbar")} onClick={comment}>
+      <Show when={!cap}><button type="button" data-selection-action="comment" title={t("comment-toolbar-shortcut")} aria-label={t("comment-toolbar")} onClick={() => ctx.comment()}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 3V11.5a10 10 0 0 1 20 0Z" /></svg>
       </button></Show>
       <Show when={overflow()}><div ref={overflowRef} class="sel-toolbar-overflow" role="menu" aria-label={t("editor-block-more-formatting")}>
@@ -134,5 +97,5 @@ export function cm6Formatting(ctx: {
       </div></Show>
     </div>
   </Show>;
-  return { commands, keydown, changed, mount, Toolbar };
+  return { apply, keydown, changed, mount, Toolbar };
 }
