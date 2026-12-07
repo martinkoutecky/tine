@@ -7,7 +7,8 @@ import {
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
 import { activeDrawer, rightSidebarOpen, setLeftSidebarOpen, setRightSidebarOpen, sidebarOpen } from "./ui";
-import { mobileDrawerMode, takeDrawerOpener } from "./mobileDrawers";
+import { takeDrawerOpener } from "./mobileDrawers";
+import { mobileDrawerMode } from "./viewportClass";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 
 type MediaListener = EventListenerOrEventListenerObject;
