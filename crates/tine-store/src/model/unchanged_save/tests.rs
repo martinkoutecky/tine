@@ -37,7 +37,8 @@ const ORG: &[&str] = &[
 
 fn pure(rel: &str, text: &str) -> io::Result<String> {
     let path = Path::new(rel);
-    unchanged_save(path, Some(rel), text, parse_doc_with_opts(path, text))
+    let (doc, opts) = parse(Format::from_path(path), text, true);
+    unchanged_save(path, Some(rel), text, (doc, opts.unwrap_or_default()))
 }
 
 /// What a real load and save with no edit leaves on disk, `None` if refused.
@@ -233,11 +234,16 @@ fn the_pure_function_parses_and_serializes_once() {
         let format = Format::from_path(path);
         SAVE_WORK.with(|w| w.set((0, 0)));
         // The one parse of the candidate, shared by the P2 reading and P3.
-        let parsed = parse_doc_with_opts(path, text);
+        let (doc, opts) = parse(format, text, true);
+        let parsed = (doc, opts.unwrap_or_default());
         let names = tine_config::FileNameFormat::TripleLowbar;
-        let observed = tine_core::cm_check::observe_parsed(text, &parsed.0, format, names);
+        let observed = tine_core::cm_check::observe_parsed(&parsed.0, format, names);
         assert_eq!(SAVE_WORK.with(|w| w.get()), (1, 0), "{text:?}");
-        assert_eq!(observed, tine_core::cm_check::observe(text, format, names));
+        assert_eq!(
+            observed,
+            tine_core::cm_check::observe(text, format, names, parse)
+        );
+        assert_eq!(SAVE_WORK.with(|w| w.get()), (2, 0), "{text:?}");
         SAVE_WORK.with(|w| w.set((0, 0)));
         assert_eq!(unchanged_save(path, Some(rel), text, parsed).unwrap(), text);
         assert_eq!(SAVE_WORK.with(|w| w.get()), (1, 1), "{text:?}");

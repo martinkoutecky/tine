@@ -55,7 +55,7 @@ pub(super) fn parse_page_content(e: &PageEntry, content: &str) -> (Document, Dis
 /// the caller decides which ids they keep, then [`key_page`]s it.
 pub(super) fn parse_page_unkeyed(e: &PageEntry, content: &str) -> (Document, DiskObs) {
     let rev = DiskObs::of(content);
-    let mut doc = parse_doc(&e.path, content);
+    let (mut doc, _) = parse(Format::from_path(&e.path), content, false);
     #[cfg(test)]
     if content.contains(TEST_PAGE_PARSE_PANIC_SENTINEL)
         || content.contains(TEST_EXTERNAL_SYNC_PARSE_PANIC_SENTINEL)
@@ -263,7 +263,7 @@ mod identify_old_blocks_tests {
     use super::*;
 
     fn with_ids(source: &str, ids: &[&BlockId]) -> Document {
-        let mut doc = parse_doc(Path::new("pages/p.md"), source);
+        let (mut doc, _) = parse(Format::Md, source, false);
         for (block, id) in doc.roots.iter_mut().zip(ids) {
             block.uuid = (*id).clone();
         }
@@ -276,12 +276,12 @@ mod identify_old_blocks_tests {
     #[test]
     fn the_saving_documents_lineage_picks_the_old_ids() {
         let source = "- p\n- p\n- r\n";
-        let mut fresh = parse_doc(Path::new("pages/p.md"), source);
+        let (mut fresh, _) = parse(Format::Md, source, false);
         assign_doc_runtime_ids(&mut fresh.roots, "pages/p.md");
         let s: Vec<BlockId> = fresh.roots.iter().map(|b| b.uuid.clone()).collect();
         let t = BlockId::from("kept-only");
         let identify = |owner: Option<&str>, cached: &[&BlockId], saving: &[&BlockId]| {
-            let mut old = parse_doc(Path::new("pages/p.md"), source);
+            let (mut old, _) = parse(Format::Md, source, false);
             let cached = with_ids(source, cached);
             identify_old_blocks(&mut old, owner, Some(&cached), &with_ids(source, saving));
             old.roots.iter().map(|b| b.uuid.clone()).collect::<Vec<_>>()

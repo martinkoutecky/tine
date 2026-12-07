@@ -56,7 +56,7 @@ impl Cache {
             let (doc, dates, at_head) = match derive_page_dates(
                 &repo,
                 &prefix.join(path),
-                Format::from_path(Path::new(path)) == Format::Org,
+                Format::from_path(Path::new(path)),
                 tip,
                 current,
             ) {
@@ -93,9 +93,11 @@ impl Cache {
             return Ok(entry.result.clone());
         };
         if entry.working != current {
-            let org = Format::from_path(Path::new(path)) == Format::Org;
-            let mut doc = parse(current, org);
-            normalize(&mut doc.roots, org);
+            let format = Format::from_path(Path::new(path));
+            #[cfg(test)]
+            count(3);
+            let (mut doc, _) = tine_store::parsed_text::parse(format, current, false);
+            normalize(&mut doc.roots, format.is_org());
             let working = align(&head.roots, &doc.roots, &mut PersistedIds::new());
             let mut result = Vec::new();
             each(&doc.roots, &[], &mut |p| {
@@ -123,7 +125,7 @@ impl Cache {
 fn derive_page_dates(
     repo: &Repository,
     path: &Path,
-    org: bool,
+    format: Format,
     tip: Option<Oid>,
     current: &str,
 ) -> Result<(Document, HashMap<BlockPath, Changed>, bool), String> {
@@ -147,7 +149,7 @@ fn derive_page_dates(
         blobs.push(link.after);
         times.push(link.time);
     }
-    let mut history = History::new(repo, org, blobs, vec![false; times.len()]);
+    let mut history = History::new(repo, format, blobs, vec![false; times.len()]);
     let last = history.last();
     let doc = history.snapshot_doc(last)?.clone();
     let at_head = history.snapshot_text(last)? == current;

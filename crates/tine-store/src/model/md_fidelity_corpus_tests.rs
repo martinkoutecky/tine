@@ -301,8 +301,9 @@ fn md_fidelity_corpus() {
             let Ok(Some((dto, _))) = graph.load_by_validated_path(&path) else {
                 continue;
             };
-            let is_org = Format::from_path(&path) == Format::Org;
-            let parsed = parse_doc(&path, &content);
+            let format = Format::from_path(&path);
+            let is_org = format.is_org();
+            let (parsed, _) = parse(format, &content, false);
             let tags = shapes(&content, &parsed, is_org);
             let rel = path.strip_prefix(&root).unwrap().display().to_string();
             let mut t = Tally {
@@ -310,7 +311,8 @@ fn md_fidelity_corpus() {
                 ..Tally::default()
             };
             if !is_org {
-                let (old, opts) = parse_doc_with_opts(&path, &content);
+                let (old, opts) = parse(format, &content, true);
+                let opts = opts.unwrap();
                 let doc = tine_core::projection::page_dto_document(&dto, false);
                 if super::layout_retention::serialize(&doc, &content, &old, &opts).is_none()
                     && !(doc.roots.is_empty() && doc.pre_block.is_none())
@@ -320,7 +322,7 @@ fn md_fidelity_corpus() {
                         println!("  RETENTION-DECLINES {rel}");
                     }
                 }
-                if parse_doc(&path, &doc::serialize_with(&old, &opts)) != old {
+                if parse(format, &doc::serialize_with(&old, &opts), false).0 != old {
                     t.full_serializer_structural += 1;
                     if show {
                         println!("  FULL-STRUCTURAL {rel}");
