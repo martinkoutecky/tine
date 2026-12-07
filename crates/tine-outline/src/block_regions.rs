@@ -972,23 +972,21 @@ impl BlockRegions {
                 return Err("Invalid property edit".into());
             }
             let value = crate::block_text::storable(&value);
-            // Rows the final quote swallowed are not accepted properties: OG loads
-            // them as quote text, so a write moves them before the quote, or the
-            // old value stays beside the new one (GH #721 F1).
-            let swallowed = if org {
-                Vec::new()
-            } else {
-                crate::swallowed_rows::swallowed_lines(raw, &key)
-            };
             let matching: Vec<_> = self
                 .properties
                 .iter()
                 .filter(|p| {
-                    p.key.eq_ignore_ascii_case(&key)
-                        && (!org || Some(p.region) == own)
-                        && (!only_add || swallowed.contains(&p.line))
+                    !only_add && p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
                 })
                 .collect();
+            // Rows the final quote swallowed are not accepted properties: OG loads
+            // them as quote text, so a write moves them before the quote, or the
+            // old value stays beside the new one (GH #721 F1).
+            let swallowed = if org || only_add {
+                Vec::new()
+            } else {
+                crate::swallowed_rows::swallowed_lines(raw, &key)
+            };
             let (stuck, matching): (Vec<_>, Vec<_>) = matching
                 .into_iter()
                 .partition(|p| swallowed.contains(&p.line));
@@ -1195,7 +1193,18 @@ impl BlockRegions {
                 {
                     return Err("Invalid property edit".into());
                 }
-                if let Some(first) = first {
+                // A row the final quote swallowed is quote text to Logseq, so a cell
+                // on such a key writes what the plain edit writes: the row is moved
+                // out or removed, never left beside the new value.
+                let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
+                if exact && !org && !crate::swallowed_rows::swallowed_lines(raw, named).is_empty() {
+                    let named = named.to_string();
+                    match value {
+                        Some(value) => self.set_values(raw, org, vec![(named, value)], false)?,
+                        None => self
+                            .remove_properties(raw, org, &|p| p.key.eq_ignore_ascii_case(&named)),
+                    }
+                } else if let Some(first) = first {
                     match value {
                         Some(value) => splice(
                             raw,
@@ -1206,12 +1215,7 @@ impl BlockRegions {
                 } else if let Some(value) = value {
                     self.set_values(raw, org, vec![(key, value)], exact)?
                 } else if exact {
-                    let stuck = if org {
-                        Vec::new()
-                    } else {
-                        crate::swallowed_rows::swallowed_lines(raw, &key)
-                    };
-                    self.remove_properties(raw, org, &|p| stuck.contains(&p.line))
+                    raw.to_string()
                 } else {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
                     self.remove_properties(raw, org, &|p| {

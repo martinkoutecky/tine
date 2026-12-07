@@ -184,5 +184,25 @@ fn a_cell_moves_or_removes_a_row_the_final_quote_swallowed() {
             edit(&raw, false, cell(key, None)),
             edit(&raw, false, plain(key, None))
         );
+        // An accepted row above the quote and a swallowed one below it,
+        // asked by the row's spelling or another one.
+        let both = format!("Outside\n{key}:: false\n> Something\n{key}:: true");
+        for asked in [key.to_string(), key.to_uppercase()] {
+            assert_eq!(
+                edit(&both, false, cell(&asked, Some("NEW"))),
+                Ok(format!("Outside\n{key}:: NEW\n> Something"))
+            );
+            assert_eq!(
+                edit(&both, false, cell(&asked, None)),
+                Ok("Outside\n> Something".to_string())
+            );
+        }
+    }
+    let author = "Outside\n> Something\ntine.author:: old";
+    for value in [Some("NEW"), None] {
+        assert_eq!(
+            edit(author, false, cell("tine.author", value)),
+            edit(author, false, plain("tine.author", value))
+        );
     }
 }
