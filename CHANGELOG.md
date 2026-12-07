@@ -9,7 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- While a page is being deleted or its blocks are moving to another page, its Add block button, title rename, page properties and page menu edit actions are hidden, instead of being offered and then refusing the edit.
 - Tagged pages, alias groups, namespace lists and the Linked References filter chips put Page 2 before Page 10, as All pages does.
 - Middle-clicking an ancestor in a block's breadcrumb in the right sidebar opens it in a new tab instead of replacing the sidebar item.
 - Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
