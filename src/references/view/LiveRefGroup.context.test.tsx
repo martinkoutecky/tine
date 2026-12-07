@@ -83,7 +83,7 @@ describe("LiveRefGroup reference context", () => {
   it("expands an Unlinked References breadcrumb while retaining excerpts before expansion (GH #526)", async () => {
     const { page, result } = hierarchy();
     loadSingle(page);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{ page: page.name, kind: page.kind, blocks: [result] }]);
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ page: page.name, kind: page.kind, blocks: [result] }] });
     const { root, dispose } = mount(() => <UnlinkedReferences name="Unlinked context target" />);
     try {
       root.querySelector<HTMLElement>(".references-header")!.click();

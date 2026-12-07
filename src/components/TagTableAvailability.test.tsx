@@ -18,7 +18,7 @@ afterEach(() => { dispose?.(); dispose = undefined; vi.restoreAllMocks(); docume
 it("opening a page requests only availability, ignores unrelated body changes and follows graph switches", async () => {
   const available = vi.spyOn(backend(), "tagTableAvailable").mockResolvedValue(true);
   const parse = vi.spyOn(backend(), "parseQuery");
-  const groups = vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", groups: [{ page: "Source", kind: "page", blocks: [{ id: "row", raw: "#Target", children: [] }] }], exceeded: false } as never);
+  const groups = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [{ page: "Source", kind: "page", blocks: [{ id: "row", raw: "#Target", children: [] }] }], exceeded: false } } as never);
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <TagTableToggle page={{ name: "Target", kind: "page", roots: [] } as never} />, root);
   await vi.waitFor(() => expect(root.querySelector(".tag-table-toggle")).not.toBeNull());
@@ -39,7 +39,7 @@ it("opening a page requests only availability, ignores unrelated body changes an
 
 it("adopts membership removal without fetching groups", async () => {
   const available = vi.spyOn(backend(), "tagTableAvailable").mockResolvedValue(true);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", groups: [{ page: "Source", kind: "page", blocks: [{ id: "row", raw: "#Target", children: [] }] }], exceeded: false } as never);
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [{ page: "Source", kind: "page", blocks: [{ id: "row", raw: "#Target", children: [] }] }], exceeded: false } } as never);
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <TagTableToggle page={{ name: "Target", kind: "page", roots: [] } as never} />, root);
   await vi.waitFor(() => expect(root.querySelector(".tag-table-toggle")).not.toBeNull());

@@ -41,6 +41,7 @@ import {
   type RegistryAccess,
 } from "./QuerySheet";
 import { sharedQueryResult } from "../queryResultCache";
+import { answerCurrent, tick, type Stamp } from "../changeKeys";
 import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "../querySubscription";
@@ -75,6 +76,8 @@ export type QueryBuilderChange =
 interface RegistryRead {
   scope: string;
   key: string;
+  question: string;
+  at?: Stamp;
   snapshot: RegistrySnapshot | null;
   failure: Error | null;
 }
@@ -430,29 +433,31 @@ export function resetQueryRegistryRevisionForTests(): void {
 /** **One registry read, however many surfaces ask for it** (D-14, I-12): every open builder keys the same
  * `sharedQueryResult` entry by graph scope, registry key and declaration revision. */
 export function createQueryRegistryAccess(active: () => boolean): RegistryAccess {
-  const subscription = createQuerySubscription(() => active() ? { kind: "registry" } : undefined);
+  const registryQuestion = () => `query-registry\0${declarationRevision()}`;
+  const subscription = createQuerySubscription(() => active() ? { kind: "registry" } : undefined, undefined, () => active() ? [registryQuestion()] : []);
   const registryScope = () => `${graphMeta()?.root ?? ""}\0${graphEpoch()}`;
   const registryKey = () =>
     active() ? `${subscription.revision()}\0${declarationRevision()}` : undefined;
   const [registrySnapshot] = createGraphResource(
     () => {
       const key = registryKey();
-      return key === undefined ? undefined : { scope: registryScope(), key };
+      return key === undefined ? undefined : { scope: registryScope(), key, question: registryQuestion() };
     },
     async (request): Promise<RegistryRead | undefined> => {
       try {
         if (!await subscription.ready()) return undefined;
+        const started = tick();
         const landed = await readOwned(
           graphOwner(),
-          sharedQueryResult(request.scope, `query-registry\0${request.key}\0${subscription.publication()}`, () => backend().queryRegistry()),
+          sharedQueryResult(request.scope, request.question, subscription.floor(), () => backend().queryRegistry()),
         );
         if (landed.kind === "stale") return undefined;
-        return { scope: request.scope, key: request.key, snapshot: landed.value, failure: null };
+        const { rev, answer } = landed.value;
+        return { ...request, at: { rev: BigInt(rev), tick: started }, snapshot: answer, failure: null };
       } catch (error) {
         // A failed read is a terminal answer for this key, shown as such (I-9), never as an empty registry.
         return {
-          scope: request.scope,
-          key: request.key,
+          ...request,
           snapshot: null,
           failure: error instanceof Error ? error : new Error(errorMessage(error)),
         };
@@ -462,7 +467,8 @@ export function createQueryRegistryAccess(active: () => boolean): RegistryAccess
   // A type declaration changes operator semantics: an answer is usable only for the current graph AND revision.
   const registryRead = (): RegistryRead | undefined => {
     const landed = readLatestOr(registrySnapshot, undefined, "query vocabulary");
-    return landed && landed.scope === registryScope() && landed.key === registryKey() ? landed : undefined;
+    if (!active() || !landed || landed.scope !== registryScope() || landed.question !== registryQuestion()) return;
+    if (landed.at ? answerCurrent(landed.at, subscription.floor()) : landed.key === registryKey()) return landed;
   };
   let lastRows: { scope: string; rows: RegistryRow[] } | undefined;
   const registryRows = () => {

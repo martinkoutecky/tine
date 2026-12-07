@@ -254,13 +254,13 @@ it("GH #481: feed-source editing refreshes journal backlinks without leaving Jou
   const block = { id: "feed-source", raw: `Reminder [[${older}]]`, children: [], collapsed: false };
   const pages: PageRead[] = [today, older].map((name, index) => ({ name, title: name, kind: "journal", id: `journals/live-${index}.md`, pre_block: null, blocks: index ? [] : [block] }));
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
-  const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === older ? [{ page: today, kind: "journal", blocks: [block] }] : []);
+  const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === older ? { rev: "0", answer: [{ page: today, kind: "journal", blocks: [block] }] } : { rev: "0", answer: [] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
   try {
     await vi.waitFor(() => expect(host.querySelector(".references-count")?.textContent).toBe("1"));
     startEditing("feed-source");
-    backlinks.mockResolvedValue([]);
+    backlinks.mockResolvedValue({ rev: "0", answer: [] });
     flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".linked-references")).toBeNull());
     expect(host.querySelector(".page-section")).not.toBeNull();
@@ -283,9 +283,9 @@ it("Journals feed loads each day's shared references only on approach, omits zer
     blocks: [{ id: `qc2-${i}`, raw: `Journal body ${i}`, collapsed: false, children: [] }],
   }));
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
-  const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === pages[2].name ? [] : [{
+  const backlinks = vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === pages[2].name ? { rev: "0", answer: [] } : { rev: "0", answer: [{
     page: "Planning", kind: "page", blocks: [{ id: `ref-${name}`, raw: `Reminder [[${name}]]`, collapsed: false, children: [] }],
-  }]);
+  }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
   try {
@@ -322,9 +322,9 @@ it("the feed displays a counted reference header on the mentioned day, even with
     id: `journals/qc2-outcome-${i}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [],
   }));
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
-  vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? [] : [{
+  vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? { rev: "0", answer: [] } : { rev: "0", answer: [{
     page: "Planning", kind: "page", blocks: [{ id: "reminder", raw: `Reminder [[${pages[1].name}]]`, collapsed: false, children: [] }],
-  }]);
+  }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
   try {
@@ -353,9 +353,9 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
   const bodyByDay = vi.spyOn(backend(), "journalDay").mockImplementation(async ordinal => ({
     page: ordinal === future.day ? future : todayPage, journal: { day: ordinal, proposed: true, unreadable: null },
   }));
-  vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? [] : [{ page: "Planning", kind: "page", blocks: [{ id: `mention-${name}`, raw: `Remember [[${name}]]`, children: [], collapsed: false }] }]);
+  vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => name === today ? { rev: "0", answer: [] } : { rev: "0", answer: [{ page: "Planning", kind: "page", blocks: [{ id: `mention-${name}`, raw: `Remember [[${name}]]`, children: [], collapsed: false }] }] });
   const save = vi.spyOn(backend(), "pageSubmit");
-  const locate = vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: [] } as never);
+  const locate = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: [] } } as never);
   const sectionsPage: PageRead = { id: "pages/Sections.md", name: "Sections", title: "Sections", kind: "page", pre_block: "tine/journal-sections:: true", blocks: [{ id: "upcoming", raw: "{{upcoming}}", children: [], collapsed: false }] };
   vi.spyOn(backend(), "getPage").mockImplementation(async name => name === "Sections" ? sectionsPage : null);
   const host = document.createElement("div"); document.body.append(host);
@@ -364,7 +364,7 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(2));
     expect(host.querySelector(".page-section")?.textContent).toContain(today);
     expect(host.querySelector(".journal-upcoming")).toBeNull();
-    locate.mockResolvedValue({ anchor: "page", pages: [{ name: "Sections" }] } as never);
+    locate.mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: [{ name: "Sections" }] } } as never);
     flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".journal-upcoming")).not.toBeNull());
     const upcoming = host.querySelector<HTMLDetailsElement>(".journal-upcoming")!;

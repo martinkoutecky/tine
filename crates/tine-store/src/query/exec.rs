@@ -1272,7 +1272,7 @@ fn query_ir_on_day_cancellable(
         serde_json::to_string(&(resolved.query(), resolved.report())).unwrap_or_default(),
         serde_json::to_string(view).unwrap_or_default(),
     );
-    let Some(answer) = graph.query_answer_cancellable(key, today, cancelled, || {
+    let Some(answer) = graph.query_answer_cancellable(key, resolved.today(), cancelled, || {
         let bounds = tine_query::ir::Bounds {
             max_rows: crate::store::RESULT_BRIDGE_MAX_ROWS,
             max_bytes: crate::store::RESULT_BRIDGE_MAX_BYTES,

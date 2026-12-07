@@ -42,10 +42,9 @@ const alias = (name: string, owners: string[]): PageInventoryEntry => ({
 /** A chain Alpha -alias-> Beta -alias-> Gamma, with fileless `al` (Alpha's)
  *  and `be` (Beta's), and an unrelated page. */
 async function chainGraph() {
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({
-    rev: "1",
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: {
     entries: [existing("Alpha"), existing("Beta"), existing("Gamma"), existing("Lonely"), alias("al", ["Alpha"]), alias("be", ["Beta"])],
-  });
+  } });
   await refreshPageIndex();
   const page = (name: string, pre_block: string | null) => ({ id: `pages/${name}.md`, name, title: name, kind: "page" as const, pre_block, blocks: [] });
   const pages = { Alpha: page("Alpha", "alias:: al, Beta"), Beta: page("Beta", "alias:: be, Gamma"), Gamma: page("Gamma", null), Lonely: page("Lonely", null) };

@@ -50,11 +50,11 @@ function invalidateObservedRead(change: GraphChange): void {
   if (loadedName && loadedName !== change.name) invalidatePageRead(loadedName);
 }
 
-async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<void>, admit?: () => void): Promise<void> {
+async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<void>, admit?: () => void, rev?: string): Promise<void> {
   const finish = beginResultsChange();
   try {
     admit?.();
-    releaseOutsideChange(hasSummary);
+    releaseOutsideChange(hasSummary, rev);
     await reload();
   } finally { finish(); }
 }
@@ -72,7 +72,7 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
   return applyForeignRevision(!!c.answers?.summary, async () => {
     if (c.created || c.removed) bumpPageInventoryRev();
     await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
-  }, () => applyGraphAnswers(c.answers));
+  }, () => applyGraphAnswers(c.answers), c.answers?.rev);
 }
 
 /** One checkout-sized watcher batch (`graph-changed-bulk`, over 32 pages;
@@ -123,7 +123,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
     if (!bindingCurrent(binding)) return;
     if (restart || (ui?.journalsOpen && changes.some((c) => c.kind === "journal"))) ui?.restartJournalFeed();
     pushToast(msg("document-external-updates", { pages: changes.length, conflicts }), "info");
-  }, () => { for (const change of changes) applyGraphAnswers(change.answers); });
+  }, () => { for (const change of changes) applyGraphAnswers(change.answers); }, bulk.answers?.rev);
 }
 
 async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefined, bypassPolicy: boolean, own = false): Promise<void> {

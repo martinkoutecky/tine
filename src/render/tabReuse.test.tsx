@@ -11,10 +11,10 @@ import { pageTarget, type Route } from "../routeTypes";
 
 beforeEach(async () => {
   setNavReuseTabs(true);
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [{
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [{
     key: "target", name: "Target", is_journal: false, day: null,
     target: { kind: "existing", id: "pages/Target.md", others: ["pages/stray/Target.org"] },
-  }] });
+  }] } });
   await refreshPageIndex();
 });
 
@@ -37,10 +37,10 @@ function setup(target: Route) {
 
 it.each(["page", "journal"] as const)("plain %s names reuse the canonical physical tab", async (kind) => {
   if (kind === "journal") {
-    vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", entries: [{
+    vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", answer: { entries: [{
       key: "target", name: "Target", is_journal: true, day: 20261016,
       target: { kind: "existing", id: "journals/Target.md", others: [] },
-    }] });
+    }] } });
     await refreshPageIndex();
   }
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path: `${kind === "page" ? "pages" : "journals"}/Target.md` });

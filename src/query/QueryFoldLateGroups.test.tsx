@@ -106,7 +106,7 @@ function load(fixture: Fixture, queryRaw = "{{query (task TODO)}}") {
     groups.push({ page: name, kind: "page", blocks: [dto] });
   }
   setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
   return groups;
 }
 function mount(surface = "main") {
@@ -251,7 +251,7 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     const dto = (id: string): BlockDto => ({ id, raw: `TODO ${id}`, marker: "TODO", collapsed: false, children: byId[id].children.map(dto) });
     const groups: RefGroup[] = groupHits.map(([pg, hits]) => ({ page: pg, kind: "page", blocks: hits.map(dto) }));
     setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
-    vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+    vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
   }
   const rowOf = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`.query-group [data-block-id="${id}"]`)!;
   const inRow = (row: HTMLElement, id: string) => row.querySelector(`[data-block-id="${id}"]`) !== null;

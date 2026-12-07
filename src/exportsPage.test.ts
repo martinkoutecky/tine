@@ -23,7 +23,7 @@ const absent = null;
 function engine(located: string[], read: (name: string) => unknown, format: "md" | "org" = "md") {
   setGraphMeta({ preferred_format: format } as never);
   vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: { anchor: "page" }, view: {} } as never);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: located.map((name) => ({ name })) } as never);
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: located.map((name) => ({ name })) } } as never);
   vi.spyOn(backend(), "getPage").mockImplementation(async (name: string) => read(name) as never);
 }
 

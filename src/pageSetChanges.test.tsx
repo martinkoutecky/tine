@@ -34,15 +34,14 @@ const listed = () => (allPages() ?? []).map((p) => p.name);
 beforeEach(async () => {
   resetStore(); vi.restoreAllMocks(); rev = 0;
   disk = { files: ["Home"], aliases: [], refs: [], unreadable: [] };
-  vi.spyOn(backend(), "pageInventory").mockImplementation(async () => ({
-    rev: String(++rev),
+  vi.spyOn(backend(), "pageInventory").mockImplementation(async () => ({ rev: String(++rev), answer: {
     entries: [...disk.files.map((n) => entry(n, "existing")), ...disk.aliases.map((n) => entry(n, "alias")),
       ...disk.refs.map((n) => entry(n, "absent"))],
     unreadable: disk.unreadable.length ? [...disk.unreadable] : undefined,
-  }));
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
-  vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
-  vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([[], [], "1"]);
+  } }));
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
+  vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", answer: [] });
+  vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue({ rev: "1", answer: [[], []] });
   installPageIndex(); bumpGraphEpoch();
   await vi.waitFor(() => expect(listed()).toEqual(["Home"]));
   vi.mocked(backend().pageInventory).mockClear();

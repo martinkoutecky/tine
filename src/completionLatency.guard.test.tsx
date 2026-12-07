@@ -128,7 +128,7 @@ function switcher(pagesOnly = true) {
 }
 
 it("GH #899: quick-switcher page rows update without advancing the clock", async () => {
-  const read = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async q => execution(q));
+  const read = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async q => ({ rev: "0", answer: execution(q) }));
   const mounted = switcher(); await flush();
   for (const [index, q] of ["t", "to", "topic 1", "topic 10"].entries()) {
     mounted.input(q); await flush();
@@ -139,8 +139,8 @@ it("GH #899: quick-switcher page rows update without advancing the clock", async
 
 it("GH #899: quick-switcher coalesces busy reads and publishes only the current query", async () => {
   let reply!: (rows: QueryExecution) => void;
-  const read = vi.spyOn(backend(), "runGraphSearch").mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }))
-    .mockImplementation(async q => execution(q));
+  const read = vi.spyOn(backend(), "runGraphSearch").mockImplementationOnce(() => new Promise(resolve => { reply = value => resolve({ rev: "0", answer: value }); }))
+    .mockImplementation(async q => ({ rev: "0", answer: execution(q) }));
   const mounted = switcher(); await flush();
   mounted.input("t"); await flush(); expect(read).toHaveBeenCalledOnce();
   for (const q of ["to", "top", "topi", "topic 9"]) mounted.input(q);
@@ -154,7 +154,7 @@ it("GH #899: quick-switcher coalesces busy reads and publishes only the current 
 it("GH #899: Ctrl+K paints the page pool before its block scan finishes", async () => {
   let finishBlocks!: (rows: QueryExecution) => void;
   const read = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async (q, pages) => pages
-    ? execution(q) : new Promise(resolve => { finishBlocks = resolve; }));
+    ? { rev: "0", answer: execution(q) } : new Promise(resolve => { finishBlocks = value => resolve({ rev: "0", answer: value }); }));
   const mounted = switcher(false); await flush();
   mounted.input("topic 9"); await flush();
   expect(mounted.root.textContent).toContain("Topic 9");

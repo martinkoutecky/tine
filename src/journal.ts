@@ -143,13 +143,13 @@ export function currentDayKey(): number {
  * answer. Two steps because the run key needs `day` before the answer it
  * follows exists. Call inside a component; O(1) per change. */
 export function createAnswerDay(): { day: () => number; follow: (asOfDay: () => number | null | undefined) => void } {
-  const [day, setDay] = createSignal(untrack(currentDayKey));
+  const [followed, setFollowed] = createSignal(untrack(currentDayKey));
   const follow = (asOfDay: () => number | null | undefined) => createEffect(() => {
     const shown = asOfDay();
     const today = currentDayKey();
-    if (shown != null && shown !== today) setDay(today);
+    if (shown != null && shown !== today) setFollowed(today);
   });
-  return { day, follow };
+  return { day: () => { followed(); return untrack(currentDayKey); }, follow };
 }
 
 export type JournalDateParts = { readonly y: number; readonly m: number; readonly d: number };

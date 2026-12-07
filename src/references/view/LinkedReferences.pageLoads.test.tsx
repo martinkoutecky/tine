@@ -30,7 +30,7 @@ it.each([null, 'filters:: {"Hub" true}'])("loading one source page leaves every 
   ensurePageLoaded({ ...page("Hub", [block("hub")]), pre_block: filters });
   // Keep source reads pending: the test controls each load separately.
   const pending = new Map<string, (dto: PageRead) => void>();
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: groups.map(group => ({
     page: group.page, kind: group.kind, block_id: group.blocks[0].id, text: group.blocks[0].raw, facets: ["Hub"],
   })) });

@@ -633,6 +633,13 @@ pub tine_store::store::SearchRequest::page_view: core::option::Option<tine_query
 pub tine_store::store::SearchRequest::text: alloc::string::String
 pub tine_store::store::SearchRequest::transliteration: bool
 pub tine_store::store::SearchRequest::within: core::option::Option<tine_names::identity::PageId>
+pub struct tine_store::store::Served<T>
+impl<T> tine_store::store::Served<T>
+pub fn tine_store::store::Served<T>::into_answer(self) -> T
+impl<T: core::fmt::Debug> core::fmt::Debug for tine_store::store::Served<T>
+pub fn tine_store::store::Served<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T> serde_core::ser::Serialize for tine_store::store::Served<T> where T: serde_core::ser::Serialize
+pub fn tine_store::store::Served<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::store::Store
 impl tine_store::store::Store
 pub fn tine_store::store::Store::as_page(&self, &tine_names::identity::FileId) -> core::option::Option<tine_names::identity::PageId>
@@ -735,6 +742,7 @@ pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::
 pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
 pub fn tine_store::store::WholeGraph::search(&self, &tine_store::store::SearchRequest, &tine_store::store::Cancel) -> core::result::Result<tine_core::query_plan::QueryExecution, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::served<T>(&self, T) -> tine_store::store::Served<T>
 pub fn tine_store::store::WholeGraph::templates(&self) -> alloc::vec::Vec<tine_core::model::TemplateDto>
 pub fn tine_store::store::WholeGraph::unlinked_references(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::unreadable_files(&self) -> &[(tine_names::identity::FileId, alloc::string::String)]
@@ -1962,6 +1970,13 @@ pub tine_store::SearchRequest::page_view: core::option::Option<tine_query::ir::V
 pub tine_store::SearchRequest::text: alloc::string::String
 pub tine_store::SearchRequest::transliteration: bool
 pub tine_store::SearchRequest::within: core::option::Option<tine_names::identity::PageId>
+pub struct tine_store::Served<T>
+impl<T> tine_store::store::Served<T>
+pub fn tine_store::store::Served<T>::into_answer(self) -> T
+impl<T: core::fmt::Debug> core::fmt::Debug for tine_store::store::Served<T>
+pub fn tine_store::store::Served<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T> serde_core::ser::Serialize for tine_store::store::Served<T> where T: serde_core::ser::Serialize
+pub fn tine_store::store::Served<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::SiteWriter
 impl tine_store::publish::SiteWriter
 pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_store::transaction::IoError>
@@ -2081,6 +2096,7 @@ pub fn tine_store::store::WholeGraph::property_facets(&self, tine_store::store::
 pub fn tine_store::store::WholeGraph::query_ir(&self, tine_store::store::IrRequest<'_>, &tine_store::store::Cancel) -> core::result::Result<core::option::Option<tine_store::store::IrAnswer>, tine_core::query::statistics::StatisticsResourceLimit>
 pub fn tine_store::store::WholeGraph::rev(&self) -> tine_store::store::GraphRev
 pub fn tine_store::store::WholeGraph::search(&self, &tine_store::store::SearchRequest, &tine_store::store::Cancel) -> core::result::Result<tine_core::query_plan::QueryExecution, tine_store::store::QueryError>
+pub fn tine_store::store::WholeGraph::served<T>(&self, T) -> tine_store::store::Served<T>
 pub fn tine_store::store::WholeGraph::templates(&self) -> alloc::vec::Vec<tine_core::model::TemplateDto>
 pub fn tine_store::store::WholeGraph::unlinked_references(&self, &str) -> core::result::Result<alloc::sync::Arc<alloc::vec::Vec<tine_core::model::RefGroup>>, tine_store::store::QueryError>
 pub fn tine_store::store::WholeGraph::unreadable_files(&self) -> &[(tine_names::identity::FileId, alloc::string::String)]

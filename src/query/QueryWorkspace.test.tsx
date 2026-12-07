@@ -43,7 +43,7 @@ function materializeDeps(overrides: Partial<MaterializeQueryDependencies> = {}):
     serializeDsl: vi.fn(async (source: string) => ({ query: `{{query ${source}}}`, properties: [] })),
     resolvePage: vi.fn(async (name: string) => ({ kind: "absent" as const, id: `pages/${name}.md` })),
     createPage: vi.fn(async () => "rev-new"),
-    runGraphSearch: vi.fn(async () => ({ hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false })),
+    runGraphSearch: vi.fn(async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false } })),
     ...overrides,
   };
 }
@@ -97,9 +97,9 @@ describe("materializeQueryWorkspace", () => {
 
   it("rejects empty, exclusion-only, and Rust-diagnostic friendly searches before any graph write", async () => {
     for (const source of ["   ", "-draft", "/(a)\\1/"]) {
-      const deps = materializeDeps({ runGraphSearch: vi.fn(async () => source === "-draft"
+      const deps = materializeDeps({ runGraphSearch: vi.fn(async () => ({ rev: "0", answer: source === "-draft"
         ? { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false }
-        : { hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false }) });
+        : { hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false } })) });
       const result = await materializeQueryWorkspace({ title: "Unsafe", sourceKind: "search", source, presentation: "search", routeId: "query-unsafe" }, deps);
       expect(result.ok).toBe(false);
       expect(deps.resolvePage).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe("materializeQueryWorkspace", () => {
     }
   });
   it("uses an explicit stable route lane and zero-limit Rust validation for every nonblank friendly save", async () => {
-    const validate = vi.fn(async () => ({ hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false }));
+    const validate = vi.fn(async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false } }));
     const deps = materializeDeps({ runGraphSearch: validate });
     const input = { title: "Saved", sourceKind: "search" as const, source: " alpha ", presentation: "search" as const, routeId: "query-stable" };
     await materializeQueryWorkspace(input, deps);
@@ -124,11 +124,11 @@ describe("materializeQueryWorkspace", () => {
   });
   it("rejects JavaScript-invalid, cancelled, and failed Rust validation before page lookup", async () => {
     const input = { title: "Unsafe", sourceKind: "search" as const, source: "/(unclosed/", presentation: "search" as const, routeId: "query-rejected" };
-    const diagnostic = materializeDeps({ runGraphSearch: vi.fn(async () => ({ hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false })) });
+    const diagnostic = materializeDeps({ runGraphSearch: vi.fn(async () => ({ rev: "0", answer: { hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false } })) });
     await materializeQueryWorkspace(input, diagnostic);
     expect(diagnostic.runGraphSearch).toHaveBeenCalledWith("/(unclosed/", 0, 0, "query-workspace:query-rejected:materialize", true);
     expect(diagnostic.resolvePage).not.toHaveBeenCalled(); expect(diagnostic.createPage).not.toHaveBeenCalled();
-    const cancelled = materializeDeps({ runGraphSearch: vi.fn(async () => ({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: true })) });
+    const cancelled = materializeDeps({ runGraphSearch: vi.fn(async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: true } })) });
     await materializeQueryWorkspace({ ...input, source: "alpha" }, cancelled);
     expect(cancelled.resolvePage).not.toHaveBeenCalled(); expect(cancelled.createPage).not.toHaveBeenCalled();
     const failed = materializeDeps({ runGraphSearch: vi.fn(async () => { throw new Error("IPC unavailable"); }) });
@@ -304,7 +304,7 @@ describe("materializeQueryWorkspace", () => {
       const deps = materializeDeps({
         runGraphSearch: vi.fn(async () => {
           if (moveAt === "validation") current = false;
-          return { hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false };
+          return { rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false } };
         }),
         resolvePage: vi.fn(async (name: string) => {
           if (moveAt === "resolve") current = false;
@@ -390,15 +390,16 @@ function workspaceDeps(): QueryWorkspaceDependencies {
     serializeDsl: vi.fn(async (source: string) => ({ query: `{{query ${source}}}`, properties: [] })),
     resolvePage: vi.fn(async (name: string) => ({ kind: "absent" as const, id: `pages/${name}.md` })),
     createPage: vi.fn(async () => "saved-rev"),
-    runGraphSearch: vi.fn(async (_source, pageLimit, blockLimit, _lane, explain) =>
-      pageLimit === 0 && blockLimit === 0
+    runGraphSearch: vi.fn(async (_source, pageLimit, blockLimit, _lane, explain) => ({
+      rev: "0", answer: pageLimit === 0 && blockLimit === 0
         ? { hits: [], diagnostics: [], explanation: { branches: [{ description: "valid", children: [] }] }, cancelled: false }
-        : executionFixture(explain)),
+        : executionFixture(explain),
+    })),
     parseQuery: vi.fn((source: string) => backend().parseQuery(source, "macro_query")),
-    queryRun: vi.fn(async () => ({
+    queryRun: vi.fn(async () => ({ rev: "0", answer: {
       anchor: "block" as const, groups: [], diagnostics: [],
       report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false,
-    })),
+    } })),
     queryExplainEmpty: vi.fn(async () => ({ rows: [], diagnostics: [], report: { ran: [], ignored: [], supported: true } })),
   };
 }
@@ -417,7 +418,7 @@ describe("QueryWorkspace", () => {
     if (original.entity !== "block") throw new Error("block fixture missing");
     fixture.hits = ["root", "reply", "body"].map(id => ({ ...original,
       block: { ...original.block, id, breadcrumb: ["Host"] }, display_text: `needle ${id}`, is_comment: id !== "body" }));
-    vi.mocked(deps.runGraphSearch).mockResolvedValue(fixture);
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: fixture });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={deps} />, root);
     try {
@@ -445,7 +446,7 @@ describe("QueryWorkspace", () => {
     const deps = workspaceDeps();
     const hit = executionFixture(false).hits[0];
     if (hit.entity !== "page") throw new Error("expected page fixture");
-    vi.mocked(deps.runGraphSearch).mockResolvedValue({ hits: [hit, { ...hit, page: { ...hit.page, path: "pages/twin/alpha.md" } }], diagnostics: [], explanation: { branches: [] }, cancelled: false });
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { hits: [hit, { ...hit, page: { ...hit.page, path: "pages/twin/alpha.md" } }], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
     const router = routerMock(route);
     const root = document.createElement("div"); document.body.append(root);
     const previous = HTMLElement.prototype.scrollIntoView;
@@ -463,7 +464,7 @@ describe("QueryWorkspace", () => {
     const route: QueryRoute = { kind: "query", id: "keyboard-refresh", sourceKind: "search", source: "alpha", presentation: "search" };
     const deps = workspaceDeps();
     let result = executionFixture(false);
-    vi.mocked(deps.runGraphSearch).mockImplementation(async () => result);
+    vi.mocked(deps.runGraphSearch).mockImplementation(async () => ({ rev: "0", answer: result }));
     const root = document.createElement("div"); document.body.append(root);
     const previous = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -551,6 +552,27 @@ describe("QueryWorkspace", () => {
     } finally { dispose(); HTMLElement.prototype.scrollIntoView = previous; }
   });
 
+  it("passes the same day to the DSL run and its empty explanation", async () => {
+    const route: QueryRoute = { kind: "query", id: "day-proof", sourceKind: "dsl", source: "(task TODO)",
+      presentation: "list" };
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
+      anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] },
+    } });
+    const explain = vi.spyOn(backend(), "queryExplainEmpty").mockResolvedValue({
+      rows: [], diagnostics: [], report: { supported: true, ran: [], ignored: [] },
+    });
+    const root = document.createElement("div");
+    document.body.append(root);
+    const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} />, root);
+    try {
+      await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+      root.querySelector<HTMLButtonElement>(".query-explain-toggle")!.click();
+      await waitFor(() => expect(explain).toHaveBeenCalledTimes(1));
+      for (const [, , context] of run.mock.calls) expect(context?.day).toEqual(expect.any(Number));
+      expect(explain.mock.calls[0][2]).toEqual(run.mock.calls.at(-1)?.[2]);
+    } finally { dispose(); vi.restoreAllMocks(); }
+  });
+
   it("an opened DSL window refuses, converts only on click and can be undone before saving", async () => {
     const source = "(and (task TODO) (between scheduled today +7d))";
     const tql = "@block and task = 'TODO' and scheduled between today and '+7d'";
@@ -560,7 +582,7 @@ describe("QueryWorkspace", () => {
     vi.mocked(deps.parseQuery).mockImplementation(async (text, dialect) => dialect === "macro_tql"
       ? { query, view: {} }
       : { query: { ...query, diagnostics: [{ kind: "syntax", message: "date window refusal" }] }, view: { sample: 7 }, og_hint: { bare: [], no_conditions: false, date_windows: true, rewrites: [{ rewrite: "convert", query }] } });
-    vi.mocked(deps.queryRun).mockImplementation(async (query) => ({ anchor: "block", groups: [], diagnostics: query.diagnostics, total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } }));
+    vi.mocked(deps.queryRun).mockImplementation(async (query) => ({ rev: "0", answer: { anchor: "block", groups: [], diagnostics: query.diagnostics, total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } } }));
     vi.spyOn(backend(), "printQuery").mockResolvedValue(tql);
     const router = routerMock(route);
     const root = document.createElement("div"); document.body.append(root);
@@ -572,7 +594,7 @@ describe("QueryWorkspace", () => {
       root.querySelector<HTMLButtonElement>('[data-rewrite="convert"]')!.click();
       await waitFor(() => expect(deps.parseQuery).toHaveBeenCalledWith(tql, "macro_tql"));
       expect(router.updateActiveQuery).toHaveBeenCalledWith({ source: `{{tine-query ${tql}}}`, sourceKind: "dsl" });
-      expect(deps.queryRun).toHaveBeenLastCalledWith(query, expect.objectContaining({ sample: 7 }));
+      expect(deps.queryRun).toHaveBeenLastCalledWith(query, expect.objectContaining({ sample: 7 }), { day: expect.any(Number) });
       expect(deps.createPage).not.toHaveBeenCalled();
       root.querySelector<HTMLButtonElement>(".query-conversion-undo")!.click();
       await waitFor(() => expect(root.querySelector(".query-og-hint")).not.toBeNull());
@@ -592,11 +614,11 @@ describe("QueryWorkspace", () => {
       const route: QueryRoute = { kind: "query", id: `kinds-${anchor}-${resultKinds ?? "own"}`, sourceKind: "dsl", source: "{{tine-query @block}}", presentation: "list", ...(resultKinds ? { resultKinds } : {}) };
       const deps = workspaceDeps();
       vi.mocked(deps.parseQuery).mockResolvedValue({ query: anchor === "block" ? blockQuery : pageQuery, view: {} });
-      vi.mocked(deps.queryRun).mockResolvedValue(ran(anchor));
+      vi.mocked(deps.queryRun).mockResolvedValue({ rev: "0", answer: ran(anchor) });
       // the twin reading goes through the engine (print, parse, run), as the block's own twin does
       vi.spyOn(backend(), "printQuery").mockResolvedValue(anchor === "block" ? "@page" : "@block");
       vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: anchor === "block" ? pageQuery : blockQuery, view: {} });
-      vi.spyOn(backend(), "queryRun").mockResolvedValue(ran(anchor === "block" ? "page" : "block"));
+      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: ran(anchor === "block" ? "page" : "block") });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={deps} />, root);
       await waitFor(() => expect(root.querySelector("[data-query-result-kind] .query-results-list, [data-query-result-kind] .query-results-search")).not.toBeNull());
@@ -641,7 +663,7 @@ describe("QueryWorkspace", () => {
     try {
       await waitFor(() => expect(root.textContent).toContain("An alpha result"));
       startEditing("block-1");
-      vi.mocked(deps.runGraphSearch).mockResolvedValue({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false });
+      vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
       flushChangeKeys();
       await Promise.resolve(); await Promise.resolve();
       expect(root.textContent).toContain("An alpha result");
@@ -672,9 +694,9 @@ describe("QueryWorkspace", () => {
       presentation: "search", pagePresentation: "table", blockPresentation: "list",
       pageDisplay: { columns: ["prop:owner"] } };
     const deps = workspaceDeps();
-    vi.mocked(deps.runGraphSearch).mockResolvedValue({ ...executionFixture(false), hits: executionFixture(false).hits.map((hit) =>
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { ...executionFixture(false), hits: executionFixture(false).hits.map((hit) =>
       hit.entity === "page" ? { ...hit, row: { path: "pages/alpha.md", name: "Alpha notes", kind: "page",
-        properties: [["Owner", "Mira"]] } } : hit) });
+        properties: [["Owner", "Mira"]] } } : hit) } });
     const router = routerMock(route);
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={router} deps={deps} />, root);
@@ -718,7 +740,7 @@ describe("QueryWorkspace", () => {
       await waitFor(() => expect(root.querySelector('[data-query-result-kind="page"]')?.textContent).toContain("Alpha notes"));
       expect(root.querySelector('[data-query-result-kind="page"]')?.textContent).toContain("Alpha notes");
       expect(root.querySelector('[data-query-result-kind="block"]')?.textContent).toContain("An alpha result");
-      vi.mocked(deps.runGraphSearch).mockResolvedValue({ ...executionFixture(false), hits: executionFixture(false).hits.filter((hit) => hit.entity === "block") });
+      vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { ...executionFixture(false), hits: executionFixture(false).hits.filter((hit) => hit.entity === "block") } });
       const input = root.querySelector<HTMLInputElement>(".query-workspace-source")!;
       input.value = "beta"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await waitFor(() => expect(root.querySelector('[data-query-result-kind="page"]')?.textContent).toContain("No matching pages."));
@@ -728,12 +750,12 @@ describe("QueryWorkspace", () => {
   it("opens an alias match through the owner path and marks each family's truncation", async () => {
     const route: QueryRoute = { kind: "query", id: "alias-section", sourceKind: "search", source: "nickname", presentation: "search" };
     const deps = workspaceDeps();
-    vi.mocked(deps.runGraphSearch).mockResolvedValue({
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: {
       ...executionFixture(false),
       hits: [{ entity: "page", page: { name: "Owner", kind: "page", path: "pages/owner.md", date_key: null },
         display_text: "Nickname", evidence: [], score: 100, matched_alias: "Nickname" }],
       has_more: { pages: true, blocks: false },
-    });
+    } });
     const router = routerMock(route);
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={router} deps={deps} />, root);
@@ -748,10 +770,10 @@ describe("QueryWorkspace", () => {
   it("shows the block excerpt that admitted a page by content", async () => {
     const route: QueryRoute = { kind: "query", id: "content-excerpt", sourceKind: "search", source: "needle", presentation: "search", pageMatchScope: "content" };
     const deps = workspaceDeps();
-    vi.mocked(deps.runGraphSearch).mockResolvedValue({ ...executionFixture(false), hits: [{
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { ...executionFixture(false), hits: [{
       entity: "page", page: { name: "Owner", kind: "page", path: "pages/Owner.md", date_key: null },
       display_text: "a hidden needle", evidence: [{ clause_id: 2, field: "visible_content", mode: "contains", spans: [{ start: 9, end: 15 }] }], score: 1,
-    }] });
+    }] } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={deps} />, root);
     try {
@@ -988,7 +1010,7 @@ describe("QueryWorkspace", () => {
   it("keeps invalid friendly input editable and reports the Rust diagnostic", async () => {
     const route: QueryRoute = { kind: "query", id: "query-invalid", sourceKind: "search", source: "/(a)\\1/", presentation: "search" };
     const deps = workspaceDeps();
-    vi.mocked(deps.runGraphSearch).mockResolvedValue({ hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false });
+    vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [{ code: "invalid_regex", message: "invalid regex" }], explanation: { branches: [] }, cancelled: false } });
     const root = document.createElement("div"); document.body.append(root);
     const router = routerMock(route);
     const dispose = render(() => <QueryWorkspace route={route} router={router} deps={deps} />, root);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { PageInventory } from "../../types";
+import type { PageInventory, Served } from "../../types";
 
 const backendMock = vi.hoisted(() => {
   const referenced = (name: string) => ({
@@ -14,9 +14,9 @@ const backendMock = vi.hoisted(() => {
   });
   return {
     graphBindingGeneration: () => 0,
-    pageInventory: vi.fn(async (): Promise<PageInventory> => ({
+    pageInventory: vi.fn(async (): Promise<Served<PageInventory>> => ({
       rev: "1",
-      entries: [
+      answer: { entries: [
         {
           key: "test",
           name: "test",
@@ -27,7 +27,7 @@ const backendMock = vi.hoisted(() => {
         referenced("test/testy test"),
         referenced("test/testy test/another"),
         referenced("test/testy tester"),
-      ],
+      ] },
     })),
   };
 });
@@ -138,12 +138,12 @@ describe("GH #229 reference-only namespace descendants", () => {
 
 it("attaches a date-prefixed child to the typed journal parent in the macro and hierarchy", async () => {
   const canonical = "2026_23_10";
-  backendMock.pageInventory.mockResolvedValueOnce({ rev: "2", entries: [
+  backendMock.pageInventory.mockResolvedValueOnce({ rev: "2", answer: { entries: [
     { key: canonical, name: canonical, is_journal: true, day: 20261023,
       target: { kind: "absent", id: "journals/23.10.2026.md" }, namespace_parent: true },
     { key: "23.10.2026/child", name: "23.10.2026/child", is_journal: false, day: null,
       target: { kind: "absent", id: "pages/23.10.2026___child.md" }, parent: { name: canonical, kind: "journal" } },
-  ] });
+  ] } });
   resetPageIndex();
   await refreshPageIndex();
   const root = document.createElement("div");
@@ -175,7 +175,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
     { key: `${canonical}/literal`, name: `${canonical}/literal`, is_journal: false, day: null,
       target: { kind: "absent", id: `pages/${canonical}___literal.md` }, parent: { name: canonical, kind: "page" } },
   ];
-  backendMock.pageInventory.mockResolvedValueOnce({ rev: "3", entries });
+  backendMock.pageInventory.mockResolvedValueOnce({ rev: "3", answer: { entries } });
   resetPageIndex();
   await refreshPageIndex();
   const tree = buildNamespaceTree(entries.map(entry => entry.name));
@@ -210,7 +210,7 @@ describe("slash days in the namespace tree", () => {
     key: name.toLowerCase(), name, is_journal: false, day: null,
     target: { kind: "absent", id: `pages/${name.replaceAll("/", "___")}.md` }, ...extra });
   async function hold(entries: Entry[], rev = "10") {
-    backendMock.pageInventory.mockResolvedValueOnce({ rev, entries });
+    backendMock.pageInventory.mockResolvedValueOnce({ rev, answer: { entries } });
     resetPageIndex();
     await refreshPageIndex();
     return entries.map(entry => entry.name);

@@ -510,6 +510,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::DisplayDraft
 pub fn tine_query::ir::DisplayDraft::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_query::ir::ExecutionContext
 pub tine_query::ir::ExecutionContext::current_page: core::option::Option<alloc::string::String>
+pub tine_query::ir::ExecutionContext::day: core::option::Option<i64>
 impl tine_query::ir::ExecutionContext
 pub fn tine_query::ir::ExecutionContext::none() -> tine_query::ir::ExecutionContext
 impl core::clone::Clone for tine_query::ir::ExecutionContext

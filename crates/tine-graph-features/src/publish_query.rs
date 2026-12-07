@@ -155,6 +155,7 @@ fn parse_and_run(
                 view: &view,
                 context: &ExecutionContext {
                     current_page: request.current_page.clone(),
+                    day: None,
                 },
             },
             &tine_store::Cancel::default(),

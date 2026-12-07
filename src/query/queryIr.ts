@@ -201,6 +201,7 @@ export type QueryResult = {
 /** The runtime inputs an execution binds against (§4.4, §7.1, R5). */
 export interface ExecutionContext {
   current_page?: string;
+  day?: number;
 }
 
 /** One row of `query_explain_empty` (Q14, N19): a top-level conjunct, the anchor

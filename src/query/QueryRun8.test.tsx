@@ -123,7 +123,7 @@ it("R8-2: an unchanged owned source can commit its existing draft after unrelate
 });
 
 it("R8-2: a mounted query keeps its Table draft through an epoch and reruns on cancellation", async () => {
-  const groups = await fixture(); const load = vi.fn(async () => groups);
+  const groups = await fixture(); const load = vi.fn(async () => ({ rev: "0", answer: groups }));
   const root = mount(() => {
     const [answer] = createMembershipResource(() => "question", () => "scope", load, groupsContainEdit, () => true, true);
     return <SheetTable ownerId="query" rowSource="query" groups={answer() ?? []} queryDisplay={{ view: { columns: ["owner"] }, apply: () => {} }} />;
@@ -132,7 +132,7 @@ it("R8-2: a mounted query keeps its Table draft through an epoch and reruns on c
   cell(root, "prop:owner").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, button: 0 }));
   const input = root.querySelector<HTMLInputElement>(".sheet-prop-input")!;
   input.value = "Martin"; input.dispatchEvent(new Event("input", { bubbles: true }));
-  load.mockResolvedValue([]); beginResultsChange()();
+  load.mockResolvedValue({ rev: "0", answer: [] }); beginResultsChange()();
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
   expect(load).toHaveBeenCalledTimes(1);
@@ -174,7 +174,7 @@ it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async
 });
 
 it("R8-4: one external notification starts one settled reread", async () => {
-  await fixture(); const load = vi.fn(async () => [dto("same", "Selected")]);
+  await fixture(); const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
   mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
   await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
@@ -183,10 +183,10 @@ it("R8-4: one external notification starts one settled reread", async () => {
 
 it("R8-4: clean host work blocks actions but reuses the current answer on settlement", async () => {
   await fixture(); const [busy, setBusy] = createSignal(false); installResultsPendingGate(busy);
-  const load = vi.fn(async () => [dto("same", "Selected")]);
+  const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
-  const hit = (await load.mock.results[0].value)[0];
+  const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(true); expect(captureResultsTicket().settled).toBe(false);
@@ -201,10 +201,10 @@ it("own save work delays reruns but leaves result actions available; a held chan
   await fixture();
   const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving, "own-work");
   const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
-  const load = vi.fn(async () => [dto("same", "Selected")]);
+  const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
-  const hit = (await load.mock.results[0].value)[0];
+  const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   setSaving(true);
   expect(captureResultsTicket().settled).toBe(false);

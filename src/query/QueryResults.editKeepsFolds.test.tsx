@@ -77,7 +77,7 @@ function load(queryRaw: string) {
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [],
   }] }];
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(structuredClone(groups)));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(structuredClone(groups)) }));
 }
 function mount() {
   const root = document.createElement("div");

@@ -168,8 +168,8 @@ async function sharePropertyQuery(bound: Owner) {
   const parsed = await readOwned(owner, backend().parseQuery(`(property ${SHARE_PROPERTY})`, "og"));
   if (parsed.kind === "stale") return null;
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  if (result.kind === "stale" || result.value.anchor !== "block") return null;
-  return result.value;
+  if (result.kind === "stale" || result.value.answer.anchor !== "block") return null;
+  return result.value.answer;
 }
 
 /** Whether block `id` is a definition exactly as markSharePending appended it to an Exports page: a root block

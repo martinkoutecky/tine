@@ -35,7 +35,7 @@ const frames = async (n: number) => {
 beforeEach(() => {
   resetQueryRegistryRevisionForTests();
   vi.spyOn(backend(), "queryFacets").mockResolvedValue([]);
-  vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ generation: 1, rows: [] });
+  vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: { generation: 1, rows: [] } });
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(and (task TODO))");
   // Layout exists only for connected nodes, as in a browser.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {

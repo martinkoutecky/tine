@@ -160,7 +160,7 @@ it.each(OPENING_SHAPE_SURFACE_CASES.flatMap((c) => (["ref", "query"] as const).m
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...sourcePage(format), pre_block: text + "\n" });
     // A query in the opening text runs against the graph; the shape is the
     // opening text's, so its results stay empty (the core's graph has tasks, ADR 0081).
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: text, collapsed: false, page_preamble: true, children: [] };
     adoptResults(hit, captureResultsTicket());
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);

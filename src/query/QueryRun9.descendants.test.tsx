@@ -98,7 +98,7 @@ it.each(['main', 'sidebar', 'journal'])('%s ordinary block keeps planning editin
 
 it.each(['search', 'list', 'table', 'board'] as const)('Search workspace %s task still edits selected source after hydration', async presentation => {
   const execution: QueryExecution = { hits: [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: hit('same'), display_text: 'Selected', evidence: [], match_class: 'exact' }], diagnostics: [], explanation: { branches: [] }, cancelled: false };
-  const deps = { runGraphSearch: vi.fn(async () => structuredClone(execution)), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn() } as unknown as QueryWorkspaceDependencies;
+  const deps = { runGraphSearch: vi.fn(async () => ({ rev: "0", answer: structuredClone(execution) })), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn() } as unknown as QueryWorkspaceDependencies;
   const route: QueryRoute = { kind: 'query', id: 'review-task', sourceKind: 'search', source: 'Selected', presentation };
   const router = { route: () => route, updateActiveQuery: vi.fn(), openInNewTab: vi.fn(), replaceActiveRoute: vi.fn() } as unknown as PaneRouter;
   vi.spyOn(backend(), 'getPageByPath').mockResolvedValue({ id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, blocks: [hit('same')] });

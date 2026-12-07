@@ -44,9 +44,9 @@ function mount() {
       { kind: "block", uuid: "im-two", page: page.name, pageKind: "page" },
     ],
   });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   const root = document.createElement("div");
   document.body.appendChild(root);
   return { root, dispose: render(() => <RightSidebar />, root) };

@@ -36,7 +36,7 @@ export function createTagTableResource(name: Accessor<string>, enabled: Accessor
         if (reading.kind === "stale") return undefined;
         const result = await readOwned(owner, backend().queryRun(reading.value.query, reading.value.view));
         if (result.kind === "stale") return undefined;
-        const answer = result.value;
+        const { answer } = result.value;
         const diagnostic = (answer.diagnostics ?? []).find(item => !item.disabled);
         const groups = diagnostic || answer.anchor !== "block" ? [] : answer.groups;
         return diagnostic ? { groups, error: diagnostic.message } : { groups };

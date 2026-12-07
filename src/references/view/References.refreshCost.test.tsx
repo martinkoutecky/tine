@@ -47,8 +47,8 @@ function mount(view: () => ReturnType<typeof UnlinkedReferences>) {
 }
 
 it("refreshes unlinked and linked references without building the unused filter index", async () => {
-  const unlinked = vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(async () => answer());
-  const linked = vi.spyOn(backend(), "getBacklinks").mockImplementation(async () => answer());
+  const unlinked = vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(async () => ({ rev: "0", answer: answer() }));
+  const linked = vi.spyOn(backend(), "getBacklinks").mockImplementation(async () => ({ rev: "0", answer: answer() }));
   const { root, dispose } = mount(() => <><LinkedReferences name="Target" /><UnlinkedReferences name="Target" /></>);
   try {
     await vi.waitFor(() => expect(root.querySelector(".linked-references")).not.toBeNull());
@@ -80,8 +80,8 @@ it("refreshes unlinked and linked references without building the unused filter 
 it("keeps shown unlinked rows in place, without Loading, while a refresh with the same content runs", async () => {
   let finish: ((groups: RefGroup[]) => void) | undefined;
   vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(() => finish
-    ? new Promise<RefGroup[]>((resolve) => { finish = resolve; })
-    : Promise.resolve(answer(3)));
+    ? new Promise<RefGroup[]>((resolve) => { finish = resolve; }).then(answer => ({ rev: "0", answer }))
+    : Promise.resolve({ rev: "0", answer: answer(3) }));
   const { root, dispose } = mount(() => <UnlinkedReferences name="Target" />);
   try {
     // Cost audit 6a: unlinked loads only once expanded.

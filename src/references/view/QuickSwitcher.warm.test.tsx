@@ -33,8 +33,8 @@ const rows = (root: HTMLElement) => [...root.querySelectorAll(".switcher-row:not
 it("offers the page once a search answer the window outgrew is asked again, without retyping", async () => {
   let reply!: (answer: QueryExecution) => void;
   const search = vi.spyOn(backend(), "runGraphSearch")
-    .mockImplementationOnce(() => new Promise<QueryExecution>((resolve) => { reply = resolve; }))
-    .mockResolvedValue(execution(["page_A"]));
+    .mockImplementationOnce(() => new Promise<QueryExecution>((resolve) => { reply = resolve; }).then(answer => ({ rev: "0", answer })))
+    .mockResolvedValue({ rev: "0", answer: execution(["page_A"]) });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QuickSwitcher />, root);
   try {
@@ -53,7 +53,7 @@ it("offers the page once a search answer the window outgrew is asked again, with
 });
 
 it("asks once per query when nothing retires the answer", async () => {
-  const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue(execution(["page_A"]));
+  const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution(["page_A"]) });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QuickSwitcher />, root);
   try {

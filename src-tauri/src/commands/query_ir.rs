@@ -9,14 +9,14 @@ use tine_core::query::wire_parse::{ParsedQuery, QueryTextDialect};
 use tine_core::query::QueryResult;
 #[cfg(test)]
 use tine_core::{query::registry::Registry, query::wire_parse::parse_query_pair};
-#[cfg(test)]
-use tine_interface::query_wire::run;
 use tine_interface::query_wire::{
-    explain_empty, parse, registry, run_wire, tagged_pages as tagged_pages_answer,
+    explain_empty, parse, registry_wire, run_wire, tagged_pages as tagged_pages_answer,
     validate_query_source, QueryRunAnswer, QUERY_CANCELLED,
 };
+#[cfg(test)]
+use tine_interface::query_wire::{registry, run};
 use tine_query::print::PrintDialect;
-use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
+use tine_store::{Cancel, IrAnswer, IrRequest, Served, WholeGraph};
 
 use crate::commands::off_ui_graph_read;
 use crate::state::{slot_for_context, GraphContext};
@@ -126,19 +126,18 @@ pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bo
 /// 8 top values per key. Waits for the initial graph load; `Err` only for a
 /// graph that is unbound, closed or failed to load.
 #[tauri::command]
-pub(crate) async fn query_registry(state: GraphContext<'_>) -> Result<RegistrySnapshot, String> {
-    off_ui_graph_read(&state, |_, graph| {
-        registry(&graph).map(|registry| registry.snapshot())
-    })
-    .await
+pub(crate) async fn query_registry(
+    state: GraphContext<'_>,
+) -> Result<Served<RegistrySnapshot>, String> {
+    off_ui_graph_read(&state, |_, graph| registry_wire(&graph)).await
 }
 
 /// SPEC §7.1 `query_run`: the parsed IR, evaluated in memory on the latest
 /// published snapshot (waits for the initial load). An over-bound answer
 /// (20,000 rows / 32 MiB, checked after `sample` for both anchors) is refused
 /// with `Err("result-too-large: …")`, never truncated. An invalid query is `Ok`
-/// with no rows and its `diagnostics`. `context` binds only an advanced
-/// source's typed `:current-page` input; without it a query needing that input
+/// with no rows and its `diagnostics`. `context` names the execution day and
+/// binds an advanced source's typed `:current-page` input; a query needing a missing input
 /// is refused whole (`report.supported = false`, `report.ignored` names the
 /// clause, no rows), never broadened. A statistics fold over
 /// budget is an `Err`.
@@ -148,7 +147,7 @@ pub(crate) async fn query_run(
     view: ViewSettings,
     context: Option<ExecutionContext>,
     state: GraphContext<'_>,
-) -> Result<QueryRunAnswer, String> {
+) -> Result<Served<QueryRunAnswer>, String> {
     let context = context.unwrap_or_default();
     off_ui_query_read(&state, move |graph, cancel| {
         run_wire(graph, &query, &view, &context, cancel)
@@ -164,7 +163,7 @@ pub(crate) async fn query_run(
 pub(crate) async fn tagged_pages(
     name: String,
     state: GraphContext<'_>,
-) -> Result<QueryResult, String> {
+) -> Result<Served<QueryResult>, String> {
     off_ui_query_read(&state, move |graph, cancel| {
         tagged_pages_answer(graph, &name, cancel)
     })
@@ -278,6 +277,8 @@ mod tests {
         };
         let today = tine_config::date::JournalDate::today().ordinal_key();
         let relative = answer("scheduled between '-30d' and today");
+        assert_eq!(relative["rev"], String::from(graph.rev()));
+        let relative = &relative["answer"];
         // A run straddling midnight may name the next day; never another one.
         let day = relative["as_of_day"]
             .as_i64()
@@ -288,8 +289,8 @@ mod tests {
             "the result stays flattened"
         );
         let fixed = answer("scheduled between '2000-01-01' and '2000-01-31'");
-        assert!(fixed.get("as_of_day").is_none(), "{fixed}");
-        assert_eq!(fixed["total"], 1);
+        assert!(fixed["answer"].get("as_of_day").is_none(), "{fixed}");
+        assert_eq!(fixed["answer"]["total"], 1);
     }
 
     fn parse_and_run(graph: &WholeGraph, text: &str, dialect: QueryTextDialect) -> Vec<String> {
@@ -548,6 +549,7 @@ mod tests {
             let parsed = parse(&graph, source, QueryTextDialect::MacroQuery, &[]).unwrap();
             let context = ExecutionContext {
                 current_page: page.map(str::to_string),
+                day: None,
             };
             match run(
                 &graph,

@@ -21,9 +21,9 @@ await initParser();
 await setActiveLocale(new URLSearchParams(location.search).get("locale") ?? "en");
 const groups = ["Alpha", "Beta"].map(page => ({ page, kind: "page" as const,
   blocks: [{ id: page, raw: "Planning [[Target]]", collapsed: false, children: [] }] }));
-backend().getBacklinks = async () => groups;
-backend().getUnlinkedRefs = async () => groups;
-backend().getBlockRefCounts = async () => ({ rev: "0", counts: {} });
+backend().getBacklinks = async () => ({ rev: "0", answer: groups });
+backend().getUnlinkedRefs = async () => ({ rev: "0", answer: groups });
+backend().getBlockRefCounts = async () => ({ rev: "0", answer: {} });
 const [copied, setCopied] = createSignal("");
 const [folded, setFolded] = createSignal(false);
 backend().writeText = async text => { setCopied(text); };

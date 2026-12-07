@@ -49,9 +49,9 @@ function mount(items: SidebarItem[] = [
 ], dto: PageDto = page) {
   loadSingle(dto);
   applySidebarSession({ right: true, items });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => <RightSidebar />, root);
@@ -201,9 +201,9 @@ describe("right sidebar collection disclosures", () => {
         path: orgPage.id,
       }],
     });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -236,9 +236,9 @@ describe("right sidebar collection disclosures", () => {
     };
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(exact);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -262,9 +262,9 @@ describe("right sidebar collection disclosures", () => {
       items: [{ kind: "page", name: "Page1", pageKind: "page" }],
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(canonical as PageRead);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -414,9 +414,9 @@ describe("right sidebar collapsed-source block (GH #358)", () => {
       right: true,
       items: [{ kind: "block", uuid: "parked-parent", page: collapsedPage.name, pageKind: "page" }],
     });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -493,9 +493,9 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
   function mountOnly(dto: PageDto) {
     loadSingle(dto);
     applySidebarSession({ right: true, items: [{ kind: "page", name: dto.name, pageKind: "page" }] });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);

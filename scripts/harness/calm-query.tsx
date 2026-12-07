@@ -11,7 +11,7 @@ import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/render/BlockView";
-import type { Filter, ParsedQuery, QueryResult } from "../../src/query/queryIr";
+import type { Filter, ParsedQuery } from "../../src/query/queryIr";
 import { propertyFilter, taskFilter } from "../../src/query/queryBuilder";
 
 await initParser();
@@ -38,7 +38,7 @@ b.parseQuery = async (_text, _dialect, properties = []): Promise<ParsedQuery> =>
 });
 b.queryOgExpressible = async () => true;
 b.printQuery = async () => '(task TODO) {:title "Travel tasks"}';
-b.queryRun = async (): Promise<QueryResult> => ({ anchor: "block", groups: [{ page: "Travel", kind: "page", blocks }], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: blocks.length, exceeded: false });
-b.queryRegistry = async () => ({ generation: 1, rows: [] });
+b.queryRun = async (): ReturnType<typeof b.queryRun> => ({ rev: "0", answer: { anchor: "block", groups: [{ page: "Travel", kind: "page", blocks }], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: blocks.length, exceeded: false } });
+b.queryRegistry = async () => ({ rev: "0", answer: { generation: 1, rows: [] } });
 render(() => <main style="max-width:760px;margin:24px auto;padding:16px"><h1>Travel</h1><For each={queryIds}>{id => <Block id={id} />}</For></main>, document.getElementById("root")!);
 (window as unknown as { __calmBenchStart: number }).__calmBenchStart = started;

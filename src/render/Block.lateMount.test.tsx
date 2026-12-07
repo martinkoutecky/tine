@@ -38,9 +38,9 @@ async function setup() {
   loadSingle({ name: "Late mount", title: "Late mount", kind: "page", format: "md", pre_block: null,
     blocks: ["a", "b"].map(id => ({ id, raw: text, collapsed: false, children: [] })) });
   applySidebarSession({ right: false, items: [{ kind: "page", name: "Late mount", pageKind: "page" }] });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   const host = document.createElement("div");
   document.body.append(host);
   cleanups.push(render(() => <>

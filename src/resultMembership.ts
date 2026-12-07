@@ -1,12 +1,13 @@
-import { createMemo, createResource, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
+import { createMemo, createResource, createSignal, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
 import { editingId } from "./editorController";
 import { graphEpoch } from "./graphSession";
-import { changed, pendingDataRevision } from "./changeKeys";
+import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from "./changeKeys";
+import { changeSummary } from "./changeSummary";
 import { node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration } from "./document";
 import { graphOwner, readOwned } from "./owned";
 import { readOr, readLatestOr } from "./resourceRead";
 import { bindingIdentity } from "./binding";
-import type { BlockDto, RefGroup } from "./types";
+import type { BlockDto, RefGroup, Served } from "./types";
 import { adoptResults, captureResultsTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
 import { resultDrafts } from "./queryResultDrafts";
 
@@ -38,7 +39,7 @@ export function groupsContainEdit(groups: RefGroup[], id: string): boolean {
 export function createMembershipResource<S, T>(
   source: Accessor<S | undefined | null | false>,
   identity: Accessor<string>,
-  load: (source: S) => Promise<T>,
+  load: (source: S) => Promise<Served<T> | undefined>,
   contains: (value: T, id: string) => boolean,
   invalidate: Accessor<boolean> = () => true,
   guardResults = false,
@@ -46,10 +47,11 @@ export function createMembershipResource<S, T>(
   revisionSource: Accessor<unknown> = () => changed("publication"),
   // A precisely classified reader's publication key owns invalidation. Global
   // hydration epochs still gate adoption/actions, but unrelated page reloads
-  // need not execute its question again. `current` excludes coalesced changes.
-  scopedRevision?: { current: Accessor<boolean> },
+  // need not execute its question again. `due` includes coalesced changes.
+  freshness?: { due: Accessor<bigint>; ownDue?: Accessor<bigint> },
 ) {
   let snapshot: T | undefined;
+  const [stamp, setStamp] = createSignal<Stamp>();
   let scope = "";
   let retained: { id: string; page?: string; instance: number | null } | undefined;
   let snapshotEpoch = -1;
@@ -101,7 +103,7 @@ export function createMembershipResource<S, T>(
   let answered: Request | undefined;
   const sameAnswer = (a: Request, b: Request) =>
     a.scope === b.scope && a.input === b.input && a.revision === b.revision
-    && a.release === b.release && a.guarded === b.guarded && (!!scopedRevision || a.epoch === b.epoch);
+    && a.release === b.release && a.guarded === b.guarded && (!!freshness || a.epoch === b.epoch);
   // Holding never starts another scan. Keep a stable source token during the
   // session, even across many autosave revisions; release starts exactly once.
   const runnable = createMemo((previous: Request | undefined) => {
@@ -114,32 +116,44 @@ export function createMembershipResource<S, T>(
     async (started) => {
       // A permission gate (e.g. clean host Open) does not change the question or
       // its answer. Reuse this resource's current snapshot, without an IPC read.
-      if (answered && snapshot !== undefined && sameAnswer(answered, started)) {
+      const shown = untrack(stamp);
+      const current = shown && freshness && answerCurrent(shown, freshness.due());
+      const sameRequest = answered?.scope === started.scope && answered.input === started.input;
+      if (answered && snapshot !== undefined && (sameAnswer(answered, started)
+        || (sameRequest && current && answered.release === started.release))) {
         // Only renew provenance when the native dependency key proves that
         // this answer is unchanged. A delayed relevant refresh keeps its old
         // ticket and the existing live-source check continues to refuse edits.
-        if (started.guarded && scopedRevision?.current()) {
+        if (started.guarded && current) {
           const ticket = captureResultsTicket();
           adoptResults(snapshot, ticket);
           snapshotEpoch = ticket.epoch;
         }
+        answered = started;
         return snapshot;
       }
       const owner = graphOwner(() => alive && request().scope === started.scope
         && !request().held && runnable() === started);
       if (request().held) return snapshot;
       const ticket = captureResultsTicket();
+      const startedTick = tick();
       const result = await readOwned(owner, load(started.input as S));
       if (result.kind === "stale") return request().scope === started.scope && request().held ? snapshot : undefined;
       if (request().held) return snapshot;
       if (runnable() !== started) return undefined;
       if (result.value === undefined) return snapshot;
-      if (started.guarded && adoptResults(result.value, ticket) === undefined) return snapshot;
-      snapshot = result.value;
+      const at = { rev: BigInt(result.value.rev), tick: startedTick };
+      if (!answerCurrent(at, sameRequest && shown ? shown.rev : 0n)) return snapshot;
+      const keep = sameRequest && shown && freshness?.ownDue
+        && at.rev <= BigInt(changeSummary()?.rev ?? "0") && answerCurrent(shown, freshness.ownDue());
+      const next = keep && snapshot !== undefined ? snapshot : result.value.answer;
+      if (started.guarded && adoptResults(next, ticket) === undefined) return snapshot;
+      snapshot = next;
       answered = started;
       snapshotEpoch = ticket.epoch;
       resolvedScope = started.scope;
-      return result.value;
+      setStamp(at);
+      return next;
     },
   );
   const visible = (() => {
@@ -155,5 +169,5 @@ export function createMembershipResource<S, T>(
     error: { get: () => resource.error },
     state: { get: () => resource.state },
   });
-  return [visible, actions] as const;
+  return [visible, actions, () => resolvedScope === currentScope() && answered?.input === inputs() ? stamp() : undefined] as const;
 }

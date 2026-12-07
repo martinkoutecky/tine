@@ -12,13 +12,13 @@ beforeAll(initParser);
 afterEach(() => { endEdit("blur"); noteSurfaceFocused("main"); vi.restoreAllMocks(); localStorage.clear(); resetReferenceSectionState(); document.body.replaceChildren(); });
 
 it("journal reference-result editors retain their answer while feed-source editors may refresh", async () => {
-  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{ page: "Source", kind: "page", blocks: [{ id: "retained", raw: "reference", children: [], collapsed: false }] }]);
+  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{ page: "Source", kind: "page", blocks: [{ id: "retained", raw: "reference", children: [], collapsed: false }] }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <LinkedReferences name="Target" journalFeed />, host);
   try {
     await vi.waitFor(() => expect(host.querySelector(".references-count")?.textContent).toBe("1"));
     noteSurfaceFocused("ref:test"); startEditing("retained");
-    read.mockResolvedValue([]); flushChangeKeys();
+    read.mockResolvedValue({ rev: "0", answer: [] }); flushChangeKeys();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(host.querySelector(".references-count")?.textContent).toBe("1");
     endEdit("blur");
@@ -31,8 +31,8 @@ it("GH #398: copy precedes filter; unlinked filtering has independent text and f
     { id: "apple", raw: "Target apple", children: [], collapsed: false },
     { id: "banana", raw: "Target banana", children: [], collapsed: false },
   ] }];
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: [
     { page: "Source", kind: "page", block_id: "apple", text: "Target apple", facets: ["red"] },
     { page: "Source", kind: "page", block_id: "banana", text: "Target banana", facets: ["yellow"] },

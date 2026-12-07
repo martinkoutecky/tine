@@ -24,13 +24,13 @@ afterEach(() => { endEdit("blur"); resetStore(); vi.restoreAllMocks(); resetShar
 const groups = [{ page: "Source", kind: "page" as const, blocks: [{ id: "task", raw: "TODO my task [[Target]]", children: [], collapsed: false }] }];
 
 it("GH #659 intentional difference from OG: retain the query result until editing ends", async () => {
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacro body="tine-query @block AND task = 'TODO'" />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
     startEditing("task");
-    run.mockResolvedValue(blockRunResult([]));
+    run.mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
@@ -41,12 +41,12 @@ it("GH #659 intentional difference from OG: retain the query result until editin
 });
 
 it("GH #660: a disqualified backlink leaves after blur", async () => {
-  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <LinkedReferences name="Target" />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
-    startEditing("task"); read.mockResolvedValue([]); flushChangeKeys();
+    startEditing("task"); read.mockResolvedValue({ rev: "0", answer: [] }); flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -57,14 +57,14 @@ it("GH #660: a disqualified backlink leaves after blur", async () => {
 
 it.each(["unlinked", "block"] as const)("GH #660 shared lifecycle: %s references retain then remove a disqualified occurrence", async (surface) => {
   const read = surface === "unlinked"
-    ? vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups)
-    : vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue(groups);
+    ? vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups })
+    : vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: groups });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => surface === "unlinked" ? <UnlinkedReferences name="Target" /> : <BlockReferences id="Target" />, root);
   try {
     if (surface === "unlinked") (root.querySelector(".references-header") as HTMLElement).click();
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
-    startEditing("task"); read.mockResolvedValue([]); flushChangeKeys();
+    startEditing("task"); read.mockResolvedValue({ rev: "0", answer: [] }); flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task");
     endEdit("blur");
@@ -99,13 +99,13 @@ it("GH #851: editing a live block shown under a result holds the answer until ed
     grand: { id: "grand", raw: "Grand", collapsed: false, parent: "kid", page: "Source", children: [] },
   }, pages: [{ id: "pages/Source.md", name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["task"], format: "md", readOnly: false, guide: false }],
   feed: ["Source"], loaded: true });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacro body="tine-query @block AND task = 'TODO'" />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector("[data-probe-row]")?.textContent).toContain("TODO my task"));
     startEditing("grand");
-    run.mockResolvedValue(blockRunResult([]));
+    run.mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     flushChangeKeys();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(run).toHaveBeenCalledTimes(1);

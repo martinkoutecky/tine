@@ -30,9 +30,9 @@ beforeEach(async () => {
   await bindTestHost();
   vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
     Object.fromEntries(names.filter((n) => n.startsWith("Icon")).map((n) => [n, "🏁"])));
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
 });
 afterEach(async () => {
   await settle();
@@ -210,10 +210,10 @@ describe("the All pages sidebar navigation", () => {
   it("no longer enumerates pages or their icons in the sidebar (GH #335)", async () => {
     vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
     const existing = (n: string) => ({ kind: "existing" as const, id: `pages/${n}.md`, others: [] });
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
       { key: "iconall", name: "IconAll", is_journal: false, day: null, target: existing("IconAll") },
       { key: "plainall", name: "PlainAll", is_journal: false, day: null, target: existing("PlainAll") },
-    ] });
+    ] } });
     installPageIndex();
     await refreshPageIndex();
     const root = document.createElement("div");

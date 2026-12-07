@@ -27,7 +27,7 @@ describe("mock backend", () => {
     expect((await api.getPage("Jun 14th, 2026", "journal"))?.id).toBe("journals/2026_06_14.md");
     expect((await api.getPage("Formula1/2026", "page"))?.id).toBe("pages/Formula1___2026.md");
     const backlinks = await api.getBacklinks("Tine");
-    expect(backlinks.some((group) => group.page === "Jun 14th, 2026")).toBe(true);
+    expect(backlinks.answer.some((group) => group.page === "Jun 14th, 2026")).toBe(true);
   });
 
   it("selects flag fixtures by the URL and generates the sized ones", () => {
@@ -44,7 +44,7 @@ describe("mock backend", () => {
     const times = mockFileTimes(["pages/b.md", "journals/2026_06_12.md", "pages/a.md", "journals/2026_06_14.md"]);
     expect(Object.entries(times).sort(([, a], [, b]) => b - a).map(([path]) => path))
       .toEqual(["journals/2026_06_14.md", "journals/2026_06_12.md", "pages/a.md", "pages/b.md"]);
-    const { modified } = await mockBackend({ search: "" }).pageModified();
+    const { answer: modified } = await mockBackend({ search: "" }).pageModified();
     const newest = [...modified].sort(([, a], [, b]) => b - a)[0];
     expect(newest).toEqual(["journals/2026_06_14.md", Date.UTC(2026, 5, 15, 12) / 1000]);
   });

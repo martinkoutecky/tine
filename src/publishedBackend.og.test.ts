@@ -86,11 +86,11 @@ it("runs unrecorded queries over the shared pages", async () => {
   const api = testPublishedBackend(files, "Example");
   expect(api.graphBindingGeneration()).toBe(1);
   expect(await api.loadGraph("")).toMatchObject({ kind: "loaded", meta: { root: "Example", default_home: "Public" } });
-  expect((await api.pageInventory()).entries.map((entry) => entry.name)).toEqual(["Alias", "Public", "TODO"]);
+  expect((await api.pageInventory()).answer.entries.map((entry) => entry.name)).toEqual(["Alias", "Public", "TODO"]);
   expect(await api.getPage("Alias", "page")).toMatchObject({ id: "pages/Public.md", read_only: true });
   for (const [task, total] of [["TODO", 1], ["DONE", 0]] as const) {
     const parsed = await api.parseQuery(`(task ${task})`, "macro_query");
-    expect(await api.queryRun(parsed.query, parsed.view)).toMatchObject({ total });
+    expect((await api.queryRun(parsed.query, parsed.view)).answer).toMatchObject({ total });
   }
 });
 
@@ -105,9 +105,9 @@ it("uses ordinary current-page context and candidates on an export home", async 
     "macro_query",
   );
   const ordinary = await api.queryRun(query, view, { current_page: "Export" });
-  expect(ordinary).toMatchObject({ total: 1, groups: [{ page: "Export", blocks: [{ raw: "[[Export]]" }] }] });
+  expect(ordinary.answer).toMatchObject({ total: 1, groups: [{ page: "Export", blocks: [{ raw: "[[Export]]" }] }] });
   const pages = await api.parseQuery("@page and name != 'Unused'", "macro_tql");
-  expect(await api.queryRun(pages.query, pages.view)).toMatchObject({ pages: expect.arrayContaining([{ path: "pages/Export.md", name: "Export", kind: "page", properties: [] }]) });
+  expect((await api.queryRun(pages.query, pages.view)).answer).toMatchObject({ pages: expect.arrayContaining([{ path: "pages/Export.md", name: "Export", kind: "page", properties: [] }]) });
 });
 
 it("refuses writes and keeps the public fragment grammar", async () => {
@@ -175,7 +175,7 @@ it("lists real block referrers with shallow rows and breadcrumbs", async () => {
     "- \`\`\`\n  " + `((${uuid}))` + "\n  \`\`\`",
   ].join("\n") });
   const groups = await api.getBlockReferrers(uuid);
-  const blocks = groups.flatMap((group) => group.blocks);
+  const blocks = groups.answer.flatMap((group) => group.blocks);
   expect(blocks.map(block => block.raw)).toEqual([`Parent ((${uuid}))`, `Child ((${uuid}))`]);
   expect(blocks.every(block => !block.children.length)).toBe(true);
   expect(blocks[1].breadcrumb).toEqual([`Parent ((${uuid}))`]);
