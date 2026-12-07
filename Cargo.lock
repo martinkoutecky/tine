@@ -5103,7 +5103,6 @@ name = "tine"
 version = "0.10.0-beta.3"
 dependencies = [
  "base64 0.22.1",
- "bytes",
  "cap-std",
  "chrono",
  "clap",
@@ -5332,10 +5331,13 @@ dependencies = [
 name = "tine-owner"
 version = "0.10.0-beta.3"
 dependencies = [
+ "bytes",
  "chrono",
  "git2",
  "libc",
  "libgit2-sys",
+ "reqwest",
+ "rustls",
  "same-file",
  "serde",
  "serde_json",

@@ -1,12 +1,11 @@
 //! User-requested repository setup; automatic commits/sync remain off.
-use crate::owner::{
-    git_ignore_setup::prepare_git_ignore,
-    git_status::{report_setup, GitStatus},
-    git_sync, GIT,
-};
+//! The decisions are [`tine_owner::git_setup`]'s; here the commands.
+use crate::owner::GIT;
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
-use tine_owner::{git_autocommit as autocommit, git_open, git_run};
+use tine_owner::git_autocommit as autocommit;
+use tine_owner::git_status::GitStatus;
+use tine_owner::git_sync;
 
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -62,6 +61,7 @@ pub(crate) async fn git_clone_graph(
             Arc::new(git_sync::credentials::Tokens::new(data)),
             Arc::new(AtomicBool::new(false)),
             &git_sync::TransportOptions::default(),
+            &GIT,
         )
         .map_err(|_| "Couldn't start git transport.")?;
         if !outcome(operation.clone_graph(&url, &root))? {
@@ -77,64 +77,6 @@ pub(crate) async fn git_clone_graph(
         })
     })
     .await
-}
-
-pub(crate) fn init_graph(
-    store: &tine_store::Store,
-    root: &Path,
-    data: &Path,
-) -> Result<(), String> {
-    git_run::serialized(|| {
-        store.check_graph_root().map_err(|e| format!("{e:?}"))?;
-        let directory = tine_store::BoundDirectory::new(root).map_err(|e| e.to_string())?;
-        directory
-            .check_path(&root.join(".git"))
-            .map_err(|e| e.to_string())?;
-        git_open::configure_libgit2();
-        match git_open::discover(root) {
-            Ok(_) => return Err("This graph is already in a git repository.".into()),
-            Err(e) if e.code() == git2::ErrorCode::NotFound => {}
-            Err(e) => return Err(e.message().into()),
-        }
-        match std::fs::symlink_metadata(root.join(".git")) {
-            Ok(_) => return Err("The graph already contains a .git entry. Move or repair it before creating a repository.".into()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-            Err(e) => return Err(e.to_string()),
-        }
-        let mut options = git2::RepositoryInitOptions::new();
-        options
-            .initial_head("main")
-            .external_template(false)
-            .no_reinit(true);
-        let repo =
-            git2::Repository::init_opts(root, &options).map_err(|e| e.message().to_owned())?;
-        let metadata = tine_store::BoundDirectory::new(repo.path()).map_err(|e| e.to_string())?;
-        for file in ["config", "config.lock"] {
-            metadata
-                .check_path(&repo.path().join(file))
-                .map_err(|e| e.to_string())?;
-        }
-        let mut config = repo
-            .config()
-            .and_then(|config| config.open_level(git2::ConfigLevel::Local))
-            .map_err(|e| e.message().to_owned())?;
-        config
-            .set_bool("core.autocrlf", false)
-            .map_err(|e| e.message().to_owned())?;
-        config
-            .set_bool("core.precomposeunicode", true)
-            .map_err(|e| e.message().to_owned())?;
-        // The same Store revision check, atomic write and staging exclusions
-        // used when autocommit is enabled. No page bytes are written here.
-        let setup = prepare_git_ignore(store, root, Some(data));
-        if let Err((_, message)) = &setup {
-            return Err(message.clone());
-        }
-        autocommit::report_ignore_setup(root, setup, &GIT);
-        autocommit::commit_locked(root, autocommit::INITIAL_MESSAGE, &GIT)
-            .map_err(|e| e.message())?;
-        Ok(())
-    })
 }
 
 #[tauri::command]
@@ -157,20 +99,13 @@ pub(crate) async fn git_init_graph(
             autocommit::Policy::Off,
             autocommit::DEFAULT_INTERVAL_MINUTES,
         )?;
-        init_graph(&slot.store, &slot.root_key, &data)?;
+        tine_owner::git_setup::init_graph(&slot.store, &slot.root_key, &data, &GIT)?;
         if let Some(url) = remote_url {
             finish_setup(&app, &slot, &url)?;
         }
         Ok(crate::git_settings::autocommit_status(&app, &slot))
     })
     .await
-}
-
-fn configure_remote(root: &Path, url: &str) -> Result<(), String> {
-    git_sync::configure_initial_remote(root, url).map_err(|why| match why {
-        git_sync::Outcome::Refused(message) => message,
-        _ => "Couldn't configure the initial remote.".into(),
-    })
 }
 
 fn finish_setup(
@@ -181,19 +116,8 @@ fn finish_setup(
     slot.store
         .check_graph_root()
         .map_err(|e| format!("{e:?}"))?;
-    configure_remote(&slot.root_key, url)?;
-    if url.trim().is_empty() {
-        return Ok(());
-    }
-    let data = crate::graph::checkpoint_app_data(app).ok_or("Tine has no app data folder")?;
-    let op = git_sync::Operation::new(
-        Arc::new(git_sync::credentials::Tokens::new(data)),
-        Arc::new(AtomicBool::new(false)),
-        &git_sync::TransportOptions::default(),
-    )
-    .map_err(|_| "Couldn't start git transport.")?;
-    report_setup(&slot.root_key, op.push_initial(&slot.root_key));
-    Ok(())
+    let data = crate::graph::checkpoint_app_data(app);
+    tine_owner::git_setup::finish_setup(&slot.root_key, url, data.as_deref(), &GIT)
 }
 
 #[tauri::command]
@@ -204,7 +128,7 @@ pub(crate) async fn git_finish_setup(
 ) -> Result<GitStatus, String> {
     let slot = crate::state::slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        if !git_sync::initial_push_pending(&slot.root_key) {
+        if !git_sync::initial_push_pending(&slot.root_key, &GIT) {
             return Err("No first commit is awaiting repository setup.".into());
         }
         if !remote_url.trim().is_empty() {
@@ -216,7 +140,3 @@ pub(crate) async fn git_finish_setup(
     })
     .await
 }
-
-#[cfg(test)]
-#[path = "git_setup_tests.rs"]
-pub(crate) mod tests;

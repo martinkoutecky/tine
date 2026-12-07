@@ -157,6 +157,7 @@ pub fn std::io::error::Error::from(tine_files::regular_file::OpenRegularError) -
 impl core::fmt::Debug for tine_files::regular_file::OpenRegularError
 pub fn tine_files::regular_file::OpenRegularError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_files::regular_file::open_regular_file(&std::path::Path, tine_files::regular_file::FinalSymlink) -> core::result::Result<(std::fs::File, std::fs::Metadata), tine_files::regular_file::OpenRegularError>
+pub fn tine_files::regular_file::read_app_text(&std::path::Path) -> std::io::error::Result<alloc::string::String>
 pub fn tine_files::regular_file::read_bounded(&std::path::Path, u64) -> std::io::error::Result<core::option::Option<alloc::vec::Vec<u8>>>
 pub mod tine_files::root_binding
 pub struct tine_files::root_binding::GraphRootMoved

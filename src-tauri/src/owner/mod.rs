@@ -16,19 +16,13 @@ use serde_json::Value;
 use tine_names::PageKind;
 use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
-use tine_owner::git_worker_sync::{Credentials, Cycle, LineEndingsProbe};
 use tine_owner::lease::{Claimed, Lease};
 use tine_owner::wire::{Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
-use tine_store::PageHost;
+use tine_store::{ApplyRefusal, HostOp, PageHost};
 
 use crate::state::GraphSlot;
 
-pub(crate) mod git_ignore_setup;
-pub(crate) mod git_pull;
-pub(crate) mod git_status;
-pub(crate) mod git_sync;
-pub(crate) mod git_sync_cycle;
 #[cfg(desktop)]
 pub(crate) mod serve;
 #[cfg(desktop)]
@@ -47,7 +41,8 @@ mod owner_tests;
 pub(crate) static GIT: GitEnvironment = GitEnvironment {
     user_name: crate::settings::your_name,
     log: crate::debug::diag_private,
-    defers_autocommit: git_pull::defers_autocommit,
+    notice_dismissed: crate::settings::notice_dismissed,
+    set_notice: crate::settings::set_notice_at,
 };
 
 impl WorkerBinding for GraphSlot {
@@ -64,20 +59,8 @@ impl WorkerBinding for GraphSlot {
             .load(std::sync::atomic::Ordering::Acquire)
     }
 
-    fn sync_cycle(
-        &self,
-        credentials: &Arc<dyn Credentials>,
-        background: bool,
-    ) -> Option<(Cycle, Option<LineEndingsProbe>)> {
-        let cycle = if background {
-            git_sync_cycle::push_pending(self, credentials)?
-        } else {
-            git_sync_cycle::cycle(self, credentials)
-        };
-        // Transport reports the conversion refusal in words, pull as a code.
-        let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
-            .then(|| git_sync::line_endings::probe(&self.root_key));
-        Some((cycle, line_endings))
+    fn apply_on_host(&self, op: HostOp) -> Result<Result<(), ApplyRefusal>, String> {
+        crate::page_commands::with_host(self, |host| host.apply(op))
     }
 }
 
