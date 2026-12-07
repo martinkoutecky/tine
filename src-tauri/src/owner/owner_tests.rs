@@ -743,7 +743,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             include_str!("../../../crates/tine-owner/src/git_identity.rs"),
         ),
         ("git_harness_tests", include_str!("git_harness_tests.rs")),
-        ("git_ignore_setup", include_str!("git_ignore_setup.rs")),
+        (
+            "git_ignore_setup",
+            include_str!("../../../crates/tine-owner/src/git_ignore_setup.rs"),
+        ),
         (
             "git_repack",
             include_str!("../../../crates/tine-owner/src/git_repack.rs"),
@@ -765,7 +768,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "git_separate_dir_tests",
             include_str!("git_separate_dir_tests.rs"),
         ),
-        ("git_pull", include_str!("git_pull.rs")),
+        (
+            "git_pull",
+            include_str!("../../../crates/tine-owner/src/git_pull.rs"),
+        ),
         (
             "git_run",
             include_str!("../../../crates/tine-owner/src/git_run.rs"),
@@ -778,7 +784,18 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "git_run_scope",
             include_str!("../../../crates/tine-owner/src/git_run/scope.rs"),
         ),
-        ("git_status", include_str!("git_status.rs")),
+        (
+            "git_setup",
+            include_str!("../../../crates/tine-owner/src/git_setup.rs"),
+        ),
+        (
+            "git_setup_tests",
+            include_str!("../../../crates/tine-owner/src/git_setup_tests.rs"),
+        ),
+        (
+            "git_status",
+            include_str!("../../../crates/tine-owner/src/git_status.rs"),
+        ),
         (
             "index_lock_identity",
             include_str!("../../../crates/tine-owner/src/git_run/index_lock_identity.rs"),
@@ -787,27 +804,39 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             "git_open",
             include_str!("../../../crates/tine-owner/src/git_open.rs"),
         ),
-        ("git_sync", include_str!("git_sync.rs")),
-        ("git_sync_clone", include_str!("git_sync/clone.rs")),
+        (
+            "git_sync",
+            include_str!("../../../crates/tine-owner/src/git_sync.rs"),
+        ),
+        (
+            "git_sync_clone",
+            include_str!("../../../crates/tine-owner/src/git_sync/clone.rs"),
+        ),
         (
             "git_sync_credentials",
-            include_str!("git_sync/credentials.rs"),
+            include_str!("../../../crates/tine-owner/src/git_sync/credentials.rs"),
         ),
         (
             "git_sync_line_endings",
-            include_str!("git_sync/line_endings.rs"),
+            include_str!("../../../crates/tine-owner/src/git_sync/line_endings.rs"),
         ),
         (
             "git_stale_lock",
             include_str!("../../../crates/tine-owner/src/git_stale_lock.rs"),
         ),
-        ("git_sync_cycle", include_str!("git_sync_cycle.rs")),
+        (
+            "git_sync_cycle",
+            include_str!("../../../crates/tine-owner/src/git_sync_cycle.rs"),
+        ),
         ("git_settings_tests", include_str!("git_settings_tests.rs")),
         (
             "git_worker_sync",
             include_str!("../../../crates/tine-owner/src/git_worker_sync.rs"),
         ),
-        ("git_sync_http", include_str!("git_sync/http.rs")),
+        (
+            "git_sync_http",
+            include_str!("../../../crates/tine-owner/src/git_sync/http.rs"),
+        ),
         (
             "handles",
             include_str!("../../../crates/tine-owner/src/handles.rs"),
@@ -880,7 +909,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 13), ("../crates/tine-owner/src", 34)] {
+    for (dir, count) in [("src/owner", 8), ("../crates/tine-owner/src", 41)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

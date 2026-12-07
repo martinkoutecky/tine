@@ -14,21 +14,18 @@ use std::time::Duration;
 
 use git2::{AutotagOption, FetchOptions, FetchPrune, Oid, PushOptions, RemoteCallbacks};
 
-use super::GIT;
-use tine_owner::git_autocommit::{check_config, INITIAL_MESSAGE};
-use tine_owner::git_run::{
-    attribute_files_apply, checkout_conversion, open_repo_at, Repo, RUN_LOCK,
-};
+use crate::git_autocommit::{check_config, GitEnvironment, INITIAL_MESSAGE, SAMPLE_PATHS};
+use crate::git_run::{attribute_files_apply, checkout_conversion, open_repo_at, Repo, RUN_LOCK};
 
-use tine_owner::git_worker_sync::Credentials;
+use crate::git_worker_sync::Credentials;
 
-pub(crate) mod clone;
-pub(crate) mod credentials;
+pub mod clone;
+pub mod credentials;
 mod http;
-pub(crate) mod line_endings;
+pub mod line_endings;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Outcome {
+pub enum Outcome {
     /// Fetched objects and this remote-tracking tip are durable. Ahead/behind
     /// compare the captured local tip to upstream. The apply lane must recheck
     /// `head` before writing, since fetch has not advanced the local branch.
@@ -52,11 +49,11 @@ pub(crate) enum Outcome {
     Cancelled,
 }
 
-pub(crate) struct TransportOptions {
-    pub(crate) connect_timeout: Duration,
-    pub(crate) read_timeout: Duration,
-    pub(crate) request_timeout: Duration,
-    pub(crate) max_request_body: usize,
+pub struct TransportOptions {
+    pub connect_timeout: Duration,
+    pub read_timeout: Duration,
+    pub request_timeout: Duration,
+    pub max_request_body: usize,
     #[cfg(test)]
     pub(super) test_root_pem: Option<Vec<u8>>,
 }
@@ -76,38 +73,42 @@ impl Default for TransportOptions {
 
 /// Per-operation handle. Construct a fresh one for each fetch or push. It owns
 /// the cancellation flag and transient credential/session state, never storage.
-pub(crate) struct Operation {
+pub struct Operation {
     session: Arc<http::Session>,
+    git: &'static GitEnvironment,
 }
 
 impl Operation {
-    pub(crate) fn new(
+    pub fn new(
         credentials: Arc<dyn Credentials>,
         cancel: Arc<AtomicBool>,
         options: &TransportOptions,
+        git: &'static GitEnvironment,
     ) -> Result<Self, Outcome> {
         Ok(Self {
             session: http::Session::new(credentials, cancel, options)?,
+            git,
         })
     }
 
-    pub(crate) fn fetch(self, root: &Path) -> Outcome {
+    pub fn fetch(self, root: &Path) -> Outcome {
         let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         self.fetch_locked(root)
     }
 
-    pub(crate) fn push_upstream(self, root: &Path) -> Outcome {
+    pub fn push_upstream(self, root: &Path) -> Outcome {
         let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         self.push_upstream_locked(root)
     }
 
     /// Explicit setup only: admit an empty remote (or our exact first commit
     /// after an interrupted push), then use the ordinary non-forcing push.
-    pub(crate) fn push_initial(self, root: &Path) -> Outcome {
+    pub fn push_initial(self, root: &Path) -> Outcome {
         let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let git = self.git;
         let mut first_tip = None;
         let admitted = self.execute(|| {
-            let repo = checked(root)?;
+            let repo = checked(root, self.git)?;
             let target = Target::read(&repo)?;
             let head = repo.tip().map_err(|e| refused(&e.message))?.ok_or_else(|| refused("Make the first commit before publishing."))?;
             if head.parent_count() != 0 || head.message_bytes() != INITIAL_MESSAGE.as_bytes() {
@@ -135,7 +136,7 @@ impl Operation {
         // Anonymous push intentionally writes no tracking ref. Publish the
         // accepted first tip once, so the next normal fetch/sync starts ready.
         match (|| {
-            let repo = checked(root)?;
+            let repo = checked(root, git)?;
             let target = Target::read(&repo)?;
             target.check_ref(&repo)?;
             let head = repo
@@ -167,9 +168,9 @@ impl Operation {
     }
 
     /// Caller holds RUN_LOCK, including across any pre-pull autocommit/apply.
-    pub(crate) fn fetch_locked(self, root: &Path) -> Outcome {
+    pub fn fetch_locked(self, root: &Path) -> Outcome {
         self.execute(|| {
-            let repo = checked(root)?;
+            let repo = checked(root, self.git)?;
             let _index = repo.lock_index(false).map_err(lock_error)?;
             let target = Target::read(&repo)?;
             let head = repo
@@ -273,13 +274,13 @@ impl Operation {
     /// no remote-tracking ref), and the negotiation re-checks the branch, its
     /// ref and the repository before anything is sent. So the OS ending the app
     /// during a slow upload leaves no `index.lock` behind (ADR 0078 slice 3).
-    pub(crate) fn push_upstream_locked(self, root: &Path) -> Outcome {
+    pub fn push_upstream_locked(self, root: &Path) -> Outcome {
         self.push_upstream_expected(root, None)
     }
 
     fn push_upstream_expected(self, root: &Path, expected: Option<Oid>) -> Outcome {
         self.execute(|| {
-            let repo = checked(root)?;
+            let repo = checked(root, self.git)?;
             let (target, head) = {
                 let _index = repo.lock_index(false).map_err(lock_error)?;
                 let target = Target::read(&repo)?;
@@ -379,8 +380,8 @@ fn refused(message: &str) -> Outcome {
 fn git_error(error: git2::Error) -> Outcome {
     refused(&format!("git: {}", error.message()))
 }
-fn lock_error(error: tine_owner::git_run::LockRefusal) -> Outcome {
-    if matches!(error, tine_owner::git_run::LockRefusal::Held) {
+fn lock_error(error: crate::git_run::LockRefusal) -> Outcome {
+    if matches!(error, crate::git_run::LockRefusal::Held) {
         Outcome::Busy
     } else {
         refused(&error.message())
@@ -408,8 +409,8 @@ fn validated_remote<'a>(repo: &'a Repo, url: &str) -> Result<git2::Remote<'a>, O
 /// What Settings shows before sync is chosen: the tracked remote, or why sync
 /// cannot run. Reads configuration only; each cycle's [`checked`] also checks
 /// every tracked path's attributes.
-pub(crate) fn remote(root: &Path) -> Result<Remote, Outcome> {
-    let repo = config_checked(root)?;
+pub fn remote(root: &Path, git: &'static GitEnvironment) -> Result<Remote, Outcome> {
+    let repo = config_checked(root, git)?;
     let target = Target::read(&repo)?;
     Ok(Remote {
         https_origin: https_origin(&target.fetch_url),
@@ -423,8 +424,8 @@ pub(crate) fn remote(root: &Path) -> Result<Remote, Outcome> {
 /// lacks, and that ref has none the branch lacks: what a background push
 /// sends (slice 3). Reads refs only; the push itself checks again under the
 /// runs' lock.
-pub(crate) fn push_pending(root: &Path) -> bool {
-    let Ok(repo) = config_checked(root) else {
+pub fn push_pending(root: &Path, git: &'static GitEnvironment) -> bool {
+    let Ok(repo) = config_checked(root, git) else {
         return false;
     };
     let Ok(target) = Target::read(&repo) else {
@@ -443,8 +444,8 @@ pub(crate) fn push_pending(root: &Path) -> bool {
 
 /// Existing git metadata is the resume record: our sole first commit, a
 /// configured upstream, and no tracking ref yet. No additional durable format.
-pub(crate) fn initial_push_pending(root: &Path) -> bool {
-    let Ok(repo) = config_checked(root) else {
+pub fn initial_push_pending(root: &Path, git: &'static GitEnvironment) -> bool {
+    let Ok(repo) = config_checked(root, git) else {
         return false;
     };
     let Ok(target) = Target::read(&repo) else {
@@ -463,9 +464,13 @@ pub(crate) fn initial_push_pending(root: &Path) -> bool {
 
 /// Only during explicit first-commit setup: one optional origin, never a
 /// remote manager. Empty URL abandons publication while keeping local history.
-pub(crate) fn configure_initial_remote(root: &Path, url: &str) -> Result<(), Outcome> {
+pub fn configure_initial_remote(
+    root: &Path,
+    url: &str,
+    git: &'static GitEnvironment,
+) -> Result<(), Outcome> {
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let repo = config_checked(root)?;
+    let repo = config_checked(root, git)?;
     let head = repo
         .tip()
         .map_err(|e| refused(&e.message))?
@@ -530,26 +535,36 @@ pub(crate) fn configure_initial_remote(root: &Path, url: &str) -> Result<(), Out
 
 /// The tracked remote Settings names (Tine never changes remote configuration).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub(crate) struct Remote {
-    pub(crate) name: String,
-    pub(crate) url: String,
+pub struct Remote {
+    pub name: String,
+    pub url: String,
     /// `https://host[:port]` for an HTTPS remote: what a token is kept for.
-    pub(crate) https_origin: Option<String>,
+    pub https_origin: Option<String>,
 }
 
 /// `https://host[:port]` of an HTTPS remote URL, `None` for any other.
-pub(crate) fn https_origin(url: &str) -> Option<String> {
+pub fn https_origin(url: &str) -> Option<String> {
     http::https_url(url)
         .ok()
         .map(|u| u.origin().ascii_serialization())
 }
 
-fn checked(root: &Path) -> Result<Repo, Outcome> {
-    checked_paths(config_checked(root)?)
+/// The HTTPS host the graph's remote is on, for a sign-in.
+pub fn sign_in_origin(root: &Path, git: &'static GitEnvironment) -> Result<String, String> {
+    match remote(root, git) {
+        Ok(remote) => remote
+            .https_origin
+            .ok_or_else(|| "This remote needs no sign-in.".to_owned()),
+        Err(_) => Err("Tine can't sync this graph, so it has nothing to sign in to.".into()),
+    }
 }
 
-fn config_checked(root: &Path) -> Result<Repo, Outcome> {
-    let repo = open_repo_at(root, &GIT).map_err(|e| Outcome::Refused(e.message))?;
+fn checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Outcome> {
+    checked_paths(config_checked(root, git)?)
+}
+
+fn config_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Outcome> {
+    let repo = open_repo_at(root, git).map_err(|e| Outcome::Refused(e.message))?;
     if !repo.prefix.as_os_str().is_empty() {
         return Err(refused(
             "sync requires the graph to be the repository work tree root",
@@ -557,18 +572,25 @@ fn config_checked(root: &Path) -> Result<Repo, Outcome> {
     }
     check_config(&repo).map_err(|e| Outcome::Refused(format!("{}: {}", e.code(), e.message())))?;
     let config = repo.repo.config().map_err(git_error)?;
-    match config.get_entry("core.autocrlf") {
-        Ok(_)
-            if !config
-                .get_bool("core.autocrlf")
-                .is_ok_and(|enabled| !enabled) =>
-        {
-            return Err(refused("sync refuses core.autocrlf content conversion"));
-        }
-        Err(error) if error.code() != git2::ErrorCode::NotFound => return Err(git_error(error)),
-        _ => {}
+    if autocrlf_conversion(&config).map_err(git_error)?.is_some() {
+        return Err(refused("sync refuses core.autocrlf content conversion"));
     }
     Ok(repo)
+}
+
+/// Whether `core.autocrlf` refuses sync, and its value when it does: set to
+/// anything but `false` (G5: a checkout under it may rewrite line endings;
+/// spellings git also reads as false refuse too). The transport, the pull and
+/// the line-endings escape ask this.
+pub(crate) fn autocrlf_conversion(config: &git2::Config) -> Result<Option<String>, git2::Error> {
+    match config.get_entry("core.autocrlf") {
+        Err(error) if error.code() == git2::ErrorCode::NotFound => Ok(None),
+        Err(error) => Err(error),
+        Ok(_) => Ok(match config.get_string("core.autocrlf") {
+            Ok(value) if value.eq_ignore_ascii_case("false") => None,
+            value => Some(value.unwrap_or_default()),
+        }),
+    }
 }
 
 fn checked_paths(repo: Repo) -> Result<Repo, Outcome> {
@@ -588,14 +610,7 @@ fn check_paths(repo: &Repo) -> Result<(), Outcome> {
         .map_err(|_| refused("sync requires UTF-8 repository paths"))?;
     // Check every tracked path, not only representative page names. This also
     // catches a conversion rule scoped to one asset or an unusual extension.
-    let paths = tracked.iter().map(String::as_str).chain([
-        "pages/a.md",
-        "journals/a.md",
-        "pages/a.org",
-        "a.md",
-        "logseq/config.edn",
-        "assets/a.png",
-    ]);
+    let paths = tracked.iter().map(String::as_str).chain(SAMPLE_PATHS);
     // With no attribute file, no path can convert: skip the lookups (#1034).
     if !attribute_files_apply(&repo.repo, paths.clone()) {
         return Ok(());

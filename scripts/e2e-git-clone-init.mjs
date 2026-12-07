@@ -31,7 +31,7 @@ const git = (...args) => execFileSync("git", ["-C", graph, ...args], { env, enco
 execFileSync("git", ["init", "--bare", "--initial-branch=main", path.join(work, "remote.git")], { env, stdio: "pipe" });
 execFileSync("git", ["-C", path.join(work, "remote.git"), "config", "http.receivepack", "true"], { env });
 const python = process.env.PYTHON || "python3";
-const harness = path.resolve("src-tauri/src/owner/git_sync/fixture.py");
+const harness = path.resolve("crates/tine-owner/src/git_sync/fixture.py");
 execFileSync(python, [harness, "--certs", certs], { env });
 const fixtureLog = fs.openSync(path.join(run, "https-stderr.log"), "w");
 const server = spawn(python, [harness, work, certs, path.join(run, "requests.jsonl"), "auth", ""], { env, stdio: ["ignore", "pipe", fixtureLog] });

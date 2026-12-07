@@ -2,13 +2,12 @@ import { localDayKey } from "../../journal";
 import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
 import { type Format, type PageKind } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
-import { pageByName, freshId, setDoc, formatForPage, doc } from "../model";
+import { pageByName, formatForPage, doc } from "../model";
 import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
-import { insertOutlineAfter, deleteBlock } from "./blocks";
+import { insertOutlineAfter, deleteBlock, ensureEmptyBlock } from "./blocks";
 import { withUndoUnit } from "../history";
-import { produce } from "solid-js/store";
 import { markDirty, flushPage, baseRevFor } from "../host/wiring";
 
 /** Append a quick-capture (Logseq outline markdown, as produced by the capture
@@ -160,19 +159,14 @@ async function captureOutlineInto(
     // Append after the last top-level block (end of the page).
     if (!insertOutlineAfter(page.roots[page.roots.length - 1], nodes)) return false;
   } else {
-    // Empty (or brand-new) page: seed an empty anchor root, append after it, then
-    // drop the anchor — reuses insertOutlineAfter's subtree creation rather than a
-    // bespoke root builder. One undo unit: the anchor/insert/delete sequence used
-    // to push three undo entries, so one undo left the anchor + row behind
-    // (Phase-6 review finding, validated).
+    // Empty (or brand-new) page: seed its empty bullet as an anchor, append after
+    // it, then drop the anchor — reuses insertOutlineAfter's subtree creation
+    // rather than a bespoke root builder. One undo unit: the anchor/insert/delete
+    // sequence used to push three undo entries, so one undo left the anchor + row
+    // behind (Phase-6 review finding, validated).
     const seeded = withUndoUnit("capture", [written], () => {
-      const anchor = freshId();
-      setDoc(
-        produce((s) => {
-          s.byId[anchor] = { id: anchor, raw: "", collapsed: false, parent: null, page: written, children: [] };
-          s.pages[s.pages.findIndex((p) => p.name === written)].roots.push(anchor);
-        })
-      );
+      const anchor = ensureEmptyBlock(written);
+      if (!anchor) return false;
       markDirty(written, "insert-blocks");
       if (!insertOutlineAfter(anchor, nodes)) return false;
       deleteBlock(anchor);

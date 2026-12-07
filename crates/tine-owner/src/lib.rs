@@ -12,7 +12,10 @@
 //! - `seen`: the device-local seen baseline and bullet dates, read from the graph's git
 //!   history (`git_open`, `git_identity`);
 //! - `git_run`, `git_autocommit` and `git_stale_lock`: serialized Git writes and the
-//!   worker's cadence. The binding supplies the device identity, diagnostics and sync transport.
+//!   worker's cadence. The binding supplies the device identity and diagnostics;
+//! - `git_sync`, `git_pull` and `git_sync_cycle`: the remote transport, the
+//!   fast-forward pull and one sync cycle on the worker; `git_status`,
+//!   `git_ignore_setup` and `git_setup`: what Git settings show and set up.
 
 mod add;
 mod arena;
@@ -26,9 +29,15 @@ pub use command_name::set_command_name;
 pub mod endpoint;
 pub mod git_autocommit;
 pub mod git_identity;
+pub mod git_ignore_setup;
 pub mod git_open;
+pub mod git_pull;
 pub mod git_run;
+pub mod git_setup;
 pub mod git_stale_lock;
+pub mod git_status;
+pub mod git_sync;
+pub mod git_sync_cycle;
 pub mod git_worker_sync;
 pub mod handles;
 pub mod lease;

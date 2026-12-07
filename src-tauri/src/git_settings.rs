@@ -7,13 +7,11 @@ use std::path::Path;
 use crate::state::GraphSlot;
 use std::sync::Arc;
 
-use crate::owner::git_sync::credentials::Tokens;
-use crate::owner::{
-    git_ignore_setup::prepare_git_ignore,
-    git_status::{git_status, GitStatus},
-    GIT,
-};
+use crate::owner::GIT;
 use tine_owner::git_autocommit::{self as autocommit, GitSettings, Policy};
+use tine_owner::git_ignore_setup::prepare_git_ignore;
+use tine_owner::git_status::{git_status, GitStatus};
+use tine_owner::git_sync::{self, credentials::Tokens};
 use tine_owner::git_worker_sync::{Credentials, NoCredentials, SyncStatus};
 
 /// This device's git tokens (app data; `None` in unit tests, which have
@@ -45,50 +43,22 @@ fn prepare_ignore(app: &tauri::AppHandle, slot: &GraphSlot, settings: GitSetting
         return;
     }
     let app_data = crate::graph::checkpoint_app_data(app);
-    let result = prepare_git_ignore(&slot.store, &slot.root_key, app_data.as_deref());
+    let result = prepare_git_ignore(&slot.store, &slot.root_key, app_data.as_deref(), &GIT);
     autocommit::report_ignore_setup(&slot.root_key, result, &GIT);
 }
 
 fn status(app: &tauri::AppHandle, root: &Path, settings: GitSettings) -> GitStatus {
-    let mut status = git_status(root, settings);
-    let origin = status.remote.as_ref().and_then(|r| r.https_origin.clone());
-    status.signed_in = origin.and_then(|o| tokens(app)?.signed_in(&o));
-    status
+    tine_owner::git_status::status(root, settings, tokens(app).as_ref(), &GIT)
 }
 
 pub(crate) fn autocommit_status(app: &tauri::AppHandle, slot: &GraphSlot) -> GitStatus {
     status(app, &slot.root_key, read(app, &slot.root_key))
 }
 
-/// The sync problem the app shows outside Settings: only one that
-/// persists, and only while a sync option is chosen. Reads the worker's
-/// state, never the repository, so every window may poll it.
+/// The sync problem the app shows outside Settings
+/// ([`tine_owner::git_status::notice_for`] the device's policy).
 pub(crate) fn sync_notice(app: &tauri::AppHandle, slot: &GraphSlot) -> Option<SyncStatus> {
-    notice_for(read(app, &slot.root_key).policy, &slot.root_key)
-}
-
-/// [`sync_notice`] for a policy. A stale `index.lock` Tine offers to remove
-/// (row `stale-lock`) shows under every committing policy, since commits
-/// wait on it too, and before any sync row (a `busy` row has the same cause).
-pub(crate) fn notice_for(policy: Policy, root: &Path) -> Option<SyncStatus> {
-    let last = autocommit::last_attempt(root);
-    if policy.commits() {
-        if let Some(offer) = last.stale_lock_offer {
-            return Some(SyncStatus {
-                code: Some("stale-lock".into()),
-                message: None,
-                path: Some(offer.path.clone()),
-                persistent: true,
-                line_endings: None,
-                stale_lock: Some(offer),
-                ..last.sync
-            });
-        }
-    }
-    if !policy.syncs() {
-        return None;
-    }
-    Some(last.sync).filter(|s| s.persistent)
+    tine_owner::git_status::notice_for(read(app, &slot.root_key).policy, &slot.root_key)
 }
 
 /// "Sync now": commit pending changes, then one sync cycle, on the graph's
@@ -111,7 +81,7 @@ pub(crate) fn disable_line_endings(
     slot.store
         .check_graph_root()
         .map_err(|e| format!("{e:?}"))?;
-    crate::owner::git_sync::line_endings::disable(&slot.root_key)?;
+    git_sync::line_endings::disable(&slot.root_key, &GIT)?;
     let settings = read(app, &slot.root_key);
     if settings.policy.syncs() {
         autocommit::request_sync(&slot.root_key);
@@ -136,16 +106,6 @@ pub(crate) fn remove_stale_lock(
     Ok(status(app, &slot.root_key, settings))
 }
 
-/// The HTTPS host the bound graph's remote is on, for a sign-in.
-fn https_origin(slot: &GraphSlot) -> Result<String, String> {
-    match crate::owner::git_sync::remote(&slot.root_key) {
-        Ok(remote) => remote
-            .https_origin
-            .ok_or_else(|| "This remote needs no sign-in.".to_owned()),
-        Err(_) => Err("Tine can't sync this graph, so it has nothing to sign in to.".into()),
-    }
-}
-
 pub(crate) fn sign_in(
     app: &tauri::AppHandle,
     slot: &GraphSlot,
@@ -153,7 +113,11 @@ pub(crate) fn sign_in(
     token: &str,
 ) -> Result<GitStatus, String> {
     let tokens = tokens(app).ok_or("Tine has no app data folder")?;
-    tokens.sign_in(&https_origin(slot)?, username, token)?;
+    tokens.sign_in(
+        &git_sync::sign_in_origin(&slot.root_key, &GIT)?,
+        username,
+        token,
+    )?;
     // A sync that waited for the sign-in runs now rather than after its back-off.
     if read(app, &slot.root_key).policy.syncs() {
         autocommit::request_sync(&slot.root_key);
@@ -163,7 +127,7 @@ pub(crate) fn sign_in(
 
 pub(crate) fn sign_out(app: &tauri::AppHandle, slot: &GraphSlot) -> Result<GitStatus, String> {
     let tokens = tokens(app).ok_or("Tine has no app data folder")?;
-    tokens.sign_out(&https_origin(slot)?)?;
+    tokens.sign_out(&git_sync::sign_in_origin(&slot.root_key, &GIT)?)?;
     Ok(autocommit_status(app, slot))
 }
 
@@ -173,7 +137,7 @@ pub(crate) fn set_autocommit(
     policy: Policy,
     interval_minutes: u32,
 ) -> Result<GitStatus, String> {
-    if policy.commits() && crate::owner::git_sync::initial_push_pending(&slot.root_key) {
+    if policy.commits() && git_sync::initial_push_pending(&slot.root_key, &GIT) {
         return Err("Finish repository setup before enabling automatic commits or sync.".into());
     }
     let settings = GitSettings {
@@ -185,7 +149,7 @@ pub(crate) fn set_autocommit(
     if policy.syncs() {
         // Refused with the repository's reason (ADR §1); the device keeps
         // its previous choice.
-        let now = git_status(&slot.root_key, settings);
+        let now = git_status(&slot.root_key, settings, &GIT);
         if let Some((_, why)) = now.sync_unusable {
             return Err(format!("Tine can't sync here: {why}"));
         }
@@ -208,10 +172,7 @@ pub(crate) fn around<T, E>(
 
 /// App exit: one bounded autocommit per graph (G9).
 pub(crate) fn exiting() {
-    autocommit::flush_all(
-        std::time::Duration::from_secs(5),
-        crate::owner::git_sync_cycle::stop_network,
-    );
+    autocommit::flush_all(std::time::Duration::from_secs(5));
 }
 
 #[tauri::command]
@@ -323,23 +284,19 @@ mod tests {
             assert!(!code.contains("cfg(desktop)"), "{file} has a platform arm");
             assert!(!code.contains("cfg(mobile)"), "{file} has a platform arm");
         }
-        let modules = include_str!("owner/mod.rs");
-        for module in ["git_pull", "git_sync", "git_sync_cycle"] {
-            let line = format!("pub(crate) mod {module};");
-            let at = modules.find(&line).unwrap_or_else(|| panic!("{line}"));
-            let previous = modules[..at].lines().next_back().unwrap_or("");
-            assert!(
-                !previous.trim_start().starts_with("#["),
-                "owner::{module} is gated `{previous}`"
-            );
-        }
         let crate_modules = include_str!("../../crates/tine-owner/src/lib.rs");
         for module in [
             "git_autocommit",
             "git_identity",
+            "git_ignore_setup",
             "git_open",
+            "git_pull",
             "git_run",
+            "git_setup",
             "git_stale_lock",
+            "git_status",
+            "git_sync",
+            "git_sync_cycle",
             "git_worker_sync",
             "seen",
         ] {

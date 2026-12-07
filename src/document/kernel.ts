@@ -34,7 +34,7 @@ export type OutlineVerb =
   | { verb: "insert_empty_child"; parent: string; at: number }
   | { verb: "replace_child_orders"; orders: [string, readonly string[]][] }
   | { verb: "move_to"; keys: readonly string[]; to: OutlinePlace; inherit_from?: string | null }
-  | { verb: "move_to_page_end"; keys: readonly string[]; page: string; lead: string | null; stub: string | null }
+  | { verb: "move_to_page_end"; keys: readonly string[]; page: string; lead: string | null; stub: string | null; placeholder: string | null }
   | { verb: "move_up_down"; keys: string[]; up: boolean; within_siblings?: boolean };
 
 /** Where `move_to` puts the moved blocks (`outline::Place`). A slot's `index`

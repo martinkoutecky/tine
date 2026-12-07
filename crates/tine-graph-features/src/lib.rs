@@ -12,14 +12,10 @@ mod test_support;
 mod build_graph;
 pub mod config_problem;
 pub mod conflicts;
-pub mod graph_change_wire;
-pub mod graph_read_wire;
-pub mod inventory_wire;
 pub mod journals;
 pub mod live_conflict;
 mod macro_budget;
 mod output_comments;
-pub mod page_read_wire;
 pub mod print;
 #[cfg(not(target_arch = "wasm32"))]
 mod publication_options;
@@ -30,8 +26,6 @@ mod publication_source;
 pub mod publish;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod publish_query;
-pub mod query_error_wire;
-pub mod query_wire;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod quick_share;
 mod render;

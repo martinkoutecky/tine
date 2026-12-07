@@ -2608,6 +2608,7 @@ dependencies = [
  "tine-config",
  "tine-core",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5103,7 +5104,6 @@ name = "tine"
 version = "0.10.0-beta.3"
 dependencies = [
  "base64 0.22.1",
- "bytes",
  "cap-std",
  "chrono",
  "clap",
@@ -5145,6 +5145,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-guide",
+ "tine-interface",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
  "tine-names",
@@ -5247,6 +5248,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-guide",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5265,6 +5267,21 @@ dependencies = [
  "tine-core",
  "tine-names",
  "tine-query",
+]
+
+[[package]]
+name = "tine-interface"
+version = "0.10.0-beta.3"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tine-base",
+ "tine-config",
+ "tine-core",
+ "tine-names",
+ "tine-query",
+ "tine-store",
 ]
 
 [[package]]
@@ -5332,10 +5349,13 @@ dependencies = [
 name = "tine-owner"
 version = "0.10.0-beta.3"
 dependencies = [
+ "bytes",
  "chrono",
  "git2",
  "libc",
  "libgit2-sys",
+ "reqwest",
+ "rustls",
  "same-file",
  "serde",
  "serde_json",
@@ -5346,6 +5366,7 @@ dependencies = [
  "tine-core",
  "tine-files",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5413,6 +5434,7 @@ dependencies = [
  "tine-core",
  "tine-files",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",

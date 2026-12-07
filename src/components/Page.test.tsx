@@ -10,7 +10,7 @@ import { backend } from "../backend";
 import { PUBLISHED_META_NAME } from "../publishedBackend";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../render/parse";
-import { installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
+import { ensureEmptyBlock, installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
 import { installKeybindings } from "../keybindings";
 import { setBlockMoving } from "../document/edits/moves";
@@ -906,6 +906,8 @@ describe("Journals feed generation lifecycle", () => {
     feed.mockResolvedValue(feedResponse([journalDto("older")]));
     await reloadJournalsFeedFromStart(owner);
     expect(doc.feed[0]).toBe(today);
+    expect(pageByName(today)!.roots).toEqual([]); // no body until the feed shows it
+    ensureEmptyBlock(today, { afterProperties: true }); // the view's seed
     expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("");
   });
 });

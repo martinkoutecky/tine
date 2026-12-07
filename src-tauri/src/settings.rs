@@ -1,10 +1,10 @@
-use crate::device_io::read_app_text;
 use crate::state::{slot_for_context, GraphContext};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
+use tine_files::regular_file::read_app_text;
 use tine_owner::session_id;
 
 pub(crate) const NATIVE_FRAME_KEY: &str = "native_window_frame";

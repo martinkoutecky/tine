@@ -6,26 +6,13 @@ use std::path::Path;
 use tine_files::atomic_file::atomic_write_new;
 use tine_files::directory_durability;
 use tine_files::no_replace::move_file_noreplace;
-use tine_files::regular_file::read_bounded;
+use tine_files::regular_file::{read_app_text, read_bounded};
 
 /// [`read_bounded`] for a caller-selected image; the caller enforces graph scope.
 pub(crate) fn read_regular_file_bounded(path: &Path, max: u64) -> Result<Vec<u8>, String> {
     read_bounded(path, max)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "image too large".into())
-}
-
-/// Reads app-data text (settings, session, workspaces) through [`read_bounded`].
-/// Threat scenario (disk error / interrupted write / external editor): a
-/// damaged or replaced file must not be read whole into memory or hang on a
-/// FIFO. Over the limit is `InvalidData`, so callers keep their existing
-/// "unreadable" handling.
-pub(crate) fn read_app_text(path: &Path) -> io::Result<String> {
-    /// Far above any real session, far below an allocation hazard.
-    const MAX_APP_TEXT_BYTES: u64 = 32 * 1024 * 1024;
-    let bytes = read_bounded(path, MAX_APP_TEXT_BYTES)?
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "file too large"))?;
-    String::from_utf8(bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 /// Device source errors remain distinct so the command can preserve its wire text.
@@ -203,54 +190,6 @@ mod tests {
         worker.join().unwrap();
         assert_eq!(result.unwrap_err(), "not a file");
         assert!(was_quick, "FIFO read waited for a writer");
-    }
-
-    #[test]
-    fn app_text_read_refuses_an_oversize_file_without_reading_it() {
-        // I-22 (disk error / replaced file): a sparse 33 MiB "session" is refused
-        // from its length, as InvalidData so callers keep their unreadable path.
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("session.json");
-        let file = fs::File::create(&path).unwrap();
-        file.set_len(33 * 1024 * 1024).unwrap();
-        assert_eq!(
-            read_app_text(&path).unwrap_err().kind(),
-            io::ErrorKind::InvalidData
-        );
-        fs::write(&path, "{}").unwrap();
-        assert_eq!(read_app_text(&path).unwrap(), "{}");
-        assert_eq!(
-            read_app_text(&dir.path().join("missing"))
-                .unwrap_err()
-                .kind(),
-            io::ErrorKind::NotFound
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn app_text_read_refuses_a_fifo_without_waiting_for_a_writer() {
-        use std::sync::mpsc;
-        use std::time::Duration;
-        let dir = tempfile::tempdir().unwrap();
-        let fifo = dir.path().join("tine-settings.json");
-        let name = std::ffi::CString::new(fifo.as_os_str().as_encoded_bytes()).unwrap();
-        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
-        let (tx, rx) = mpsc::channel();
-        let reader = fifo.clone();
-        let worker = std::thread::spawn(move || {
-            tx.send(read_app_text(&reader).map_err(|e| e.to_string()))
-                .unwrap();
-        });
-        let quick = rx.recv_timeout(Duration::from_millis(100));
-        if quick.is_err() {
-            let _writer = fs::OpenOptions::new().write(true).open(&fifo).unwrap();
-        }
-        let was_quick = quick.is_ok();
-        let result = quick.unwrap_or_else(|_| rx.recv_timeout(Duration::from_secs(2)).unwrap());
-        worker.join().unwrap();
-        assert_eq!(result.unwrap_err(), "not a file");
-        assert!(was_quick, "app-data read waited for a writer");
     }
 
     #[cfg(target_os = "linux")]

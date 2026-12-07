@@ -92,6 +92,7 @@ const RUST_BASELINE: Record<string, number> = {
   "crates/tine-ops/src/templates.rs": 0,
   "crates/tine-store/src/parsed_text.rs": 0,
   "crates/tine-graph-features/src/journals.rs": 0,
+  "crates/tine-interface/src/journals.rs": 0,
   "crates/tine-ops/src/config.rs": 0,
   "crates/tine-ops/src/custom_css.rs": 0,
   "crates/tine-graph-features/src/conflicts.rs": 0,
