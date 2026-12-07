@@ -3,15 +3,18 @@
 // destination calls `open`; the router, pane and sidebar verbs behind it are its backends. `current()` is the
 // focused pane's router, the one answer to which pane is current.
 //
-// GH #283: ONE modified-click decision for internal page/block links (`whereOf`), used by every surface (main
-// content, references, query results, search results, Favorites, Recent, namespaces), so destinations can only
-// be chosen here, not drifted per surface:
+// GH #283: ONE modified-click decision (`whereOf`), used by every surface that opens something (links,
+// references, query and search results, the switcher's click and Enter, Favorites, Recent, namespaces, the
+// calendar, Journals, Conflicts, crumbs, the reference count badge). A surface passes its pointer or key event:
 //
-//   plain click                      → here (the surface's ordinary navigation);
+//   plain click or Enter             → here (the surface's ordinary navigation, or its own action);
 //   Shift+click                      → right sidebar (Tine's convention);
 //   Ctrl(Win/Linux)/Cmd(macOS)+click → background tab;
-//   middle-click (per-surface aux)   → background tab;
+//   middle-click, any modifiers      → background tab;
 //   Alt+click                        → the other pane (GH #438).
+//
+// A surface that cannot open somewhere names the destinations it `allows`; any other modified click there means
+// "here". A middle press keeps its background tab (a surface with nothing to open there ignores it).
 //
 // The Alt destination is the fourth step of GH #288's switcher ladder: Search and Quick Switcher rows long
 // opened the other pane on Alt+click/Alt+Enter, and ordinary links had no mouse+modifier route to it after #283
@@ -51,12 +54,16 @@ interface OpenOptions {
   inPlace?: boolean;
 }
 
-/** The destination a click's modifiers mean ("tab" is never a gesture). */
-function whereOf(e: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">): Exclude<Where, "tab"> {
-  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) return "sidebar";
-  if (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) return "background";
-  if (e.altKey) return "pane";
-  return "here";
+/** The destination a gesture means ("tab" is never a gesture): a click's or a key press's modifiers, and for a
+ *  pointer its button. `allows` names the destinations the surface can open (all when absent); a modified click
+ *  meaning another one opens here. `anyShift`: every Shift chord means the sidebar, not only a pure Shift
+ *  (Logseq's Journals Shift-click, GH #1050). */
+function whereOf(e: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey"> & { button?: number },
+  opts: { allows?: readonly Where[]; anyShift?: boolean } = {}): Exclude<Where, "tab"> {
+  if (e.button === 1) return "background";
+  const where = e.shiftKey && (opts.anyShift || !e.ctrlKey && !e.metaKey && !e.altKey) ? "sidebar"
+    : !e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey ? "background" : e.altKey ? "pane" : "here";
+  return !opts.allows || opts.allows.includes(where) ? where : "here";
 }
 
 /** The mousedown half of the contract: suppress the browser defaults that the destinations replace —

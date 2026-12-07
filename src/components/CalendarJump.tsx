@@ -9,7 +9,7 @@ import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
 import { readOr } from "../resourceRead";
-import { pageTarget, open as openAt } from "../navigation";
+import { pageTarget, open as openAt, whereOf, type Where } from "../navigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -59,10 +59,10 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   });
   const step = (delta: number) => setView(stepMonth(view(), delta));
   // OG container.cljs sidebar-nav -> route/sidebar-journals!: Shift opens
-  // today's journal beside the current page. The grid applies it to its day.
-  const pickDate = (date: Date, event: MouseEvent) => {
-    const name = journalTitle(date);
-    openAt(pageTarget({ name, pageKind: "journal" }), event.shiftKey ? "sidebar" : "here");
+  // today's journal beside the current page. The grid applies it to its day,
+  // and the trigger's plain click toggles the picker instead.
+  const pickDate = (date: Date, where: Exclude<Where, "tab">) => {
+    openAt(pageTarget({ name: journalTitle(date), pageKind: "journal" }), where);
     setOpen(false);
   };
   const isToday = (d: number) =>
@@ -104,7 +104,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
 
   return (
     <>
-      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => event.shiftKey ? pickDate(appNow(), event) : toggle()}>
+      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => { const where = whereOf(event); if (where === "here") toggle(); else pickDate(appNow(), where); }}>
         <ToolbarActionIcon id="calendar" />
       </button>
       <Show when={open()}>
@@ -126,7 +126,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
                       class="dp-cell"
                       classList={{ today: isToday(d!), "has-content": hasContent(d!) }}
                       title={hasContent(d!) ? t("calendar-jump-has-an-entry") : t("calendar-jump-empty")}
-                      onClick={(event) => pickDate(new Date(view().y, view().m, d!), event)}
+                      onClick={(event) => pickDate(new Date(view().y, view().m, d!), whereOf(event))}
                     >
                       {d}
                     </button>
@@ -135,7 +135,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
               </For>
             </div>
             <div class="dp-foot">
-              <button class="dp-today" onClick={(event) => pickDate(today(), event)}>{t("calendar-jump-today")}</button>
+              <button class="dp-today" onClick={(event) => pickDate(today(), whereOf(event))}>{t("calendar-jump-today")}</button>
             </div>
           </div>
         </div>
