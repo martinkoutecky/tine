@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
+- A read-only page with no content shows no empty bullet. Capturing into an empty journal day or page that is not on screen, and moving a day's notes to a page while its properties are being edited, no longer write an empty bullet above the new notes.
 
 ### Fixed
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.

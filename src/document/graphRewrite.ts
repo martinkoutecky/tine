@@ -8,7 +8,6 @@ import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
 import { doc, pageByName } from "./model";
 import { invalidateUndoForPage } from "./history";
-import { toLoadablePage } from "./convert";
 import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
 import { showRewriteRefusal } from "../renameRefusal";
@@ -269,7 +268,7 @@ async function reloadRewrittenPages(pages: readonly { name: string; path: string
       const result = await readOwned(owner, backend().getPageByPath(page.path));
       if (result.kind === "stale" || !current()) return;
       if (result.value) {
-        reloadPageIfStillSafe(page.name, toLoadablePage(result.value, page.name));
+        reloadPageIfStillSafe(page.name, result.value);
         return;
       }
     } catch {

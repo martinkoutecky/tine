@@ -1,7 +1,7 @@
 import { appNow, journalTitle } from "./journal";
 import { pageTarget, current, open, whereOf, openRouteInOtherPane, revealOpenJournalsFeed, type Where } from "./navigation";
 import { backend } from "./backend";
-import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage, toLoadablePage } from "./document";
+import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage } from "./document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "./owned";
 import { reportUiFailure } from "./uiFailure";
 import { t } from "./i18n";
@@ -19,7 +19,7 @@ export async function openJournalDay(day: number, where: Exclude<Where, "sidebar
       const selected = selectedJournalDay(answer);
       if (!selected) throw new Error(t("journal-selection-unavailable"));
       const input = journalWorkingPage(selected.page, selected.target);
-      const refusal = loadRoutedPage(toLoadablePage(input, input.name));
+      const refusal = loadRoutedPage(input);
       if (refusal) throw new Error(pageLoadRefusalMessage(refusal));
       return selected.target;
     });
