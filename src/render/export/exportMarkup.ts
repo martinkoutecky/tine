@@ -3,7 +3,7 @@ import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
 import type { Format } from "../ast";
 import type { ExportNode, MaxDepth } from "./exportText";
-import { isCommentPresentationKey } from "../../comments";
+import { isCommentPresentationKey } from "../../comments/comments";
 import { projectExportNodes } from "./exportProjection";
 import { HIDE_ALL, joinProps, splitProps } from "../../text";
 

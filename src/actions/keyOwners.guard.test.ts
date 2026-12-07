@@ -18,7 +18,7 @@ const otherControlQuestions = new Set([
   // Focus navigation.
   "components/focusableElements.ts", "mobileDrawers.ts", "transientLayers.ts", "query/QueryBuilderView.tsx",
   // Whether a press hit an interactive control.
-  "components/CommentEntry.tsx", "inpageFind.ts",
+  "comments/view/CommentEntry.tsx", "inpageFind.ts",
 ]);
 
 function literal(node: ts.Node | undefined): string {

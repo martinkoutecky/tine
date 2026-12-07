@@ -16,7 +16,7 @@ use tine_store::{Change, GraphRev, Origin, SubscriptionEnd, WatchBatch, WatchMod
 /// per page. The store escalates its reconcile at the same boundary.
 const BULK_CHANGE_THRESHOLD: usize = 32;
 
-pub(crate) use tine_graph_features::graph_change_wire::GraphChange;
+use tine_interface::graph_change_wire::GraphChange;
 
 pub(crate) fn watch_mode(app: &tauri::AppHandle) -> WatchMode {
     watch_mode_from(settings_path(app))

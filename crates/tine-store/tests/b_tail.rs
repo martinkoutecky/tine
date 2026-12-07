@@ -81,7 +81,7 @@ fn ir_refusal_uses_the_complete_count_or_total_and_preserves_small_answers() {
 fn result_limits_have_one_answerer() {
     let _integration_guard = crate::integration_lock();
     let wire = [
-        include_str!("../../../crates/tine-graph-features/src/query_wire.rs"),
+        include_str!("../../../crates/tine-interface/src/query_wire.rs"),
         include_str!("../../../src-tauri/src/commands/query_ir.rs"),
     ]
     .concat();

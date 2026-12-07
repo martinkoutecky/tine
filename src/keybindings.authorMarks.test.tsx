@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./keybindings";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "./ui";
-import { commentMarginHidden } from "./commentMarginPref";
+import { commentMarginHidden } from "./comments/commentMarginPref";
 import { authorMarksHidden, setAuthorMarksHidden } from "./authorMarksPref";
 
 const ID = "ui/toggle-author-marks";

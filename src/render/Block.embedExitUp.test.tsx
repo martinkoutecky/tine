@@ -12,7 +12,7 @@ import { selectedIds, indentSelection, outdentSelection } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
-import { QuickSwitcher } from "../components/QuickSwitcher";
+import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { closeSwitcher, openCommandPalette } from "../ui";
 
 // GH #415: arrow navigation INSIDE a block embed stays surface-local (GH #341

@@ -1258,9 +1258,11 @@ pub fn tine_core::query::atom::property_atoms(&str, &str, tine_core::query::atom
 pub fn tine_core::query::atom::property_value_completions(&str, &str, tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
 pub mod tine_core::query::path_refs
 pub trait tine_core::query::path_refs::PathRefVisitor<'a, N>
+pub fn tine_core::query::path_refs::PathRefVisitor::done(&self) -> bool
 pub fn tine_core::query::path_refs::PathRefVisitor::enter(&mut self, &'a N, &tine_core::query::path_refs::PathRefCounts)
 pub fn tine_core::query::path_refs::PathRefVisitor::leave(&mut self, &'a N)
 impl<'a, N: 'a, F> tine_core::query::path_refs::PathRefVisitor<'a, N> for F where F: core::ops::function::FnMut(&'a N, &tine_core::query::path_refs::PathRefCounts)
+pub fn F::done(&self) -> bool
 pub fn F::enter(&mut self, &'a N, &tine_core::query::path_refs::PathRefCounts)
 pub fn F::leave(&mut self, &'a N)
 pub fn tine_core::query::path_refs::closure_contains(&str, &[alloc::string::String], &tine_core::query::path_refs::PathRefCounts, &str) -> bool

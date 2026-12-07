@@ -7,7 +7,7 @@ import { initParser } from '../render/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
-import { LiveRefGroup } from '../components/LiveRefGroup';
+import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { Block, SurfaceContext } from '../render/BlockView';
 import { DatePicker } from '../components/DatePicker';
 import { QueryWorkspace, type QueryWorkspaceDependencies } from './QueryWorkspace';

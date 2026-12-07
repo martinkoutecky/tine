@@ -3,7 +3,7 @@ import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
 import { rootIsRtl } from "../render/textDirection";
 import { BlockList } from "../render";
-import { CommentSurface } from "./CommentSurface";
+import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
 import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
@@ -27,17 +27,15 @@ import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusa
 import { pageTarget, type PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "../render";
-import { TaggedPages } from "./TaggedPages";
-import { AliasGroupHeader } from "../render/AliasGroup";
-import { LinkedReferences } from "./LinkedReferences";
+import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { PageTypingTarget } from "./Page";
-import { UnlinkedReferences } from "./UnlinkedReferences";
+import { UnlinkedReferences } from "../references";
 import { endEditForSurface } from "../editorController";
 import { FailureBoundary } from "./FailureBoundary";
 import { isHTMLElementNode, mainWindow } from "../windowRealm";
 import { rightSidebarFocusRequest } from "../ui";
 import { QueryMacro } from "../query/QueryMacro";
-import { openThreadsMacroBody, setCommentReviewAuthor } from "../commentReviewQuery";
+import { openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 
 function surfaceKey(item: SidebarItem): string {
   return `sidebar:${sidebarItemKey(item)}`;

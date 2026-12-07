@@ -5,18 +5,18 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { EmbedMacro } from "../render/EmbedMacro";
 import { QueryMacro } from "../query/QueryMacro";
-import { LinkedReferences } from "./LinkedReferences";
-import { UnlinkedReferences } from "./UnlinkedReferences";
+import { LinkedReferences } from "../references/view/LinkedReferences";
+import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { BlockReferences } from "../render/BlockReferences";
 import { startEditing, endEdit } from "../editorController";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
-import { resetReferenceSectionState } from "../referenceSectionState";
+import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import type { BlockDto } from "../types";
 
-vi.mock("./LiveRefGroup", () => ({
+vi.mock("../references/view/LiveRefGroup", () => ({
   LiveRefGroup: (props: { blocks: BlockDto[] }) => <div data-probe-row>{props.blocks.map((block) => block.raw).join(",")}</div>,
 }));
 beforeAll(initParser);

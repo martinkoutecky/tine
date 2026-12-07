@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 const source = (path: string) => readFileSync(path, "utf8");
 it("I-12/I-25: publications own name/count invalidation; exemplar store/answer_changes.rs and graphAnswers.ts", () => {
-  for (const file of ["src/pageIndex.ts", "src/blockRefCounts.ts"])
+  for (const file of ["src/pageIndex.ts", "src/references/blockRefCounts.ts"])
     expect(source(file), "text revisions cannot trigger graph-sized answer reads").not.toMatch(/\bdataRev\b/);
   expect(source("src/document/external.ts")).toContain("applyGraphAnswers");
   // Own saves have no direct reply (step 3b P2b: the page host publishes them),

@@ -9,7 +9,7 @@ import {
 } from ".";
 import { extendSelectionTo, indentSelection, outdentSelection, selectBlock, selectedIds, moveSelection } from "../actions";
 import { loadSingle } from "./workingSet";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import type { BlockDto, Format } from "../types";
 import { blockRegions } from "../render/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";

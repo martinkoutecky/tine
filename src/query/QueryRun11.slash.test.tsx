@@ -9,7 +9,7 @@ import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
 import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
 import { endEdit } from '../editorController';
-import { LiveRefGroup } from '../components/LiveRefGroup';
+import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
 import { closeDatePicker, datePicker } from '../ui';
 import { setToasts } from '../toasts';

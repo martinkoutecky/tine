@@ -7185,7 +7185,7 @@ mod tests {
 
         let cutoff = tine_store::Day(20300715);
         assert_eq!(
-            tine_graph_features::journals::feed_journals_desc_through(&store, cutoff)
+            tine_interface::journals::feed_journals_desc_through(&store, cutoff)
                 .unwrap()
                 .iter()
                 .map(|(day, _)| Some(day.0))
@@ -7221,7 +7221,7 @@ mod tests {
             1
         );
         assert!(
-            tine_graph_features::journals::feed_journals_desc_through(&duplicate, cutoff)
+            tine_interface::journals::feed_journals_desc_through(&duplicate, cutoff)
                 .unwrap()
                 .iter()
                 .all(|(day, _)| day.0 != 20300717)

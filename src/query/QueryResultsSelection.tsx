@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import type { QueryHit, RefGroup } from "../types";
 import { openQueryResultsCopy } from "../components/queryResultsCopy";
 import { QueryPageResultContent } from "./QueryPageResults";
-import { SearchResultRow } from "../components/SearchResultRow";
+import { SearchResultRow } from "../references";
 
 /** A frozen selection of displayed hits. Refreshing answers cannot silently
  * replace the user's selection; closing and reopening takes a new snapshot. */

@@ -273,6 +273,8 @@ pub enum Leaf {
         #[serde(default)]
         dir: NearDir,
     },
+    /// An independent advanced clause has a matching row anywhere in the graph.
+    Exists { anchor: Anchor, pred: Box<Filter> },
 }
 
 /// The direction of a `near` search. `Both` is two searches, one per
@@ -418,13 +420,25 @@ impl Filter {
         })
     }
 
-    /// Whether the tree reads the graph-wide link table: a `near` leaf or a
-    /// `links` / `linked_by` relation anywhere, including inside `Off`.
+    pub(crate) fn exists(anchor: Anchor, pred: Filter) -> Filter {
+        Filter::leaf(Leaf::Exists {
+            anchor,
+            pred: Box::new(pred),
+        })
+    }
+
+    pub(crate) fn has_exists(&self) -> bool {
+        self.any_leaf(&mut |leaf| matches!(leaf, Leaf::Exists { .. }))
+    }
+
+    /// Whether a leaf anywhere, including inside `Off`, needs a graph-wide
+    /// answer: `near`, a link relation, or an independent advanced clause.
     pub fn reads_links(&self) -> bool {
         self.any_leaf(&mut |leaf| {
             matches!(
                 leaf,
                 Leaf::Near { .. }
+                    | Leaf::Exists { .. }
                     | Leaf::Rel {
                         rel: Rel::Links | Rel::LinkedBy,
                         ..
@@ -471,7 +485,7 @@ impl Filter {
             Filter::And { items } | Filter::Or { items } => items.iter().any(Filter::has_off),
             Filter::Not { inner } => inner.has_off(),
             Filter::Leaf {
-                leaf: Leaf::Rel { pred, .. },
+                leaf: Leaf::Rel { pred, .. } | Leaf::Exists { pred, .. },
             } => pred.has_off(),
             Filter::Leaf {
                 leaf: Leaf::Near { seeds, .. },
@@ -541,6 +555,11 @@ impl Filter {
             } => seeds
                 .omitting(off, og_dropped)
                 .map(|seeds| Filter::near(seeds, *k, *dir)),
+            Filter::Leaf {
+                leaf: Leaf::Exists { anchor, pred },
+            } => pred
+                .omitting(off, og_dropped)
+                .map(|pred| Filter::exists(*anchor, pred)),
             other => Some(other.clone()),
         }
     }
@@ -581,7 +600,9 @@ impl Filter {
             Filter::Leaf { leaf } => {
                 visit(leaf)?;
                 match leaf {
-                    Leaf::Rel { pred, .. } => pred.visit_leaves(visit)?,
+                    Leaf::Rel { pred, .. } | Leaf::Exists { pred, .. } => {
+                        pred.visit_leaves(visit)?
+                    }
                     Leaf::Near { seeds, .. } => seeds.visit_leaves(visit)?,
                     Leaf::Attr { .. } => {}
                 }
@@ -766,6 +787,9 @@ impl Filter {
             Filter::Leaf {
                 leaf: Leaf::Near { seeds, k, dir },
             } => Filter::near(seeds.normalize_tree(), *k, *dir),
+            Filter::Leaf {
+                leaf: Leaf::Exists { anchor, pred },
+            } => Filter::exists(*anchor, pred.normalize_tree()),
             // The payload and its kind are the preserved value; only the span is
             // presentation metadata (§4.3.2).
             Filter::Raw { text, kind, .. } => Filter::Raw {

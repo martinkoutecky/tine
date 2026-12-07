@@ -29,9 +29,9 @@ import type { PaneSnapshot } from "./router";
 import { clearRecent, recentPages } from "../ui";
 import { journalTitle } from "../journal";
 import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "../paneSelect";
-import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdfNavigation";
+import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdf/pdfNavigation";
 import { invalidateBinding } from "../binding";
-import { takeExternalPdfSource } from "../externalPdfSource";
+import { takeExternalPdfSource } from "../pdf/externalPdfSource";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],

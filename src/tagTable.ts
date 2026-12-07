@@ -2,7 +2,7 @@
 import { createEffect, type Accessor } from "solid-js";
 import { backend } from "./backend";
 import { graphOwner, latestOwner, readOwned } from "./owned";
-import { referenceKey, referenceRevision } from "./referenceKeys";
+import { referenceKey, referenceRevision } from "./references";
 import type { RefGroup } from "./types";
 import { readOr } from "./resourceRead";
 import { changed } from "./changeKeys";
