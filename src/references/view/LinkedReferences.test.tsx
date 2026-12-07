@@ -43,8 +43,8 @@ afterEach(() => {
 describe("Linked References filters", () => {
   it.each([false, true])("offers one bulk toggle for linked/unlinked groups (unlinked=%s)", async (unlinked) => {
     const groups: RefGroup[] = ["A", "B"].map(page => ({ page, kind: "page", blocks: [block(page, "Target")] }));
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
     const { ReferenceSection } = await import("./LinkedReferences");
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <ReferenceSection name="Target" unlinked={unlinked} />, root);
@@ -65,9 +65,9 @@ describe("Linked References filters", () => {
     } finally { dispose(); }
   });
   it("offers batch export for visible linked references", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       { page: "Source", kind: "page", blocks: [block("a", "[[Target]]")] },
-    ]);
+    ] });
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <LinkedReferences name="Target" />, root);
@@ -77,10 +77,10 @@ describe("Linked References filters", () => {
     } finally { dispose(); }
   });
   it("merges same-name groups under one heading and keeps the first source format", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       { page: "Source", kind: "page", format: "md", blocks: [block("md", "[[Target]]")] },
       { page: "Source", kind: "page", format: "org", blocks: [block("org", "[[Target]]")] },
-    ]);
+    ] });
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <LinkedReferences name="Target" />, root);
@@ -93,10 +93,10 @@ describe("Linked References filters", () => {
     } finally { dispose(); }
   });
   it("keeps an expanded large section open after its component remounts", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Source", kind: "page",
       blocks: Array.from({ length: 100 }, (_, index) => block(`b${index}`, `[[Target]] ${index}`)),
-    }]);
+    }] });
     const root = document.createElement("div");
     document.body.append(root);
     let dispose = render(() => <LinkedReferences name="Target" />, root);
@@ -112,11 +112,11 @@ describe("Linked References filters", () => {
     } finally { dispose(); }
   });
   it("intersects include chips like OG filter-blocks and narrows available chips to text matches", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Source", kind: "page", blocks: [
         block("a", "apple [[Target]]"), block("b", "banana [[Target]]"),
       ],
-    }]);
+    }] });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: [
       { page: "Source", kind: "page", block_id: "a", text: "apple", facets: ["red", "yellow"] },
       { page: "Source", kind: "page", block_id: "b", text: "banana", facets: ["yellow"] },
@@ -145,9 +145,9 @@ describe("Linked References filters", () => {
     } finally { dispose(); }
   });
   it("folds NFC/NFD spellings of one tag into one filter chip (DUP-2)", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Source", kind: "page", blocks: [block("a", "one [[Target]]"), block("b", "two [[Target]]")],
-    }]);
+    }] });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: [
       { page: "Source", kind: "page", block_id: "a", text: "one", facets: ["Caf\u00e9"] },
       { page: "Source", kind: "page", block_id: "b", text: "two", facets: ["Cafe\u0301"] },
@@ -169,7 +169,7 @@ describe("Linked References filters", () => {
     let rejectOld!: (error: Error) => void;
     vi.spyOn(backend(), "getBacklinks")
       .mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject; }))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce({ rev: "0", answer: [] });
     const [name, setName] = createSignal("Old");
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -189,7 +189,7 @@ describe("Linked References filters", () => {
   it("stays unmounted while loading and defaults a threshold-sized result to an unmounted body", async () => {
     let resolve!: (groups: RefGroup[]) => void;
     vi.spyOn(backend(), "getBacklinks").mockImplementation(
-      () => new Promise<RefGroup[]>((done) => { resolve = done; })
+      () => new Promise<RefGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
     );
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -259,9 +259,9 @@ describe("Linked References filters", () => {
   });
 
   it("requests ancestor context for every linked-reference hit", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       { page: "Journal", kind: "journal", blocks: [block("nested", "Nested [[Target]]")] },
-    ]);
+    ] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <LinkedReferences name="Target" />, root);
@@ -290,7 +290,7 @@ describe("Linked References filters", () => {
       if (value === indexedText) corpusNormalizations += 1;
       return originalSearchFold(value, removeAccents);
     });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({
       entries: [
         { page: "Journal", kind: "journal", block_id: "root", text: indexedText, facets: [] },
@@ -330,7 +330,7 @@ describe("Linked References filters", () => {
         ],
       },
     ];
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({
       entries: [
         { page: "Journal", kind: "journal", block_id: "matching-root", text: "Planning\nA descendant carries the exact needle", facets: [] },
@@ -389,7 +389,7 @@ describe("Linked References filters", () => {
         ],
       },
     ];
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     const context: BacklinkFilterContext = {
       entries: [
         { page: "Jul 10th, 2026", kind: "journal", block_id: "planning", text: "Planning", facets: ["fun", "pin", "TODO"] },
@@ -429,7 +429,7 @@ describe("Linked References filters", () => {
         ],
       },
     ];
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({
       entries: [
         { page: "Journal", kind: "journal", block_id: "with-task", text: "Planning\nTODO nested task", facets: ["work", "TODO"] },
@@ -468,7 +468,7 @@ describe("Linked References honor :ref/linked-references-collapsed-threshold (GH
   }];
 
   async function mountWithThreshold(count: number, threshold?: number) {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(backlinks(count));
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: backlinks(count) });
     setGraphMeta(
       threshold === undefined
         ? ({ root: "/graphs/A" } as never)
@@ -513,9 +513,9 @@ describe("Linked References page header long-press (GH #207)", () => {
     const { contextMenu, closeContextMenu } = await import("../../ui");
     const { current: currentRouter } = await import("../../navigation");
     const { LONG_PRESS_DELAY } = await import("../../render/longPress");
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       { page: "Backlink Owner", kind: "page", blocks: [block("a", "[[Target]]")] },
-    ]);
+    ] });
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <LinkedReferences name="Target" />, root);

@@ -58,9 +58,9 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   vi.spyOn(backend(), "parseQuery").mockImplementation(async (text) => readQuery(text));
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
 });
 
 describe("open-comments review item", () => {
@@ -69,7 +69,7 @@ describe("open-comments review item", () => {
     ["graph", { scope: "graph", page: "", pageKind: "page" }, undefined],
   ] as const)("asks the engine the %s-scoped question and lists the answer as live blocks", async (scope, item, target) => {
     load();
-    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(group("open")));
+    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(group("open")) }));
     openCommentReviewInSidebar(scope, target);
     expect(rightSidebar()[0]).toMatchObject(item);
     const { root, dispose } = mount();
@@ -86,7 +86,7 @@ describe("open-comments review item", () => {
 
   it("filters by author: a new author is a new question", async () => {
     load();
-    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(group("open")));
+    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(group("open")) }));
     openCommentReviewInSidebar("graph");
     const { root, dispose } = mount();
     try {
@@ -102,7 +102,7 @@ describe("open-comments review item", () => {
 
   it("edits a result in place: the one underlying block changes, not a copy", async () => {
     load();
-    vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(group("open")));
+    vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(group("open")) }));
     openCommentReviewInSidebar("graph");
     const { root, dispose } = mount();
     try {
@@ -120,7 +120,7 @@ describe("open-comments review item", () => {
 
   it("collapsing the item mounts no query; expanding runs it", async () => {
     load();
-    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(group("open")));
+    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(group("open")) }));
     setRightSidebar([{ kind: "query", scope: "graph", page: "", pageKind: "page", collapsed: true }]);
     applySidebarSession({ right: true, items: rightSidebar() });
     const { root, dispose } = mount();

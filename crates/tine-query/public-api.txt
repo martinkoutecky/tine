@@ -510,6 +510,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::DisplayDraft
 pub fn tine_query::ir::DisplayDraft::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_query::ir::ExecutionContext
 pub tine_query::ir::ExecutionContext::current_page: core::option::Option<alloc::string::String>
+pub tine_query::ir::ExecutionContext::day: core::option::Option<i64>
 impl tine_query::ir::ExecutionContext
 pub fn tine_query::ir::ExecutionContext::none() -> tine_query::ir::ExecutionContext
 impl core::clone::Clone for tine_query::ir::ExecutionContext
@@ -744,6 +745,9 @@ pub fn tine_query::macro_text::MacroExtent::fmt(&self, &mut core::fmt::Formatter
 impl core::marker::StructuralPartialEq for tine_query::macro_text::MacroExtent
 impl serde_core::ser::Serialize for tine_query::macro_text::MacroExtent
 pub fn tine_query::macro_text::MacroExtent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
+pub fn tine_query::macro_text::format_macro_literal(&str, core::option::Option<&str>) -> alloc::string::String
+pub fn tine_query::macro_text::format_query_macro(&str, tine_query::FormFamily) -> alloc::string::String
 pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::query_macro_extent(&str) -> core::option::Option<tine_query::macro_text::MacroExtent>
 pub fn tine_query::macro_text::recognizable_macro(&str, &str) -> core::result::Result<(), tine_query::ir::Diagnostic>
@@ -776,6 +780,7 @@ pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir
 pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
 pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
 pub fn tine_query::print::quote_str(&str) -> alloc::string::String
+pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, impl core::ops::function::FnOnce(&str) -> alloc::string::String) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String
 pub fn tine_query::print::word(&str) -> alloc::string::String
 pub mod tine_query::query_edn

@@ -201,6 +201,7 @@ export type QueryResult = {
 /** The runtime inputs an execution binds against (§4.4, §7.1, R5). */
 export interface ExecutionContext {
   current_page?: string;
+  day?: number;
 }
 
 /** One row of `query_explain_empty` (Q14, N19): a top-level conjunct, the anchor
@@ -267,11 +268,6 @@ export type QueryPrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 *  caller cannot pick a dialect that contradicts the name it is about to write. */
 export function macroTextDialect(macroName: string): QueryTextDialect {
   return formFamilyForMacroName(macroName) === "tql" ? "macro_tql" : "macro_query";
-}
-
-/** The print dialect that re-emits a macro of this name. */
-export function macroPrintDialect(macroName: string): QueryPrintDialect {
-  return formFamilyForMacroName(macroName) === "tql" ? "tql_macro" : "og";
 }
 
 /** The print dialect that re-emits the query the way it was AUTHORED. */

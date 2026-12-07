@@ -76,8 +76,8 @@ function mountThreePages() {
       { kind: "page" as const, name: "Gamma", pageKind: "page" as const },
     ],
   });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   const root = document.createElement("div");
   document.body.appendChild(root);
   document.title = "";
@@ -93,8 +93,8 @@ describe("right-sidebar drag reorder (GH #211)", () => {
     if (state === "empty file") loadSingle({ ...pageDto("Empty"), id: "pages/Empty.md", blocks: [] });
     else vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     applySidebarSession({ right: true, items: [{ kind: "page", name: "Empty", pageKind: "page" }] });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <><div data-pane-id="main"><Block id="Source-root" /></div><RightSidebar /></>, root);
     try {

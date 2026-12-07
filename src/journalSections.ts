@@ -29,8 +29,8 @@ export async function locateSectionsPages(): Promise<string[]> {
   const parsed = await readOwned(owner, backend().parseQuery(markerQuery(JOURNAL_SECTIONS_MARKER), "og"));
   if (parsed.kind === "stale") return [];
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  return result.kind === "current" && result.value.anchor === "page"
-    ? result.value.pages.map((page) => page.name).sort(comparePageListNames) : [];
+  return result.kind === "current" && result.value.answer.anchor === "page"
+    ? result.value.answer.pages.map((page) => page.name).sort(comparePageListNames) : [];
 }
 
 export type SectionItem = { kind: "upcoming" | "query" | "begin-query"; id: string; raw: string; format: Format };

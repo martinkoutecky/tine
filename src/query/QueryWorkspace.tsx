@@ -49,14 +49,17 @@ import type {
   QueryHit,
   QueryPageScope,
   RefGroup,
+  Served,
 } from "../types";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { createQueryRegistryAccess } from "./QueryBuilderView";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryRecordColumns } from "../queryResultColumns";
 import { QueryResultsSelection } from "./QueryResultsSelection";
+import { sharedQueryResult } from "../queryResultCache";
+import type { ExecutionContext } from "./queryIr";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
-import { QUERY_MACRO_NAMES } from "../text";
+import { formatQueryMacro } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
 import { bothFamilies } from "../queryTwin";
@@ -114,7 +117,7 @@ export interface MaterializeQueryDependencies {
   /** One graph-scale search; optional page membership is independent of the
    * physical-page restriction. Effective views order and sample their own
    * sections before bounding. Native refusal rejects; callers show the error. */
-  runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane: string, explain: boolean, scope?: QueryPageScope, pageMatchScope?: FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }): Promise<QueryExecution>;
+  runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane: string, explain: boolean, scope?: QueryPageScope, pageMatchScope?: FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }): Promise<Served<QueryExecution>>;
 }
 
 export type MaterializeQueryResult =
@@ -129,8 +132,8 @@ export interface QueryWorkspaceDependencies extends MaterializeQueryDependencies
   /** Close this surface's two native cancellation lanes; O(1), no graph write. */
   closeSearchWorkspace?(workspace: string, bindingGeneration: number): Promise<void>;
   parseQuery(source: string, dialect: QueryTextDialect): Promise<ParsedQuery>;
-  queryRun(query: Query, view: ViewSettings): Promise<QueryResult>;
-  queryExplainEmpty(query: Query, view: ViewSettings): Promise<ExplainEmptyResult>;
+  queryRun(query: Query, view: ViewSettings, context: ExecutionContext): Promise<Served<QueryResult>>;
+  queryExplainEmpty(query: Query, view: ViewSettings, context: ExecutionContext): Promise<ExplainEmptyResult>;
 }
 
 export interface QueryWorkspaceProps {
@@ -144,7 +147,6 @@ export interface QueryWorkspaceProps {
 /** The query block's text and its properties, in the order they have always been written. */
 async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceKind" | "presentation" | "pageMatchScope" | "pagePresentation" | "blockPresentation" | "pageDisplay" | "blockDisplay" | "resultKinds">, deps: MaterializeQueryDependencies): Promise<{ query: string; properties: Array<[string, string]> }> {
   const source = input.source.trim();
-  const dsl = input.sourceKind === "search" ? friendlySearchToSavedDsl(source) : source;
   const properties: Array<[string, string]> = [];
   if (input.presentation !== "list") properties.push(["tine.view", input.presentation]);
   if (input.sourceKind === "search" && input.pageMatchScope) properties.push(["tine.page-match-scope", input.pageMatchScope]);
@@ -157,12 +159,14 @@ async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceK
       properties: [],
     })) if (value !== null) properties.push([key, value]);
   }
-  if (input.sourceKind === "search") return { query: `{{${QUERY_MACRO_NAMES[0]} ${dsl}}}`, properties };
-  const saved = await readOwned(bindingOwner(), deps.serializeDsl(dsl));
+  if (input.sourceKind === "search") {
+    return { query: formatQueryMacro(friendlySearchToSavedDsl(source)), properties };
+  }
+  const saved = await readOwned(bindingOwner(), deps.serializeDsl(source));
   if (saved.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
   // A converted DSL workspace becomes one ordinary query block. Its effective
   // display must also be singular so the saved block keeps its sort/sample.
-  if (input.blockDisplay && queryWorkspaceDsl(dsl).dialect === "macro_tql") {
+  if (input.blockDisplay && queryWorkspaceDsl(source).dialect === "macro_tql") {
     for (const [key, value] of displayPropertyPatch({ ...input.blockDisplay, view: input.blockPresentation ?? input.presentation })) {
       if (value !== null) properties.push([key, value]);
     }
@@ -183,7 +187,7 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   if (expressible?.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
   if (query.source.kind === "advanced" || expressible?.value) {
     // The argument is in the dialect it was typed in: a Tine macro stays one.
-    return { query: input.dialect === "macro_tql" ? input.macro : `{{${QUERY_MACRO_NAMES[0]} ${input.argument}}}`, properties: [] };
+    return { query: input.dialect === "macro_tql" ? input.text : formatQueryMacro(input.argument), properties: [] };
   }
   const printed = await readOwned(owner, api.printQuery(query, view, "tql_macro"));
   if (printed.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
@@ -191,7 +195,7 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   const properties: Array<[string, string]> = [];
   if (view.sort?.length) properties.push(["tine.sort", view.sort.map(([field, direction]) => `${field} ${direction}`).join("; ")]);
   if (view.sample != null) properties.push(["tine.sample", String(view.sample)]);
-  return { query: `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`, properties };
+  return { query: formatQueryMacro(printed.value, "tql"), properties };
 }
 
 /** Is the input this attempt captured still the one the user is looking at?
@@ -231,7 +235,7 @@ export async function materializeQueryWorkspace(
     try {
       const search = await readOwned(owner, deps.runGraphSearch(input.source.trim(), 0, 0, `query-workspace:${input.routeId}:materialize`, true));
       if (search.kind === "stale") return { ok: false, kind: "error", message: t("query-save-graph-changed") };
-      const execution = search.value;
+      const { answer: execution } = search.value;
       if (!isCurrent()) return superseded();
       if (execution.cancelled) return { ok: false, kind: "invalid-query", message: t("query-save-validation-superseded") };
       if (execution.diagnostics.length) return { ok: false, kind: "invalid-query", message: execution.diagnostics.map((item) => item.message).join(" · ") };
@@ -325,8 +329,8 @@ function defaultDependencies(): QueryWorkspaceDependencies {
     runGraphSearch: (source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views) =>
       api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled()),
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),
-    queryRun: (query, view) => api.queryRun(query, view),
-    queryExplainEmpty: (query, view) => api.queryExplainEmpty(query, view),
+    queryRun: (query, view, context) => api.queryRun(query, view, context),
+    queryExplainEmpty: (query, view, context) => api.queryExplainEmpty(query, view, context),
   };
 }
 
@@ -570,20 +574,15 @@ function AdvancedModal(props: {
     const owner = latestOwner(edits, "print", graphOwner(() => mounted));
     try {
       const source = queryWorkspaceDsl(dsl());
-      if (source.dialect === "macro_tql") {
-        const printed = await readOwned(owner, backend().printQuery(next.query, next.view, "tql_macro"));
-        if (printed.kind === "stale" || !owner()) return;
-        setDsl(`{{${source.name} ${printed.value}}}`);
-      } else {
-        // OG text stays OG when it can say the edit; otherwise it becomes a
-        // Tine query (D-18) rather than silently losing the condition.
+      let family: "tql" | "edn" = "tql";
+      if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
         if (expressible.kind === "stale" || !owner()) return;
-        const printed = await readOwned(owner, backend().printQuery(next.query, next.view, expressible.value ? "og" : "tql_macro"));
-        if (printed.kind === "stale" || !owner()) return;
-        setDsl(!expressible.value ? `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`
-          : source.wrapped ? `{{${source.name} ${printed.value}}}` : printed.value);
+        if (expressible.value) family = "edn";
       }
+      const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
+      if (printed.kind === "stale" || !owner()) return;
+      setDsl(family === "tql" || source.wrapped ? formatQueryMacro(printed.value, family) : printed.value);
       setError(null);
     } catch (failure) {
       // The printer owns the refusal; leave the draft unchanged on failure.
@@ -839,8 +838,8 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   const blockView = createMemo(() => queryDisplaySettings(blockDisplay(), {}, blockPresentation() ?? presentation()));
   const executionScope = {};
   const answerDay = createAnswerDay();
-  const [asOfDay, setAsOfDay] = createSignal<number | null>(null);
-  answerDay.follow(asOfDay);
+  const identity = () => JSON.stringify([props.route.id, source().trim(), sourceKind(), explain(), pageMatchScope(), pageView(), blockView(), props.route.resultKinds, sourceKind() === "search" && pinyinMatchingEnabled()]);
+  const questionKey = () => `workspace\0${identity()}\0${answerDay.day()}`;
   const subscription = createQuerySubscription(() => {
     if (!source().trim()) return undefined;
     if (sourceKind() === "search") return { kind: "search", source: source().trim(),
@@ -848,7 +847,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     if (props.route.resultKinds === PAGES_AND_BLOCKS) return { kind: "full" };
     const dsl = queryWorkspaceDsl(source().trim());
     return { kind: "source", source: dsl.argument, dialect: dsl.dialect };
-  }, answerDay.day);
+  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`]);
   const [execution] = createMembershipResource(
     () => ({
       id: props.route.id,
@@ -860,14 +859,13 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
       blockView: blockView(),
       resultKinds: props.route.resultKinds,
       transliteration: sourceKind() === "search" && pinyinMatchingEnabled(),
+      day: answerDay.day(), key: questionKey(),
     }),
-    () => JSON.stringify([props.route.id, source().trim(), sourceKind(), explain(), pageMatchScope(), pageView(), blockView(), props.route.resultKinds, sourceKind() === "search" && pinyinMatchingEnabled()]),
-    async (request): Promise<QueryExecution> => {
-      const cancelled: QueryExecution = { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: true };
-      const retained = () => readLatestOr(execution, undefined, "search") ?? cancelled;
-      if (!await subscription.ready()) return retained();
+    identity,
+    async (request): Promise<Served<QueryExecution & { as_of_day?: number }> | undefined> => {
+      if (!await subscription.ready()) return undefined;
       if (!request.source) {
-        return { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false };
+        return { rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } };
       }
       const owner = latestOwner(executionScope, "run", graphOwner(() => alive && props.route.id === request.id));
       if (request.sourceKind === "search") {
@@ -881,29 +879,31 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
           request.pageMatchScope,
           { page: request.pageView, block: request.blockView }
         ));
-        return result.kind === "current" && owner() && !result.value.cancelled ? result.value : retained();
+        return result.kind === "current" && owner() && !result.value.answer.cancelled ? result.value : undefined;
       }
       const source = queryWorkspaceDsl(request.source);
       const parsed = await readOwned(owner, deps().parseQuery(source.argument, source.dialect));
-      if (parsed.kind === "stale" || !owner()) return cancelled;
+      if (parsed.kind === "stale" || !owner()) return undefined;
       setDslReading({ source: request.source, parsed: parsed.value });
-      const result = await readOwned(owner, deps().queryRun(parsed.value.query, queryDisplaySettings(blockDisplay(), parsed.value.view, presentation())));
-      if (result.kind === "stale" || !owner()) return cancelled;
-      setAsOfDay(result.value.as_of_day ?? null);
+      const context = { day: request.day }, view = queryDisplaySettings(blockDisplay(), parsed.value.view, presentation());
+      const scope = `${graphMeta()?.root ?? ""}\0${graphEpoch()}`, floor = subscription.floor();
+      const result = await readOwned(owner, sharedQueryResult(scope, request.key, floor,
+        () => deps().queryRun(parsed.value.query, view, context), JSON.stringify([parsed.value.query, view, context])));
+      if (result.kind === "stale" || !owner()) return undefined;
+      const { rev, answer } = result.value;
       // "Pages and blocks" (the block's `tine.result-kinds`): the engine re-reads the same conditions at the
       // other anchor, exactly as the block and the sheet's live preview do (one answerer, queryTwin.ts).
       const twin = request.resultKinds === PAGES_AND_BLOCKS
         ? await bothFamilies(owner, {
-          scope: `${graphMeta()?.root ?? ""}\0${graphEpoch()}`, key: `workspace\0${request.id}\0${request.source}\0${subscription.revision()}\0${subscription.publication()}`,
-          query: parsed.value.query, view: queryDisplaySettings(blockDisplay(), parsed.value.view, presentation()), own: result.value,
+          scope, key: request.key, floor, query: parsed.value.query, view, context, own: result.value,
         })
         : undefined;
-      if (request.resultKinds === PAGES_AND_BLOCKS && (!twin || !owner())) return cancelled;
-      const explanation = request.explain && result.value.total === 0 && !(result.value.diagnostics ?? []).some((item) => !item.disabled)
-        ? await readOwned(owner, deps().queryExplainEmpty(parsed.value.query, parsed.value.view))
+      if (request.resultKinds === PAGES_AND_BLOCKS && (!twin || !owner())) return undefined;
+      const explanation = request.explain && answer.total === 0 && !(answer.diagnostics ?? []).some((item) => !item.disabled)
+        ? await readOwned(owner, deps().queryExplainEmpty(parsed.value.query, parsed.value.view, context))
         : undefined;
-      if (explanation?.kind === "stale" || !owner()) return cancelled;
-      return irToExecution(result.value, explanation?.value, twin);
+      if (explanation?.kind === "stale" || !owner()) return undefined;
+      return { rev: twin?.rev ?? rev, answer: { ...irToExecution(answer, explanation?.value, twin), as_of_day: answer.as_of_day } };
     },
     (value, id) => value.hits.some((hit) => hit.entity === "block" && hit.block.id === id),
     () => true,
@@ -911,6 +911,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     subscription.revision,
     subscription,
   );
+  answerDay.follow(() => readLatestOr(execution, undefined, "search")?.as_of_day);
 
   // Failure is drawn from `execution.error` below; a read never throws into render.
   const executed = () => {
@@ -986,7 +987,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     try {
       const printed = await readOwned(owner, backend().printQuery(query, reading.parsed.view, "tql_macro"));
       if (printed.kind === "stale" || !owner()) return;
-      const converted = `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`;
+      const converted = formatQueryMacro(printed.value, "tql");
       setConversionUndo({ source: before, converted, pageDisplay: pageDisplay(), blockDisplay: blockDisplay() });
       const { view: _view, ...draft } = reading.parsed.view;
       const pages = { ...draft, ...pageDisplay() }, blocks = { ...draft, ...blockDisplay() };

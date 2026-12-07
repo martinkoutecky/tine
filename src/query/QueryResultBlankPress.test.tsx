@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
-    blockRunResult(JSON.stringify(query).includes("nested") ? [] : groups));
+    ({ rev: "0", answer: blockRunResult(JSON.stringify(query).includes("nested") ? [] : groups) }));
 });
 
 const page = (name: string, roots: string[], readOnly = false): FeedPage =>

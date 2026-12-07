@@ -75,7 +75,7 @@ async function runScenario(s: Scenario): Promise<string[]> {
   // The arrangement page's contents are not this check's question (the
   // backend rewrites its links); an unread page leaves the seeded flat list.
   vi.spyOn(api, "getPage").mockResolvedValue(null);
-  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: s.frontendInventory ?? [] } as never);
+  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: s.frontendInventory ?? [] } } as never);
   installPageIndex();
   resetPageIndex();
   await refreshPageIndex();

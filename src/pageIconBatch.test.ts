@@ -36,11 +36,11 @@ it("an alias resolves relative links from the claimant supplying its icon", asyn
   flushChangeKeys();
   const image = "![](../../assets/logo.png)";
   vi.spyOn(backend(), "pageIcons").mockResolvedValue({ Owner: image });
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
     { key: "plain", name: "Plain", is_journal: false, day: null, target: { kind: "existing", id: "pages/Plain.md", others: [] } },
     { key: "owner", name: "Owner", is_journal: false, day: null, target: { kind: "existing", id: "pages/nested/Owner.md", others: [] } },
     { key: "alias", name: "Alias", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Plain.md", "pages/nested/Owner.md"] } },
-  ] });
+  ] } });
   await refreshPageIndex();
   try {
     await vi.waitFor(() => expect(pageIconOwnerPath("Alias", image)).toBe("pages/nested/Owner.md"));

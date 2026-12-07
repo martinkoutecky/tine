@@ -27,9 +27,9 @@ beforeEach(() => {
   if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
   vi.spyOn(backend(), "setAppBool").mockResolvedValue();
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
 });
 
 afterEach(async () => {

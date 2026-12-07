@@ -6,7 +6,7 @@ import { captureBinding } from "../binding";
 import { bindingOwner, readOwned, type Owned, type Owner } from "../owned";
 import type { Backend } from "../backendInterface";
 import { graphEpoch } from "../graphSession";
-import { changedAny } from "../changeKeys";
+import { changedAny, due, floor } from "../changeKeys";
 import { pageIdentityKey } from "../pageIdentity";
 import type { RefGroup, BlockDto } from "../types";
 
@@ -60,8 +60,8 @@ export function referenceRevision(key: Accessor<string>) {
     setShown(previous => previous.length === ids.length && previous.every((id, i) => id === ids[i]) ? previous : ids);
   };
   // Newly shown zero-revision members do not require a second initial read.
-  const revision = () => changedAny([key(), ...shown()]);
-  return { remember, revision };
+  const keys = () => [key(), ...shown()];
+  return { remember, revision: () => changedAny(keys()), floor: () => floor(keys()), due: () => due(keys()) };
 }
 
 export const referenceKey = (kind: "links" | "text" | "tags" | "tagTable" | "tagTableMembership", name: string) => `${kind}:${pageIdentityKey(name)}`;

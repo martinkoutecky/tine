@@ -130,18 +130,18 @@ it.each(["simple", "advanced", "tql", "table"])("%s query results skip unrelated
   const register = vi.fn(async (_id: string, _request: unknown, _generation: number) => ({ mode: "narrow" as const, rev: String(revision) })); host.registerQuerySubscription = register;
   vi.spyOn(host, "parseQuery").mockResolvedValue({ query: { anchor: "block", filter: { kind: "true" },
     source: { kind: kind === "advanced" ? "advanced" : kind === "tql" ? "tql" : "og", original: source, og_options: "" } }, view: {}, legacy_table: kind === "table" });
-  const run = vi.spyOn(host, "queryRun").mockResolvedValue(blockRunResult(groups(), { ran: ["task"] }));
+  const run = vi.spyOn(host, "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups(), { ran: ["task"] }) });
   const { root, dispose } = mount(() => <Block id="query" />);
   try {
     await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toBe("1"));
     const id = register.mock.calls[0][0];
     run.mockClear(); publish(["unrelated-query"]); await settle(); expect(run).not.toHaveBeenCalled();
-    run.mockResolvedValue(blockRunResult([], { ran: ["task"] })); publish([id]);
+    run.mockResolvedValue({ rev: "0", answer: blockRunResult([], { ran: ["task"] }) }); publish([id]);
     await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toBe("0"));
     expect(run).toHaveBeenCalledTimes(1);
-    run.mockResolvedValue(blockRunResult(groups(), { ran: ["task"] })); publish([], true);
+    run.mockResolvedValue({ rev: "0", answer: blockRunResult(groups(), { ran: ["task"] }) }); publish([], true);
     await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toBe("1"));
-    run.mockResolvedValue(blockRunResult([], { ran: ["task"] })); revision += 2; publish();
+    run.mockResolvedValue({ rev: "0", answer: blockRunResult([], { ran: ["task"] }) }); revision += 2; publish();
     await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toBe("0"));
   } finally { dispose(); host.registerQuerySubscription = original; }
 });
@@ -154,14 +154,14 @@ it("a newly mounted query uses its registration snapshot while a publication eve
   host.registerQuerySubscription = async () => ({ mode: "narrow", rev: hostRevision });
   vi.spyOn(host, "parseQuery").mockResolvedValue({ query: { anchor: "block", filter: { kind: "true" },
     source: { kind: "og", original: "(task TODO)", og_options: "" } }, view: {} });
-  const run = vi.spyOn(host, "queryRun").mockResolvedValue(blockRunResult(groups()));
+  const run = vi.spyOn(host, "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   const first = mount(() => <Block id="query" />);
   let second: ReturnType<typeof mount> | undefined;
   try {
     await vi.waitFor(() => expect(first.root.querySelector(".query-count")?.textContent).toBe("1"));
     // The old DTO remains strongly held by this first view. The host has
     // published a newer snapshot but its summary has not reached JS yet.
-    hostRevision = "11"; run.mockResolvedValue(blockRunResult([])); run.mockClear();
+    hostRevision = "11"; run.mockResolvedValue({ rev: "0", answer: blockRunResult([]) }); run.mockClear();
     second = mount(() => <Block id="query" />);
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(second!.root.querySelector(".query-count")?.textContent).toBe("0"));
@@ -180,7 +180,7 @@ it("a query in a published export renders its rows without a change subscription
   host.registerQuerySubscription = published.registerQuerySubscription;
   vi.spyOn(host, "parseQuery").mockResolvedValue({ query: { anchor: "block", filter: { kind: "true" },
     source: { kind: "og", original: "(task TODO)", og_options: "" } }, view: {} });
-  vi.spyOn(host, "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(host, "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   const { root, dispose } = mount(() => <Block id="query" />);
   try {
     await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toBe("1"));
@@ -190,7 +190,7 @@ it("a query in a published export renders its rows without a change subscription
 
 it("the export dialog receives the query's legacy columns and sort", async () => {
   load("{{query (task TODO)}}\nquery-table:: true\nquery-properties:: [:owner :block]\nquery-sort-by:: owner\nquery-sort-desc:: false");
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   setQueryExportRequest(null);
   const { root, dispose } = mount(() => <Block id="query" />);
   try {
@@ -258,7 +258,7 @@ it.each(["(and)", "(sort-by created-at)"])("restores the empty state after remov
     view: {},
     ...(text === "(task TODO)" ? {} : { og_hint: { bare: [], no_conditions: true, rewrites: [] } }),
   }));
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   vi.spyOn(backend(), "printQuery").mockResolvedValue(blank);
   const { root, dispose } = mount(() => <Block id="query" />);
@@ -281,7 +281,7 @@ it.each(["(and)", "(sort-by created-at)"])("authored no-condition query %s also 
     query: { anchor: "page", filter: { kind: "and", items: [] }, source: { kind: "og", original: blank, og_options: "" } },
     view: {}, og_hint: { bare: [], no_conditions: true, rewrites: [] },
   });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   const { root, dispose } = mount(() => <Block id="query" />);
   try {
     await settle();
@@ -299,10 +299,10 @@ it.each(["block", "page"] as const)("derives %s column choices from results befo
     query: { anchor, filter: { kind: "true" }, source: { kind: "tql", original: "-- task TODO", og_options: "" } },
     view: {},
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(anchor === "block" ? blockRunResult(groups()) : {
+  vi.spyOn(backend(), "queryRun").mockResolvedValue(anchor === "block" ? { rev: "0", answer: blockRunResult(groups()) } : { rev: "0", answer: {
     anchor: "page", pages: [{ path: "pages/Result.md", name: "Result", kind: "page", properties: [["owner", "Ada"]] }],
     diagnostics: [], report: { supported: true, ran: [], ignored: [] }, total: 1, exceeded: false,
-  });
+  } });
   const { root, dispose } = mount(() => <Block id="query" />);
   try {
     await vi.waitFor(() => expect(root.querySelector(anchor === "page" ? ".query-page-link" : ".query-group")).not.toBeNull());
@@ -319,7 +319,7 @@ describe("B1: a TQL block executes through query_run", () => {
     vi.spyOn(backend(), "parseQuery").mockImplementation(async (...args) => ({
       ...await parse(...args), block_presentation: "board",
     }));
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".sheet-board")).not.toBeNull());
@@ -331,7 +331,7 @@ describe("B1: a TQL block executes through query_run", () => {
       byId: Object.fromEntries([...ids.map((id) => [id, node(id, TQL_MACRO)]), ["todo", node("todo", "TODO A tracked row")]]),
       pages: [page([...ids, "todo"])], feed: ["Sheet"], loaded: true,
     });
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     const { root, dispose } = mount(() => <>{ids.map((id) => <Block id={id} />)}</>);
     try {
       await vi.waitFor(() => expect(root.querySelectorAll(".query-count")).toHaveLength(20));
@@ -357,10 +357,10 @@ describe("B1: a TQL block executes through query_run", () => {
 
   it("shows a parser diagnostic without claiming an empty answer", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       ...blockRunResult([], { ran: [], ignored: [], supported: false }),
       diagnostics: [{ kind: "syntax", message: "Invalid condition", disabled: false }],
-    });
+    } });
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({
       query: {
         anchor: "block", filter: { kind: "raw", text: "-- task TODO", diagnostic_kind: "syntax" },
@@ -384,10 +384,10 @@ describe("B1: a TQL block executes through query_run", () => {
       query: { anchor: "page", filter: { kind: "true" }, source: { kind: "advanced", original: source, og_options: "" } },
       view: {},
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       anchor: "page", pages: [{ path: "pages/Kalem.md", name: "Kalem", kind: "page", properties: [["type", "Program"]] }],
       diagnostics: [], report: { supported: true, ran: ["page-property"], ignored: [] }, total: 1, exceeded: false,
-    });
+    } });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-page-link")?.textContent).toContain("Kalem"));
@@ -413,7 +413,7 @@ describe("B1: a TQL block executes through query_run", () => {
       matched_total: 43,
       exceeded: true,
     };
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(answer);
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: answer });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -454,7 +454,7 @@ describe("B1: a TQL block executes through query_run", () => {
         matched_total: 2,
         exceeded: false,
       };
-      vi.spyOn(backend(), "queryRun").mockResolvedValue(answer);
+      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: answer });
 
       const { root, dispose } = mount(() => <Block id="query" />);
       try {
@@ -477,7 +477,7 @@ describe("B1: a TQL block executes through query_run", () => {
 
   it("renders its rows, and hands the evaluator the IR rather than a printed string", async () => {
     load(TQL_MACRO);
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -503,7 +503,7 @@ describe("B1: a TQL block executes through query_run", () => {
 
   it("renders query_explain_empty when the run comes back empty (Q14, N19)", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     const explain: ExplainEmptyResult = {
       rows: [
         { conjunct: "task = TODO", alone: 12, without: 0 },
@@ -530,6 +530,7 @@ describe("B1: a TQL block executes through query_run", () => {
       expect(text).toContain("page = [[Nowhere]]");
       expect(text).toContain("task = TODO");
       expect(explainEmpty).toHaveBeenCalledTimes(1);
+      expect(explainEmpty.mock.calls[0][2]?.day).toEqual(expect.any(Number));
     } finally {
       dispose();
     }
@@ -551,7 +552,7 @@ describe("why empty? describes an answer, not the absence of one", () => {
       await gate;
       return parsedAs(text);
     });
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     const explainEmpty = vi.spyOn(backend(), "queryExplainEmpty");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -585,7 +586,7 @@ describe("Q4b: Display saves through the query block", () => {
     const result = groups();
     result[0].blocks[0].raw = "TODO flashcard\ncard-ease-factor:: 2.5\nowner:: Ada";
     result[0].blocks[0].properties = [["card-ease-factor", "2.5"], ["owner", "Ada"]];
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(result));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(result) });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-table")).not.toBeNull());
@@ -606,7 +607,7 @@ describe("Q4b: Display saves through the query block", () => {
     vi.spyOn(backend(), "parseQuery").mockImplementation(async (...args) => ({ ...await parse(...args), legacy_table: true }));
     const result = groups();
     result[0].blocks[0].properties = [["owner", "Ada"], ["status", "active"], ["id", "row-id"], ["template", "sample"]];
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(result));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(result) });
     const print = vi.spyOn(backend(), "printQuery");
     let mounted = mount(() => <Block id="query" />);
     const headers = () => [...mounted.root.querySelectorAll(".query-table th")].map(th => th.textContent?.replace(/[▲▼]/g, "").trim());
@@ -655,7 +656,7 @@ describe("Q4b: Display saves through the query block", () => {
 
   it("adding a count does not persist an unchosen grouping", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -670,7 +671,7 @@ describe("Q4b: Display saves through the query block", () => {
 
   it("saves an explicit empty grouping when None is chosen from an unset view", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -685,7 +686,7 @@ describe("Q4b: Display saves through the query block", () => {
 
   it("offers Page as a table column and writes it on the query block (GH #606)", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -708,7 +709,7 @@ describe("Q4b: Display saves through the query block", () => {
 
   it("sorts a query table's Page header locally and never writes the query view (D8/D11)", async () => {
     load(`${TQL_MACRO}\ntine.view:: table`);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -761,7 +762,7 @@ function parsedAs(text: string): ParsedQuery {
 describe("B4: the query text pane", () => {
   it("debounces: a burst of keystrokes asks the engine once, for the last text", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -787,7 +788,7 @@ describe("B4: the query text pane", () => {
 
   it("drops a late answer for text the user has since retyped (I-20)", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -821,7 +822,7 @@ describe("B4: the query text pane", () => {
 
   it("keeps the last-good rows visible and greyed under the parser's own message", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -851,7 +852,7 @@ describe("B4: the query text pane", () => {
 
   it("says the options map is edited elsewhere instead of asking the engine to parse one", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -899,7 +900,7 @@ async function saveThroughPane(root: HTMLElement, text: string): Promise<void> {
 describe("B5: the save path chooses the name and answers NotApplicable", () => {
   it("keeps another block editor's focus when a delayed crossing notice arrives", async () => {
     load("{{query (task TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
     vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
@@ -925,7 +926,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("keeps Escape's query focus when a pending dialect-crossing save finishes after the editor closes", async () => {
     load("{{query (task TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
     vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
@@ -957,7 +958,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
       query: { anchor: "block", filter: { kind: "leaf", leaf: { kind: "attr", attr: "task", op: "in", value: { kind: "list", items: [{ kind: "text", text: "TODO" }] } } },
         source: { kind: "og", original: "(task TODO)", og_options: '{:title "Tasks"}' } }, view: {},
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue('(task DONE) {:title "Tasks"}');
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -981,7 +982,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it.each([[true, ""], [false, ""], [true, "Notes: "]] as const)("keeps keyboard focus after Save query text (OG expressible: %s, prefix: %s), then Escape returns to the query", async (expressible, prefix) => {
     load(`${prefix}{{query (task TODO)}}`);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(expressible);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -1010,7 +1011,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   // GH #619 c6 (D-20261018-Q619, UI1): Done is bottom-right under the conditions, not a top-right float.
   it("puts Done at the end of the Edit panel, in a trailing action row", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -1030,7 +1031,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("puts Save query text at the trailing end with its dismiss just left of it: Done when clean, Cancel with unsaved text", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -1055,7 +1056,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("switching the view from the View panel keeps the authored query text", async () => {
     load("{{query (todo TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     // The reading as the Rust bridge serializes it: empty lists are present, not absent.
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({
       query: { anchor: "block", filter: { kind: "true" }, diagnostics: [],
@@ -1078,7 +1079,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("reports a frozen rewrite refusal without changing the block or showing a crossing notice", async () => {
     load("{{query (task TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -1105,7 +1106,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("edits the second of two identical macros without changing the first", async () => {
     load("{{query (task TODO)}} and {{query (task TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -1137,7 +1138,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   it("refuses an in-flight edit when the authored macro's raw extent moves", async () => {
     const original = "{{query (task TODO)}} and {{query (task TODO)}}";
     load(original);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     let finishPrint: ((text: string) => void) | undefined;
     vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) =>
@@ -1175,7 +1176,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
   });
   it("keeps {{query}} for an OG-expressible edit, and an empty view adds no property line", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     const print = vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
 
@@ -1195,7 +1196,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
 
   it("crosses a {{query}} block to {{tine-query}} when OG cannot express it, carrying the view (Y2)", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     const print = vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
     // The pane's parse answers with the session's own view, so state one worth
@@ -1222,7 +1223,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
 
   it("answers a NotApplicable refusal by switching dialect, not by showing it", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     // `og_expressible` said yes; the printer refuses anyway. This is the ONE
     // caller entitled to see `NotApplicable`.
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
@@ -1257,7 +1258,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
 
   it("writes nothing and renders the printer's own message for any other refusal (I-9, I-4)", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     // Only the MACRO print refuses. The pane keeps showing the query's text, or
     // there would be nothing to type into and the refusal would be untestable.
@@ -1310,7 +1311,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
 
   it("writes tine.col-aggregates on a NON-crossing save and leaves (aggregate …) out of the text", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     // The engine's merged `group_by` is a canonical field id (P5B): a bare
@@ -1344,7 +1345,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
   // redundant `tine.sort::` beside a `(sort-by …)` OG spelling. Left skipped on purpose.
   it.skip("keeps (sort-by a desc) in the OG text AND gains tine.sort:: a desc", async () => {
     load('{{query (task TODO) (sort-by a desc)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO) (sort-by a desc)");
     parseWithView({ sort: [["a", "desc"]] });
@@ -1370,7 +1371,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
   // redundant `tine.sort::` beside a `(sort-by …)` OG spelling. Left skipped on purpose.
   it.skip("drops tine.sort when the sort is removed, so the removal survives a reparse", async () => {
     load('{{query (task TODO)}}\ntine.sort:: a desc');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     // The builder removed the sort: the session's view no longer carries one.
@@ -1399,7 +1400,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
   // redundant `tine.sort::` beside a `(sort-by …)` OG spelling. Left skipped on purpose.
   it.skip("persists all six §7.6 fields, so the block re-parses to the saved view", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     const saved: ViewSettings = {
@@ -1439,7 +1440,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
 
   it("leaves an untouched block byte-identical (no save, no property lines)", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
     parseWithView({ sort: [["a", "desc"]], aggregates: [["", "count"]] });
@@ -1459,7 +1460,7 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
 
   it("writes nothing at all when the page is not writable", async () => {
     load('{{query (task TODO)}}', { readOnly: true });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     parseWithView({ sort: [["a", "desc"]] });
@@ -1490,12 +1491,12 @@ describe("B6: directive migration for blocks that stay {{query}}", () => {
 describe("B7: an unknown head reads as 'returned no results', never as 'ignored'", () => {
   it("leads the run's diagnostics with what actually happened", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       ...blockRunResult([]),
       diagnostics: [
         { message: "`frobnicate` isn't something Tine can query", kind: "unknown_head", span: { start: 6, end: 16 } },
       ],
-    });
+    } });
     vi.spyOn(backend(), "queryExplainEmpty").mockResolvedValue({
       rows: [],
       diagnostics: [],
@@ -1524,12 +1525,12 @@ describe("B7: an unknown head reads as 'returned no results', never as 'ignored'
 
   it("stays silent for a diagnostic that is inside an `off` subtree (§3.5)", async () => {
     load(TQL_MACRO);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       ...blockRunResult(groups()),
       diagnostics: [
         { message: "a disabled condition never ran", kind: "syntax", disabled: true },
       ],
-    });
+    } });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -1568,7 +1569,7 @@ describe("item 9: a query can show pages and blocks together", () => {
     });
     vi.spyOn(backend(), "printQuery").mockResolvedValue("@page and task TODO");
     const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
-      query.anchor === "page" ? pageAnswer() : blockRunResult(groups()));
+      query.anchor === "page" ? { rev: "0", answer: pageAnswer() } : { rev: "0", answer: blockRunResult(groups()) });
     return { run };
   }
 
@@ -1591,7 +1592,7 @@ describe("item 9: a query can show pages and blocks together", () => {
       expect(root.querySelector(".query-count")?.textContent).toBe("2");
       const id = register.mock.calls.find(([, request]) => (request as { kind?: string })?.kind === "full")![0];
       run.mockClear();
-      run.mockImplementation(async query => query.anchor === "page" ? pageAnswer() : blockRunResult([]));
+      run.mockImplementation(async query => query.anchor === "page" ? { rev: "0", answer: pageAnswer() } : { rev: "0", answer: blockRunResult([]) });
       for (let i = 0; i < 3; i++) {
         noteQueryInput(); publish([id]);
         await vi.advanceTimersByTimeAsync(1000);
@@ -1628,7 +1629,7 @@ describe("item 9: a query can show pages and blocks together", () => {
     engineByAnchor();
     // Pages: 1 returned of 5 counted (a `sample`). Blocks: complete.
     vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
-      query.anchor === "page" ? { ...pageAnswer(), matched_total: 5 } : blockRunResult(groups()));
+      query.anchor === "page" ? { rev: "0", answer: { ...pageAnswer(), matched_total: 5 } } : { rev: "0", answer: blockRunResult(groups()) });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-page-link")?.textContent).toContain("Twin"));
@@ -1693,7 +1694,7 @@ describe("GH #850: the Edit gear toggles the query editor", () => {
   };
   function arrange() {
     load("{{query (task TODO)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: sourceFilter, view: {} });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   }

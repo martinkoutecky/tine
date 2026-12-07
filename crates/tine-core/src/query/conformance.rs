@@ -829,6 +829,7 @@ fn resolution_replaces_the_provisional_inspection_diagnostic() {
         &query,
         &tine_query::ir::ExecutionContext {
             current_page: Some("Beta".into()),
+            day: None,
         },
         JournalDate::today(),
     );
@@ -860,6 +861,7 @@ fn og_and_tql_resolve_to_themselves_with_an_empty_report() {
             &query,
             &tine_query::ir::ExecutionContext {
                 current_page: Some("Anywhere".into()),
+                day: None,
             },
             JournalDate::today(),
         );

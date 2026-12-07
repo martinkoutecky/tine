@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { setGraphMeta } from "./graphSession";
-import { EXPORTS_OVERVIEW, ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
+import { ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
+import { EXPORTS_OVERVIEW } from "./render/wasm/lsdoc_wasm_bytes";
 import selectorFixture from "../crates/tine-core/src/query/fixtures/share/page_selector.json";
 
 const created = vi.hoisted(() => ({ calls: [] as [string, unknown][], refuse: new Set<string>() }));
@@ -22,7 +23,7 @@ const absent = null;
 function engine(located: string[], read: (name: string) => unknown, format: "md" | "org" = "md") {
   setGraphMeta({ preferred_format: format } as never);
   vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: { anchor: "page" }, view: {} } as never);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: located.map((name) => ({ name })) } as never);
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: located.map((name) => ({ name })) } } as never);
   vi.spyOn(backend(), "getPage").mockImplementation(async (name: string) => read(name) as never);
 }
 

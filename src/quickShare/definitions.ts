@@ -11,7 +11,7 @@ import {
   node, pageByName, pageRoots, queryBlockRaw, reportPageLoadRefusal, setBlockProperty,
 } from "../document";
 import { SHARE_PROPERTY, ensureExportsPage, locateExportsPages } from "../exportsPage";
-import { queryMacroExtents } from "../text";
+import { formatMacroLiteral, queryMacroExtents } from "../text";
 import { bindingOwner, ownedWhen, readOwned, type Owner, type WriteOwner } from "../owned";
 import type { PageKind } from "../types";
 import { COMMENTS_PROPERTY, stageExportComments } from "../comments";
@@ -52,7 +52,7 @@ export const GRAPH_CHANGED = "graph-changed";
 function carriesQuery(blockId: string, macro: string): boolean {
   const raw = node(blockId)?.raw ?? "";
   const wanted = macro.trim();
-  return queryMacroExtents(raw).some((extent) => `{{${extent.name} ${extent.argument.trim()}}}` === wanted);
+  return queryMacroExtents(raw).some((extent) => formatMacroLiteral(extent.name, extent.argument.trim()) === wanted);
 }
 
 /** Where the share dialog started: the query block it opened on (when its query was not changed), and the query
@@ -168,8 +168,8 @@ async function sharePropertyQuery(bound: Owner) {
   const parsed = await readOwned(owner, backend().parseQuery(`(property ${SHARE_PROPERTY})`, "og"));
   if (parsed.kind === "stale") return null;
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  if (result.kind === "stale" || result.value.anchor !== "block") return null;
-  return result.value;
+  if (result.kind === "stale" || result.value.answer.anchor !== "block") return null;
+  return result.value.answer;
 }
 
 /** Whether block `id` is a definition exactly as markSharePending appended it to an Exports page: a root block

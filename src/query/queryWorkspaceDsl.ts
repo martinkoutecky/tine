@@ -7,8 +7,7 @@ export function queryWorkspaceDsl(source: string) {
   const extent = queryMacroExtent(text);
   if (extent?.start === 0 && extent.end === text.length) {
     const tql = formFamilyForMacroName(extent.name) === "tql";
-    return { argument: extent.argument, dialect: tql ? "macro_tql" as const : "macro_query" as const,
-      macro: text, wrapped: true, name: extent.name };
+    return { text, argument: extent.argument, dialect: tql ? "macro_tql" as const : "macro_query" as const, wrapped: true };
   }
-  return { argument: text, dialect: "macro_query" as const, macro: `{{query ${text}}}`, wrapped: false, name: "query" };
+  return { text, argument: text, dialect: "macro_query" as const, wrapped: false };
 }

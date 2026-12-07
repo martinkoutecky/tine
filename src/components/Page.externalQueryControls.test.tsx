@@ -33,7 +33,7 @@ it("a pending query reparse cannot let retained controls overwrite the external 
     if (text === "(task DONE)") return new Promise(() => {});
     return reading;
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "printQuery").mockImplementation(async query => "original" in query.source ? query.source.original : "");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
@@ -70,7 +70,7 @@ it("an untouched query sample field cannot revert an external sample edit on blu
     query: { anchor: "block", filter: todoFilter, source: { kind: "og", original: "(task TODO)", og_options: "" } },
     view: { sample: Number(properties?.find(([key]) => key === "tine.sample")?.[1] ?? 0) },
   }));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
@@ -97,7 +97,7 @@ it("an edited query sample draft of the older value is refused, not written over
     query: { anchor: "block", filter: todoFilter, source: { kind: "og", original: "(task TODO)", og_options: "" } },
     view: { sample: Number(properties?.find(([key]) => key === "tine.sample")?.[1] ?? 0) },
   }));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
@@ -128,7 +128,7 @@ const mountSampleQuery = async () => {
     query: { anchor: "block", filter: todoFilter, source: { kind: "og", original: "(task TODO)", og_options: "" } },
     view: { sample: Number(properties?.find(([key]) => key === "tine.sample")?.[1] ?? 0) },
   }));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));

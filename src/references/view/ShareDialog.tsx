@@ -4,7 +4,7 @@ import { DialogActions } from "../../components/DialogActions";
 import { backend } from "../../backend";
 import { bindingCurrent, captureBinding } from "../../binding";
 import { appendQueryBlock, blockProperty, blockWritable, setBlockProperty } from "../../document";
-import { QUERY_MACRO_NAMES } from "../../text";
+import { formatQueryMacro } from "../../text";
 import { EXPORT_PROPERTY, SHARE_PROPERTY, ensureExportsPage, pageSelectorMacro, selectorPageName } from "../../exportsPage";
 import { graphOwner, readOwned } from "../../owned";
 import { readLatestOr, readOr } from "../../resourceRead";
@@ -125,22 +125,16 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
     const owner = graphOwner(() => mounted && ticket === edits.n);
     try {
       const source = queryWorkspaceDsl(queryMacro() ?? "");
-      let printed: string;
-      if (source.dialect === "macro_tql") {
-        const answer = await readOwned(owner, backend().printQuery(next.query, next.view, "tql_macro"));
-        if (answer.kind === "stale" || !owner()) return;
-        printed = `{{${source.name} ${answer.value}}}`;
-      } else {
-        // OG text stays OG when it can say the edit; otherwise it becomes a Tine query (D-18).
+      let family: "tql" | "edn" = "tql";
+      if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
         if (expressible.kind === "stale" || !owner()) return;
-        const answer = await readOwned(owner, backend().printQuery(next.query, next.view, expressible.value ? "og" : "tql_macro"));
-        if (answer.kind === "stale" || !owner()) return;
-        printed = !expressible.value ? `{{${QUERY_MACRO_NAMES[1]} ${answer.value}}}`
-          : source.wrapped ? `{{${source.name} ${answer.value}}}` : `{{${QUERY_MACRO_NAMES[0]} ${answer.value}}}`;
+        if (expressible.value) family = "edn";
       }
+      const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
+      if (printed.kind === "stale" || !owner()) return;
       setBuildError(null);
-      setEdited(printed);
+      setEdited(formatQueryMacro(printed.value, family));
     } catch (failure) {
       if (owner()) setBuildError(failure instanceof Error ? failure.message : String(failure));
     }

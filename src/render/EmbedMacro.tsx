@@ -20,7 +20,7 @@ import { InlineText, PageRef } from "./inline";
 import { styleKnobValues } from "../styleKnobs";
 import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
-import type { PageKind } from "../types";
+import type { PageKind, RefGroup } from "../types";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
 import { t } from "../i18n";
@@ -61,7 +61,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     const answeredKey = answered === undefined ? requested : pageChangeKey(answered);
     return answeredKey === requested ? changed(requested) : `${changed(requested)}\0${changed(answeredKey)}`;
   };
-  const [data] = createMembershipResource(
+  const [data] = createMembershipResource<string, (RefGroup & { embedId?: string }) | null>(
     () => selfPageEmbed() ? null : target(),
     target,
     async () => {
@@ -70,19 +70,19 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
       const g = await resolveBlockBatched(uuid);
       // embedId = the embedded block's own id, so its ref-count badge is hidden
       // inside the embed (OG hide-block-refs-count?); its children keep theirs.
-      return g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, embedId: g.blocks[0]?.id } : null;
+      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
     }
     const pageName = pageTarget();
     if (pageName) {
       // Backend miss → the virtual in-app Guide, matched by bare title (the embed
       // carries no source context to remap the name). No-op for real graphs.
       const result = await readOwned(graphOwner(), backend().getPage(pageName, "page"));
-      if (result.kind === "stale") return null;
+      if (result.kind === "stale") return undefined;
       const p = result.value ?? resolveGuidePageDto(pageName);
       setAnsweredPage(p?.name);
-      return p ? { page: p.name, kind: "page" as PageKind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null;
+      return { rev: "0", answer: p ? { page: p.name, kind: "page" as PageKind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null };
     }
-    return null;
+    return { rev: "0", answer: null };
   }, (value, id) => !!value && blocksContainEdit(value.blocks, id), () => true, false,
   () => blockTarget() ? changed(`block:${blockTarget()}`) : pageRevision());
 

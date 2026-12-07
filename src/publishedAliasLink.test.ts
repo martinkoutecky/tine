@@ -50,7 +50,7 @@ describe("published site: alias links use the core inventory", () => {
     expect(page?.id).toBe("journals/2026_10_26.md");
     expect(page?.blocks[0]?.raw).toBe("Launch journal body");
     // The route names the owner, so its linked references are the journal's own.
-    expect((await api.getBacklinks(link.name)).map((group) => group.page)).toEqual(["Public"]);
+    expect((await api.getBacklinks(link.name)).answer.map((group) => group.page)).toEqual(["Public"]);
   });
 
   it("opens the first owner of an alias declared by two pages", async () => {

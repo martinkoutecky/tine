@@ -48,8 +48,8 @@ async function setup(unlinked = false, opts: { open?: boolean; groups?: RefGroup
     byId: { body: { id: "body", raw: "needle on the page itself", collapsed: false, parent: null, page: "Target", children: [] } },
   });
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Target", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue(opts.groups ?? groups);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(opts.groups ?? groups);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: opts.groups ?? groups });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: opts.groups ?? groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: [], truncated: false } as never);
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <>

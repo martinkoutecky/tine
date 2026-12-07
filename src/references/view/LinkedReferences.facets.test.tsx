@@ -77,7 +77,7 @@ describe("Linked References facet chips follow the text query (GH #173)", () => 
       .join("|");
 
   it("drops facets whose only backlinks no longer match the typed text", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(twoFacetedRoots());
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: twoFacetedRoots() });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue(facetedContext());
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -101,7 +101,7 @@ describe("Linked References facet chips follow the text query (GH #173)", () => 
   // so an active chip was trivially present). It is a guard against the
   // regression the fix could introduce, not a repro of the reported defect.
   it("keeps an already-selected facet visible so it can still be cleared", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(twoFacetedRoots());
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: twoFacetedRoots() });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue(facetedContext());
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -135,13 +135,13 @@ describe("Linked References facet chips follow the text query (GH #173)", () => 
 // references", asserting a finished filter over an unfiltered list.
 describe("Linked References filter summary is honest while indexing (GH #173)", () => {
   it("says filtering is pending instead of reporting a filtered count", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       {
         page: "Journal",
         kind: "journal",
         blocks: [block("one", "A [[My Project]]"), block("two", "B [[My Project]]")],
       },
-    ]);
+    ] });
     // Never resolves: the resource stays in its loading state.
     vi.spyOn(backend(), "getBacklinkFilterContext").mockReturnValue(
       new Promise<BacklinkFilterContext>(() => {})
@@ -173,13 +173,13 @@ describe("Linked References filter summary is honest while indexing (GH #173)", 
 // difference: reference.cljs `frequencies-sort`.)
 describe("Linked References facet chips are alphabetical (GH #433)", () => {
   it("lists chips by name, not by count", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [
       {
         page: "Journal",
         kind: "journal",
         blocks: [block("r1", "x [[My Project]]"), block("r2", "y [[My Project]]"), block("r3", "z [[My Project]]")],
       },
-    ]);
+    ] });
     vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({
       entries: [
         { page: "Journal", kind: "journal", block_id: "r1", text: "x", facets: ["zebra", "beta", "Alpha"] },

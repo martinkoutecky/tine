@@ -163,6 +163,7 @@ impl RenderGraph<'_> {
         let view = anchored_view(&parsed, parsed.query.anchor);
         let context = ExecutionContext {
             current_page: current_page.map(str::to_owned),
+            day: None,
         };
         let Ok(IrAnswer::Result(answer)) = self
             .whole

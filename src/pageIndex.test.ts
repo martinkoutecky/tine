@@ -1,6 +1,6 @@
 import { pageTarget } from "./routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageEntry, PageInventory, PageInventoryEntry, ResolvedPage } from "./types";
+import type { PageEntry, PageInventory, PageInventoryEntry, ResolvedPage, Served } from "./types";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./backend", () => ({ backend: () => backendMock }));
@@ -12,7 +12,7 @@ const file = (name: string, id = `pages/${name.replaceAll("/", "___")}.md`, othe
   entry(name, { kind: "existing", id, others });
 const alias = (name: string, ...owners: string[]) => entry(name, { kind: "alias", owners });
 const absent = (name: string) => entry(name, { kind: "absent", id: `pages/${name.replaceAll("/", "___")}.md` });
-const inventory = (rev: number, ...entries: PageInventoryEntry[]): PageInventory => ({ rev: String(rev), entries });
+const inventory = (rev: number, ...entries: PageInventoryEntry[]): Served<PageInventory> => ({ rev: String(rev), answer: { entries } });
 const page = (name: string): PageEntry => ({
   name,
   kind: "page",
@@ -70,7 +70,7 @@ describe("page index: the one frontend name answerer", () => {
   // publication bumps the inventory signal. While one read is in flight the
   // rest coalesce into one trailing read, which sees the burst's last state.
   it("coalesces an inventory burst during an in-flight read into one trailing read", async () => {
-    let release: (value: PageInventory) => void = () => {};
+    let release: (value: Served<PageInventory>) => void = () => {};
     backendMock.pageInventory.mockResolvedValueOnce(inventory(1, file("old")));
     const { installPageIndex, navigationName, bumpPageInventoryRev } = await load();
     installPageIndex();
@@ -142,14 +142,14 @@ describe("page index: the one frontend name answerer", () => {
 
   // Ported from graph.test "discards an older same-epoch page-inventory response".
   it("drops a response older than the one it holds", async () => {
-    let releaseStale!: (value: PageInventory) => void;
+    let releaseStale!: (value: Served<PageInventory>) => void;
     backendMock.pageInventory.mockResolvedValueOnce(inventory(1, file("Base")));
     const { installPageIndex, refreshPageIndex, navigationName, allPages } = await load();
     installPageIndex();
     await vi.waitFor(() => expect(navigationName("base")).toBe("Base"));
 
     backendMock.pageInventory
-      .mockImplementationOnce(() => new Promise<PageInventory>((resolve) => { releaseStale = resolve; }))
+      .mockImplementationOnce(() => new Promise<Served<PageInventory>>((resolve) => { releaseStale = resolve; }))
       .mockResolvedValueOnce(inventory(3, file("Newest")));
     const older = refreshPageIndex();
     const newer = refreshPageIndex();
@@ -163,9 +163,9 @@ describe("page index: the one frontend name answerer", () => {
   });
 
   it("drops a response from before a graph switch", async () => {
-    let releaseStale!: (value: PageInventory) => void;
+    let releaseStale!: (value: Served<PageInventory>) => void;
     backendMock.pageInventory.mockImplementationOnce(
-      () => new Promise<PageInventory>((resolve) => { releaseStale = resolve; }),
+      () => new Promise<Served<PageInventory>>((resolve) => { releaseStale = resolve; }),
     );
     const { installPageIndex, resetPageIndex, bumpGraphEpoch, navigationName, allPages } = await load();
     installPageIndex();
@@ -289,7 +289,8 @@ it("keeps readable names and reports unreadable files once when a file name can'
   const { refreshPageIndex, resolvedTarget } = await load();
   const { toasts, setToasts } = await import("./toasts");
   setToasts([]);
-  backendMock.pageInventory.mockResolvedValue({ ...inventory(1, file("Good")), unreadable: ["pages/Bad.md"] });
+  const good = inventory(1, file("Good"));
+  backendMock.pageInventory.mockResolvedValue({ ...good, answer: { ...good.answer, unreadable: ["pages/Bad.md"] } });
   await refreshPageIndex();
   await refreshPageIndex();
   expect(resolvedTarget("Good")).toEqual({ kind: "existing", id: "pages/Good.md", others: [] });
@@ -429,7 +430,7 @@ describe("page index: name-only inventory deltas", () => {
   const change = (rev: number, keys: string[], entries: PageInventoryEntry[]) =>
     ({ rev: String(rev), inventoryChanged: true, blockRefCounts: {}, inventoryDelta: { keys, entries } });
 
-  async function answers(fresh: PageInventory) {
+  async function answers(fresh: Served<PageInventory>) {
     const index = await load();
     const graphAnswers = await import("./graphAnswers");
     backendMock.pageInventory.mockResolvedValue(fresh);
@@ -489,7 +490,7 @@ describe("page index: name-only inventory deltas", () => {
     await vi.waitFor(() => expect(index.resolvedTarget("new")?.kind).toBe("existing"));
     expect(backendMock.pageInventory).toHaveBeenCalledTimes(1);
     // A delta while a read is in flight: the trailing read answers instead.
-    let release: (value: PageInventory) => void = () => {};
+    let release: (value: Served<PageInventory>) => void = () => {};
     backendMock.pageInventory.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     index.applyGraphAnswers({ rev: "3", inventoryChanged: true, blockRefCounts: {} });
     await vi.waitFor(() => expect(backendMock.pageInventory).toHaveBeenCalledTimes(2));

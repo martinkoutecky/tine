@@ -11,7 +11,7 @@ it.each([
   ["{{tine-query @block and scheduled > today}}", "@block and scheduled > today", "macro_tql"],
 ])("keeps the source dialect of %s in the Search workspace", async (source, argument, dialect) => {
   const parseQuery = vi.fn(async () => ({ query: { anchor: "block" as const, filter: { kind: "true" as const }, diagnostics: [], source: { kind: "og" as const, original: argument } }, view: {} }));
-  const deps = { parseQuery, queryRun: async () => blockRunResult([]), queryExplainEmpty: vi.fn(),
+  const deps = { parseQuery, queryRun: async () => ({ rev: "0", answer: blockRunResult([]) }), queryExplainEmpty: vi.fn(),
     resolvePage: vi.fn(), createPage: vi.fn(), runGraphSearch: vi.fn(), serializeDsl: vi.fn() } as QueryWorkspaceDependencies;
   const route: QueryRoute = { kind: "query", id: "dialect-proof", sourceKind: "dsl", source, presentation: "list" };
   const router = { route: () => route } as unknown as PaneRouter;
@@ -27,9 +27,9 @@ it.each(["search", "list", "table", "board"] as const)("shows the block body for
   const router = { route: () => route } as unknown as PaneRouter;
   const deps = {
     parseQuery: async () => ({ query: { anchor: "block", filter: { kind: "true" }, diagnostics: [], source: { kind: "og", original: "@block" } }, view: {} }),
-    queryRun: async () => blockRunResult([{ page: "Drafts", kind: "page", format: "md", blocks: [
+    queryRun: async () => ({ rev: "0", answer: blockRunResult([{ page: "Drafts", kind: "page", format: "md", blocks: [
       { id: "draft", raw, marker: "TODO", collapsed: false, children: [] },
-    ] }]),
+    ] }]) }),
     queryExplainEmpty: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), runGraphSearch: vi.fn(), serializeDsl: vi.fn(),
   } satisfies QueryWorkspaceDependencies;
   const root = document.createElement("div");

@@ -298,7 +298,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return [];
     },
     async queryRegistry() {
-      return { rows: [], generation: 0 };
+      return { rev: "0", answer: { rows: [], generation: 0 } };
     },
     async queryOgExpressible() {
       return false;

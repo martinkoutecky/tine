@@ -48,7 +48,7 @@ describe("query table footer", () => {
     const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "TODO Visible row\ncost:: 2", properties: [["cost", "2"]], children: [], collapsed: false }] }];
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ ...blockRunResult(groups), statistics });
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { ...blockRunResult(groups), statistics } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <><Block id="query" /><ContextMenu /></>, root);
     try {

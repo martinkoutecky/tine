@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
-use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, ViewSettings};
+use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, RegistrySnapshot, ViewSettings};
 
 use tine_core::query::registry::Registry;
 use tine_core::query::wire_parse::{parse_query_pair, ParsedQuery, QueryTextDialect};
 use tine_core::query::QueryResult;
-use tine_store::{Cancel, IrAnswer, IrRequest, WholeGraph};
+use tine_store::{Cancel, IrAnswer, IrRequest, Served, WholeGraph};
 
 /// O(source bytes); refuse before parsing or acquiring the registry.
 pub fn validate_query_source(query: &str) -> Result<(), String> {
@@ -38,6 +38,10 @@ pub fn registry(graph: &WholeGraph) -> Result<Arc<Registry>, String> {
         Ok(_) => Err("query-registry: unexpected answer".into()),
         Err(error) => Err(error.to_string()),
     }
+}
+
+pub fn registry_wire(graph: &WholeGraph) -> Result<Served<RegistrySnapshot>, String> {
+    registry(graph).map(|registry| graph.served(registry.snapshot()))
 }
 
 pub fn parse(
@@ -94,8 +98,8 @@ pub fn run_wire(
     view: &ViewSettings,
     context: &ExecutionContext,
     cancel: &Cancel,
-) -> Result<QueryRunAnswer, String> {
-    run(graph, query, view, context, cancel).map(run_answer)
+) -> Result<Served<QueryRunAnswer>, String> {
+    run(graph, query, view, context, cancel).map(|result| graph.served(run_answer(result)))
 }
 
 fn run_answer(result: QueryResult) -> QueryRunAnswer {
@@ -112,9 +116,9 @@ pub fn tagged_pages(
     graph: &WholeGraph,
     name: &str,
     cancel: &Cancel,
-) -> Result<QueryResult, String> {
+) -> Result<Served<QueryResult>, String> {
     match graph.query_ir(IrRequest::TaggedPages { name }, cancel) {
-        Ok(Some(answer)) => QueryResult::try_from(answer),
+        Ok(Some(answer)) => QueryResult::try_from(answer).map(|answer| graph.served(answer)),
         Ok(None) => Err(QUERY_CANCELLED.into()),
         Err(error) => Err(error.to_string()),
     }

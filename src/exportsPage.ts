@@ -14,7 +14,8 @@ import { createPage, exportsPage } from "./document";
 import { errorFamily } from "./errorFamily";
 import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
-import { QUERY_MACRO_NAMES } from "./text";
+import { formatQueryMacro } from "./text";
+import { EXPORTS_OVERVIEW } from "./render/wasm/lsdoc_wasm_bytes";
 import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
 
 export const EXPORTS_PAGE_PROPERTY = EXPORTS_MARKER;
@@ -23,9 +24,6 @@ export const DEFAULT_EXPORTS_PAGE = "Exports";
 export const EXPORT_PROPERTY = "tine.export";
 /** The destination property of a quick share, `<login>/<gist_id>` without the key (contract: `DESTINATION_KEYS`). */
 export const SHARE_PROPERTY = "tine.share";
-/** The overview query, the contract's `definitions_query()` in a query macro. */
-export const EXPORTS_OVERVIEW = `{{${QUERY_MACRO_NAMES[0]} (or (property tine.export) (property tine.share))}}`;
-
 /** The marker pre-block in the page's own format: Org reads a Markdown `key:: value` line as body text. */
 export function exportsMarker(format: Format): string {
   return format === "org"
@@ -39,7 +37,7 @@ export async function locateExportsPages(): Promise<string[]> {
   const parsed = await readOwned(owner, backend().parseQuery(markerQuery(EXPORTS_MARKER), "og"));
   if (parsed.kind === "stale") return [];
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  return result.kind === "current" && result.value.anchor === "page" ? result.value.pages.map((page) => page.name) : [];
+  return result.kind === "current" && result.value.answer.anchor === "page" ? result.value.answer.pages.map((page) => page.name) : [];
 }
 
 /** The exports page's name: the one the marker locates (first by name when several carry it), else a new
@@ -91,5 +89,5 @@ export function selectorPageName(query: Query): string | null {
  *  reopens and saves it: `{{tine-query @page and name = 'Project'}}`. Null when the graph changed meanwhile. */
 export async function pageSelectorMacro(name: string): Promise<string | null> {
   const printed = await readOwned(graphOwner(), backend().printQuery(pageSelectorQuery(name), {}, "tql_macro"));
-  return printed.kind === "current" ? `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}` : null;
+  return printed.kind === "current" ? formatQueryMacro(printed.value, "tql") : null;
 }

@@ -1322,14 +1322,15 @@ pub struct QueryStatistics {
 /// anywhere. `query_run` and `query_explain_empty` therefore take this, and
 /// `crate::resolve_for_execution` is the ONE place it is consumed.
 ///
-/// The execution DAY is deliberately not a field: it is a single snapshot taken
-/// per execution by the resolver, so that a rollover between the page-anchored
-/// and block-anchored halves of one answer is impossible.
+/// A request can name its execution day so that every execution, including
+/// both families of one answer, resolves for that day.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionContext {
     /// The page the query is being rendered on, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_page: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day: Option<i64>,
 }
 
 impl ExecutionContext {

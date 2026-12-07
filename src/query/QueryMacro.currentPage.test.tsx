@@ -146,11 +146,11 @@ async function settle(): Promise<void> {
 describe("query `<% current page %>` dispatch to the focused pane (GH #301)", () => {
   it("binds a read-only query to the currentPage supplied by BEGIN_QUERY", async () => {
     loadQueryDoc("{{query (task TODO)}}");
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groupsFor("todo")));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groupsFor("todo")) });
     const { dispose } = mount(() => <QueryMacro body="query (task TODO)" currentPage="Embedded" />);
     try {
       await vi.waitFor(() => expect(run).toHaveBeenCalled());
-      expect(run.mock.calls[0][2]).toEqual({ current_page: "Embedded" });
+      expect(run.mock.calls[0][2]).toEqual({ current_page: "Embedded", day: expect.any(Number) });
     } finally {
       dispose();
     }
@@ -159,7 +159,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query (and (page <% current page %>) (task TODO))}}");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockImplementation(async () => blockRunResult(groupsFor("todo")));
+      .mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groupsFor("todo")) }));
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -192,7 +192,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query (task TODO)}}");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockImplementation(async () => blockRunResult(groupsFor("plain")));
+      .mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groupsFor("plain")) }));
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { dispose } = mount(() => <Block id="query" />);
     try {
@@ -208,7 +208,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
   it("reviews a focused-page query without sending its bound text to the export", async () => {
     const argument = "(and (task TODO) (not <% current page %>))";
     loadQueryDoc(`{{query ${argument}}}`);
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groupsFor("todo")));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groupsFor("todo")) });
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -228,7 +228,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query [:find (pull ?b [*]) :in $ ?cp :where [?b :block/refs ?cp]] :inputs [<% current page %>]}}", "advanced");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockImplementation(async () => blockRunResult(groupsFor("todo")));
+      .mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groupsFor("todo")) }));
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { dispose } = mount(() => <Block id="query" />);
     try {
@@ -239,7 +239,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
       expect(ranText(calls[0])).not.toContain("<%");
       // The execution context still binds the OWNER page: this form has no
       // `:inputs [:current-page]`, so it is not a focused-pane query (§4.4).
-      expect(calls[0][2]).toEqual({ current_page: "Sheet" });
+      expect(calls[0][2]).toEqual({ current_page: "Sheet", day: expect.any(Number) });
     } finally {
       dispose();
     }
@@ -249,18 +249,18 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query [:find (pull ?b [*]) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/refs ?p]] :inputs [:current-page]}}", "advanced");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockResolvedValue(blockRunResult(groupsFor("todo"), { ran: ["current-page-ref"] }));
+      .mockResolvedValue({ rev: "0", answer: blockRunResult(groupsFor("todo"), { ran: ["current-page-ref"] }) });
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() =>
-        expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Focus A" })
+        expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Focus A", day: expect.any(Number) })
       );
       const callsOnA = runQuery.mock.calls.length;
 
       currentRouter().openPageTarget(pageTarget({ name: "Focus B", pageKind: "page" }));
       await vi.waitFor(() =>
-        expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Focus B" })
+        expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Focus B", day: expect.any(Number) })
       );
       expect(runQuery.mock.calls.length).toBeGreaterThan(callsOnA);
       const callsOnB = runQuery.mock.calls.length;
@@ -277,12 +277,12 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query [:find (pull ?b [*]) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/refs ?p]] :inputs [:current-page]}}", "advanced");
     setGraphMeta({ root: "/tmp/current-page-home", default_home: "Home" } as Parameters<typeof setGraphMeta>[0]);
     const runQuery = vi.spyOn(backend(), "queryRun")
-      .mockResolvedValue(blockRunResult(groupsFor("todo"), { ran: ["current-page-ref"] }));
+      .mockResolvedValue({ rev: "0", answer: blockRunResult(groupsFor("todo"), { ran: ["current-page-ref"] }) });
     const { dispose } = mount(() => <Block id="query" />);
     try {
-      await vi.waitFor(() => expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Home" }));
+      await vi.waitFor(() => expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Home", day: expect.any(Number) }));
       setGraphMeta({ root: "/tmp/current-page-home", default_home: null } as Parameters<typeof setGraphMeta>[0]);
-      await vi.waitFor(() => expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: journalTitle(new Date()) }));
+      await vi.waitFor(() => expect(runQuery.mock.calls.at(-1)?.[2]).toEqual({ current_page: journalTitle(new Date()), day: expect.any(Number) }));
     } finally { dispose(); }
   });
 
@@ -293,14 +293,14 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
       page: "Second", kind: "page",
       blocks: [{ id: "second-hit", raw: "TODO from second [[Public]]", collapsed: false, children: [] }],
     }];
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(rows, { ran: ["current-page-ref", "marker"] }));
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(rows, { ran: ["current-page-ref", "marker"] }) });
     currentRouter().openPageTarget(pageTarget({ name: "Public", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.textContent).toContain("from second"));
       expect(backend().parseQuery).toHaveBeenCalledWith(argument, "macro_query", []);
       expect(ranText(run.mock.calls.at(-1))).toBe(argument);
-      expect(run.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Public" });
+      expect(run.mock.calls.at(-1)?.[2]).toEqual({ current_page: "Public", day: expect.any(Number) });
       expect(root.textContent).not.toContain("No matching blocks");
     } finally { dispose(); }
   });
@@ -309,7 +309,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc('{{query {:query [:find (pull ?b [*]) :where (task ?b "TODO")] :inputs ["example :current-page"]}}}', "advanced");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockResolvedValue(blockRunResult(groupsFor("todo"), { ran: ["task"] }));
+      .mockResolvedValue({ rev: "0", answer: blockRunResult(groupsFor("todo"), { ran: ["task"] }) });
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { dispose } = mount(() => <Block id="query" />);
     try {
@@ -331,7 +331,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
       (query: Query) =>
         new Promise<QueryResult>((resolve) => {
           deferred.set(ranText([query]), (groups) => resolve(blockRunResult(groups)));
-        }),
+        }).then(answer => ({ rev: "0", answer })),
     );
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -355,8 +355,8 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query (and (page <% current page %>) (task TODO))}}");
     let landB: ((result: QueryResult) => void) | undefined;
     const runQuery = vi.spyOn(backend(), "queryRun").mockImplementation(async (query: Query) => {
-      if (ranText([query]).includes("Focus A")) return blockRunResult(groupsFor("rowA"));
-      return new Promise<QueryResult>((resolve) => { landB = resolve; });
+      if (ranText([query]).includes("Focus A")) return { rev: "0", answer: blockRunResult(groupsFor("rowA")) };
+      return new Promise<QueryResult>((resolve) => { landB = resolve; }).then(answer => ({ rev: "0", answer }));
     });
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -377,7 +377,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc('{{query (search "<% current page %>")}}\ntine.view:: search');
     const deferred = new Map<string, (result: QueryExecution) => void>();
     const runGraphSearch = vi.spyOn(backend(), "runGraphSearch").mockImplementation(
-      (query: string) => new Promise<QueryExecution>((resolve) => deferred.set(query, resolve)),
+      (query: string) => new Promise<QueryExecution>((resolve) => deferred.set(query, resolve)).then(answer => ({ rev: "0", answer })),
     );
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -400,7 +400,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query (and (page <% current page %>) (task TODO))}}");
     const runQuery = vi
       .spyOn(backend(), "queryRun")
-      .mockImplementation(async (query: Query) => blockRunResult(groupsFor(ranText([query]))));
+      .mockImplementation(async (query: Query) => ({ rev: "0", answer: blockRunResult(groupsFor(ranText([query]))) }));
     // route starts at journals: no focused page.
     expect(currentRouter().route().kind).toBe("journals");
     const { dispose } = mount(() => <Block id="query" />);
@@ -427,7 +427,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc("{{query (task TODO)}}");
     const argument = queryMacroExtent("{{query (task TODO)}}")?.argument ?? "";
     backendReadsQueries({ [argument]: { form: argument, view: { view: "list", sample: 1 } } });
-    vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groupsFor("todo")));
+    vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groupsFor("todo")) }));
     currentRouter().openPageTarget(pageTarget({ name: "Focus A", pageKind: "page" }));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {

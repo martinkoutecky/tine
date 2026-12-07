@@ -191,7 +191,7 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
 
   it("reports a REFRESH failure after a healthy read without publishing the stale vocabulary", async () => {
     const registry = vi.spyOn(backend(), "queryRegistry")
-      .mockResolvedValueOnce(snapshot([["cost", 12]]))
+      .mockResolvedValueOnce({ rev: "0", answer: snapshot([["cost", 12]]) })
       .mockRejectedValue(unavailable());
     const builder = mountBuilder();
     try {
@@ -221,9 +221,9 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
 
   it("recovers on explicit retry without reopening the sheet or resetting the draft", async () => {
     const registry = vi.spyOn(backend(), "queryRegistry")
-      .mockResolvedValueOnce(snapshot([["cost", 12]]))
+      .mockResolvedValueOnce({ rev: "0", answer: snapshot([["cost", 12]]) })
       .mockRejectedValueOnce(unavailable())
-      .mockResolvedValue(snapshot([["cost", 12]]));
+      .mockResolvedValue({ rev: "0", answer: snapshot([["cost", 12]]) });
     const builder = mountBuilder();
     try {
       const sheet = builder.open();
@@ -270,10 +270,10 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
     let failStale: ((error: unknown) => void) | null = null;
     const registry = vi.spyOn(backend(), "queryRegistry")
       .mockImplementationOnce(() => new Promise((resolve, reject) => {
-        settleStale = resolve;
+        settleStale = value => resolve({ rev: "0", answer: value });
         failStale = reject;
       }))
-      .mockResolvedValue(snapshot([["owner", 3]]));
+      .mockResolvedValue({ rev: "0", answer: snapshot([["owner", 3]]) });
     const builder = mountBuilder();
     try {
       const sheet = builder.open();
@@ -306,7 +306,7 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
   it("shares one failing read and one retry across two mounted builders", async () => {
     const registry = vi.spyOn(backend(), "queryRegistry")
       .mockRejectedValueOnce(unavailable())
-      .mockResolvedValue(snapshot([["cost", 12]]));
+      .mockResolvedValue({ rev: "0", answer: snapshot([["cost", 12]]) });
     const first = mountBuilder();
     const second = mountBuilder();
     try {
@@ -337,8 +337,8 @@ describe("QueryBuilder registry failure handling (RET2-UI)", () => {
   it("keeps the last registry choices visible during a save-triggered re-read", async () => {
     let finish: ((value: RegistrySnapshot) => void) | undefined;
     vi.spyOn(backend(), "queryRegistry")
-      .mockResolvedValueOnce(snapshot([["cost", 12]]))
-      .mockImplementationOnce(() => new Promise<RegistrySnapshot>((resolve) => { finish = resolve; }));
+      .mockResolvedValueOnce({ rev: "0", answer: snapshot([["cost", 12]]) })
+      .mockImplementationOnce(() => new Promise<RegistrySnapshot>((resolve) => { finish = resolve; }).then(answer => ({ rev: "0", answer })));
     const builder = mountBuilder();
     try {
       const sheet = builder.open();
