@@ -77,7 +77,7 @@ impl NativeDocument {
     /// Read a file once, exposing the same tree as `parse` / `parse_org` and
     /// the reader's source map. No format/index semantics change.
     pub fn read(text: &str, org: bool) -> Self {
-        let read = super::parse_outlined(text, org, true);
+        let read = super::read_native_page(text, org, true);
         Self::from_read(text, org, read.document, read.map.expect("mapped read"))
     }
 
@@ -86,7 +86,7 @@ impl NativeDocument {
     /// both (D-20261116-TAGH). Costs one header block read more when the
     /// header has a `tags` line.
     pub fn read_with_tags(text: &str, org: bool) -> Self {
-        let read = super::parse_outlined(text, org, true);
+        let read = super::read_native_page(text, org, true);
         Self::from_read_members(
             text,
             org,

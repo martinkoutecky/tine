@@ -11,24 +11,8 @@ mod tests;
 
 #[cfg(test)]
 thread_local! {
-    /// Whole-document parses and serializations on this thread (tests reset it).
-    static SAVE_WORK: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
-}
-
-/// Count one whole-document parse (every store parse of a page text).
-#[cfg(test)]
-pub(crate) fn counted_parse() {
-    SAVE_WORK.with(|w| w.set((w.get().0 + 1, w.get().1)));
-}
-
-/// This thread's whole-document parses since the last call (tests).
-#[cfg(test)]
-pub(crate) fn take_parses() -> usize {
-    SAVE_WORK.with(|w| {
-        let (parses, serializations) = w.get();
-        w.set((0, serializations));
-        parses
-    })
+    /// Whole-document serializations on this thread, for cost tests.
+    static SERIALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Count one whole-document serialization (a layout-retaining render or a
@@ -37,7 +21,7 @@ pub(super) fn counted_serialization() {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::save_serialization();
     #[cfg(test)]
-    SAVE_WORK.with(|w| w.set((w.get().0, w.get().1 + 1)));
+    SERIALIZATIONS.with(|count| count.set(count.get() + 1));
 }
 
 /// How a page save's content firewalls refuse ([`guarded_save`]).
@@ -106,7 +90,7 @@ pub(super) fn parser_unwind<T>(prepare: impl FnOnce() -> io::Result<T>) -> io::R
 /// [`save_content`], whose preparation (runtime ids, projections, the page
 /// as an editor holds it) runs inside the parser-panic boundary, after the
 /// firewalls, as every save's does. `parsed` is `candidate` parsed by the store
-/// ([`parse`]), so a caller that also reads the text for P2
+/// ([`parse_page`]), so a caller that also reads the text for P2
 /// parses it once.
 ///
 /// Cost: no parse of `candidate` (the caller's); a validation scan of the
@@ -228,7 +212,7 @@ pub(super) fn save_content(
             let (mut content, reparsed) = retained.unwrap_or_else(|| {
                 counted_serialization();
                 let content = line_endings::restore(doc::serialize_with(&doc, opts), existing);
-                let (parsed, _) = parse(format, &content, false);
+                let (parsed, _) = parse_page(format, &content, false);
                 (content, parsed)
             });
             if let Some(e) = existing {
@@ -269,7 +253,7 @@ pub(super) fn save_content(
                 Some((source, old)) => layout_retention::restore_org(content, &doc, source, old),
                 None => content,
             };
-            let (parsed, _) = parse(format, &content, false);
+            let (parsed, _) = parse_page(format, &content, false);
             (content, parsed)
         }
     };

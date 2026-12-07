@@ -5,7 +5,7 @@
 import { For, Match, Show, Switch, createResource, createSignal, type JSX } from "solid-js";
 import { backend } from "../../backend";
 import { bindingCurrent, captureBinding } from "../../binding";
-import { graphMeta } from "../../graphSession";
+import { graphConfig, graphMeta } from "../../graphSession";
 import { changed, changedAny, pageChangeKey } from "../../changeKeys";
 import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../../owned";
@@ -87,7 +87,7 @@ async function readSections(names: string[]): Promise<Sections> {
 export async function customizeTodaySections(): Promise<void> {
   const binding = captureBinding();
   const owner = bindingOwner();
-  const format: Format = graphMeta()?.preferred_format ?? "md";
+  const format: Format = graphConfig().preferred_format;
   const agenda = `{{${macroNameForDialect(false)} ${agendaTql()}}}`;
   for (let n = 1; n < 100; n += 1) {
     const name = n === 1 ? DEFAULT_JOURNAL_SECTIONS_PAGE : `${DEFAULT_JOURNAL_SECTIONS_PAGE} ${n}`;
@@ -171,7 +171,7 @@ function ConfigSections(props: { today: string }): JSX.Element {
         {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
       </For>
       <div class="today-queries">
-        <For each={graphMeta()?.default_journal_queries ?? []}>
+        <For each={graphConfig().default_journal_queries}>
           {(query) => <div class="default-journal-query">
             <Show when={!query.error} fallback={<div class="query-error" role="alert">{t("journal-query-error", { title: query.title ?? t("journal-query-untitled"), error: query.error ?? "" })}</div>}>
               <QueryMacro body={query.body} title={query.title ?? undefined} currentPage={props.today} hideWhenEmpty configQuery />
@@ -179,7 +179,7 @@ function ConfigSections(props: { today: string }): JSX.Element {
           </div>}
         </For>
       </div>
-      <Show when={!graphMeta()?.disable_scheduled_and_deadline_query}>
+      <Show when={!graphConfig().disable_scheduled_and_deadline_query}>
         <div class="agenda-block">
           <QueryMacro body={agendaQuery()} title={t("journal-agenda-title")} builtIn hideWhenEmpty />
         </div>

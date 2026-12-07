@@ -3,7 +3,7 @@ import type { Format } from "./ast";
 import { PropertyKey } from "./PropertyKey";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { isCommentBlock, isCommentPresentationKey } from "../comments";
 import { node as docNode, threadRootOf } from "../document";
 
@@ -20,7 +20,7 @@ export function PropertyRows(props: {
         || props.entries.some(([key]) => ["tine.date", "tine.resolved"].includes(propertyKeyNorm(key))) && threadRootOf(props.blockId, props.format) !== null);
     return [...new Map(props.entries.map(([key, value]) =>
       [propertyKeyNorm(key), value] as const))].filter(([key]) =>
-      !isRenderHiddenProp(key, graphMeta()?.block_hidden_properties ?? [])
+      !isRenderHiddenProp(key, graphConfig().block_hidden_properties)
       && (props.blockId === undefined || !isCommentPresentationKey(key, comment)));
   });
   return <Show when={visible().length > 0}>

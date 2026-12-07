@@ -1231,7 +1231,6 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             after,
             if org { Format::Org } else { Format::Md },
             tine_config::FileNameFormat::Legacy,
-            tine_store::parsed_text::parse,
         );
         let sites: Vec<_> = reading
             .header
