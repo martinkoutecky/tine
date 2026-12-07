@@ -12,7 +12,7 @@ vi.mock("./editor/templateVars", async importOriginal => ({
 
 it.skipIf(!process.env.PERF_RESIDUE_RETENTION)("reports template DTO and reference-count retention", async () => {
   vi.spyOn(backend(), "getBlockRefCounts").mockReturnValue(new Promise(() => {}));
-  await import("./blockRefCounts");
+  await import("./references/blockRefCounts");
   for (const n of [100, 1000]) {
     bumpGraphEpoch();
     const templates: TemplateDto[] = Array.from({ length: n }, (_, i) => ({

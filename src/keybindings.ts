@@ -47,11 +47,11 @@ import { editingId, startEditing } from "./editorController";
 import { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./editor/renderedSelectionDelete";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { openInPageFind } from "./inpageFind";
-import { toggleCommentMargin } from "./commentMargin";
-import { stepPageComment } from "./commentReview";
-import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./commentReviewQuery";
+import { toggleCommentMargin } from "./comments";
+import { stepPageComment } from "./comments";
+import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./comments";
 import { toggleAuthorMarks } from "./authorMarksPref";
-import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./commentActions";
+import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "./comments";
 import {
   cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
   containingGridCell,
@@ -69,13 +69,13 @@ import {
   type PaneDirection,
 } from "./paneSelect";
 import { openGuide } from "./guide";
-import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./blockRefActions";
+import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { installPlainPasteMenu } from "./editor/plainPasteMenu";
 import { goHome } from "./homePage";
 import { favoritesPageShown, writeFavoritesToConfig } from "./favorites";
-import { pluginManager } from "./plugins/manager";
-import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./plugins/ownership";
+import { pluginManager } from "./plugins";
+import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, type OwnedPluginBlockSnapshot } from "./plugins";
 
 /** Open the adjacent journal route (+1 next, -1 previous) from the current
  * journal date, or today's local date on another route. O(1) before navigation;

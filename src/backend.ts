@@ -666,7 +666,7 @@ class TauriBackend implements Backend {
     return new Uint8Array(buf);
   }
   async pdfAssetSource(name: string, maxBytes: number, bindingGeneration: number) {
-    const info = await this.assetCall<import("./pdfAssetSource").PdfAssetInfo>("stat_asset", { name, maxBytes }, bindingGeneration);
+    const info = await this.assetCall<import("./pdf").PdfAssetInfo>("stat_asset", { name, maxBytes }, bindingGeneration);
     return { length: info.length, read: async (begin: number, end: number) => new Uint8Array(
       await this.assetCall<ArrayBuffer>("read_asset_range", { name, maxBytes, begin, end, version: info.version }, bindingGeneration)) };
   }

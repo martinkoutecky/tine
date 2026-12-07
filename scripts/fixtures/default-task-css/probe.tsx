@@ -3,7 +3,7 @@ import { PageView } from "../../../src/components/Page";
 import { backend } from "../../../src/backend";
 import { initParser } from "../../../src/render/parse";
 import { journalTitle, localDayKey } from "../../../src/journal";
-import { ensureLsShimStyle } from "../../../src/lsShim";
+import { ensureLsShimStyle } from "../../../src/plugins/lsShim";
 import { ensureThemeStyle } from "../../../src/themeGallery";
 import { MARKERS } from "../../../src/markers";
 import "../../../src/styles/inter.css";

@@ -2,7 +2,7 @@
 // OG sees ordinary child bullets on disk; in Tine every descendant of a comment
 // belongs to that annotation, even when an external editor nested it by hand.
 import { doc, formatForBlock, blockIsOpaqueSheetView, onBlockRawChanged } from "./model";
-import { isCommentBlock, COMMENT_DATE_KEY } from "../comments";
+import { isCommentBlock, COMMENT_DATE_KEY } from "../comments/comments";
 import { facetsOf } from "../render/facets";
 import { parserReady } from "../render/parse";
 import type { Format } from "../types";

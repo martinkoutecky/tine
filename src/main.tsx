@@ -7,7 +7,7 @@ import { restoreSession } from "./navigation";
 import { initParser } from "./render/parse";
 import { applyTheme, applyAccent } from "./ui";
 import { pushToast } from "./toasts";
-import { startCommunityExtensions } from "./plugins/startup";
+import { startCommunityExtensions } from "./plugins";
 import { backend, isTauri } from "./backend";
 import { startUiLanguage } from "./i18n/preference";
 import { installBackendClock } from "./journal";

@@ -12,7 +12,7 @@ import { endEdit, noteSurfaceFocused } from "../editorController";
 import { installKeybindings, runGlobalCommand } from "../keybindings";
 import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
 import { PageView } from "./Page";
-import { QuickSwitcher } from "./QuickSwitcher";
+import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "./RightSidebar";
 import { maybeEditorIn } from "../tests/editorDriver";

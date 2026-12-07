@@ -4,7 +4,7 @@
 
 import { Show, type JSX } from "solid-js";
 import { open } from "../navigation";
-import { blockRefCount } from "../blockRefCounts";
+import { blockRefCount } from "../references";
 import { t } from "../i18n";
 import { parserReady } from "./parse";
 

@@ -17,7 +17,7 @@ import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames, linkTarget } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
-import { NamespaceTree } from "./Namespace";
+import { NamespaceTree } from "../references/view/Namespace";
 import { SidebarFavorites } from "./SidebarFavorites";
 import { SidebarTabs } from "./SidebarTabs";
 import { favoriteCount } from "../favorites";

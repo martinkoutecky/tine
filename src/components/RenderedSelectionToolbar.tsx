@@ -16,7 +16,7 @@ import {
 import { selectionActionLabel } from "./SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
 import { trackSelectionToolbarHeight } from "../render/block/selectionToolbarPlacement";
-import { commentOnRenderedSelection } from "../commentActions";
+import { commentOnRenderedSelection } from "../comments";
 import { BUILTIN_HIDE, splitProps } from "../text";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a

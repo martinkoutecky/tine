@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { InPageFind } from "./components/InPageFind";
+import { InPageFind } from "./references/view/InPageFind";
 import {
   clearInPageFindRenderedTextCacheForTests,
   closeInPageFind,

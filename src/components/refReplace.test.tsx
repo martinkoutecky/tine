@@ -17,7 +17,7 @@ import { installKeybindings } from "../keybindings";
 import { closeContextMenu } from "../ui";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { toasts } from "../toasts";
-import { referenceReplacementText } from "../refOccurrence";
+import { referenceReplacementText } from "../references/refOccurrence";
 
 const T = "41700000-0000-4000-8000-0000000000a1";
 let targetRaw = `target text\nid:: ${T}`;

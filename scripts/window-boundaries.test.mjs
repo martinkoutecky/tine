@@ -297,6 +297,37 @@ test("src/sheet is entered through its index only", () => {
   ].sort());
 });
 
+test("feature folders are entered through their indexes only", () => {
+  for (const folder of ["comments", "references", "pdf", "plugins"]) {
+    const feature = {
+      [`src/${folder}/index.ts`]: 'export { view } from "./view";\n',
+      [`src/${folder}/view.ts`]: "export const view = 1;\nexport type View = number;\n",
+      [`src/${folder}/inside.ts`]: 'export { view } from "./view";\n',
+      "src/site.ts": `export { view } from "./${folder}";\n`,
+      "src/site.test.ts": `export { view } from "./${folder}/view";\n`,
+      "src/mock.ts": `export { view } from "./${folder}/view";\n`,
+    };
+    assert.deepEqual(violations(feature), []);
+    assert.deepEqual(violations({
+      ...feature,
+      "src/deep-dynamic.ts": `export const lazy = () => import("./${folder}/view");\n`,
+      "src/deep-reexport.ts": `export { view } from "./${folder}/view";\n`,
+      "src/deep-type.ts": `export type { View } from "./${folder}/view";\n`,
+    }), ["deep-dynamic", "deep-reexport", "deep-type"].map(source =>
+      `${folder}-index-only: src/${source}.ts -> src/${folder}/view.ts`));
+  }
+  const comments = {
+    "src/comments/index.ts": 'export { quote } from "./comments";\n',
+    "src/comments/comments.ts": "export const quote = 1;\n",
+    "src/document/commentThreads.ts": 'export { quote } from "../comments/comments";\n',
+  };
+  assert.deepEqual(violations(comments), []);
+  assert.deepEqual(violations({
+    ...comments,
+    "src/document/commentThreads.ts": 'export { quote } from "../comments";\n',
+  }), ["comments-quote-only: src/document/commentThreads.ts -> src/comments/index.ts"]);
+});
+
 test("src/text and src/render/export are entered through their index only, and src/document never imports src/editor", () => {
   const folders = {
     ...documentFolder,

@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { LinkedReferences } from "./LinkedReferences";
-import { UnlinkedReferences } from "./UnlinkedReferences";
-import { resetReferenceSectionState } from "../referenceSectionState";
+import { LinkedReferences } from "../references/view/LinkedReferences";
+import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
+import { resetReferenceSectionState } from "../references/referenceSectionState";
 
-vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: () => <div /> }));
+vi.mock("../references/view/LiveRefGroup", () => ({ LiveRefGroup: () => <div /> }));
 
 afterEach(() => {
   vi.restoreAllMocks();

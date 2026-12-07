@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commandDefaults, installKeybindings, paletteCommands, runGlobalCommand } from "./keybindings";
 import { resetShortcutOverride, setShortcutOverride, shortcutOverrides } from "./ui";
-import { commentMarginHidden, forceCommentMarginShown } from "./commentMarginPref";
+import { commentMarginHidden, forceCommentMarginShown } from "./comments/commentMarginPref";
 
 const KEY = "logseq-claude.comment-margin-hidden";
 let uninstall: (() => void) | null = null;

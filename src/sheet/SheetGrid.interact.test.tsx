@@ -14,8 +14,8 @@ import { doc, setDoc } from "../document/model";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
-import { resetCommentAuthorNameForTests } from "../commentIdentity";
-import { commentNameRequest, resetCommentNamePromptForTests } from "../commentNamePrompt";
+import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
+import { commentNameRequest, resetCommentNamePromptForTests } from "../comments/commentNamePrompt";
 import {
   colSeamSel,
   handleCellSelectionKey,

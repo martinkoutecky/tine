@@ -20,7 +20,7 @@ import { createAnswerDay } from "../journal";
 import { visibleBody } from "../render/block";
 import { sourceFormatForPage } from "../document";
 import { bothFamilies } from "../queryTwin";
-import { SearchResultRow } from "../components/SearchResultRow";
+import { SearchResultRow } from "../references";
 import type { ExecutionContext, PageRow, Query, ViewSettings } from "./index";
 import type { RefGroup } from "../types";
 import { captureResultsTicket, resultsEpoch, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";

@@ -5,7 +5,7 @@ import { Block, OutlineScopeContext, SurfaceContext } from "./BlockView";
 import { loadSingle } from "../document/workingSet";
 import { pageByName, resetStore, type OutlineScope } from "../document";
 import { selectBlock, selectedIds, selectionMarkdown } from "../actions";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { endEdit } from "../editorController";
 import { initParser } from "./parse";
 import { installKeybindings } from "../keybindings";
