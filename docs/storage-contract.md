@@ -2576,7 +2576,7 @@ their own. Only a namespace name nests (`tine_core::refs::is_namespace_name`,
 OG `namespace-page?`; model round 10, S15): a listed name that contains `/` but
 is a relative path or an origin-bearing URL (`./x`, `../x/y`, `https://a.b/c`)
 carries `not_namespace: true` on its wire row (sent only when true;
-`inventory_wire.rs entry_wire`), and the views neither split nor nest it
+`tine_interface::inventory_wire::entry_wire`), and the views neither split nor nest it
 (`pageIndex.ts isNamespaceName`; no TypeScript copy of the test). The published
 snapshot's `answers` v1 rows never carry it (v1 is frozen,
 `docs/contracts/quick-share.md`). Rename asks the same test: the moved subtree

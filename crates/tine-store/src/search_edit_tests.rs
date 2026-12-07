@@ -3,7 +3,7 @@
 use crate::model::Graph;
 use crate::test_config_client::ConfigClient;
 use std::sync::Arc;
-use tine_graph_features::journals;
+use tine_interface::journals;
 use tine_names::PageKind;
 use tine_ops::assets;
 use tine_ops::pdf_graph as pdf;
@@ -386,7 +386,7 @@ fn new_journal_appears_in_journals_desc_via_cache() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let feed = |store: &Store| {
-        tine_graph_features::journals::feed_journals_desc_through(store, tine_store::Day(99991231))
+        tine_interface::journals::feed_journals_desc_through(store, tine_store::Day(99991231))
             .unwrap()
     };
     assert_eq!(feed(&store).len(), 1);

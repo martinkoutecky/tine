@@ -68,6 +68,7 @@ tine-names = { path = "../crates/tine-names" }
 tine-ops = { path = "../crates/tine-ops" }
 tine-owner = { path = "../crates/tine-owner" }
 tine-graph-features = { path = "../crates/tine-graph-features" }
+tine-interface = { path = "../crates/tine-interface" }
 # data_home: probe the app-data home with an unnamed temporary file (og I1a).
 tempfile = "3"
 # Quick share's device-flow poll waits (DESIGN §3.4); tokio is already in the

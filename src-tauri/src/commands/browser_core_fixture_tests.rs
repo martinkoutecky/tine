@@ -3,10 +3,10 @@
 use super::*;
 use serde_json::Value;
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_graph_features::inventory_wire::page_backlink_counts_wire;
-use tine_graph_features::page_read_wire;
-use tine_graph_features::query_wire;
 use tine_graph_features::search::{self, SearchLanes};
+use tine_interface::inventory_wire::page_backlink_counts_wire;
+use tine_interface::page_read_wire;
+use tine_interface::query_wire;
 use tine_query::ir::ExecutionContext;
 use tine_store::Cancel;
 

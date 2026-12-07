@@ -2608,6 +2608,7 @@ dependencies = [
  "tine-config",
  "tine-core",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5145,6 +5146,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-guide",
+ "tine-interface",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
  "tine-names",
@@ -5247,6 +5249,7 @@ dependencies = [
  "tine-files",
  "tine-graph-features",
  "tine-guide",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5265,6 +5268,21 @@ dependencies = [
  "tine-core",
  "tine-names",
  "tine-query",
+]
+
+[[package]]
+name = "tine-interface"
+version = "0.10.0-beta.3"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tine-base",
+ "tine-config",
+ "tine-core",
+ "tine-names",
+ "tine-query",
+ "tine-store",
 ]
 
 [[package]]
@@ -5346,6 +5364,7 @@ dependencies = [
  "tine-core",
  "tine-files",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5413,6 +5432,7 @@ dependencies = [
  "tine-core",
  "tine-files",
  "tine-graph-features",
+ "tine-interface",
  "tine-names",
  "tine-ops",
  "tine-outline",

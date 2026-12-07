@@ -4,7 +4,7 @@
 //! reported absent early.
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
-use tine_graph_features::page_read_wire::{get_page, PageSource, PageWire};
+use tine_interface::page_read_wire::{get_page, PageSource, PageWire};
 use tine_names::PageKind;
 use tine_store::{OpenOptions, Store};
 

@@ -6,4 +6,5 @@ tine-base	\btine_base::edn::(Form|Kind)\b	the EDN forms are the reader's raw mat
 tine-names	^pub use .* -> tine_names\b	another crate re-exporting the names owner's items gives its answer a second path
 tine-names	^(impl tine_names::NameRead for |pub fn .*::(?:name_bucket|both_name_buckets|alias_declarers)\()	raw name inputs belong to the resolver and must stay off public reader types
 tine-ops	^pub use .* -> tine_ops\b	another crate re-exporting the operations owner's items gives its answer a second path
+tine-interface	^pub use .* -> tine_interface\b	another crate re-exporting the wire types gives their serializers a second path
 tine-owner	^pub use .* -> tine_owner\b	another crate re-exporting the owner protocol gives the command line's lock, frames and endpoint a second path

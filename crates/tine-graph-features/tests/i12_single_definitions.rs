@@ -26,12 +26,16 @@ fn violations(file: &str, source: &str) -> Vec<String> {
     {
         found.push("graph-text client does not use file_kind".to_owned());
     }
+    let uses_journal_classifier = file.ends_with("journals.rs")
+        && (source.contains("tine_store::file_kind::journal_files_sharing_days(")
+            || (file.ends_with("tine-interface/src/journals.rs")
+                && source
+                    .contains("tine_store::parsed_text::area_listing(store, Area::Journals)")));
     if ["journals.rs", "pages.rs", "conflicts.rs"]
         .iter()
         .any(|name| file.ends_with(name))
         && !source.contains("tine_store::is_graph_text(")
-        && !(file.ends_with("journals.rs")
-            && source.contains("tine_store::file_kind::journal_files_sharing_days("))
+        && !uses_journal_classifier
     {
         found.push("feature client does not use FileId graph-text classifier".to_owned());
     }
@@ -106,6 +110,7 @@ fn shared_answers_have_one_definition() {
         "crates/tine-store/src/store.rs",
         "crates/tine-store/src/query_plan.rs",
         "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-interface/src/journals.rs",
         "crates/tine-ops/src/journals.rs",
         "crates/tine-graph-features/src/conflicts.rs",
         "crates/tine-ops/src/pdf_graph.rs",

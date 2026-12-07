@@ -1,10 +1,9 @@
 //! Record reference failures in the desktop's opt-in private debug log.
 
-pub(crate) use tine_graph_features::query_error_wire::query_error;
 use tine_store::QueryError;
 
 pub(crate) fn reference_error(error: QueryError) -> String {
-    tine_graph_features::query_error_wire::reference_error(error, |detail| {
+    tine_interface::query_error_wire::reference_error(error, |detail| {
         crate::debug::diag_private("reference-load-failed", detail);
     })
 }
