@@ -4,12 +4,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import type { BlockDto, RefGroup } from "../types";
-import { ReferenceSection } from "./LinkedReferences";
-import { StaleReferenceCount } from "./StaleReferenceCount";
-import { resetReferenceSectionState } from "../referenceSectionState";
+import { ReferenceSection } from "../references/view/LinkedReferences";
+import { StaleReferenceCount } from "../references/view/StaleReferenceCount";
+import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { expectOrderedIn } from "../testOrder.test.support";
 
-vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
+vi.mock("../references/view/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
 const block = (id: string): BlockDto => ({ id, raw: "Target", collapsed: false, children: [] });
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); resetReferenceSectionState(); vi.restoreAllMocks(); });

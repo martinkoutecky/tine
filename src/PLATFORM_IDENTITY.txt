@@ -26,11 +26,7 @@ src/components/CustomCssSettings.tsx platformKind x1  # why: native-api; develop
 src/components/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a report file uses the desktop file dialog
 src/components/GitSyncNotice.tsx canRevealInFileManager x1  # why: native-api; "open the folder" fix for a sync problem is a desktop shell call
 src/components/GraphFolderSetting.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
-src/components/GraphPublish.tsx platform-literal x1  # why: native-api; publish folder access differs per host
-src/components/GraphPublish.tsx platformKind x1  # why: native-api; publish folder access differs per host
 src/components/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
-src/components/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention
-src/components/PluginsTab.tsx platformKind x1  # why: native-api; plugin manifests declare the platforms they support (ADR 0052)
 src/components/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
 src/components/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/components/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
@@ -39,11 +35,6 @@ src/components/Welcome.tsx osDrawsWindowControls x1  # why: window-chrome; draw 
 src/components/Welcome.tsx platform-literal x1  # why: native-api; iOS opens graphs only inside the app's own containers
 src/components/Welcome.tsx platformKind x1  # why: native-api; iOS opens graphs only inside the app's own containers
 src/components/WindowChrome.tsx isMobilePlatform x1  # why: window-chrome; mobile hosts have no window frame to drag or resize
-src/components/pdfFind.ts isMobilePlatform x1  # why: memory-cap; find-text cache bytes
-src/components/pdfRenderQueue.ts isMobilePlatform x1  # why: memory-cap; prefetched page canvases
-src/components/pdfTiles.ts isMobilePlatform x1  # why: memory-cap; tile count cap
-src/components/pdfViewerPrimitives.ts isMobilePlatform x3  # why: memory-cap; canvas pixel, cache and page caps
-src/components/pdfViewerView.tsx isMac x1  # why: os-convention; the area-highlight modifier hint names the OS key
 src/ctrlArrowAlias.ts isMac x1  # why: os-convention; macOS text fields already bind Ctrl+P / Ctrl+N to line movement, other platforms do not (GH #986)
 src/debug.ts navigator.userAgent x1  # why: native-api; diagnostic log line names the host
 src/debug.ts platformKind x1  # why: native-api; diagnostic log line names the host
@@ -65,9 +56,18 @@ src/keybindings.ts browserPlatform x1  # why: os-convention; the macOS Cmd key c
 src/keybindings.ts isMobilePlatform x7  # why: native-api; hide and guard both desktop-only CSS default-app handoffs; GH #805 enables the app Quit shortcut only on desktop hosts
 src/keybindings.ts navigator.platform x1  # why: os-convention; mod key is Cmd on macOS
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
+src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention
+src/pdf/view/pdfFind.ts isMobilePlatform x1  # why: memory-cap; find-text cache bytes
+src/pdf/view/pdfRenderQueue.ts isMobilePlatform x1  # why: memory-cap; prefetched page canvases
+src/pdf/view/pdfTiles.ts isMobilePlatform x1  # why: memory-cap; tile count cap
+src/pdf/view/pdfViewerPrimitives.ts isMobilePlatform x3  # why: memory-cap; canvas pixel, cache and page caps
+src/pdf/view/pdfViewerView.tsx isMac x1  # why: os-convention; the area-highlight modifier hint names the OS key
 src/plugins/manager.ts platformKind x1  # why: native-api; plugin manifests declare the platforms they support (ADR 0052)
 src/plugins/startup.ts platform-literal x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
 src/plugins/startup.ts platformKind x1  # why: native-api; plugin host initialisation differs on iOS (ADR 0052)
+src/plugins/view/PluginsTab.tsx platformKind x1  # why: native-api; plugin manifests declare the platforms they support (ADR 0052)
+src/references/view/GraphPublish.tsx platform-literal x1  # why: native-api; publish folder access differs per host
+src/references/view/GraphPublish.tsx platformKind x1  # why: native-api; publish folder access differs per host
 src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/systemBars.ts appPlatform x1  # why: native-api; Android system-bar colouring

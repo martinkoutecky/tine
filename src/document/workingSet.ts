@@ -23,7 +23,7 @@ import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
 import { renderEnglish } from "../i18n";
-import { resetReferenceSectionState } from "../referenceSectionState";
+import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
 import { admitRead, invalidatePageRead } from "./readAdmission";

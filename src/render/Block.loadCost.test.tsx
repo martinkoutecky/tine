@@ -6,7 +6,7 @@ import { facetsOf, seedFacets } from "./facets";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
 import { bigPageRaws } from "../mockScrollFixtures";
-import { CommentIndexContext, createCommentIndex } from "../commentIndex";
+import { CommentIndexContext, createCommentIndex } from "../comments/commentIndex";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { Block, SurfaceContext } from "./BlockView";
 import { createBulletHistory } from "../seen/bulletHistory";

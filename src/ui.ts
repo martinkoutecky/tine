@@ -10,8 +10,8 @@ import { isMobilePlatform } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal, useContext } from "solid-js";
 import type { JournalConflict, PageKind } from "./types";
-import type { OwnedPluginBlockSnapshot } from "./plugins/ownership";
-import type { OwnedOccurrence } from "./refOccurrence";
+import type { OwnedPluginBlockSnapshot } from "./plugins";
+import type { OwnedOccurrence } from "./references";
 import { backend } from "./backend";
 import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";

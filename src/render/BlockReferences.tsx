@@ -1,18 +1,18 @@
 import { t } from "../i18n";
 import { bulkCollapseTarget } from "../collapseToggle";
 import { For, Show, createEffect, type JSX } from "solid-js";
-import { createKeyedGroupCollapse } from "../referenceGroupCollapse";
+import { createKeyedGroupCollapse } from "../references";
 import { backend } from "../backend";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { blockExternalId } from "../document";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
-import { referenceRevision } from "../referenceKeys";
+import { referenceRevision } from "../references";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../inpageFind";
 import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../actions";
 

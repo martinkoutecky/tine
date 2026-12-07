@@ -9,7 +9,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { dragId } from "../components/blockGestures";
 
 beforeAll(async () => {

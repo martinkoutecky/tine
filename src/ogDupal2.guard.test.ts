@@ -41,8 +41,8 @@ it("I-12: external opening, month stepping and option publication use components
     expect(source).toContain("stepMonth(view(), delta)");
     expect(source).not.toContain("% 12");
   }
-  for (const name of ["ExportModal", "PdfExportDialog"]) {
-    const source = read(`src/components/${name}.tsx`);
+  for (const path of ["src/references/view/ExportModal.tsx", "src/pdf/view/PdfExportDialog.tsx"]) {
+    const source = read(path);
     expect(source).toContain("optionsUpdater(opts, setOpts,");
     expect(source).not.toContain("...patch");
   }

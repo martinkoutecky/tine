@@ -13,10 +13,10 @@ import { modalOpenIn } from "../transientLayers";
 import { closeSettings, openSettings } from "../ui";
 import { registerWindow } from "../windowRealm";
 import { Block } from "../render/BlockView";
-import { ReferenceExportChooser } from "./ReferenceExportChooser";
+import { ReferenceExportChooser } from "../references/view/ReferenceExportChooser";
 import { RenameDialogFrame } from "./RenameDialogFrame";
 import { Settings } from "./Settings";
-import { ShareDialog } from "./ShareDialog";
+import { ShareDialog } from "../references/view/ShareDialog";
 
 const page = "Modal keys";
 const cleanups: (() => void)[] = [];

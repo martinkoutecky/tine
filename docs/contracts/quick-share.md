@@ -358,7 +358,7 @@ stays off until a viewer that passes it is deployed).
 
 Code: `src-tauri/src/quick_share/` (`github.rs` transport, `records.rs`,
 `mod.rs` service and commands, `quick_share_tests.rs` against a local mock GitHub). UI:
-`src/components/QuickShareDialog.tsx`, `src/components/QuickShareSettings.tsx`
+`src/references/view/QuickShareDialog.tsx`, `src/references/view/QuickShareSettings.tsx`
 (Settings → Sharing), types in `src/quickShare/commands.ts`.
 
 ### Viewer gate

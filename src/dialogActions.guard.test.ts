@@ -208,8 +208,8 @@ describe("action rows go through one primitive (D-20261018-UI1)", () => {
 
   it("the dialogs this decision names render through the primitive", () => {
     const users = [
-      "components/ReferenceExportChooser", "query/QueryExportDialog", "components/GraphNamePrompt",
-      "components/ShareDialog", "components/PdfExportDialog", "components/ExportModal", "components/FormulaEditor",
+      "references/view/ReferenceExportChooser", "query/QueryExportDialog", "components/GraphNamePrompt",
+      "references/view/ShareDialog", "pdf/view/PdfExportDialog", "references/view/ExportModal", "components/FormulaEditor",
       "query/QueryWorkspace", "components/DatePicker", "query/querySheetParts", "components/UnsavedRecovery",
       "components/CssEditor", "components/JournalConflictFileRow", "query/QueryBuilderView",
     ];
@@ -257,8 +257,8 @@ describe("one disk-vs-mine choice (D-20261018-UI2a)", () => {
       if (file.endsWith("DiskOrMineChoice.tsx") || file.endsWith(".gen.ts")) continue;
       expect(readFileSync(file, "utf8"), file).not.toMatch(/conflict-choice-(keep-mine|use-disk-version)/);
     }
-    for (const file of ["ConflictBar", "ExternalChangeBar", "pdfViewerView"]) {
-      expect(readFileSync(`src/components/${file}.tsx`, "utf8"), file).toContain("<DiskOrMineChoice");
+    for (const file of ["components/ConflictBar", "components/ExternalChangeBar", "pdf/view/pdfViewerView"]) {
+      expect(readFileSync(`src/${file}.tsx`, "utf8"), file).toContain("<DiskOrMineChoice");
     }
   });
 });

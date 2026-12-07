@@ -10,8 +10,8 @@ describe("OG-DUPBL1 one answerer", () => {
     expect(source("crates/lsdoc-wasm/src/lib.rs")).toContain('tine_core::ordinal::glyph(');
   });
   it("I-4/I-12: PDF identity sanitization belongs to tine-ops pdf_key, never a frontend twin", () => {
-    expect(source("src/pdf.ts")).toContain("pdf_asset_key(filename, true)");
-    expect(source("src/pdf.ts")).not.toMatch(/function sanitize|codePointAt\(|replace\(/);
+    expect(source("src/pdf/pdf.ts")).toContain("pdf_asset_key(filename, true)");
+    expect(source("src/pdf/pdf.ts")).not.toMatch(/function sanitize|codePointAt\(|replace\(/);
     expect(source("crates/tine-ops/src/pdf.rs")).toContain("crate::pdf_key::asset_key(");
     expect(source("crates/tine-ops/src/pdf.rs")).not.toContain("fn sanitize_filename");
     expect(source("crates/lsdoc-wasm/src/lib.rs")).toContain('tine_ops::pdf_key::asset_key(');

@@ -10,7 +10,7 @@ import { initParser } from "../render/parse";
 import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feedNames } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
 import { currentDayKey, journalTitle, localDayKey } from "../journal";
-import { resetReferenceSectionState } from "../referenceSectionState";
+import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";

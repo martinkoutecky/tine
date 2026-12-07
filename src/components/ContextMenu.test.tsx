@@ -22,7 +22,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
 import { reloadPage } from "../document/workingSet";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
-import { commentMarginHidden, persistCommentMarginHidden } from "../commentMarginPref";
+import { commentMarginHidden, persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
 import { setBaseRev } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";

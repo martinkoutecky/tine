@@ -6,7 +6,7 @@ import { doc, setDoc } from "../document/model";
 import { backend } from "../backend";
 import { adoptResults, beginResultsChange, captureResultsTicket, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { SheetTable } from "../sheet/SheetTable";
 import { collapseQueryResults } from "./QueryCollapse";
 import { openQueryResultsCopy } from "../components/queryResultsCopy";

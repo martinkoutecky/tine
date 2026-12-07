@@ -5,7 +5,7 @@ import { captureBinding } from "./binding";
 import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./customCss";
 import { runGlobalCommand } from "./keybindings";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
-import { CUSTOM_CSS_STYLE_ID } from "./lsShim";
+import { CUSTOM_CSS_STYLE_ID } from "./plugins/lsShim";
 import { CustomCssSettings } from "./components/CustomCssSettings";
 import { setToasts, toasts } from "./toasts";
 

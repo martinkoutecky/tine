@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import * as css from "./customCss";
-import { GraphPublish } from "./components/GraphPublish";
+import { GraphPublish } from "./references/view/GraphPublish";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
 import { loadGlobalCss, openCssEditor, setCssEditorText, flushCssEditor, retireGraphCssEditor } from "./cssEditor";
 import * as published from "./publishedBackend";
