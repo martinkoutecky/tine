@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { AstBody } from "../render/body";
 import { DeferredStandaloneMacro } from "../render/DeferredStandaloneMacro";
 import { renderedBlocks, resetNearObserverForTests } from "../lazyObserve";
-import { boardGroupField, formulaReferenceName } from "../sheet/boardColumns";
+import { boardGroupField, formulaReferenceNames } from "../sheet/boardColumns";
 import { stepMonth, optionsUpdater } from "./primitives";
 
 let callback: IntersectionObserverCallback;
@@ -59,7 +59,7 @@ it("a body without an id stays eager without observer registration", () => {
 });
 it("field codecs preserve builtins, custom refs, legacy formulas and invalid-token fallback", () => {
   expect([undefined, "", "invalid", "formula.x", "prop:cost"].map(boardGroupField)).toEqual(["state", "state", "state", "formula:x", "prop:cost"]);
-  expect([formulaReferenceName("state"), formulaReferenceName("prop:cost"), formulaReferenceName("formula:x")]).toEqual(["state", "cost", null]);
+  expect(formulaReferenceNames(["state", "prop:cost", "formula:x"])).toEqual(["state", "cost"]);
 });
 it("month stepping retains Euclidean rollover and options update publishes exactly the persisted object", () => {
   expect(stepMonth({ y: 2026, m: 0 }, -1)).toEqual({ y: 2025, m: 11 });

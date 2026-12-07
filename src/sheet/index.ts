@@ -1,10 +1,10 @@
-export { boardGroupField, formulaReferenceName } from "./boardColumns";
+export { boardGroupField, formulaReferenceNames } from "./boardColumns";
 export { childrenSheetConfig } from "./childrenSheet";
 export { SHEET_BUILTIN_FIELDS, sheetConfig } from "./config";
 export { SheetCellContext, type SheetCellCtx } from "./context";
 export { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode } from "./conversions";
 export { exportSheets } from "./exportSheets";
-export { type FieldId, boardGroupByOptions, fieldIdsForBlocks, fieldLabel, isFieldId, readField, writeCellVisibly, writeFieldVisibly } from "./fields";
+export { type FieldId, fieldIdsForBlocks, fieldLabel, isFieldId, readField, writeFieldVisibly } from "./fields";
 export { revealFindSheetBlock } from "./find";
 export { type Ast, type BinaryOp, astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula } from "./formula";
 export { type FormulaEvalRow } from "./formulaEval";

@@ -17,7 +17,7 @@ import { aggregate, AGGREGATE_LABELS, collectAggregateColumns } from "./aggregat
 import { boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns } from "./boardColumns";
 import { cellView, displayFieldValue, type CellView } from "./cellPresentation";
 import { childrenSheetConfig } from "./childrenSheet";
-import { sheetConfig, type FieldType } from "./config";
+import { schemaByIdentity, sheetConfig } from "./config";
 import { fieldLabel, isFormulaField, type FieldId } from "./fields";
 import {
   computeFormulaResults,
@@ -28,7 +28,7 @@ import {
   type FormulaEvalRow,
 } from "./formulaEval";
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
-import { fieldIdsForRecords, tableFieldOrder, tableRowTitle } from "./tableFields";
+import { fieldIdsForRecords, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { queryColumnFieldId } from "./tablePresentation";
 import type { ViewSettings } from "../query";
 
@@ -109,41 +109,37 @@ function tableBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows:
   const filtered = filterFormulaRows(rows, cfg.filter, formulas, env.now);
   const kept = filtered.rows;
   const { results } = computeFormulaResults(kept, formulas, env.now);
-  const types = new Map<FieldId, FieldType>(cfg.fields.map((s) => [s.field, s.type] as const));
+  const types = schemaByIdentity(cfg.fields);
   // A query sheet shows the query's own `columns` when it names any; otherwise
   // the observed fields, with the page column (the live SheetTable's `fields`).
   const selected = input.query?.view.columns;
   const explicitColumns = !!selected?.length || facetsFromDto(input.owner).properties.some(([key]) => ["tine.columns", "tine.block-columns"].includes(key.trim().toLowerCase()));
-  const fields = explicitColumns
-    ? (selected ?? []).map(queryColumnFieldId)
-    : tableFieldOrder(
-        fieldIdsForRecords(kept, !!input.query),
-        [],
-        cfg.fields.map((s) => s.field),
-        [...formulas.keys()].map(formulaFieldId)
-      );
+  const fields = tableFieldOrder(fieldIdsForRecords(kept, !!input.query), [], cfg.fields.map((s) => s.field), [...formulas.keys()].map(formulaFieldId));
+  const requested = explicitColumns ? tableFieldOrder([], [], (selected ?? []).map(queryColumnFieldId), []) : null;
+  const columns = [...(requested ? selectedTableFields(fields, requested) : fields)];
   const formulaValue = (row: FormulaEvalRow, field: FieldId) => {
     const name = formulaNameFromField(field);
     return name ? results.get(formulaResultKey(row, name)) ?? null : null;
   };
-  const fieldValue = (row: FormulaEvalRow, field: FieldId) =>
-    isFormulaField(field) ? formulaValueToFieldValue(formulaValue(row, field)) : readFormulaRowField(row, field);
+  const fieldValue = (row: FormulaEvalRow, field: FieldId, identity: FieldId) =>
+    isFormulaField(field) ? formulaValueToFieldValue(formulaValue(row, field)) : readFormulaRowField(row, field, identity);
   return {
     view: "table",
-    columns: [{ label: t("sheet-sheet-table-block"), formula: false }, ...fields.map((f) => ({ label: fieldLabel(f), formula: isFormulaField(f) }))],
+    columns: [{ label: t("sheet-sheet-table-block"), formula: false }, ...columns.map(([, f]) => ({ label: fieldLabel(f), formula: isFormulaField(f) }))],
     rows: kept.map((row) => ({
       ix: Number(row.id),
       title: tableRowTitle(row, formatForPage(row.page)),
       bg: bgOf(row.dto!),
-      cells: fields.map((f) =>
-        cellView(f, types.get(f), displayFieldValue(f, types.get(f), fieldValue(row, f)), formulaValue(row, f))
-      ),
+      cells: columns.map(([identity, f]) => {
+        const type = types.get(identity)?.type;
+        return cellView(f, type, displayFieldValue(f, type, fieldValue(row, f, identity)), formulaValue(row, f));
+      }),
     })),
     footer: cfg.colAggregates.size === 0
       ? null
-      : fields.map((f) => {
-          const fn = cfg.colAggregates.get(f);
-          return fn ? { label: AGGREGATE_LABELS[fn], text: aggregate(fn, kept.map((r) => fieldValue(r, f))) } : null;
+      : columns.map(([identity, f]) => {
+          const fn = cfg.colAggregates.get(requested?.get(identity) ?? f);
+          return fn ? { label: AGGREGATE_LABELS[fn], text: aggregate(fn, kept.map((r) => fieldValue(r, f, identity))) } : null;
         }),
     filterError: filtered.error,
     omitted: input.omitted,

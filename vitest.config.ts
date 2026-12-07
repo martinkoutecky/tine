@@ -28,7 +28,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts"],
     // Builds and drives the native tine-store peer: its own mandatory gate,
     // `npm run test:storage-conformance` (vitest.storage.config.ts), after Rust tests.
-    exclude: [...configDefaults.exclude, "src/document/host/nativeConformance.test.ts"],
+    exclude: [...configDefaults.exclude, "src/document/host/nativeConformance.test.ts", "src/sheet/renameFieldBytes.test.ts"],
     setupFiles: ["./src/testSetup.waitFor.ts", "./src/testSetup.parser.ts", "./src/testSetup.mock.ts"],
     server: { deps: { inline: ["solid-js"] } },
   },

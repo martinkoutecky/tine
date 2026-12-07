@@ -711,6 +711,7 @@ pub(crate) fn markdown_directives(
             primary: false,
             directive: false,
             applicable: true,
+            sheet_field: false,
         }),
         _ => None,
     }))

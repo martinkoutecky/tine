@@ -1,0 +1,107 @@
+[
+  {
+    "name": "mixed-case exact and unrelated built-ins",
+    "oldName": "Status",
+    "newName": "Stage",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: Status=text\n  - R1\n    Status:: open\n    TAGS:: [[Keep]]\n    ALIAS:: [[Other]]\n  - R2\n    Status:: done\n    COLLAPSED:: true\n    ID:: 22345678-1234-4234-8234-123456789abc\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: Stage=text\n  - R1\n    Stage:: open\n    TAGS:: [[Keep]]\n    ALIAS:: [[Other]]\n  - R2\n    Stage:: done\n    COLLAPSED:: true\n    ID:: 22345678-1234-4234-8234-123456789abc\n- Unchanged sibling\n"
+  },
+  {
+    "name": "case-only rename",
+    "oldName": "Status",
+    "newName": "status",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: Status=text\n  - R1\n    Status:: open\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: status=text\n  - R1\n    status:: open\n- Unchanged sibling\n"
+  },
+  {
+    "name": "old case variant",
+    "oldName": "Status",
+    "newName": "Stage",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: Status=text\n  - R1\n    Status:: open\n  - R2\n    status:: done\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: Status=text\n  - R1\n    Status:: open\n  - R2\n    status:: done\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "old underscore variant",
+    "oldName": "due_date",
+    "newName": "deadline-date",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text\n  - R1\n    due_date:: today\n  - R2\n    due-date:: tomorrow\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: deadline-date=text\n  - R1\n    deadline-date:: today\n  - R2\n    due-date:: tomorrow\n- Unchanged sibling\n"
+  },
+  {
+    "name": "new exact collision",
+    "oldName": "qty",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    amount:: kept\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    amount:: kept\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "new underscore variant",
+    "oldName": "qty",
+    "newName": "item_count",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    item-count:: kept\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: item_count=number\n  - R1\n    item_count:: 2\n    item-count:: kept\n- Unchanged sibling\n"
+  },
+  {
+    "name": "schema old underscore variant",
+    "oldName": "due_date",
+    "newName": "deadline-date",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text;due-date=text\n  - R1\n    due_date:: today\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: deadline-date=text;due-date=text\n  - R1\n    deadline-date:: today\n- Unchanged sibling\n"
+  },
+  {
+    "name": "schema new underscore variant",
+    "oldName": "qty",
+    "newName": "item_count",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number;item-count=text\n  - R1\n    qty:: 2\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: item_count=number;item-count=text\n  - R1\n    item_count:: 2\n- Unchanged sibling\n"
+  },
+  {
+    "name": "new built-in collision",
+    "oldName": "qty",
+    "newName": "TAGS",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "unrelated non-ASCII pairs",
+    "oldName": "qty",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    İ:: one\n    i̇:: two\n    ẞ:: three\n    ß:: four\n    ǅ:: five\n    ǆ:: six\n    ΟΣ:: seven\n    Ος:: eight\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: amount=number\n  - R1\n    amount:: 2\n    İ:: one\n    i̇:: two\n    ẞ:: three\n    ß:: four\n    ǅ:: five\n    ǆ:: six\n    ΟΣ:: seven\n    Ος:: eight\n- Unchanged sibling\n"
+  },
+  {
+    "name": "old non-ASCII variant / dotted I",
+    "oldName": "İ",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: İ=text\n  - R1\n    İ:: one\n    i̇:: two\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: İ=text\n  - R1\n    İ:: one\n    i̇:: two\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "old non-ASCII variant / sharp S",
+    "oldName": "ẞ",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ẞ=text\n  - R1\n    ẞ:: one\n    ß:: two\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ẞ=text\n  - R1\n    ẞ:: one\n    ß:: two\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "old non-ASCII variant / titlecase digraph",
+    "oldName": "ǅ",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ǅ=text\n  - R1\n    ǅ:: one\n    ǆ:: two\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ǅ=text\n  - R1\n    ǅ:: one\n    ǆ:: two\n- Unchanged sibling\n",
+    "refused": true
+  },
+  {
+    "name": "old non-ASCII variant / final sigma context",
+    "oldName": "ΟΣ",
+    "newName": "amount",
+    "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ΟΣ=text\n  - R1\n    ΟΣ:: one\n    Ος:: two\n- Unchanged sibling\n",
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ΟΣ=text\n  - R1\n    ΟΣ:: one\n    Ος:: two\n- Unchanged sibling\n",
+    "refused": true
+  }
+]

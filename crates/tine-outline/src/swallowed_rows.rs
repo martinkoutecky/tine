@@ -110,6 +110,7 @@ fn rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<Property> {
             primary: true,
             directive: false,
             applicable: true,
+            sheet_field: key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR),
         });
     }
     // A quote needs at least one quoted row above the rows it swallowed.

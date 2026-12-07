@@ -81,6 +81,11 @@ export function editor_text_join(visible: string, hidden: string, is_org: boolea
 export function editor_text_json(raw: string, is_org: boolean, regions: any, policy: string): string;
 
 /**
+ * Comparison identities for a batch of property names, in input order.
+ */
+export function fold_property_keys(keys: string[]): string[];
+
+/**
  * Native date formatter over explicit civil parts; same bounded format cache.
  */
 export function format_journal_date(year: number, month: number, day: number, pattern: string): string;
@@ -127,6 +132,8 @@ export function is_query_macro_name(name: string): boolean;
  * answerer the static export also asks). O(key bytes + hidden keys), no I/O.
  */
 export function is_render_hidden_prop(key: string, user_hidden: string[], pre_block: boolean): boolean;
+
+export function is_render_hidden_property_identity(key: string): boolean;
 
 /**
  * Is `name` a journal date, and which day: `tine_config::date::JournalFormat::parse`
@@ -431,6 +438,7 @@ export interface InitOutput {
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
+    readonly fold_property_keys: (a: number, b: number) => [number, number];
     readonly format_journal_date: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];
     readonly hidden_from_all_pages: (a: number, b: number) => number;
@@ -440,6 +448,7 @@ export interface InitOutput {
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
     readonly is_render_hidden_prop: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly is_render_hidden_property_identity: (a: number, b: number) => number;
     readonly journal_day_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly last_panic: () => [number, number];
     readonly link_anchor_route: (a: number, b: number) => number;

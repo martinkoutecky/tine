@@ -94,7 +94,7 @@ describe("sheet restructure", () => {
     expect(pageToDto("Sheet")).toEqual(before);
   });
 
-  it("flatten leaves a row holding another spelling of the field unfilled, still reparents it, and says so", () => {
+  it("flatten keeps the group label when a row's existing property disagrees with it", () => {
     setToasts([]);
     setDoc({
       byId: {
@@ -111,14 +111,12 @@ describe("sheet restructure", () => {
 
     expect(flatten("table")).toBe(true);
 
-    expect(doc.byId.table.children).toEqual(["r1", "r2"]);
-    expect(doc.byId.g1).toBeUndefined();
-    expect(doc.byId.r1.raw).toBe("Needs owner\nowner:: Martin");
+    expect(doc.byId.table.children).toEqual(["g1", "r1", "r2"]);
+    expect(doc.byId.g1.raw).toBe("Martin");
+    expect(doc.byId.g1.children).toEqual([]);
+    expect(doc.byId.r1.raw).toBe("Needs owner");
     expect(doc.byId.r2.raw).toBe("Already owned\nOwner:: Alex");
-    // written (1) + refused (1) = rows (2): one notice for the refused row.
-    expect(toasts().map((t) => [t.kind, t.message])).toEqual([
-      ["warn", "One row was not filled in: a row already has “Owner”, another spelling of this property."],
-    ]);
+    expect(toasts()).toEqual([]);
 
     undo();
     expect(pageToDto("Sheet")).toEqual(before);

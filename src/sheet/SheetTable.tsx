@@ -4,7 +4,7 @@ import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
 import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "./interactions";
-import { formulaReferenceName } from "./boardColumns";
+import { formulaReferenceNames } from "./boardColumns";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
@@ -40,7 +40,7 @@ import {
   type FieldId,
   type FieldValue,
 } from "./fields";
-import { parseFields, serializeFields, sheetConfig, type FieldSpec, type FieldType } from "./config";
+import { fieldIdentity, parseAuthoredFields, schemaByIdentity, serializeFields, sheetConfig, type FieldSpec, type FieldType } from "./config";
 import { planSheetFieldRename } from "./renameField";
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
 import {
@@ -68,7 +68,7 @@ import { compareSortKeys, measuredGridTracks, queryColumnFieldId, queryColumnNam
 import { queryTableFooter, type QueryDisplayControl } from "./queryTableFooter";
 import { FieldValueView } from "./SheetFieldValue";
 import { displayFieldValue, isEnumFieldType } from "./cellPresentation";
-import { createRecordFieldsMemo, recordFacets, rowRaw, tableFieldOrder, tableRowTitle } from "./tableFields";
+import { createRecordFieldsMemo, recordFacets, rowRaw, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { createTableColumnResize } from "./tableColumnResize";
 import { windowOf } from "../windowRealm";
 
@@ -143,14 +143,10 @@ export function SheetTable(props: {
   });
   const schemaFields = createMemo<readonly FieldSpec[]>(() => {
     const home = schemaHome();
-    return home ? parseFields(home.value) : config().fields;
+    return home ? parseAuthoredFields(home.value) : config().fields;
   });
-  const schemaFieldSet = createMemo(() => new Set<FieldId>(schemaFields().map((s) => s.field)));
-  const fieldTypes = createMemo(() => {
-    const out = new Map<FieldId, FieldType>();
-    for (const spec of schemaFields()) out.set(spec.field, spec.type);
-    return out;
-  });
+  const declaredFields = createMemo(() => schemaByIdentity(schemaFields()));
+  const declaredSpec = (field: FieldId) => declaredFields().get(columnIdentities().get(field) ?? fieldIdentity(field));
   const pageFormulas = createMemo<ReadonlyMap<string, string>>(() => {
     if (!props.schemaPage) return new Map();
     return formulasOf(readPageProperties(props.schemaPage));
@@ -187,31 +183,28 @@ export function SheetTable(props: {
     return formulaResults.get(formulaResultKey(row, name)) ?? null;
   };
   const rowFieldValue = (row: RowRecord, field: FieldId): FieldValue | null => {
-    return isFormulaField(field) ? formulaValueToFieldValue(formulaValue(row, field)) : readFormulaRowField(row, field);
+    return isFormulaField(field) ? formulaValueToFieldValue(formulaValue(row, field)) : readFormulaRowField(row, field, columnIdentities().get(field));
   };
 
   const observedFields = createRecordFieldsMemo(rows, () => props.rowSource === "query");
-  const defaultFields = createMemo<FieldId[]>(() =>
+  const defaultFields = createMemo(() =>
     tableFieldOrder(observedFields(), extraFields(), schemaFields().map((s) => s.field), formulaFields()));
-  createEffect(() => props.onDefaultColumns?.(defaultFields().map(queryColumnName).filter((field): field is string => field !== null)));
-  const fields = createMemo<FieldId[]>(() => {
-    const draft = editingProp();
-    if (draft) return draft.fields;
+  createEffect(() => props.onDefaultColumns?.([...defaultFields().values()].map(queryColumnName).filter((field): field is string => field !== null)));
+  const requestedFields = createMemo(() => {
     const selected = props.rowSource === "query" ? props.queryDisplay?.view.columns : undefined;
     const explicit = props.rowSource === "query" && hostProperties().some(([key]) => key.toLowerCase() === "tine.columns");
-    return selected?.length || explicit ? (selected ?? []).map(queryColumnFieldId) : defaultFields();
+    return selected?.length || explicit ? tableFieldOrder([], [], (selected ?? []).map(queryColumnFieldId), []) : null;
   });
-  const formulaHintFields = createMemo(() => {
-    const out: string[] = [];
-    const seen = new Set<string>();
-    for (const field of fields()) {
-      const name = formulaReferenceName(field);
-      if (!name || seen.has(name)) continue;
-      seen.add(name);
-      out.push(name);
-    }
-    return out;
+  const columnsByIdentity = createMemo(() => {
+    const draft = editingProp();
+    if (draft) return tableFieldOrder([], [], draft.fields, []);
+    const requested = requestedFields();
+    return requested ? selectedTableFields(defaultFields(), requested) : defaultFields();
   });
+  const fields = createMemo(() => [...columnsByIdentity().values()]);
+  const columnIdentities = createMemo(() => new Map([...columnsByIdentity()].map(([identity, field]) => [field, identity])));
+  const queryField = (field: FieldId) => requestedFields()?.get(columnIdentities().get(field)!) ?? field;
+  const formulaHintFields = createMemo(() => formulaReferenceNames(fields()));
   const formulaEntries = () => [...formulas().entries()];
 
   const columns = createMemo(() => ["title" as const, ...fields()]);
@@ -285,7 +278,7 @@ export function SheetTable(props: {
       if (formula?.kind === "number") return { kind: "number", value: formula.value, text: String(formula.value) };
       const field = rowFieldValue(r, col);
       const text = field?.raw ?? field?.text ?? "";
-      if (fieldTypes().get(col) === "number" && isPlainDecimalNumber(text.trim())) {
+      if (declaredSpec(col)?.type === "number" && isPlainDecimalNumber(text.trim())) {
         return { kind: "number", value: Number(text.trim()), text };
       }
       return { kind: "text", text };
@@ -357,7 +350,7 @@ export function SheetTable(props: {
   const persistedSort = createMemo<SortState>(() => {
     const entries = props.queryDisplay?.view.sort;
     if (entries?.length !== 1) return null;
-    const col = columns().findIndex((field) => querySortFieldName(field) === entries[0][0]);
+    const col = columns().findIndex((field) => querySortFieldName(field === "title" ? field : queryField(field)) === entries[0][0]);
     return col < 0 ? null : { col, dir: entries[0][1] === "desc" ? -1 : 1 };
   });
   /** Clicking a header sorts THIS VIEW only (D8, D11): a header click is browsing
@@ -396,7 +389,7 @@ export function SheetTable(props: {
   const writeSchemaFields = (next: readonly FieldSpec[]) => {
     const home = schemaHome() ?? createSchemaHome();
     if (!home || !schemaWriteAllowed()) return;
-    const value = serializeFields(next);
+    const value = serializeFields(next, schemaFields());
     // Declaring a schema writes `tine.fields`, which on a query block may still
     // hold the note's column list. Rescue it into `tine.columns` in the same undo
     // unit, only when `tine.columns` is absent (a present value always wins).
@@ -455,34 +448,35 @@ export function SheetTable(props: {
     writeSchemaFields(specs);
   };
   const canDragFieldHeader = (field: FieldId) =>
-    props.queryDisplay ? queryColumnName(field) !== null && !!props.queryDisplay.apply && blockWritable(props.ownerId)
-      : field.startsWith("prop:") && schemaWriteAllowed() && (!schemaHome() || schemaFieldSet().has(field));
+    props.queryDisplay ? queryColumnName(queryField(field)) !== null && !!props.queryDisplay.apply && blockWritable(props.ownerId)
+      : field.startsWith("prop:") && schemaWriteAllowed() && (!schemaHome() || !!declaredSpec(field));
   const canDropFieldHeader = (field: FieldId, dragged: FieldId) => {
     if (field === dragged) return false;
-    if (props.queryDisplay) return queryColumnName(field) !== null;
+    if (props.queryDisplay) return queryColumnName(queryField(field)) !== null;
     // Formula fields are not serialized in tine.fields. They still make a useful
     // terminal drop boundary: a property dropped on one is inserted before all
     // formulas, which are always rendered at the end.
     if (isFormulaField(field)) return true;
-    return schemaHome() ? schemaFieldSet().has(field) : !!specForField(field);
+    return schemaHome() ? !!declaredSpec(field) : !!specForField(field);
   };
   const reorderFieldHeader = (field: FieldId, drop: FieldHeaderDrop) => {
     if (props.queryDisplay) {
-      const columns = reorderedQueryColumns(fields(), field, drop.field, drop.before);
+      const columns = reorderedQueryColumns(fields().map(queryField), queryField(field), queryField(drop.field), drop.before);
       if (columns) props.queryDisplay.apply?.({ ...props.queryDisplay.view, columns });
       else pushToast(msg("sheet-sheet-table-this-order-cannot-be-saved-while-a-computed-column-is"), "info");
       return;
     }
     if (!schemaHome()) declareFreshSchema();
-    const next = [...schemaFields()];
-    const from = next.findIndex((spec) => spec.field === field);
-    if (from < 0) return;
-    const [moved] = next.splice(from, 1);
+    const identity = columnIdentities().get(field);
+    const next: FieldSpec[] = [];
+    const moved: FieldSpec[] = [];
+    for (const spec of schemaFields()) (fieldIdentity(spec.field) === identity ? moved : next).push(spec);
+    if (!moved.length) return;
     const target = next.findIndex((spec) => spec.field === drop.field);
     // Formula fields do not have schema specs. A drop on one means append to the
     // property schema, immediately before the pinned formula run.
     const at = target < 0 ? next.length : target + (drop.before ? 0 : 1);
-    next.splice(at, 0, moved);
+    next.splice(at, 0, ...moved);
     writeSchemaFields(next);
   };
   const beginFieldHeaderDrag = (field: FieldId, event: PointerEvent) => {
@@ -652,7 +646,7 @@ export function SheetTable(props: {
       ]);
       return;
     }
-    const declared = schemaFields().find((spec) => spec.field === field) ?? null;
+    const declared = declaredSpec(field) ?? null;
     const disabled = !schemaWriteAllowed();
     const actions: ContextMenuAction[] = [];
     const renameReason = renameDisabledReason(field, declared);
@@ -701,7 +695,7 @@ export function SheetTable(props: {
     setEditingProp({ rowId, field, initial: initial ?? readField(rowId, field)?.text ?? "", rows, fields: fields(), resolve: captureResultDraft(row) });
   };
   const propUsesInlineInput = (field: FieldId): boolean => {
-    const type = fieldTypes().get(field);
+    const type = declaredSpec(field)?.type;
     return field.startsWith("prop:") && type !== "checkbox" && type !== "date" && type !== "datetime" && !isEnumFieldType(type);
   };
   const addChildRow = () => {
@@ -792,7 +786,7 @@ export function SheetTable(props: {
     const clean = key.trim();
     if (!clean || /[:\s]/.test(clean)) return;
     const field: FieldId = `prop:${clean}`;
-    setExtraFields((cur) => (cur.includes(field) ? cur : [...cur, field]));
+    if (!defaultFields().has(fieldIdentity(field))) setExtraFields((cur) => [...cur, field]);
   };
 
   const openSheetMenu = (e: MouseEvent) => {
@@ -867,7 +861,7 @@ export function SheetTable(props: {
               class="sheet-cell sheet-header-cell sheet-field-header"
               classList={{
                 "sheet-col-formula": isFormulaField(field),
-                "sheet-col-stray": !!schemaHome() && !schemaFieldSet().has(field) && !isFormulaField(field),
+                "sheet-col-stray": !!schemaHome() && !declaredSpec(field) && !isFormulaField(field),
                 "sheet-header-draggable": canDragFieldHeader(field),
                 "sheet-header-dragging": draggingFieldHeader() === field,
                 "sheet-header-drop-before": fieldHeaderDrop()?.field === field && fieldHeaderDrop()?.before,
@@ -888,7 +882,7 @@ export function SheetTable(props: {
                 sortHeader(i() + 1);
               }}
               onDblClick={(e) => {
-                const declared = schemaFields().find((spec) => spec.field === field) ?? null;
+                const declared = declaredSpec(field) ?? null;
                 if (renameDisabledReason(field, declared)) return;
                 e.preventDefault();
                 e.stopPropagation();
@@ -928,7 +922,7 @@ export function SheetTable(props: {
                   }}
                 />
               </Show>
-              {tableWidths.handle(field, fieldLabel(field))}
+              {tableWidths.handle(queryField(field), fieldLabel(field))}
             </div>
           )}
         </For>
@@ -1020,7 +1014,8 @@ export function SheetTable(props: {
                       surfaceId={surfaceId}
                       row={row}
                       field={field}
-                      fieldType={fieldTypes().get(field)}
+                      identity={columnIdentities().get(field)!}
+                      fieldType={declaredSpec(field)?.type}
                       formulaValue={formulaValue(row, field)}
                       rowIndex={rowIndex()}
                       colIndex={fieldIndex() + 1}
@@ -1067,9 +1062,9 @@ export function SheetTable(props: {
                 ownerId={props.ownerId}
                 columnKey={field}
                 fn={props.queryDisplay ? null : config().colAggregates.get(field) ?? null}
-                query={queryFooter(field)}
+                query={queryFooter(queryField(field))}
                 values={props.queryDisplay ? [] : sortedRows().map((row) => rowFieldValue(row, field))}
-                showEmpty={footerPinned() && (!props.queryDisplay || queryFooter(field) !== undefined)}
+                showEmpty={footerPinned() && (!props.queryDisplay || queryFooter(queryField(field)) !== undefined)}
               />
             )}
           </For>
@@ -1231,6 +1226,7 @@ function FieldCell(props: {
   surfaceId: string;
   row: RowRecord;
   field: FieldId;
+  identity: FieldId;
   fieldType?: FieldType;
   formulaValue?: FormulaValue | null;
   rowIndex: number;
@@ -1246,7 +1242,7 @@ function FieldCell(props: {
   closePropInput: () => void;
   freezeColumns: () => void;
 }): JSX.Element {
-  const value = () => isFormulaField(props.field) ? formulaValueToFieldValue(props.formulaValue) : readFormulaRowField(props.row, props.field);
+  const value = () => isFormulaField(props.field) ? formulaValueToFieldValue(props.formulaValue) : readFormulaRowField(props.row, props.field, props.identity);
   const displayValue = (): FieldValue | null => displayFieldValue(props.field, props.fieldType, value());
   const editable = () => !!liveFormulaRowNode(props.row) && !isFormulaField(props.field);
   const select = () => setCellSel({

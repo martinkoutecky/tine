@@ -1,10 +1,8 @@
 import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders, setRaw, withUndoUnit, blockPageReadOnly, node as docNode } from "../document";
 import { visibleBody } from "../render/block";
 import { MARKERS } from "../markers";
-import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeCell, type FieldId } from "./fields";
-import { msg } from "../i18n";
-import { pushToast } from "../toasts";
-import { sheetConfigFromRaw } from "./config";
+import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeField, type FieldId } from "./fields";
+import { fieldIdentity, sheetConfigFromRaw } from "./config";
 
 const NONE_LABEL = "(none)";
 
@@ -55,24 +53,17 @@ function parseLabel(field: WritableGroupField, label: string): string | null | u
   return text;
 }
 
-function candidateFields(parentId: string, groups: readonly FlattenGroup[], childless: readonly string[]): WritableGroupField[] {
-  const out: WritableGroupField[] = [];
-  const add = (field: FieldId | null | undefined) => {
-    if (field && writable(field) && !out.includes(field)) out.push(field);
-  };
-  const parent = docNode(parentId);
-  if (parent) {
-    const configured = sheetConfigFromRaw(parent.raw, formatForBlock(parentId)).groupBy;
-    if (configured && isFieldId(configured)) add(configured);
-  }
-  for (const field of fieldIdsForBlocks([...childless, ...groups.flatMap((g) => g.rows)])) add(field);
-  if (groups.some((g) => parseLabel("state", g.label) !== undefined)) add("state");
-  if (groups.some((g) => parseLabel("priority", g.label) !== undefined)) add("priority");
-  return out;
-}
-
 function inferFlattenField(parentId: string, groups: readonly FlattenGroup[], childless: readonly string[]): WritableGroupField | null {
-  for (const field of candidateFields(parentId, groups, childless)) {
+  const parent = docNode(parentId);
+  const configured = parent && sheetConfigFromRaw(parent.raw, formatForBlock(parentId)).groupBy;
+  const configuredId = configured && isFieldId(configured) ? fieldIdentity(configured) : null;
+  const fields = new Map<FieldId, WritableGroupField>();
+  for (const field of [configured, ...fieldIdsForBlocks([...childless, ...groups.flatMap((g) => g.rows)]), "state", "priority"]) {
+    if (!field || !isFieldId(field) || !writable(field)) continue;
+    const identity = fieldIdentity(field);
+    if (!fields.has(identity)) fields.set(identity, field);
+  }
+  for (const [identity, field] of fields) {
     let sawExisting = false;
     let sawValueLabel = false;
     let valid = true;
@@ -84,7 +75,7 @@ function inferFlattenField(parentId: string, groups: readonly FlattenGroup[], ch
       }
       if (parsed !== null) sawValueLabel = true;
       for (const row of group.rows) {
-        const existing = groupKeyForBlock(row, field);
+        const existing = groupKeyForBlock(row, field, identity);
         if (existing !== null) {
           sawExisting = true;
           if (existing !== parsed) {
@@ -95,10 +86,7 @@ function inferFlattenField(parentId: string, groups: readonly FlattenGroup[], ch
       }
       if (!valid) break;
     }
-    const configured = docNode(parentId)
-      ? sheetConfigFromRaw(docNode(parentId).raw, formatForBlock(parentId)).groupBy === field
-      : false;
-    if (valid && (sawExisting || configured || (field !== "state" && field !== "priority" ? false : sawValueLabel))) return field;
+    if (valid && (sawExisting || identity === configuredId || ((field === "state" || field === "priority") && sawValueLabel))) return field;
   }
   return null;
 }
@@ -113,9 +101,10 @@ export function hierarchify(parentId: string, field: FieldId): boolean {
   if (!parent || !parent.children.length) return false;
   const buckets: GroupBucket[] = [];
   const byKey = new Map<string, GroupBucket>();
+  const identity = fieldIdentity(field);
   for (const row of parent.children) {
     if (!docNode(row) || docNode(row).page !== parent.page) return false;
-    const key = groupKeyForBlock(row, field);
+    const key = groupKeyForBlock(row, field, identity);
     const mapKey = key ?? "\0";
     let bucket = byKey.get(mapKey);
     if (!bucket) {
@@ -177,20 +166,14 @@ export function flatten(parentId: string): boolean {
     return group ? [id, ...group.rows] : [id];
   });
 
-  // A row holding another spelling of the field keeps it and is not filled;
-  // it is still reparented. One notice names how many.
-  let refused = 0;
-  let other = "";
-  const flattened = withUndoUnit("sheet:flatten", [parent.page], () => {
+  return withUndoUnit("sheet:flatten", [parent.page], () => {
     if (field) {
+      const identity = fieldIdentity(field);
       for (const group of groups) {
         const value = parseLabel(field, group.label);
         if (value == null) continue;
         for (const row of group.rows) {
-          if (readField(row, field)) continue;
-          const write = writeCell(row, field, value);
-          if (write.ok || write.otherSpelling === undefined) continue;
-          if (!refused++) other = write.otherSpelling;
+          if (!readField(row, field, identity)) writeField(row, field, value);
         }
       }
     }
@@ -200,6 +183,4 @@ export function flatten(parentId: string): boolean {
     for (const group of groups) if (!group.retain) deleteBlock(group.id);
     return true;
   }) ?? false;
-  if (flattened && refused) pushToast(msg("sheet-flatten-other-spelling", { count: refused, other }), "warn");
-  return flattened;
 }

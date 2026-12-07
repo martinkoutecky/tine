@@ -2043,6 +2043,7 @@ pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option
 pub mod tine_core::render_facets
 pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool
+pub fn tine_core::render_facets::is_render_hidden_property_identity(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search

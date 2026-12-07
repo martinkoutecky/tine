@@ -1,8 +1,9 @@
 import { formatForBlock, sourceFormatForPage } from "../document";
 import { facetsFromDto, facetsOf, type Facets } from "../render/facets";
-import { isRenderHiddenProp, visibleBlockExcerpt } from "../render/block";
+import { visibleBlockExcerpt } from "../render/block";
 import { liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
-import type { FieldId } from "./fields";
+import { mergeObservedFields, observedFieldsInBlock, type FieldId } from "./fields";
+import { firstFieldsByIdentity } from "./config";
 import { createMemo, mapArray, type Accessor } from "solid-js";
 
 export function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
@@ -12,14 +13,10 @@ export function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
 /** Observe field presence per row. Editing a value or title cannot invalidate
  * the union over the entire answer. Removed rows dispose their subscriptions. */
 export function createRecordFieldsMemo(rows: Accessor<readonly FormulaEvalRow[]>, includePage: Accessor<boolean>): Accessor<FieldId[]> {
-  const fields = mapArray(rows, row => createMemo(() => fieldIdsForRecords([row], false), undefined, { equals: sameItems }));
-  return createMemo(() => {
-    const seen = new Set<FieldId>();
-    for (const row of fields()) for (const field of row()) seen.add(field);
-    const builtin: FieldId[] = ["state", "priority", "scheduled", "deadline", "tags"];
-    return [...builtin.filter(field => seen.has(field)), ...[...seen].filter(field => field.startsWith("prop:")),
-      ...(includePage() ? ["page" as const] : [])];
-  }, undefined, { equals: sameItems });
+  const fields = mapArray(rows, row => createMemo(() => observedFieldsInBlock(recordFacets(row)), undefined, {
+    equals: (a, b) => a.size === b.size && sameItems([...a.values()], [...b.values()]),
+  }));
+  return createMemo(() => mergeObservedFields(fields().map((row) => row()), includePage()), undefined, { equals: sameItems });
 }
 
 /** Facets for one live or DTO query row; cost is O(one block). */
@@ -31,39 +28,7 @@ export function recordFacets(row: FormulaEvalRow): Facets | null {
 
 /** Union observed fields over the supplied rows; cost is O(rows and their properties). */
 export function fieldIdsForRecords(rows: readonly FormulaEvalRow[], includePage: boolean): FieldId[] {
-  const out: FieldId[] = [];
-  const props: FieldId[] = [];
-  const seenProps = new Set<string>();
-  let hasState = false;
-  let hasPriority = false;
-  let hasScheduled = false;
-  let hasDeadline = false;
-  let hasTags = false;
-  for (const r of rows) {
-    const f = recordFacets(r);
-    if (!f) continue;
-    hasState ||= !!f.marker;
-    hasPriority ||= !!f.priority;
-    hasScheduled ||= !!f.scheduled;
-    hasDeadline ||= !!f.deadline;
-    hasTags ||= f.tags.length > 0;
-    for (const [key] of f.properties) {
-      if (isRenderHiddenProp(key)) continue;
-      const field: FieldId = `prop:${key}`;
-      if (!seenProps.has(field)) {
-        seenProps.add(field);
-        props.push(field);
-      }
-    }
-  }
-  if (hasState) out.push("state");
-  if (hasPriority) out.push("priority");
-  if (hasScheduled) out.push("scheduled");
-  if (hasDeadline) out.push("deadline");
-  if (hasTags) out.push("tags");
-  out.push(...props);
-  if (includePage) out.push("page");
-  return out;
+  return mergeObservedFields(rows.map((row) => observedFieldsInBlock(recordFacets(row))), includePage);
 }
 
 
@@ -74,11 +39,13 @@ export function tableFieldOrder(
   extra: readonly FieldId[],
   declared: readonly FieldId[],
   formulas: readonly FieldId[]
-): FieldId[] {
-  const seen = new Set(observed);
-  const inferred = [...observed, ...extra.filter((f) => !seen.has(f))];
-  const named = new Set<FieldId>([...declared, ...formulas]);
-  return [...declared, ...formulas, ...inferred.filter((f) => !named.has(f))];
+): ReadonlyMap<FieldId, FieldId> {
+  return firstFieldsByIdentity([...declared, ...formulas, ...observed, ...extra], (field) => field);
+}
+
+/** Use the available labels for explicitly selected fields, in selection order. */
+export function selectedTableFields(available: ReadonlyMap<FieldId, FieldId>, selected: ReadonlyMap<FieldId, FieldId>): ReadonlyMap<FieldId, FieldId> {
+  return new Map([...selected].map(([identity, field]) => [identity, available.get(identity) ?? field]));
 }
 
 /** A row's raw text, live or from its DTO. O(1). */

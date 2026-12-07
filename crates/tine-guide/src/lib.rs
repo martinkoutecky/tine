@@ -960,13 +960,13 @@ mod search_guide_tests {
         }
     }
     #[test]
-    fn a_cell_refusing_another_spelling_is_documented() {
+    fn a_cell_preserving_its_authored_spelling_is_documented() {
         let sheets = include_str!("templates/sheets.md");
         for text in [
-            "A cell never changes a property spelled another way on its row",
-            "`Ready::` and `ready::`, or `a_b::` and `a-b::`, as one property",
-            "shows a notice naming that spelling",
-            "A checkbox keeps showing the saved value; a text or number cell keeps what you typed",
+            "`Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`",
+            "the spelling declared in its schema or the first spelling in the rows",
+            "edits only the first matching property line and keeps its spelling",
+            "adds it using the column's spelling",
         ] {
             assert!(sheets.contains(text), "missing sheet Guide detail: {text}");
         }

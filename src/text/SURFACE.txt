@@ -60,6 +60,8 @@ parseOutline
 parseRepeater
 pastedPlainBlocks
 planningTimestamp
+propertiesByIdentity  # why: prepare the first authored property of each identity for a snapshot; batch-crate-wfeatures
+propertyKeyIdentities  # why: prepare a batch of field names through the core owner; batch-crate-wfeatures
 propertyValuePosition
 queryMacroExtent
 queryMacroExtentAtSpan

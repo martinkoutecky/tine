@@ -264,7 +264,7 @@ fn open_fence(raw: &str, literals: &[Range]) -> Option<OpenFence> {
 /// answer, `page_regions_json`) omits `directive` and `applicable`; the binary
 /// launch-checkpoint form (a non-human-readable serializer) keeps every field,
 /// because a positional format cannot skip a field it later deserializes.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Property {
     pub key: String,
     pub value: String,
@@ -275,6 +275,23 @@ pub struct Property {
     pub primary: bool,
     pub directive: bool,
     pub applicable: bool,
+    /// Also present in the block's top-level property facets.
+    #[serde(skip)]
+    pub sheet_field: bool,
+}
+impl PartialEq for Property {
+    fn eq(&self, other: &Self) -> bool {
+        // The editor's transient facet membership is outside the stored region.
+        self.key == other.key
+            && self.value == other.value
+            && self.line == other.line
+            && self.key_range == other.key_range
+            && self.value_range == other.value_range
+            && self.region == other.region
+            && self.primary == other.primary
+            && self.directive == other.directive
+            && self.applicable == other.applicable
+    }
 }
 impl Property {
     /// The edit that writes `value` into this row of `raw` and removes nothing
@@ -299,7 +316,14 @@ impl Serialize for Property {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let wire = s.is_human_readable();
-        let mut out = s.serialize_struct("Property", if wire { 7 } else { 9 })?;
+        let mut out = s.serialize_struct(
+            "Property",
+            if wire {
+                7 + usize::from(!self.sheet_field)
+            } else {
+                9
+            },
+        )?;
         out.serialize_field("key", &self.key)?;
         out.serialize_field("value", &self.value)?;
         out.serialize_field("line", &self.line)?;
@@ -310,6 +334,8 @@ impl Serialize for Property {
         if !wire {
             out.serialize_field("directive", &self.directive)?;
             out.serialize_field("applicable", &self.applicable)?;
+        } else if !self.sheet_field {
+            out.serialize_field("sheet_field", &false)?;
         }
         out.end()
     }
@@ -641,10 +667,6 @@ pub use crate::page_preamble::{
     page_header, page_header_in, page_header_only, HeaderEntry, PageHeader,
 };
 
-/// Prefix of the error an exact `Edit::Property` returns, followed by the
-/// other spelling: machine-readable, so the window can say which line.
-pub const OTHER_SPELLING_ERROR: &str = "property-other-spelling:";
-
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Edit {
@@ -654,8 +676,7 @@ pub enum Edit {
     Property {
         key: String,
         value: Option<String>,
-        /// A table or board cell's write: refused, writing nothing, when the
-        /// block holds another spelling of `key` ([`BlockRegions::other_spelling`]).
+        /// A cell writes the first matching property line in authored order.
         #[serde(default)]
         exact: bool,
     },
@@ -907,23 +928,6 @@ impl BlockRegions {
         Err("Drawer reattachment refused: metadata ownership would change".into())
     }
 
-    /// The first property, in the region an `Edit::Property` for `key` writes
-    /// (an Org block's own drawer; every accepted line in Markdown), that
-    /// Logseq reads as the same key (`fold_property_key`: `Ready` and `ready`
-    /// are `ready`; `re_ady` and `Re-Ady` are `re-ady`) but whose source
-    /// spelling is not exactly `key`. Compares the
-    /// spelling at each line's `key_range`, never `Property::key`, which one
-    /// parser node shares across its lines. O(properties), no parse.
-    pub fn other_spelling(&self, raw: &str, org: bool, key: &str) -> Option<String> {
-        let own = org.then(|| self.own_org_region(raw)).flatten();
-        let norm = tine_text::property_keys::fold_property_key(key);
-        self.properties
-            .iter()
-            .filter(|p| !org || Some(p.region) == own)
-            .map(|p| p.key_range.slice(raw).trim())
-            .find(|s| *s != key && tine_text::property_keys::fold_property_key(s) == norm)
-            .map(str::to_string)
-    }
     fn remove_properties(
         &self,
         raw: &str,
@@ -958,6 +962,7 @@ impl BlockRegions {
         raw: &str,
         org: bool,
         values: Vec<(String, String)>,
+        only_add: bool,
     ) -> Result<String, String> {
         let own = self.own_org_region(raw);
         let mut edits = Vec::new();
@@ -970,12 +975,14 @@ impl BlockRegions {
             let matching: Vec<_> = self
                 .properties
                 .iter()
-                .filter(|p| p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own))
+                .filter(|p| {
+                    !only_add && p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
+                })
                 .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
             // them as quote text, so a write moves them before the quote, or the
             // old value stays beside the new one (GH #721 F1).
-            let swallowed = if org {
+            let swallowed = if org || only_add {
                 Vec::new()
             } else {
                 crate::swallowed_rows::swallowed_lines(raw, &key)
@@ -1128,10 +1135,29 @@ impl BlockRegions {
         if self.quarantined {
             return Err("Structural edit refused: block parsing is quarantined".into());
         }
+        let first = match &edit {
+            Edit::Property {
+                key, exact: true, ..
+            } => {
+                use tine_text::property_keys::{fold_property_key, normalized_property_key_eq};
+                let folded = fold_property_key(key);
+                self.properties.iter().find(|p| {
+                    p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)
+                })
+            }
+            _ => None,
+        };
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
-            Edit::Property { key, .. } => (vec![key.to_ascii_lowercase()], false, None, None),
+            Edit::Property { key, .. } => (
+                vec![first
+                    .map_or(key.as_str(), |p| p.key.as_str())
+                    .to_ascii_lowercase()],
+                false,
+                None,
+                None,
+            ),
             Edit::Properties { values } => (
                 values.iter().map(|(k, _)| k.to_ascii_lowercase()).collect(),
                 false,
@@ -1167,21 +1193,26 @@ impl BlockRegions {
                 {
                     return Err("Invalid property edit".into());
                 }
-                if exact {
-                    if let Some(other) = self.other_spelling(raw, org, &key) {
-                        return Err(format!("{OTHER_SPELLING_ERROR}{other}"));
+                if let Some(first) = first {
+                    match value {
+                        Some(value) => splice(
+                            raw,
+                            vec![first.refill(raw, &crate::block_text::storable(&value))],
+                        ),
+                        None => self.remove_properties(raw, org, &|p| p.line == first.line),
                     }
-                }
-                if value.is_none() {
+                } else if let Some(value) = value {
+                    self.set_values(raw, org, vec![(key, value)], exact)?
+                } else if exact {
+                    raw.to_string()
+                } else {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
                     self.remove_properties(raw, org, &|p| {
                         p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
                     })
-                } else {
-                    self.set_values(raw, org, vec![(key, value.unwrap())])?
                 }
             }
-            Edit::Properties { values } => self.set_values(raw, org, values)?,
+            Edit::Properties { values } => self.set_values(raw, org, values, false)?,
 
             Edit::Planning { which, value } => {
                 if !matches!(which.as_str(), "Scheduled" | "Deadline" | "Closed") {

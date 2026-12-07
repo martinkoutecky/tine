@@ -20,7 +20,6 @@ SheetTable
 StructuralWriters
 appendSheetCellChild
 astToExpr
-boardGroupByOptions
 boardGroupField
 canConvertPipeTableToGrid
 canFlatten
@@ -44,7 +43,7 @@ fieldLabel
 flatten
 focusCell
 formulaNameValid
-formulaReferenceName
+formulaReferenceNames  # why: share authored labels for formula and filter field hints; batch-crate-wfeatures
 formulasOf
 gridBlocksCommand
 gridEditKey
@@ -78,5 +77,4 @@ sheetOutlineNeighbor
 structuralSheetPasteNode
 structuralWriters
 utcCalendarMillis
-writeCellVisibly
 writeFieldVisibly

@@ -2,8 +2,8 @@ import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
 import { inlineLabel } from "../render/inlineLabel";
-import { isRenderHiddenProp } from "../render/block";
-import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority } from "../text";
+import { isRenderHiddenPropertyIdentity } from "../render/block";
+import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity } from "../text";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
@@ -14,6 +14,7 @@ import { literalBlockOfLine } from "../editor/literalLines";
 import { parseIsoDateLike } from "./typed";
 import { evaluateFormulaForRow, formulaValueText, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import type { FormulaClock } from "./formula";
+import { fieldIdentity } from "./config";
 
 import { appNow } from "../journal";
 import { pushToast } from "../toasts";
@@ -153,52 +154,32 @@ function addTagToRaw(raw: string, tag: string): string {
 }
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
-  const out: FieldId[] = [];
-  const props: FieldId[] = [];
-  const propSeen = new Set<string>();
-  let hasState = false;
-  let hasPriority = false;
-  let hasScheduled = false;
-  let hasDeadline = false;
-  let hasTags = false;
-
-  for (const id of ids) {
-    const f = facetsForBlock(id);
-    if (!f) continue;
-    hasState ||= !!f.marker;
-    hasPriority ||= !!f.priority;
-    hasScheduled ||= !!f.scheduled;
-    hasDeadline ||= !!f.deadline;
-    hasTags ||= f.tags.length > 0;
-    for (const [key] of f.properties) {
-      if (isRenderHiddenProp(key)) continue;
-      const field: FieldId = `prop:${key}`;
-      if (!propSeen.has(field)) {
-        propSeen.add(field);
-        props.push(field);
-      }
-    }
-  }
-
-  if (hasState) out.push("state");
-  if (hasPriority) out.push("priority");
-  if (hasScheduled) out.push("scheduled");
-  if (hasDeadline) out.push("deadline");
-  if (hasTags) out.push("tags");
-  out.push(...props);
-  if (opts.includePage) out.push("page");
-  return out;
+  return mergeObservedFields(ids.map((id) => observedFieldsInBlock(facetsForBlock(id))), !!opts.includePage);
 }
 
-export function boardGroupByOptions(ownerId: string): FieldId[] {
-  const out: FieldId[] = ["state", "priority", "tags"];
-  const seen = new Set<FieldId>(out);
-  for (const field of fieldIdsForBlocks(docNode(ownerId)?.children ?? [])) {
-    if (!field.startsWith("prop:") || seen.has(field)) continue;
-    seen.add(field);
-    out.push(field);
+const BUILTIN_ORDER: readonly FieldId[] = ["state", "priority", "scheduled", "deadline", "tags"];
+
+export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, FieldId> {
+  const fields = new Map<FieldId, FieldId>();
+  if (!f) return fields;
+  if (f.marker) fields.set("state", "state");
+  if (f.priority) fields.set("priority", "priority");
+  if (f.scheduled) fields.set("scheduled", "scheduled");
+  if (f.deadline) fields.set("deadline", "deadline");
+  if (f.tags.length) fields.set("tags", "tags");
+  for (const [identity, [key]] of propertiesByIdentity(f.properties)) {
+    if (!isRenderHiddenPropertyIdentity(identity)) fields.set(`prop:${identity}`, `prop:${key}`);
   }
-  return out;
+  return fields;
+}
+
+export function mergeObservedFields(rows: readonly ReadonlyMap<FieldId, FieldId>[], includePage: boolean): FieldId[] {
+  const fields = new Map<FieldId, FieldId>();
+  for (const row of rows) for (const [identity, field] of row) {
+    if (!fields.has(identity)) fields.set(identity, field);
+  }
+  return [...BUILTIN_ORDER.filter((field) => fields.has(field)),
+    ...[...fields.values()].filter((field) => field.startsWith("prop:")), ...(includePage ? ["page" as const] : [])];
 }
 
 export function fieldLabel(field: FieldId): string {
@@ -212,9 +193,9 @@ export function fieldLabel(field: FieldId): string {
   return t("sheet-prose-page");
 }
 
-/** One field's value from a block's facets: the single reader behind both the
- *  live-document and the DTO row paths (formulas, tables, static export). */
-export function fieldValueFromFacets(f: Facets, field: FieldId, page: string): FieldValue | null {
+/** One field's value from a block's facets. With a prepared field this costs
+ *  one lookup after the snapshot's first access. */
+export function fieldValueFromFacets(f: Facets, field: FieldId, page: string, identity = fieldIdentity(field)): FieldValue | null {
   switch (field) {
     case "state":
       return f.marker ? { text: f.marker, raw: f.marker } : null;
@@ -228,41 +209,27 @@ export function fieldValueFromFacets(f: Facets, field: FieldId, page: string): F
       return f.tags.length ? { text: f.tags.map((t) => `#${t}`).join(" "), raw: f.tags.join(" "), items: [...f.tags] } : null;
     case "page":
       return { text: page, raw: page };
-    default: {
-      const key = field.slice(5);
-      const found = f.properties.find(([k]) => k === key);
-      return found ? { text: found[1], raw: found[1] } : null;
-    }
+    default:
+      return propertyFieldValue(f.properties, identity);
   }
 }
 
-export function readField(id: string, field: FieldId): FieldValue | null {
+export function propertyFieldValue(properties: Facets["properties"] | undefined, identity: FieldId): FieldValue | null {
+  const found = properties && propertiesByIdentity(properties).get(identity.slice(5));
+  return found ? { text: found[1], raw: found[1] } : null;
+}
+
+export function readField(id: string, field: FieldId, identity = fieldIdentity(field)): FieldValue | null {
   if (isFormulaField(field)) return null;
   const n = docNode(id);
-  const f = facetsForBlock(id);
-  if (!n || !f) return null;
-  return fieldValueFromFacets(f, field, n.page);
+  return n ? fieldValueFromFacets(facetsOf(n.raw, formatForBlock(id)), field, n.page, identity) : null;
 }
 
-
-/** What a cell write did: `ok`, or refused; a property column's write names
- *  the row's `otherSpelling` of its key when that is why. After that refusal a
- *  checkbox shows the saved value and the date picker closes; a text or number
- *  cell keeps its draft, and each resubmission is refused the same way. */
-export type CellWrite = { ok: true } | { ok: false; otherSpelling?: string };
-const WRITTEN: CellWrite = { ok: true };
-const REFUSED: CellWrite = { ok: false };
 
 export function writeField(id: string, field: FieldId, value: string): boolean {
-  return writeCell(id, field, value).ok;
-}
-
-/** {@link writeField} with the reason for a refusal. */
-export function writeCell(id: string, field: FieldId, value: string): CellWrite {
-  if (isFormulaField(field)) return REFUSED;
+  if (isFormulaField(field)) return false;
   const n = docNode(id);
-  if (!n) return REFUSED;
-  if (blockPageReadOnly(id)) return REFUSED; // org round-trip gate (review finding)
+  if (!n || blockPageReadOnly(id)) return false;
   const trimmed = value.trim();
 
   if (field === "state") {
@@ -285,50 +252,39 @@ export function writeCell(id: string, field: FieldId, value: string): CellWrite 
       raw = setMarker(n.raw, target);
       if (raw !== n.raw) setRaw(id, raw);
     }
-    return WRITTEN;
+    return true;
   }
 
   if (field === "priority") {
     setRaw(id, setPriorityRaw(n.raw, trimmed === "A" || trimmed === "B" || trimmed === "C" ? trimmed : null), {
       timetracking: false,
     });
-    return WRITTEN;
+    return true;
   }
 
   if (field === "scheduled" || field === "deadline") {
     const date = trimmed ? parseIsoDateLike(trimmed) : null;
-    if (trimmed && !date) return REFUSED;
+    if (trimmed && !date) return false;
     setSchedule(id, field, date);
-    return WRITTEN;
+    return true;
   }
 
   if (field.startsWith("prop:")) {
-    const write = setCellProperty(id, field.slice(5), trimmed ? trimmed : null);
-    // Any other failure was already shown, and the cell closes as before.
-    return "otherSpelling" in write ? write : WRITTEN;
+    setCellProperty(id, field.slice(5), trimmed || null);
+    return true;
   }
 
-  return REFUSED;
+  return false;
 }
 
 /** The user-facing door for a cell edit: `writeField`, and a refusal (read-only
  * page, vanished row, a value this column cannot take) is SHOWN with the
  * rejected text, never a silently closed input (I-9). Same cost as writeField. */
 export function writeFieldVisibly(id: string, field: FieldId, value: string): boolean {
-  return writeCellVisibly(id, field, value).ok;
-}
-
-/** {@link writeFieldVisibly} with the reason for a refusal. */
-export function writeCellVisibly(id: string, field: FieldId, value: string): CellWrite {
-  const write = writeCell(id, field, value);
-  if (write.ok) return write;
-  if (write.otherSpelling !== undefined) {
-    pushToast(msg("sheet-cell-other-spelling", { other: write.otherSpelling }), "error");
-  } else {
-    const shown = value.trim().slice(0, 60);
-    pushToast(msg("sheet-cell-refused", { value: shown, hasValue: shown ? 1 : 0 }), "error");
-  }
-  return write;
+  if (writeField(id, field, value)) return true;
+  const shown = value.trim().slice(0, 60);
+  pushToast(msg("sheet-cell-refused", { value: shown, hasValue: shown ? 1 : 0 }), "error");
+  return false;
 }
 
 export function writeTagDelta(id: string, delta: { add?: string; remove?: string }): boolean {
@@ -397,16 +353,15 @@ export function cycleField(id: string, field: "state" | "priority"): boolean {
   return writeField(id, "priority", next ?? "");
 }
 
-export function groupKeyForBlock(id: string, field: FieldId): string | null {
+export function groupKeyForBlock(id: string, field: FieldId, identity?: FieldId): string | null {
   if (isFormulaField(field)) return null;
-  const v = readField(id, field);
+  const v = readField(id, field, identity);
   if (!v) return null;
-  if (field === "priority" || field === "state") return v.raw ?? v.text;
-  if (field.startsWith("prop:")) return v.raw ?? v.text;
+  if (field === "priority" || field === "state" || field.startsWith("prop:")) return v.raw ?? v.text;
   return v.text || null;
 }
 
-export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: GroupKeysOptions = {}): (string | null)[] {
+export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: GroupKeysOptions = {}, identity?: FieldId): (string | null)[] {
   if (isFormulaField(field)) {
     const formulas = opts.formulas;
     if (!formulas) return [null];
@@ -428,7 +383,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
   }
 
   const id = typeof input === "string" ? input : input.id;
-  if (typeof input === "string" ? docNode(id) : liveFormulaRowNode(input, "mount")) return [groupKeyForBlock(id, field)];
+  if (typeof input === "string" ? docNode(id) : liveFormulaRowNode(input, "mount")) return [groupKeyForBlock(id, field, identity)];
 
   const f = facetsForInput(input);
   if (!f) return [null];
@@ -437,8 +392,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
   if (field === "scheduled") return [f.scheduled];
   if (field === "deadline") return [f.deadline];
   if (field === "page") return [typeof input === "string" ? null : input.page ?? null];
-  const key = field.slice(5);
-  return [f.properties.find(([k]) => k === key)?.[1] ?? null];
+  return [fieldValueFromFacets(f, field, "", identity)?.raw ?? null];
 }
 
 function setPriorityRaw(raw: string, level: "A" | "B" | "C" | null): string {

@@ -15,10 +15,14 @@ use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS}
 /// lists in `:block-hidden-properties`. Case- and separator-insensitive.
 /// O(key bytes + hidden keys), no allocation beyond the normalized key.
 pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
-    let key = fold_property_key(key);
+    is_render_hidden_property_identity(&fold_property_key(key), user_hidden)
+}
+
+/// Render visibility for a property key the caller has already folded.
+pub fn is_render_hidden_property_identity(key: &str, user_hidden: &[String]) -> bool {
     key.starts_with("tine.")
         || matches!(
-            key.as_str(),
+            key,
             "logseq.color"
                 | "logseq.query/nlp-date"
                 | "logseq.table.version"
@@ -29,7 +33,7 @@ pub fn is_render_hidden_prop(key: &str, user_hidden: &[String]) -> bool {
                 | "logseq.table.stripes"
                 | "logseq.table.max-width"
         )
-        || HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
+        || HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key)
         || user_hidden
             .iter()
             .any(|hidden| fold_property_key(hidden) == key)

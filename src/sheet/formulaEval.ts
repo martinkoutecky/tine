@@ -12,7 +12,8 @@ import {
   parseDateValue,
 } from "./formula/value";
 import { isPlainDecimalNumber, isoDatePrefix } from "./typed";
-import { fieldValueFromFacets, readField, type FieldId, type FieldValue } from "./fields";
+import { fieldValueFromFacets, propertyFieldValue, readField, type FieldId, type FieldValue } from "./fields";
+import { fieldIdentity } from "./config";
 import type { BlockDto, Format, PageKind } from "../types";
 
 import { appNow, currentDayKey } from "../journal";
@@ -84,13 +85,13 @@ export function formulaResultKey(row: string | FormulaEvalRow, formulaName: stri
   return `${typeof row === "string" ? row : formulaRowKey(row)}\0${formulaName}`;
 }
 
-export function readFormulaRowField(row: FormulaEvalRow, field: FieldId): FieldValue | null {
+export function readFormulaRowField(row: FormulaEvalRow, field: FieldId, identity?: FieldId): FieldValue | null {
   if (field.startsWith("formula:")) return null;
-  if (liveFormulaRowNode(row, "mount")) return readField(row.id, field);
-
+  if (liveFormulaRowNode(row, "mount")) return readField(row.id, field, identity);
+  if (field.startsWith("prop:")) return propertyFieldValue(row.dto?.properties, identity ?? fieldIdentity(field));
   const f = row.dto ? facetsFromDto(row.dto) : null;
   if (!f) return null;
-  return fieldValueFromFacets(f, field, row.page);
+  return fieldValueFromFacets(f, field, row.page, identity);
 }
 
 export function fieldValueToFormulaValue(field: FieldId, value: FieldValue | null): FormulaValue {
@@ -134,6 +135,8 @@ function formulaAstResolver(formulas: ReadonlyMap<string, string>): (name: strin
   };
 }
 
+const formulaFieldIdentities = new WeakMap<ReadonlyMap<string, string>, WeakMap<Ast, Map<FieldId, FieldId>>>();
+
 function evaluateAstForRow(
   row: FormulaEvalRow,
   ast: Ast,
@@ -141,8 +144,17 @@ function evaluateAstForRow(
   now: FormulaClock
 ): FormulaValue {
   const astFor = formulaAstResolver(formulas);
+  let version = formulaFieldIdentities.get(formulas);
+  if (!version) formulaFieldIdentities.set(formulas, version = new WeakMap());
+  let identities = version.get(ast);
+  if (!identities) version.set(ast, identities = new Map());
   return evaluate(ast, {
-    field: (name) => fieldValueToFormulaValue(fieldIdForName(name), readFormulaRowField(row, fieldIdForName(name))),
+    field: (name) => {
+      const field = fieldIdForName(name);
+      let identity = identities.get(field);
+      if (identity === undefined) identities.set(field, identity = fieldIdentity(field));
+      return fieldValueToFormulaValue(field, readFormulaRowField(row, field, identity));
+    },
     formulaAst: astFor,
     now,
   });

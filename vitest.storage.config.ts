@@ -9,7 +9,7 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ["src/document/host/nativeConformance.test.ts"],
+    include: ["src/document/host/nativeConformance.test.ts", "src/sheet/renameFieldBytes.test.ts"],
     exclude: [...configDefaults.exclude],
   },
 });

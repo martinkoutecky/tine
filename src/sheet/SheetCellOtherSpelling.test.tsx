@@ -1,6 +1,4 @@
-// A table or board cell for property column `K` never changes a property line
-// spelled differently, such as `ready::` under a `Ready` column: Logseq reads
-// both as one property. The cell refuses visibly and writes nothing.
+// Sheet edit gestures keep the first authored property spelling.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -85,26 +83,24 @@ function clickMenuItem(label: string) {
   item.click();
 }
 
-/** Nothing written: same raw, no undo entry, no dirty mark, the refusal shown. */
-function expectRefused(id: string, raw: string, other: string, undoBefore: string | null) {
+function expectWritten(id: string, raw: string, undoBefore: string | null) {
   expect(doc.byId[id].raw).toBe(raw);
-  expect(undoTopTag()).toBe(undoBefore);
-  expect(saveFixture.markDirty).not.toHaveBeenCalled();
-  const shown = toasts().filter((t) => t.kind === "error").map((t) => t.message);
-  expect(shown).toEqual([`Not changed: this row already has “${other}”, another spelling of this property.`]);
+  expect(undoTopTag()).not.toBe(undoBefore);
+  expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
+  expect(toasts().filter((t) => t.kind === "error")).toEqual([]);
 }
 
-describe("a table cell refuses a write that would change another spelling of its property", () => {
+describe("cells read and update the row's first authored property", () => {
   it.each([["\n"], ["\r\n"]])("typing in a Ready text column beside `ready:: false` (newline %j)", (nl) => {
     const raw = `Row${nl}ready:: false`;
     load({
-      table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Ready=text", null, ["r1"]),
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: Ready=text;ready=checkbox", null, ["r1"]),
       r1: node("r1", raw, "table"),
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
     const undoBefore = undoTopTag();
     typeInto(root, cell(root, 0, "prop:Ready"), "yes");
-    expectRefused("r1", raw, "ready", undoBefore);
+    expectWritten("r1", `Row${nl}ready:: yes`, undoBefore);
     dispose();
   });
 
@@ -118,33 +114,39 @@ describe("a table cell refuses a write that would change another spelling of its
         }, "table");
         const { root, dispose } = mount(() => <Block id="table" />);
         const undoBefore = undoTopTag();
-        cell(root, 0, `prop:${column}`).querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-        expectRefused("r1", raw, other, undoBefore);
-        // The other column still shows its own value.
-        expect(cell(root, 0, `prop:${other}`).querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(line.endsWith("true"));
+        const label = fields.split("=")[0];
+        const box = cell(root, 0, `prop:${label}`).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        expect(root.querySelectorAll("[data-sheet-field-header]")).toHaveLength(1);
+        const checked = line.endsWith("true");
+        expect(box.checked).toBe(checked);
+        box.click();
+        expectWritten("r1", `Row\n${other}:: ${!checked}`, undoBefore);
+        expect(box.checked).toBe(!checked);
         dispose();
         resetStore();
         setToasts([]);
+        saveFixture.markDirty.mockClear();
       }
     });
 
-  it("a row holding `Ready:: yes` and `ready:: true`: the ready checkbox and clearing Ready keep both lines", () => {
+  it("a row holding `Ready:: yes` and `ready:: true` edits and clears only the first line", () => {
     const raw = "Row\nReady:: yes\nready:: true";
     load({
-      table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Ready=text", null, ["r1"]),
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: Ready=text;ready=checkbox", null, ["r1"]),
       r1: node("r1", raw, "table"),
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
     const undoBefore = undoTopTag();
-    cell(root, 0, "prop:ready").querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-    expectRefused("r1", raw, "Ready", undoBefore);
-    setToasts([]);
+    expect(cell(root, 0, "prop:Ready").textContent).toContain("yes");
+    typeInto(root, cell(root, 0, "prop:Ready"), "maybe");
+    expectWritten("r1", "Row\nReady:: maybe\nready:: true", undoBefore);
     typeInto(root, cell(root, 0, "prop:Ready"), "");
-    expectRefused("r1", raw, "ready", undoBefore);
+    expect(doc.byId.r1.raw).toBe("Row\nready:: true");
+    expect(cell(root, 0, "prop:Ready").textContent).toContain("true");
     dispose();
   });
 
-  it("an observed column and an added column refuse beside another spelling", () => {
+  it("an observed column and an added field reuse the existing column label", () => {
     const raw = "Row\nready:: false";
     load({
       table: node("table", "Table\ntine.view:: table", null, ["r1", "r2"]),
@@ -153,12 +155,14 @@ describe("a table cell refuses a write that would change another spelling of its
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
     const undoBefore = undoTopTag();
-    typeInto(root, cell(root, 0, "prop:Ready"), "no");
-    expectRefused("r1", raw, "ready", undoBefore);
+    expect(root.querySelectorAll("[data-sheet-field-header]")).toHaveLength(1);
+    typeInto(root, cell(root, 1, "prop:ready"), "no");
+    expectWritten("r2", "Other\nReady:: no", undoBefore);
     dispose();
 
     resetStore();
     setToasts([]);
+    saveFixture.markDirty.mockClear();
     load({
       table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox", null, ["r1"]),
       r1: node("r1", raw, "table"),
@@ -168,13 +172,14 @@ describe("a table cell refuses a write that would change another spelling of its
     const name = added.root.querySelector<HTMLInputElement>("input.sheet-add-field-input")!;
     name.value = "Ready";
     keydown(name, "Enter");
-    typeInto(added.root, cell(added.root, 0, "prop:Ready"), "no");
-    expectRefused("r1", raw, "ready", undoTopTag());
-    expect(doc.byId.r1.raw).toBe(raw);
+    expect(added.root.querySelectorAll("[data-sheet-field-header]")).toHaveLength(1);
+    const undoBeforeAdd = undoTopTag();
+    cell(added.root, 0, "prop:ready").querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    expectWritten("r1", "Row\nready:: true", undoBeforeAdd);
     added.dispose();
   });
 
-  it("the enum menu and the date picker refuse beside another spelling", () => {
+  it("the enum menu and the date picker update only their first authored lines", () => {
     // The enum chip shows `status:: todo`; the row also holds `Status::`.
     const raw = "Row\nstatus:: todo\nStatus:: done\nDue:: 2026-07-08";
     load({
@@ -191,29 +196,29 @@ describe("a table cell refuses a write that would change another spelling of its
     const undoBefore = undoTopTag();
     cell(root, 0, "prop:status").querySelector<HTMLElement>(".sheet-tag-chip")!.click();
     clickMenuItem("doing");
-    expectRefused("r1", raw, "Status", undoBefore);
-    setToasts([]);
+    expectWritten("r1", "Row\nstatus:: doing\nStatus:: done\nDue:: 2026-07-08", undoBefore);
     cell(root, 0, "prop:due").click();
     const day10 = [...root.querySelectorAll<HTMLElement>(".date-picker .dp-cell")].find((el) => el.textContent?.trim() === "10");
     day10!.click();
-    expectRefused("r1", raw, "Due", undoBefore);
+    expect(doc.byId.r1.raw).toBe("Row\nstatus:: doing\nStatus:: done\nDue:: 2026-07-10");
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(2);
     dispose();
   });
 
   it("an Org drawer `:ready: false` under a Ready column is kept", () => {
     const raw = "Row\n:PROPERTIES:\n:ready: false\n:END:";
     load({
-      table: node("table", "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: ready=checkbox;Ready=text\n:END:", null, ["r1"]),
+      table: node("table", "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: Ready=text;ready=checkbox\n:END:", null, ["r1"]),
       r1: node("r1", raw, "table"),
     }, "table", "org");
     const { root, dispose } = mount(() => <Block id="table" />);
     const undoBefore = undoTopTag();
     typeInto(root, cell(root, 0, "prop:Ready"), "yes");
-    expectRefused("r1", raw, "ready", undoBefore);
+    expectWritten("r1", "Row\n:PROPERTIES:\n:ready: yes\n:END:", undoBefore);
     dispose();
   });
 
-  it("a board drag between property groups refuses a card holding another spelling", () => {
+  it("a board drag between property groups retains the card's authored key", () => {
     const raw = "Card\nStatus:: doing";
     load({
       board: node("board", "Board\ntine.view:: board\ntine.group-by:: prop:status\ntine.fields:: status=enum:todo,doing", null, ["card", "other"]),
@@ -234,7 +239,7 @@ describe("a table cell refuses a write that would change another spelling of its
     } finally {
       document.elementFromPoint = elementFromPoint;
     }
-    expectRefused("card", raw, "Status", undoBefore);
+    expectWritten("card", "Card\nStatus:: todo", undoBefore);
     dispose();
   });
 });
@@ -245,9 +250,9 @@ function propertyWrites(): { calls: () => unknown[] } {
   return { calls: () => edit.mock.calls.map(([, , request]) => (request as { value?: unknown }).value) };
 }
 
-describe("after a refused write the control shows the saved value and the gesture is over", () => {
+describe("after a write the control shows the saved value and the gesture is over", () => {
   it.each([["Shipped", "shipped", "shipped:: true"], ["shipped", "Shipped", "Shipped:: true"], ["a_b", "a-b", "a-b:: false"], ["Ship_Ped", "ship-ped", "ship-ped:: true"]])(
-    "a refused %s checkbox beside `%s` stays unchecked, and a second click asks for the same value", (column, other, line) => {
+    "a %s checkbox beside `%s` toggles the authored value twice", (column, other, line) => {
       for (const fields of [`${column}=checkbox;${other}=checkbox`, `${other}=checkbox;${column}=checkbox`]) {
         const raw = `Row\n${line}`;
         load({
@@ -256,15 +261,17 @@ describe("after a refused write the control shows the saved value and the gestur
         }, "table");
         const { root, dispose } = mount(() => <Block id="table" />);
         const writes = propertyWrites();
-        const box = () => cell(root, 0, `prop:${column}`).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-        expect(box().checked).toBe(false);
+        const label = fields.split("=")[0];
+        const box = () => cell(root, 0, `prop:${label}`).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        const checked = line.endsWith("true");
+        expect(box().checked).toBe(checked);
+        box().click();
+        expect(doc.byId.r1.raw).toBe(`Row\n${other}:: ${!checked}`);
+        expect(box().checked).toBe(!checked);
         box().click();
         expect(doc.byId.r1.raw).toBe(raw);
-        expect(box().checked).toBe(false);
-        box().click();
-        expect(doc.byId.r1.raw).toBe(raw);
-        expect(box().checked).toBe(false);
-        expect(writes.calls()).toEqual(["true", "true"]);
+        expect(box().checked).toBe(checked);
+        expect(writes.calls()).toEqual([String(!checked), String(checked)]);
         dispose();
         vi.restoreAllMocks();
         resetStore();
@@ -272,17 +279,20 @@ describe("after a refused write the control shows the saved value and the gestur
       }
     });
 
-  it("a checked `ready` beside `Ready:: yes` stays checked after the refused click", () => {
+  it("a `ready` checkbox follows the first line when the other spelling is also present", () => {
     const raw = "Row\nReady:: yes\nready:: true";
     load({
       table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Ready=text", null, ["r1"]),
       r1: node("r1", raw, "table"),
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
+    expect(cell(root, 0, "prop:ready").textContent).toContain("yes");
+    expect(cell(root, 0, "prop:ready").querySelector('input[type="checkbox"]')).toBeNull();
+    setDoc("byId", "r1", "raw", "Row\nReady:: false\nready:: true");
     const box = cell(root, 0, "prop:ready").querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(box.checked).toBe(true);
+    expect(box.checked).toBe(false);
     box.click();
-    expect(doc.byId.r1.raw).toBe(raw);
+    expect(doc.byId.r1.raw).toBe("Row\nReady:: true\nready:: true");
     expect(box.checked).toBe(true);
     dispose();
   });
@@ -319,10 +329,8 @@ describe("after a refused write the control shows the saved value and the gestur
     ["datetime", "Due:: 2026-07-08 09:30"],
     ["datetime", "due:: 2026-07-01 08:00\nDue:: 2026-07-08 09:30"],
   ];
-  it.each(rows)("a refused %s cell closes the picker on every dismissal (row %j)", (type, lines) => {
-    const exact = lines.startsWith("due::");
+  it.each(rows)("a %s cell closes the picker on every dismissal (row %j)", (type, lines) => {
     for (const [name, dismiss] of dismissals) {
-      if (name === "Clear" && !exact) continue; // Clear is offered only for a shown value
       const raw = `Row\n${lines}`;
       load({
         table: node("table", `Table\ntine.view:: table\ntine.fields:: due=${type}`, null, ["r1"]),
@@ -341,9 +349,12 @@ describe("after a refused write the control shows the saved value and the gestur
       dismiss();
       expect(picker(), name).toBeNull();
       expect(document.querySelector(".dp-overlay"), name).toBeNull();
-      expect(doc.byId.r1.raw, name).toBe(raw);
-      expect(toasts().filter((t) => t.kind === "error").map((t) => t.message), name)
-        .toEqual(["Not changed: this row already has “Due”, another spelling of this property."]);
+      const [first, ...rest] = lines.split("\n");
+      const [key, value] = first.split(":: ");
+      const picked = name === "day selection" ? `2026-07-10${value.slice(10)}` : value;
+      const expected = name === "Clear" ? ["Row", ...rest] : ["Row", `${key}:: ${picked}`, ...rest];
+      expect(doc.byId.r1.raw, name).toBe(expected.join("\n"));
+      expect(toasts().filter((t) => t.kind === "error"), name).toEqual([]);
       expect(writes.calls(), name).toHaveLength(1);
       dispose();
       vi.restoreAllMocks();
@@ -357,15 +368,15 @@ describe("after a refused write the control shows the saved value and the gestur
 describe("cells without another spelling write as before", () => {
   it("checkbox, text and clear give develop's bytes", () => {
     load({
-      table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Ready=text", null, ["r1", "r2"]),
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Status=text", null, ["r1", "r2"]),
       r1: node("r1", "Row\nready:: false", "table"),
       r2: node("r2", "Plain", "table"),
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
     cell(root, 0, "prop:ready").querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(doc.byId.r1.raw).toBe("Row\nready:: true");
-    typeInto(root, cell(root, 1, "prop:Ready"), "yes");
-    expect(doc.byId.r2.raw).toBe("Plain\nReady:: yes");
+    typeInto(root, cell(root, 1, "prop:Status"), "yes");
+    expect(doc.byId.r2.raw).toBe("Plain\nStatus:: yes");
     expect(toasts().filter((t) => t.kind === "error")).toEqual([]);
     dispose();
   });

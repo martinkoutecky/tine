@@ -38,10 +38,10 @@ import {
   writeFieldVisibly,
   type FieldId,
 } from "./fields";
-import { parseFields, sheetConfig, type FieldSpec } from "./config";
+import { fieldIdentity, parseFields, schemaByIdentity, sheetConfig, type FieldSpec } from "./config";
 import { formulasOf, mergeFormulas } from "./formulaFields";
-import { formulaReferenceName, boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
-import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw } from "./tableFields";
+import { formulaReferenceNames, boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
+import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw, tableFieldOrder } from "./tableFields";
 import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import { setBoardGroupBy } from "./mutations";
 import { graphEpoch } from "../graphSession";
@@ -87,18 +87,12 @@ export function SheetBoard(props: {
 }): JSX.Element {
   const surfaceId = useContext(SurfaceContext);
   ownSelectionSurface(cellSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
-  const groupBy = createMemo<FieldId>(() => boardGroupField(props.groupBy));
   /** A query's explicit "No grouping" (the engine's `Cleared`, `group_by === ""`):
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
   const childRows = createMemo(() => (docNode(props.ownerId)?.children ?? [])
     .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "" })));
   const childFields = createRecordFieldsMemo(childRows, () => false);
-  const groupByOptions = createMemo<FieldId[]>(() => {
-    const options: FieldId[] = ["state", "priority", "tags", ...childFields().filter(field => field.startsWith("prop:"))];
-    const current = groupBy();
-    return options.includes(current) ? options : [...options, current];
-  });
   const [drag, setDrag] = createSignal<{ id: string; col: number; row: number; overCol: number | null } | null>(null);
   let boardElement: HTMLDivElement | undefined;
   const boardInstance = Symbol("sheet-board");
@@ -169,10 +163,19 @@ export function SheetBoard(props: {
   });
 
   const observedFields = createRecordFieldsMemo(rows, () => props.rowSource === "query");
+  const requestedGroup = createMemo(() => boardGroupField(props.groupBy));
+  const groupingIdentity = createMemo(() => fieldIdentity(requestedGroup()));
+  const schema = createMemo(() => schemaByIdentity(schemaFields()));
+  const groupByOptions = createMemo(() => {
+    const observed = observedFields().find((field) => fieldIdentity(field) === groupingIdentity());
+    const options = tableFieldOrder(childFields().filter((field) => field.startsWith("prop:")), [observed ?? requestedGroup()], ["state", "priority", "tags"], []);
+    return new Map([...options].map(([key, field]) => [key, schema().get(key)?.field ?? field]));
+  });
+  const groupBy = () => groupByOptions().get(groupingIdentity()) ?? requestedGroup();
   const clock = liveFormulaClock();
   const groupedRows = mapArray(rows, row => ({ row, keys: createMemo(() => groupKeysForBlock(row, groupBy(), {
     formulas: formulas(), now: clock,
-  }), undefined, { equals: sameItems }) }));
+  }, groupingIdentity()), undefined, { equals: sameItems }) }));
   const baseColumns = createMemo<BoardColumn[]>(() => {
     if (ungrouped()) return [{ key: null, label: t("sheet-sheet-board-all-results"), rows: rows() }];
     return buildBoardColumns(rows(), groupBy(), schemaFields(), {
@@ -288,18 +291,7 @@ export function SheetBoard(props: {
     untrack(() => clearEmptyTagColumns(props.ownerId));
   });
   const maxRows = createMemo(() => Math.max(1, ...displayedColumns().map((c) => c.rows.length)));
-  const formulaHintFields = createMemo(() => {
-    const observed = observedFields();
-    const out: string[] = [];
-    const seen = new Set<string>();
-    for (const field of [...schemaFields().map((s) => s.field), ...observed, groupBy()]) {
-      const name = formulaReferenceName(field);
-      if (!name || seen.has(name)) continue;
-      seen.add(name);
-      out.push(name);
-    }
-    return out;
-  });
+  const formulaHintFields = createMemo(() => formulaReferenceNames(tableFieldOrder(observedFields(), [groupBy()], schemaFields().map((spec) => spec.field), []).values()));
   const formulaEntries = () => [...formulas().entries()];
 
   const selected = (col: number, row: number) => cellIsSelected(props.ownerId, row, col, surfaceId);
@@ -411,6 +403,7 @@ export function SheetBoard(props: {
     e.stopPropagation();
     openSheetContextMenu(e.clientX, e.clientY, props.ownerId, "board", props.rowSource, ungrouped() ? "" : groupBy(), {
       schemaPage: props.schemaPage,
+      groupFields: [...groupByOptions().values()],
       fields: formulaHintFields(),
       formulas: formulaEntries(),
       filter: config().filter,
@@ -447,7 +440,7 @@ export function SheetBoard(props: {
             <Show when={props.rowSource === "query"}>
               <option value="">{t("sheet-sheet-board-no-grouping")}</option>
             </Show>
-            <For each={groupByOptions()}>
+                <For each={[...groupByOptions().values()]}>
               {(field) => <option value={field}>{fieldLabel(field)}</option>}
             </For>
           </select>

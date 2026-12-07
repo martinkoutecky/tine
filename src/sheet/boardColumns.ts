@@ -1,13 +1,12 @@
 import { visibleBlockLine } from "../render/block";
 import { t } from "../i18n";
 import { MARKERS } from "../markers";
-import type { FieldSpec } from "./config";
+import { fieldIdentity, schemaByIdentity, type FieldSpec } from "./config";
 import type { Format } from "../types";
 import type { FormulaClock } from "./formula";
 import { groupKeysForBlock, isFieldId, isFormulaField, type FieldId } from "./fields";
 import { liveFormulaRowNode, readFormulaRowField, type FormulaEvalRow } from "./formulaEval";
-import { readField } from "./fields";
-import { recordFacets, rowRaw } from "./tableFields";
+import { rowRaw } from "./tableFields";
 
 /** One board column: its group key (null = "(none)"), label and member rows. */
 export interface BoardColumn<R extends FormulaEvalRow = FormulaEvalRow> {
@@ -26,14 +25,8 @@ export function boardGroupField(token: string | null | undefined): FieldId {
 
 /** Formula-editor reference name for a non-formula field; formulas cannot
  * reference formula fields. O(token length), no row lookup or formula evaluation. */
-export function formulaReferenceName(field: FieldId): string | null {
-  if (isFormulaField(field)) return null;
-  return field.startsWith("prop:") ? field.slice(5) : field;
-}
-
-function enumValuesFor(schema: readonly FieldSpec[], field: FieldId): readonly string[] | null {
-  const spec = schema.find((s) => s.field === field);
-  return spec && typeof spec.type === "object" && "enum" in spec.type ? spec.type.enum : null;
+export function formulaReferenceNames(fields: Iterable<FieldId>): string[] {
+  return [...new Set([...fields].filter((field) => !isFormulaField(field)).map((field) => field.startsWith("prop:") ? field.slice(5) : field).filter(Boolean))];
 }
 
 /** The ONE answer to "which columns does a board show, in which order, holding
@@ -51,9 +44,10 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
   const seenAllKeys = new Set<string | null>();
   let hasNull = false;
   let hasFormulaError = false;
+  const identity = fieldIdentity(groupBy);
   for (const row of rows) {
     opts.onRow?.(row.id);
-    const rowKeys = opts.rowKeys?.(row) ?? groupKeysForBlock(row, groupBy, opts);
+    const rowKeys = opts.rowKeys?.(row) ?? groupKeysForBlock(row, groupBy, opts, identity);
     keys.push(rowKeys[0] ?? null);
     const seenForRow = new Set<string | null>();
     for (const key of rowKeys) {
@@ -73,7 +67,8 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
   let order: (string | null)[];
   // Order membership: `order.includes` per row would be rows x distinct values.
   const listed = new Set<string | null>();
-  const enumValues = enumValuesFor(schema, groupBy);
+  const type = schemaByIdentity(schema).get(identity)?.type;
+  const enumValues = typeof type === "object" ? type.enum : null;
   if (isFormulaField(groupBy)) {
     const present = new Set(keys.filter((key): key is string => key !== null));
     const booleanish = present.has("true") || present.has("false");
@@ -124,24 +119,13 @@ export function boardRowTitle(row: FormulaEvalRow, format: Format | null): strin
   return visibleBlockLine(rowRaw(row), format);
 }
 
-/** One field's text as the card chips show it, live or from a DTO. O(1). */
-function chipText(row: FormulaEvalRow, field: FieldId): string {
-  if (liveFormulaRowNode(row, "mount")) return readField(row.id, field)?.text ?? "";
-  if (isFormulaField(field)) return "";
-  const f = recordFacets(row);
-  if (!f) return "";
-  if (field === "state") return f.marker ?? "";
-  if (field === "priority") return f.priority ?? "";
-  if (field === "scheduled") return f.scheduled ?? "";
-  if (field === "deadline") return f.deadline ?? "";
-  if (field === "tags") return f.tags.join(" ");
-  if (field === "page") return row.page;
-  return f.properties.find(([k]) => k === field.slice(5))?.[1] ?? "";
-}
-
 /** The chips under a card's title; the field the board groups by is never repeated. */
 export function boardCardChips(row: FormulaEvalRow, groupBy: FieldId): { priority: string; scheduled: string; deadline: string; tags: string[] } {
-  const value = (field: FieldId) => (groupBy === field ? "" : chipText(row, field));
+  const value = (field: FieldId) => {
+    if (groupBy === field) return "";
+    const current = readFormulaRowField(row, field);
+    return (field === "priority" && liveFormulaRowNode(row, "mount") ? current?.text : current?.raw) ?? "";
+  };
   return {
     priority: value("priority"),
     scheduled: value("scheduled"),

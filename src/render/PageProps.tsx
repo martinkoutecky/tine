@@ -3,10 +3,10 @@ import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
-  blockPageReadOnly, blockProperty, formatForBlock, node, pageByName, pageOpening, pageReadOnly, pageInstanceGeneration,
-  readPageProperties, readPageProperty, setBlockProperty, setPageProperty,
+  blockPageReadOnly, formatForBlock, node, pageByName, pageHeaderProperties, pageOpening, pageReadOnly, pageInstanceGeneration,
+  setBlockProperty, setPageProperty,
 } from "../document";
-import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, type PagePropSpec } from "../text";
+import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
 import { facetsOf } from "./facets";
 import { blockRegions } from "./parse";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
@@ -48,13 +48,13 @@ function ownProperties(scope: PropsPanelScope): [string, string][] {
 }
 
 function existingProperties(scope: PropsPanelScope): [string, string][] {
-  if (scope.kind === "page") return readPageProperties(scope.name);
+  if (scope.kind === "page") {
+    const page = pageByName(scope.name);
+    return page ? pageHeaderProperties(page, null, true) : [];
+  }
   const n = node(scope.id);
   return n ? facetsOf(n.raw, formatForBlock(scope.id)).properties : [];
 }
-
-const readOne = (scope: PropsPanelScope, key: string) =>
-  scope.kind === "page" ? readPageProperty(scope.name, key) : blockProperty(scope.id, key);
 
 // DOM owners survive a reload. Deferred writes additionally own the loaded-page
 // generation, which retires even when their unchanged live objects survive.
@@ -95,13 +95,11 @@ function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } 
 
 /** Presets (page scope only, shown even when absent) then every other property
  *  the scope has. Presets stay FIRST so the first `.pp-input` is a preset. */
-function rowsFor(scope: PropsPanelScope, own: [string, string][]): PagePropSpec[] {
+function rowsFor(scope: PropsPanelScope, own: [string, string][], existing: ReturnType<typeof propertiesByIdentity>): PagePropSpec[] {
   const rows = scope.kind === "page" ? [...PAGE_PROP_SPECS] : [];
-  const seen = new Set(rows.map((spec) => spec.key.toLowerCase()));
-  for (const [key] of existingProperties(scope)) {
-    const lower = key.toLowerCase();
-    if (seen.has(lower) || machineManaged(own, lower)) continue;
-    seen.add(lower);
+  const presets = new Set(propertyKeyIdentities(rows.map((spec) => spec.key)));
+  for (const [identity, [key]] of existing) {
+    if (presets.has(identity) || machineManaged(own, key)) continue;
     rows.push({ key, label: key, hint: "", kind: "text" });
   }
   return rows;
@@ -127,12 +125,18 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
   // Keyed by the KEY SET: an unrelated store change (reload, save) must not
   // remount the fields and discard what the user is halfway through typing.
   const own = createMemo(() => ownProperties(props.scope));
-  const rows = createMemo(() => rowsFor(props.scope, own()), undefined, { equals: sameKeys });
+  const existing = createMemo(() => propertiesByIdentity(existingProperties(props.scope)));
+  const rows = createMemo(() => rowsFor(props.scope, own(), existing()), undefined, { equals: sameKeys });
   const writable = createMemo(() => scopeWritable(props.scope));
   const subject = untrack(() => subjectOf(props.scope));
   const name = props.scope.kind === "page" ? props.scope.name : node(props.scope.id)?.page;
   const instance = untrack(() => name ? pageInstanceGeneration(name) : null);
-  const write = (key: string, value: string | null) => writeOne(props.scope, props.binding, subject, instance, key, value);
+  const property = (key: string) => existing().get(propertyKeyIdentities([key])[0]);
+  const savedValue = (key: string) => {
+    const value = property(key)?.[1] ?? "";
+    return props.scope.kind === "block" ? value.trim() : value;
+  };
+  const write = (key: string, value: string | null) => writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
   const heading = createMemo(() => scopeLabel(props.scope));
   return (
     <div
@@ -151,8 +155,8 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
           when={writable()}
           fallback={<div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div>}
         >
-          <For each={rows()}>{(spec) => <Field scope={props.scope} spec={spec} write={write} />}</For>
-          <AddRow scope={props.scope} own={own} write={write} />
+          <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} write={write} />}</For>
+          <AddRow exists={(key) => !!property(key)} own={own} write={write} />
         </Show>
         <div class="pp-foot">
           <button class="pp-done" onClick={closePageProps}>{t("page-props-done")}</button>
@@ -164,9 +168,9 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
 
 type Write = (key: string, value: string | null) => boolean;
 
-function Field(props: { scope: PropsPanelScope; spec: PagePropSpec; write: Write }): JSX.Element {
+function Field(props: { saved: string; spec: PagePropSpec; write: Write }): JSX.Element {
   // The value last written or read; only a real local edit writes (see commit).
-  let saved = readOne(props.scope, props.spec.key) ?? "";
+  let saved = props.saved;
   const write = (value: string | null) => props.write(props.spec.key, value);
 
   if (props.spec.kind === "bool") {
@@ -237,7 +241,7 @@ function Field(props: { scope: PropsPanelScope; spec: PagePropSpec; write: Write
   );
 }
 
-function AddRow(props: { scope: PropsPanelScope; own: () => [string, string][]; write: Write }): JSX.Element {
+function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; write: Write }): JSX.Element {
   const [key, setKey] = createSignal("");
   const [value, setValue] = createSignal("");
   // isEditablePropertyKey is the grammar every Tine reader finds again, so an
@@ -250,7 +254,7 @@ function AddRow(props: { scope: PropsPanelScope; own: () => [string, string][]; 
     if (!k) return null;
     if (!isEditablePropertyKey(k)) return t("page-prose-key-grammar");
     if (machineManaged(props.own(), k)) return t("page-prose-key-managed", { key: k });
-    if (readOne(props.scope, k) !== null) return t("page-prose-key-exists", { key: k });
+    if (props.exists(k)) return t("page-prose-key-exists", { key: k });
     return null;
   });
   const valid = () => !!trimmed() && !refusal();

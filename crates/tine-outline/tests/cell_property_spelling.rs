@@ -1,10 +1,6 @@
-//! A table or board cell's property write (`Edit::Property { exact: true }`)
-//! never changes a property line spelled differently from its column, such as
-//! `ready::` under a `Ready` column: Logseq reads every spelling that agrees
-//! under `fold_property_key` as one property. Rows without another spelling
-//! write exactly as the non-cell (`exact: false`) form does.
+//! Table and board cells edit the first authored line of a property.
 
-use tine_outline::block_regions::{edit, Edit, OTHER_SPELLING_ERROR};
+use tine_outline::block_regions::{edit, Edit};
 
 fn cell(key: &str, value: Option<&str>) -> Edit {
     Edit::Property {
@@ -22,14 +18,10 @@ fn plain(key: &str, value: Option<&str>) -> Edit {
     }
 }
 
-fn refused(other: &str) -> Result<String, String> {
-    Err(format!("{OTHER_SPELLING_ERROR}{other}"))
-}
-
 const NEWLINES: [&str; 2] = ["\n", "\r\n"];
 
 #[test]
-fn a_cell_refuses_when_the_row_holds_another_case_of_its_key() {
+fn a_cell_edits_only_the_first_line_when_a_row_holds_both_spellings() {
     // One Markdown node and one Org drawer holding both spellings, in both
     // source orders; both columns, Set and Clear.
     for nl in NEWLINES {
@@ -40,14 +32,17 @@ fn a_cell_refuses_when_the_row_holds_another_case_of_its_key() {
                 } else {
                     format!("Row{nl}{first}:: true{nl}{second}:: false")
                 };
-                for (key, other) in [(first, second), (second, first)] {
-                    for value in [Some("yes"), None] {
-                        assert_eq!(
-                            edit(&raw, org, cell(key, value)),
-                            refused(other),
-                            "{raw:?} org={org} key={key} value={value:?}"
-                        );
-                    }
+                for key in [first, second] {
+                    assert_eq!(
+                        edit(&raw, org, cell(key, Some("yes"))),
+                        Ok(raw.replacen("true", "yes", 1))
+                    );
+                    let line = if org {
+                        format!(":{first}: true{nl}")
+                    } else {
+                        format!("{first}:: true{nl}")
+                    };
+                    assert_eq!(edit(&raw, org, cell(key, None)), Ok(raw.replace(&line, "")));
                 }
             }
         }
@@ -55,27 +50,32 @@ fn a_cell_refuses_when_the_row_holds_another_case_of_its_key() {
 }
 
 #[test]
-fn a_cell_refuses_beside_a_single_other_spelling() {
-    // `ready:: false` under a `Ready` text column (and the Org drawer form):
-    // develop rewrote the checkbox line; a clear deleted it.
+fn a_cell_edits_a_single_other_spelling_then_recreates_the_column_spelling() {
     for nl in NEWLINES {
         for (org, raw) in [
             (false, "Row\nready:: false"),
             (true, "Row\n:PROPERTIES:\n:ready: false\n:END:"),
         ] {
             let raw = raw.replace('\n', nl);
-            for value in [Some("yes"), None] {
-                assert_eq!(edit(&raw, org, cell("Ready", value)), refused("ready"));
-            }
+            let edited = edit(&raw, org, cell("Ready", Some("yes"))).unwrap();
+            assert_eq!(edited, raw.replace("false", "yes"));
+            let cleared = edit(&edited, org, cell("Ready", None)).unwrap();
+            assert_eq!(cleared, "Row");
+            let set_again = edit(&cleared, org, cell("Ready", Some("again"))).unwrap();
+            let expected = if org {
+                "Row\n:PROPERTIES:\n:Ready: again\n:END:"
+            } else {
+                "Row\nReady:: again"
+            };
+            assert_eq!(set_again, expected);
         }
     }
 }
 
 #[test]
-fn a_cell_refuses_beside_a_separator_spelling_of_its_key() {
-    // Develop added a second line Logseq merges with the first.
+fn a_cell_preserves_the_authored_separator() {
     for nl in NEWLINES {
-        for (key, line, other) in [
+        for (key, line, authored) in [
             ("a_b", "a-b:: false", "a-b"),
             ("a-b", "a_b:: false", "a_b"),
             ("Ship_Ped", "ship-ped:: true", "ship-ped"),
@@ -83,10 +83,11 @@ fn a_cell_refuses_beside_a_separator_spelling_of_its_key() {
             ("Shipped", "shipped:: true", "shipped"),
         ] {
             let raw = format!("Row{nl}{line}");
-            for value in [Some("true"), None] {
-                let got = edit(&raw, false, cell(key, value));
-                assert_eq!(got, refused(other), "{raw:?} {key}");
-            }
+            assert_eq!(
+                edit(&raw, false, cell(key, Some("true"))),
+                Ok(format!("Row{nl}{authored}:: true"))
+            );
+            assert_eq!(edit(&raw, false, cell(key, None)), Ok("Row".into()));
         }
     }
 }
@@ -99,7 +100,6 @@ fn a_cell_without_another_spelling_writes_what_the_plain_edit_writes() {
             (false, "Row\nready:: false", "ready", Some("true")),
             (false, "Row", "Ready", Some("yes")),
             (false, "Row\nready:: false", "ready", None),
-            (false, "Row\nready:: a\nready:: b", "ready", Some("c")),
             // A lookalike in a code block is not a property.
             (false, "Row\n```\nReady:: x\n```", "ready", Some("true")),
             (true, drawer, "ready", Some("true")),
@@ -111,6 +111,17 @@ fn a_cell_without_another_spelling_writes_what_the_plain_edit_writes() {
             assert!(expected.is_ok(), "{raw:?}");
             assert_eq!(edit(&raw, org, cell(key, value)), expected, "{raw:?} {key}");
         }
+    }
+}
+
+#[test]
+fn a_cell_with_repeated_identical_spellings_only_edits_the_first() {
+    for nl in NEWLINES {
+        let raw = format!("Row{nl}ready:: a{nl}ready:: b");
+        assert_eq!(
+            edit(&raw, false, cell("ready", Some("c"))),
+            Ok(format!("Row{nl}ready:: c{nl}ready:: b"))
+        );
     }
 }
 
@@ -140,5 +151,14 @@ fn the_gate_reads_only_the_region_the_write_touches() {
     assert_eq!(
         edit(raw, true, cell("ready", Some("true"))),
         edit(raw, true, plain("ready", Some("true")))
+    );
+}
+
+#[test]
+fn a_cell_keeps_a_same_named_org_directive_and_edits_the_shown_property() {
+    let raw = "Row\n#+STATUS: directive\nBody\n:PROPERTIES:\n:Status: displayed\n:END:";
+    assert_eq!(
+        edit(raw, true, cell("status", Some("updated"))),
+        Ok(raw.replace("displayed", "updated"))
     );
 }

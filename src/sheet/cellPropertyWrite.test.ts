@@ -1,6 +1,4 @@
-// A cell's property write (`writeField` → `setCellProperty`) refuses when the
-// row holds another spelling of the column's key; every non-cell caller of
-// `setBlockProperty` keeps its case-folding write, result and failure path.
+// Sheet cells write the first authored property line and preserve its key spelling.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as parser from "../render/parse";
 import { resetStore, setBlockProperty, withUndoUnit } from "../document";
@@ -38,22 +36,30 @@ const errors = () => toasts().filter((t) => t.kind === "error").map((t) => t.mes
 
 describe("writeField on a property column", () => {
   it.each([
-    ["Row\nready:: false", "prop:Ready", "yes", "ready"],
-    ["Row\nready:: false", "prop:Ready", "", "ready"],
-    ["Row\nReady:: yes\nready:: true", "prop:ready", "false", "Ready"],
-    ["Row\nready:: true\nReady:: yes", "prop:Ready", "", "ready"],
-    ["Row\na-b:: false", "prop:a_b", "true", "a-b"],
-    ["Row\r\nShip_Ped:: true", "prop:ship-ped", "false", "Ship_Ped"],
-  ])("%j: %s := %j is refused visibly and writes nothing", (raw, field, value, other) => {
+    ["Row\nready:: false", "prop:Ready", "yes", "Row\nready:: yes"],
+    ["Row\nready:: false", "prop:Ready", "", "Row"],
+    ["Row\nReady:: yes\nready:: true", "prop:ready", "false", "Row\nReady:: false\nready:: true"],
+    ["Row\nready:: true\nReady:: yes", "prop:Ready", "", "Row\nReady:: yes"],
+    ["Row\na-b:: false", "prop:a_b", "true", "Row\na-b:: true"],
+    ["Row\r\nShip_Ped:: true", "prop:ship-ped", "false", "Row\r\nShip_Ped:: false"],
+  ])("%j: %s := %j updates the first authored property", (raw, field, value, expected) => {
     load(raw);
     const undoBefore = undoTopTag();
-    expect(writeField("r", field as `prop:${string}`, value)).toBe(false);
+    expect(writeField("r", field as `prop:${string}`, value)).toBe(true);
+    expect(doc.byId.r.raw).toBe(expected);
+    expect(undoTopTag()).not.toBe(undoBefore);
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
     expect(errors()).toEqual([]);
-    expect(writeFieldVisibly("r", field as `prop:${string}`, value)).toBe(false);
-    expect(doc.byId.r.raw).toBe(raw);
-    expect(undoTopTag()).toBe(undoBefore);
-    expect(saveFixture.markDirty).not.toHaveBeenCalled();
-    expect(errors()).toEqual([`Not changed: this row already has “${other}”, another spelling of this property.`]);
+  });
+
+  it("edits, clears and recreates a property under the column label", () => {
+    load("Row\nStatus:: open");
+    for (const [value, expected] of [["done", "Row\nStatus:: done"], ["", "Row"], ["open", "Row\nstatus:: open"]]) {
+      expect(writeFieldVisibly("r", "prop:status", value)).toBe(true);
+      expect(doc.byId.r.raw).toBe(expected);
+    }
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(3);
+    expect(errors()).toEqual([]);
   });
 
   it.each([
@@ -69,7 +75,7 @@ describe("writeField on a property column", () => {
     expect(errors()).toEqual([]);
   });
 
-  it("costs one editBlock per cell write, refused or not", () => {
+  it("costs one editBlock per cell write", () => {
     const edit = vi.spyOn(parser, "editBlock");
     load("Row\nready:: false");
     writeFieldVisibly("r", "prop:Ready", "yes");

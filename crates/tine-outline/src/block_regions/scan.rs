@@ -158,6 +158,7 @@ pub(super) fn visit_blocks(
                             primary: appropriate,
                             directive: org && directive,
                             applicable: appropriate || directive,
+                            sheet_field: top_level,
                         });
                     }
                 }
@@ -189,6 +190,7 @@ pub(super) fn visit_blocks(
                             primary: false,
                             directive: true,
                             applicable: true,
+                            sheet_field: false,
                         });
                     }
                 }

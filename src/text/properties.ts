@@ -471,16 +471,16 @@ export interface PagePropertyEntry {
   line: number;
 }
 
-let lastPageEntries: { raw: string; entries: PagePropertyEntry[] } | undefined;
+let lastPageEntries: { raw: string; authored: boolean; entries: PagePropertyEntry[] } | undefined;
 
 /** Accepted whole-preamble properties, in file order. Markdown's are the parser-accepted page header
  * (`pageHeader`); Org uses parser-owned directives and drawers, excluding literal src/example
  * regions. Both cost O(text) cold and O(properties) for a repeated read of one retained source. */
-export function pagePropertyEntries(text: string | null | undefined, format: PropFormat): PagePropertyEntry[] {
+export function pagePropertyEntries(text: string | null | undefined, format: PropFormat, authored = false): PagePropertyEntry[] {
   if (!text) return [];
   if (format === "md") return pageHeader(text).entries.map((e) => ({ ...e }));
   const source = text;
-  if (lastPageEntries?.raw === source) return lastPageEntries.entries.map((e) => ({ ...e }));
+  if (lastPageEntries?.raw === source && lastPageEntries.authored === authored) return lastPageEntries.entries.map((e) => ({ ...e }));
   const regions = JSON.parse(page_regions_json(source, true)) as RegionProperty[];
   const bytes = new TextEncoder().encode(source);
   const decoder = new TextDecoder();
@@ -488,9 +488,10 @@ export function pagePropertyEntries(text: string | null | undefined, format: Pro
   const entries = regions.map((p) => {
     line += decoder.decode(bytes.subarray(byte, p.line[0])).split("\n").length - 1;
     byte = p.line[0];
-    return { key: p.key.toLowerCase(), value: p.value, line };
+    const key = authored ? decoder.decode(bytes.subarray(...p.key_range)) : p.key.toLowerCase();
+    return { key, value: p.value, line };
   });
-  lastPageEntries = { raw: source, entries };
+  lastPageEntries = { raw: source, authored, entries };
   return entries.map((e) => ({ ...e }));
 }
 

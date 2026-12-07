@@ -1164,6 +1164,7 @@ export type CtxTarget =
       surface: "grid" | "table" | "board";
       rowSource: "children" | "query";
       groupBy?: string | null;
+      groupFields?: readonly import("./sheet").FieldId[];
       schemaPage?: string;
       fields?: readonly string[];
       formulas?: readonly [string, string][];
@@ -1233,12 +1234,7 @@ export function openSheetContextMenu(
   surface: "grid" | "table" | "board",
   rowSource: "children" | "query",
   groupBy?: string | null,
-  opts: {
-    schemaPage?: string;
-    fields?: readonly string[];
-    formulas?: readonly [string, string][];
-    filter?: string | null;
-  } = {}
+  opts: Omit<Extract<CtxTarget, { kind: "sheet" }>, "kind" | "ownerId" | "surface" | "rowSource" | "groupBy"> = {}
 ) {
   setContextMenu({ x, y, kind: "sheet", ownerId, surface, rowSource, groupBy, ...opts });
 }

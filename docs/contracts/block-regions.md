@@ -50,15 +50,11 @@ Literal planning lookalikes remain in place. Markdown built-in identity/collapse
 metadata keeps trailer placement. Debug builds reparse edits and compare the
 header, unrelated metadata/drawers/planning and literal source slices.
 
-Refusals of `apply`, each without mutation:
-
-| Edit | Refused when | Threat in scope |
-|---|---|---|
-| Exact `Edit::Property` (a table or board cell's property write, and each of Flatten's fills) | `BlockRegions::other_spelling` finds, where the write lands (an Org block's own drawer, every accepted Markdown property line), a property whose source spelling is the same key to Logseq (`fold_property_key`: trimmed, ASCII lower case, space and `_` as `-`) but not exactly the column's key | Honest input under another spelling: a `Ready` column's cell would rewrite or delete the row's `ready::` line, or add `a_b::` beside `a-b::`, which Logseq reads as one property. The window shows the refusal naming the other spelling; a checkbox shows the saved value and the date picker closes as after a write; a text or number cell keeps its draft, and each resubmission is refused the same way. |
-
-Property writes that are not exact (every non-cell caller) keep the ASCII case
-match. The refusal's error is `property-other-spelling:` followed by the other
-spelling.
+A table or board cell finds the first authored property from the block's
+property facets using the core property-key identity. Setting the cell replaces
+that line's value in place. Clearing it removes that line. Other authored lines
+remain intact, and a new line uses the column label. Ordinary block property
+edits use the ASCII case match and their existing property placement rules.
 
 Where a block's title ends and its rows begin is lsdoc's headline node: its
 source span, mapped to raw by `tine_text::Positions`, the one parsed-to-stored conversion.

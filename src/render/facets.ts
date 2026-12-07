@@ -71,7 +71,8 @@ export function facetsFromDto(d: {
 }): Facets {
   const marker = d.marker ?? null;
   const p = d.priority;
-  const headingProperty = headingPropertyState(d.properties ?? []);
+  const properties = d.properties ?? EMPTY.properties;
+  const headingProperty = headingPropertyState(properties);
   return {
     hasId: d.has_id,
     marker,
@@ -82,7 +83,7 @@ export function facetsFromDto(d: {
     scheduled: d.scheduled ?? null,
     deadline: d.deadline ?? null,
     tags: d.tags ?? [],
-    properties: d.properties ?? [],
+    properties,
   };
 }
 

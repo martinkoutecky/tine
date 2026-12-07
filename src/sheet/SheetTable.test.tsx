@@ -1292,7 +1292,7 @@ describe("SheetTable", () => {
     dispose();
   });
 
-  it("prop cell inline edit writes the property directly after the first line", () => {
+  it("prop cell inline edit updates an existing trailer in place", () => {
     setDoc({
       byId: {
         table: node("table", "Table\ntine.view:: table", null, ["r1"]),
@@ -1310,8 +1310,7 @@ describe("SheetTable", () => {
     input!.value = "new";
     keydown(input!, "Enter");
 
-    // The head gets the row; the trailer row is refilled in place, not deleted.
-    expect(doc.byId.r1.raw).toBe("Task\nowner:: new\nbody line\nowner:: new");
+    expect(doc.byId.r1.raw).toBe("Task\nbody line\nowner:: new");
     dispose();
   });
 

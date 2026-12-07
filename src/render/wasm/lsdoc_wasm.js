@@ -349,6 +349,20 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
 }
 
 /**
+ * Comparison identities for a batch of property names, in input order.
+ * @param {string[]} keys
+ * @returns {string[]}
+ */
+function __tine_raw_fold_property_keys(keys) {
+    const ptr0 = passArrayJsValueToWasm0(keys, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.fold_property_keys(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+}
+
+/**
  * Native date formatter over explicit civil parts; same bounded format cache.
  * @param {number} year
  * @param {number} month
@@ -484,6 +498,17 @@ function __tine_raw_is_render_hidden_prop(key, user_hidden, pre_block) {
     const ptr1 = passArrayJsValueToWasm0(user_hidden, wasm.__wbindgen_malloc);
     const len1 = WASM_VECTOR_LEN;
     const ret = wasm.is_render_hidden_prop(ptr0, len0, ptr1, len1, pre_block);
+    return ret !== 0;
+}
+
+/**
+ * @param {string} key
+ * @returns {boolean}
+ */
+function __tine_raw_is_render_hidden_property_identity(key) {
+    const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.is_render_hidden_property_identity(ptr0, len0);
     return ret !== 0;
 }
 
@@ -1938,6 +1963,7 @@ export const edit_block_regions_json = __tineGuard("edit_block_regions_json", __
 export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_raw_editor_offset_of_raw);
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
 export const editor_text_json = __tineGuard("editor_text_json", __tine_raw_editor_text_json);
+export const fold_property_keys = __tineGuard("fold_property_keys", __tine_raw_fold_property_keys);
 export const format_journal_date = __tineGuard("format_journal_date", __tine_raw_format_journal_date);
 export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_header_tokens_json);
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
@@ -1947,6 +1973,7 @@ export const is_editable_linkable_built_in = __tineGuard("is_editable_linkable_b
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
 export const is_render_hidden_prop = __tineGuard("is_render_hidden_prop", __tine_raw_is_render_hidden_prop);
+export const is_render_hidden_property_identity = __tineGuard("is_render_hidden_property_identity", __tine_raw_is_render_hidden_property_identity);
 export const journal_day_json = __tineGuard("journal_day_json", __tine_raw_journal_day_json);
 export const last_panic = __tineGuard("last_panic", __tine_raw_last_panic);
 export const link_anchor_route = __tineGuard("link_anchor_route", __tine_raw_link_anchor_route);

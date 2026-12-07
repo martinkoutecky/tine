@@ -2,6 +2,7 @@ import { facetsOf } from "../render/facets";
 import type { Format } from "../render/ast";
 import { decodeAggregateSegment, isAggregateFn, type AggregateFn } from "./aggregate";
 import type { FieldId } from "./fields";
+import { propertyKeyIdentities } from "../text";
 import { decodeFormulaExpr } from "./formula";
 
 export type SheetView = "table" | "grid" | "board";
@@ -18,6 +19,11 @@ export type FieldType =
 export interface FieldSpec {
   field: FieldId;
   type: FieldType;
+}
+
+/** Prepare a property field for lookup while keeping its authored label. */
+export function fieldIdentity(field: FieldId): FieldId {
+  return field.startsWith("prop:") ? `prop:${propertyKeyIdentities([field.slice(5)])[0]}` : field;
 }
 
 export interface SheetConfig {
@@ -118,7 +124,8 @@ function parseColAggregates(value: string): ReadonlyMap<string, AggregateFn> {
   return out;
 }
 
-export function parseFields(value: string): readonly FieldSpec[] {
+/** Read the individually authored declarations for schema edits and Rename. */
+export function parseAuthoredFields(value: string): readonly FieldSpec[] {
   const out: FieldSpec[] = [];
   const seen = new Set<string>();
   visitFieldSchema(value, (segment, _index, name, _keyStart, valueStart) => {
@@ -150,6 +157,21 @@ export function parseFields(value: string): readonly FieldSpec[] {
   return out;
 }
 
+export const schemaByIdentity = (fields: readonly FieldSpec[]) => firstFieldsByIdentity(fields, (spec) => spec.field);
+
+export function firstFieldsByIdentity<T>(items: readonly T[], fieldOf: (item: T) => FieldId): ReadonlyMap<FieldId, T> {
+  const fields = new Map<FieldId, T>();
+  for (const item of items) {
+    const identity = fieldIdentity(fieldOf(item));
+    if (!fields.has(identity)) fields.set(identity, item);
+  }
+  return fields;
+}
+
+export function parseFields(value: string): readonly FieldSpec[] {
+  return [...schemaByIdentity(parseAuthoredFields(value)).values()];
+}
+
 export function serializeColWidths(widths: ReadonlyMap<number, number>): string {
   return [...widths.entries()]
     .filter(([col, px]) => Number.isInteger(col) && col >= 0 && Number.isFinite(px) && px >= 0)
@@ -173,9 +195,11 @@ export function serializeColAggregates(aggregates: ReadonlyMap<string, Aggregate
     .join(";");
 }
 
-export function serializeFields(fields: readonly FieldSpec[]): string {
+export function serializeFields(fields: readonly FieldSpec[], authored: readonly FieldSpec[] = []): string {
   const out: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<FieldId>();
+  const retained = new Set(authored.map((spec) => spec.field));
+  const occupied = new Set<FieldId>();
   for (const spec of fields) {
     if (isSheetBuiltinField(spec.field)) {
       if (spec.type !== "builtin" || seen.has(spec.field)) continue;
@@ -185,7 +209,8 @@ export function serializeFields(fields: readonly FieldSpec[]): string {
     }
     if (!spec.field.startsWith("prop:")) continue;
     const name = spec.field.slice(5).trim();
-    if (!scalarSafe(name) || seen.has(name)) continue;
+    const spelling: FieldId = `prop:${name}`;
+    if (!scalarSafe(name) || seen.has(spelling)) continue;
     let token: string | null = null;
     if (typeof spec.type === "string") {
       if (spec.type !== "builtin" && isSchemaPropType(spec.type)) token = spec.type;
@@ -194,7 +219,10 @@ export function serializeFields(fields: readonly FieldSpec[]): string {
       if (values.length > 0 && values.every(scalarSafe)) token = `enum:${values.join(",")}`;
     }
     if (!token) continue;
-    seen.add(name);
+    const identity = fieldIdentity(spelling);
+    if (occupied.has(identity) && !retained.has(spelling)) continue;
+    seen.add(spelling);
+    occupied.add(identity);
     out.push(`${name}=${token}`);
   }
   return out.join(";");

@@ -1,5 +1,5 @@
 import { decodeAggregateSegment } from "./aggregate";
-import { isSheetBuiltinField, parseFields, sheetConfig, visitFieldSchema, type FieldSpec } from "./config";
+import { isSheetBuiltinField, parseAuthoredFields, sheetConfig, visitFieldSchema, type FieldSpec } from "./config";
 import { astToExpr, decodeFormulaExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast } from "./formula";
 import { blockRegions } from "../render/parse";
 import type { Format } from "../render/ast";
@@ -165,7 +165,7 @@ export function rewriteSchemaValueLosslessly(
   segments[match.index] =
     segments[match.index].slice(0, match.start) + newName + segments[match.index].slice(match.end);
   const candidate = segments.join(";");
-  if (!sameSpecsExceptRename(parseFields(value), parseFields(candidate), `prop:${oldName}`, `prop:${newName}`)) {
+  if (!sameSpecsExceptRename(parseAuthoredFields(value), parseAuthoredFields(candidate), `prop:${oldName}`, `prop:${newName}`)) {
     return { ok: false, error: "The field schema could not be renamed losslessly." };
   }
   return { ok: true, value: candidate };
@@ -387,7 +387,7 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   const fieldsOccurrence = uniqueConfig.byKey.get("tine.fields");
   if (!fieldsOccurrence) return fail("The table does not have a block-local tine.fields schema.");
 
-  const declared = parseFields(fieldsOccurrence.value);
+  const declared = parseAuthoredFields(fieldsOccurrence.value);
   if (!declared.some((spec) => spec.field === input.oldField && spec.type !== "builtin")) {
     return fail(`${oldName} is not a declared property field.`);
   }
@@ -476,7 +476,7 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
     }
   }
   const fieldsAfter = ownerAfter.find((item) => item.key.toLowerCase() === "tine.fields");
-  if (!fieldsAfter || !sameSpecsExceptRename(declared, parseFields(fieldsAfter.value), input.oldField, `prop:${newName}`)) {
+  if (!fieldsAfter || !sameSpecsExceptRename(declared, parseAuthoredFields(fieldsAfter.value), input.oldField, `prop:${newName}`)) {
     return fail("The owner rewrite changed more than the requested field identity.");
   }
 

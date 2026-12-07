@@ -32,6 +32,7 @@ export { propertyKeyNorm };
 export function isRenderHiddenProp(key: string, userHidden: readonly string[] = []): boolean {
   return isRenderHiddenPropNative(key, userHidden as string[], false);
 }
+export { is_render_hidden_property_identity as isRenderHiddenPropertyIdentity } from "./wasm/lsdoc_wasm.js";
 export function isRenderHiddenPageProp(key: string, userHidden: readonly string[] = []): boolean {
   return isRenderHiddenPropNative(key, userHidden as string[], true);
 }

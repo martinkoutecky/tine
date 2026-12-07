@@ -6,11 +6,11 @@ import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenStat
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { focusOnMount } from "../focusOnMount";
 import { Rich } from "../i18n/Rich";
-import { boardGroupField as groupFieldForToken, formulaReferenceName } from "../sheet";
+import { boardGroupField as groupFieldForToken, formulaReferenceNames } from "../sheet";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
+import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type CtxTarget, type SheetCellRemoveCtx } from "../ui";
 import { openShareDialog } from "../shareState";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -41,7 +41,7 @@ import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
 import {
   canFlatten, flatten, hierarchify, canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid,
   appendSheetCellChild, deleteColumn, setBoardGroupBy, cellBlockId, cellForBlockId, focusCell, setCellSel,
-  boardGroupByOptions, fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
+  fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
 } from "../sheet";
 import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../copySettings";
@@ -225,19 +225,7 @@ export function ContextMenu(): JSX.Element {
                 </Show>
               </Match>
               <Match when={m().kind === "sheet"}>
-                <SheetMenu
-                  ownerId={(m() as { ownerId: string }).ownerId}
-                  surface={(m() as { surface: "grid" | "table" | "board" }).surface}
-                  rowSource={(m() as { rowSource: "children" | "query" }).rowSource}
-                  groupBy={(m() as { groupBy?: string | null }).groupBy}
-                  schemaPage={(m() as { schemaPage?: string }).schemaPage}
-                  fields={(m() as { fields?: readonly string[] }).fields}
-                  formulas={(m() as { formulas?: readonly [string, string][] }).formulas}
-                  filter={(m() as { filter?: string | null }).filter}
-                  x={m().x}
-                  y={m().y}
-                  close={close}
-                />
+                <SheetMenu {...(m() as SheetMenuTarget)} close={close} />
               </Match>
               <Match when={m().kind === "action-menu"}>
                 <ActionMenu items={(m() as { items: readonly ContextMenuAction[] }).items} close={close} />
@@ -517,21 +505,11 @@ function sheetFields(ownerId: string): FieldId[] {
   );
 }
 
-function SheetMenu(props: {
-  ownerId: string;
-  surface: "grid" | "table" | "board";
-  rowSource: "children" | "query";
-  groupBy?: string | null;
-  schemaPage?: string;
-  fields?: readonly string[];
-  formulas?: readonly [string, string][];
-  filter?: string | null;
-  x: number;
-  y: number;
-  close: () => void;
-}): JSX.Element {
+type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
+
+function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
   const fields = () => sheetFields(props.ownerId);
-  const formulaFields = () => props.fields ?? fields().map(formulaReferenceName).filter((v): v is string => !!v);
+  const formulaFields = () => props.fields ?? formulaReferenceNames(fields());
   const formulaActions = () => props.surface === "table" || props.surface === "board";
   const doHierarchify = (field: FieldId) => {
     hierarchify(props.ownerId, field);
@@ -598,7 +576,7 @@ function SheetMenu(props: {
         <div class="ctx-item ctx-submenu">
           <span>{t("context-menu-ui-group-by")}</span>
           <div class="ctx-submenu-menu">
-            <For each={boardGroupByOptions(props.ownerId)}>
+            <For each={props.groupFields}>
               {(field) => (
                 <div
                   class="ctx-item"

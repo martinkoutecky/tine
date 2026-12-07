@@ -204,6 +204,19 @@ pub fn page_opening_groups_json(text: &str, is_org: bool) -> String {
     serde_json::to_string(&groups).unwrap()
 }
 
+/// Comparison identities for a batch of property names, in input order.
+#[wasm_bindgen]
+pub fn fold_property_keys(keys: Vec<String>) -> Vec<String> {
+    keys.iter()
+        .map(|key| tine_text::property_keys::fold_property_key(key))
+        .collect()
+}
+
+#[wasm_bindgen]
+pub fn is_render_hidden_property_identity(key: &str) -> bool {
+    tine_core::render_facets::is_render_hidden_property_identity(key, &[])
+}
+
 /// Whether a block property key is hidden from rendered chips (I-12: the one
 /// answerer the static export also asks). O(key bytes + hidden keys), no I/O.
 #[wasm_bindgen]
@@ -521,6 +534,7 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
             primary: get(&p, "primary").as_bool().unwrap_or(false),
             directive: get(&p, "directive").as_bool().unwrap_or(false),
             applicable: get(&p, "applicable").as_bool().unwrap_or(false),
+            sheet_field: get(&p, "sheet_field").as_bool().unwrap_or(true),
         });
     }
     for p in array(regions, "planning").iter() {

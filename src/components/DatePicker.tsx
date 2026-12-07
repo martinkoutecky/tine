@@ -6,7 +6,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import { datePicker, closeDatePicker, firstDayOfWeek, type DatePickerTarget } from "../ui";
 import { readSchedule, setSchedule } from "../document";
 import {
-  fieldLabel, readField, writeCellVisibly, writeFieldVisibly, type FieldId, daysInCalendarMonth,
+  fieldLabel, readField, writeFieldVisibly, type FieldId, daysInCalendarMonth,
   parseIsoDateLike, utcCalendarMillis,
 } from "../sheet";
 import { registerTransientLayer } from "../transientLayers";
@@ -128,12 +128,6 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
     setCursor({ ...next, d: Math.min(cursor().d, daysInCalendarMonth(next.y, next.m)) });
     setView(next);
   };
-  // A property cell's write ends the gesture when it happened or was refused
-  // for another spelling of the key: the picker closes as after a write.
-  const writeProperty = (bid: string, field: FieldId, value: string) => {
-    const write = writeCellVisibly(bid, field, value);
-    return write.ok || write.otherSpelling !== undefined;
-  };
   const writePickedDate = (y: number, m: number, d: number) => {
     if (!bound()) return false;
     const bid = props.resolveWriteTarget ? props.resolveWriteTarget() : props.bid;
@@ -153,7 +147,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
       return true;
     }
     const fieldTime = props.which.fieldType === "datetime" ? propDateSelection(bid, props.which.field)?.time : null;
-    return writeProperty(bid, props.which.field, fieldTime ? `${picked} ${fieldTime}` : picked);
+    return writeFieldVisibly(bid, props.which.field, fieldTime ? `${picked} ${fieldTime}` : picked);
   };
   const [chosen, setChosen] = createSignal({ ...cursor() });
   const commitDraft = () => {
@@ -311,7 +305,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
                 const bid = props.resolveWriteTarget ? props.resolveWriteTarget() : props.bid;
                 if (!bid) return;
                 if (isScheduleTarget(props.which) && !writeFieldVisibly(bid, props.which, "")) return;
-                else if (typeof props.which === "object" && "field" in props.which && !writeProperty(bid, props.which.field, "")) return;
+                else if (typeof props.which === "object" && "field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;
                 close();
               }}
             >

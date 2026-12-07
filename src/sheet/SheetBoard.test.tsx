@@ -320,6 +320,25 @@ describe("SheetBoard", () => {
     dispose();
   });
 
+  it("the board group menu and dropdown use the same declared spelling", () => {
+    setDoc({
+      byId: {
+        board: node("board", "Board\ntine.view:: board\ntine.group-by:: prop:STATUS\ntine.fields:: status=enum:open,done", null, ["a", "b"]),
+        a: node("a", "First\nStatus:: open", "board"),
+        b: node("b", "Second\nstatus:: done", "board"),
+      },
+      pages: [page(["board"])], feed: ["Sheet"], loaded: true,
+    });
+    const { root, dispose } = mount(() => <><Block id="board" /><ContextMenu /></>);
+    const dropdown = root.querySelector<HTMLSelectElement>(".sheet-board-groupby")!;
+    expect(dropdown.value).toBe("prop:status");
+    expect([...dropdown.options].filter(option => option.value.startsWith("prop:")).map(option => option.textContent)).toEqual(["status"]);
+    contextMenu(root.querySelector<HTMLElement>(".sheet-board")!);
+    const active = root.querySelector(".ctx-submenu-menu > .ctx-active");
+    expect(active?.textContent?.trim()).toBe("✓ status");
+    dispose();
+  });
+
   it("header group-by select writes the property and regroups", async () => {
     setDoc({
       byId: {

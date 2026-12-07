@@ -70,14 +70,6 @@ export function blockWritable(id: string): boolean {
   return !!node && pageWritable(node.page);
 }
 
-/** What a cell's property write did: written or nothing to change, refused
- *  because the row holds `otherSpelling` (another spelling Logseq reads as the
- *  same key), or failed with `error` (already shown as develop's toast). */
-export type CellPropertyWrite = { ok: true } | { ok: false; otherSpelling: string } | { ok: false; error: string };
-
-/** The core's refusal for an exact write; the rest of the message is the other spelling. */
-const OTHER_SPELLING = "property-other-spelling:";
-
 /** Set/remove a block property on one block or a batch. Read-only and unchanged
  * blocks are skipped. Parser edits cost O(target bytes), the undo snapshot and
  * guarded save O(affected page bytes): one snapshot and store publication per
@@ -91,12 +83,9 @@ export function setEmbedRootFold(id: string, collapsed: boolean): void {
   applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
-/** A table or board cell's write of property `key`: {@link setBlockProperty},
- *  except that a row holding another spelling of `key` (the core's
- *  `other_spelling`) is refused and nothing is written, so a cell never
- *  changes a line it does not show. Same cost: one `editBlock`. */
-export function setCellProperty(id: string, key: string, value: string | null): CellPropertyWrite {
-  return applyBlockProperty(id, propertyRowEdit(key, value, true));
+/** Edit the first authored line of the cell's property. Cost is one `editBlock`. */
+export function setCellProperty(id: string, key: string, value: string | null) {
+  applyBlockProperty(id, propertyRowEdit(key, value, true));
 }
 
 type BlockPropertyEdit = { kind: "property"; key: string; value: string | null; exact: boolean }
@@ -106,7 +95,7 @@ function propertyRowEdit(key: string, value: string | null, exact: boolean): Blo
   return { kind: "property", key, value, exact };
 }
 
-function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit): CellPropertyWrite {
+function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit): void {
   const ids = typeof target === "string" ? [target] : target;
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
@@ -117,13 +106,10 @@ function applyBlockProperty(target: string | readonly string[], edit: BlockPrope
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
-    const exact = edit.kind === "property" && edit.exact;
-    const error = String(e);
-    if (exact && error.startsWith(OTHER_SPELLING)) return { ok: false, otherSpelling: error.slice(OTHER_SPELLING.length) };
-    pushToast(rawText(error), "error");
-    return { ok: false, error };
+    pushToast(rawText(String(e)), "error");
+    return;
   }
-  if (!changes.length) return { ok: true };
+  if (!changes.length) return;
   const pages = [...new Set(changes.map(change => change.page))];
   const key = edit.kind === "property" ? edit.key : "collapsed";
   pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
@@ -132,7 +118,6 @@ function applyBlockProperty(target: string | readonly string[], edit: BlockPrope
   // rescan (merge review F1). One Solid batch keeps it one reactive publication.
   batch(() => { for (const change of changes) setDoc("byId", change.id, "raw", change.raw); });
   for (const page of pages) markDirty(page, "save-block");
-  return { ok: true };
 }
 
 /** The first root of a Markdown page when it is the page header (a transient
@@ -167,12 +152,12 @@ function pagePropertyParts(page: ReadonlyFeedPage, exclude: string | null, first
  *  text/properties.ts `pagePropertyEntries`. Reactive for loaded pages (reads
  *  the store). A DTO preamble reads only that preamble; it
  *  never consults a similarly named loaded page. Cost O(source bytes). */
-export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre_block" | "format">, exclude: string | null = null): [string, string][] {
+export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre_block" | "format">, exclude: string | null = null, authored = false): [string, string][] {
   if ("pre_block" in page) {
-    return pagePropertyEntries(page.pre_block, page.format ?? "md").map((e) => [e.key, e.value]);
+    return pagePropertyEntries(page.pre_block, page.format ?? "md", authored).map((e) => [e.key, e.value]);
   }
   return pagePropertyParts(page, exclude).flatMap((part) =>
-    pagePropertyEntries(part.text, page.format).map((e): [string, string] => [e.key, e.value]));
+    pagePropertyEntries(part.text, page.format, authored).map((e): [string, string] => [e.key, e.value]));
 }
 
 /** This page's properties, the ONE answerer the properties panel and
