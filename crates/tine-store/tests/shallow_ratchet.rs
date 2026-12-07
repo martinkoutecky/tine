@@ -1106,7 +1106,8 @@ impl<'ast> syn::visit::Visit<'ast> for Reach {
 }
 
 /// The production crate roots that consume tine-store (rule 4): its own
-/// binaries, graph-features, the operations crate, the desktop app and the browser core.
+/// binaries, graph features, the command interface, operations, the owner,
+/// the desktop app and the browser core.
 fn consumer_reach() -> BTreeSet<String> {
     let store = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = store.parent().unwrap().parent().unwrap();
@@ -1114,6 +1115,7 @@ fn consumer_reach() -> BTreeSet<String> {
         // The outcome mapper reads store results on behalf of its consumers.
         store.join("src/io_error.rs"),
         workspace.join("crates/tine-graph-features/src/lib.rs"),
+        workspace.join("crates/tine-interface/src/lib.rs"),
         workspace.join("crates/tine-ops/src/lib.rs"),
         workspace.join("crates/tine-owner/src/lib.rs"),
         workspace.join("src-tauri/src/lib.rs"),

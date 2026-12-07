@@ -18,7 +18,7 @@ import { setToasts } from "./toasts";
 import type { PaneSnapshot } from "./navigation/router";
 import { Block } from "./render/BlockView";
 import { ContextMenu } from "./components/ContextMenu";
-import { InPageFind } from "./components/InPageFind";
+import { InPageFind } from "./references/view/InPageFind";
 import { blk, installBlockEditorLifecycle, mount, page } from "./tests/blockEditorTestkit";
 
 installBlockEditorLifecycle();

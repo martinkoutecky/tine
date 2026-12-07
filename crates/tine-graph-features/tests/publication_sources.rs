@@ -101,7 +101,7 @@ fn a_date_alias_group_wire_names_the_day_and_its_file_once_one_holds_it() {
         }
         let store = graph(dir.path(), &files);
         let view = store.whole_graph().unwrap();
-        let group = tine_graph_features::inventory_wire::alias_group_wire(&view, "Owner");
+        let group = tine_interface::inventory_wire::alias_group_wire(&view, "Owner");
         if day_file {
             assert!(group.aliases.is_empty(), "{group:?}");
             assert_eq!(group.pages, ["2026_10_23"], "{group:?}");
@@ -252,7 +252,7 @@ fn assert_private_pages_matter(store: &Store) {
         tine_names::Resolved::Existing { others, .. } => assert!(!others.is_empty()),
         other => panic!("Topic resolves to {other:?}"),
     }
-    let group = tine_graph_features::inventory_wire::alias_group_wire(&view, "Alpha");
+    let group = tine_interface::inventory_wire::alias_group_wire(&view, "Alpha");
     assert!(group.pages.iter().any(|name| name == "Gamma"), "{group:?}");
     let inventory = view.inventory(tine_store::InventoryScope::All);
     let empty = inventory

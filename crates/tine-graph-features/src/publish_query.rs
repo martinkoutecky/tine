@@ -137,7 +137,7 @@ fn parse_and_run(
         .filter(|_| !parsed.current_page_tokens.is_empty())
     {
         let execution = bind_current_page(argument, page);
-        if crate::query_wire::validate_query_source(&execution).is_err() {
+        if tine_interface::query_wire::validate_query_source(&execution).is_err() {
             return Err(refusal("query exceeds the export parser limit"));
         }
         parsed = parse(&execution);

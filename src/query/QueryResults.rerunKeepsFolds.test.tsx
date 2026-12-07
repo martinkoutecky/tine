@@ -5,7 +5,7 @@ import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { adoptResults, advanceResultsEpoch, captureResultsTicket } from "../queryResultsEpoch";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import type { BlockDto } from "../types";
 
 // GH #851: a rerun replaces the result rows with new objects; the local expand/collapse choices belong to the

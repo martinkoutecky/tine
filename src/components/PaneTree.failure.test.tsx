@@ -6,7 +6,7 @@ import { layoutRoot, resetPaneLayoutToSingle, restorePaneLayout } from "../navig
 import { makePdfRoute, type PaneSnapshot } from "../navigation/router";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
-vi.mock("./PdfViewer", () => ({ KeyedPdfViewer: (props: { route: () => { filename: string } }) => {
+vi.mock("../pdf/view/PdfViewer", () => ({ KeyedPdfViewer: (props: { route: () => { filename: string } }) => {
   const [data] = createResource(() => load(props.route().filename));
   return <div data-pdf-test>{data()}</div>;
 } }));

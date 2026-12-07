@@ -10,7 +10,7 @@ import { openOutboundLink } from "./ExternalLink";
 import { FileConsentAsk, fileConsentAsk } from "../fileConsent";
 import { endCaptureShow } from "../captureShow";
 import { graphMeta, setGraphMeta } from "../graphSession";
-import { acquirePdfDocument } from "../components/pdfDocumentShare";
+import { acquirePdfDocument } from "../pdf/view/pdfDocumentShare";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import * as panes from "../navigation/panes";
 import bidi from "../../tests/fixtures/outside-file-ask-bidi.json";

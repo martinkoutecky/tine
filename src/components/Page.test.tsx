@@ -33,7 +33,7 @@ import { closeShareDialog, shareTarget } from "../shareState";
 import { bumpGraphEpoch, graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { installReferenceChangeCounter, setToasts, toasts } from "../toasts";
-import { captureBlockReferenceCount } from "../blockRefCounts";
+import { captureBlockReferenceCount } from "../references/blockRefCounts";
 import { favorites, isFavorite, seedFavorites } from "../favorites";
 import type { GraphMeta } from "../types";
 import { current as currentRouter, open } from "../navigation";

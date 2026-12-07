@@ -271,7 +271,7 @@ revealing dates/closed cards writes nothing. Editing adds no timestamp bytes.
 in the graph** (command palette) open a `query` item in the right sidebar. It stores only
 `{kind: "query", scope: "page"|"graph", page, pageKind, path?, author?, collapsed?}`
 in the existing sidebar lists; the query text is derived from it by
-`src/commentReviewQuery.ts` and never saved:
+`src/comments/commentReviewQuery.ts` and never saved:
 
 ```
 (and (property tine.quote) (not (property tine.resolved true))
@@ -343,7 +343,7 @@ focused thread. Clicking or focusing any thread makes it the current one.
 The popover and the phone sheet carry previous and next buttons and the label
 **Comment N of M**; with a review scope these step the whole scope, without one
 (no registered scope) they step only the displayed group and read **Passage N of M**.
-Pinned by `src/components/CommentReview.test.tsx` (backend requests and scrolls
+Pinned by `src/comments/view/CommentReview.test.tsx` (backend requests and scrolls
 counted per step, ancestor reveal, journal-day scope, palette entries without
 default keys, hidden comments shown by a step) and the native journey
 `scripts/e2e-comment-review.mjs`.

@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_core::query::wire_parse::QueryTextDialect;
-use tine_graph_features::query_error_wire::{query_error, reference_error};
+use tine_interface::query_error_wire::{query_error, reference_error};
 use tine_names::{PageId, PageKind, Resolved};
 use tine_ops::pages::RenameReport;
 use tine_store::{Day, HostRead, HostReadError, InventoryScope, StoreError, WholeGraph};
@@ -207,7 +207,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             } else {
                 QueryTextDialect::MacroQuery
             };
-            let parsed = tine_graph_features::query_wire::parse(&graph, &text, dialect, &[])
+            let parsed = tine_interface::query_wire::parse(&graph, &text, dialect, &[])
                 .map_err(|e| ErrorBody::new("bad-args", e, false))?;
             // An advanced (datalog) form carries a provisional parse-time
             // diagnostic that execution-time resolution replaces by its own
@@ -225,7 +225,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             }
             let result = b
                 .query_run(|cancel| {
-                    tine_graph_features::query_wire::run(
+                    tine_interface::query_wire::run(
                         &graph,
                         &parsed.query,
                         &parsed.view,

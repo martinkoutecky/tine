@@ -71,8 +71,8 @@ async function runCase(c: Case): Promise<string[]> {
   index.installPageIndex();
   await index.refreshPageIndex();
   await vi.waitFor(() => expect(index.allPages()).toBeDefined());
-  const ns = await import("./components/Namespace");
-  const nsList = await import("./namespacesList");
+  const ns = await import("./references/view/Namespace");
+  const nsList = await import("./references/namespacesList");
   const { pageIdentityKey } = await import("./pageIdentity");
   const modelKey = (name: string) => c.keyOf[name] ?? pageIdentityKey(name);
   const diffs: string[] = [];

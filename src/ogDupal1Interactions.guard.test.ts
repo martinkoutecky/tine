@@ -5,7 +5,7 @@ const source = (path: string) => readFileSync(path, "utf8");
 describe("OG-DUPAL1 shared computation owners", () => {
   it("F07 I-12: reference collapse mutations belong to referenceGroupCollapse.ts", () => {
     for (const panel of ["LinkedReferences", "UnlinkedReferences"]) {
-      const text = source(`src/components/${panel}.tsx`);
+      const text = source(`src/references/view/${panel}.tsx`);
       expect(text).toContain(panel === "LinkedReferences" ? "createReferenceGroupCollapse(" : "<ReferenceSection");
       expect(text).not.toMatch(/setCollapsedGroupsFor|setCollapsedGroupsSignal|createReferenceFetcher/);
     }

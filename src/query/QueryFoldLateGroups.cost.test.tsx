@@ -15,7 +15,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { paletteCommands, installKeybindings } from "../keybindings";
-import { __livRefGroupInternals } from "../components/LiveRefGroup";
+import { __livRefGroupInternals } from "../references/view/LiveRefGroup";
 import type { BlockDto, RefGroup } from "../types";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));

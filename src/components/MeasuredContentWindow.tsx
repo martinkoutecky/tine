@@ -5,7 +5,7 @@ import { preserveAboveViewport } from "../scrollContainer";
 import { inPageFindOpen } from "../inpageFind";
 import { printingOutline } from "../outlineViewport";
 import { trackRetirementPin } from "../retirementPins";
-import { queueReferenceCommit } from "../referenceAdmission";
+import { queueReferenceCommit } from "../references";
 
 /** Small chunks for exceptional DTO headers. Uses the outline scroller
  * observer, measured geometry and anchor transactions, with no text cache. */

@@ -3,8 +3,8 @@ import { KNOBS } from "../styleKnobs";
 import { MEDIA_EDITORS } from "../mediaEditors";
 import { installedThemes } from "../themes/manager";
 import { galleryThemes } from "../themeGallery";
-import { COMMUNITY_REGISTRY_ENABLED, communityThemes } from "../plugins/registry";
-import { installedPlugins } from "../plugins/manager";
+import { COMMUNITY_REGISTRY_ENABLED, communityThemes } from "../plugins";
+import { installedPlugins } from "../plugins";
 import { communityThemeSetting, galleryThemeSetting, installedThemeSetting, knobSetting, mediaEditorSetting, pluginSetting, type SettingDescriptor } from "./settingsDescriptor";
 
 /** Reactive registry snapshot. These are the same registries and descriptor
