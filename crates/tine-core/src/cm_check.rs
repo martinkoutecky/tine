@@ -11,9 +11,8 @@
 //! the writer also uses, so this check does not catch an error in them (the
 //! witness-matrix tests do).
 //!
-//! The interface: [`observe`] (text to [`Content`], given the graph's
-//! file-name codec, which reads an Org `file:` link's stem; [`observe_parsed`]
-//! when the caller holds the parse), [`expected`],
+//! The interface: [`observe`] or [`observe_parsed`] (a page to [`Content`], given the
+//! graph's file-name codec, which reads an Org `file:` link's stem), [`expected`],
 //! [`matches`], [`expected_path`] and [`skip_file`]. Pure: no I/O, no graph
 //! state.
 
@@ -28,6 +27,28 @@ use tine_query::{macro_dialect, FormFamily};
 mod observe;
 pub(crate) use observe::observe_with_readings;
 pub use observe::{observe, observe_parsed};
+
+#[cfg(test)]
+mod fixture_reader {
+    use super::*;
+
+    thread_local! {
+        pub(super) static DOCUMENT_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    pub(super) fn parse(
+        format: Format,
+        text: &str,
+        _: bool,
+    ) -> (crate::doc::Document, Option<crate::doc::SerializeOpts>) {
+        DOCUMENT_PARSES.with(|n| n.set(n.get() + 1));
+        let doc = match format {
+            Format::Md => crate::doc::parse(text),
+            Format::Org => crate::org::parse_org(text),
+        };
+        (doc, None)
+    }
+}
 
 #[cfg(test)]
 mod site_tests;

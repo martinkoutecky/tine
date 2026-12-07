@@ -31,9 +31,10 @@ export const wasmArtifacts = [
   // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
   // 2026-12-06: the built-in key list merged with the macro classifier measured 1,694,936 bytes; the ceiling is the measured size.
   // Shared BMP and AVIF labels measured 1,695,007 parser bytes.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_697_007 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_696_994 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
+  // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_942_342 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

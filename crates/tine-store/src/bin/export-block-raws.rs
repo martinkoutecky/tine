@@ -8,9 +8,9 @@
 //!   writes `<graphdir>/block-raws.json` for each dir.
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_core::doc;
-use tine_core::org;
+use tine_base::format::Format;
 use tine_core::DocBlock;
+use tine_store::parsed_text::parse;
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
@@ -52,12 +52,9 @@ fn main() {
             let Ok(content) = fs::read_to_string(f) else {
                 continue;
             };
-            let is_org = f.extension().and_then(|s| s.to_str()) == Some("org");
-            let (document, fmt) = if is_org {
-                (org::parse_org(&content), "org")
-            } else {
-                (doc::parse(&content), "md")
-            };
+            let format = Format::from_path(f);
+            let (document, _) = parse(format, &content, false);
+            let fmt = format.ext();
             if let Some(pre) = &document.pre_block {
                 // The page-property pre-block is real content lsdoc should see too.
                 records.push(serde_json::json!({ "raw": pre, "format": fmt }));

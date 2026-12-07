@@ -793,7 +793,7 @@ fn rename_transaction<'s>(
         let page = checks.entry(dst).0;
         tx.check(
             &dst.file(),
-            survivor_check(&checks.plan, &survivor.observed, page),
+            survivor_check(&checks.plan, &survivor.proposal.observed, page),
         );
     }
     let name_format = config.file_name_format;
@@ -1268,7 +1268,7 @@ pub fn merge_pages_checked(
         });
         tx.check(
             &dst,
-            survivor_check(&plan, &survivor.observed, String::new()),
+            survivor_check(&plan, &survivor.proposal.observed, String::new()),
         );
         tx.trash(&src, survivor.src_rev.clone(), tine_store::TrashIf::Any);
         tx
@@ -1299,11 +1299,6 @@ struct Survivor {
     proposal: merge_payload::MergeProposal,
     src_rev: FileRev,
     dst_rev: FileRev,
-    /// The model's readings of the source and the survivor's old text.
-    observed: (
-        Arc<tine_core::cm_check::Content>,
-        Arc<tine_core::cm_check::Content>,
-    ),
 }
 
 /// Realize the survivor from revision-guarded input bytes; no DTO serialization.
@@ -1364,17 +1359,7 @@ fn merged_survivor(
             .borrow_mut()
             .extend(proposal.rewritten.iter().cloned());
     }
-    // The model check's readings of both inputs. The merge writer reads them
-    // through the page DTO, not the parser's document, so they are read here.
-    let read = |text: &str| {
-        Arc::new(tine_core::cm_check::observe(
-            text,
-            format,
-            config.file_name_format,
-        ))
-    };
     Ok(Survivor {
-        observed: (read(&src_text), read(&dst_text)),
         old: dst_text,
         proposal,
         src_rev,

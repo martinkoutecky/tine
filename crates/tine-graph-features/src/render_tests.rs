@@ -283,19 +283,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn base64_matches_known_vectors() {
-        // RFC 4648 test vectors + a binary triple that exercises all 6-bit lanes.
-        assert_eq!(base64_encode(b""), "");
-        assert_eq!(base64_encode(b"f"), "Zg==");
-        assert_eq!(base64_encode(b"fo"), "Zm8=");
-        assert_eq!(base64_encode(b"foo"), "Zm9v");
-        assert_eq!(base64_encode(b"foob"), "Zm9vYg==");
-        assert_eq!(base64_encode(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64_encode(&[0xff, 0xef, 0xbf]), "/++/");
-    }
-
     /// Published pages and the print/PDF document emit Hiccup through the shared
     /// sanitizer: no page overlay, handler or form, and the colour stays.
     #[test]
@@ -385,14 +372,14 @@ mod tests {
             current_page: None,
         };
         for (src, expected) in [
-            ("../assets/paper/scan.png", b"paper".as_slice()),
-            ("assets/other/scan.png", b"other".as_slice()),
-            ("../assets/paper/only.png", b"nested only".as_slice()),
-            ("../assets/paper/space%20name.png", b"space".as_slice()),
+            ("../assets/paper/scan.png", "cGFwZXI="),
+            ("assets/other/scan.png", "b3RoZXI="),
+            ("../assets/paper/only.png", "bmVzdGVkIG9ubHk="),
+            ("../assets/paper/space%20name.png", "c3BhY2U="),
         ] {
             assert_eq!(
                 inline_asset_uri(&ctx, src),
-                Some(format!("data:image/png;base64,{}", base64_encode(expected))),
+                Some(format!("data:image/png;base64,{expected}")),
                 "{src}"
             );
         }

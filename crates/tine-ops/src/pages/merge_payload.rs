@@ -5,8 +5,10 @@
 use std::{
     collections::{HashMap, HashSet},
     ops::Range,
+    sync::Arc,
 };
 use tine_core::{
+    cm_check::Content,
     doc::native::{NativeDocument as Header, NativeLine as Line},
     model::PageDto,
     refs,
@@ -33,6 +35,7 @@ pub struct MergeProposal {
     pub origins: Vec<Vec<Origin>>,
     pub unrealized: Vec<(usize, refs::Site)>,
     pub rewritten: HashSet<(String, String)>,
+    pub(super) observed: (Arc<Content>, Arc<Content>),
 }
 
 /// Where realization failed: either native input or the assembled output.
@@ -434,11 +437,13 @@ pub fn propose<'f>(
     let mut unrealized = Vec::new();
     let mut rewritten = HashSet::new();
     let mut protected_alias = HashSet::new();
+    let mut observed = [None, None];
     for (file, (text, proposal)) in [target_text, source_text]
         .into_iter()
         .zip([target_proposal, source_proposal])
         .enumerate()
     {
+        observed[file] = proposal.observed;
         let input = || -> Result<(), RealizationError> {
             let edits: Vec<_> = proposal
                 .trace
@@ -871,12 +876,17 @@ pub fn propose<'f>(
         (0..source_body_count)
             .map(|j| vec![Origin::Source(source_header + source_child_count + j)]),
     );
+    let [target_observed, source_observed] = observed;
     Ok(MergeProposal {
         text: w.text,
         trace: w.trace,
         origins,
         unrealized,
         rewritten,
+        observed: (
+            source_observed.expect("described source input"),
+            target_observed.expect("described survivor input"),
+        ),
     })
 }
 

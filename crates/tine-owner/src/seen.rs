@@ -309,16 +309,6 @@ fn blob_id(repo: &Repository, commit: Oid, path: &Path) -> Result<Option<Oid>, S
     }
 }
 
-fn parse(text: &str, org: bool) -> Document {
-    #[cfg(test)]
-    last_changed::count(3);
-    if org {
-        tine_core::org::parse_org(text)
-    } else {
-        tine_core::doc::parse(text)
-    }
-}
-
 fn normalize(blocks: &mut [DocBlock], org: bool) {
     for block in blocks {
         // Avoid reparsing every block to remove an absent fold property.
@@ -557,7 +547,7 @@ fn may_contain(text: &str, body: &str) -> bool {
 /// most once, and dropped with the open (no cache across opens, D-10).
 struct History<'r> {
     repo: &'r Repository,
-    org: bool,
+    format: Format,
     blobs: Vec<Option<Oid>>,
     /// `other[i]`: step `i` was committed by someone other than me.
     other: Vec<bool>,
@@ -569,11 +559,16 @@ struct History<'r> {
 }
 
 impl<'r> History<'r> {
-    fn new(repo: &'r Repository, org: bool, blobs: Vec<Option<Oid>>, other: Vec<bool>) -> Self {
+    fn new(
+        repo: &'r Repository,
+        format: Format,
+        blobs: Vec<Option<Oid>>,
+        other: Vec<bool>,
+    ) -> Self {
         let n = blobs.len();
         Self {
             repo,
-            org,
+            format,
             blobs,
             other,
             texts: (0..n).map(|_| None).collect(),
@@ -602,9 +597,12 @@ impl<'r> History<'r> {
     }
     fn snapshot_doc(&mut self, i: usize) -> Result<&Document, String> {
         if self.docs[i].is_none() {
-            let org = self.org;
-            let mut doc = parse(self.snapshot_text(i)?, org);
-            normalize(&mut doc.roots, org);
+            let format = self.format;
+            let text = self.snapshot_text(i)?;
+            #[cfg(test)]
+            last_changed::count(3);
+            let (mut doc, _) = tine_store::parsed_text::parse(format, text, false);
+            normalize(&mut doc.roots, format.is_org());
             self.docs[i] = Some(doc);
             #[cfg(test)]
             last_changed::record_docs(self.docs.iter().filter(|d| d.is_some()).count());
@@ -942,7 +940,7 @@ fn changes_in(
         return Ok(result);
     }
     let repo_path = prefix.join(path);
-    let org = Format::from_path(Path::new(path)) == Format::Org;
+    let format = Format::from_path(Path::new(path));
     let tip_blob = tip
         .map(|oid| blob_id(&repo, oid, &repo_path))
         .transpose()?
@@ -1012,7 +1010,7 @@ fn changes_in(
             }
         }
     };
-    let mut history = History::new(&repo, org, blobs, other);
+    let mut history = History::new(&repo, format, blobs, other);
     let last = history.last();
     history.snapshot_doc(0)?;
     history.snapshot_doc(last)?;
@@ -1026,8 +1024,10 @@ fn changes_in(
     let current = if history.snapshot_text(last)? == current_text {
         None
     } else {
-        let mut current = parse(current_text, org);
-        normalize(&mut current.roots, org);
+        #[cfg(test)]
+        last_changed::count(3);
+        let (mut current, _) = tine_store::parsed_text::parse(format, current_text, false);
+        normalize(&mut current.roots, format.is_org());
         let latest = &history.docs[last].as_ref().unwrap().roots;
         let working = align(latest, &current.roots, &mut history.ids);
         Some((current, working))

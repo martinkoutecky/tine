@@ -3,6 +3,7 @@
 use crate::output_comments::{collect_wanted_doc_blocks, flat_text, OutlineNode};
 use crate::render_query_cache::{QueryCache, QueryCacheKey, SharedQueryCache};
 use crate::{macro_budget::within as budgeted, print::PrintOpts};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -302,34 +303,7 @@ fn inline_asset_uri(ctx: &Ctx, src: &str) -> Option<String> {
     } else {
         "application/octet-stream"
     };
-    Some(format!("data:{mime};base64,{}", base64_encode(&bytes)))
-}
-
-/// Minimal standard base64 (no line wrapping) — used only to inline print-export
-/// image assets as `data:` URIs. Dependency-free on purpose (tine-core carries no
-/// base64 crate); correctness is covered by `base64_matches_known_vectors`.
-fn base64_encode(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
-        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(TABLE[(n >> 18 & 63) as usize] as char);
-        out.push(TABLE[(n >> 12 & 63) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            TABLE[(n >> 6 & 63) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            TABLE[(n & 63) as usize] as char
-        } else {
-            '='
-        });
-    }
-    out
+    Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 
 /// Where a block lives — its target page slug + its first content line — keyed by
@@ -1777,7 +1751,7 @@ fn print_fontface() -> String {
         css.push_str(&format!(
             "@font-face{{font-family:'Inter';font-weight:{weight};font-style:{style};font-display:swap;\
 src:url(data:font/woff2;base64,{}) format('woff2')}}\n",
-            base64_encode(bytes),
+            STANDARD.encode(bytes),
         ));
     }
     css
