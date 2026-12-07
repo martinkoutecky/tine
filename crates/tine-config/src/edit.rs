@@ -5,23 +5,7 @@
 //! I/O. Cost: one EDN read of the text per edited key.
 
 use std::io;
-use tine_base::edn::{Form, Kind};
-
-/// Byte index of `key` among the DIRECT entries of the root map, never inside
-/// a nested map, vector, comment or string. Every top-level config setter
-/// locates its key here: the depth-blind keyword search returned a nested
-/// shadow first and the setter spliced over it (master DUP-3, 4ae2f6f4f).
-/// `None` when the key is absent or there is no balanced root map.
-pub(crate) fn find_top_level_keyword(s: &str, key: &str) -> Option<usize> {
-    let map = read_for_edit(s)??;
-    edit_entry(&map, key).map(|(key, _)| key.span.start)
-}
-
-/// Config edit spans from the shared reader. Missing final values in a closed
-/// map are visible for repair. Blank input is valid without a map.
-fn read_for_edit(source: &str) -> Option<Option<Form>> {
-    tine_base::edn::read_config_edit(source)
-}
+use tine_base::edn::{read_config_edit, Form, Kind};
 
 /// A settings write must leave a complete EDN map within the config bound.
 fn edit_is_complete(source: &str) -> bool {
@@ -153,7 +137,7 @@ pub fn set_default_journal_template(source: &str, name: Option<&str>) -> io::Res
 }
 
 fn edit_map(source: &str) -> io::Result<Option<Form>> {
-    read_for_edit(source).ok_or_else(|| refuse("the top-level form is not an editable map"))
+    read_config_edit(source).ok_or_else(|| refuse("the top-level form is not an editable map"))
 }
 
 fn map_open(source: &str, map: &Form) -> usize {
@@ -258,4 +242,83 @@ fn set_top_level(content: &mut String, key: &str, value: &str, scalar: bool) -> 
         )));
     }
     replace_entry_value(content, token, existing, value, !scalar)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Config;
+
+    fn find_top_level_keyword(source: &str, key: &str) -> Option<usize> {
+        let map = edit_map(source).ok()??;
+        edit_entry(&map, key).map(|(key, _)| key.span.start)
+    }
+
+    fn at(body: &str, key: &str) -> Option<usize> {
+        find_top_level_keyword(&format!("{{{body}}}"), key).map(|at| at - 1)
+    }
+
+    /// C5 L01-S1: a keyword VALUE spelling the key is not the key, in every
+    /// shape a value (and so a key) can take.
+    #[test]
+    fn a_key_is_found_only_at_a_key_position() {
+        assert_eq!(at(":a :k 1", ":k"), None, "value of :a");
+        assert_eq!(at(":a :k :k 2", ":k"), Some(6), "key after the value");
+        assert_eq!(at(":a [1 2] :k 1", ":k"), Some(9));
+        assert_eq!(at(":a {:x :k} :b #{:k} :c (:k) :d \"k\"", ":k"), None);
+        assert_eq!(
+            at(":a #inst \"2020\" :k 1", ":k"),
+            Some(16),
+            "a tag and its value are one form"
+        );
+        assert_eq!(
+            at(":a 1 #_ :x :k 1", ":k"),
+            Some(11),
+            "a discarded form is not an entry"
+        );
+        assert_eq!(
+            at(":a #_ :k :k 1", ":k"),
+            None,
+            "the discarded :k is not the value"
+        );
+        assert_eq!(at("\"a\" :k :k 1", ":k"), Some(7), "string key");
+        assert_eq!(
+            at(":k", ":k"),
+            Some(0),
+            "a bare key without a value is still the key"
+        );
+        assert_eq!(at(":kk 1 :k 2", ":k"), Some(6), "token boundary");
+        assert_eq!(at(":a 1 ; :k 2\n :b 3", ":k"), None, "comment");
+        assert_eq!(
+            at(":shadow {:k {:x 1}} :k 2", ":k"),
+            Some(20),
+            "a nested map's key is not the top-level key"
+        );
+    }
+
+    /// I-22: every scanner indexes bytes, and a non-ASCII character anywhere in
+    /// config.edn (outside strings and comments too) must never panic a reader.
+    #[test]
+    fn non_ascii_anywhere_never_panics_the_scanners() {
+        let base = r#"{:journals-directory "j" :pages-directory "p" :hidden ["a"]
+ :preferred-workflow :todo :shortcuts {:a "b" :c false} :start-of-week 2
+ :block-hidden-properties #{:x} :default-templates {:journals "T"}
+ :default-home {:page "H"} :favorites ["F"] :logbook/settings {:with-second-support? false}
+ :macros {"m" "v"} :ui/show-brackets? false :file/name-format :triple-lowbar}"#;
+        let keys = [
+            ":journals-directory",
+            ":hidden",
+            ":favorites",
+            ":ui/show-brackets?",
+        ];
+        for insert in ["é", "日本", "🙂"] {
+            for at in (0..=base.len()).filter(|at| base.is_char_boundary(*at)) {
+                let edn = format!("{}{insert}{}", &base[..at], &base[at..]);
+                let _ = Config::parse(&edn);
+                for key in keys {
+                    let _ = find_top_level_keyword(&edn, key);
+                }
+            }
+        }
+    }
 }

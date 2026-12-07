@@ -19,6 +19,8 @@ use std::time::SystemTime;
 use tine_base::format::Format;
 use tine_config::date::JournalFormat;
 use tine_config::Config;
+use tine_files::atomic_file::EntryKind;
+use tine_files::path_identity::deepest_existing;
 
 /// The root of every memory graph: an absolute path no read leaves (a read
 /// that bypassed the source would find nothing there).
@@ -153,7 +155,7 @@ fn spelled_as_directory(mut spelling: &str) -> bool {
 }
 
 /// What a lookup of a spelling's names found ([`Files::locate`],
-/// [`locate_deepest`]): how many of its `names` exist (`depth`), and what is
+/// [`spelled_disk_kind`]): how many of its `names` exist (`depth`), and what is
 /// at the deepest existing prefix (`None`: a directory nothing probed, the
 /// root or an ancestor the platform would not answer for).
 pub(crate) struct Located<T> {
@@ -224,61 +226,38 @@ fn spelled_path<'a>(root: &Path, names: impl Iterator<Item = &'a str>) -> (PathB
     (PathBuf::from(path), count)
 }
 
-/// The disk's lookup of a spelling's `names` names below the graph root:
-/// `whole` is the answer for the whole path ([`spelled_path`]); only after
-/// its `NotFound`, a binary search for the deepest existing prefix, asking
-/// `prefix` for the answer at a depth (the whole path's first that many
-/// names). A prefix of an existing path exists, so existence is monotone in
-/// the depth: the root (depth 0) is taken to exist and is never asked, the
-/// whole path does not. A prefix that is not a directory ends the search
-/// (nothing exists below it); one that answers another error settles nothing
-/// (the spelling stays not found). Cost: at most ⌈log₂ names⌉ + 1 probes,
-/// each of at most `names` components, whatever the platform sends a path
-/// as (an SMB open carries the whole share-relative path); no allocation.
-fn locate_deepest<T>(
+/// What the disk says the `names` names below the graph root at the end of
+/// `path` ([`spelled_path`]) are, by [`spelled_kind`] over the one
+/// existing-prefix walk ([`deepest_existing`], floored at the root), asking
+/// `kind` at a path without following a link there. A link or other special
+/// entry the walk stops at is asked again following it, as an open reads
+/// through it, unless it is the whole spelling and not spelled as a
+/// directory; a link that leads nowhere there is not found. One probe when
+/// the path exists, at most 2 + ⌈log₂ names⌉ (and one more for a link) when
+/// it does not, each a borrowed prefix of `path`.
+fn spelled_disk_kind(
+    path: &Path,
     names: usize,
-    whole: io::Result<T>,
-    is_dir: impl Fn(&T) -> bool,
-    mut prefix: impl FnMut(usize) -> io::Result<T>,
-) -> io::Result<Located<T>> {
-    match whole {
-        Ok(at) => {
-            return Ok(Located {
-                depth: names,
-                names,
-                at: Some(at),
-            })
-        }
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-        Err(_) => {}
-    }
-    // `low` exists (`at` is its answer; `None` for the root), `high` does not.
-    let (mut low, mut high, mut at) = (0, names, None);
-    while high - low > 1 {
-        let depth = low + (high - low) / 2;
-        match prefix(depth) {
-            Ok(found) => {
-                let deeper = is_dir(&found);
-                (low, at) = (depth, Some(found));
-                if !deeper {
-                    break;
+    as_directory: bool,
+    mut kind: impl FnMut(&Path, bool) -> io::Result<EntryKind>,
+) -> io::Result<EntryKind> {
+    let (up, found) = deepest_existing(path, names, |prefix| kind(prefix, false))?;
+    let at = match found {
+        Some(EntryKind::Other) if up > 0 || as_directory => {
+            let prefix = path.ancestors().nth(up).expect("the prefix the walk found");
+            match kind(prefix, true) {
+                Ok(kind) => Some(kind),
+                Err(error) if up == 0 && error.kind() != io::ErrorKind::NotFound => {
+                    return Err(error)
                 }
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => high = depth,
-            Err(_) => {
-                return Ok(Located {
-                    depth,
-                    names,
-                    at: None,
-                })
+                Err(_) => None,
             }
         }
-    }
-    Ok(Located {
-        depth: low,
-        names,
-        at,
-    })
+        found => found,
+    };
+    let is_dir = |kind: &EntryKind| matches!(kind, EntryKind::Dir);
+    let depth = names - up;
+    spelled_kind(as_directory, Ok(Located { depth, names, at }), is_dir, path)
 }
 
 /// One disk metadata call on `path`: following a link (`metadata`), as a
@@ -291,17 +270,7 @@ fn disk_kind(path: &Path, follow: bool) -> io::Result<EntryKind> {
     } else {
         fs::symlink_metadata(path)?
     };
-    Ok(entry_kind(&metadata))
-}
-
-fn entry_kind(metadata: &fs::Metadata) -> EntryKind {
-    if metadata.is_file() {
-        EntryKind::File
-    } else if metadata.is_dir() {
-        EntryKind::Dir
-    } else {
-        EntryKind::Other
-    }
+    Ok(metadata.file_type().into())
 }
 
 impl Files {
@@ -575,8 +544,6 @@ pub(crate) fn serialized(document: &tine_core::doc::Document, path: &Path) -> St
     }
 }
 
-pub(crate) use tine_files::atomic_file::EntryKind;
-
 /// One directory entry. A disk entry keeps its `DirEntry`, whose metadata
 /// needs no file open on Windows (the launch listing's stamps); a memory
 /// entry its node.
@@ -618,9 +585,7 @@ impl FileSource {
                 let entry = entry.map_err(|error| (dir.to_path_buf(), error))?;
                 let path = entry.path();
                 let kind = match entry.file_type() {
-                    Ok(kind) if kind.is_file() => EntryKind::File,
-                    Ok(kind) if kind.is_dir() => EntryKind::Dir,
-                    Ok(_) => EntryKind::Other,
+                    Ok(kind) => kind.into(),
                     Err(error) => return Err((path, error)),
                 };
                 Ok(DirItem {
@@ -698,7 +663,7 @@ impl FileSource {
     /// spelling ending in `/` or `/.` must name a directory).
     pub(crate) fn lstat(&self, path: &Path) -> io::Result<EntryKind> {
         match self {
-            FileSource::Disk => Ok(entry_kind(&fs::symlink_metadata(path)?)),
+            FileSource::Disk => Ok(fs::symlink_metadata(path)?.file_type().into()),
             FileSource::Memory(files) => Ok(if files.is_dir(files.node(path)?) {
                 EntryKind::Dir
             } else {
@@ -709,29 +674,20 @@ impl FileSource {
 
     /// What the graph-relative spelling `rel` (a configured directory) names
     /// under `root`, by [`spelled_kind`]: the memory tree's one walk
-    /// ([`Files::node`]), or on disk [`locate_deepest`] over the path built
-    /// once ([`spelled_path`]): one `lstat` of it (a `stat` when spelled as a
-    /// directory, so `pages/` through a link still opens), and only after a
-    /// `NotFound` a binary search over its prefixes (borrowed, `Path::parent`)
-    /// for the deepest that exists: O(d log d) components for depth d.
+    /// ([`Files::node`]), or on disk [`spelled_disk_kind`] over the path built
+    /// once ([`spelled_path`]): one `lstat` of it, and only after a `NotFound`
+    /// the walk over its prefixes (borrowed, `Path::parent`) for the deepest
+    /// that exists: O(d log d) components for depth d.
     pub(crate) fn lstat_spelled(&self, root: &Path, rel: &str) -> io::Result<EntryKind> {
         if let FileSource::Memory(_) = self {
             return self.lstat(&root.join(rel));
         }
-        let as_directory = spelled_as_directory(rel);
         let (path, names) = spelled_path(root, tine_names(rel)?);
-        #[cfg(test)]
-        names_tests::COMPONENTS.with(|count| count.set(count.get() + names));
-        let whole = disk_kind(&path, as_directory);
-        let is_dir = |kind: &EntryKind| matches!(kind, EntryKind::Dir);
-        let located = locate_deepest(names, whole, is_dir, |depth| {
-            let prefix = (path.ancestors().nth(names - depth))
-                .expect("a prefix of the path built from the names");
+        spelled_disk_kind(&path, names, spelled_as_directory(rel), |prefix, follow| {
             #[cfg(test)]
-            names_tests::COMPONENTS.with(|count| count.set(count.get() + depth));
-            disk_kind(prefix, true)
-        });
-        spelled_kind(as_directory, located, is_dir, &path)
+            names_tests::count_components(root, prefix);
+            disk_kind(prefix, follow)
+        })
     }
 
     /// Whether `path` is a regular file of the graph at `root`: not a

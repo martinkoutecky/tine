@@ -9,6 +9,8 @@ pub fn tine_files::atomic_file::EntryKind::clone(&self) -> tine_files::atomic_fi
 impl core::cmp::Eq for tine_files::atomic_file::EntryKind
 impl core::cmp::PartialEq for tine_files::atomic_file::EntryKind
 pub fn tine_files::atomic_file::EntryKind::eq(&self, &tine_files::atomic_file::EntryKind) -> bool
+impl core::convert::From<std::fs::FileType> for tine_files::atomic_file::EntryKind
+pub fn tine_files::atomic_file::EntryKind::from(std::fs::FileType) -> Self
 impl core::fmt::Debug for tine_files::atomic_file::EntryKind
 pub fn tine_files::atomic_file::EntryKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_files::atomic_file::EntryKind
@@ -130,6 +132,7 @@ pub fn tine_files::no_replace::move_file_noreplace(&std::path::Path, &std::path:
 pub fn tine_files::no_replace::rename_noreplace_dir(&cap_std::fs::dir::Dir, &std::path::Path, &cap_std::fs::dir::Dir, &std::ffi::os_str::OsStr) -> std::io::error::Result<()>
 pub mod tine_files::path_identity
 pub fn tine_files::path_identity::canonical_existing_path(&std::path::Path) -> std::io::error::Result<std::path::PathBuf>
+pub fn tine_files::path_identity::deepest_existing<T>(&std::path::Path, usize, impl core::ops::function::FnMut(&std::path::Path) -> std::io::error::Result<T>) -> std::io::error::Result<(usize, core::option::Option<T>)>
 pub mod tine_files::platform_step
 pub fn tine_files::platform_step::at(&'static str) -> impl core::ops::function::FnOnce(std::io::error::Error) -> std::io::error::Error
 pub fn tine_files::platform_step::step_of(&std::io::error::Error) -> core::option::Option<(&'static str, core::option::Option<i32>)>

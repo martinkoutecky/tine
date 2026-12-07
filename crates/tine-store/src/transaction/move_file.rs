@@ -231,7 +231,10 @@ impl PagePlan<'_> {
             // from that leaf; ordinary target containment remains strict.
             self.check_write_target(src)?;
             self.check_write_target(dst.parent().unwrap())?;
-            let (existing, resolved) = crate::model::canonical_existing_ancestor(dst)?;
+            let (existing, resolved) = crate::model::canonical_existing_ancestor(
+                self.store.graph.creation_bound(dst),
+                dst,
+            )?;
             if existing == dst
                 && resolved != dst
                 && !self.source_spelling_alias(src, dst, &resolved)?
@@ -641,7 +644,9 @@ mod spelling_tests {
         };
         crate::model::write_target::with_folding_alias(&dst, &src, || {
             assert_eq!(
-                crate::model::canonical_existing_ancestor(&dst).unwrap().1,
+                crate::model::canonical_existing_ancestor(&store.graph.root, &dst)
+                    .unwrap()
+                    .1,
                 src
             );
             assert!(

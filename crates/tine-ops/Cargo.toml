@@ -50,3 +50,7 @@ tine-query = { path = "../tine-query" }
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
+
+[[example]]
+name = "asset_intake_limits"
+required-features = ["store"]

@@ -1,11 +1,12 @@
 //! Graph text discovery and effective page names. The path remains the stable
 //! file identity; the preamble title is the logical page name.
 
-use super::file_source::{DirItem, EntryKind};
+use super::file_source::DirItem;
 use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use tine_core::model::PreambleRead;
+use tine_files::atomic_file::EntryKind;
 use tine_names::claims::{matches_page_claim, page_file_claim, set_page_file_claim};
 
 impl Graph {
