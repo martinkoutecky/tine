@@ -51,7 +51,8 @@ import type {
   QueryPublicationPlan,
   PublicationReceipt,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { ByHandCommand, Commands } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
@@ -83,7 +84,7 @@ export type { Backend } from "./backendInterface";
 import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
-export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus, GitRemote } from "./backendTypes";
+export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus, GitRemote } from "./backendTypes";
 import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
@@ -115,8 +116,15 @@ function graphOpenFailure(error: unknown): never {
   throw error;
 }
 
+type CommandName = ByHandCommand | keyof Commands;
+type OneName<K, All = K> = K extends unknown ? ([All] extends [K] ? true : false) : never;
+type Payload<K extends keyof Commands> = Commands[K]["args"];
+type Args<K extends keyof Commands> = OneName<K> extends true
+  ? ({} extends Payload<K> ? [args?: Payload<K>, bindingGeneration?: number] : [args: Payload<K>, bindingGeneration?: number])
+  : [never];
+
 class TauriBackend implements Backend {
-  private invoke!: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  private invoke!: <T, K extends CommandName = ByHandCommand>(cmd: K, args?: Record<string, unknown>) => Promise<T>;
   private convertFileSrc!: (path: string, protocol?: string) => string;
   private ready: Promise<void>;
   private bindingGeneration = 0;
@@ -138,19 +146,22 @@ class TauriBackend implements Backend {
 
   graphBindingGeneration() { return this.bindingGeneration; }
 
+  private call<K extends keyof Commands>(cmd: K, ...args: Args<K>): Promise<Commands[K]["result"]>;
+  private call<T>(cmd: ByHandCommand, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T>;
+
   /** R3: write commands keep their call order (src/orderedWrites.ts). A
    *  refresh read is counted until it settles (src/refreshReads.ts). */
-  private call<T>(cmd: string, args?: Record<string, unknown>, bindingGeneration = this.bindingGeneration): Promise<T> {
+  private call<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration = this.bindingGeneration): Promise<T> {
     const issued = this.ordered(cmd, () => this.issue<T>(cmd, args, bindingGeneration));
     return REFRESH_READ_COMMANDS.has(cmd) ? trackRefreshRead(issued) : issued;
   }
 
-  private async issue<T>(cmd: string, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
+  private async issue<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
     await this.ready;
     const leasedArgs = bindingGeneration
       ? { ...(args ?? {}), bindingGeneration }
       : args;
-    if (DIAGNOSTIC_COMMANDS.has(cmd)) return this.invoke<T>(cmd, leasedArgs);
+    if (DIAGNOSTIC_COMMANDS.has(cmd)) return this.invoke<T, CommandName>(cmd, leasedArgs);
     const started = performance.now();
     let slow = false;
     let settleSlow: (() => void) | undefined;
@@ -160,7 +171,7 @@ class TauriBackend implements Backend {
       this.reportIpcPhase(cmd, "slow", started);
     }, SLOW_IPC_MS);
     try {
-      const result = await this.invoke<T>(cmd, leasedArgs);
+      const result = await this.invoke<T, CommandName>(cmd, leasedArgs);
       if (slow) this.reportIpcPhase(cmd, "completed", started);
       this.reportCommandTiming(cmd, started);
       return result;
@@ -215,7 +226,7 @@ class TauriBackend implements Backend {
     });
   }
 
-  private assetCall<T>(cmd: string, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
+  private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
     if (!Number.isSafeInteger(bindingGeneration) || bindingGeneration <= 0)
       return Promise.reject(new Error("missing-graph-binding"));
     return this.call<T>(cmd, args, bindingGeneration);
@@ -259,13 +270,13 @@ class TauriBackend implements Backend {
     return result.meta;
   }
   listKnownGraphs() {
-    return this.call<KnownGraph[]>("list_known_graphs");
+    return this.call("list_known_graphs");
   }
   forgetKnownGraph(path: string) {
-    return this.call<void>("forget_known_graph", { path });
+    return this.call("forget_known_graph", { path });
   }
   revealKnownGraph(path: string) {
-    return this.call<void>("reveal_known_graph", { path });
+    return this.call("reveal_known_graph", { path });
   }
   appPlatform() {
     return this.call<"android" | "ios" | "desktop">("app_platform");
@@ -990,13 +1001,13 @@ class TauriBackend implements Backend {
     return this.call<void>("set_backup_keep", { keep });
   }
   getCaptureEnterFiles() {
-    return this.call<boolean>("get_capture_enter_files");
+    return this.call("get_capture_enter_files");
   }
   setCaptureEnterFiles(value: boolean) {
-    return this.call<void>("set_capture_enter_files", { value });
+    return this.call("set_capture_enter_files", { value });
   }
   getLinkFirstMatch() {
-    return this.call<boolean>("get_link_first_match");
+    return this.call("get_link_first_match");
   }
   getWatchMode() {
     return this.call<string>("get_watch_mode");
@@ -1068,13 +1079,13 @@ class TauriBackend implements Backend {
     return this.call<unknown[]>("watcher_latency_recent");
   }
   getSmoothScroll() {
-    return this.call<boolean>("get_smooth_scroll");
+    return this.call("get_smooth_scroll");
   }
   getAppBool(key: string, fallback: boolean) {
-    return this.call<boolean>("get_app_bool", { key, default: fallback });
+    return this.call("get_app_bool", { key, default: fallback });
   }
   setAppBool(key: string, value: boolean) {
-    return this.call<void>("set_app_bool", { key, value });
+    return this.call("set_app_bool", { key, value });
   }
   defenderHint() {
     return this.call<{ show: boolean }>("defender_hint");
@@ -1086,7 +1097,7 @@ class TauriBackend implements Backend {
     return this.call<Awaited<ReturnType<Backend["addDefenderExclusion"]>>>("add_defender_exclusion");
   }
   getAppString(key: string, fallback: string) {
-    return this.call<string>("get_app_string", { key, default: fallback });
+    return this.call("get_app_string", { key, default: fallback });
   }
   setAppString(key: string, value: string | null) {
     return this.call<void>("set_app_string", { key, value });
@@ -1101,7 +1112,7 @@ class TauriBackend implements Backend {
     return this.call<string[]>("list_spellcheck_dictionaries", {});
   }
   setSmoothScroll(value: boolean) {
-    return this.call<void>("set_smooth_scroll", { value });
+    return this.call("set_smooth_scroll", { value });
   }
 }
 

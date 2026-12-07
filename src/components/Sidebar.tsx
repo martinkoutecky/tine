@@ -335,7 +335,7 @@ export function GraphSwitcher(props: {
               <div
                 class="ctx-item graph-switch-row"
                 classList={{ active: graph.path === graphMeta()?.root }}
-                title={graph.display_path ?? graph.path}
+                title={graph.display_path}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   event.stopPropagation();

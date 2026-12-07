@@ -24,7 +24,7 @@ it("all asset writes and OS handoffs require an intent-time binding generation",
   // Matched per file so a file's last command cannot swallow the next file.
   const commandBodies = readdirSync(rustDir).filter((file) => file.endsWith(".rs"))
     .flatMap((file) => [...source(`src-tauri/src/${file}`)
-      .matchAll(/#\[tauri::command\]\s*pub\(crate\) (?:async )?fn (\w+)\([\s\S]*?(?=#\[tauri::command\]|#\[cfg\(test\)\]|$)/g)]);
+      .matchAll(/#\[(?:tauri|tine_interface)::command\]\s*pub\(crate\) (?:async )?fn (\w+)\([\s\S]*?(?=#\[(?:tauri|tine_interface)::command\]|#\[cfg\(test\)\]|$)/g)]);
   const assetCommands = commandBodies.filter((match) =>
     /asset|pdf|highlight|^import_native_capture$/.test(match[1])
     || /tine_ops::(?:pdf_graph|assets)::|import_asset_from_path|asset_handoff_target/.test(match[0]))
