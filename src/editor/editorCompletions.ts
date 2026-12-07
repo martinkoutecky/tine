@@ -16,7 +16,7 @@ import { pluginManager } from "../plugins";
 import { bindPluginBlockSnapshot, isPluginGraphOwnerCurrent } from "../plugins";
 import { linkAutocompletePolicy } from "./linkDefault";
 import { spaceAfterRefCompletion } from "../refCompletionSettings";
-import { codeFences, setMarker, insertLink, setPriority, QUERY_MACRO_SCAFFOLD } from "../text";
+import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } from "../text";
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../components/youtubeTimestampEdit";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
@@ -413,7 +413,7 @@ export function editorCompletions(props: CompletionAdapter) {
         closeAc(); apply(edit.text, edit.start, edit.end); return;
       }
       case "query-builder":
-        apply(applyCompletion(text(), t.start, t.end, QUERY_MACRO_SCAFFOLD).raw, t.start, t.start, false);
+        apply(applyCompletion(text(), t.start, t.end, EMPTY_QUERY_MACRO).raw, t.start, t.start, false);
         closeAc(); setQueryBuilderAutoOpen(props.id); endEdit("query-builder"); return;
       case "code-block": {
         const result = applyCompletion(text(), t.start, t.end, "```\n\n```", 3);

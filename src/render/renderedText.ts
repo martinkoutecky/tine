@@ -15,6 +15,7 @@ import { parseBlock } from "./parse";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "./expansionBudget";
 import { typographic } from "./typography";
 import { isRenderHiddenProp } from "./block";
+import { formatMacroLiteral } from "../text";
 import type { Block, Format, Inline, ListItem, TimestampInline, TimestampPoint } from "./ast";
 
 /** The `<…>`(active) / `[…]`(inactive) display text of a timestamp inline —
@@ -97,10 +98,6 @@ export interface RenderedTextResolvedLeaf {
 // expansion budget of the DOM renderer (expansionBudget.ts, I-22).
 const resolveGate = createExpansionGate();
 
-function macroLiteral(name: string, args: string[]): string {
-  return args.length ? `{{${name} ${args.join(", ")}}}` : `{{${name}}}`;
-}
-
 /** Expand one resolved leaf: `fallback` past the depth cap, `fallback` plus the
  *  visible limit marker past the tree's budget. */
 function expandResolved(fallback: string, resolved: RenderedTextResolvedLeaf, o: RenderedTextOptions, shape: (text: string) => string): string {
@@ -122,7 +119,7 @@ function resolvedBlockRefText(uuid: string, o: RenderedTextOptions): string {
 }
 
 function resolvedMacroText(name: string, args: string[], o: RenderedTextOptions): string {
-  const fallback = macroLiteral(name, args);
+  const fallback = formatMacroLiteral(name, args.length ? args.join(", ") : undefined);
   if (resolveGate.depth() >= MAX_MACRO_EXPANSION_DEPTH) return fallback;
   const resolved = o.resolveMacro?.(name, args);
   if (!resolved) return fallback;

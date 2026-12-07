@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { setGraphMeta } from "./graphSession";
-import { EXPORTS_OVERVIEW, ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
+import { ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
+import { EXPORTS_OVERVIEW } from "./render/wasm/lsdoc_wasm_bytes";
 import selectorFixture from "../crates/tine-core/src/query/fixtures/share/page_selector.json";
 
 const created = vi.hoisted(() => ({ calls: [] as [string, unknown][], refuse: new Set<string>() }));

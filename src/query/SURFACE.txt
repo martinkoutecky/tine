@@ -65,7 +65,6 @@ isDisabledAt
 isLeafLike
 isLegacyBareColumnList
 journalFilter
-macroPrintDialect
 macroTextDialect
 matcherMatches
 mergeQueryAggregateValue
