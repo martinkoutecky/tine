@@ -27,6 +27,7 @@ use tine_core::query::wire_parse::{
 use tine_core::query::{QueryResult, QueryRows};
 use tine_names::{page_key, PageKind};
 use tine_query::ir::ExecutionContext;
+use tine_query::{macro_text::format_query_macro, FormFamily};
 use tine_store::io_error::store_error;
 use tine_store::{IrAnswer, IrRequest, PlanView, Store, WholeGraph};
 
@@ -59,6 +60,9 @@ fn export_time(epoch: i64) -> io::Result<String> {
 pub use crate::publication_options::QueryExportRequest;
 
 mod source;
+#[cfg(test)]
+#[path = "publish_query_writer_tests.rs"]
+mod writer_tests;
 pub use source::{query_request_by_uuid, query_request_inline, query_request_on_page};
 
 pub use crate::publication_options::{ExportPage, ExportReceipt, LeftOutPage, QueryExportPlan};
@@ -451,12 +455,12 @@ fn query_publication_property(key: &str) -> bool {
 }
 
 fn home_query(request: &QueryExportRequest) -> String {
-    let macro_name = match request.dialect {
-        QueryTextDialect::MacroTql | QueryTextDialect::Tql => "tine-query",
-        _ => "query",
+    let family = match request.dialect {
+        QueryTextDialect::MacroTql | QueryTextDialect::Tql => FormFamily::Tql,
+        _ => FormFamily::Edn,
     };
     let argument = request.argument.trim().replace('\n', "\n  ");
-    let mut raw = format!("{{{{{macro_name} {argument}}}}}");
+    let mut raw = format_query_macro(&argument, family);
     for (key, value) in &request.properties {
         if query_publication_property(key)
             && !key.contains(['\n', '\r'])

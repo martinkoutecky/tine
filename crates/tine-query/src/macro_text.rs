@@ -1,7 +1,7 @@
 //! The document form of a query (SPEC §4.3.1, §7.9).
 //!
 //! A query does not live in a text box; it lives inside a `{{query …}}` or
-//! `{{tine-query …}}` macro in a Markdown or Org document. Four questions
+//! `{{tine-query …}}` macro in a Markdown or Org document. Five questions
 //! follow from that, and this module is the ONE place each is answered (I-12):
 //!
 //! 1. **Where does the trailing options map begin?** [`split_trailing_map`] —
@@ -25,6 +25,10 @@
 //!    intended `Macro` node at the wrapper start; then (2) must recover the
 //!    complete form and options from the same bytes. This is a save-time
 //!    serializer check, not a second query reader and not a parser change.
+//! 5. **How is the chosen argument enclosed?** [`format_query_macro`] writes
+//!    the canonical name for its family. [`format_macro_literal`] encloses an
+//!    already selected name. Checked writers keep the combined refusal from
+//!    [`check_macro_argument`].
 //!
 //! Every one of these is a LEXICAL question about bytes in a document. None of
 //! them parses the query language; the grammar lives in `og.rs` and `tql.rs`.
@@ -261,7 +265,7 @@ pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
 /// Reuse of the pinned parser is deliberate (D-14): a handwritten recognition
 /// grammar would be a second answer to "is this a macro?".
 pub fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> {
-    let wrapped = format!("{{{{{name} {argument}}}}}");
+    let wrapped = format_macro_literal(name, Some(argument));
     let refuse = |message: String| {
         Err(Diagnostic::new(DiagnosticKind::Syntax, message)
             .with_span(Some(Span::from_byte_range(argument, 0, argument.len()))))
@@ -311,6 +315,30 @@ pub fn recognizable_macro(name: &str, argument: &str) -> Result<(), Diagnostic> 
     }
     Ok(())
 }
+
+/// Format an existing macro name and optional argument as literal text.
+/// Copies the supplied spelling verbatim in linear time, with no reads or I/O.
+pub fn format_macro_literal(name: &str, argument: Option<&str>) -> String {
+    let (separator, argument) = argument.map_or(("", ""), |arg| (" ", arg));
+    format!("{{{{{name}{separator}{argument}}}}}")
+}
+
+/// Enclose an argument in its family's query macro. Copies the supplied bytes
+/// verbatim. It does not interpret or validate their contents.
+pub fn format_query_macro(argument: &str, family: FormFamily) -> String {
+    format_macro_literal(super::macro_names::macro_name(family), Some(argument))
+}
+
+/// Check the lexical gate and confirm both document readers recover the macro.
+/// Keeps the printer's located refusal. Pure, linear in the argument size.
+pub fn check_macro_argument(argument: &str, family: FormFamily) -> Result<(), Diagnostic> {
+    macro_safe(argument, family)?;
+    recognizable_macro(super::macro_names::macro_name(family), argument)
+}
+
+#[cfg(test)]
+#[path = "macro_write_tests.rs"]
+mod macro_write_tests;
 
 #[cfg(test)]
 mod tests {

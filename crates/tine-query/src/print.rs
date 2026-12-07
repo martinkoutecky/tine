@@ -32,7 +32,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
-use crate::{macro_dialect, macro_text};
+use crate::{macro_text, FormFamily};
 
 /// The four printed forms of a query (§4.3, §7.1).
 ///
@@ -59,17 +59,6 @@ pub enum PrintDialect {
     /// A `{{query [:find …]}}` advanced macro, printed from its authored source
     /// rather than regenerated from the IR.
     AdvancedMacro,
-}
-
-impl PrintDialect {
-    /// The macro name this dialect writes, or `None` for the pane.
-    fn macro_name(self) -> Option<&'static str> {
-        match self {
-            PrintDialect::Og | PrintDialect::AdvancedMacro => Some("query"),
-            PrintDialect::TqlMacro => Some("tine-query"),
-            PrintDialect::Tql => None,
-        }
-    }
 }
 
 /// Print a query in the requested dialect (§4.3, §7.1).
@@ -134,11 +123,37 @@ pub fn query_print(
             PrintDialect::Tql | PrintDialect::AdvancedMacro => unreachable!("handled above"),
         }
     };
-    if let Some(name) = dialect.macro_name() {
-        macro_text::macro_safe(&argument, macro_dialect(name))?;
-        macro_text::recognizable_macro(name, &argument)?;
-    }
+    let family = if dialect == PrintDialect::TqlMacro {
+        FormFamily::Tql
+    } else {
+        FormFamily::Edn
+    };
+    macro_text::check_macro_argument(&argument, family)?;
     Ok(argument)
+}
+
+/// Respell the operand of an authored page selector in its existing family.
+/// The caller supplies the graph's ordinary tag spelling for a tag operand.
+/// Copies only the candidate operand, with no parsing or I/O.
+pub fn respell_page_operand(
+    family: FormFamily,
+    token: &str,
+    to: &str,
+    tag_for: impl FnOnce(&str) -> String,
+) -> String {
+    if family == FormFamily::Tql {
+        sql_string(to)
+    } else if token.starts_with("\"[[") {
+        quote_str(&format!("[[{to}]]"))
+    } else if token.starts_with("[[") {
+        format!("[[{to}]]")
+    } else if token.starts_with('#') {
+        tag_for(to)
+    } else if token.starts_with('"') || to.starts_with(['#', ':', '[', '"']) || to.contains(',') {
+        quote_str(to)
+    } else {
+        word(to)
+    }
 }
 
 /// **The OG query as Tine's dialect must spell it (D-18, GH #422).** An OG

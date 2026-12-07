@@ -270,11 +270,6 @@ export function macroTextDialect(macroName: string): QueryTextDialect {
   return formFamilyForMacroName(macroName) === "tql" ? "macro_tql" : "macro_query";
 }
 
-/** The print dialect that re-emits a macro of this name. */
-export function macroPrintDialect(macroName: string): QueryPrintDialect {
-  return formFamilyForMacroName(macroName) === "tql" ? "tql_macro" : "og";
-}
-
 /** The print dialect that re-emits the query the way it was AUTHORED. */
 export function sourcePrintDialect(source: Source): QueryPrintDialect {
   switch (source.kind) {

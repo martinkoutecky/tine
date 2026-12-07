@@ -59,7 +59,7 @@ import { QueryResultsSelection } from "./QueryResultsSelection";
 import { sharedQueryResult } from "../queryResultCache";
 import type { ExecutionContext } from "./queryIr";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
-import { QUERY_MACRO_NAMES } from "../text";
+import { formatQueryMacro } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
 import { bothFamilies } from "../queryTwin";
@@ -147,7 +147,6 @@ export interface QueryWorkspaceProps {
 /** The query block's text and its properties, in the order they have always been written. */
 async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceKind" | "presentation" | "pageMatchScope" | "pagePresentation" | "blockPresentation" | "pageDisplay" | "blockDisplay" | "resultKinds">, deps: MaterializeQueryDependencies): Promise<{ query: string; properties: Array<[string, string]> }> {
   const source = input.source.trim();
-  const dsl = input.sourceKind === "search" ? friendlySearchToSavedDsl(source) : source;
   const properties: Array<[string, string]> = [];
   if (input.presentation !== "list") properties.push(["tine.view", input.presentation]);
   if (input.sourceKind === "search" && input.pageMatchScope) properties.push(["tine.page-match-scope", input.pageMatchScope]);
@@ -160,12 +159,14 @@ async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceK
       properties: [],
     })) if (value !== null) properties.push([key, value]);
   }
-  if (input.sourceKind === "search") return { query: `{{${QUERY_MACRO_NAMES[0]} ${dsl}}}`, properties };
-  const saved = await readOwned(bindingOwner(), deps.serializeDsl(dsl));
+  if (input.sourceKind === "search") {
+    return { query: formatQueryMacro(friendlySearchToSavedDsl(source)), properties };
+  }
+  const saved = await readOwned(bindingOwner(), deps.serializeDsl(source));
   if (saved.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
   // A converted DSL workspace becomes one ordinary query block. Its effective
   // display must also be singular so the saved block keeps its sort/sample.
-  if (input.blockDisplay && queryWorkspaceDsl(dsl).dialect === "macro_tql") {
+  if (input.blockDisplay && queryWorkspaceDsl(source).dialect === "macro_tql") {
     for (const [key, value] of displayPropertyPatch({ ...input.blockDisplay, view: input.blockPresentation ?? input.presentation })) {
       if (value !== null) properties.push([key, value]);
     }
@@ -186,7 +187,7 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   if (expressible?.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
   if (query.source.kind === "advanced" || expressible?.value) {
     // The argument is in the dialect it was typed in: a Tine macro stays one.
-    return { query: input.dialect === "macro_tql" ? input.macro : `{{${QUERY_MACRO_NAMES[0]} ${input.argument}}}`, properties: [] };
+    return { query: input.dialect === "macro_tql" ? input.text : formatQueryMacro(input.argument), properties: [] };
   }
   const printed = await readOwned(owner, api.printQuery(query, view, "tql_macro"));
   if (printed.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
@@ -194,7 +195,7 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   const properties: Array<[string, string]> = [];
   if (view.sort?.length) properties.push(["tine.sort", view.sort.map(([field, direction]) => `${field} ${direction}`).join("; ")]);
   if (view.sample != null) properties.push(["tine.sample", String(view.sample)]);
-  return { query: `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`, properties };
+  return { query: formatQueryMacro(printed.value, "tql"), properties };
 }
 
 /** Is the input this attempt captured still the one the user is looking at?
@@ -573,20 +574,15 @@ function AdvancedModal(props: {
     const owner = latestOwner(edits, "print", graphOwner(() => mounted));
     try {
       const source = queryWorkspaceDsl(dsl());
-      if (source.dialect === "macro_tql") {
-        const printed = await readOwned(owner, backend().printQuery(next.query, next.view, "tql_macro"));
-        if (printed.kind === "stale" || !owner()) return;
-        setDsl(`{{${source.name} ${printed.value}}}`);
-      } else {
-        // OG text stays OG when it can say the edit; otherwise it becomes a
-        // Tine query (D-18) rather than silently losing the condition.
+      let family: "tql" | "edn" = "tql";
+      if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
         if (expressible.kind === "stale" || !owner()) return;
-        const printed = await readOwned(owner, backend().printQuery(next.query, next.view, expressible.value ? "og" : "tql_macro"));
-        if (printed.kind === "stale" || !owner()) return;
-        setDsl(!expressible.value ? `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`
-          : source.wrapped ? `{{${source.name} ${printed.value}}}` : printed.value);
+        if (expressible.value) family = "edn";
       }
+      const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
+      if (printed.kind === "stale" || !owner()) return;
+      setDsl(family === "tql" || source.wrapped ? formatQueryMacro(printed.value, family) : printed.value);
       setError(null);
     } catch (failure) {
       // The printer owns the refusal; leave the draft unchanged on failure.
@@ -991,7 +987,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     try {
       const printed = await readOwned(owner, backend().printQuery(query, reading.parsed.view, "tql_macro"));
       if (printed.kind === "stale" || !owner()) return;
-      const converted = `{{${QUERY_MACRO_NAMES[1]} ${printed.value}}}`;
+      const converted = formatQueryMacro(printed.value, "tql");
       setConversionUndo({ source: before, converted, pageDisplay: pageDisplay(), blockDisplay: blockDisplay() });
       const { view: _view, ...draft } = reading.parsed.view;
       const pages = { ...draft, ...pageDisplay() }, blocks = { ...draft, ...blockDisplay() };

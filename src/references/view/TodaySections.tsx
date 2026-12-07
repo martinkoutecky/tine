@@ -10,7 +10,7 @@ import { changed, changedAny, pageChangeKey } from "../../changeKeys";
 import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../../owned";
 import { errorFamily } from "../../errorFamily";
-import { macroNameForDialect } from "../../text";
+import { formatQueryMacro } from "../../text";
 import { readOr } from "../../resourceRead";
 import { agendaQuery, agendaTql } from "../../ui";
 import { pageTarget, open } from "../../navigation";
@@ -88,7 +88,7 @@ export async function customizeTodaySections(): Promise<void> {
   const binding = captureBinding();
   const owner = bindingOwner();
   const format: Format = graphConfig().preferred_format;
-  const agenda = `{{${macroNameForDialect(false)} ${agendaTql()}}}`;
+  const agenda = formatQueryMacro(agendaTql(), "tql");
   for (let n = 1; n < 100; n += 1) {
     const name = n === 1 ? DEFAULT_JOURNAL_SECTIONS_PAGE : `${DEFAULT_JOURNAL_SECTIONS_PAGE} ${n}`;
     try {
