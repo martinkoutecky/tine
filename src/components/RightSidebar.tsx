@@ -15,8 +15,7 @@ import { mobileDrawerMode } from "../viewportClass";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
-import { InlineText } from "../render";
-import { visibleBody } from "../render/block";
+import { crumbLineLabel, InlineText } from "../render";
 import { nearestAncestors } from "../render/blockTrail";
 import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
 import { EmojiText } from "../render/emoji";
@@ -556,7 +555,7 @@ function BlockItem(props: {
                   <span class="crumb-sep">›</span>
                   <a class="rs-crumb" onMouseDown={linkMouseDown} onClick={(e) => openCrumb(aid, e)}
                     onAuxClick={(e) => linkAuxClick(e, () => openCrumb(aid, e))}>
-                    <InlineText text={visibleBody(docNode(aid)?.raw ?? "", formatForBlock(aid))[0] || "…"} format={formatForBlock(aid)} />
+                    <InlineText text={crumbLineLabel(docNode(aid)?.raw ?? "", formatForBlock(aid))} format={formatForBlock(aid)} />
                   </a>
                 </>
               )}
