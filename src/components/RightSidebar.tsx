@@ -17,7 +17,7 @@ import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
 import { crumbLineLabel, InlineText } from "../render";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf } from "../navigation";
+import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
@@ -439,8 +439,7 @@ function PageItem(props: {
           if (rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          const where = whereOf(e);
-          openAt(pageTarget(props.item), where === "sidebar" ? "here" : where);
+          openAt(pageTarget(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
         }} onAuxClick={(e) => linkAuxClick(e, () => openAt(pageTarget(props.item), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
@@ -517,11 +516,10 @@ function BlockItem(props: {
   // a "⋯" (src/render/blockTrail.ts).
   const trail = () => { const n = node(); return n ? nearestAncestors(n.id) : null; };
   const shownAncestors = () => trail()?.ids ?? [];
-  const openCrumb = (aid: string, event: MouseEvent) => {
+  const openCrumb = (aid: string, where: Exclude<Where, "tab">) => {
     if (rowReorderClickSuppressed()) return;
     const ref = blockPositionRef(blockRef(aid));
     const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
-    const where = whereOf(event);
     if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
     else openAt(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...at }), where);
   };
@@ -553,8 +551,8 @@ function BlockItem(props: {
               {(aid) => (
                 <>
                   <span class="crumb-sep">›</span>
-                  <a class="rs-crumb" onMouseDown={linkMouseDown} onClick={(e) => openCrumb(aid, e)}
-                    onAuxClick={(e) => linkAuxClick(e, () => openCrumb(aid, e))}>
+                  <a class="rs-crumb" onMouseDown={linkMouseDown} onClick={(e) => openCrumb(aid, whereOf(e))}
+                    onAuxClick={(e) => linkAuxClick(e, () => openCrumb(aid, "background"))}>
                     <InlineText text={crumbLineLabel(docNode(aid)?.raw ?? "", formatForBlock(aid))} format={formatForBlock(aid)} />
                   </a>
                 </>

@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_base::format::Format;
 use tine_core::model::PageDto;
+use tine_names::Request;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Content, FileRev, Input, PageHost, SaveBase, Store, StoreError};
 
@@ -137,7 +138,11 @@ fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, Fil
     }
     // A page found by name under another file name (an encoded one: `%`,
     // `#`, ...) is written over its current text, not created.
-    match store.plan_view().map_err(load_error)?.resolve(name, false) {
+    match store
+        .plan_view()
+        .map_err(load_error)?
+        .resolve(Request::legacy(name, PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, .. } => {
             let existing = optional(store, &id.file())?;
             Ok((id, existing))

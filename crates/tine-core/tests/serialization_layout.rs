@@ -35,9 +35,8 @@ fn parse_and_layout_share_the_outline_for_all_line_endings() {
     }
 }
 
-/// Save preparation reads the page's lines once: asking for layout requires
-/// only the allocation for the knobs beyond the parse, on a block of
-/// 100,000 continuation lines, with LF, CRLF and bare-CR endings.
+/// Asking for layout allocates at most 1 KiB more than the plain read, on a
+/// block of 100,000 continuation lines, with LF, CRLF and bare-CR endings.
 #[test]
 fn layout_detection_reads_the_lines_the_reader_already_has() {
     use crate::og_p10_journal_date_cost::requested_bytes;

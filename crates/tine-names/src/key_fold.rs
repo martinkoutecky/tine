@@ -14,20 +14,22 @@ pub fn page_key(name: &str) -> String {
     // Preserve Tine's historical surrounding-whitespace tolerance. Otherwise
     // this is OG page-name-sanity-lc: lowercase, remove one slash at each
     // boundary, then NFC (never NFKC or accent folding).
-    let trimmed = name.trim();
-    // ASCII is already NFC; boundary slashes cannot affect ASCII case folding.
+    let kept = key_boundary(name);
+    // ASCII is already NFC; boundary slashes cannot affect case folding.
     // Allocate only the returned key, including on hot namespace lookups.
-    if trimmed.is_ascii() {
-        let without_leading = trimmed.strip_prefix('/').unwrap_or(trimmed);
-        return without_leading
-            .strip_suffix('/')
-            .unwrap_or(without_leading)
-            .to_ascii_lowercase();
+    if kept.is_ascii() {
+        return kept.to_ascii_lowercase();
     }
-    let lowered = trimmed.to_lowercase();
-    let without_leading = lowered.strip_prefix('/').unwrap_or(&lowered);
-    let without_boundaries = without_leading.strip_suffix('/').unwrap_or(without_leading);
-    without_boundaries.nfc().collect()
+    kept.to_lowercase().nfc().collect()
+}
+
+/// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
+/// then one slash at each end go. The written date reader reads this, so a
+/// date reading factors through the key. O(1), no allocation.
+pub(crate) fn key_boundary(name: &str) -> &str {
+    let trimmed = name.trim();
+    let without_leading = trimmed.strip_prefix('/').unwrap_or(trimmed);
+    without_leading.strip_suffix('/').unwrap_or(without_leading)
 }
 
 /// A file name folded for collision tests: [`page_key`], then upper and lower

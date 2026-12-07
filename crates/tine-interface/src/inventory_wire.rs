@@ -5,6 +5,7 @@
 use serde::Serialize;
 use tine_core::query_plan::ObjectiveMatchClass;
 use tine_names::{PageEntry, PageId, Resolved};
+use tine_names::{PageKind, Request};
 use tine_store::{InventoryEntry, InventoryScope, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -39,7 +40,8 @@ impl From<&Resolved> for ResolvedWire {
 
 /// Resolve one name in the view, including its proposed path on absence.
 pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWire {
-    view.resolve(name, journal).into()
+    view.resolve(Request::legacy(name, PageKind::from_journal(journal)))
+        .into()
 }
 
 #[derive(Clone, Debug, Serialize)]

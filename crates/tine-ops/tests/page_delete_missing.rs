@@ -3,6 +3,7 @@
 //! the bytes they read (`pages::delete_page_expected`, Q-P2b-5).
 use std::fs;
 use std::sync::Arc;
+use tine_names::Request;
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
 use tine_store::{PageHost, PageOperation, Store};
@@ -71,7 +72,10 @@ fn delete_after_external_removal_accepts_the_displayed_path_without_writes() {
             fs::read(root.path().join("pages/Kept.md")).unwrap(),
             b"- kept\n"
         );
-        assert!(reopened.page_named(name, kind).unwrap().is_none());
+        assert!(reopened
+            .page_named(Request::legacy(name, kind))
+            .unwrap()
+            .is_none());
     }
 }
 
@@ -133,7 +137,10 @@ fn confirming_no_file_keeps_a_new_claimant_and_its_text() {
         let files: Vec<_> = original.into_iter().map(|text| (path, text)).collect();
         let (root, store) = fixture(&files);
         store.stop_watcher_for_tests();
-        assert!(store.page_named(name, kind).unwrap().is_none());
+        assert!(store
+            .page_named(Request::legacy(name, kind))
+            .unwrap()
+            .is_none());
         assert_eq!(
             delete(&store, name, kind, None).unwrap(),
             PageOperation::Applied
@@ -202,5 +209,33 @@ fn a_delete_outside_the_graph_refuses_without_writes() {
     assert_eq!(
         fs::read(root.path().join("pages/Old.md")).unwrap(),
         b"- one\n"
+    );
+}
+
+/// Delete keeps develop's typed request while the copied addresses read the
+/// written name: under crossed formats `2026_04_11` opens Nov 4's file there
+/// but reads as April 11 for Delete. A delete whose expectation is the file
+/// the user saw is refused by the expected-path guard, and removes nothing.
+#[test]
+fn a_delete_whose_name_now_opens_elsewhere_is_refused_and_removes_nothing() {
+    let _integration_guard = crate::integration_lock();
+    let day = "journals/2026_11_04.md";
+    let (root, store) = fixture(&[
+        (
+            "logseq/config.edn",
+            "{:journal/page-title-format \"yyyy_dd_MM\" :journal/file-name-format \"yyyy_MM_dd\"}\n",
+        ),
+        (day, "- November 4 body\n"),
+    ]);
+    let view = store.whole_graph().unwrap();
+    let written = view.page_owner(Request::Written("2026_04_11"));
+    assert_eq!(written.as_ref().map(PageId::as_str), Some(day));
+    assert_eq!(
+        delete(&store, "2026_04_11", PageKind::Journal, Some(day)).unwrap(),
+        PageOperation::Stale
+    );
+    assert_eq!(
+        fs::read_to_string(root.path().join(day)).unwrap(),
+        "- November 4 body\n"
     );
 }
