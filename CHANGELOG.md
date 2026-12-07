@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
-- A page link in the HTML export, and a copied `tine://page/…` address, now open the page Tine opens for that name: an alias links its page, and a date written in any accepted spelling, such as `2026-11-04`, links its journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day.
+- A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.
