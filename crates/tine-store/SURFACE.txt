@@ -193,7 +193,7 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 34)
+## Reads (ceiling: 33)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.
@@ -213,10 +213,6 @@ fn model::parse_input_depth_within_limit
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
 fn parsed_text::read
-# Ops step 6 (27 -> 28): `parsed_text::parse`, the parser for a stored file's format, moved here from
-# tine-graph-features' conflicts unchanged so the operations crate (templates, the PDF page) and conflicts
-# share it; `parsed_text::read` answers text, not a document.
-fn parsed_text::parse
 # One error for bytes that are not UTF-8, so a feature reader and the store word
 # and classify the refusal the same (the depth check above is a predicate and
 # cannot build it).

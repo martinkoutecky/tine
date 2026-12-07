@@ -2,7 +2,7 @@ import { msg, render, t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
-import { blockPageReadOnly, pageByName, pageReadOnly, setBlockProperty, setPageProperty, node as docNode } from "../document";
+import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
 import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from "../sheet";
 import { registerTransientLayer } from "../transientLayers";
 import { refuseStaleWrite } from "../binding";
@@ -263,13 +263,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (docNode(props.target.ownerId)) return { kind: "block", id: props.target.ownerId };
     return props.target.schemaPage ? { kind: "page", name: props.target.schemaPage } : null;
   };
-  const writeAllowed = () => {
-    const h = home();
-    if (!h) return false;
-    if (h.kind === "block") return !blockPageReadOnly(h.id);
-    return !pageReadOnly(pageByName(h.name));
-  };
-  const canSave = () => writeAllowed() && !nameError() && !parseError();
+  const canSave = () => propertyHomeEditable(home()) && !nameError() && !parseError();
 
   const markerLine = () => {
     const err = parseError();

@@ -601,7 +601,7 @@ impl<'r> History<'r> {
             let text = self.snapshot_text(i)?;
             #[cfg(test)]
             last_changed::count(3);
-            let (mut doc, _) = tine_store::parsed_text::parse(format, text, false);
+            let (mut doc, _) = tine_core::doc::parse_page(format, text, false);
             normalize(&mut doc.roots, format.is_org());
             self.docs[i] = Some(doc);
             #[cfg(test)]
@@ -1026,7 +1026,7 @@ fn changes_in(
     } else {
         #[cfg(test)]
         last_changed::count(3);
-        let (mut current, _) = tine_store::parsed_text::parse(format, current_text, false);
+        let (mut current, _) = tine_core::doc::parse_page(format, current_text, false);
         normalize(&mut current.roots, format.is_org());
         let latest = &history.docs[last].as_ref().unwrap().roots;
         let working = align(latest, &current.roots, &mut history.ids);

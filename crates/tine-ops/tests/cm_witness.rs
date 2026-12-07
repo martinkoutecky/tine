@@ -6,7 +6,6 @@ use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
-use tine_store::parsed_text::parse;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
 const MATRIX: &str = include_str!("../../tine-core/src/cm_check/witness-fixtures-r6.json");
@@ -102,7 +101,7 @@ fn compare_after(root: &Path, row: &Value, survivor: Option<&str>) -> Result<(),
     let identity = cm_check::Rename::none(None, NAMES);
     for f in after {
         let path = f["path"].as_str().unwrap();
-        let expected = cm_check::observe(f["text"].as_str().unwrap(), format(path), NAMES, parse);
+        let expected = cm_check::observe(f["text"].as_str().unwrap(), format(path), NAMES);
         let want = cm_check::expected(
             &identity,
             format(path),
@@ -111,7 +110,7 @@ fn compare_after(root: &Path, row: &Value, survivor: Option<&str>) -> Result<(),
                 skip: false,
             },
         );
-        let got = cm_check::observe(&actual[path], format(path), NAMES, parse);
+        let got = cm_check::observe(&actual[path], format(path), NAMES);
         if !cm_check::matches(&want, &got, survivor == Some(path)) {
             return Err(format!("{path}: expected {want:#?}, observed {got:#?}"));
         }
@@ -436,7 +435,6 @@ fn wrong_output(row: &Value) {
             f["text"].as_str().unwrap(),
             format(f["path"].as_str().unwrap()),
             NAMES,
-            parse,
         )
     };
     let (source, target) = (read(source), read(target));
@@ -478,11 +476,7 @@ fn wrong_output(row: &Value) {
     assert_eq!(report.outcome, RenameOutcome::Merged);
     let text = fs::read_to_string(root.join(path)).unwrap();
     assert!(
-        cm_check::matches(
-            &want,
-            &cm_check::observe(&text, format(path), NAMES, parse),
-            true
-        ),
+        cm_check::matches(&want, &cm_check::observe(&text, format(path), NAMES), true),
         "{}: confirmation wrote wrong content",
         row[0]
     );

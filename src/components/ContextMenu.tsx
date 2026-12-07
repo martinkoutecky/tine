@@ -16,7 +16,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { pushToast } from "../toasts";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { isConflicted, pageInstanceGeneration, pageReadOnly } from "../document";
+import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from "../document";
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
@@ -824,14 +824,11 @@ function PageMenu(props: {
   const fav = () => isFavorite(props.name, props.pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
-  const readOnly = () => {
-    const page = pageByName(props.name);
-    return !pageTargetMatchesLoaded(target(), page) || pageReadOnly(page);
-  };
+  const readOnly = () => !pageTargetMatchesLoaded(target(), pageByName(props.name)) || !pageEditable(props.name);
   const canMutate = () => {
     if (path) return !readOnly();
     const page = pageByName(props.name);
-    return page?.kind === props.pageKind && !pageReadOnly(page) && namedTargetMatches(page.id);
+    return page?.kind === props.pageKind && pageEditable(props.name) && namedTargetMatches(page.id);
   };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
@@ -991,7 +988,7 @@ function PageMenu(props: {
             {renderUiText(it.label)}
           </button>
           }>{children => <CopyAsSubmenu items={children()} page close={() => props.close(false)} />}</Show>
-          <Show when={it.id === "page-properties" && !openedPage?.guide}>
+          <Show when={it.id === "page-properties"}>
             <PageIconMenu name={props.name} close={props.close} />
           </Show>
           </>
