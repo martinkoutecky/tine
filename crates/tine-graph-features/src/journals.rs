@@ -9,6 +9,7 @@ use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::model::{JournalConflict, JournalFile};
 use tine_names::PageId;
+use tine_names::{PageKind, Request};
 use tine_store::io_error::store_error;
 use tine_store::store::{DayDepth, DaySelection};
 use tine_store::{Area, Day, FileEntry, GraphRev, InventoryScope, Store, StoreError, WholeGraph};
@@ -157,7 +158,7 @@ pub(crate) fn select_day(
         doc: tine_core::model::PageDto {
             name: title.clone(),
             title,
-            kind: tine_names::PageKind::Journal,
+            kind: PageKind::Journal,
             pre_block: None,
             blocks: Vec::new(),
             rev: None,
@@ -781,7 +782,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         // A read error only loses the ranking. The listing order below still
         // names a keeper.
         let opened = store
-            .page_named(&spelling, tine_names::PageKind::Journal)
+            .page_named(Request::legacy(&spelling, PageKind::Journal))
             .ok()
             .flatten()
             .map(|read| read.id.as_str().to_owned());
@@ -790,7 +791,7 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
             let opens = |file: &JournalFile| opened.as_deref() == Some(file.path.as_str());
             let claimant = |file: &JournalFile| tine_names::PageEntry {
                 name: title.clone(),
-                kind: tine_names::PageKind::Journal,
+                kind: PageKind::Journal,
                 date_key: Some(day.0),
                 rel_path: Some(tine_names::PageId::from(file.path.as_str())),
                 path: Default::default(),

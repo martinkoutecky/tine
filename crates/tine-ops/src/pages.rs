@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
+use tine_names::Request;
 
 use tine_base::format::Format;
 use tine_core::refs;
@@ -86,7 +87,7 @@ pub fn source_path_for_os_handoff(
         match store
             .whole_graph()
             .map_err(PageReadError::Load)?
-            .resolve(name, kind == PageKind::Journal)
+            .resolve(Request::legacy(name, kind))
         {
             Resolved::Absent { id, .. } => id,
             opened => opened
@@ -161,9 +162,9 @@ pub fn named_rewrite_target(
     graph: &tine_store::WholeGraph,
     name: &str,
 ) -> io::Result<Option<PageId>> {
-    let mut resolved = graph.resolve(name, false);
+    let mut resolved = graph.resolve(Request::legacy(name, PageKind::Page));
     if matches!(resolved, Resolved::Absent { .. }) {
-        resolved = graph.resolve(name, true);
+        resolved = graph.resolve(Request::legacy(name, PageKind::Journal));
     }
     rewrite_target(resolved, None)
 }
@@ -484,7 +485,10 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
-    if !matches!(graph.resolve(old, false), Resolved::Absent { .. }) {
+    if !matches!(
+        graph.resolve(Request::legacy(old, PageKind::Page)),
+        Resolved::Absent { .. }
+    ) {
         return Ok(IdentityFollow::default());
     }
     // A title edit is not a rename request (model r6 Scope): only the one
@@ -1160,7 +1164,7 @@ pub fn rename_file_to_page(
     }
     let unclaimed = || {
         let latest = walked.latest(store).map_err(load_error)?;
-        if !existing(latest.resolve(name, false)).is_empty() {
+        if !existing(latest.resolve(Request::legacy(name, PageKind::Page))).is_empty() {
             return Err(taken());
         }
         Ok(())

@@ -86,7 +86,7 @@ fn required(filter: &Filter, anchor: Anchor) -> Option<Req> {
 /// so its key joins the probe. The one date answerer reads the spelling.
 fn name_keys(name: &str, format: &JournalFormat) -> impl Iterator<Item = String> {
     let journal = eval::reference_day(name, format)
-        .and(format.parse(name))
+        .and(format.parse_stem(name))
         .map(|day| tine_names::page_key(&format.title(day)));
     std::iter::once(tine_names::page_key(name)).chain(journal)
 }

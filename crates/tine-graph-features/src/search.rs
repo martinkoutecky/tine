@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tine_names::Request;
 
 use tine_core::model::RefGroup;
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
@@ -193,7 +194,7 @@ fn run_graph_search_after_scope(
     let lease = lanes.begin_sequenced(lane, lane_seq);
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
-        None => match view.resolve(&scope.name, scope.kind == PageKind::Journal) {
+        None => match view.resolve(Request::legacy(&scope.name, scope.kind)) {
             Resolved::Absent { id, .. } => id,
             opened => opened
                 .page_owner()

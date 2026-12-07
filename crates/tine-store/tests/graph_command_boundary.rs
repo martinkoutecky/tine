@@ -168,8 +168,8 @@ fn second_store_call_is_detected() {
     assert!(scan(planted).contains(&"bad: more than one store/client call".into()));
     let clients = r#"#[tauri::command]
         fn bad(state: GraphContext<'_>) {
-            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "A", kind);
-            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "B", kind);
+            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "A", Some(kind));
+            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "B", Some(kind));
         }"#;
     assert!(scan(clients).contains(&"bad: more than one store/client call".into()));
 }

@@ -1,4 +1,5 @@
 use super::*;
+use tine_names::PageKind;
 use tine_store::io_error::store_error;
 
 #[test]
@@ -213,7 +214,7 @@ fn virtual_day(store: &Store, day: Day) -> FeedRead {
         doc: tine_core::model::PageDto {
             name: title.clone(),
             title,
-            kind: tine_names::PageKind::Journal,
+            kind: PageKind::Journal,
             pre_block: None,
             blocks: Vec::new(),
             rev: None,
@@ -780,7 +781,7 @@ fn realistic_graph_feed_restart() {
     let opened = feed_page_through(&store, 3, None, None, true).unwrap();
     let oldest = opened.pages.last().map(|page| page.doc.name.clone());
     let through = oldest
-        .and_then(|name| format(&store).parse(&name))
+        .and_then(|name| format(&store).parse_stem(&name))
         .map(|day| day.ordinal_key());
     let rounds = 9;
     let listed = journal_listings();

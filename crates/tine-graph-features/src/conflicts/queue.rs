@@ -3,6 +3,7 @@
 //! graph and refreshed per published change. Split from `conflicts.rs`.
 
 use std::io;
+use tine_names::Request;
 use tine_store::io_error::store_error;
 
 use tine_core::concord_queue::{
@@ -43,7 +44,9 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         };
         // Resolve an identifying spelling of the day. A short-year title
         // can read back as a different century.
-        if let tine_names::Resolved::Existing { id, others, .. } = view.resolve(&day_name, true) {
+        if let tine_names::Resolved::Existing { id, others, .. } =
+            view.resolve(Request::legacy(&day_name, PageKind::Journal))
+        {
             if std::iter::once(&id)
                 .chain(&others)
                 .any(|id| !id.as_str().starts_with(&journals))

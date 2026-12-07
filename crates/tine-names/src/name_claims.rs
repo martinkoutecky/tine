@@ -89,6 +89,8 @@ impl NameClaims {
     }
 
     pub fn bucket(&self, name: &str, kind: PageKind) -> &[PageEntry] {
+        #[cfg(feature = "test-faults")]
+        tine_base::cost_counters::name_index_read();
         self.claimants
             .get(&(kind == PageKind::Journal, page_key(name)))
             .map(Vec::as_slice)
@@ -105,10 +107,12 @@ impl NameClaims {
     }
 
     pub fn alias_declarers(&self, name: &str, day: Option<JournalDate>) -> Vec<crate::PageId> {
+        #[cfg(feature = "test-faults")]
+        tine_base::cost_counters::name_index_read();
         self.aliases.alias_declarers(
             &page_key(name),
             day,
-            |key| self.format.parse(key),
+            |key| self.format.parse_stem(key),
             |key| self.is_ordinary(key),
         )
     }

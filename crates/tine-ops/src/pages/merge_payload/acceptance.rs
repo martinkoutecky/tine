@@ -73,8 +73,8 @@ impl Intended {
         if read.title.as_ref().is_some_and(|name| {
             !refs::same_page(name, target)
                 && !format.days.is_some_and(|days| {
-                    days.parse(name)
-                        .is_some_and(|day| days.parse(target) == Some(day))
+                    days.parse_stem(name)
+                        .is_some_and(|day| days.parse_stem(target) == Some(day))
                 })
         }) {
             return Err(RealizationError::SurvivorIdentity.at(MergePart::Output));

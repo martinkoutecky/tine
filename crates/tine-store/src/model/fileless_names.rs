@@ -155,7 +155,7 @@ impl FilelessName {
         let day = name
             .bytes()
             .any(|b| b.is_ascii_digit())
-            .then(|| format.parse(name))
+            .then(|| format.parse_stem(name))
             .flatten();
         Self {
             name: day.map_or_else(|| name.to_owned(), |day| format.title(day)),

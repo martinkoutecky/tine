@@ -87,6 +87,7 @@ mod tests {
                     print_asset_budget: None,
                     query_cache: Some(&cache),
                     pages: None,
+                    files: None,
                     current_page: Some(owner),
                 };
                 // The cache's direct parse/run already receives complete EDN.
@@ -233,6 +234,7 @@ mod tests {
             print_asset_budget: None,
             query_cache: Some(&cache),
             pages: None,
+            files: None,
             current_page: None,
         };
         for _ in 0..5 {
@@ -379,6 +381,7 @@ mod tests {
             print_asset_budget: Some(&budget),
             query_cache: None,
             pages: None,
+            files: None,
             current_page: None,
         };
         for (src, expected) in [
@@ -429,6 +432,7 @@ mod tests {
             print_asset_budget: Some(&cumulative),
             query_cache: None,
             pages: None,
+            files: None,
             current_page: None,
         };
 
@@ -484,6 +488,7 @@ mod tests {
             print_asset_budget: None,
             query_cache: Some(&cache),
             pages: None,
+            files: None,
             current_page: None,
         };
 

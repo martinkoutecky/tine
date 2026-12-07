@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use tine_names::{PageKind, Request};
 use tine_store::{Area, OpenOptions, RestoreFile, Store, TrashKind};
 
 fn scratch(tag: &str) -> PathBuf {
@@ -557,7 +558,7 @@ fn restore_journal_updates_day_and_view() {
     );
     let view = store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
+        matches!(view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal)), tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_09_25.org")
     );
     assert!(view
         .inventory(tine_store::InventoryScope::All)

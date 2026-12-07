@@ -1,4 +1,5 @@
 use std::{fs, path::PathBuf};
+use tine_names::{PageKind, Request};
 use tine_ops::assets;
 use tine_store::{Area, Content, EditKind, Store};
 fn graph(tag: &str) -> (PathBuf, Store) {
@@ -74,7 +75,7 @@ fn discovery_read_failure_is_reported_and_good_pages_survive() {
         .iter()
         .any(|(id, _)| id.as_str() == "pages/Bad.md"));
     assert!(matches!(
-        view.resolve("Good", false),
+        view.resolve(Request::legacy("Good", PageKind::Page)),
         tine_names::Resolved::Existing { .. }
     ));
     store.close();
@@ -111,7 +112,7 @@ fn cold_title_discovery_failure_never_blocks_other_names() {
     old.close();
     fs::write(root.join("pages/Bad.md"), b"title:: Claimed \xff\n- bad\n").unwrap();
     let (store, _, _) = Store::open(&root, Default::default()).unwrap();
-    let missing = store.page_named("Claimed", tine_names::PageKind::Page);
+    let missing = store.page_named(Request::legacy("Claimed", PageKind::Page));
     let view = store.whole_graph().unwrap();
     store.close();
     assert!(

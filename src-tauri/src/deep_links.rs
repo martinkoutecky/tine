@@ -8,7 +8,7 @@ use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
-use tine_names::{PageKind, Resolved};
+use tine_names::{PageKind, Request, Resolved};
 use tine_store::link_identity::LinkProbe;
 use tine_store::Store;
 
@@ -198,7 +198,7 @@ fn target_in_view(
         block: None,
         error: None,
     };
-    let (name, kind, block) = if let Some(id) = &request.block {
+    let (id, others, block) = if let Some(id) = &request.block {
         let Some(group) = view
             .blocks(&[id.clone()], false)
             .map_err(|e| format!("{e:?}"))?
@@ -208,27 +208,22 @@ fn target_in_view(
         else {
             return Ok(None);
         };
-        (group.page, group.kind, Some(id.clone()))
-    } else if let Some(name) = &request.page {
-        // One existing physical page; no alias guessing or virtual creation.
-        let kind = [PageKind::Page, PageKind::Journal]
-            .into_iter()
-            .find(|kind| {
-                matches!(
-                    view.resolve(name, *kind == PageKind::Journal),
-                    Resolved::Existing { .. }
-                )
-            });
-        let Some(kind) = kind else {
+        let request = Request::legacy(&group.page, group.kind);
+        let Resolved::Existing {
+            id: file, others, ..
+        } = view.resolve(request)
+        else {
             return Ok(None);
         };
-        (name.clone(), kind, None)
+        (file, others, Some(id.clone()))
+    } else if let Some(name) = &request.page {
+        // The file the written name opens (a claimant or an alias owner); never a creation.
+        let Some(file) = view.page_owner(Request::Written(name)) else {
+            return Ok(None);
+        };
+        (file, Vec::new(), None)
     } else {
         return Ok(Some(target));
-    };
-    let Resolved::Existing { id, others, .. } = view.resolve(&name, kind == PageKind::Journal)
-    else {
-        return Ok(None);
     };
     // The physical block index names only the logical page. Same-name pages (and duplicate
     // journal days) are separate physical files, and the block belongs to ONE of
@@ -250,8 +245,8 @@ fn target_in_view(
             owner
         }
     };
+    target.page_kind = Some(page.doc.kind);
     target.name = Some(page.doc.name);
-    target.page_kind = Some(kind);
     target.path = Some(page.id.as_str().into());
     target.block = block;
     Ok(Some(target))
@@ -689,7 +684,10 @@ mod tests {
         std::fs::write(&path, source).unwrap();
         let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
         store.whole_graph().unwrap();
-        let page = store.page_named("Note", PageKind::Page).unwrap().unwrap();
+        let page = store
+            .page_named(Request::legacy("Note", PageKind::Page))
+            .unwrap()
+            .unwrap();
         let runtime = page.doc.blocks[0].id.clone();
         assert_eq!(runtime, "fdfc8779-86de-8fcd-9a9e-6e878f60e594");
         let request = LinkRequest {
@@ -791,6 +789,52 @@ mod tests {
             })
             .count();
         assert_eq!(count, 1);
+    }
+    /// A graph-qualified page address opens the file the owner opens for the
+    /// written name (an alias its owner, a journal's own title its day under
+    /// crossed formats), asks the owner once, and never proposes a file.
+    #[test]
+    fn a_page_address_opens_what_the_owner_opens_for_the_written_name() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        for dir in ["pages", "journals", "logseq"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(
+            root.join("logseq/config.edn"),
+            "{:journal/page-title-format \"yyyy_dd_MM\" :journal/file-name-format \"yyyy_MM_dd\"}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("pages/Owner.md"), "alias:: Al\n\n- owner\n").unwrap();
+        std::fs::write(root.join("journals/2026_11_04.md"), "- November 4\n").unwrap();
+        let store = Store::open(root, Default::default()).unwrap().0;
+        let view = store.whole_graph_reconciled().unwrap();
+        let text = root.display().to_string();
+        for (page, expected) in [
+            ("al", Some("pages/Owner.md")),
+            ("2026_04_11", Some("journals/2026_11_04.md")),
+            ("2026_11_04", None),
+            ("Missing", None),
+        ] {
+            let request = LinkRequest {
+                graph: None,
+                page: Some(page.into()),
+                block: None,
+            };
+            let before = tine_base::cost_counters::name_work().0;
+            let found = target_in_view(&store, &view, &text, &request).unwrap();
+            assert_eq!(
+                tine_base::cost_counters::name_work().0 - before,
+                1,
+                "{page}"
+            );
+            assert_eq!(
+                found.and_then(|target| target.path).as_deref(),
+                expected,
+                "{page}"
+            );
+        }
+        store.close();
     }
     /// GH #181: a block link opened while Tine was closed, to a block that got
     /// its `id::` after the launch checkpoint was written. The store serves

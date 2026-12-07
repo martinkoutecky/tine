@@ -345,7 +345,7 @@ class TauriBackend implements Backend {
   journalContentDays() {
     return this.call<number[]>("journal_content_days");
   }
-  getPage(name: string, kind: "journal" | "page") {
+  getPage(name: string, kind?: "journal" | "page") {
     return this.call<import("./types").PageRead | null>("get_page", { name, kind });
   }
   journalDay(day: number) {

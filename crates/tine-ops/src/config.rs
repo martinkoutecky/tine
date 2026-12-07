@@ -140,7 +140,7 @@ pub(crate) fn favorites_after_rename(
     // merge did not move too (Lean `favoritesAfter`).
     if let Some(days) = merged_days {
         let target = |name: &str| {
-            days.parse(name)
+            days.parse_stem(name)
                 .map_or_else(|| Target::Page(tine_names::page_key(name)), Target::Day)
         };
         let mut seen = std::collections::BTreeSet::new();

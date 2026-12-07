@@ -75,7 +75,7 @@ fn browser_core_command_wires() {
     let source = || PageSource::Live(&store);
     record!(
         "get_page",
-        page_read_wire::get_page(source(), "Shortcut", PageKind::Page).unwrap()
+        page_read_wire::get_page(source(), "Shortcut", Some(PageKind::Page)).unwrap()
     );
     record!(
         "get_page_by_path",

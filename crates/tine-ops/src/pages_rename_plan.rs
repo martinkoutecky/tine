@@ -1,5 +1,6 @@
 //! Read-only rename planning, shared by the single-page and namespace paths.
 use super::*;
+use tine_names::{PageKind, Request};
 use tine_store::io_error::{store_error, CheckRefused, MergeRefused};
 
 #[cfg(test)]
@@ -294,7 +295,7 @@ fn file_mentions_a_name(path: &std::path::Path, map: &RenameMap) -> io::Result<b
 /// dialog question [`super::rename_offer`] and the CM-OWN-CHILD "used" test
 /// share): page or journal files claiming it, else the pages declaring it
 /// as an alias. A journal claims its day under every date spelling the
-/// graph's one date answer accepts (`JournalFormat::parse`, CM step 2 batch
+/// graph's one date answer accepts (`JournalFormat::parse_stem`, CM step 2 batch
 /// 1; M-Q7: a rename onto a day is a merge into its journal). O(1) indexed
 /// lookups (two `resolve`s, a third for a date).
 #[derive(Debug, PartialEq, Eq)]
@@ -309,9 +310,9 @@ pub(super) fn holder(
     journal_format: &tine_config::date::JournalFormat,
     name: &str,
 ) -> Holder {
-    let mut files = existing(graph.resolve(name, false));
-    if journal_format.parse(name).is_some() {
-        for id in existing(graph.resolve(name, true)) {
+    let mut files = existing(graph.resolve(Request::legacy(name, PageKind::Page)));
+    if journal_format.parse_stem(name).is_some() {
+        for id in existing(graph.resolve(Request::legacy(name, PageKind::Journal))) {
             if !files.contains(&id) {
                 files.push(id);
             }
@@ -320,7 +321,7 @@ pub(super) fn holder(
     if !files.is_empty() {
         return Holder::Files(files);
     }
-    match graph.resolve(name, false) {
+    match graph.resolve(Request::legacy(name, PageKind::Page)) {
         Resolved::Alias { owners, .. } if !owners.is_empty() => Holder::Aliases(owners),
         _ => Holder::Free,
     }
@@ -385,7 +386,7 @@ impl<'a> Touched<'a> {
             }
         };
         let mut touch = |name: &str, touched: &mut Vec<String>| {
-            if journal_format.parse(name).is_none() {
+            if journal_format.parse_stem(name).is_none() {
                 add(name, touched);
             }
         };
@@ -741,7 +742,7 @@ fn plan_request(
     let journal_format = config.config.journal_format();
     // O0, O2: a day is not a rename source, by its identity (every spelling
     // the graph's one date answer accepts), wherever its file is.
-    if journal_format.parse(old).is_some() {
+    if journal_format.parse_stem(old).is_some() {
         return Err(RenameBlocked::Day {
             name: old.to_owned(),
         }
@@ -756,7 +757,7 @@ fn plan_request(
             let entry = inventory.0.first()?;
             if let Some(day) = entry.day.filter(|_| entry.is_journal) {
                 let day = tine_config::date::JournalDate::from_ordinal(day.0);
-                if journal_format.parse(&entry.name) != Some(day) {
+                if journal_format.parse_stem(&entry.name) != Some(day) {
                     return Some(day.file_stem());
                 }
             }
@@ -769,7 +770,7 @@ fn plan_request(
     let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
     #[cfg(test)]
     after_inventory();
-    let resolved = graph.resolve(old, false);
+    let resolved = graph.resolve(Request::legacy(old, PageKind::Page));
     // O0: a page has a file, a reference or a namespace child (files under
     // it are in `owned`, referenced children in the referrers index under
     // every namespace prefix); an alias is declared. Anything else is no
@@ -787,7 +788,7 @@ fn plan_request(
     // The files the rename moves: no journal, and no day under the source,
     // which stays (O4) wherever its file is.
     let moves_with = |entry: &&tine_store::InventoryEntry| {
-        !entry.is_journal && journal_format.parse(&entry.name).is_none()
+        !entry.is_journal && journal_format.parse_stem(&entry.name).is_none()
     };
     let destination = holder(&graph, &journal_format, new);
     // O3 first (Lean `selectCore` before `authorize`): a name another page

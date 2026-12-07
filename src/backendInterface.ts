@@ -134,7 +134,8 @@ export interface Backend {
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): Promise<import("./types").JournalFeedPage>;
   /** Journal date-keys (yyyymmdd) whose page has real content. */
   journalContentDays(): Promise<number[]>;
-  getPage(name: string, kind: "journal" | "page"): Promise<import("./types").PageRead | null>;
+  /** Without `kind`, `name` is written text: the owner reads it with no kind (a copied address). */
+  getPage(name: string, kind?: "journal" | "page"): Promise<import("./types").PageRead | null>;
   /** One ordinal lookup and body read, with bounded path observation on a miss. */
   journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
   resolvePage(name: string, kind: "journal" | "page"): Promise<import("./types").ResolvedPage>;

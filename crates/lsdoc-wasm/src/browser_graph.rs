@@ -109,12 +109,9 @@ impl BrowserGraph {
         wire(inventory::alias_group_wire(&self.view, name))
     }
 
-    pub fn get_page_json(&self, name: &str, journal: bool) -> Result<String, JsValue> {
-        let kind = if journal {
-            PageKind::Journal
-        } else {
-            PageKind::Page
-        };
+    /// `journal` absent: the written name.
+    pub fn get_page_json(&self, name: &str, journal: Option<bool>) -> Result<String, JsValue> {
+        let kind = journal.map(PageKind::from_journal);
         wire(
             page_read_wire::get_page(PageSource::View(&self.view), name, kind)
                 .map_err(|error| js_error(format!("{error:?}")))?,

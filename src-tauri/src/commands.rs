@@ -275,7 +275,7 @@ pub(crate) use rename::*;
 #[tauri::command]
 pub(crate) async fn get_page(
     name: String,
-    kind: PageKind,
+    kind: Option<PageKind>,
     state: GraphContext<'_>,
 ) -> Result<Option<PageWire>, String> {
     let slot = slot_for_context(&state)?;

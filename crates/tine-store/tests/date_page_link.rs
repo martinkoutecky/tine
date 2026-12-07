@@ -1,3 +1,4 @@
+use tine_names::Request;
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::Store;
 
@@ -43,7 +44,7 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             } else {
                 format!("pages/{filename}")
             };
-            let early = store.page_named(name, PageKind::Journal);
+            let early = store.page_named(Request::legacy(name, PageKind::Journal));
             std::fs::remove_file(pause).unwrap();
             assert_eq!(
                 early
@@ -54,22 +55,25 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             );
             let view = store.whole_graph().unwrap();
             assert!(
-                matches!(view.resolve(name, true), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+                matches!(view.resolve(Request::legacy(name, PageKind::Journal)), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
             );
-            let read = store.page_named(name, PageKind::Journal).unwrap().unwrap();
+            let read = store
+                .page_named(Request::legacy(name, PageKind::Journal))
+                .unwrap()
+                .unwrap();
             assert_eq!(read.id, PageId::from(expected.clone()));
             assert_eq!(read.doc.kind, PageKind::Journal);
             // A date names no ordinary page (CM-DATE): a page lookup of it
             // opens the same day.
             assert!(
-                matches!(view.resolve(name, false), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
+                matches!(view.resolve(Request::legacy(name, PageKind::Page)), Resolved::Existing { id, .. } if id == PageId::from(expected.clone()))
             );
             assert!(matches!(
-                view.resolve("Oct 27th, 2026", true),
+                view.resolve(Request::legacy("Oct 27th, 2026", PageKind::Journal)),
                 Resolved::Alias { .. }
             ));
             assert!(matches!(
-                view.resolve("Oct 27th, 2026", false),
+                view.resolve(Request::legacy("Oct 27th, 2026", PageKind::Page)),
                 Resolved::Alias { .. }
             ));
             store.close();
@@ -86,12 +90,15 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
     let store = Store::open(root, Default::default()).unwrap().0;
     let cold: Vec<String> = names
         .iter()
-        .map(
-            |name| match store.page_named(name, PageKind::Journal).unwrap() {
+        .map(|name| {
+            match store
+                .page_named(Request::legacy(name, PageKind::Journal))
+                .unwrap()
+            {
                 Some(read) => read.id.as_str().to_owned(),
                 None => "absent".to_owned(),
-            },
-        )
+            }
+        })
         .collect();
     std::fs::remove_file(pause).unwrap();
     let view = store.whole_graph().unwrap();
@@ -99,7 +106,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .zip(cold)
         .map(|(name, cold)| {
-            let ready = match view.resolve(name, true) {
+            let ready = match view.resolve(Request::legacy(name, PageKind::Journal)) {
                 Resolved::Existing { id, others, .. } => std::iter::once(id)
                     .chain(others)
                     .map(|id| id.as_str().to_owned())

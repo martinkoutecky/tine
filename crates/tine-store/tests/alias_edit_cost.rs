@@ -8,6 +8,7 @@ use std::fs;
 use std::time::Instant;
 use tine_base::cost_counters;
 use tine_names::PageId;
+use tine_names::{PageKind, Request};
 
 /// Every 20th page declares an alias, so the relation is neither empty nor
 /// a rounding error of the graph.
@@ -40,7 +41,7 @@ fn graph(pages: usize) -> (std::path::PathBuf, std::sync::Arc<Store>) {
 fn read_aliases(store: &Store, alias: &str) -> usize {
     let view = store.whole_graph().unwrap();
     view.backlinks(alias).unwrap();
-    match view.resolve(alias, false) {
+    match view.resolve(Request::legacy(alias, PageKind::Page)) {
         tine_names::Resolved::Alias { owners, .. } => owners.len(),
         _ => 0,
     }

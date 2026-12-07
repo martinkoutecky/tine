@@ -96,7 +96,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
             PageKind::Page
         };
         inventory
-            .resolve(Request::Typed { name, kind })
+            .resolve(Request::legacy(name, kind))
             .into_named()
             .unwrap()
             .0
