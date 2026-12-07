@@ -9,8 +9,6 @@
 //! GH #538-b) and `TINE_EXPECT_FUSE=1`, which fails unless the graph volume
 //! is FUSE (`android-git-storage` in `ci.yml`, `.github/scripts/android-git-storage.sh`).
 
-use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
-use crate::owner::git_sync_cycle::cycle;
 use crate::owner::GIT;
 use crate::state::{GraphSlot, PageHostSlot};
 use git2::{Oid, Repository, Signature};
@@ -28,6 +26,8 @@ use tine_owner::git_autocommit::{
     MESSAGE, UNTRACK_MESSAGE,
 };
 use tine_owner::git_run::RUN_LOCK;
+use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
+use tine_owner::git_sync_cycle::cycle;
 use tine_owner::git_worker_sync::{Credentials, NoCredentials};
 use tine_store::{Depth, PageHost, Store};
 
@@ -40,6 +40,7 @@ fn operation() -> Operation {
         Arc::new(NoCredentials),
         Arc::new(AtomicBool::new(false)),
         &TransportOptions::default(),
+        &GIT,
     )
     .unwrap()
 }
@@ -382,7 +383,7 @@ fn git_commits_pulls_pushes_and_repacks_on_the_graph_volume() {
         commit_now(&phone.root, MESSAGE, &GIT),
         Ok(Outcome::Committed(_))
     ));
-    let pushed = cycle(&slot, &credentials());
+    let pushed = cycle(&slot, &credentials(), &GIT);
     assert_eq!(pushed.code, "pushed", "{pushed:?}");
     assert_eq!(phone.remote_tip(), head(&phone.repo));
 
@@ -394,7 +395,7 @@ fn git_commits_pulls_pushes_and_repacks_on_the_graph_volume() {
         ("pages/new page.md", Some("- created on the laptop\n")),
         ("pages/gone.md", None),
     ]);
-    let pulled = cycle(&slot, &credentials());
+    let pulled = cycle(&slot, &credentials(), &GIT);
     assert_eq!(pulled.code, "pulled", "{pulled:?} on {volume}");
     assert_eq!(head(&phone.repo), theirs);
     assert_eq!(
@@ -425,8 +426,8 @@ fn git_commits_pulls_pushes_and_repacks_on_the_graph_volume() {
         Ok(Outcome::Committed(_))
     ));
     assert!(repack(&phone.repo, &GIT).unwrap().is_some_and(|n| n > 0));
-    assert_eq!(cycle(&slot, &credentials()).code, "pushed");
-    assert_eq!(cycle(&slot, &credentials()).code, "up-to-date");
+    assert_eq!(cycle(&slot, &credentials(), &GIT).code, "pushed");
+    assert_eq!(cycle(&slot, &credentials(), &GIT).code, "up-to-date");
     let leftovers = assert_whole(&phone.repo, "the phone's repository");
     assert!(leftovers.is_empty(), "{leftovers:?}");
     assert!(assert_whole(&phone.bare, "the remote").is_empty());
@@ -443,7 +444,7 @@ fn a_pulled_case_only_rename_lands_on_the_graph_volume() {
     let volume = describe_volume(phone.root.parent().unwrap());
     let slot = phone.slot();
     let theirs = phone.peer_pushes(&[("pages/c.md", None), ("pages/C.md", Some("- lower case\n"))]);
-    let pulled = cycle(&slot, &credentials());
+    let pulled = cycle(&slot, &credentials(), &GIT);
     if pulled.code != "pulled" {
         // What the stopped pull left, for the CI log, before the assert.
         let pages: Vec<_> = (phone.page_names().into_iter())
@@ -455,7 +456,7 @@ fn a_pulled_case_only_rename_lands_on_the_graph_volume() {
             })
             .collect();
         let at_theirs = head(&phone.repo) == theirs;
-        let again = cycle(&slot, &credentials());
+        let again = cycle(&slot, &credentials(), &GIT);
         let leftovers = assert_whole(&phone.repo, "after the stopped pull");
         eprintln!(
             "GIT-RESPELL stopped pull: pages={pages:?} head_at_theirs={at_theirs} \
@@ -608,7 +609,7 @@ fn a_commit_or_push_the_os_ends_leaves_the_repository_whole() {
         assert!(leftovers.is_empty(), "{leftovers:?}");
     }
     let slot = phone.slot();
-    let last = cycle(&slot, &credentials());
+    let last = cycle(&slot, &credentials(), &GIT);
     assert!(
         matches!(last.code, "pushed" | "up-to-date"),
         "{last:?} on {volume}"
@@ -1081,7 +1082,7 @@ fn commit_only_never_pushes_from_the_background() {
         "the foreground syncs only automatic sync"
     );
     assert!(
-        crate::owner::git_sync::push_pending(&phone.root),
+        tine_owner::git_sync::push_pending(&phone.root, &GIT),
         "the commit waits for a sync the person starts"
     );
     slot.background_cancelled.store(true, Ordering::Release);
@@ -1110,13 +1111,13 @@ fn a_pulled_deletion_does_not_make_the_next_pull_diverge() {
     let phone = Phone::new();
     let slot = phone.slot();
     phone.peer_pushes(&[("pages/gone.md", None)]);
-    assert_eq!(cycle(&slot, &credentials()).code, "pulled");
+    assert_eq!(cycle(&slot, &credentials(), &GIT).code, "pulled");
     assert!(
         phone.root.join("logseq/.tine-trash").is_dir(),
         "the pulled deletion keeps its bytes in this device's trash"
     );
     let theirs = phone.peer_pushes(&[("pages/a.md", Some("- from the laptop\n"))]);
-    let next = cycle(&slot, &credentials());
+    let next = cycle(&slot, &credentials(), &GIT);
     assert_eq!(next.code, "pulled", "{next:?}");
     assert_eq!(head(&phone.repo), theirs);
     assert_eq!(tine_own_in(&phone.repo, theirs), Vec::<String>::new());
@@ -1137,7 +1138,7 @@ fn another_devices_trash_copy_does_not_stop_the_pull() {
     let slot = phone.slot();
     let laptop_trash = "logseq/.tine-trash/pages/20261029T000000Z__c.md";
     let theirs = phone.peer_pushes(&[("pages/c.md", None), (laptop_trash, Some("- lower case\n"))]);
-    let next = cycle(&slot, &credentials());
+    let next = cycle(&slot, &credentials(), &GIT);
     assert_eq!(next.code, "pulled", "{next:?}");
     assert_eq!(head(&phone.repo), theirs);
     assert!(!phone.root.join("pages/c.md").exists());
@@ -1185,7 +1186,7 @@ fn another_devices_trash_copy_does_not_stop_the_pull() {
         mine.tree_id(),
         "nothing staged after it"
     );
-    assert_eq!(cycle(&slot, &credentials()).code, "pushed");
+    assert_eq!(cycle(&slot, &credentials(), &GIT).code, "pushed");
     assert_eq!(phone.remote_tip(), mine.id());
     slot.background_cancelled.store(true, Ordering::Release);
 }
@@ -1212,10 +1213,10 @@ fn pull_until_killed(root: &Path, app_data: &Path, marks: &Path) {
     // retires after the pull answers: this launch recovers it as unsaved
     // input and holds the pull until it is saved, as a resume may.
     let deadline = Instant::now() + Duration::from_secs(60);
-    let mut done = cycle(&slot, &credentials());
+    let mut done = cycle(&slot, &credentials(), &GIT);
     while done.code.starts_with("pull-held") && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(200));
-        done = cycle(&slot, &credentials());
+        done = cycle(&slot, &credentials(), &GIT);
     }
     if let Some(path) = &done.path {
         fs::write(marks.join("path"), path).unwrap();
@@ -1498,9 +1499,9 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
             if !codes.is_empty() {
                 std::thread::sleep(Duration::from_millis(200));
             }
-            crate::owner::git_pull::test_hook::record_resume();
-            codes.push(cycle(&slot, &credentials()));
-            resume_decisions.push(crate::owner::git_pull::test_hook::take_resume_notes());
+            tine_owner::git_pull::test_hook::record_resume();
+            codes.push(cycle(&slot, &credentials(), &GIT));
+            resume_decisions.push(tine_owner::git_pull::test_hook::take_resume_notes());
             // Any other code already violates the assertion below. Stop at
             // the first unexpected response to preserve that transition.
             if !matches!(
@@ -1604,7 +1605,7 @@ fn a_pull_the_os_ends_resumes_to_the_fetched_tip() {
             commit_now(&phone.root, MESSAGE, &GIT),
             Ok(Outcome::Committed(_) | Outcome::Clean)
         ));
-        let pushed = cycle(&slot, &credentials());
+        let pushed = cycle(&slot, &credentials(), &GIT);
         assert!(matches!(pushed.code, "pushed" | "up-to-date"), "{pushed:?}");
         drop(slot);
         i += 1;
@@ -1974,13 +1975,13 @@ fn the_worker_offers_a_stale_lock_and_commits_after_the_click() {
         last_attempt(&phone.root).stale_lock_offer.is_some()
     });
     foregrounded_at(&phone.root);
-    let notice = crate::git_settings::notice_for(Policy::Commit, &phone.root).unwrap();
+    let notice = tine_owner::git_status::notice_for(Policy::Commit, &phone.root).unwrap();
     assert_eq!(notice.code.as_deref(), Some("stale-lock"));
     assert!(notice.persistent);
     let offer = notice.stale_lock.unwrap();
     assert_eq!(PathBuf::from(&offer.path), lock);
     assert_eq!(
-        crate::git_settings::notice_for(Policy::Off, &phone.root),
+        tine_owner::git_status::notice_for(Policy::Off, &phone.root),
         None
     );
     assert_eq!(
@@ -1993,7 +1994,7 @@ fn the_worker_offers_a_stale_lock_and_commits_after_the_click() {
         last_attempt(&phone.root).stale_lock_offer.is_none()
     });
     assert_eq!(
-        crate::git_settings::notice_for(Policy::Commit, &phone.root),
+        tine_owner::git_status::notice_for(Policy::Commit, &phone.root),
         None
     );
     slot.background_cancelled.store(true, Ordering::Release);
@@ -2022,7 +2023,7 @@ fn the_sync_worker_offers_a_stale_lock_and_pushes_after_the_click() {
             && matches!(last.sync.code.as_deref(), Some("busy" | "pull-held-busy"))
             && last.stale_lock_offer.is_some()
     });
-    let notice = crate::git_settings::notice_for(Policy::SyncOnDemand, &phone.root).unwrap();
+    let notice = tine_owner::git_status::notice_for(Policy::SyncOnDemand, &phone.root).unwrap();
     let offer = notice.stale_lock.unwrap();
     assert_eq!(click(&phone.root, &offer.token), Ok(Removed::Removed));
     assert!(lock_removed(&phone.root, true));

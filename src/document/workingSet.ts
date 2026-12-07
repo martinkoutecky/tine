@@ -5,7 +5,7 @@ import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHo
 import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { produce } from "solid-js/store";
-import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, toLoadablePage, type WorkingPage } from "./convert";
+import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
 import { invalidateUndoForPage, clearUndoHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
@@ -19,6 +19,7 @@ import { clearSeededFacets } from "../render/facets";
 import { clearParseCache } from "../render/parse";
 import { deferExternalReload, replayDeferredExternalReloads } from "./deferredReload";
 import { isBlockMoving } from "./edits/moves";
+import { ensureEmptyBlock } from "./edits/blocks";
 import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
@@ -131,7 +132,7 @@ function upsertPage(dto: WorkingPage) {
       })
     ));
     if (replacing) write(); else hydrateWorkingSet(write);
-    if (editorChanges) reopenEditor(dto.name, carried);
+    if (editorChanges) reopenEditor(dto, carried);
   });
   activatePageInstance(dto.name);
   invalidateMatrixDimensionsForRows([...matrixRows, ...matrixRowsForPage(dto.name)]);
@@ -203,10 +204,12 @@ function editorOnPage(dto: PageDto & { id?: string }): CarriedEditor | null {
   return { context, ownId: existingBlockId(node.raw, page.format), path };
 }
 
-/** Reopen a carried editor in the replaced page: on the block with the same
+/** Reopen a carried editor in replaced page `dto`: on the block with the same
  *  `id::` (none: it was deleted, the editor stays closed), else on the block at
- *  the same outline position, if any. O(page) for an `id::` search, else O(depth). */
-function reopenEditor(pageName: string, carried: CarriedEditor): void {
+ *  the same outline position, if any; a page with no file is shown with its
+ *  seeded bullet. O(page) for an `id::` search, else O(depth). */
+function reopenEditor(dto: PageDto, carried: CarriedEditor): void {
+  const pageName = dto.name;
   const page = doc.pages.find((p) => p.name === pageName);
   if (!page) return;
   let id: string | undefined;
@@ -218,7 +221,8 @@ function reopenEditor(pageName: string, carried: CarriedEditor): void {
       else stack.push(...doc.byId[next].children);
     }
   } else {
-    let level = page.roots;
+    const seeded = page.roots.length || dto.rev != null ? null : ensureEmptyBlock(pageName);
+    let level: readonly string[] = seeded ? [seeded] : page.roots;
     for (const i of carried.path) {
       id = level[i];
       if (!id) return;
@@ -245,14 +249,11 @@ function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPa
   if (!folded || (dto.pre_block ?? null) !== (folded.preBlock ?? null)) return false;
   const roots = folded.rootIds;
   // A file with no body (0 bytes, or page properties only) is shown as one empty
-  // bullet (`toLoadablePage`, `ensureEmptyBlock`), and saving that bullet writes
-  // no body: the same content. Otherwise the host's answer to the Open that a
-  // click on the bullet sends (or the echo of emptying a page) replaced the page
-  // under the new editor, which found no block and closed (GH #689).
-  if (dto.blocks.length === 0 && roots.length === 1) {
-    const only = doc.byId[roots[0]];
-    if (only && only.raw.trim() === "" && only.children.length === 0) return true; // same rule as pageToDto
-  }
+  // bullet (`ensureEmptyBlock`), and saving that bullet writes no body: the same
+  // content. Otherwise the host's answer to the Open that a click on the bullet
+  // sends (or the echo of emptying a page) replaced the page under the new
+  // editor, which found no block and closed (GH #689).
+  if (dto.blocks.length === 0 && lonePlaceholder(roots)) return true;
   const eq = (b: BlockDto, id: string): boolean => {
     const n = doc.byId[id];
     if (!n || n.raw !== b.raw || n.children.length !== b.children.length) return false;
@@ -779,7 +780,7 @@ function feedPageOwner(dto: WorkingPage): WorkingPage {
   if (dto.id) {
     const read = { ...dto, id: dto.id };
     const target = journalFeedDestination(read);
-    if (target) return toLoadablePage(journalWorkingPage(read, target), target.name);
+    if (target) return journalWorkingPage(read, target);
   }
   if (dto.kind !== "journal" || dto.rev !== null) return dto;
   const { id: _proposal, ...virtual } = dto;
@@ -880,7 +881,7 @@ export async function restoreTodayJournalInFeed(owner: Owner): Promise<PageLoadR
     const selected = selectedJournalDay(answer);
     if (!selected) return null;
     const input = journalWorkingPage(selected.page, selected.target);
-    const refusal = ensurePageLoaded(toLoadablePage(input, input.name));
+    const refusal = ensurePageLoaded(input);
     if (!refusal) {
       rememberFeedTarget(input);
       setDoc("feed", [input.name, ...doc.feed.filter(name => name !== input.name)]);

@@ -14,7 +14,7 @@ import {
   workspaces,
 } from "../workspaces";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
-import { installMobileDrawerMode } from "../mobileDrawers";
+import { installMainViewportLayout } from "../viewportClass";
 import { openWorkspaceCreation, openWorkspaceMenu } from "../workspaceCreation";
 import { setLeftSidebarOpen, sidebarOpen } from "../ui";
 
@@ -221,7 +221,7 @@ describe("WorkspaceSwitcher", () => {
     const saved = Object.getOwnPropertyDescriptor(globalThis, "matchMedia");
     const query = { matches: true, media: "(max-width: 639px)", addEventListener() {}, removeEventListener() {} };
     Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: () => query });
-    const disposeMode = installMobileDrawerMode();
+    const disposeMode = installMainViewportLayout();
     try {
       setLeftSidebarOpen(false);
       const bar = document.createElement("div"); document.body.append(bar);

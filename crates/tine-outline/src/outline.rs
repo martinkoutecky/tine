@@ -324,11 +324,11 @@ pub enum Verb {
         inherit_from: Option<Key>,
     },
     /// Carry and the day move: `keys` (with their subtrees) go to the end of
-    /// `page`'s roots. `page`'s only block, when it is a blank leaf and not the
-    /// page header, is dropped (the placeholder); `lead` is a new root at the
-    /// index `page`'s root count had before the move (before the moved blocks when
-    /// they come from other pages, as both callers' do), `stub` a new last root of
-    /// each page they left.
+    /// `page`'s roots. `placeholder`, a root of `page` the caller judged its
+    /// blank placeholder (the block its save would drop), is removed; `lead` is
+    /// a new root at the index `page`'s root count had before the move (before
+    /// the moved blocks when they come from other pages, as both callers' do),
+    /// `stub` a new last root of each page they left.
     MoveToPageEnd {
         keys: Vec<Key>,
         page: String,
@@ -336,6 +336,8 @@ pub enum Verb {
         lead: Option<String>,
         #[serde(default)]
         stub: Option<String>,
+        #[serde(default)]
+        placeholder: Option<Key>,
     },
     /// Mod+Up/Down. One key takes one OG outline step, crossing a child-list
     /// edge into the adjacent parent sibling; `within_siblings` moves each key

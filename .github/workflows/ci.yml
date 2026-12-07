@@ -84,7 +84,9 @@ jobs:
       # clean-source build that the rest of this job tests. The tag/ABI guards
       # and frontend suite are the semantic contract; byte equality is not.
       - name: Committed lsdoc WASM contract is current
-        run: node scripts/check-wasm-pin.mjs
+        run: |
+          node scripts/check-wasm-pin.mjs
+          cargo run --locked --quiet -p tine-ops --example wasm_window_constants -- --check
 
       - name: F-Droid clean-source WASM rebuild succeeds
         run: |
@@ -157,7 +159,9 @@ jobs:
       # See the PR-validation copy above: wasm-opt output is host-variable, so
       # validate the committed artifact and the rebuilt artifact semantically.
       - name: Committed lsdoc WASM contract is current
-        run: node scripts/check-wasm-pin.mjs
+        run: |
+          node scripts/check-wasm-pin.mjs
+          cargo run --locked --quiet -p tine-ops --example wasm_window_constants -- --check
 
       # develop: website/demo is master's and is not checked here
       # (scripts/build-guide-demo.mjs header).

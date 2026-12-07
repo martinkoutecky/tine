@@ -25,3 +25,30 @@ pub fn own_test_binary() -> PathBuf {
 pub fn own_test_binary() -> PathBuf {
     std::env::current_exe().expect("locate the running test binary")
 }
+
+/// Run a test with process-wide counters in a child that runs only that case.
+/// Pass the module path from `module_path!()` followed by the test name.
+/// The parent returns true after the child passes. The child returns false.
+pub fn isolated_cost_case(qualified_name: &str) -> bool {
+    let (_, name) = qualified_name
+        .split_once("::")
+        .expect("test name has a crate");
+    const CASE: &str = "TINE_ISOLATED_COST_CASE";
+    if std::env::var(CASE).as_deref() == Ok(name) {
+        return false;
+    }
+
+    let output = std::process::Command::new(own_test_binary())
+        .args(["--exact", name, "--test-threads=1", "--nocapture"])
+        .env(CASE, name)
+        .output()
+        .expect("start isolated cost test");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("test result: ok. 1 passed;"),
+        "{name}: {}\n{stdout}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    true
+}
