@@ -31,13 +31,15 @@ export const wasmArtifacts = [
   // 2026-12-04: NameIndex builds measured 1,693,772 and 4,905,463 bytes.
   // 2026-12-06: the built-in key list merged with the macro classifier measured 1,694,936 bytes; the ceiling is the measured size.
   // Shared BMP and AVIF labels measured 1,695,007 parser bytes.
-  // Page-start edits and reversible header roles measure 1,703,683 parser bytes.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_705_683 },
+  // Shared visible tag names and source spans measured 1,697,049 parser bytes on the merge.
+  // Page-header placement and replay in the outline kernel measured 1,704,928 parser bytes on the merge.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_706_928 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
-  // Page-start edits and reversible header roles measure 4,950,243 core bytes.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_952_243 },
+  // Shared visible tag names and source spans measured 4,943,446 core bytes on the merge.
+  // Page-header placement and replay in the outline kernel measured 4,951,298 core bytes on the merge.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_953_298 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

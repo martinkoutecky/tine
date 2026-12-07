@@ -9,6 +9,7 @@
 //! We do exactly that so the AST carries the block-header semantics natively —
 //! verified 1:1 against `mldoc@1.5.7` for this re-bulleted form (lsdoc v0.1.1).
 
+use lsdoc::ast::{Block, Inline, Span, Url};
 use tine_outline::block_text::text_format;
 use tine_text::{bound, BlockText};
 
@@ -51,6 +52,79 @@ thread_local! {
 /// (I-22). The one door for such reparses.
 pub fn parse_text_bounded(text: &str, is_org: bool) -> Option<lsdoc::ast::Projection> {
     bound::parse_text_bounded(text, if is_org { "org" } else { "md" })
+}
+
+/// Visit authored tag names in top-level text runs in O(inline nodes and tag text).
+/// Heading tags have no inline span. The render view also includes footnote definitions.
+pub fn visit_visible_tags(
+    blocks: &[Block],
+    include_footnotes: bool,
+    mut visit: impl FnMut(&str, Option<Span>),
+) {
+    for block in blocks {
+        let inlines = match block {
+            Block::Bullet { htags, inline, .. } | Block::Heading { htags, inline, .. } => {
+                for tag in htags {
+                    visit(tag, None);
+                }
+                inline
+            }
+            Block::Paragraph { inline, .. } => inline,
+            Block::FootnoteDef { inline, .. } if include_footnotes => inline,
+            _ => continue,
+        };
+        visit_inline_tags(inlines, &mut visit);
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+fn visit_inline_tags(inlines: &[Inline], visit: &mut impl FnMut(&str, Option<Span>)) {
+    for inline in inlines {
+        let children = match inline {
+            Inline::Tag { children, span } => {
+                let mut name = String::new();
+                bare_inline_text(children, &mut name);
+                visit(&name, *span);
+                children
+            }
+            Inline::Emphasis { children, .. }
+            | Inline::Subscript { children, .. }
+            | Inline::Superscript { children, .. } => children,
+            Inline::Link { label, .. } => label,
+            _ => continue,
+        };
+        visit_inline_tags(children, visit);
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
+    for inline in inlines {
+        match inline {
+            Inline::Plain { text, .. }
+            | Inline::Code { text, .. }
+            | Inline::Verbatim { text, .. }
+            | Inline::Target { text, .. } => out.push_str(text),
+            Inline::Emphasis { children, .. }
+            | Inline::Subscript { children, .. }
+            | Inline::Superscript { children, .. }
+            | Inline::Tag { children, .. } => bare_inline_text(children, out),
+            Inline::Link { label, .. } if !label.is_empty() => bare_inline_text(label, out),
+            Inline::Link { url, .. } => out.push_str(match url {
+                Url::PageRef { v }
+                | Url::BlockRef { v }
+                | Url::Search { v }
+                | Url::File { v }
+                | Url::EmbedData { v } => v,
+                Url::Complex { link, .. } => link.as_deref().unwrap_or_default(),
+            }),
+            Inline::NestedLink { content, .. } => out.push_str(content),
+            Inline::Entity { unicode, .. } => out.push_str(unicode),
+            Inline::Latex { body, .. } => out.push_str(body),
+            Inline::Hiccup { v, .. } => out.push_str(v),
+            _ => {}
+        }
+    }
 }
 
 /// Dispatch for a parser-tokenized macro name. Built-ins take precedence over
