@@ -5,7 +5,7 @@ vi.mock("./pageIndex", () => ({}));
 const names = ["cherry", "Page 2", "Élan", "Zebra", "日本", "a/b", "a/B", "🍎Start",
   "ALPHA", "!Notes", "Banana", "apple", "Page 10", "中文", "Ärger", "A/c", "alpha", "Dec 7th, 2026", "eclair"];
 const latin = ["a/b", "a/B", "A/c", "ALPHA", "alpha", "apple", "Ärger", "Banana", "cherry", "Dec 7th, 2026",
-  "eclair", "Élan", "Page 10", "Page 2", "Zebra"];
+  "eclair", "Élan", "Page 2", "Page 10", "Zebra"];
 const Collator = Intl.Collator;
 
 afterEach(() => vi.restoreAllMocks());

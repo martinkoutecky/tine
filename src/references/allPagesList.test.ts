@@ -19,22 +19,22 @@ describe("All Pages list", () => {
     expect(listablePages(pages, true)).toHaveLength(6);
   });
 
-  it("uses page-name order for the title column and reverses it on request", () => {
+  it("sorts titles case-insensitively with numbers in numeric order, both ways", () => {
     const shown = listablePages(pages, false);
-    expect(names(buildAllPagesRows(shown, "", TITLE))).toEqual(["Apple", "banana", "cherry 10", "cherry 9"]);
-    expect(names(buildAllPagesRows(shown, "", { key: "title", desc: true }))).toEqual(["cherry 9", "cherry 10", "banana", "Apple"]);
+    expect(names(buildAllPagesRows(shown, "", TITLE))).toEqual(["Apple", "banana", "cherry 9", "cherry 10"]);
+    expect(names(buildAllPagesRows(shown, "", { key: "title", desc: true }))).toEqual(["cherry 10", "cherry 9", "banana", "Apple"]);
   });
 
   it("sorts by journal day, newest first, and keeps day-less pages after every journal in both directions", () => {
     expect(names(buildAllPagesRows(pages, "", { key: "day", desc: true }))).toEqual([
-      "J 20260301", "J 20260102", "Apple", "banana", "cherry 10", "cherry 9",
+      "J 20260301", "J 20260102", "Apple", "banana", "cherry 9", "cherry 10",
     ]);
     expect(names(buildAllPagesRows(pages, "", { key: "day", desc: false })).slice(0, 2)).toEqual(["J 20260102", "J 20260301"]);
-    expect(names(buildAllPagesRows(pages, "", { key: "day", desc: false })).slice(2)).toEqual(["Apple", "banana", "cherry 10", "cherry 9"]);
+    expect(names(buildAllPagesRows(pages, "", { key: "day", desc: false })).slice(2)).toEqual(["Apple", "banana", "cherry 9", "cherry 10"]);
   });
 
   it("filters by name substring, case-insensitively, and an unmatched filter is empty", () => {
-    expect(names(buildAllPagesRows(pages, "  CHERRY ", TITLE))).toEqual(["cherry 10", "cherry 9"]);
+    expect(names(buildAllPagesRows(pages, "  CHERRY ", TITLE))).toEqual(["cherry 9", "cherry 10"]);
     expect(buildAllPagesRows(pages, "zzz", TITLE)).toEqual([]);
   });
 

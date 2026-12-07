@@ -5,8 +5,8 @@ import type { PageEntry } from "./types";
 export { allPages, allPageNames } from "./pageIndex";
 
 /** Compare displayed page names in the process locale. Ignore case, distinguish
- * accents and compare digits as text. Equal names keep their input order in a stable sort. */
-export const comparePageListNames = new Intl.Collator(undefined, { sensitivity: "accent" }).compare;
+ * accents and compare runs of digits as numbers. Equal names keep their input order in a stable sort. */
+export const comparePageListNames = new Intl.Collator(undefined, { numeric: true, sensitivity: "accent" }).compare;
 
 function parentPathLabel(p: PageEntry): string {
   const root = p.kind === "journal" ? "journals/" : "pages/";
