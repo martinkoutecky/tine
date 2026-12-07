@@ -972,21 +972,23 @@ impl BlockRegions {
                 return Err("Invalid property edit".into());
             }
             let value = crate::block_text::storable(&value);
-            let matching: Vec<_> = self
-                .properties
-                .iter()
-                .filter(|p| {
-                    !only_add && p.key.eq_ignore_ascii_case(&key) && (!org || Some(p.region) == own)
-                })
-                .collect();
             // Rows the final quote swallowed are not accepted properties: OG loads
             // them as quote text, so a write moves them before the quote, or the
             // old value stays beside the new one (GH #721 F1).
-            let swallowed = if org || only_add {
+            let swallowed = if org {
                 Vec::new()
             } else {
                 crate::swallowed_rows::swallowed_lines(raw, &key)
             };
+            let matching: Vec<_> = self
+                .properties
+                .iter()
+                .filter(|p| {
+                    p.key.eq_ignore_ascii_case(&key)
+                        && (!org || Some(p.region) == own)
+                        && (!only_add || swallowed.contains(&p.line))
+                })
+                .collect();
             let (stuck, matching): (Vec<_>, Vec<_>) = matching
                 .into_iter()
                 .partition(|p| swallowed.contains(&p.line));
@@ -1204,7 +1206,12 @@ impl BlockRegions {
                 } else if let Some(value) = value {
                     self.set_values(raw, org, vec![(key, value)], exact)?
                 } else if exact {
-                    raw.to_string()
+                    let stuck = if org {
+                        Vec::new()
+                    } else {
+                        crate::swallowed_rows::swallowed_lines(raw, &key)
+                    };
+                    self.remove_properties(raw, org, &|p| stuck.contains(&p.line))
                 } else {
                     let own = org.then(|| self.own_org_region(raw)).flatten();
                     self.remove_properties(raw, org, &|p| {

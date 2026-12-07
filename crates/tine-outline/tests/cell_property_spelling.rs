@@ -162,3 +162,27 @@ fn a_cell_keeps_a_same_named_org_directive_and_edits_the_shown_property() {
         Ok(raw.replace("displayed", "updated"))
     );
 }
+
+#[test]
+fn a_cell_moves_or_removes_a_row_the_final_quote_swallowed() {
+    // The quote holds the row as its text, so a write never leaves it beside a new one.
+    for key in ["collapsed", "logseq.order-list-type"] {
+        let raw = format!("Outside\n> Something\n{key}:: true");
+        assert_eq!(
+            edit(&raw, false, cell(key, Some("NEW"))),
+            Ok(format!("Outside\n{key}:: NEW\n> Something"))
+        );
+        assert_eq!(
+            edit(&raw, false, cell(key, None)),
+            Ok("Outside\n> Something".to_string())
+        );
+        assert_eq!(
+            edit(&raw, false, cell(key, Some("NEW"))),
+            edit(&raw, false, plain(key, Some("NEW")))
+        );
+        assert_eq!(
+            edit(&raw, false, cell(key, None)),
+            edit(&raw, false, plain(key, None))
+        );
+    }
+}
