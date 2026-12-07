@@ -124,7 +124,14 @@ module.exports = {
           `^src/${folder}/`, "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\.",
           ...Object.values(direct).map(([source]) => `^src/${source}$`),
         ] },
-        to: { path: `^src/${folder}/`, pathNot: `^src/${folder}/index\\.ts$` },
+        to: { path: `^src/${folder}/`, pathNot: `^src/${folder}/(?:index|settingsViews)\\.ts$` },
+      },
+      // The second entry holds views only Settings shows, so they stay in its lazy chunk.
+      {
+        name: `${folder}-settings-views-only`,
+        severity: "error",
+        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+        to: { path: `^src/${folder}/settingsViews\\.ts$` },
       },
       // Lower-level callers keep their existing dependency without loading feature views.
       ...Object.entries(direct).map(([name, [source, target]]) => ({

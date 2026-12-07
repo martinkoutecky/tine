@@ -13,7 +13,6 @@ export { CommentBelowChip } from "./view/CommentBelowChip";
 export { quoteInGroup } from "./view/CommentGroup";
 export { CommentMessages } from "./view/CommentMessages";
 export { CommentNamePrompt } from "./view/CommentNamePrompt";
-export { CommentNameSetting } from "./view/CommentNameSetting";
 export { AuthorChip, CommentComposer, CommentHeader, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider } from "./view/CommentParts";
 export { CommentResolutionScope } from "./view/CommentResolutionScope";
 export { CommentSurface } from "./view/CommentSurface";
