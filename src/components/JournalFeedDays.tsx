@@ -1,6 +1,6 @@
 import { pageTargetMatchesLoaded } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, toLoadablePage, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
 import { readJournalTarget } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
@@ -140,7 +140,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
       await admitRead(owner, () => readJournalTarget(target, owner), () => [props.name], dto => {
         if (!dto) throw new Error("The selected journal file is no longer available.");
         const anchor = captureReadingViewport(el.parentElement!);
-        const refusal = ensurePageLoaded(toLoadablePage(dto, dto.name));
+        const refusal = ensurePageLoaded(dto);
         anchor?.restore();
         requestFrame(el, () => { anchor?.restore(); anchor?.release(); });
         if (refusal) { reportPageLoadRefusal(refusal); setFailed(true); }

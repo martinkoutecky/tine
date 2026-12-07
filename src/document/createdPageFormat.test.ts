@@ -13,6 +13,7 @@ import { setGraphMeta } from "../graphSession";
 import { seedSectionsPage } from "../journalSections";
 import type { GraphMeta, PageDto } from "../types";
 import { emptyPage, switcherPage } from "./convert";
+import { ensureEmptyBlock } from "./edits/blocks";
 import { setBlockProperty, setPageProperty } from "./edits/properties";
 import { createPage, flushPage } from "./host/wiring";
 import { bindTestHost, submittedPages } from "./host/wiring.test.support";
@@ -86,6 +87,7 @@ describe("a page created on an Org graph edits as Org", () => {
 
   it("a page already shown as an empty placeholder (a link to a page with no file) is created as Org", async () => {
     loadSingle(emptyPage("Fresh", "page"));
+    ensureEmptyBlock("Fresh", { afterProperties: true }); // the view shows its bullet
     await createPage("Fresh", switcherPage("Fresh"));
     const root = pageByName("Fresh")!.roots[0]!;
     setBlockProperty(root, "id", "abc");
@@ -103,6 +105,7 @@ describe("a page created on an Org graph edits as Org", () => {
 describe("a page with no file on an Org graph edits as Org", () => {
   it("a routed page that has no file yet, once its block is edited, takes the format of the file the host resolved", async () => {
     loadSingle(emptyPage("Ghost", "page"));
+    ensureEmptyBlock("Ghost", { afterProperties: true }); // the view shows its bullet
     // Entering editing opens the page on the host; its "no file" answer
     // supplies the proposed file's format, without claiming that file exists.
     startEditing(pageByName("Ghost")!.roots[0]!, 0);
