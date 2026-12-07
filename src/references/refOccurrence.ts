@@ -15,7 +15,7 @@ import { msg } from "../i18n";
 import { blockWritable, formatForBlock, formatForPage, setRaw, withUndoUnit, node as docNode } from "../document";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { startEditing } from "../editorController";
 import { occurrenceSelection } from "./view/ReferenceEvidence";
 import { pushToast } from "../toasts";
@@ -197,5 +197,5 @@ export async function replaceOccurrenceWithTargetText(o: RefOccurrence, uuid: st
     pushToast(msg("ref-occurrence-target-unreadable"), "warn");
     return false;
   }
-  return replaceOccurrenceWithText(o, target, graphMeta()?.block_hidden_properties ?? []);
+  return replaceOccurrenceWithText(o, target, graphConfig().block_hidden_properties);
 }

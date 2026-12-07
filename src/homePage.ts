@@ -6,7 +6,7 @@ import { msg } from "./i18n";
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
 import { backend } from "./backend";
-import { graphMeta } from "./graphSession";
+import { graphConfig, graphMeta } from "./graphSession";
 import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
@@ -28,7 +28,7 @@ export function configuredHomePage(): string | null {
  *  way into them. While the page inventory has not loaded the page is taken as
  *  valid (no Journals flash on startup). O(1), no I/O. */
 export function journalsReplacementHome(): string | null {
-  if (graphMeta()?.enable_journals !== false) return null;
+  if (graphConfig().enable_journals) return null;
   const name = configuredHomePage();
   if (!name) return null;
   if (allPages() === undefined) return name;
