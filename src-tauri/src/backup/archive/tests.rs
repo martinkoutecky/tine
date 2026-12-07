@@ -823,10 +823,6 @@ fn the_path_policy_refuses_escapes_and_platform_aliases() {
         assert!(path_is_safe(ok, false), "{ok:?}");
     }
     for windows_bad in [
-        "pages/aux.md",
-        "pages/CON",
-        "pages/com1.txt.md",
-        "pages/LPT9.md",
         "pages/a:b.md",
         "C:/x.md",
         "pages/a.md:stream",
@@ -837,12 +833,61 @@ fn the_path_policy_refuses_escapes_and_platform_aliases() {
     ] {
         assert!(!path_is_safe(windows_bad, true), "{windows_bad:?}");
     }
-    assert!(path_is_safe("pages/console.md", true));
-    assert!(path_is_safe("pages/com10.md", true));
     // Case variants are distinct archive names; whether a destination
     // treats them as one file is Store's restore preflight (E2).
     assert!(paths_are_safe(["pages/A.md", "pages/a.md"], false));
     assert!(!paths_are_safe(["pages/a.md", "pages/a.md"], false));
+}
+
+/// Device names under the Windows rule: the portable-name owner, plus
+/// superscript `COM`/`LPT` stems that earlier Windows writers admitted.
+/// Writer, listing and restore's verification agree on every name; off
+/// Windows each is admitted.
+#[test]
+fn windows_device_names_follow_the_owner_and_keep_superscript_ports() {
+    for (path, windows) in [
+        ("pages/ordinary.md", true),
+        ("pages/console.md", true),
+        ("pages/com10.md", true),
+        ("pages/COM0.md", true),
+        ("pages/lPt0.tar.md", true),
+        ("pages/COM0/y.md", true),
+        ("pages/CON\u{3000}.md", true),
+        ("pages/COM1\u{a0}.md", true),
+        ("pages/COM¹.md", true),
+        ("pages/LPT³.report.md", true),
+        ("pages/COM¹ .md", true),
+        ("pages/COM¹/z.md", true),
+        ("pages/LPT³.d/w.md", true),
+        ("pages/COM⁴.md", true),
+        ("pages/CON.md", false),
+        ("pages/con.md", false),
+        ("pages/CON .md", false),
+        ("pages/COM1.md", false),
+        ("pages/com1.txt.md", false),
+        ("pages/LPT9.md", false),
+        ("pages/NUL.txt", false),
+        ("pages/aux", false),
+        ("pages/CON/x.md", false),
+        ("pages/COM1/v.md", false),
+        ("pages/COM¹.", false),
+        ("pages/LPT²:x.md", false),
+    ] {
+        assert!(path_is_safe(path, false), "{path:?}");
+        assert_eq!(path_is_safe(path, true), windows, "{path:?}");
+        let admitted = windows || !cfg!(windows);
+        let files = vec![(path.to_owned(), b"- x\n".to_vec())];
+        let manifest = encode_manifest(&manifest_for(&files));
+        let written = write_archive(&files, &manifest, "2026-10-11_09-30-15");
+        assert_eq!(written.is_ok(), admitted, "writer {path:?}");
+        let bytes = raw(&[(path, b"- x\n"), (MANIFEST_NAME, manifest.as_slice())]);
+        assert_eq!(listing_bytes(&bytes).is_ok(), admitted, "listing {path:?}");
+        let verified = verify_bytes(&bytes).ok();
+        assert_eq!(verified.is_some(), admitted, "restore {path:?}");
+        if let Some(verified) = verified {
+            assert_eq!(verified.files, [b"- x\n".to_vec()], "{path:?}");
+        }
+    }
 }
 
 #[test]
