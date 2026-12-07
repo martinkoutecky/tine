@@ -56,13 +56,14 @@ describe("left drawer on first run", () => {
     });
     vi.resetModules();
     const ui = await import("./ui");
-    const drawers = await import("./mobileDrawers");
-    drawers.installMobileDrawerMode();
+    const { installMainViewportLayout } = await import("./viewportClass");
+    const dispose = installMainViewportLayout();
     ui.applySidebarSession({ left: true });
     expect(ui.sidebarOpen()).toBe(false);
     phone = false;
     listeners.forEach((f) => f());
     ui.normalizeSidebarDrawers();
     expect(ui.sidebarOpen()).toBe(true);
+    dispose();
   });
 });

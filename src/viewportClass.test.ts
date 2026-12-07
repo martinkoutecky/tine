@@ -1,8 +1,8 @@
-// D-20261018-W1: layout follows room and input, never the device's name.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRoot } from "solid-js";
-import { isSinglePaneShell, isTabletViewport, tabStripFits } from "./viewportClass";
+import { createEffect, createRoot } from "solid-js";
+import { installMainViewportLayout, isSinglePaneShell, isTabletViewport, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./viewportClass";
 import { touchCapable, touchGestures, touchPrimary } from "./inputCapability";
+import { mainWindow } from "./windowRealm";
 
 function stubMedia(matches: Record<string, boolean>) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -21,47 +21,83 @@ afterEach(() => {
   delete globalThis.__TINE_E2E_TOUCH_GESTURES__;
 });
 
-describe("isTabletViewport", () => {
-  it("is the shorter edge having room for two documents", () => {
-    expect(isTabletViewport(820, 1180)).toBe(true); // iPad portrait
-    expect(isTabletViewport(1180, 820)).toBe(true); // iPad landscape
-    expect(isTabletViewport(744, 1133)).toBe(true); // iPad mini portrait
-    expect(isTabletViewport(430, 932)).toBe(false); // iPhone portrait
-    expect(isTabletViewport(932, 430)).toBe(false); // iPhone landscape
-  });
+it("classifies shell and Settings layouts across the viewport boundaries", () => {
+  let width = 320, coarse = false;
+  const listeners = new Map<string, () => void>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      const maximum = /max-width:\s*(\d+)px/.exec(query);
+      return (!maximum || width <= Number(maximum[1])) && (!query.includes("pointer: coarse") || coarse);
+    },
+    addEventListener: (type: string, notify: () => void) => {
+      if (type === "change") listeners.set(query, notify);
+    },
+    removeEventListener: (type: string, notify: () => void) => {
+      if (type === "change" && listeners.get(query) === notify) listeners.delete(query);
+    },
+  }));
+  const listen = vi.fn<(type: string, notify: () => void) => void>();
+  const unlisten = vi.fn();
+  vi.stubGlobal("addEventListener", listen);
+  vi.stubGlobal("removeEventListener", unlisten);
+  const disposeViewport = installMainViewportLayout();
+  const { phone, disposeSettings } = createRoot(disposeSettings => ({
+    phone: settingsPhoneLayout(mainWindow), disposeSettings,
+  }));
+  let disposeSplitRead: (() => void) | undefined;
+  const rows = [
+    // Width, drawer, Settings on coarse input, tablet room at height 900.
+    [320, true, true, false], [479, true, true, false], [480, true, true, false],
+    [480.5, true, false, false], [481, true, false, false], [639, true, false, false],
+    [639.5, false, false, false], [640, false, false, false], [641, false, false, false],
+    [699, false, false, false], [700, false, false, true], [701, false, false, true],
+    [1024, false, false, true], [1200, false, false, true],
+  ] as const;
+  try {
+    expect([...listeners.keys()]).toEqual(["(max-width: 639px)", "(max-width: 480px) and (pointer: coarse)"]);
+    for (const [w, drawer, phoneOnCoarse, tabletAt900] of rows) {
+      for (const height of [400, 900]) {
+        for (const pointer of [false, true]) {
+          width = w; coarse = pointer;
+          stubViewport(width, height);
+          for (const [query, notify] of listeners) if (query.startsWith("(max-width")) notify();
+          const tablet = height === 900 && tabletAt900;
+          const single = coarse && !tablet;
+          expect([isTabletViewport(), mobileDrawerMode(), tabStripFits(), isSinglePaneShell(), pdfTakesOverPane(), phone()],
+            `${width}×${height}, coarse=${coarse}`).toEqual([tablet, drawer, !drawer, single, single || drawer, coarse && phoneOnCoarse]);
+        }
+      }
+    }
+    for (const [w, h, tablet] of [[820, 1180, true], [1180, 820, true], [744, 1133, true], [430, 932, false], [932, 430, false]] as const) {
+      expect(isTabletViewport(w, h)).toBe(tablet);
+    }
+    const seen: boolean[] = [];
+    disposeSplitRead = createRoot(dispose => {
+      createEffect(() => { seen.push(isSinglePaneShell()); });
+      return dispose;
+    });
+    expect(listen).toHaveBeenCalledWith("resize", expect.any(Function));
+    stubViewport(1200, 400);
+    listen.mock.calls[0]![1]();
+    expect(seen).toEqual([false, true]);
+  } finally {
+    disposeSettings();
+    disposeSplitRead?.();
+    disposeViewport();
+  }
+  expect([...listeners.keys()].filter(query => query.startsWith("(max-width"))).toEqual([]);
+  expect(unlisten).toHaveBeenCalledWith(...listen.mock.calls[0]!);
 });
 
-describe("isSinglePaneShell", () => {
-  it("is a touch-first screen too small for two documents", () => {
-    stubMedia({ "(pointer: coarse)": true });
-    stubViewport(390, 844);
-    expect(isSinglePaneShell()).toBe(true);
-    stubViewport(844, 390); // landscape phone
-    expect(isSinglePaneShell()).toBe(true);
+it("uses the roomy layout when matchMedia is unavailable", () => {
+  vi.stubGlobal("matchMedia", undefined);
+  stubViewport(390, 844);
+  createRoot(dispose => {
+    expect(settingsPhoneLayout(mainWindow)()).toBe(false);
+    dispose();
   });
-  it("keeps splits on a tablet", () => {
-    stubMedia({ "(pointer: coarse)": true });
-    stubViewport(1180, 820);
-    expect(isSinglePaneShell()).toBe(false);
-  });
-  it("keeps splits for a mouse user at any window size (a saved layout survives a narrow window)", () => {
-    stubMedia({ "(pointer: coarse)": false });
-    stubViewport(480, 600);
-    expect(isSinglePaneShell()).toBe(false);
-  });
-  it("never claims a single-pane shell without a matchMedia (SSR, tests)", () => {
-    vi.stubGlobal("matchMedia", undefined);
-    stubViewport(390, 844);
-    expect(isSinglePaneShell()).toBe(false);
-  });
-});
-
-describe("tabStripFits", () => {
-  it("follows the drawer-width classifier, not the platform", () => {
-    // mobileDrawers computes its initial answer at module load from
-    // matchMedia("(max-width: 639px)"); in this jsdom run it is wide.
-    expect(tabStripFits()).toBe(true);
-  });
+  expect(isSinglePaneShell()).toBe(false);
+  expect(tabStripFits()).toBe(true);
 });
 
 describe("input capability", () => {

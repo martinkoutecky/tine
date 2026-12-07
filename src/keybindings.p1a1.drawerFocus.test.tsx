@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  installMobileDrawerMode,
-  mobileDrawerMode,
-  takeDrawerOpener,
-} from "./mobileDrawers";
+import { takeDrawerOpener } from "./mobileDrawers";
+import { installMainViewportLayout, mobileDrawerMode } from "./viewportClass";
 import { installKeybindings } from "./keybindings";
 import { activeDrawer, setLeftSidebarOpen, setRightSidebarOpen } from "./ui";
 
@@ -49,7 +46,7 @@ function installDrawerHarness() {
     configurable: true,
     value: () => query,
   });
-  const disposeMobileMode = installMobileDrawerMode();
+  const disposeMobileMode = installMainViewportLayout();
   const uninstall = installKeybindings();
 
   setLeftSidebarOpen(false);

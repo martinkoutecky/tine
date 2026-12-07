@@ -3,13 +3,12 @@ import { activeDrawer, dismissMobileDrawer, normalizeSidebarDrawers, rightSideba
 import {
   containDrawerFocus,
   focusDrawer,
-  installMobileDrawerMode,
-  mobileDrawerMode,
   restoreDrawerFocus,
   trapDrawerTab,
   type DrawerDismissReason,
   type DrawerSide,
 } from "../mobileDrawers";
+import { installMainViewportLayout, mobileDrawerMode } from "../viewportClass";
 import { mainWindow } from "../windowRealm";
 import { rootIsRtl } from "../render/textDirection";
 import { createDrawerMotion, dragMobileDrawer, settleMobileDrawer } from "../mobileDrawerMotion";
@@ -157,14 +156,14 @@ function dismiss(reason: DrawerDismissReason) {
   return true;
 }
 
-/** Installs the single width listener, normalizes exclusivity, owns focus
+/** Observes the main viewport, normalizes exclusivity, owns focus
  * containment, and renders the one consuming scrim.  App renders this once;
  * global transients remain siblings above it and suspend containment through
  * topTransientLayer(). */
 export function MobileDrawerController(): JSX.Element {
   const motion = createDrawerMotion(() => activeDrawer() !== null, "scrim");
   onMount(() => {
-    const dispose = installMobileDrawerMode();
+    const dispose = installMainViewportLayout();
     onCleanup(dispose);
   });
 
