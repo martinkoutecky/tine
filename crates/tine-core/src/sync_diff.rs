@@ -22,8 +22,9 @@
 //! Similarity pairing is exact for ordinary gaps and falls back to a linear,
 //! no-data-loss alignment when a gap would require excessive pair comparisons.
 
-use crate::doc::DocBlock;
+use crate::doc::{DocBlock, Document, ParsePage};
 use serde::{Deserialize, Serialize};
+use tine_base::format::Format;
 
 /// One side of a diff row — enough for the UI to render (full `raw`, the UI
 /// emphasizes its first line) and for a human to judge the hunk.
@@ -171,6 +172,15 @@ pub fn diff_blocks(mine: &[DocBlock], theirs: &[DocBlock]) -> Vec<DiffRow> {
 /// Build the full page-level diff, including the pre-block comparison.
 pub fn diff_docs(mine: &crate::doc::Document, theirs: &crate::doc::Document) -> SyncConflictDiff {
     let rows = diff_blocks(&mine.roots, &theirs.roots);
+    page_diff(mine, theirs, rows, false)
+}
+
+fn page_diff(
+    mine: &Document,
+    theirs: &Document,
+    rows: Vec<DiffRow>,
+    three_way: bool,
+) -> SyncConflictDiff {
     let blocks_identical = rows.iter().all(|r| r.kind == RowKind::Unchanged);
     let mine_pre = normalize_pre(mine.pre_block.as_deref());
     let theirs_pre = normalize_pre(theirs.pre_block.as_deref());
@@ -182,7 +192,7 @@ pub fn diff_docs(mine: &crate::doc::Document, theirs: &crate::doc::Document) -> 
         theirs_pre,
         rows,
         blocks_identical,
-        three_way: false,
+        three_way,
         merge_base_rev: None,
     }
 }
@@ -194,15 +204,8 @@ pub fn diff_docs(mine: &crate::doc::Document, theirs: &crate::doc::Document) -> 
 /// ledger's last-agreed text for a sync copy). Non-conflicting rows carry a `suggestion`
 /// (`"mine"`/`"theirs"`); rows both sides changed carry none. Suggestions are
 /// advice for the UI to pre-select, never something to auto-apply.
-pub fn diff3_docs(
-    base: &crate::doc::Document,
-    mine: &crate::doc::Document,
-    theirs: &crate::doc::Document,
-) -> SyncConflictDiff {
-    diff3_docs_with_artifact(base, mine, theirs, None)
-}
-
-/// [`diff3_docs`] with a fourth, non-side document: the resolution a merge tool
+///
+/// The optional fourth document is the resolution a merge tool
 /// already proposed for this file (Fossil's `#######` region, reconstructed by
 /// `concord_queue::parse_vcs_marker_sides`). Rows where the computed merge
 /// declines may then offer the artifact's own body instead.
@@ -211,59 +214,101 @@ pub fn diff3_docs(
 /// block is located exactly the way a base block is; it never widens which rows
 /// may carry a proposal (still `BothChanged` under a real base) and never
 /// changes a verdict.
-pub fn diff3_docs_with_artifact(
+pub fn diff3_docs(
     base: &crate::doc::Document,
     mine: &crate::doc::Document,
     theirs: &crate::doc::Document,
     artifact: Option<&crate::doc::Document>,
+    parse: ParsePage,
 ) -> SyncConflictDiff {
     let nodes = align_nodes(&mine.roots, &theirs.roots, "");
     let mut rows = nodes_to_rows(&nodes);
-    let mut base_of_mine = HashMap::new();
-    collect_base_pairs(&base.roots, &mine.roots, &mut base_of_mine);
-    let mut base_of_theirs = HashMap::new();
-    collect_base_pairs(&base.roots, &theirs.roots, &mut base_of_theirs);
-    let mut art_of_mine = HashMap::new();
-    let mut art_of_theirs = HashMap::new();
-    if let Some(artifact) = artifact {
-        collect_base_pairs(&artifact.roots, &mine.roots, &mut art_of_mine);
-        collect_base_pairs(&artifact.roots, &theirs.roots, &mut art_of_theirs);
-    }
-    let artifacts = artifact.map(|_| (&art_of_mine, &art_of_theirs));
-    annotate_rows(&mut rows, &nodes, &base_of_mine, &base_of_theirs, artifacts);
+    let proposals = Proposals::new(
+        &base.roots,
+        &mine.roots,
+        &theirs.roots,
+        artifact.map(|doc| doc.roots.as_slice()),
+        parse,
+    );
+    annotate_rows(&mut rows, &nodes, &proposals);
     keep_one_of_a_block_suggested_away_twice(&mut rows);
-    let blocks_identical = rows.iter().all(|r| r.kind == RowKind::Unchanged);
-    let mine_pre = normalize_pre(mine.pre_block.as_deref());
-    let theirs_pre = normalize_pre(theirs.pre_block.as_deref());
-    SyncConflictDiff {
-        base_rev: String::new(),
-        conflict_rev: String::new(),
-        pre_differs: mine_pre != theirs_pre,
-        mine_pre,
-        theirs_pre,
-        rows,
-        blocks_identical,
-        three_way: true,
-        merge_base_rev: None,
-    }
-}
-
-fn parse_text(content: &str, org: bool) -> crate::doc::Document {
-    if org {
-        crate::org::parse_org(content)
-    } else {
-        crate::doc::parse(content)
-    }
+    page_diff(mine, theirs, rows, true)
 }
 
 use std::collections::HashMap;
 
 type BasePairs<'a> = HashMap<*const DocBlock, &'a DocBlock>;
 
+struct AlignmentPairs<'a> {
+    mine: BasePairs<'a>,
+    theirs: BasePairs<'a>,
+}
+
+impl<'a> AlignmentPairs<'a> {
+    fn new(base: &'a [DocBlock], mine: &'a [DocBlock], theirs: &'a [DocBlock]) -> Self {
+        Self {
+            mine: collect_base_pairs(base, mine),
+            theirs: collect_base_pairs(base, theirs),
+        }
+    }
+
+    fn pair(
+        &self,
+        mine: &DocBlock,
+        theirs: &DocBlock,
+    ) -> (Option<&'a DocBlock>, Option<&'a DocBlock>) {
+        (
+            self.mine.get(&(mine as *const DocBlock)).copied(),
+            self.theirs.get(&(theirs as *const DocBlock)).copied(),
+        )
+    }
+}
+
+struct Proposals<'a> {
+    base: AlignmentPairs<'a>,
+    artifact: Option<AlignmentPairs<'a>>,
+    parse: ParsePage,
+}
+
+impl<'a> Proposals<'a> {
+    fn new(
+        base: &'a [DocBlock],
+        mine: &'a [DocBlock],
+        theirs: &'a [DocBlock],
+        artifact: Option<&'a [DocBlock]>,
+        parse: ParsePage,
+    ) -> Self {
+        Self {
+            base: AlignmentPairs::new(base, mine, theirs),
+            artifact: artifact.map(|doc| AlignmentPairs::new(doc, mine, theirs)),
+            parse,
+        }
+    }
+
+    fn body(
+        &self,
+        base: (Option<&DocBlock>, Option<&DocBlock>),
+        mine: &DocBlock,
+        theirs: &DocBlock,
+    ) -> Option<MergedProposal> {
+        let (text, source) =
+            if let Some(text) = merged_body(base.0, base.1, mine, theirs, self.parse) {
+                (text, MergedSource::Computed)
+            } else {
+                let (left, right) = self.artifact.as_ref()?.pair(mine, theirs);
+                (
+                    artifact_body(left, right, mine, theirs, self.parse)?,
+                    MergedSource::Artifact,
+                )
+            };
+        Some(MergedProposal { text, source })
+    }
+}
+
 /// Map each of `side`'s blocks (by identity) to its aligned base block, using
 /// the same alignment machinery as the diff. Content-equal subtrees pair their
 /// descendants positionally (identical shape); aligned modified pairs recurse.
-fn collect_base_pairs<'a>(base: &'a [DocBlock], side: &'a [DocBlock], out: &mut BasePairs<'a>) {
+fn collect_base_pairs<'a>(base: &'a [DocBlock], side: &'a [DocBlock]) -> BasePairs<'a> {
     fn walk<'a>(nodes: &[Node<'a>], out: &mut BasePairs<'a>) {
         for node in nodes {
             if let Node::Both {
@@ -289,7 +334,9 @@ fn collect_base_pairs<'a>(base: &'a [DocBlock], side: &'a [DocBlock], out: &mut 
             pair_equal_subtrees(b, s, out);
         }
     }
-    walk(&align_nodes(base, side, ""), out);
+    let mut pairs = HashMap::new();
+    walk(&align_nodes(base, side, ""), &mut pairs);
+    pairs
 }
 
 /// GH #901: a block whose body the opening suggestions discard on BOTH sides
@@ -360,13 +407,7 @@ fn keep_one_of_a_block_suggested_away_twice(rows: &mut [DiffRow]) {
 
 /// Classify each aligned row against the base. `rows` and `nodes` have the same
 /// shape by construction (both come from the same `align_nodes` output).
-fn annotate_rows(
-    rows: &mut [DiffRow],
-    nodes: &[Node],
-    base_of_mine: &BasePairs,
-    base_of_theirs: &BasePairs,
-    artifacts: Option<(&BasePairs, &BasePairs)>,
-) {
+fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
     for (row, node) in rows.iter_mut().zip(nodes.iter()) {
         match node {
             Node::Both {
@@ -382,8 +423,7 @@ fn annotate_rows(
                 // The row decision picks this block's BODY (children have their
                 // own rows), so classify the body only.
                 if mine.raw != theirs.raw {
-                    let base_mine = base_of_mine.get(&(*mine as *const DocBlock)).copied();
-                    let base_theirs = base_of_theirs.get(&(*theirs as *const DocBlock)).copied();
+                    let (base_mine, base_theirs) = proposals.base.pair(mine, theirs);
                     let mine_changed = base_mine.is_none_or(|b| b.raw != mine.raw);
                     let theirs_changed = base_theirs.is_none_or(|b| b.raw != theirs.raw);
                     let (verdict, suggestion) = match (mine_changed, theirs_changed) {
@@ -399,42 +439,26 @@ fn annotate_rows(
                     row.verdict = Some(verdict);
                     row.suggestion = suggestion.map(str::to_string);
                     if let (true, true) = (mine_changed, theirs_changed) {
-                        // PRECEDENCE: a composition of two disjoint edits is a
-                        // stronger claim than a third party's guess, so the
-                        // artifact is consulted only where the computation
-                        // declines. Same order in the apply path.
-                        if let Some(text) = merged_body(base_mine, base_theirs, mine, theirs) {
+                        if let Some(proposal) =
+                            proposals.body((base_mine, base_theirs), mine, theirs)
+                        {
                             row.suggestion = Some("merged".to_string());
-                            row.merged = Some(MergedProposal {
-                                text,
-                                source: MergedSource::Computed,
-                            });
-                        } else if let Some(text) = artifact_body_for(artifacts, mine, theirs) {
-                            row.suggestion = Some("merged".to_string());
-                            row.merged = Some(MergedProposal {
-                                text,
-                                source: MergedSource::Artifact,
-                            });
+                            row.merged = Some(proposal);
                         }
                     }
                 }
-                annotate_rows(
-                    &mut row.children,
-                    children,
-                    base_of_mine,
-                    base_of_theirs,
-                    artifacts,
-                );
+                annotate_rows(&mut row.children, children, proposals);
             }
             // Added row (winner-only). Absent from base → mine added it (keep).
             // Present and unchanged → theirs deleted it (suggest the deletion).
             // Present but edited by mine while theirs deleted it → conflict.
             Node::Mine { block, .. } => {
-                let (verdict, suggestion) = match base_of_mine.get(&(*block as *const DocBlock)) {
-                    None => (Diff3Verdict::MineOnly, Some("mine")),
-                    Some(b) if *b == *block => (Diff3Verdict::TheirsOnly, Some("theirs")),
-                    Some(_) => (Diff3Verdict::BothChanged, None),
-                };
+                let (verdict, suggestion) =
+                    match proposals.base.mine.get(&(*block as *const DocBlock)) {
+                        None => (Diff3Verdict::MineOnly, Some("mine")),
+                        Some(b) if *b == *block => (Diff3Verdict::TheirsOnly, Some("theirs")),
+                        Some(_) => (Diff3Verdict::BothChanged, None),
+                    };
                 row.verdict = Some(verdict);
                 row.suggestion = suggestion.map(str::to_string);
             }
@@ -442,11 +466,12 @@ fn annotate_rows(
             // (suggest pulling it in). Present and unchanged → mine deleted it
             // (suggest skipping). Present but edited by theirs → conflict.
             Node::Theirs { block, .. } => {
-                let (verdict, suggestion) = match base_of_theirs.get(&(*block as *const DocBlock)) {
-                    None => (Diff3Verdict::TheirsOnly, Some("theirs")),
-                    Some(b) if *b == *block => (Diff3Verdict::MineOnly, Some("mine")),
-                    Some(_) => (Diff3Verdict::BothChanged, None),
-                };
+                let (verdict, suggestion) =
+                    match proposals.base.theirs.get(&(*block as *const DocBlock)) {
+                        None => (Diff3Verdict::TheirsOnly, Some("theirs")),
+                        Some(b) if *b == *block => (Diff3Verdict::MineOnly, Some("mine")),
+                        Some(_) => (Diff3Verdict::BothChanged, None),
+                    };
                 row.verdict = Some(verdict);
                 row.suggestion = suggestion.map(str::to_string);
             }
@@ -467,30 +492,14 @@ fn merged_body(
     base_theirs: Option<&DocBlock>,
     mine: &DocBlock,
     theirs: &DocBlock,
+    parse: ParsePage,
 ) -> Option<String> {
     let (base_mine, base_theirs) = (base_mine?, base_theirs?);
     if base_mine.raw != base_theirs.raw {
         return None;
     }
     let text = crate::text_merge::merge_disjoint(&base_mine.raw, &mine.raw, &theirs.raw)?;
-    merged_body_is_valid(&text, mine.is_org).then_some(text)
-}
-
-/// [`artifact_body`] for a row, given the pair of artifact maps (or `None` when
-/// no artifact document reached this diff/merge at all). Kept next to the maps
-/// so the diff and the apply do the same two lookups.
-fn artifact_body_for(
-    artifacts: Option<(&BasePairs, &BasePairs)>,
-    mine: &DocBlock,
-    theirs: &DocBlock,
-) -> Option<String> {
-    let (art_of_mine, art_of_theirs) = artifacts?;
-    artifact_body(
-        art_of_mine.get(&(mine as *const DocBlock)).copied(),
-        art_of_theirs.get(&(theirs as *const DocBlock)).copied(),
-        mine,
-        theirs,
-    )
+    merged_body_is_valid(&text, mine.is_org, parse).then_some(text)
 }
 
 /// The merge tool's own proposed body for one aligned `BothChanged` pair, or
@@ -509,6 +518,7 @@ fn artifact_body(
     art_theirs: Option<&DocBlock>,
     mine: &DocBlock,
     theirs: &DocBlock,
+    parse: ParsePage,
 ) -> Option<String> {
     let (art_mine, art_theirs) = (art_mine?, art_theirs?);
     if art_mine.raw != art_theirs.raw {
@@ -518,7 +528,7 @@ fn artifact_body(
     if *text == mine.raw || *text == theirs.raw {
         return None;
     }
-    merged_body_is_valid(text, mine.is_org).then(|| text.to_string())
+    merged_body_is_valid(text, mine.is_org, parse).then(|| text.to_string())
 }
 
 /// Whether a merged body still IS one block: serialized the way the page
@@ -530,7 +540,7 @@ fn artifact_body(
 /// line that now starts a new bullet, an unbalanced `:LOGBOOK:` drawer, an org
 /// body that breaks its headline. Such a body is never offered and never
 /// applied; the org firewall at write time remains the final authority.
-fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
+fn merged_body_is_valid(merged: &str, is_org: bool, parse: ParsePage) -> bool {
     // Complementary disjoint deletions can compose to an empty body. Emptying
     // the block is a deletion the user must choose deliberately — it is never
     // offered (or applied) as a "merge" of the two sides.
@@ -552,7 +562,8 @@ fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
     if is_org && !crate::org::org_round_trips(&serialized) {
         return false;
     }
-    let reparsed = parse_text(&serialized, is_org);
+    let format = if is_org { Format::Org } else { Format::Md };
+    let (reparsed, _) = parse(format, &serialized, false);
     reparsed.pre_block.is_none()
         && reparsed.roots.len() == 1
         && reparsed.roots[0].children.is_empty()
@@ -953,8 +964,9 @@ pub fn merge_blocks(
     mine: &[DocBlock],
     theirs: &[DocBlock],
     decisions: &std::collections::HashMap<String, String>,
+    parse: ParsePage,
 ) -> Result<Vec<DocBlock>, MergeRefused> {
-    merge_blocks3(None, mine, theirs, None, decisions)
+    merge_blocks3(None, mine, theirs, None, decisions, parse)
 }
 
 /// 3-way form of [`merge_blocks`]: with `base` present, a row may also decide
@@ -976,28 +988,14 @@ pub fn merge_blocks3(
     theirs: &[DocBlock],
     artifact: Option<&[DocBlock]>,
     decisions: &std::collections::HashMap<String, String>,
+    parse: ParsePage,
 ) -> Result<Vec<DocBlock>, MergeRefused> {
-    let mut base_of_mine = BasePairs::new();
-    let mut base_of_theirs = BasePairs::new();
-    if let Some(base) = base {
-        collect_base_pairs(base, mine, &mut base_of_mine);
-        collect_base_pairs(base, theirs, &mut base_of_theirs);
-    }
-    let mut art_of_mine = BasePairs::new();
-    let mut art_of_theirs = BasePairs::new();
-    if let Some(artifact) = artifact {
-        collect_base_pairs(artifact, mine, &mut art_of_mine);
-        collect_base_pairs(artifact, theirs, &mut art_of_theirs);
-    }
-    let bases = base.map(|_| (&base_of_mine, &base_of_theirs));
-    let artifacts = artifact.map(|_| (&art_of_mine, &art_of_theirs));
     let nodes = align_nodes(mine, theirs, "");
     let mut owned = std::collections::HashSet::new();
     owned_ids(&nodes, decisions, &mut owned);
     let ctx = MergeCtx {
         decisions,
-        bases,
-        artifacts,
+        proposals: base.map(|base| Proposals::new(base, mine, theirs, artifact, parse)),
         owned: &owned,
     };
     nodes_to_merged(&nodes, &ctx)
@@ -1005,8 +1003,7 @@ pub fn merge_blocks3(
 
 struct MergeCtx<'a> {
     decisions: &'a std::collections::HashMap<String, String>,
-    bases: Option<(&'a BasePairs<'a>, &'a BasePairs<'a>)>,
-    artifacts: Option<(&'a BasePairs<'a>, &'a BasePairs<'a>)>,
+    proposals: Option<Proposals<'a>>,
     /// Persisted ids the merged page keeps on a block in its own place (every
     /// output block except a conflict copy pulled in beside the winner).
     owned: &'a std::collections::HashSet<String>,
@@ -1057,12 +1054,7 @@ fn owned_ids(
 }
 
 fn nodes_to_merged(nodes: &[Node], ctx: &MergeCtx) -> Result<Vec<DocBlock>, MergeRefused> {
-    let MergeCtx {
-        decisions,
-        bases,
-        artifacts,
-        owned,
-    } = *ctx;
+    let (decisions, owned) = (ctx.decisions, ctx.owned);
     let mut out = Vec::new();
     for n in nodes {
         match n {
@@ -1089,25 +1081,16 @@ fn nodes_to_merged(nodes: &[Node], ctx: &MergeCtx) -> Result<Vec<DocBlock>, Merg
                         out.push(strip_held_ids(theirs, owned));
                     }
                     Decision::Merged => {
-                        let Some((base_of_mine, base_of_theirs)) = bases else {
-                            return Err(refused(id, NO_BASE));
-                        };
-                        // SAME precedence as the diff — computed first, the
-                        // merge tool's artifact only where it declines — so the
-                        // user is written the body they were shown.
-                        let text = merged_body(
-                            base_of_mine.get(&(*mine as *const DocBlock)).copied(),
-                            base_of_theirs.get(&(*theirs as *const DocBlock)).copied(),
-                            mine,
-                            theirs,
-                        )
-                        .or_else(|| artifact_body_for(artifacts, mine, theirs))
-                        .ok_or_else(|| refused(id, NOT_MERGEABLE))?;
+                        let proposals =
+                            ctx.proposals.as_ref().ok_or_else(|| refused(id, NO_BASE))?;
+                        let proposal = proposals
+                            .body(proposals.base.pair(mine, theirs), mine, theirs)
+                            .ok_or_else(|| refused(id, NOT_MERGEABLE))?;
                         // Same shape as keep-mine/keep-theirs: one body, the
                         // children's own decisions.
                         out.push(rebuild_with_raw(
                             mine,
-                            text,
+                            proposal.text,
                             nodes_to_merged(children, ctx)?,
                         ));
                     }

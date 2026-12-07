@@ -3,6 +3,7 @@ use super::*;
 use tine_base::format::Format;
 use tine_core::cm_check;
 use tine_store::io_error::MergeRefused;
+use tine_store::parsed_text::parse;
 
 struct Case {
     source: String,
@@ -99,12 +100,16 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
             &rename,
             fmt,
             cm_check::Expect::Survivor {
-                source: &cm_check::observe(src, fmt, names),
-                target: &cm_check::observe(dst, fmt, names),
+                source: &cm_check::observe(src, fmt, names, parse),
+                target: &cm_check::observe(dst, fmt, names, parse),
             },
         );
         assert!(
-            cm_check::matches(&expected, &cm_check::observe(&after, fmt, names), true),
+            cm_check::matches(
+                &expected,
+                &cm_check::observe(&after, fmt, names, parse),
+                true
+            ),
             "{}",
             label()
         );
