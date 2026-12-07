@@ -16,8 +16,7 @@ import { loadedDayDestination, pageTarget as routePageTarget, type PageTarget } 
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
-import { ShareIcon } from "./ShareIcon";
-import { QuickShareAll } from "./QuickShareAll";
+import { QuickShareAll, ShareIcon } from "../references";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
@@ -37,20 +36,17 @@ import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
 import { readJournalTarget } from "../journalsNavigation";
 import { Block, OutlineScopeContext } from "../render";
-import { TaggedPages } from "./TaggedPages";
-import { AliasGroupHeader } from "../render/AliasGroup";
-import { LinkedReferences } from "./LinkedReferences";
+import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { FailureBoundary } from "./FailureBoundary";
 import { PageOpeningRow } from "../render/PageOpeningRow";
-import { UnlinkedReferences } from "./UnlinkedReferences";
-import { JournalSectionsHeader, TodaySections } from "./TodaySections";
+import { JournalSectionsHeader, TodaySections, UnlinkedReferences } from "../references";
 import { SheetTable } from "../sheet";
-import { TodayTaskSummary } from "./TodayTaskSummary";
+import { TodayTaskSummary } from "../references";
 import { selectedThemePresentation } from "../themeGallery";
-import { NamespaceCrumb, NamespaceHierarchy } from "./Namespace";
-import { visibleBody, isRenderHiddenPageProp } from "../render/block";
-import { InlineText, PageRef } from "../render";
+import { NamespaceCrumb, NamespaceHierarchy } from "../references";
+import { isRenderHiddenPageProp } from "../render/block";
+import { crumbLineLabel, InlineText, PageRef } from "../render";
 import { EmojiText } from "../render/emoji";
 import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
@@ -69,11 +65,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { isElementNode, newIntersectionObserver, onAppReturn, requestFrame, useOwnerWindow, useWindowId } from "../windowRealm";
 import { captureReadingViewport } from "./readingViewportAnchor";
-import { revealCommentMarginFor } from "../commentMargin";
-import { createMarginSurface } from "./MarginColumn";
-import { MarginContext } from "./marginContext";
-import { CommentResolutionScope } from "./CommentResolutionScope";
-import { CommentSurface } from "./CommentSurface";
+import { CommentResolutionScope, CommentSurface, MarginContext, createMarginSurface, revealCommentMarginFor } from "../comments";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { SeenHeader, SeenRemoved, SeenRows } from "../seen/SeenHeader";
 import { createPageSeen } from "../seen/pageSeen";
@@ -946,7 +938,6 @@ function ZoomedView(props: { id: string }): JSX.Element {
     const owner = pageByName(pageName());
     return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
   };
-  const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
   const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
   const owner = createOutlineOwner({ surface: editSurface(), scope });
@@ -981,7 +972,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
                 onClick={(e) => open(aid, whereOf(e), { router })}
                 onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
-                <InlineText text={crumb(aid)} format={formatForBlock(aid)} />
+                <InlineText text={crumbLineLabel(docNode(aid).raw, formatForBlock(aid))} format={formatForBlock(aid)} />
               </a>
             </>
           )}

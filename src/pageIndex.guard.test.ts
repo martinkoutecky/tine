@@ -21,7 +21,7 @@ const OWNER_READER = "src/inventoryRows.ts";
 const DIRECT_RESOLVE = new Set([
   "src/graph.ts",
   "src/renameHelpers.ts",
-  "src/components/QuickSwitcher.tsx",
+  "src/references/view/QuickSwitcher.tsx",
   "src/query/QueryWorkspace.tsx",
   "src/publishedPermalink.ts",
 ]);

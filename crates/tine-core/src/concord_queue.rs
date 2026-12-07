@@ -689,6 +689,8 @@ mod tests {
             &crate::doc::parse(sides.base.as_deref().expect("ancestor recovered")),
             &crate::doc::parse(&sides.mine),
             &crate::doc::parse(&sides.theirs),
+            None,
+            |_, text, _| (crate::doc::parse(text), None),
         );
         assert!(diff.three_way);
         let suggestions: Vec<_> = diff

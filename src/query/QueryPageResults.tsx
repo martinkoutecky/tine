@@ -7,7 +7,7 @@ import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import type { QueryHit } from "../types";
 import type { QueryPresentation } from "../routeTypes";
 import { pageRowFieldValue, type ViewSettings } from "./index";
-import { buildSearchExcerpt } from "../components/SearchResultRow";
+import { buildSearchExcerpt } from "../references";
 
 export type QueryPageHit = Extract<QueryHit, { entity: "page" }>;
 

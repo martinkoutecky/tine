@@ -35,7 +35,7 @@ fn header_coverage_work_is_linear() {
 }
 
 fn observe(text: &str, format: Format) -> Content {
-    super::observe(text, format, NAMES)
+    super::observe(text, format, NAMES, fixture_reader::parse)
 }
 
 fn md(text: &str) -> Content {
@@ -598,9 +598,13 @@ fn observe_parses_the_document_once() {
         ("- k:: v\n  - kid\n- z\n", Format::Md),
         ("#+title: A\n* h :t:\n** k\n", Format::Org),
     ] {
-        observe::DOCUMENT_PARSES.with(|n| n.set(0));
+        fixture_reader::DOCUMENT_PARSES.with(|n| n.set(0));
         observe(text, format);
-        assert_eq!(observe::DOCUMENT_PARSES.with(|n| n.get()), 1, "{text:?}");
+        assert_eq!(
+            fixture_reader::DOCUMENT_PARSES.with(|n| n.get()),
+            1,
+            "{text:?}"
+        );
     }
 }
 

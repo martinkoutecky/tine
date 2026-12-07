@@ -5,7 +5,7 @@ import { CreatePageRefusal, flushPage, pageByName, resetStore, setRaw } from "..
 import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openSwitcher } from "../ui";
 import type { PageDto, PageRead } from "../types";
-import { QuickSwitcher } from "./QuickSwitcher";
+import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { materializeQueryWorkspace } from "../query/QueryWorkspace";
 import { setToasts, toasts } from "../toasts";
 import { STALE_VERSION } from "../document/host/protocol";

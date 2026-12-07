@@ -4,21 +4,16 @@ import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
-import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { Sidebar } from "./components/Sidebar";
 import { JournalsIcon } from "./components/JournalsIcon";
-import { ShareIcon } from "./components/ShareIcon";
+import { ShareIcon } from "./references";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./components/Page";
 import { QueryWorkspace } from "./query/ui";
 import { ConflictOverview } from "./components/ConflictOverview";
-import { AllPages } from "./components/AllPages";
-import { Namespaces } from "./components/Namespaces";
+import { AllPages, Namespaces } from "./references";
 import { AllGraphs } from "./components/AllGraphs";
-// pdf.js (~hundreds of KB) is heavy and most sessions never open a PDF — load
-// the viewer only when one is opened.
-const KeyedPdfViewer = lazy(() =>
-  import("./components/PdfViewer").then((m) => ({ default: m.KeyedPdfViewer }))
-);
+import { KeyedPdfViewer } from "./pdf";
 import { TabBar, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./components/TabBar";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TopbarOverflowMenu } from "./components/TopbarOverflowMenu";
@@ -42,7 +37,7 @@ import {
   MobileDrawerPanel,
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
-import { InPageFind } from "./components/InPageFind";
+import { InPageFind } from "./references";
 import { installKeybindings } from "./keybindings";
 import { installFileDrop } from "./filedrop";
 import { installBlockSelectionDrag } from "./blockDrag";
@@ -99,8 +94,7 @@ import { initRefCompletionSettings } from "./refCompletionSettings";
 import { initPasteSettings } from "./pasteSettings";
 import { initHoverPreviewSettings } from "./hoverPreviewSettings";
 import { initNavSettings, mobileNavigationAtBottom, showWorkspaces } from "./navSettings";
-import { initCommentIdentity } from "./commentIdentity";
-import { initCommentNamePrompt, probeGraphGit } from "./commentNamePrompt";
+import { initCommentIdentity, initCommentNamePrompt, probeGraphGit } from "./comments";
 import { initLocalFileSettings } from "./localFileSettings";
 import { loadLinkSchemeSettings } from "./linkSchemeSettings";
 import { initAssetSettings } from "./assetSettings";
@@ -125,8 +119,7 @@ import { createSafeCloseCoordinator } from "./safeClose";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
-import { currentPdfOwnership, drainPdfWork } from "./pdfOwnership";
-import { hlsPageName } from "./pdf";
+import { currentPdfOwnership, drainPdfWork, hlsPageName } from "./pdf";
 import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { installSessionActivity } from "./sessionActivity";

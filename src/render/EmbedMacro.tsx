@@ -7,14 +7,14 @@ import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, formatForBlock, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "./blockTrail";
-import { visibleBody } from "./block";
+import { crumbLineLabel } from "./block";
 import { CollapseSurfaceContext } from "./BlockView";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { hostFolded } from "../components/macroFold";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget";
 import { changed, pageChangeKey } from "../changeKeys";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references";
 import { PageEmbedHeader } from "./PageEmbedHeader";
 import { InlineText, PageRef } from "./inline";
 import { styleKnobValues } from "../styleKnobs";
@@ -28,7 +28,7 @@ import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";
 import { pageTarget as routePageTarget, open, whereOf, type OpenTarget } from "../navigation";
 import { PaneContext } from "../paneContext";
-import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../refOccurrence";
+import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with
  *  it, the embed offers Edit link and Remove for this one occurrence (GH #417). */
@@ -181,7 +181,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                     event.stopPropagation();
                     if (!docNode(id)) return;
                     open(id, whereOf(event), { source: pane?.paneId, show: "ref" });
-                  }}><InlineText text={visibleBody(docNode(id)?.raw ?? "", formatForBlock(id))[0] || "…"} format={formatForBlock(id)} /></span></>}</For>
+                  }}><InlineText text={crumbLineLabel(docNode(id)?.raw ?? "", formatForBlock(id))} format={formatForBlock(id)} /></span></>}</For>
               </Show>
             </div>
           </Show>

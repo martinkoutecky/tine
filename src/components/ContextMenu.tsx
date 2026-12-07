@@ -1,7 +1,7 @@
 import { imeOwnsKey } from "../shortcutKey";
 import { PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "../pageIconImage";
-import { toggleCommentMargin } from "../commentMargin";
-import { commentMarginHidden } from "../commentMarginPref";
+import { toggleCommentMargin } from "../comments";
+import { commentMarginHidden } from "../comments";
 import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenState";
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { focusOnMount } from "../focusOnMount";
@@ -32,9 +32,9 @@ import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, togg
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds, cellSel, cellOwner } from "../actions";
 import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
-import { removeAuthor, removeAuthorTarget } from "../blockRefActions";
-import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../refOccurrence";
-import { collapseComments, commentOnRenderedSelection, renderedSelectionIn } from "../commentActions";
+import { removeAuthor, removeAuthorTarget } from "../references";
+import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
+import { collapseComments, commentOnRenderedSelection, renderedSelectionIn } from "../comments";
 import { threadRootOf } from "../document";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";

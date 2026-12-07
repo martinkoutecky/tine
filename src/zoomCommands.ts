@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { node as docNode } from "./document";
 import { hasSelection, paneSurface, topSelected } from "./actions";
 import { captureHistoryEditorContext, editingId, restoreHistoryEditorContext, type HistoryEditorContext } from "./editorController";
-import { commandTargetIds } from "./blockRefActions";
+import { commandTargetIds } from "./references";
 import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "./navigation";
 import { pushToast } from "./toasts";
 

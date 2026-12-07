@@ -211,6 +211,9 @@ pub tine_query::ir::Leaf::Attr
 pub tine_query::ir::Leaf::Attr::attr: tine_query::ir::Attr
 pub tine_query::ir::Leaf::Attr::op: tine_query::ir::CmpOp
 pub tine_query::ir::Leaf::Attr::value: tine_query::ir::Value
+pub tine_query::ir::Leaf::Exists
+pub tine_query::ir::Leaf::Exists::anchor: tine_query::ir::Anchor
+pub tine_query::ir::Leaf::Exists::pred: alloc::boxed::Box<tine_query::ir::Filter>
 pub tine_query::ir::Leaf::Near
 pub tine_query::ir::Leaf::Near::dir: tine_query::ir::NearDir
 pub tine_query::ir::Leaf::Near::k: u32

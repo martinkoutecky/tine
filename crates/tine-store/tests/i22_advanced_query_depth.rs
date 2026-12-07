@@ -1,7 +1,7 @@
 //! I-22 (og C3 L01): an advanced query's recursive consumers must agree with
 //! the admission depth bound. The guard (`query_nesting_within_limit`) reads a
 //! quoted `:where "(and (and …))"` as a string at depth 0, but the clause
-//! scanner collected the quoted nest as a group and `flatten_single_branch_groups`
+//! scanner collected the quoted nest as a group and the clause opener
 //! recursed once per `(and`: a 60 KiB query (under the 64 KiB cap) overflowed
 //! the stack and aborted the process on every render of that query — a
 //! crash-loop when it sits on an always-shown journal or in :default-queries.

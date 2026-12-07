@@ -9,7 +9,7 @@ import { setDoc } from "../document/model";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { QueryGroups } from "./QueryGroup";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { mainPaneRouter } from "../navigation/router";
 import { expectOrderedIn } from "../testOrder.test.support";
 import { current } from "../navigation";

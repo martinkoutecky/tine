@@ -10,7 +10,7 @@
  *  The style knobs layer (`#tine-knobs`, src/styleKnobs.ts) is silenced by the
  *  same switch. */
 import { createSignal } from "solid-js";
-import { CUSTOM_CSS_STYLE_ID, ensureLsShimStyle } from "./lsShim";
+import { CUSTOM_CSS_STYLE_ID, ensureLsShimStyle } from "./plugins/lsShim";
 import { setKnobsSafeMode } from "./styleKnobs";
 import { ensureThemeStyle } from "./themeGallery";
 

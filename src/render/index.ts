@@ -1,7 +1,8 @@
-/** Window components that draw blocks, properties and references from the existing render model. */
+/** Window components that draw blocks, properties and references from the existing render model, and the one line that labels an ancestor block. */
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
 export { AstBody, BodySourceContext, calloutLead, renderBlocks } from "./body";
+export { crumbLineLabel } from "./block";
 export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";
 export { PeekPopup } from "./PeekPopup";

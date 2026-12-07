@@ -20,11 +20,11 @@ import {
 } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { Sidebar } from "./Sidebar";
-import { LinkedReferences } from "./LinkedReferences";
-import { UnlinkedReferences } from "./UnlinkedReferences";
+import { LinkedReferences } from "../references/view/LinkedReferences";
+import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { BlockReferences } from "../render/BlockReferences";
 import { Block } from "../render/BlockView";
-import { NamespaceHierarchy, NamespaceMacro } from "./Namespace";
+import { NamespaceHierarchy, NamespaceMacro } from "../references/view/Namespace";
 import { RightSidebar } from "./RightSidebar";
 import { PageView } from "./Page";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";

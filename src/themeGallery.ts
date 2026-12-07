@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import { filePref, readFileString } from "./prefs";
-import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID, ensureLsShimStyle } from "./lsShim";
+import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID, ensureLsShimStyle } from "./plugins/lsShim";
 import { galleryThemeById, galleryThemes } from "./styles/themes";
 import { installedThemeByKey } from "./themes/manager";
 import type { ThemePresentation } from "./themes/manifest";

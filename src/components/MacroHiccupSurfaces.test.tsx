@@ -6,7 +6,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setGraphMeta } from "../graphSession";
 import type { BlockDto, PageDto } from "../types";
-import { LiveRefGroup } from "./LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { RefBlocks } from "../render/RefBlocks";
 
 beforeAll(async () => {
