@@ -51,7 +51,7 @@ function load(raw: string, view: ViewSettings): void {
     const parsed = await parse(...args);
     return { ...parsed, view: { ...parsed.view, ...view }, block_presentation: "board" };
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
 }

@@ -32,9 +32,9 @@ function engine(sorted = false, kind: "og" | "tql" | "advanced" = "advanced") {
     return { query: { anchor: "block", filter: { kind: "raw", text: form, diagnostic_kind: "not_applicable" },
       source: { kind, original: form, og_options: opts } }, view: sorted ? { sort: [["content", "asc"]] } : {}, legacy_table: readEdnOptions(opts)?.table ?? false };
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{ page: "Tasks", kind: "page", blocks: [
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [
     { id: "hit", raw: "TODO buy apples", children: [], collapsed: false, breadcrumb: ["Shopping parent"] },
-  ] }], { ran: ["task"], ignored: [], supported: true }));
+  ] }], { ran: ["task"], ignored: [], supported: true }) });
 }
 
 it.each([false, true, undefined, null])("advanced grouped list honors breadcrumb %s and keeps its page heading", async (value) => {

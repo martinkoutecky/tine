@@ -47,7 +47,7 @@ for (const surface of ["query", "ref"] as const) {
           return [{ page: "Source", kind: "page", blocks: rows }] satisfies RefGroup[];
         };
         const [revision, setRevision] = createSignal(0);
-        const read = vi.fn(async () => publish());
+        const read = vi.fn(async () => ({ rev: "0", answer: publish() }));
         const root = document.createElement("div");
         document.body.append(root);
         const dispose = render(() => {
@@ -126,8 +126,8 @@ for (const surface of ["query", "ref"] as const) {
       } as PageRead);
       const header: BlockDto[] = properties ? [{ id: "page-property:Page:source", raw: "tags:: [[Target]]",
         collapsed: false, children: [], page_property: true }] : [];
-      const read = vi.fn(async () => [{ page: "Source", kind: "page",
-        blocks: [...header, ...pageToDto("Source")!.blocks] }] satisfies RefGroup[]);
+      const read = vi.fn(async () => ({ rev: "0", answer: [{ page: "Source", kind: "page",
+        blocks: [...header, ...pageToDto("Source")!.blocks] }] satisfies RefGroup[] }));
       const root = document.createElement("div");
       document.body.append(root);
       const dispose = render(() => {

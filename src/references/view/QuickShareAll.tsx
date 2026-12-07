@@ -66,10 +66,10 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
       if (parsed.kind === "stale") return;
       const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
       if (result.kind === "stale") return;
-      if (result.value.anchor !== "block" || result.value.exceeded) throw new Error(t("quick-share-all-incomplete"));
+      if (result.value.answer.anchor !== "block" || result.value.answer.exceeded) throw new Error(t("quick-share-all-incomplete"));
       const seen = new Set<string>();
       await initQueryExportBudget();
-      for (const group of result.value.groups) for (const block of group.blocks) {
+      for (const group of result.value.answer.groups) for (const block of group.blocks) {
         if (!owner()) return;
         const folder = block.properties?.find(([key]) => key.toLowerCase() === EXPORT_PROPERTY)?.[1].trim();
         if (folder) {

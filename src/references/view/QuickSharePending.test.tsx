@@ -65,7 +65,7 @@ async function bindDisk(initial: PageRead[]) {
   vi.spyOn(b, "getPage").mockImplementation(async (name: string) => structuredClone([...files.values()].find((dto) => dto.name === name) ?? null));
   // The engine's `(property tine.share)`: every block on disk carrying it, with its parsed properties.
   vi.spyOn(b, "parseQuery").mockResolvedValue({ query: { anchor: "block" }, view: {} } as never);
-  vi.spyOn(b, "queryRun").mockImplementation(async () => ({
+  vi.spyOn(b, "queryRun").mockImplementation(async () => ({ rev: "0", answer: {
     anchor: "block", total: 0, exceeded: false, report: { supported: true },
     groups: [...files.values()].map((dto) => {
       const flat: BlockDto[] = [];
@@ -73,7 +73,7 @@ async function bindDisk(initial: PageRead[]) {
       walk(dto.blocks);
       return { page: dto.name, kind: "page", blocks: flat.filter((x) => x.raw.includes("tine.share::")) };
     }).filter((group) => group.blocks.length),
-  }) as never);
+  } }) as never);
   vi.spyOn(b, "quickShareList").mockImplementation(async () => listing());
   vi.spyOn(b, "quickSharePrepare").mockResolvedValue({ prepareId: "p1", shareId: RECORD, preview: { title: "Notes",
     pages: [{ name: "Notes", path: "pages/Notes.md", journal: false }], leftOut: [], payloadBytes: 10, envelopeBytes: 20 } });

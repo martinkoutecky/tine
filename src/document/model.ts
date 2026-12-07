@@ -3,7 +3,7 @@ import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { batch, createRoot, createMemo, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { acceptedBlockIdentityClaims, existingBlockId } from "../blockIdentity";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { ownerPath, resolvedTarget } from "../pageIndex";
 import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
@@ -483,7 +483,7 @@ export function setPageKind(name: string, id: string, kind: PageKind): void {
 /** Source format for a loaded page or its physical owner in the shared inventory.
  *  Only an unknown/new page falls back to the graph's preferred format. */
 export function formatForPage(name: string | undefined, kind?: PageKind, path?: string): Format {
-  return sourceFormatForPage(name, kind, path) ?? graphMeta()?.preferred_format ?? "md";
+  return sourceFormatForPage(name, kind, path) ?? graphConfig().preferred_format;
 }
 
 /** Read the supplied result format or resolve it in O(1) from a path or name.

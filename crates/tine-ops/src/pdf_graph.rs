@@ -515,7 +515,7 @@ fn annotation_dto(
     let fmt = format(&annotation.page);
     let prior = annotation
         .prior()
-        .map(|raw| tine_store::parsed_text::parse(fmt, raw, false).0);
+        .map(|raw| tine_core::doc::parse_page(fmt, raw, false).0);
     let doc = pdf::merge_hls_page_for_format(
         prior.as_ref(),
         pdf_name,

@@ -7,7 +7,6 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_store::io_error::store_error;
-use tine_store::parsed_text::parse;
 
 use tine_base::format::Format;
 use tine_core::cm_check;
@@ -516,7 +515,7 @@ fn sites_outside_aliases<'a>(
         if let Some(text) = read_text(store, id)? {
             skipped = plan.skips(id, &text);
             let format = Format::from_path(id.as_str().as_ref());
-            let content = cm_check::observe(&text, format, plan.config.file_name_format, parse);
+            let content = cm_check::observe(&text, format, plan.config.file_name_format);
             let headers = (content.header.iter())
                 .filter(|header| header.role != cm_check::HeaderRole::Aliases)
                 .map(|header| &header.text);

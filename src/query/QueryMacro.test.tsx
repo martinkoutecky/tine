@@ -74,7 +74,7 @@ function readQuery(text: string, dialect: QueryTextDialect, properties: [string,
 /** State what `query_run` answers: these block groups. */
 function mockRun(groups: RefGroup[] | (() => RefGroup[]), report?: Parameters<typeof blockRunResult>[1]) {
   return vi.spyOn(backend(), "queryRun").mockImplementation(async () =>
-    blockRunResult(typeof groups === "function" ? groups() : groups, report));
+    ({ rev: "0", answer: blockRunResult(typeof groups === "function" ? groups() : groups, report) }));
 }
 
 beforeEach(() => {
@@ -184,12 +184,12 @@ function loadDamagedQueryDoc(raw: string) {
     const parsed = readQuery(text, dialect, properties);
     return text === "" ? { ...parsed, query: { ...parsed.query, anchor: "page", filter: { kind: "true" } } } : parsed;
   });
-  vi.mocked(backend().queryRun).mockResolvedValue({
+  vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: {
     anchor: "page", pages: [
       { path: "pages/Sheet.md", name: "Sheet", kind: "page", properties: [] },
       { path: "pages/Other.md", name: "Other", kind: "page", properties: [] },
     ], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 2, exceeded: false,
-  });
+  } });
 }
 
 describe("QueryMacro sheet integration", () => {
@@ -201,7 +201,7 @@ describe("QueryMacro sheet integration", () => {
     loadQueryDoc(`{{${body}}}\n${config}`.trimEnd());
     const org = { format: "org" } as const;
     const markdown = { format: "md" } as const;
-    vi.mocked(backend().queryRun).mockResolvedValue(blockRunResult([{
+    vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Cold source", kind: "page", ...org,
       blocks: [{ id: "cold-org", raw: "/Org title/\n:PROPERTIES:\n:CUSTOM: value\n:END:",
         children: [], collapsed: false }],
@@ -211,7 +211,7 @@ describe("QueryMacro sheet integration", () => {
     }, {
       page: "Unknown source", kind: "page",
       blocks: [{ id: "pathless", raw: "_Literal title_", children: [], collapsed: false }],
-    }]));
+    }]) });
     const { root, dispose } = mount(() => <QueryMacro body={body} blockId="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(selector)?.textContent).toContain("Org title"));
@@ -239,7 +239,7 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelector(".query-count")?.textContent).toBe("1");
       expect(backend().queryRun).toHaveBeenCalledTimes(1);
       publishing = false;
-      vi.mocked(backend().queryRun).mockResolvedValue(blockRunResult([]));
+      vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
       root.querySelector<HTMLElement>(".query-collapse")!.click();
       await settleQuery();
       expect(root.querySelector(".query-block")).toBe(section);
@@ -262,7 +262,7 @@ describe("QueryMacro sheet integration", () => {
       expect(root.textContent).toContain("From query");
       const row = root.querySelector('[data-block-id="todo"]');
       expect(row).not.toBeNull();
-      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
+      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = value => resolve({ rev: "0", answer: value }); }));
       flushChangeKeys(); await settleQuery();
       expect(land).toBeDefined();
       publishing = true;
@@ -288,7 +288,7 @@ describe("QueryMacro sheet integration", () => {
     try {
       await settleQuery();
       expect(root.textContent).toContain("From query");
-      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
+      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = value => resolve({ rev: "0", answer: value }); }));
       bumpGraphEpoch(); await settleQuery();
       expect(land).toBeDefined();
       expect(root.querySelector(".query-block")).toBeNull();
@@ -300,7 +300,7 @@ describe("QueryMacro sheet integration", () => {
   it("reveals a journal section only when its first nonempty answer is ready and retains it during save reruns", async () => {
     loadQueryDoc("{{query (task TODO)}}");
     let land!: (value: QueryResult) => void;
-    vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
+    vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = value => resolve({ rev: "0", answer: value }); }));
     const { root, dispose } = mount(() => <QueryMacro body="query (task TODO)" title="Scheduled & Deadline" hideWhenEmpty builtIn />);
     try {
       await settleQuery();
@@ -318,7 +318,7 @@ describe("QueryMacro sheet integration", () => {
   it("keeps the loading placeholder for ordinary authored queries", async () => {
     loadQueryDoc("{{query (task TODO)}}");
     let land!: (value: QueryResult) => void;
-    vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
+    vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = value => resolve({ rev: "0", answer: value }); }));
     const { root, dispose } = mount(() => <QueryMacro body="query (task TODO)" />);
     try {
       await settleQuery();
@@ -351,7 +351,7 @@ describe("QueryMacro sheet integration", () => {
     let land: ((value: QueryResult) => void) | undefined;
     try {
       await settleQuery();
-      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = resolve; }));
+      vi.mocked(backend().queryRun).mockImplementation(() => new Promise(resolve => { land = value => resolve({ rev: "0", answer: value }); }));
       flushChangeKeys(); await settleQuery();
       expect(root.querySelector(".query-count")?.textContent).toBe("1");
       expect(root.querySelector(".query-block")?.getAttribute("aria-busy")).toBe("true");
@@ -815,10 +815,10 @@ describe("QueryMacro sheet integration", () => {
     loadDamagedQueryDoc(raw);
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue('(page-property tags gptpro)');
-    vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ generation: 1, rows: [{
+    vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: { generation: 1, rows: [{
       normalized_name: "tags", cardinality: "one", observed_type: "text",
       count_blocks: 0, count_pages: 1, mismatch_count: 0,
-    }] });
+    }] } });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await settleQuery();
@@ -986,8 +986,8 @@ describe("QueryMacro sheet integration", () => {
     });
     let finishOld!: (value: QueryExecution) => void;
     const search = vi.spyOn(backend(), "runGraphSearch")
-      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }))
-      .mockResolvedValue(execution("fresh"));
+      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = value => resolve({ rev: "0", answer: value }); }))
+      .mockResolvedValue({ rev: "0", answer: execution("fresh") });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(1));
@@ -1109,7 +1109,7 @@ describe("QueryMacro sheet integration", () => {
       explanation: { branches: [] },
       cancelled: false,
     };
-    const graphSearch = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue(execution);
+    const graphSearch = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await settleQuery();
@@ -1139,7 +1139,7 @@ describe("QueryMacro sheet integration", () => {
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('.sheet-title-cell[data-block-id="todo-1"]')).not.toBeNull());
-      startEditing("todo-1"); run.mockResolvedValue(blockRunResult([])); flushChangeKeys();
+      startEditing("todo-1"); run.mockResolvedValue({ rev: "0", answer: blockRunResult([]) }); flushChangeKeys();
       await settleQuery();
       expect(root.querySelector('.sheet-title-cell[data-block-id="todo-1"]')).not.toBeNull();
       endEdit("blur");
@@ -1575,7 +1575,7 @@ describe("QueryMacro through query_parse + query_run", () => {
   it("renders a page-anchored answer as page rows, sending the host block's tine.* view properties", async () => {
     loadQueryDoc("{{query (page-property type book)}}\ntine.sample:: 5\nowner:: Martin");
     const parse = vi.mocked(backend().parseQuery);
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       anchor: "page",
       pages: [
         { path: "pages/Dune.md", name: "Dune", kind: "page", properties: [["type", "book"]] },
@@ -1585,7 +1585,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       report: { ran: [], ignored: [], supported: true },
       total: 2,
       exceeded: false,
-    });
+    } });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelectorAll(".query-page-link").length).toBe(2));
@@ -1593,7 +1593,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       // (master semantics: `tine.sample::` on the host block samples).
       expect(parse).toHaveBeenCalledWith("(page-property type book)", "macro_query", [["tine.sample", "5"]]);
       // The run is bound to the page the query block is on (master semantics).
-      expect(run.mock.calls[0][2]).toEqual({ current_page: "Sheet" });
+      expect(run.mock.calls[0][2]).toEqual({ current_page: "Sheet", day: expect.any(Number) });
       expect([...root.querySelectorAll(".query-page-link")].map((el) => el.textContent)).toEqual(["Dune", "Emma"]);
       expect(root.querySelector(".query-count")?.textContent).toBe("2");
     } finally {
@@ -1603,12 +1603,12 @@ describe("QueryMacro through query_parse + query_run", () => {
 
   it("shows an invalid query's diagnostics instead of a bare \"No results\" (I-9)", async () => {
     loadQueryDoc("{{query (frobnicate x)}}");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(emptyRun({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: emptyRun({
       diagnostics: [
         { kind: "unknown_head", message: "unknown query head `frobnicate`", suggestions: [], disabled: false },
         { kind: "syntax", message: "greyed out", suggestions: [], disabled: true },
       ],
-    }));
+    }) });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-diagnostics")).not.toBeNull());
@@ -1629,7 +1629,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       ...readQuery(text, dialect, properties),
       current_page_input: true,
     }));
-    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(emptyRun());
+    const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: emptyRun() });
     currentRouter().openRoute({ kind: "journals" });
     const { dispose } = mount(() => <Block id="query" />);
     try {
@@ -1668,7 +1668,7 @@ describe("a query never returns its own block (GH #469)", () => {
   it("drops the host block from a simple DSL query's results", async () => {
     loadSelfMatching('{{query "From query"}}\ntine.view:: list');
     // The backend answers honestly: the host block's own text matches too.
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(queryGroups(["query", "todo"])));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(queryGroups(["query", "todo"])) });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await settleQuery();
@@ -1687,7 +1687,7 @@ describe("a query never returns its own block (GH #469)", () => {
     // A form that is ITSELF one map stays whole: `split_trailing_map` only splits
     // a map that FOLLOWS a nonempty form (§4.3.1).
     vi.spyOn(backend(), "queryRun").mockResolvedValue(
-      blockRunResult(queryGroups(["query", "todo"]), { ran: ["content"] }),
+      { rev: "0", answer: blockRunResult(queryGroups(["query", "todo"]), { ran: ["content"] }) },
     );
 
     const { root, dispose } = mount(() => <Block id="query" />);
@@ -1716,7 +1716,7 @@ describe("a query never returns its own block (GH #469)", () => {
       explanation: { branches: [] },
       cancelled: false,
     };
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue(execution);
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
 
     const { root, dispose } = mount(() => <Block id="query" />);
     await settleQuery();
@@ -1735,7 +1735,7 @@ it("choosing the Query slash command opens its sheet on the condition list, choo
     const read = readQuery(text, dialect, properties);
     return { ...read, query: { ...read.query, filter: { kind: "and", items: [] } } };
   });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   setDoc({
     byId: { query: node("query", "/query", null) },
     pages: [page(["query"])], feed: ["Sheet"], loaded: true,

@@ -4,7 +4,7 @@ import type { ShortcutBinding } from "./shortcutBindings";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
-import { graphMeta, bumpGraphEpoch } from "./graphSession";
+import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
 import { isMobilePlatform } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
@@ -39,11 +39,11 @@ export type { SidebarQuery };
 export { workflow, setWorkflow, applyTaskWorkflow, changeWorkflow } from "./taskWorkflow";
 
 export function timetrackingEnabled(): boolean {
-  return graphMeta()?.enable_timetracking ?? true;
+  return graphConfig().enable_timetracking;
 }
 
 export function logbookWithSecondSupport(): boolean {
-  return graphMeta()?.logbook_with_second_support ?? true;
+  return graphConfig().logbook_with_second_support;
 }
 
 export function changeTimetrackingEnabled(enabled: boolean) {
@@ -51,7 +51,7 @@ export function changeTimetrackingEnabled(enabled: boolean) {
 }
 
 export function showBrackets(): boolean {
-  return graphMeta()?.show_brackets ?? true;
+  return graphConfig().show_brackets;
 }
 
 export function changeShowBrackets(on: boolean) {
@@ -62,7 +62,7 @@ export function changeShowBrackets(on: boolean) {
  *  The default false follows OG's `:shortcut/doc-mode-enter-for-new-block?`
  *  switch (`src/main/frontend/state.cljs:714-717` at `6e7afa8eb`). */
 export function docModeEnterForNewBlock(): boolean {
-  return graphMeta()?.doc_mode_enter_for_new_block ?? false;
+  return graphConfig().doc_mode_enter_for_new_block;
 }
 
 export function changeDocModeEnterForNewBlock(on: boolean) {
@@ -73,7 +73,7 @@ export function changeDocModeEnterForNewBlock(on: boolean) {
  *  parent. OG uses `:editor/logical-outdenting?` for this (`src/main/frontend/modules/outliner/core.cljs:835-852`
  *  at `6e7afa8eb`). */
 export function logicalOutdenting(): boolean {
-  return graphMeta()?.logical_outdenting ?? false;
+  return graphConfig().logical_outdenting;
 }
 
 export function changeLogicalOutdenting(on: boolean) {
@@ -140,11 +140,11 @@ export function setAutoPairing(v: boolean) {
 // Saturday-first bug was feeding that Monday-based index straight into JS
 // getDay() (Sunday-based); convert with (L+1)%7. Changing it (Settings → all 7
 // days) writes config.edn.
-const LOGSEQ_TO_JS_DOW = (l: number): number => ((l >= 0 && l <= 6 ? l : 6) + 1) % 7;
+const LOGSEQ_TO_JS_DOW = (l: number): number => (l + 1) % 7;
 /** First day of week as a JS getDay() index (0=Sunday … 6=Saturday). Reactive on
  *  graphMeta so the pickers re-render when it changes. */
 export function firstDayOfWeek(): number {
-  return LOGSEQ_TO_JS_DOW(graphMeta()?.start_of_week ?? 6);
+  return LOGSEQ_TO_JS_DOW(graphConfig().start_of_week);
 }
 /** Persist a new first-day-of-week (Logseq index 0=Monday … 6=Sunday) to
  *  config.edn and update graphMeta optimistically so the calendar reflects it
@@ -397,10 +397,16 @@ export function agendaQuery(): string {
   return `tine-query ${agendaTql()}`;
 }
 
+/** The agenda's days ahead: the graph's `:scheduled/future-days` when its config.edn sets it, else this device's
+ *  preference. */
+export function agendaDaysAheadInEffect(): number {
+  return graphConfig().scheduled_future_days ?? agendaDaysAhead();
+}
+
 /** Shared by the journal agenda and persisted agenda sections. */
 export function agendaTql(): string {
   const lo = `-${agendaDaysBack()}d`;
-  const ahead = graphMeta()?.scheduled_future_days ?? agendaDaysAhead();
+  const ahead = agendaDaysAheadInEffect();
   const hi = `${ahead < 0 ? "" : "+"}${ahead}d`;
   return `@block and (scheduled between '${lo}' and '${hi}' or deadline between '${lo}' and '${hi}') and not (task in ('DONE', 'CANCELED', 'CANCELLED'))`;
 }
@@ -1369,5 +1375,5 @@ export function closePdfExport() {
 
 /** Effective graph-local OG accent-removal setting for frontend search views. */
 export function searchRemoveAccents(): boolean {
-  return graphMeta()?.enable_search_remove_accents ?? true;
+  return graphConfig().enable_search_remove_accents;
 }

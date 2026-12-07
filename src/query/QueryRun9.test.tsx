@@ -51,7 +51,7 @@ it.each(['search', 'list', 'table', 'board'] as const)('Search workspace %s task
   const selected = hit('TODO Selected');
   const execution: QueryExecution = { hits: [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: selected, display_text: 'Selected', evidence: [], match_class: 'exact' }], diagnostics: [], explanation: { branches: [] }, cancelled: false };
   const deps = {
-    runGraphSearch: vi.fn(async () => structuredClone(execution)), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn()
+    runGraphSearch: vi.fn(async () => ({ rev: "0", answer: structuredClone(execution) })), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn()
   } as unknown as QueryWorkspaceDependencies;
   const route: QueryRoute = { kind: 'query', id: 'review-task', sourceKind: 'search', source: 'Selected', presentation };
   const router = { route: () => route, updateActiveQuery: vi.fn(), openInNewTab: vi.fn(), replaceActiveRoute: vi.fn() } as unknown as PaneRouter;
@@ -107,7 +107,7 @@ it.each(['', ' '])('D-18 Convert and Undo are available with surrounding whitesp
       query: { ...query, diagnostics: [{ kind: 'syntax', message: 'date window refusal' }] }, view: {},
       og_hint: { bare: [], no_conditions: false, date_windows: true, rewrites: [{ rewrite: 'convert', query }] }
     }),
-    queryRun: vi.fn(async q => ({ anchor: 'block', groups: [], diagnostics: q.diagnostics, total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } })),
+    queryRun: vi.fn(async q => ({ rev: "0", answer: { anchor: 'block', groups: [], diagnostics: q.diagnostics, total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } } })),
     runGraphSearch: vi.fn(), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), queryExplainEmpty: vi.fn()
   } as unknown as QueryWorkspaceDependencies;
   vi.spyOn(backend(), 'printQuery').mockResolvedValue(typed);

@@ -245,7 +245,7 @@ impl WholeGraph {
                 let document = prepared.or_else(|| {
                     let text = std::str::from_utf8(bytes?).ok()?;
                     let (parsed, _) =
-                        crate::parsed_text::parse(Format::from_path(&path), text, false);
+                        tine_core::doc::parse_page(Format::from_path(&path), text, false);
                     let kept = graph.kept_row(&path, &parsed).flatten();
                     Some(kept.map_or(parsed, |row| tine_core::doc::Document::clone(&row)))
                 });

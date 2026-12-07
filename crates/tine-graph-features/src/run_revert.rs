@@ -27,7 +27,7 @@ use tine_names::PageId;
 use tine_store::Store;
 
 use crate::conflicts::dto;
-use tine_store::parsed_text::parse;
+use tine_core::doc::parse_page;
 
 /// One agent commit's effect on the page: its text before and after.
 /// An absent side (the commit created or deleted the file) is empty text.
@@ -101,13 +101,13 @@ pub(crate) fn revert_doc(
     steps: &[RevertStep<'_>],
     fmt: Format,
 ) -> Result<(Document, bool, Vec<KeptBlock>), sync_diff::MergeRefused> {
-    let (start, _) = parse(fmt, current, false);
+    let (start, _) = parse_page(fmt, current, false);
     let mut doc = start.clone();
     let mut kept = Vec::new();
     for step in steps {
-        let (base, _) = parse(fmt, step.after, false);
-        let (theirs, _) = parse(fmt, step.before, false);
-        let diff = sync_diff::diff3_docs(&base, &doc, &theirs, None, parse);
+        let (base, _) = parse_page(fmt, step.after, false);
+        let (theirs, _) = parse_page(fmt, step.before, false);
+        let diff = sync_diff::diff3_docs(&base, &doc, &theirs, None);
         let partners = Partners::new(&base, &doc, &theirs);
         let mut decisions = HashMap::new();
         decide(&diff.rows, &partners, &mut decisions, &mut kept);
@@ -117,7 +117,6 @@ pub(crate) fn revert_doc(
             &theirs.roots,
             None,
             &decisions,
-            parse,
         )?;
         let pre_block = revert_pre(&base, &doc, &theirs, &mut kept);
         doc = Document {

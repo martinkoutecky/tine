@@ -37,7 +37,7 @@ it.each([false, true])("loading one source page leaves every other Linked Refere
   ensurePageLoaded(page("Hub", [block("hub")]));
   // Keep source reads pending: the test controls each load separately.
   const pending = new Map<string, (dto: PageRead) => void>();
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getPage").mockImplementation(name => new Promise(resolve => pending.set(name, resolve)));
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private callback: IntersectionObserverCallback) {}

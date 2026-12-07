@@ -54,15 +54,30 @@ export function blockPageReadOnly(id: string): boolean {
   return n ? !pageWritable(n.page) : graphRewriteFrozen();
 }
 
-/** Store mutation boundary. UI affordances also hide on read-only pages, but
- * every write API must enforce this itself because menus/shortcuts/sheets can
- * call the store without entering the textarea. Guide pages are virtual and
- * equally non-writable. */
+/** Store mutation boundary: {@link pageEditable} while no graph rewrite (a
+ * rename, graph open or backup restore) holds every page. Every write API
+ * enforces this itself because menus/shortcuts/sheets can call the store
+ * without entering the textarea. */
 export function pageWritable(name: string): boolean {
+  return !graphRewriteFrozen() && pageEditable(name);
+}
+
+/** Can the user edit page `name`: the one answer every edit affordance of a
+ * page asks. Loaded, not read-only (the file or config.edn), not a Guide page,
+ * and not frozen: a pending delete, transfer endpoint or frozen page takes no
+ * input, so no mutation may precede markDirty's tombstone guard (audit L9-06).
+ * Reactive in the caller's scope; a few field reads of the loaded page. The
+ * graph-wide rewrite freeze is the write gate's alone: it is not tracked, and
+ * an affordance hidden by it would stay hidden after the rewrite. */
+export function pageEditable(name: string): boolean {
   const page = pageByName(name);
-  // A pending delete, transfer endpoint or frozen page takes no input: no
-  // mutation may precede markDirty's tombstone guard (audit L9-06).
-  return !graphRewriteFrozen() && !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
+  return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
+}
+
+/** {@link pageEditable} for a page home, {@link blockWritable} for a block home:
+ * where a property panel, formula, schema or column width is written. */
+export function propertyHomeEditable(home: { kind: "block"; id: string } | { kind: "page"; name: string } | null): boolean {
+  return !!home && (home.kind === "block" ? blockWritable(home.id) : pageEditable(home.name));
 }
 
 export function blockWritable(id: string): boolean {

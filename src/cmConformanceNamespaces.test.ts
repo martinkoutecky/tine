@@ -62,7 +62,7 @@ function sorted(v: unknown): unknown {
 const list = (keys: Iterable<string>) => `[${[...keys].sort().join(", ")}]`;
 
 async function runCase(c: Case): Promise<string[]> {
-  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", entries: c.inventory });
+  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
   await (await import("./render/parse")).initParser();
   (await import("./journal")).setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
   const index = await import("./pageIndex");

@@ -69,8 +69,9 @@ it("the parser resolves the same publication as browser core, through deltas and
 it("the browser core's page inventory is the desktop app's", () => {
   const fixture = JSON.parse(readFileSync("tests/fixtures/browser-core-inventory.json", "utf8"));
   const graph = open(fixture.files);
-  const wire = JSON.parse(graph.page_inventory_json());
+  const { rev, answer: wire } = JSON.parse(graph.page_inventory_json());
   graph.free();
+  expect(rev).toBe("0");
   expect(wire.entries).toEqual(fixture.rows);
   expect(wire.unreadable).toEqual(fixture.unreadable);
 });
@@ -83,7 +84,7 @@ it("the browser inventory keeps a fileless namespace parent and excludes relativ
     ["pages/URL.md", "title:: https://a.b/c\n- URL page\n"],
   ]);
   try {
-    const { entries } = JSON.parse(graph.page_inventory_json());
+    const { answer: { entries } } = JSON.parse(graph.page_inventory_json());
     expect(entries).toEqual(expect.arrayContaining([
       expect.objectContaining({
         name: "Team", namespace_parent: true, target: { kind: "absent", id: "pages/Team.md" },
@@ -141,7 +142,7 @@ it("the browser core's read wires match the pinned desktop answers", () => {
     run_graph_search: () => graph.run_graph_search_json("alpha", 5, 5, '{"explain":true}'),
   };
   function orderedCounts(wire: string) {
-    const [files, references, rev]: [[string, number][], [string, number][], string] = JSON.parse(wire);
+    const { rev, answer: [files, references] }: import("./types").Served<import("./types").PageBacklinkCounts> = JSON.parse(wire);
     const byKey = ([left]: [string, number], [right]: [string, number]) => left.localeCompare(right);
     return [files.sort(byKey), references.sort(byKey), rev];
   }
@@ -150,7 +151,7 @@ it("the browser core's read wires match the pinned desktop answers", () => {
     for (const [name, call] of Object.entries(calls)) {
       // The memory constructor has no source mtimes. The desktop fixture
       // pins its timestamped result with the same graph and adapter.
-      const expected = name === "page_modified" ? '{"rev":"0","modified":[]}' : fixture.expected[name];
+      const expected = name === "page_modified" ? '{"rev":"0","answer":[]}' : fixture.expected[name];
       const answer = call();
       if (name === "page_backlink_counts") {
         // The wire enumerates page slots. All Pages consumes the counts by key.
@@ -328,7 +329,7 @@ const open = (files: [string, string][]) =>
     files.map(([, text]) => encode(text)),
   );
 const names = (graph: InstanceType<typeof core.BrowserGraph>) =>
-  JSON.parse(graph.page_inventory_json()).entries.map((row: { name: string }) => row.name);
+  JSON.parse(graph.page_inventory_json()).answer.entries.map((row: { name: string }) => row.name);
 
 it.each([
   ['; #:demo{:_/hidden ["pages/secret.md"]}', ["public", "secret"]],
@@ -439,7 +440,7 @@ it("a pre-epoch file time is no recency row", () => {
     '{"times":{"pages/A.md":-1,"pages/B.md":-9223372036854775808,"pages/C.md":5}}',
   );
   try {
-    expect(JSON.parse(graph.page_modified_json()).modified).toEqual([["pages/C.md", 5]]);
+    expect(JSON.parse(graph.page_modified_json()).answer).toEqual([["pages/C.md", 5]]);
   } finally {
     graph.free();
   }

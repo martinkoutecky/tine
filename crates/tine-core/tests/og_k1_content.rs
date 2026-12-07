@@ -8,10 +8,7 @@ fn keep_both(mine: doc::Document, theirs: doc::Document) -> Vec<doc::DocBlock> {
         .iter()
         .map(|row| (row.id.clone(), "both".into()))
         .collect();
-    sync_diff::merge_blocks(&mine.roots, &theirs.roots, &decisions, |_, text, _| {
-        (org::parse_org(text), None)
-    })
-    .unwrap()
+    sync_diff::merge_blocks(&mine.roots, &theirs.roots, &decisions).unwrap()
 }
 
 #[test]

@@ -66,7 +66,7 @@ const idOf = (name: string, raw: string) => Object.values(doc.byId).find((n) => 
 /** The engine's `(property tine.share)` answer: the given pages' blocks as they are on disk. */
 function answerShareQuery(disk: { files: Map<string, PageRead> }, pages: string[]) {
   vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: { anchor: "block" }, view: {} } as never);
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: {
     anchor: "block", total: 0, exceeded: false, report: { supported: true },
     groups: pages.map((name) => {
       const dto = [...disk.files.values()].find((d) => d.name === name)!;
@@ -75,7 +75,7 @@ function answerShareQuery(disk: { files: Map<string, PageRead> }, pages: string[
       walk(dto.blocks);
       return { page: name, kind: "page", blocks: flat.filter((b) => b.raw.includes("tine.share::")).map((b) => ({ ...b, properties: blk(b.raw).properties })) };
     }),
-  }) as never);
+  } }) as never);
 }
 
 beforeAll(() => initParser());
@@ -287,8 +287,8 @@ describe("removeShareProperty", () => {
     const disk = await bindDisk([exportsPage]);
     // The engine's answer for an Org page (answerShareQuery reads Markdown property lines).
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: { anchor: "block" }, view: {} } as never);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", total: 1, exceeded: false, report: { supported: true },
-      groups: [{ page: "Exports", kind: "page", blocks: [{ ...exportsPage.blocks[1], properties: [["tine.share", "octo/g1"]] }] }] } as never);
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", total: 1, exceeded: false, report: { supported: true },
+      groups: [{ page: "Exports", kind: "page", blocks: [{ ...exportsPage.blocks[1], properties: [["tine.share", "octo/g1"]] }] }] } } as never);
     expect(raw).toContain(":tine.share: octo/g1");
     expect(await removeShareProperty("g1")).toEqual(["Exports"]);
     expect(await flushAll()).toBe(true);

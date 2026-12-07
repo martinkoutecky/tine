@@ -393,9 +393,10 @@ export interface PageInventoryDelta {
   entries: PageInventoryEntry[];
 }
 
-/** `page_inventory` result; `rev` is the graph revision it was read at. */
+export interface Served<T> { rev: string; answer: T }
+
+/** `page_inventory` result. */
 export interface PageInventory {
-  rev: string;
   entries: PageInventoryEntry[];
   /** Graph-relative `path: reason` strings whose page name couldn't be read; left out of `entries`
    *  names but never failing the inventory. */
@@ -408,22 +409,11 @@ export interface PageInventory {
  *  graph-relative path (a non-owner twin has none: All pages shows a dash);
  *  `references` one row per reference-only page, by the name its inventory
  *  entry carries. */
-/** The final tuple member orders this snapshot against publication deltas. */
-export type PageBacklinkCounts = [files: [string, number][], references: [string, number][], rev: string];
-
-/** `block_ref_counts` result: referrers by durable block id, and the
- *  publication revision the map was read at. */
-export interface BlockRefCounts {
-  rev: string;
-  counts: Record<string, number>;
-}
+export type PageBacklinkCounts = [files: [string, number][], references: [string, number][]];
 
 /** `page_modified` result: `[graph-relative path, Unix seconds]` for each page
  *  file whose last-modified time the store holds. A file with no time is absent. */
-export interface PageModified {
-  rev: string;
-  modified: [string, number][];
-}
+export type PageModified = [string, number][];
 
 /** One authoritative Journals-feed transaction.  Cursor fields are ordinal
  * journal days, never counts of returned DTOs (a selected file may vanish). */
@@ -779,39 +769,37 @@ export interface QueryPageScope {
 }
 
 export interface GraphMeta {
-  default_journal_queries?: { title: string | null; body: string; error: string | null; seed?: string | null }[];
-  disable_scheduled_and_deadline_query?: boolean;
-  scheduled_future_days?: number | null;
-  journal_config_diagnostics?: string[];
+  default_journal_queries: { title: string | null; body: string; error: string | null; seed?: string | null }[];
+  disable_scheduled_and_deadline_query: boolean;
+  scheduled_future_days: number | null;
+  journal_config_diagnostics: string[];
   journal_title_format_refusal?: "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day" | null;
   root: string;
   /** Presentation only; root remains the canonical graph identity. */
-  display_root?: string;
-  journals_dir: string;
-  pages_dir: string;
+  display_root: string;
   preferred_workflow: string; // "now" | "todo"
   shortcuts: Record<string, import("./shortcutBindings").ShortcutBinding>;
-  start_of_week: number; // Logseq :start-of-week, 0=Monday … 6=Sunday (default 6)
+  start_of_week: number; // Logseq :start-of-week, 0=Monday … 6=Sunday
   block_hidden_properties: string[];
-  /** `:property-pages/enabled?`; absent means enabled, as in OG. */
-  property_pages_enabled?: boolean;
-  /** config.edn `:ref/linked-references-collapsed-threshold` (OG default 100; 0 = always collapsed). */
+  /** `:property-pages/enabled?`. */
+  property_pages_enabled: boolean;
+  /** config.edn `:ref/linked-references-collapsed-threshold` (0 = always collapsed). */
   linked_references_collapsed_threshold: number;
-  /** config.edn `:ref/default-open-blocks-level` (OG default 2, any integer): references and
+  /** config.edn `:ref/default-open-blocks-level` (any integer): references and
    *  query results fold a block at this level or deeper that has children; level 1 is the hit. */
   ref_default_open_blocks_level: number;
   default_journal_template: string | null;
-  /** `:feature/enable-journals?`; absent means enabled, as in OG. False swaps the
-   *  sidebar's Journals entry for the configured home page. */
-  enable_journals?: boolean;
+  /** `:feature/enable-journals?`. False swaps the sidebar's Journals entry for
+   *  the configured home page. */
+  enable_journals: boolean;
   /** Normalized property keys whose comma items render as page links (OG
-   *  `separated-by-commas?`); absent = the built-ins alias/aliases/tags. */
-  linkable_property_keys?: string[];
-  /** config.edn `:default-home {:page "..."}`; absent/null = no home page. */
-  default_home?: string | null;
+   *  `separated-by-commas?`). */
+  linkable_property_keys: string[];
+  /** config.edn `:default-home {:page "..."}`; null = no home page. */
+  default_home: string | null;
   favorites: string[];
   /** `:tine/favorites-page`: the page holding the Favorites arrangement. */
-  favorites_page?: string | null;
+  favorites_page: string | null;
   /** OG `:mobile {:gestures/disabled-in-block-with-tags [..]}`: tags that turn the
    *  block swipe gestures off inside a block carrying them. */
   mobile_gestures_disabled_in_block_with_tags: string[];
@@ -825,26 +813,30 @@ export interface GraphMeta {
   quick_capture_insert_today: boolean;
   /** OG `:quick-capture-options {:redirect-page? true}`: open the page a capture landed on. */
   quick_capture_redirect_page: boolean;
-  journal_page_title_format: string; // :journal/page-title-format (default "MMM do, yyyy")
-  journal_file_name_format: string; // :journal/file-name-format (default "yyyy_MM_dd")
+  journal_page_title_format: string; // :journal/page-title-format
+  journal_file_name_format: string; // :journal/file-name-format
   /** Effective :file/name-format, resolved by Rust. */
   file_name_format: "legacy" | "triple-lowbar";
   preferred_format: Format; // :preferred-format — new pages/journals ("md" | "org")
   macros: Record<string, string>; // :macros — user text-substitution macros ($1..$N)
-  enable_timetracking: boolean; // :feature/enable-timetracking?, default true
-  enable_search_remove_accents: boolean; // :feature/enable-search-remove-accents?, default true
-  show_brackets: boolean; // :ui/show-brackets?, default true
+  enable_timetracking: boolean; // :feature/enable-timetracking?
+  enable_search_remove_accents: boolean; // :feature/enable-search-remove-accents?
+  show_brackets: boolean; // :ui/show-brackets?
   /** Effective :ui/enable-tooltip? (page, tag and block-reference previews), resolved by Rust. */
   enable_tooltip: boolean;
   /** Effective :shortcut/doc-mode-enter-for-new-block?, resolved by Rust. */
   doc_mode_enter_for_new_block: boolean;
   /** Effective :editor/logical-outdenting?, resolved by Rust. */
   logical_outdenting: boolean;
-  logbook_with_second_support: boolean; // :logbook/settings :with-second-support?, default true
+  logbook_with_second_support: boolean; // :logbook/settings :with-second-support?
   logbook_enabled_in_timestamped_blocks: boolean;
   logbook_enabled_in_all_blocks: boolean;
-  guide_announced: boolean; // :tine/guide-announced?, default false
+  guide_announced: boolean; // :tine/guide-announced?
 }
+
+/** The graph's config settings in `GraphMeta`, without its identity. Before a graph's meta arrives, `graphConfig()`
+ *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */
+export type GraphConfig = Omit<GraphMeta, "root" | "display_root">;
 
 export type JournalTitleSetting = Required<Pick<GraphMeta, "journal_page_title_format" | "journal_title_format_refusal" | "journal_config_diagnostics">>;
 

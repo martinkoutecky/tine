@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageEntry, PageInventory, PageInventoryEntry } from "./types";
+import type { PageEntry, PageInventory, PageInventoryEntry, Served } from "./types";
 
 const backendMock = vi.hoisted(() => ({
   pageInventory: vi.fn(),
@@ -27,7 +27,7 @@ const referenced = (name: string): PageInventoryEntry => ({
   day: null,
   target: { kind: "absent", id: page(name).path },
 });
-const inventory = (rev: number, ...entries: PageInventoryEntry[]): PageInventory => ({ rev: String(rev), entries });
+const inventory = (rev: number, ...entries: PageInventoryEntry[]): Served<PageInventory> => ({ rev: String(rev), answer: { entries } });
 
 async function loadInventory() {
   // `vi.resetModules` gives each test a fresh wasm module: initialize it as
@@ -115,8 +115,8 @@ describe("GH #229 complete page-name inventory", () => {
   });
 
   it("rejects physical and reference-name responses from a superseded graph", async () => {
-    const resolvers: Array<(value: PageInventory) => void> = [];
-    backendMock.pageInventory.mockImplementation(() => new Promise<PageInventory>((resolve) => {
+    const resolvers: Array<(value: Served<PageInventory>) => void> = [];
+    backendMock.pageInventory.mockImplementation(() => new Promise<Served<PageInventory>>((resolve) => {
       resolvers.push(resolve);
     }));
     const { allPageNames, bumpGraphEpoch } = await loadInventory();

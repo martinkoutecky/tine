@@ -1847,7 +1847,6 @@ mod tests {
             Config::parse("{}").linked_references_collapsed_threshold,
             100
         );
-        // The graph-meta DTO's serde default and `Config::default` share one constant.
         assert_eq!(DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD, 100);
         assert_eq!(
             Config::default().linked_references_collapsed_threshold,

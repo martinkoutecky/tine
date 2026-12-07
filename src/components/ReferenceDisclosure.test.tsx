@@ -17,8 +17,8 @@ afterEach(() => {
 it("GH #658: both reference headers and their page groups use the same disclosure", async () => {
   const groups = [{ page: "Source", kind: "page" as const,
     blocks: [{ id: "mention", raw: "Target", collapsed: false, children: [] }] }];
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <><LinkedReferences name="Target" /><UnlinkedReferences name="Target" /></>, root);

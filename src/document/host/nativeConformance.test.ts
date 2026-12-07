@@ -93,7 +93,7 @@ beforeAll(async () => {
   vi.spyOn(b, "getBlockRefCounts").mockImplementation(async () => {
     const image = await peer.image();
     if (holdCounts) await new Promise<void>(resolve => initialCounts.push(resolve));
-    return { rev: image.rev, counts: image.counts };
+    return { rev: image.rev, answer: image.counts };
   });
   const { blockRefCount } = await import("../../references/blockRefCounts");
   createRoot(dispose => { disposeCount = dispose; mountedCount = createMemo(() => blockRefCount(TARGET)); });
@@ -219,8 +219,8 @@ async function mirrors(order: number): Promise<void> {
   await ticks();
   const live = await peer.image();
   const cold = await peer.image(true);
-  const query = await sharedQueryResult(`native:${graphEpoch()}`, `target:${live.rev}`, async () => live.query);
-  expect(semantics(query), "cached query vs cold native window").toEqual(semantics(cold.query));
+  const query = await sharedQueryResult(`native:${graphEpoch()}`, "target", BigInt(live.rev), async () => ({ rev: live.rev, answer: live.query }));
+  expect(semantics(query.answer), "cached query vs cold native window").toEqual(semantics(cold.query));
   expect(mountedCount(), "mounted count mirror vs cold native window").toBe(cold.counts[TARGET] ?? 0);
   // A separate frontend document assembled only from the cold native DTOs.
   const freshNodes = {};
@@ -383,12 +383,13 @@ it("seeded real window custody and native-publication mirrors equal a cold windo
       // cannot repopulate either mirror even if its revision number is reused.
       const oldQuery = (await peer.image()).query;
       let answerOld!: (q: object) => void;
-      const late = sharedQueryResult(`native:${graphEpoch()}`, "late:0", () => new Promise<object>(r => { answerOld = r; }));
+      const late = sharedQueryResult(`native:${graphEpoch()}`, "late:0", 0n,
+        () => new Promise<object>(r => { answerOld = r; }).then(answer => ({ rev: "0", answer })));
       const oldEpoch = graphEpoch();
       bumpGraphEpoch();
-      const freshQuery = await sharedQueryResult(`native:${graphEpoch()}`, "late:0", async () => []);
+      const freshQuery = await sharedQueryResult(`native:${graphEpoch()}`, "late:0", 0n, async () => ({ rev: "0", answer: [] }));
       answerOld(oldQuery); await late;
-      expect(await sharedQueryResult(`native:${graphEpoch()}`, "late:0", async () => oldQuery)).toBe(freshQuery);
+      expect(await sharedQueryResult(`native:${graphEpoch()}`, "late:0", 0n, async () => ({ rev: "0", answer: oldQuery }))).toBe(freshQuery);
       expect(graphEpoch()).toBeGreaterThan(oldEpoch); hit("late-query-epoch");
       release(); await pump(choose(2));
       client.retire(); resetStore(); vi.useRealTimers();

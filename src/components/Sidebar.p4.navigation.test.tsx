@@ -89,7 +89,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       day: null,
       target: { kind: "existing", id: row.path, others: [] },
     }));
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
       { name: "Known graph", path: "/graphs/known", display_path: "/graphs/known" },
     ]);

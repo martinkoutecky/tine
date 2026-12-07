@@ -23,9 +23,9 @@ it("shows a failed sidebar page load instead of a permanent spinner", async () =
 it("opening an alias in the sidebar follows its owner without rewriting the favorites config (I-9)", async () => {
   seedFavorites(["Nickname"]);
   const write = vi.spyOn(backend(), "setFavorites").mockResolvedValue();
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   vi.spyOn(backend(), "getPage").mockResolvedValue({
     name: "Real Page", kind: "page", title: "Real Page", pre_block: null, id: "pages/Real Page.md", rev: null,
     blocks: [{ id: "owner-block", raw: "owner content", collapsed: false, children: [] }],

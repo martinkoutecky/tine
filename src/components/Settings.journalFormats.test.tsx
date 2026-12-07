@@ -78,7 +78,7 @@ it("GX4: the sections-page note follows marker changes, full and gaps while unre
     flushChangeKeys(true);
   };
   publish();
-  const read = vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: [], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false });
+  const read = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: [], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false } });
   setGraphMeta({ root: "/fixture", journal_config_diagnostics: [] } as unknown as GraphMeta);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Settings />, root);

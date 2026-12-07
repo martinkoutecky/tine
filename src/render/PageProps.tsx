@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
-  blockPageReadOnly, formatForBlock, node, pageByName, pageHeaderProperties, pageOpening, pageReadOnly, pageInstanceGeneration,
+  formatForBlock, node, pageByName, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   setBlockProperty, setPageProperty,
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
@@ -79,14 +79,6 @@ function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | un
   return true;
 }
 
-/** Writable only when the subject is loaded and not read-only. An unknown or
- *  no-longer-loaded page/block shows the read-only notice, never an edit row. */
-function scopeWritable(scope: PropsPanelScope): boolean {
-  if (scope.kind === "block") return !!node(scope.id) && !blockPageReadOnly(scope.id);
-  const page = pageByName(scope.name);
-  return !!page && !pageReadOnly(page) && !page.guide;
-}
-
 function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } {
   if (scope.kind === "page") return { title: t("page-props-page-properties"), subject: scope.name };
   const first = (node(scope.id)?.raw ?? "").split("\n")[0]?.trim() ?? "";
@@ -127,7 +119,8 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
   const own = createMemo(() => ownProperties(props.scope));
   const existing = createMemo(() => propertiesByIdentity(existingProperties(props.scope)));
   const rows = createMemo(() => rowsFor(props.scope, own(), existing()), undefined, { equals: sameKeys });
-  const writable = createMemo(() => scopeWritable(props.scope));
+  // An unknown or no-longer-loaded page/block shows the read-only notice, never an edit row.
+  const writable = createMemo(() => propertyHomeEditable(props.scope));
   const subject = untrack(() => subjectOf(props.scope));
   const name = props.scope.kind === "page" ? props.scope.name : node(props.scope.id)?.page;
   const instance = untrack(() => name ? pageInstanceGeneration(name) : null);

@@ -116,10 +116,7 @@ fn keep_both_command_preserves_literal_id() {
     let raw = format!("their text\n```\nid:: {id}\n```\nid:: {id}");
     let theirs = vec![DocBlock::new(&raw)];
     let decisions = HashMap::from([("0".to_string(), "both".to_string())]);
-    let out = tine_core::sync_diff::merge_blocks(&mine, &theirs, &decisions, |_, text, _| {
-        (tine_core::doc::parse(text), None)
-    })
-    .unwrap();
+    let out = tine_core::sync_diff::merge_blocks(&mine, &theirs, &decisions).unwrap();
     assert_eq!(out.len(), 2);
     assert_eq!(out[1].raw(), format!("their text\n```\nid:: {id}\n```"));
     assert_eq!(out[1].property("id"), None);

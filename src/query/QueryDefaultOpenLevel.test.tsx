@@ -74,7 +74,7 @@ function load(queryRaw: string) {
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [{ id: "kid", raw: "Kid row", collapsed: false, children: [{ id: "grand", raw: "Grand row", collapsed: false, children: [] }] }],
   }] }];
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
 }
 function mount() {
   const root = document.createElement("div");
@@ -95,7 +95,7 @@ describe("query results honor the default open level (GH #793)", () => {
     [10, { todo: false, kid: false }, true],
     [1, { todo: true }, false], // level 1 folds the hit itself
   ])("level %s", async (level, foldedRows, grandShown) => {
-    setGraphMeta({ root: "/graphs/A", ref_default_open_blocks_level: level } as never);
+    setGraphMeta({ root: "/graphs/A", ...(level === undefined ? {} : { ref_default_open_blocks_level: level }) } as never);
     load("{{query (task TODO)}}");
     const { root, dispose } = mount();
     try {

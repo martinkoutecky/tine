@@ -23,7 +23,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
     let rejectOld!: (error: Error) => void;
     vi.spyOn(backend(), "getUnlinkedRefs")
       .mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject; }))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce({ rev: "0", answer: [] });
     const [name, setName] = createSignal("Old");
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -71,7 +71,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
       feed: ["Source"],
       loaded: true,
     });
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
       page: "Source",
       kind: "page",
       path,
@@ -89,7 +89,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
           { matched_name: "Target", canonical: "Target", kind: "plain", span: { start: 0, end: 6 }, rule: "plain" },
         ],
       }],
-    }]);
+    }] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnlinkedReferences name="Target" />, root);
@@ -112,7 +112,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
     // reads it nor registers a live matcher; expansion shows a loading state.
     let resolve!: (groups: RefGroup[]) => void;
     const request = vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(
-      () => new Promise<RefGroup[]>((done) => { resolve = done; })
+      () => new Promise<RefGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
     );
     const host = backend();
     const register = host.registerUnlinkedReference
@@ -176,7 +176,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
         }],
       }],
     }));
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnlinkedReferences name="Target" />, root);
@@ -204,10 +204,10 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
   });
 
   it("merges duplicate normalized page groups into one header", async () => {
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [
       { page: "Note", kind: "page", blocks: [{ id: "a", raw: "Target", collapsed: false, children: [] }] },
       { page: "NOTE", kind: "page", blocks: [{ id: "b", raw: "Target", collapsed: false, children: [] }] },
-    ]);
+    ] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnlinkedReferences name="Target" />, root);
@@ -221,7 +221,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
   });
 
   it("shows occurrence truncation totals", async () => {
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
       page: "Note",
       kind: "page",
       blocks: [{ id: "a", raw: "Target", collapsed: false, children: [] }],
@@ -237,7 +237,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
         total: 70,
         truncated: true,
       }],
-    } as unknown as RefGroup]);
+    } as unknown as RefGroup] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnlinkedReferences name="Target" />, root);

@@ -1,12 +1,12 @@
 import { Show } from "solid-js";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { PageRef } from "./inline";
 import { isRenderHiddenPageProp, propertyKeyNorm } from "./block";
 
 /** Page projections use the header policy, retaining aliases because they have
  * no AliasGroupHeader. Explicitly hidden aliases still stay hidden. */
 export function visiblePageProperties(entries: readonly [string, string][]): [string, string][] {
-  const hidden = graphMeta()?.block_hidden_properties ?? [];
+  const hidden = graphConfig().block_hidden_properties;
   return entries.filter(([key]) => propertyKeyNorm(key) === "alias"
     ? !hidden.some(item => propertyKeyNorm(item) === "alias")
     : !isRenderHiddenPageProp(key, hidden));
@@ -18,7 +18,7 @@ export function visiblePageProperties(entries: readonly [string, string][]): [st
  */
 export function PropertyKey(props: { name: string; blockId?: string }) {
   const key = () => propertyKeyNorm(props.name);
-  return <Show when={graphMeta()?.property_pages_enabled !== false} fallback={key()}>
+  return <Show when={graphConfig().property_pages_enabled} fallback={key()}>
     <PageRef name={key()} alias={key()} blockId={props.blockId} />
   </Show>;
 }

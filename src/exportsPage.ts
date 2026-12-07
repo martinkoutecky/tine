@@ -12,7 +12,7 @@ import { backend } from "./backend";
 import { bindingCurrent, captureBinding } from "./binding";
 import { createPage, exportsPage } from "./document";
 import { errorFamily } from "./errorFamily";
-import { graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { QUERY_MACRO_NAMES } from "./text";
 import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
@@ -39,7 +39,7 @@ export async function locateExportsPages(): Promise<string[]> {
   const parsed = await readOwned(owner, backend().parseQuery(markerQuery(EXPORTS_MARKER), "og"));
   if (parsed.kind === "stale") return [];
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  return result.kind === "current" && result.value.anchor === "page" ? result.value.pages.map((page) => page.name) : [];
+  return result.kind === "current" && result.value.answer.anchor === "page" ? result.value.answer.pages.map((page) => page.name) : [];
 }
 
 /** The exports page's name: the one the marker locates (first by name when several carry it), else a new
@@ -52,7 +52,7 @@ export async function ensureExportsPage(): Promise<string> {
   if (!bindingCurrent(binding)) throw new Error("graph-changed");
   if (located.length) return [...located].sort((a, b) => a.localeCompare(b))[0];
   // The graph's preferred format spells the marker, as Today's sections do (createPage writes by it).
-  const format: Format = graphMeta()?.preferred_format ?? "md";
+  const format: Format = graphConfig().preferred_format;
   for (let n = 1; n < 100; n += 1) {
     const name = n === 1 ? DEFAULT_EXPORTS_PAGE : `${DEFAULT_EXPORTS_PAGE} ${n}`;
     const existing = await readOwned(owner, backend().getPage(name, "page"));

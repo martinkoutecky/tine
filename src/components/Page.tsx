@@ -17,7 +17,7 @@ import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon } from "../references";
-import { graphEpoch, graphMeta } from "../graphSession";
+import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
 import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
@@ -25,7 +25,7 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys"
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { isConflicted, loadedPageByPath, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
+import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
@@ -943,7 +943,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const owner = createOutlineOwner({ surface: editSurface(), scope });
   const focusTrailing = () => {
     const root = docNode(props.id);
-    if (!root || pageReadOnly(pageByName(root.page)) || pageByName(root.page)?.guide) return;
+    if (!root) return;
     // GH #158: always append a fresh child (never reuse the trailing empty leaf), so
     // the affordance can always add a new last block even when the current last one
     // is an empty, possibly deeper-nested, bullet.
@@ -986,7 +986,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
           <CommentSurface main page={pageByName(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
         </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
       </div>
-      <Show when={!pageReadOnly(pageByName(pageName())) && !pageByName(pageName())?.guide}>
+      <Show when={pageEditable(pageName())}>
         <TrailingBlockTarget onActivate={focusTrailing} />
       </Show>
     </div>
@@ -1068,7 +1068,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   };
   const startRename = () => {
     if (renameInFlight) return;
-    if (props.page.guide || pageReadOnly(props.page)) return;
+    if (!pageEditable(props.page.name)) return;
     // A journal day keeps its date: its "rename" offers to move its notes to
     // the typed page instead (D-20261111-CMDF; `renameOrMergePage`).
     renameSubmitted = false;
@@ -1275,10 +1275,10 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
         inGraph={!props.page.guide}
         onEdit={editPageHeader}
       />
-      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties)).length}>
+      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties)).length}>
         <div class="page-properties" onClick={editPageHeader}>
           {/* `alias` is surfaced by AliasGroupHeader. */}
-          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties))}>
+          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties))}>
             {([key, value]) => (
               <div class="prop-row">
                 <span class="prop-key"><Show when={!props.page.guide} fallback={key}><PropertyKey name={key} /></Show></span>{props.page.guide ? " " : ": "}
@@ -1338,15 +1338,16 @@ export function PageTypingTarget(props: {
   const focusTrailing = () => { focusPageTrailing(props.page(), props.surface ?? null); };
   // A page emptied of its last block (explicit Delete bypasses the Backspace
   // last-block guard) would render nothing to type into. `ensureEmptyBlock` is a
-  // no-op once a body exists, so this only ever fires on a genuinely empty page.
+  // no-op once a body exists or on a page that takes no input, so this only ever
+  // fires on a genuinely empty, editable page.
   createEffect(() => {
     const page = props.page();
-    if (!page || pageReadOnly(page)) return;
+    if (!page) return;
     page.roots.length; // track: a page emptied while rendered must re-seed
     ensureEmptyBlock(page.name, { afterProperties: true });
   });
   return (
-    <Show when={props.page() && !pageReadOnly(props.page()) && !props.page()!.guide}>
+    <Show when={props.page() && pageEditable(props.page()!.name)}>
       <TrailingBlockTarget onActivate={focusTrailing} />
     </Show>
   );

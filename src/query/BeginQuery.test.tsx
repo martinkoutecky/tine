@@ -31,7 +31,7 @@ function stubAdvancedEngine(groups: RefGroup[], report: { ran: string[]; ignored
     };
   });
   const total = groups.reduce((sum, group) => sum + group.blocks.length, 0);
-  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", groups, report, total, exceeded: false });
+  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups, report, total, exceeded: false } });
 }
 
 const BEGIN_QUERY = `#+BEGIN_QUERY
@@ -145,7 +145,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
         sent.push(text);
         return { query: { anchor: "block", filter: { kind: "raw", text, diagnostic_kind: "not_applicable" }, source: { kind: "og", original: text, og_options: "" } }, view: {} } as never;
       });
-      vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", groups: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false });
+      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false } });
       const { dispose } = mount(() => <Block id="query" />);
       try {
         await vi.waitFor(() => expect(sent.length).toBeGreaterThan(option ? 1 : 0));
@@ -243,8 +243,8 @@ describe("terminated whole-block BEGIN_QUERY", () => {
     const refusedSource = BEGIN_QUERY.replace(":class)", ":suggestion-class)")
       .replace("]]}", "]] :result-transform (fn [rows] (take 1 rows))}");
     const run = stubAdvancedEngine([], { ran: [], ignored: ["result-transform"], supported: false });
-    run.mockResolvedValue({ anchor: "block", groups: [], report: { ran: [], ignored: ["result-transform"], supported: false }, total: 0, exceeded: false,
-      diagnostics: [{ kind: "syntax", message: "This query returns no results. To query the underlying rows without :result-transform, use TQL: task = 'TODO'" }] });
+    run.mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [], report: { ran: [], ignored: ["result-transform"], supported: false }, total: 0, exceeded: false,
+      diagnostics: [{ kind: "syntax", message: "This query returns no results. To query the underlying rows without :result-transform, use TQL: task = 'TODO'" }] } });
     const { root, dispose } = mount(() => <RefBlocks blocks={[dto("suggestion-query", refusedSource)]} page="Source" pageKind="page" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("use TQL: task = 'TODO'"));

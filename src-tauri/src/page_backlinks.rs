@@ -9,6 +9,6 @@ use tine_interface::inventory_wire::{page_backlink_counts_wire, PageBacklinkCoun
 #[tauri::command]
 pub(crate) async fn page_backlink_counts(
     state: GraphContext<'_>,
-) -> Result<PageBacklinkCounts, String> {
+) -> Result<tine_store::Served<PageBacklinkCounts>, String> {
     crate::commands::off_ui_graph_read(&state, |_, view| Ok(page_backlink_counts_wire(&view))).await
 }
