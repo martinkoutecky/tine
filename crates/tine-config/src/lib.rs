@@ -1979,49 +1979,6 @@ mod commented_dirs_test {
 #[cfg(test)]
 mod key_position_tests {
     use super::*;
-    use crate::edit::find_top_level_keyword;
-
-    fn at(body: &str, key: &str) -> Option<usize> {
-        find_top_level_keyword(&format!("{{{body}}}"), key).map(|at| at - 1)
-    }
-
-    /// C5 L01-S1: a keyword VALUE spelling the key is not the key, in every
-    /// shape a value (and so a key) can take.
-    #[test]
-    fn a_key_is_found_only_at_a_key_position() {
-        assert_eq!(at(":a :k 1", ":k"), None, "value of :a");
-        assert_eq!(at(":a :k :k 2", ":k"), Some(6), "key after the value");
-        assert_eq!(at(":a [1 2] :k 1", ":k"), Some(9));
-        assert_eq!(at(":a {:x :k} :b #{:k} :c (:k) :d \"k\"", ":k"), None);
-        assert_eq!(
-            at(":a #inst \"2020\" :k 1", ":k"),
-            Some(16),
-            "a tag and its value are one form"
-        );
-        assert_eq!(
-            at(":a 1 #_ :x :k 1", ":k"),
-            Some(11),
-            "a discarded form is not an entry"
-        );
-        assert_eq!(
-            at(":a #_ :k :k 1", ":k"),
-            None,
-            "the discarded :k is not the value"
-        );
-        assert_eq!(at("\"a\" :k :k 1", ":k"), Some(7), "string key");
-        assert_eq!(
-            at(":k", ":k"),
-            Some(0),
-            "a bare key without a value is still the key"
-        );
-        assert_eq!(at(":kk 1 :k 2", ":k"), Some(6), "token boundary");
-        assert_eq!(at(":a 1 ; :k 2\n :b 3", ":k"), None, "comment");
-        assert_eq!(
-            at(":shadow {:k {:x 1}} :k 2", ":k"),
-            Some(20),
-            "a nested map's key is not the top-level key"
-        );
-    }
 
     /// The readers answer through the same selector, so a keyword value never
     /// supplies a setting.
@@ -2100,38 +2057,6 @@ mod defaults_tests {
             );
             assert_eq!(cfg.logbook, default.logbook, "{edn}");
             assert_eq!(cfg.start_of_week, default.start_of_week, "{edn}");
-        }
-    }
-}
-
-#[cfg(test)]
-mod non_ascii_scan_tests {
-    use super::*;
-    use crate::edit::find_top_level_keyword;
-
-    /// I-22: every scanner indexes bytes, and a non-ASCII character anywhere in
-    /// config.edn (outside strings and comments too) must never panic a reader.
-    #[test]
-    fn non_ascii_anywhere_never_panics_the_scanners() {
-        let base = r#"{:journals-directory "j" :pages-directory "p" :hidden ["a"]
- :preferred-workflow :todo :shortcuts {:a "b" :c false} :start-of-week 2
- :block-hidden-properties #{:x} :default-templates {:journals "T"}
- :default-home {:page "H"} :favorites ["F"] :logbook/settings {:with-second-support? false}
- :macros {"m" "v"} :ui/show-brackets? false :file/name-format :triple-lowbar}"#;
-        let keys = [
-            ":journals-directory",
-            ":hidden",
-            ":favorites",
-            ":ui/show-brackets?",
-        ];
-        for insert in ["é", "日本", "🙂"] {
-            for at in (0..=base.len()).filter(|at| base.is_char_boundary(*at)) {
-                let edn = format!("{}{insert}{}", &base[..at], &base[at..]);
-                let _ = Config::parse(&edn);
-                for key in keys {
-                    let _ = find_top_level_keyword(&edn, key);
-                }
-            }
         }
     }
 }

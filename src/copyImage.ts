@@ -4,7 +4,8 @@
 
 import { writeClipboardAssetFile, writeClipboardImage } from "./clipboard";
 import { assetNameForBlobUrl } from "./assetCache";
-import { ASSET_INGRESS_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS } from "./clipboardImage";
+import { CLIPBOARD_IMAGE_MAX_PIXELS } from "./clipboardImage";
+import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { dismissToast, pushToast } from "./toasts";
 import { msg } from "./i18n";
 

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Blob as NodeBlob } from "node:buffer";
+import { DESKTOP_RECORDING_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import {
-  DESKTOP_RECORDING_MAX_BYTES,
   cancelDesktopVoiceRecording,
   desktopVoiceRecordingActive,
   startDesktopVoiceRecording,
+  stopDesktopVoiceRecording,
 } from "./mediaCapture";
 
 class FakeRecorder {
@@ -84,5 +86,35 @@ describe("desktop voice-recording ownership and bounds", () => {
     expect(error).not.toHaveBeenCalled();
     expect(trackStopped).toBe(true);
     expect(desktopVoiceRecordingActive()).toBe(false);
+  });
+
+  it.each([-1, 0, 1])("admits generated recording bytes at 32 MiB %+d", async (delta) => {
+    vi.stubGlobal("Blob", NodeBlob);
+    const complete = vi.fn();
+    const error = vi.fn();
+    await startDesktopVoiceRecording(Symbol("boundary"), { complete, error });
+    const recorder = FakeRecorder.instances[0];
+    const bytes = new Uint8Array(32 * 1024 * 1024 + delta);
+    bytes[0] = 3;
+    bytes[bytes.length - 1] = 7;
+    const data = new Blob([bytes], { type: recorder.mimeType });
+    recorder.ondataavailable?.({ data } as BlobEvent);
+    expect(recorder.state).toBe(delta < 0 ? "recording" : "inactive");
+    if (delta < 0) stopDesktopVoiceRecording();
+
+    await vi.waitFor(() => expect(desktopVoiceRecordingActive()).toBe(false));
+    if (delta > 0) {
+      expect(complete).not.toHaveBeenCalled();
+    } else {
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      const [recorded, mime, limited] = complete.mock.calls[0];
+      expect(recorded.byteLength).toBe(bytes.byteLength);
+      expect(recorded[0]).toBe(3);
+      expect(recorded[recorded.length - 1]).toBe(7);
+      expect(mime).toBe(recorder.mimeType);
+      expect(limited).toBe(delta === 0);
+    }
+    expect(error).not.toHaveBeenCalled();
+    expect(trackStopped).toBe(true);
   });
 });

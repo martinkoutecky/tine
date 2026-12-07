@@ -59,6 +59,110 @@ fn has_link_component(path: &Path) -> bool {
     })
 }
 
+/// How much of `path` exists: the deepest of `path` and its ancestors, at
+/// most `names` names up, that `probe` finds, as how many names up it is and
+/// `probe`'s answer there. The ancestor `names` up is the floor: taken to
+/// exist, never probed, and answered as `None`. The one existing-prefix walk:
+/// callers choose the probe (`symlink_metadata`, with their own counters) and
+/// the floor (their graph root), not the search. A prefix
+/// of an existing path exists, so after `path` and its parent are not found,
+/// a binary search between the parent and the floor settles the rest. Any
+/// answer but found or `NotFound` is the walk's answer. Cost: one probe when
+/// `path` exists, two when only its leaf is missing, at most
+/// 2 + ⌈log₂ names⌉; each probe a borrowed ancestor; no allocation.
+pub fn deepest_existing<T>(
+    path: &Path,
+    names: usize,
+    mut probe: impl FnMut(&Path) -> io::Result<T>,
+) -> io::Result<(usize, Option<T>)> {
+    let mut ask =
+        |up: usize| match probe((path.ancestors().nth(up)).expect("an ancestor below the floor")) {
+            Ok(found) => Ok(Some(found)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        };
+    // `missing` names up is not found; `floor` names up exists (`found`).
+    let (mut missing, mut floor, mut found) = (0, names, None);
+    for up in 0..names.min(2) {
+        match ask(up)? {
+            Some(at) => return Ok((up, Some(at))),
+            None => missing = up,
+        }
+    }
+    while floor - missing > 1 {
+        let up = missing + (floor - missing) / 2;
+        match ask(up)? {
+            Some(at) => (floor, found) = (up, Some(at)),
+            None => missing = up,
+        }
+    }
+    Ok((floor, found))
+}
+
+#[cfg(test)]
+mod deepest_existing_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// Every depth up to 64 and every existing prefix: the walk finds the
+    /// deepest that exists, never probes the floor, and stays within one
+    /// probe for an existing path, two for a missing leaf, and
+    /// 2 + ⌈log₂ names⌉ in all (`--nocapture` prints the worst per depth).
+    #[test]
+    fn the_walk_finds_the_deepest_existing_prefix_in_logarithmic_probes() {
+        for names in 0..=64usize {
+            let path: PathBuf = (0..names).map(|i| format!("n{i}")).collect();
+            let path = Path::new("/floor").join(path);
+            let bound = 2 + names.next_power_of_two().trailing_zeros() as usize;
+            let mut worst = 0;
+            for existing in 0..=names {
+                let probed = RefCell::new(Vec::new());
+                let found = deepest_existing(&path, names, |at| {
+                    let up = path.components().count() - at.components().count();
+                    assert!(up < names, "the floor is never probed");
+                    probed.borrow_mut().push(up);
+                    if names - up <= existing {
+                        Ok(up)
+                    } else {
+                        Err(io::ErrorKind::NotFound.into())
+                    }
+                })
+                .unwrap();
+                let at = names - existing;
+                assert_eq!(
+                    found,
+                    (at, (at < names).then_some(at)),
+                    "{names} {existing}"
+                );
+                let probes = probed.into_inner().len();
+                let most = match names - existing {
+                    0 => 1,
+                    1 => 2,
+                    _ => bound,
+                };
+                assert!(probes <= most.min(names), "{names} {existing}: {probes}");
+                worst = worst.max(probes);
+            }
+            eprintln!("names {names}: at most {worst} probes");
+        }
+    }
+
+    /// An answer other than found or not found ends the walk as its answer,
+    /// whether it comes from the path itself or from an ancestor.
+    #[test]
+    fn another_answer_is_the_walks_answer() {
+        let path = Path::new("/r/a/b/c/d");
+        for denied in ["/r/a/b/c/d", "/r/a/b/c", "/r/a/b", "/r/a"] {
+            let answer = deepest_existing(path, 4, |at| match at.to_str().unwrap() {
+                at if at == denied => Err(io::ErrorKind::PermissionDenied.into()),
+                _ => Err::<(), _>(io::ErrorKind::NotFound.into()),
+            });
+            let error = answer.expect_err(denied);
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied, "{denied}");
+        }
+    }
+}
+
 #[cfg(test)]
 mod canonical_root_fallback_tests {
     use super::*;

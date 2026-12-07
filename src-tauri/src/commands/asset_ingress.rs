@@ -1,7 +1,7 @@
 //! Base64 asset ingress with a byte limit before allocation. The frontend sends
 //! one string instead of a JSON number array, avoiding a large WebView parse.
 
-const ASSET_INGRESS_MAX_BYTES: usize = 64 * 1024 * 1024;
+use tine_ops::assets::ASSET_INGRESS_MAX_BYTES;
 
 fn decoded_base64_len(input: &str) -> Option<usize> {
     if input.len() % 4 != 0 {

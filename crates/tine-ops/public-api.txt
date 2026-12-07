@@ -18,6 +18,9 @@ impl core::fmt::Debug for tine_ops::assets::TrashOutcome
 pub fn tine_ops::assets::TrashOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_ops::assets::TrashOutcome
 impl core::marker::StructuralPartialEq for tine_ops::assets::TrashOutcome
+pub const tine_ops::assets::ASSET_INGRESS_MAX_BYTES: usize
+pub const tine_ops::assets::MAX_PHOTO_BYTES: u64
+pub const tine_ops::assets::MAX_RECORDING_BYTES: u64
 pub fn tine_ops::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
 pub fn tine_ops::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_ops::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String

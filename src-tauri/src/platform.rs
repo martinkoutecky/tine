@@ -1,5 +1,6 @@
 const MAX_CLIPBOARD_FILES: usize = 32;
 use crate::state::{slot_for_context, GraphContext};
+use tine_ops::assets::ASSET_INGRESS_MAX_BYTES;
 
 /// Resolve through the same Store containment gate used by asset openers.
 /// Only a graph-relative asset name crosses IPC; never trust an image src path.
@@ -37,13 +38,16 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
     let mut contents = Vec::new();
     // The original file is always offered, including unsupported image formats
     // and files above the bitmap budget. Failure to decode only omits pixels.
-    if std::fs::metadata(path).map_err(|e| e.to_string())?.len() <= 64 * 1024 * 1024 {
+    if std::fs::metadata(path).map_err(|e| e.to_string())?.len() <= ASSET_INGRESS_MAX_BYTES as u64 {
         use std::io::Read;
         let mut bytes = Vec::new();
         std::fs::File::open(path)
-            .and_then(|f| f.take(64 * 1024 * 1024 + 1).read_to_end(&mut bytes))
+            .and_then(|f| {
+                f.take(ASSET_INGRESS_MAX_BYTES as u64 + 1)
+                    .read_to_end(&mut bytes)
+            })
             .map_err(|e| e.to_string())?;
-        if bytes.len() <= 64 * 1024 * 1024 {
+        if bytes.len() <= ASSET_INGRESS_MAX_BYTES {
             if cfg!(not(target_os = "windows")) && bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
                 // Linux/macOS accept encoded PNG directly. Preserve it rather
                 // than re-encoding, but validate IHDR and the decoded/RGBA
@@ -642,9 +646,8 @@ pub(crate) async fn copy_image_to_clipboard(
 /// also serializes Uint8Array as a JSON array. Bound every form before making
 /// an owned byte buffer. Tauri has already materialized the request itself.
 fn clipboard_request_bytes(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, String> {
-    const MAX_BYTES: usize = 64 * 1024 * 1024;
     let check_len = |len: usize| {
-        if len == 0 || len > MAX_BYTES {
+        if len == 0 || len > ASSET_INGRESS_MAX_BYTES {
             Err("image is empty or exceeds 64 MiB clipboard limit".to_string())
         } else {
             Ok(())

@@ -180,8 +180,8 @@ impl Memo {
     }
 
     fn resolve(&mut self, root: &Path, dir: &Path) -> Option<PathBuf> {
-        let root = self.root(root)?;
-        let (existing, mut resolved) = canonical_existing_ancestor(dir).ok()?;
+        let canonical_root = self.root(root)?;
+        let (existing, mut resolved) = canonical_existing_ancestor(root, dir).ok()?;
         for component in dir.strip_prefix(existing).ok()?.components() {
             match component {
                 std::path::Component::ParentDir => {
@@ -193,7 +193,7 @@ impl Memo {
                 _ => {}
             }
         }
-        resolved.starts_with(&root).then_some(resolved)
+        resolved.starts_with(&canonical_root).then_some(resolved)
     }
 
     fn listing(&mut self, dir: &Path) -> Option<&HashSet<OsString>> {

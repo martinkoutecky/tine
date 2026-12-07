@@ -1013,6 +1013,18 @@ pub enum EntryKind {
     Other,
 }
 
+impl From<fs::FileType> for EntryKind {
+    fn from(kind: fs::FileType) -> Self {
+        if kind.is_file() {
+            EntryKind::File
+        } else if kind.is_dir() {
+            EntryKind::Dir
+        } else {
+            EntryKind::Other
+        }
+    }
+}
+
 /// Whether `name` is a displaced name ([`TempTag::Displaced`], read by the
 /// one parser, [`parse_temp_name`]): what a launch listing hands to
 /// [`keep_displaced`].

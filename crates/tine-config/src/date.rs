@@ -192,7 +192,7 @@ fn ordinal(n: u32) -> String {
 // `safe-journal-title-formatters`), and render new titles/filenames in the
 // user's format.
 
-pub const DEFAULT_FILE_FORMAT: &str = "yyyy_MM_dd";
+const DEFAULT_FILE_FORMAT: &str = "yyyy_MM_dd";
 pub const DEFAULT_TITLE_FORMAT: &str = "MMM do, yyyy";
 
 const MONTHS_FULL: [&str; 12] = [
@@ -244,7 +244,7 @@ pub struct Format {
 /// [`JournalFormat::accepted_stems`] (GH #863 D3): an upper bound on the product
 /// of each numeric field's possible widths, so a pattern that repeats fields
 /// cannot make an absent-day lookup allocate or stat exponentially many names.
-pub const WIDTH_RENDERINGS_MAX: usize = 16;
+const WIDTH_RENDERINGS_MAX: usize = 16;
 impl Format {
     pub(crate) fn title_refusal(&self) -> Option<crate::JournalTitleFormatRefusal> {
         use crate::JournalTitleFormatRefusal::*;
@@ -504,7 +504,7 @@ impl Format {
 
 /// What [`Format::compile`] does with a pattern part it does not support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnsupportedHandling {
+pub(super) enum UnsupportedHandling {
     /// Letters Tine writes, and expects when reading, verbatim.
     Literal,
     /// A run of `y`, `M`, `d` or `E` Tine reads as several shorter fields.
@@ -517,11 +517,11 @@ pub enum UnsupportedHandling {
 /// render or read the way Logseq does.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnsupportedToken {
+pub(super) struct UnsupportedToken {
     /// The part exactly as written, quote marks included.
-    pub text: String,
+    pub(super) text: String,
     /// What Tine does with it instead.
-    pub handling: UnsupportedHandling,
+    pub(super) handling: UnsupportedHandling,
 }
 
 /// The parts of `pattern` that [`Format::compile`] does not interpret as
@@ -533,7 +533,7 @@ pub struct UnsupportedToken {
 /// Supported runs are the ones `compile` reads as one field (`y yy yyyy M MM
 /// MMM MMMM d dd E EE EEE EEEE`, and `o` straight after a single `d`); literal
 /// runs are supported. O(pattern).
-pub fn unsupported_tokens(pattern: &str) -> Vec<UnsupportedToken> {
+pub(super) fn unsupported_tokens(pattern: &str) -> Vec<UnsupportedToken> {
     let cs: Vec<char> = pattern.chars().collect();
     let mut out = Vec::new();
     let mut previous = String::new();
@@ -662,8 +662,7 @@ pub struct JournalFormat {
 
 impl JournalFormat {
     /// Build from config strings (`None`/empty → Logseq defaults). Supported
-    /// field tokens are compiled; unrecognized characters become literals
-    /// ([`unsupported_tokens`] reports them).
+    /// field tokens are compiled; unrecognized characters become literals.
     /// This does not validate that a format can parse the dates it renders.
     pub fn new(file_fmt: Option<&str>, title_fmt: Option<&str>) -> JournalFormat {
         let file_pat = file_fmt
@@ -751,7 +750,7 @@ impl JournalFormat {
     /// day may be found by name without listing a directory (GH #863 D3).
     /// Bounded by `renderings_by_width`: at most 4 per parse-list pattern
     /// with one year, month and day field, for a year past 999, and never more
-    /// than [`WIDTH_RENDERINGS_MAX`] per pattern (a pattern whose width product
+    /// than `WIDTH_RENDERINGS_MAX` per pattern (a pattern whose width product
     /// would exceed it contributes only its ordinary spelling).
     /// Other accepted forms (a month name's other length, any ordinal
     /// suffix, another weekday, case, surrounding space) are not listed.
@@ -775,14 +774,8 @@ impl JournalFormat {
     /// accepted spelling reads the day of month and the year as contiguous
     /// ASCII digit runs (`Format::parse`: `d`/`dd`/`do` and `yy`/`yyyy`), so
     /// the name contains `day.day` and `day.year % 100` in decimal (a padded
-    /// run contains the unpadded digits). Lets a scan for one day's spellings
-    /// skip most names unparsed; never a replacement for [`Self::parse`].
-    pub fn may_spell_day(name: &str, day: JournalDate) -> bool {
-        Self::day_spelling_prefilter(day)(name)
-    }
-
-    /// [`Self::may_spell_day`] for one `day` over many names: the digit
-    /// needles are rendered once.
+    /// run contains the unpadded digits). Renders the needles once so a scan
+    /// for one day's spellings can skip most names without calling [`Self::parse`].
     pub fn day_spelling_prefilter(day: JournalDate) -> impl Fn(&str) -> bool {
         let (dom, year) = (day.day.to_string(), day.year.rem_euclid(100).to_string());
         move |name| name.contains(dom.as_str()) && name.contains(year.as_str())
@@ -1199,10 +1192,14 @@ mod fmt_tests {
             (&lenient, "1.1.0", d(2000, 1, 1)),
         ] {
             assert_eq!(format.parse(spelling), Some(day), "{spelling}");
-            assert!(JournalFormat::may_spell_day(spelling, day), "{spelling}");
+            assert!(
+                JournalFormat::day_spelling_prefilter(day)(spelling),
+                "{spelling}"
+            );
         }
-        assert!(!JournalFormat::may_spell_day("Oct 23rd, 2026", day));
-        assert!(!JournalFormat::may_spell_day("Project 22", day));
+        let may_spell = JournalFormat::day_spelling_prefilter(day);
+        assert!(!may_spell("Oct 23rd, 2026"));
+        assert!(!may_spell("Project 22"));
         assert!(!fmt.absent_link_is_journal("22-10"));
         // The writer's name is the configured one only; the ISO stem is
         // canonical (never a stray) but not the written name.

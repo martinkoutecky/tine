@@ -121,7 +121,7 @@ fn write_target_contained(root: &Path, target: &Path) -> io::Result<bool> {
         return Ok(false);
     }
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let (existing, resolved) = match reprobed_existing_ancestor(target) {
+    let (existing, resolved) = match reprobed_existing_ancestor(root, target) {
         Ok(found) => found,
         Err(Unresolved::Link(_)) => return Ok(false),
         Err(Unresolved::Io(error)) => return Err(error),
@@ -146,16 +146,23 @@ enum Unresolved {
 /// answered as that error. An existing entry that is not a link but cannot be
 /// opened (Windows, while a save replaces it) resolves through its parent: a
 /// link-free entry's canonical path is its parent's plus its name.
-pub(crate) fn canonical_existing_ancestor(target: &Path) -> io::Result<(&Path, PathBuf)> {
-    reprobed_existing_ancestor(target).map_err(|unresolved| match unresolved {
+/// The walk is floored at `root` ([`deepest_existing_entry`]).
+pub(crate) fn canonical_existing_ancestor<'a>(
+    root: &Path,
+    target: &'a Path,
+) -> io::Result<(&'a Path, PathBuf)> {
+    reprobed_existing_ancestor(root, target).map_err(|unresolved| match unresolved {
         Unresolved::Link(error) | Unresolved::Io(error) => error,
     })
 }
 
-fn reprobed_existing_ancestor(target: &Path) -> Result<(&Path, PathBuf), Unresolved> {
+fn reprobed_existing_ancestor<'a>(
+    root: &Path,
+    target: &'a Path,
+) -> Result<(&'a Path, PathBuf), Unresolved> {
     let mut pauses = TARGET_PROBE_PAUSES.iter();
     loop {
-        match existing_ancestor_once(target) {
+        match existing_ancestor_once(root, target) {
             Err(Unresolved::Io(error)) if error.kind() != io::ErrorKind::InvalidInput => {
                 match pauses.next() {
                     Some(pause) => std::thread::sleep(*pause),
@@ -167,37 +174,54 @@ fn reprobed_existing_ancestor(target: &Path) -> Result<(&Path, PathBuf), Unresol
     }
 }
 
-fn existing_ancestor_once(target: &Path) -> Result<(&Path, PathBuf), Unresolved> {
-    let mut existing = target;
-    loop {
+/// [`deepest_existing_entry`], then its resolution.
+fn existing_ancestor_once<'a>(
+    root: &Path,
+    target: &'a Path,
+) -> Result<(&'a Path, PathBuf), Unresolved> {
+    let (existing, metadata) = deepest_existing_entry(root, target).map_err(Unresolved::Io)?;
+    let resolved = match probe_canonical(existing) {
+        Ok(resolved) if metadata.file_type().is_symlink() => resolved,
+        Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
+        Err(error) if metadata.file_type().is_symlink() => return Err(Unresolved::Link(error)),
+        Err(error) => match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                probe_canonical(parent).map_err(Unresolved::Io)?.join(name)
+            }
+            _ => return Err(Unresolved::Io(error)),
+        },
+    };
+    Ok((existing, resolved))
+}
+
+/// The deepest of `target` and its ancestors that exists without following
+/// a link there (a dangling link exists), and its `lstat`. The names below
+/// `root` are searched by the one walk ([`deepest_existing`], floored at
+/// `root`); only when none exists are `root` and then its ancestors probed,
+/// nearest-first, so nothing above an existing root is asked (a sandbox may
+/// deny it). A target outside `root` is walked nearest-first from itself.
+/// An `lstat` answer other than not found is the answer; none existing is
+/// `InvalidInput`.
+fn deepest_existing_entry<'a>(
+    root: &Path,
+    target: &'a Path,
+) -> io::Result<(&'a Path, fs::Metadata)> {
+    let below = target.ancestors().position(|at| at == root).unwrap_or(0);
+    let (up, found) = tine_files::path_identity::deepest_existing(target, below, probe_lstat)?;
+    if let Some(metadata) = found {
+        return Ok((target.ancestors().nth(up).expect("probed"), metadata));
+    }
+    for existing in target.ancestors().skip(up) {
         match probe_lstat(existing) {
-            Ok(metadata) => {
-                let resolved = match probe_canonical(existing) {
-                    Ok(resolved) if metadata.file_type().is_symlink() => resolved,
-                    Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
-                    Err(error) if metadata.file_type().is_symlink() => {
-                        return Err(Unresolved::Link(error))
-                    }
-                    Err(error) => match (existing.parent(), existing.file_name()) {
-                        (Some(parent), Some(name)) => {
-                            probe_canonical(parent).map_err(Unresolved::Io)?.join(name)
-                        }
-                        _ => return Err(Unresolved::Io(error)),
-                    },
-                };
-                return Ok((existing, resolved));
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                existing = existing.parent().ok_or_else(|| {
-                    Unresolved::Io(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "target has no existing ancestor",
-                    ))
-                })?;
-            }
-            Err(error) => return Err(Unresolved::Io(error)),
+            Ok(metadata) => return Ok((existing, metadata)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
         }
     }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "target has no existing ancestor",
+    ))
 }
 
 /// A link-free entry's resolution, checked against its folder. Windows can
@@ -238,6 +262,8 @@ thread_local! {
     /// `(path, resolution)`: `path` resolves to `resolution`, as a page a
     /// rename is replacing can on Windows.
     static PROBE_DISPLACED: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Every path `lstat`ed while `Some`.
+    static PROBE_LOG: std::cell::RefCell<Option<Vec<PathBuf>>> = const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(test)]
@@ -267,6 +293,12 @@ fn probe_lstat(path: &Path) -> io::Result<fs::Metadata> {
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
         counts.set((r, l + 1, c));
+    });
+    #[cfg(test)]
+    PROBE_LOG.with(|log| {
+        if let Some(log) = log.borrow_mut().as_mut() {
+            log.push(path.to_path_buf());
+        }
     });
     #[cfg(test)]
     probe_fault(path, ProbeStep::Lstat)?;
@@ -339,13 +371,9 @@ pub(crate) fn with_folding_alias<T>(asked: &Path, source: &Path, run: impl FnOnc
 /// expected canonical lexical location to reject any such alias.
 pub(super) fn path_uses_managed_alias(root: &Path, target: &Path) -> bool {
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut existing = target;
-    while probe_lstat(existing).is_err() {
-        let Some(parent) = existing.parent() else {
-            return true;
-        };
-        existing = parent;
-    }
+    let Ok((existing, _)) = deepest_existing_entry(root, target) else {
+        return true;
+    };
     let Ok(relative) = existing.strip_prefix(root) else {
         return true;
     };
@@ -461,11 +489,12 @@ mod write_target_probe_tests {
             .unwrap()
             .join("Page.md");
         fault(page.clone(), ProbeStep::Canonical, u32::MAX);
-        let unopenable = canonical_existing_ancestor(&page).map(|(_, resolved)| resolved);
+        let unopenable =
+            canonical_existing_ancestor(&graph.root, &page).map(|(_, resolved)| resolved);
         clear();
         assert_eq!(unopenable.unwrap(), expected);
         fault(page.clone(), ProbeStep::Lstat, 3);
-        let brief = canonical_existing_ancestor(&page).map(|(_, resolved)| resolved);
+        let brief = canonical_existing_ancestor(&graph.root, &page).map(|(_, resolved)| resolved);
         clear();
         assert_eq!(
             brief.unwrap(),
@@ -494,18 +523,19 @@ mod write_target_probe_tests {
                 .join("$Extend/$Deleted/0100000000000A2B"),
         );
         let checked = graph.ensure_write_target(&page);
-        let resolved = canonical_existing_ancestor(&page).map(|(_, resolved)| resolved);
+        let resolved =
+            canonical_existing_ancestor(&graph.root, &page).map(|(_, resolved)| resolved);
         undisplace();
         assert!(checked.is_ok(), "the page is inside its graph: {checked:?}");
         assert_eq!(resolved.unwrap(), folder.join("Page.md"));
 
         displace(folder.join("PAGE.md"));
-        let variant = canonical_existing_ancestor(&page).map(|(_, resolved)| resolved);
+        let variant = canonical_existing_ancestor(&graph.root, &page).map(|(_, resolved)| resolved);
         undisplace();
         assert_eq!(variant.unwrap(), folder.join("PAGE.md"));
 
         displace(folder.join("Page.md~"));
-        let renamed = canonical_existing_ancestor(&page).map(|(_, resolved)| resolved);
+        let renamed = canonical_existing_ancestor(&graph.root, &page).map(|(_, resolved)| resolved);
         undisplace();
         assert_eq!(
             renamed.unwrap(),
@@ -536,12 +566,98 @@ mod write_target_probe_tests {
             ]
         });
         let folder_checked = graph.ensure_write_target(&under_link);
-        let link_resolved = canonical_existing_ancestor(&link).map(|(_, resolved)| resolved);
+        let link_resolved =
+            canonical_existing_ancestor(&graph.root, &link).map(|(_, resolved)| resolved);
         PROBE_DISPLACED.with(|displaced| displaced.borrow_mut().clear());
         assert!(folder_checked.is_err(), "a linked folder still escapes");
         assert_eq!(link_resolved.unwrap(), outside.join("Other.md"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&outside);
+    }
+
+    /// A page `missing` names below the existing `pages/`: `pages/Page.md`
+    /// (which exists) for none, `pages/New.md` for one, then one new folder
+    /// per further name.
+    fn page_missing(root: &Path, missing: usize) -> PathBuf {
+        match missing {
+            0 => root.join("pages/Page.md"),
+            _ => (1..missing)
+                .fold(root.join("pages"), |path, i| path.join(format!("n{i}")))
+                .join("New.md"),
+        }
+    }
+
+    /// A graph whose root lies several folders down, so a search that is not
+    /// floored at the root would reach above it.
+    fn deep_graph(tag: &str) -> (PathBuf, Graph) {
+        let dir = crate::test_support::fresh_dir(&format!("tine-probe-{tag}-"));
+        let root = dir.join("home/u/x/graph");
+        fs::create_dir_all(root.join("pages")).unwrap();
+        fs::write(root.join("pages/Page.md"), "- before\n").unwrap();
+        (dir, Graph::open(&root))
+    }
+
+    /// A save's write check, in `lstat`s: over an existing page 1, a new page
+    /// in an existing folder 2, in one new folder 3, in three new folders 4,
+    /// then logarithmic in the missing names (the walk from the leaf up took
+    /// one per missing name and one more: 9 at 8, 33 at 32).
+    #[test]
+    fn a_missing_suffix_costs_logarithmic_lstats() {
+        let (dir, graph) = deep_graph("suffix");
+        let mut counts = Vec::new();
+        for missing in [0usize, 1, 2, 4, 8, 32] {
+            let target = page_missing(&graph.root, missing);
+            let (_, before, _) = TARGET_PROBES.with(|counts| counts.get());
+            graph.ensure_write_target(&target).unwrap();
+            let (_, after, _) = TARGET_PROBES.with(|counts| counts.get());
+            counts.push(after - before);
+        }
+        assert_eq!(counts, [1, 2, 3, 4, 5, 7]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A sandbox can deny `lstat` on folders above a graph (iOS, Android,
+    /// SELinux). While the root exists the walks never ask them, so a save
+    /// that creates up to two folders is accepted and its folders are not a
+    /// managed alias.
+    #[test]
+    fn folders_above_the_root_are_never_probed() {
+        let (dir, graph) = deep_graph("above-root");
+        for above in graph.root.ancestors().skip(1) {
+            fault(above.to_path_buf(), ProbeStep::Lstat, u32::MAX);
+        }
+        for missing in 0..=3 {
+            let target = page_missing(&graph.root, missing);
+            PROBE_LOG.with(|log| *log.borrow_mut() = Some(Vec::new()));
+            let checked = graph.ensure_write_target(&target);
+            let alias = path_uses_managed_alias(&graph.root, &target);
+            let probed = PROBE_LOG.with(|log| log.borrow_mut().take()).unwrap();
+            let above: Vec<_> = (probed.iter())
+                .filter(|path| !path.starts_with(&graph.root))
+                .collect();
+            assert!(checked.is_ok(), "{missing} missing: {checked:?}");
+            assert!(!alias, "{missing} missing");
+            assert!(above.is_empty(), "{missing} missing: {above:?}");
+        }
+        clear();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A missing root is walked past nearest-first, as the leaf-up walk did:
+    /// the same probes, and the write is refused as outside the root.
+    #[test]
+    fn a_missing_root_is_walked_up_from_the_target() {
+        let dir = crate::test_support::fresh_dir("tine-probe-missing-root-");
+        let root = dir.join("graph");
+        let target = root.join("pages/New.md");
+        PROBE_LOG.with(|log| *log.borrow_mut() = Some(Vec::new()));
+        let checked = checked_write_target(&root, &target, "fixture", None);
+        let probed = PROBE_LOG.with(|log| log.borrow_mut().take()).unwrap();
+        let error = checked.expect_err("the root does not exist");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{error}");
+        let leaf_up: Vec<_> = target.ancestors().take(4).collect();
+        assert_eq!(probed, leaf_up);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// The parent fallback is for ordinary entries only: a link that cannot be

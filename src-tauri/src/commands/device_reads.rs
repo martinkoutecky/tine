@@ -2,6 +2,7 @@
 //! canonicalization and bound-graph checks. Graph bytes still use tine-store.
 use crate::state::AppState;
 use tauri::Manager;
+use tine_ops::assets::ASSET_INGRESS_MAX_BYTES;
 
 pub(super) fn read_local_image(
     path: &str,
@@ -23,6 +24,6 @@ pub(super) fn read_local_image(
         return Err("not an image file".into());
     }
     let p = super::refuse_bound_graph_path(p, &app.state::<AppState>())?;
-    const MAX_BYTES: u64 = 64 * 1024 * 1024;
-    crate::device_io::read_regular_file_bounded(&p, MAX_BYTES).map(tauri::ipc::Response::new)
+    crate::device_io::read_regular_file_bounded(&p, ASSET_INGRESS_MAX_BYTES as u64)
+        .map(tauri::ipc::Response::new)
 }
