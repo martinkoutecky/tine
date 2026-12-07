@@ -2,7 +2,7 @@
  * header, outline lines, code fences and inline literals, task markers, planning and repeaters, and query macros,
  * and the small text edits over them. This file is the only door; production code outside src/text imports from
  * here (`npm run check:window`). SURFACE.txt lists every export. */
-export { type MacroExtent, QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD, QUERY_MACRO_SCAFFOLD_CARET, formFamilyForMacroName, isQueryMacroName, macroNameForDialect, queryMacroExtent, queryMacroExtentAtSpan, queryMacroExtents } from "./queryMacro";
+export { type MacroExtent, EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, QUERY_MACRO_NAMES, formFamilyForMacroName, formatMacroLiteral, formatQueryMacro, isQueryMacroName, queryMacroExtent, queryMacroExtentAtSpan, queryMacroExtents } from "./queryMacro";
 export { offsetInLiteral, rangeInLiteral } from "./inlineLiteral";
 export { propertiesByIdentity, propertyKeyIdentities } from "./propertyKey";
 export { type LiteralContainer, caretInDisplayMath, caretInFence, caretOnOpeningFence, codeFences, lineStartsInFence } from "./fences";

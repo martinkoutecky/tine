@@ -20,7 +20,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { QUERY_MACRO_NAMES, QUERY_MACRO_SCAFFOLD } from "./text";
+import { EMPTY_QUERY_MACRO, QUERY_MACRO_NAMES } from "./text";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const SRC = join(REPO, "src");
@@ -37,8 +37,8 @@ const RULE =
   + `                                   crates/tine-query/src/macro_extent.rs::is_query_macro_name\n`
   + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
   + `                                   crates/tine-query/src/macro_extent.rs::query_macro_extents\n`
-  + `  • WRITING a macro:               src/query/QueryMacro.tsx::rewriteMacro (reads the authored name)\n`
-  + `                                   src/text/queryMacro.ts::QUERY_MACRO_SCAFFOLD (new empty macro)\n`
+  + `  • WRITING a macro:               src/text/queryMacro.ts::formatQueryMacro (fills a generated template)\n`
+  + `                                   src/text/queryMacro.ts::EMPTY_QUERY_MACRO (new empty macro)\n`
   + `\n`
   + `If your file legitimately contains a {{query …}} literal as DATA — a Guide page,\n`
   + `a sample graph, a test corpus — add it to DATA_FILES below with the reason.`;
@@ -122,14 +122,13 @@ const SHAPES = [
  *  helper whose whole job is to read it). */
 const READS_SHARED = [
   "QUERY_MACRO_NAMES",
-  "QUERY_MACRO_SCAFFOLD",
+  "EMPTY_QUERY_MACRO",
   "isQueryMacroName",
   "is_query_macro_name",
   "queryMacroExtent",
   "query_macro_extent",
-  "macroNameForDialect",
+  "formatQueryMacro",
   "macroTextDialect",
-  "macroPrintDialect",
 ];
 
 describe("the one query macro-name list (§7.9)", () => {
@@ -141,7 +140,7 @@ describe("the one query macro-name list (§7.9)", () => {
     // Two entry points insert an empty macro (the slash menu and the visual
     // builder). Deriving both from the constant is what keeps them from drifting
     // apart from each other and from the readers.
-    expect(QUERY_MACRO_SCAFFOLD).toBe(`{{${QUERY_MACRO_NAMES[0]} }}`);
+    expect(EMPTY_QUERY_MACRO).toBe(`{{${QUERY_MACRO_NAMES[0]} }}`);
   });
 
   it("has no {{query}}-shaped matcher or writer that does not read the shared list", () => {

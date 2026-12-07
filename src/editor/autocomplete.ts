@@ -5,7 +5,7 @@ import { activeLocale, msg, render, t, type Msg } from "../i18n";
 import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
-import { QUERY_MACRO_SCAFFOLD, QUERY_MACRO_SCAFFOLD_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence } from "../text";
+import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence } from "../text";
 import { searchFold } from "../query";
 import { pageIdentityKey } from "../pageIdentity";
 import type { Format } from "../render/ast";
@@ -545,7 +545,7 @@ const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   { matchLabel: "Divider", labelMessage: UI_MESSAGES["editor-completion-divider"], insert: "---" },
   // One query command (master 2617ff194, SPEC §7.3): it inserts the scaffold
   // AND flags the block, so the sheet opens with the field chooser focused.
-  { matchLabel: "Query", labelMessage: UI_MESSAGES["editor-completion-query"], insert: QUERY_MACRO_SCAFFOLD, caret: QUERY_MACRO_SCAFFOLD_CARET, action: "query-builder" },
+  { matchLabel: "Query", labelMessage: UI_MESSAGES["editor-completion-query"], insert: EMPTY_QUERY_MACRO, caret: EMPTY_QUERY_MACRO_CARET, action: "query-builder" },
   { matchLabel: "Embed", labelMessage: UI_MESSAGES["editor-completion-embed"], insert: "{{embed }}", caret: 8 },
   // OG's slash entry is named "Embed Youtube timestamp" (og-1.0.0
   // 6e7afa8eb, commands.cljs:294-300).

@@ -12,6 +12,7 @@ import { ShareIcon } from "../references";
 import { openQueryResultsCopy } from "../components/queryResultsCopy";
 import { queryResultsHaveCollapsed } from "./QueryCollapse";
 import { QuickShareExportActions } from "../references";
+import { formatQueryMacro } from "../text";
 
 /** Graph-owned macro actions. Editing, export and folding enter the host's
  * existing guarded paths; this component introduces no writer. */
@@ -38,16 +39,16 @@ export function QueryMacroActions(props: {
     const current = props.current();
     if (!current) return;
     const owner = graphOwner();
-    void readOwned(owner, backend().printQuery(current.query, current.view, sourcePrintDialect(current.query.source))).then(
+    const dialect = sourcePrintDialect(current.query.source);
+    void readOwned(owner, backend().printQuery(current.query, current.view, dialect)).then(
       source => {
         if (source.kind !== "current") return;
         const { view: presentation, ...display } = current.view;
-        const macro = current.query.source.kind === "tql" ? "tine-query" : "query";
         // GH #619 c6 (Q2): the query's own view travels. The block's default is the list, not Search; the
         // scoped Pages/Blocks views and displays and the "Pages and blocks" choice go with it.
         const view = presentation ?? (current.legacy_table ? "table" : "list");
         open({
-          ...makeQueryRoute(`{{${macro} ${source.value}}}`, view, "dsl"),
+          ...makeQueryRoute(formatQueryMacro(source.value, dialect === "tql_macro" ? "tql" : "edn"), view, "dsl"),
           ...(current.page_presentation ? { pagePresentation: current.page_presentation } : {}),
           ...(current.block_presentation ? { blockPresentation: current.block_presentation } : {}),
           pageDisplay: current.page_display ?? display,

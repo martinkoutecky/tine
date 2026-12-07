@@ -30,7 +30,6 @@ import {
   editEdnTitle,
   readEdnOptions,
   queryListOptions,
-  macroPrintDialect,
   macroTextDialect,
   sourceOptions,
   sourceOriginal,
@@ -48,7 +47,7 @@ import {
   mergeQueryAggregateValue,
 } from "./index";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
-import { queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
+import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
 import { visibleBlockExcerpt } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
@@ -637,9 +636,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     const previousDisplay = displayEdit ? new Map(displayPropertyPatch(displayView())) : null;
     const previousGroup = displayEdit ? reading()?.view.group_by : undefined;
     const owner = bindingOwner(() => docNode(blockId)?.raw === rawAtStart);
-    const current = macroName();
-    let name = current;
-    let dialect = macroPrintDialect(name);
+    const current = macroTextDialect(macroName()) === "macro_tql" ? "tql_macro" : "og";
+    let dialect: "og" | "tql_macro" = current;
     let printed: Owned<string> | undefined;
     // **A display edit is not a filter conversion (§4.3.1)**: unless sort or sample
     // (the view fields OG prints inside the query) change, re-emit the authored text.
@@ -654,16 +652,14 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       if (expressible.kind === "stale") {
         return refuseChanged();
       }
-      name = expressible.value ? current : QUERY_MACRO_NAMES[1];
-      dialect = macroPrintDialect(name);
+      dialect = expressible.value ? current : "tql_macro";
       try {
         printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect));
       } catch (error) {
         // `og_expressible` said yes and the printer said no: the entitled answer
         // is the other dialect, not a refusal shown to the user.
         if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) throw error;
-        name = QUERY_MACRO_NAMES[1];
-        dialect = macroPrintDialect(name);
+        dialect = "tql_macro";
         printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect));
       }
     } catch (error) {
@@ -686,11 +682,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     }
     setPrintError(null);
     const argument = printed.value;
-    const crossing = name.toLowerCase() !== current.toLowerCase();
+    const crossing = dialect !== current;
     // ONE undo unit for the whole save; the tag is what the notice's Undo
     // recognises, so only a CROSSING save carries the crossing tag.
     const saved = withUndoUnit(crossing ? `query:cross:${blockId}` : `query:save:${blockId}`, [node.page], () => {
-      rewriteMacro(`{{${name} ${argument}}}`, target);
+      rewriteMacro(formatQueryMacro(argument, dialect === "tql_macro" ? "tql" : "edn"), target);
       materializeView(blockId, next.view, dialect);
       if (previousDisplay) for (const [key, value] of displayPropertyPatch(next.view)) {
         if (previousDisplay.get(key) !== value || key === "tine.group-field"
@@ -786,7 +782,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         return;
       }
       const saved = withUndoUnit(`query:title:${blockId}`, [node.page], () => {
-        rewriteMacro(`{{${macroName()} ${printed.value}}}`, target);
+        rewriteMacro(formatMacroLiteral(macroName(), printed.value), target);
         return true;
       });
       setPrintError(saved === true ? null : msg("macro-query-rewrite"));
@@ -1145,7 +1141,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                   } : undefined}
                   export={() => openQueryExport(exportRequest())}
                   exportRequest={exportRequest}
-                  share={() => openShareDialog({ query: exportRequest(), macro: `{{${macroName()} ${arg()}}}` })} />
+                  share={() => openShareDialog({ query: exportRequest(), macro: formatMacroLiteral(macroName(), arg()) })} />
               </Show>
             </div>
             <Show when={isAdvanced() && editRequest()?.tab === "display"}>

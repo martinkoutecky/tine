@@ -178,6 +178,16 @@ describe("materializeQueryWorkspace", () => {
     expect(result.page.blocks[0].raw).toBe('{{query (search "alpha")}}\ntine.view:: search\ntine.page-match-scope:: content');
   });
 
+  it("preserves literal search text when it fills the saved query envelope", async () => {
+    const deps = materializeDeps();
+    const source = "café $1 $2 \uD800";
+    const result = await materializeQueryWorkspace({ title: "Literal search", sourceKind: "search", source,
+      presentation: "list", routeId: "literal-search" }, deps);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.page.blocks[0].raw).toBe('{{query (search "café $1 $2 \uD800")}}');
+    expect(deps.createPage).toHaveBeenCalledWith(result.page, 1);
+  });
+
   it("materializes independent Display settings through the scoped writer", async () => {
     const result = await materializeQueryWorkspace({ title: "Search table", sourceKind: "search", source: "alpha",
       presentation: "search", pagePresentation: "table", blockPresentation: "list",
