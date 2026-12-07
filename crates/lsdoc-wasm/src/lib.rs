@@ -1042,7 +1042,7 @@ pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> St
     with_journal_format(file_format, title_format, |format| {
         serde_json::to_string(
             &format
-                .parse(name)
+                .parse_stem(name)
                 .map(|d| serde_json::json!({"y":d.year,"m":d.month,"d":d.day})),
         )
         .unwrap()

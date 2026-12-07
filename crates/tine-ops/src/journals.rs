@@ -7,6 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use tine_config::date::JournalFormat;
 use tine_names::{FileId, PageId};
+use tine_names::{PageKind, Request};
 use tine_store::io_error::{
     commit_retry, retry_on_conflict, store_error, tx_error, why_error, ConfigUnreadable,
 };
@@ -23,10 +24,10 @@ use tine_store::{Area, Day, FileEntry, Input, PageHost, Store, StoreError, Whole
 /// (a file-name listing check before Ready; one file read if a file claims the
 /// day) and O(path bytes). No write.
 pub fn absent_journal_id(store: &Store, name: &str) -> Result<Option<PageId>, StoreError> {
-    match format(store).parse(name) {
+    match format(store).parse_stem(name) {
         Some(date)
             if store
-                .page_named(name, tine_names::PageKind::Journal)?
+                .page_named(Request::legacy(name, PageKind::Journal))?
                 .is_none() =>
         {
             Ok(Some(store.journal_id(Day(date.ordinal_key()), false)))
@@ -61,7 +62,7 @@ fn migration_target(entry: &FileEntry, fmt: &JournalFormat) -> Option<String> {
     if fmt.is_canonical_stem(source_stem) {
         return None;
     }
-    let date = fmt.parse(source_stem)?;
+    let date = fmt.parse_stem(source_stem)?;
     let wanted = fmt.file_stem(date);
     let ext = entry.rel.rsplit_once('.')?.1;
     let target = format!("{wanted}.{ext}");

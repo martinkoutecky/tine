@@ -152,6 +152,7 @@ fn block_request(
 mod tests {
     use super::*;
     use tine_names::Resolved;
+    use tine_names::{PageKind, Request};
 
     fn page_source_large_prefix(org: bool, code: bool, newline: &str) {
         let root = tempfile::tempdir().unwrap();
@@ -179,7 +180,8 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let Resolved::Existing { id, .. } = graph.resolve("Large", false) else {
+        let Resolved::Existing { id, .. } = graph.resolve(Request::legacy("Large", PageKind::Page))
+        else {
             panic!("fixture page");
         };
         assert_eq!(
@@ -259,7 +261,8 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let Resolved::Existing { id, .. } = graph.resolve("Large", false) else {
+        let Resolved::Existing { id, .. } = graph.resolve(Request::legacy("Large", PageKind::Page))
+        else {
             panic!("fixture page");
         };
         for error in [
@@ -292,7 +295,9 @@ mod tests {
             let store = Store::open(root.path(), Default::default()).unwrap().0;
             store.stop_watcher_for_tests();
             let graph = store.whole_graph().unwrap();
-            let Resolved::Existing { id, .. } = graph.resolve("SourceCost", false) else {
+            let Resolved::Existing { id, .. } =
+                graph.resolve(Request::legacy("SourceCost", PageKind::Page))
+            else {
                 panic!("fixture page");
             };
             PAGE_SOURCE_PARSES.with(|count| count.set(0));

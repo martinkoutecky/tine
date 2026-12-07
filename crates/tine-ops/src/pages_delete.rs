@@ -4,6 +4,7 @@
 //! so neither adds a file-removal path. A target their own check finds
 //! changed answers `Stale` too, and nothing is deleted.
 use std::io;
+use tine_names::Request;
 
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
@@ -70,7 +71,7 @@ pub fn delete_target(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<Option<PageId>> {
-    let resolved = graph.resolve(name, kind == PageKind::Journal);
+    let resolved = graph.resolve(Request::legacy(name, kind));
     let expected_path = expected_path.filter(|path| !path.trim().is_empty());
     let existing_path = expected_path.filter(|_| matches!(resolved, Resolved::Existing { .. }));
     let target = rewrite_target(resolved, existing_path)?;

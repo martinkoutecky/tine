@@ -1,4 +1,11 @@
 //! Shared graph command and event payloads for desktop, browser and owner verbs.
+pub use tine_interface_macros::{command, commands};
+
+#[cfg(feature = "ts")]
+mod command_types;
+#[cfg(feature = "ts")]
+pub use command_types::{render_commands, CommandSig};
+
 pub mod graph_change_wire;
 pub mod graph_read_wire;
 pub mod inventory_wire;

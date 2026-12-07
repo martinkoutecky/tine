@@ -33,7 +33,8 @@ async function openRows(root: HTMLElement): Promise<HTMLElement[]> {
 describe("graph switcher rows (GH #1015)", () => {
   it("have no remove control: a click anywhere on a row switches and never forgets the graph", async () => {
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
-      { name: "Work", path: "/work" }, { name: "Home", path: "/home" },
+      { name: "Work", path: "/work", display_path: "/work" },
+      { name: "Home", path: "/home", display_path: "/home" },
     ]);
     const forget = vi.spyOn(backend(), "forgetKnownGraph").mockResolvedValue(undefined);
     const { root, dispose, openKnown } = mountSwitcher();
@@ -55,8 +56,11 @@ describe("graph switcher rows (GH #1015)", () => {
 
   it("still removes a graph through the right-click row actions and refreshes the list", async () => {
     const list = vi.spyOn(backend(), "listKnownGraphs")
-      .mockResolvedValueOnce([{ name: "Work", path: "/work" }, { name: "Home", path: "/home" }])
-      .mockResolvedValue([{ name: "Work", path: "/work" }]);
+      .mockResolvedValueOnce([
+        { name: "Work", path: "/work", display_path: "/work" },
+        { name: "Home", path: "/home", display_path: "/home" },
+      ])
+      .mockResolvedValue([{ name: "Work", path: "/work", display_path: "/work" }]);
     const forget = vi.spyOn(backend(), "forgetKnownGraph").mockResolvedValue(undefined);
     const { root, dispose } = mountSwitcher();
     try {
@@ -76,7 +80,8 @@ describe("graph switcher rows (GH #1015)", () => {
 
   it("keeps Escape closing the switcher list", async () => {
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
-      { name: "Work", path: "/work" }, { name: "Home", path: "/home" },
+      { name: "Work", path: "/work", display_path: "/work" },
+      { name: "Home", path: "/home", display_path: "/home" },
     ]);
     const { root, dispose } = mountSwitcher();
     try {

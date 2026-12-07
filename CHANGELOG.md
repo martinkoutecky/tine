@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page opened through an alias in a new tab or in the other pane is now named by the page, as a plain click already does.
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
+- A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
 - Moving a journal's notes to a page, or carrying unfinished tasks to today, no longer deletes the word you are still composing with an input method in that page's empty bullet: the bullet stays, the moved notes go below it, and the word lands when you finish it (internal UI-IME-MOVE-INTO-BLANK-BULLET).

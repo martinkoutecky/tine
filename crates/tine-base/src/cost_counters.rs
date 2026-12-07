@@ -130,6 +130,7 @@ thread_local! {
     static WATCHER_READ_CYCLE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     static JOURNAL_WORK: std::cell::Cell<(usize, usize, usize)> = const { std::cell::Cell::new((0, 0, 0)) };
     static UNREADABLE_PATH_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static NAME_WORK: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     static THREAD_PARSE_INPUT_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Set on the watcher thread, whose re-reads of just-written files are
     /// counted apart from the operation that wrote them (contract §5.4, K5).
@@ -171,6 +172,18 @@ pub fn journal_reference_visit() {
         let (days, sorts, refs) = work.get();
         work.set((days, sorts, refs + 1));
     });
+}
+
+/// Calling thread's written-name owner requests and name-index reads (a
+/// name bucket, an alias key, the day or the file index).
+pub fn name_work() -> (usize, usize) {
+    NAME_WORK.with(std::cell::Cell::get)
+}
+pub fn written_name_request() {
+    NAME_WORK.with(|work| work.set((work.get().0 + 1, work.get().1)));
+}
+pub fn name_index_read() {
+    NAME_WORK.with(|work| work.set((work.get().0, work.get().1 + 1)));
 }
 
 /// Calling thread's path comparisons in captured single-file diagnostic lookups.

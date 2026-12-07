@@ -1,4 +1,5 @@
 use super::*;
+use tine_names::{PageKind, Request};
 
 // Audit 2026-10-22 L8-01: production-boundary regressions.
 // In-scope honest event under test: a sync client or the user's file manager
@@ -321,10 +322,8 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
     let report = format!(
         "submit {answer:?}; A.md created {exists}; status {:?}; resolve(A) {:?}",
         live.host.draft_status(),
-        live.store
-            .whole_graph()
-            .ok()
-            .map(|view| match view.resolve("A", false) {
+        live.store.whole_graph().ok().map(|view| {
+            match view.resolve(Request::legacy("A", PageKind::Page)) {
                 tine_names::Resolved::Existing { id, others, .. } => format!(
                     "existing {} others {:?}",
                     id.as_str(),
@@ -332,7 +331,8 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
                 ),
                 tine_names::Resolved::Alias { .. } => "alias".to_owned(),
                 tine_names::Resolved::Absent { id, .. } => format!("absent {}", id.as_str()),
-            })
+            }
+        })
     );
     live.host.stop();
     (exists, other, report)

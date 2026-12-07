@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
+use tine_names::Request;
 
 use crate::{
     Area, Content, FileRev, OpenOptions, Refusal, RenameMap, RewriteEffect, SaveBase, StepResult,
@@ -811,7 +812,7 @@ fn transaction_journal_create_updates_day_and_view() {
     );
     let view = f.store.whole_graph().unwrap();
     assert!(
-        matches!(view.resolve("Sep 25th, 2026", true), tine_names::Resolved::Existing { id: found, .. } if found.as_str() == id.as_str())
+        matches!(view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal)), tine_names::Resolved::Existing { id: found, .. } if found.as_str() == id.as_str())
     );
     assert!(view
         .inventory(crate::InventoryScope::All)

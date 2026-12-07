@@ -1,5 +1,6 @@
 use std::fs;
 use tine_names::Resolved;
+use tine_names::{PageKind, Request};
 use tine_store::{Day, Store};
 
 #[test]
@@ -15,12 +16,16 @@ fn absent_journal_proposals_share_the_path_rule() {
             let store = Store::open(dir.path(), Default::default()).unwrap().0;
             let from_day = store.journal_id(Day(20260930), false);
             let view = store.whole_graph().unwrap();
-            let Resolved::Absent { id, .. } = view.resolve(stem, true) else {
+            let Resolved::Absent { id, .. } =
+                view.resolve(Request::legacy(stem, PageKind::Journal))
+            else {
                 panic!("fixture day is absent")
             };
             assert_eq!(id, from_day);
             assert_eq!(id.as_str(), format!("diary/{stem}.{ext}"));
-            let Resolved::Absent { id, .. } = view.resolve("not-a-day", true) else {
+            let Resolved::Absent { id, .. } =
+                view.resolve(Request::legacy("not-a-day", PageKind::Journal))
+            else {
                 panic!("absent invalid name")
             };
             assert_eq!(id.as_str(), format!("diary/not-a-day.{ext}"));
@@ -52,7 +57,7 @@ fn absent_journal_proposals_share_the_path_rule() {
         "I-12: Store::journal_id proposes through the names owner"
     );
     assert!(
-        resolve.contains(".resolve(tine_names::Request::Typed")
+        resolve.contains(".names().resolve(request)")
             && names.contains("id: proposed_for_lookup(config, format, lookup)"),
         "I-12: WholeGraph uses the names resolver, which shares the absent proposal"
     );

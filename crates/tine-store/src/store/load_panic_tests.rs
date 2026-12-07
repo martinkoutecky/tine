@@ -25,6 +25,7 @@
 use super::*;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tine_names::Request;
 
 use crate::model::{TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL};
 use crate::{Refusal, Why};
@@ -95,7 +96,9 @@ fn assert_ready_with_bad_page_unreadable(bad: &str, fillers: usize, tag: &str) {
         view.unreadable_files()
     );
     // Other pages open and are queryable.
-    let good = store.page_named("Good", PageKind::Page).unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap();
     assert!(good.is_some(), "{tag}: an ordinary page opens");
     let backlinks = view.backlinks("Target").unwrap();
     assert!(
@@ -129,7 +132,10 @@ fn assert_ready_with_bad_page_unreadable(bad: &str, fillers: usize, tag: &str) {
         opened.as_ref().map(|read| read.as_ref().err())
     );
     // The writer is usable afterwards: an own save writes and publishes.
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(&store, &good).is_ok(), "{tag}");
     assert!(fs::read_to_string(root.join("pages/Good.md"))
         .unwrap()
@@ -232,7 +238,7 @@ fn an_unreadable_page_refuses_cold_and_warm_reads() {
             "cold={cold}: opening an unreadable page returned {:?}",
             opened.as_ref().map(|read| read.doc.read_only)
         );
-        let named = store.page_named("Bad", PageKind::Page);
+        let named = store.page_named(Request::legacy("Bad", PageKind::Page));
         assert!(
             matches!(named, Err(StoreError::Unparseable(_))),
             "cold={cold}"
@@ -422,7 +428,10 @@ fn an_external_edit_that_panics_a_projection_stays_one_unreadable_page() {
                 .as_ref()
                 .map(|result| result.as_ref().map(|_| "readable page"))
         );
-        let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+        let good = store
+            .page_named(Request::legacy("Good", PageKind::Page))
+            .unwrap()
+            .unwrap();
         assert!(edit_good(&store, &good).is_ok(), "{tag}");
         drop(store);
         let _ = fs::remove_dir_all(&root);
@@ -451,7 +460,10 @@ fn an_own_save_that_panics_a_projection_is_written_and_keeps_the_writer() {
         .unwrap()
         .contains(TEST_PROJECTION_PANIC_SENTINEL));
     assert_rest_of_graph_answers(&store, "own-save", 2);
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(&store, &good).is_ok());
     drop(store);
     let _ = fs::remove_dir_all(&root);
@@ -490,7 +502,10 @@ fn a_title_read_panic_refuses_one_rename_and_keeps_the_writer() {
     );
     assert_eq!(fs::read(root.join("pages/Bad.md")).unwrap(), before);
     assert!(!root.join("pages/Renamed.md").exists());
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(&store, &good).is_ok());
     assert_rest_of_graph_answers(&store, "title-read", 3);
     drop(store);
@@ -551,7 +566,10 @@ fn a_checkpoint_launch_contains_a_bad_page_created_while_closed() {
             view.unreadable_files()
         );
         assert_rest_of_graph_answers(&store, tag, 3);
-        let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+        let good = store
+            .page_named(Request::legacy("Good", PageKind::Page))
+            .unwrap()
+            .unwrap();
         assert!(edit_good(&store, &good).is_ok(), "{tag}");
         drop(store);
         let _ = fs::remove_dir_all(&root);
@@ -1034,7 +1052,10 @@ fn assert_only_filler_00_lost(
         matches!(opened, Ok(Ok(_)) | Ok(Err(StoreError::Unparseable(_)))),
         "{tag}: opening the bad page stays about that page"
     );
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(store, &good).is_ok(), "{tag}");
     assert!(fs::read_to_string(root.join("pages/Good.md"))
         .unwrap()
@@ -1192,7 +1213,10 @@ fn the_watcher_survives_an_external_edit_that_panics_an_index_stage() {
     assert!(store.watcher_drained_for_tests(Duration::from_secs(60)));
     assert_rest_of_graph_answers(&store, "watcher-index", 2);
     // The watcher still delivers: a later edit of another page arrives.
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(&store, &good).is_ok());
     fs::write(
         root.join("pages/Target.md"),
@@ -1379,7 +1403,10 @@ fn assert_only_the_journal_lost(
         store.page(&PageId::from(JOURNAL)).is_ok(),
         "{tag}: its parse is good, so the journal still opens"
     );
-    let good = store.page_named("Good", PageKind::Page).unwrap().unwrap();
+    let good = store
+        .page_named(Request::legacy("Good", PageKind::Page))
+        .unwrap()
+        .unwrap();
     assert!(edit_good(store, &good).is_ok(), "{tag}");
     assert!(fs::read_to_string(root.join("pages/Good.md"))
         .unwrap()
@@ -1550,7 +1577,13 @@ fn reading_a_contained_page_again_publishes_nothing() {
         for _ in 0..5 {
             let read = store.page(&id).unwrap();
             assert!(read.doc.blocks[0].raw.contains(TEST_INDEX_PANIC_SENTINEL));
-            assert!(store.page_named(name, kind).unwrap().is_some(), "{tag}");
+            assert!(
+                store
+                    .page_named(Request::legacy(name, kind))
+                    .unwrap()
+                    .is_some(),
+                "{tag}"
+            );
         }
         assert_eq!(
             contained,

@@ -1019,7 +1019,7 @@ mod tests {
                 day: 2,
             };
             assert_eq!(format.title(day), "Nov 2nd, 2026");
-            assert_eq!(format.parse("Nov 2nd, 2026"), Some(day));
+            assert_eq!(format.parse_stem("Nov 2nd, 2026"), Some(day));
             assert!(!format.absent_link_is_journal("11-02"));
         }
         for (source, expected) in [

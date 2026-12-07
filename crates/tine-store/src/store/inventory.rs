@@ -2,6 +2,7 @@
 //! reference-only names, the file-claimed subset a page rename needs, and the
 //! members of one alias group.
 use super::*;
+use tine_names::Request;
 
 /// Physical names, aliases, and names that occur only in references. Inventory
 /// scopes order by page identity key, except descending journal-day windows.
@@ -103,7 +104,7 @@ fn owner_link(graph: &ReadSnapshot, path: &str) -> Option<LinkTarget> {
 /// What `[[name]]` opens: the one answer (CM step 2, census Q8), used for the
 /// inventory's `link` field ([`WholeGraph::inventory`], the publication delta)
 /// and by [`WholeGraph::link_target`].
-/// - A date by the graph's one date answerer ([`JournalFormat::parse`]): the
+/// - A date by the graph's one date answerer ([`JournalFormat::parse_stem`]): the
 ///   day's journal file, else an ordinary page of exactly this name, else
 ///   the owner of an alias spelled so (model rule 4, S6), else the virtual
 ///   journal ([`JournalFormat::absent_link_is_journal`]).
@@ -487,11 +488,11 @@ impl WholeGraph {
             }
             InventoryScope::File(id) => Arc::new(Inventory(
                 self.names()
-                    .resolve(tine_names::Request::File(id))
+                    .resolve(Request::File(id))
                     .entry()
                     .map(|entry| InventoryEntry {
                         name: entry.name.clone(),
-                        target: self.resolve(&entry.name, entry.kind == PageKind::Journal),
+                        target: self.resolve(Request::legacy(&entry.name, entry.kind)),
                         is_journal: entry.kind == PageKind::Journal,
                         day: entry.date_key.map(Day),
                         link: None,
@@ -531,7 +532,7 @@ impl WholeGraph {
                     .map(|day| {
                         let name = self.journal_format.title(JournalDate::from_ordinal(day.0));
                         InventoryEntry {
-                            target: self.resolve(&name, true),
+                            target: self.resolve(Request::legacy(&name, PageKind::Journal)),
                             name,
                             is_journal: true,
                             day: Some(day),
@@ -587,7 +588,7 @@ impl WholeGraph {
     /// no document or disk read. Feed eligibility is an inventory question.
     pub fn journal_file_id(&self, day: Day) -> Option<&PageId> {
         self.names()
-            .resolve(tine_names::Request::Day(day.0))
+            .resolve(Request::Day(day.0))
             .entry()?
             .rel_path
             .as_ref()
@@ -612,7 +613,7 @@ impl WholeGraph {
     /// a file or alias. Uses the same named and linked destinations
     /// as navigation. Indexed lookups, with no corpus scan or I/O.
     pub fn publication_home_name_taken(&self, name: &str) -> bool {
-        if self.journal_format.parse(name).is_some() {
+        if self.journal_format.parse_stem(name).is_some() {
             return true;
         }
         let target = link_target_in(
@@ -622,11 +623,16 @@ impl WholeGraph {
             name,
             None,
         );
-        !matches!(self.resolve(name, false), Resolved::Absent { .. })
-            || !matches!(
-                self.resolve(&target.name, target.is_journal),
-                Resolved::Absent { .. }
-            )
+        !matches!(
+            self.resolve(Request::legacy(name, PageKind::Page)),
+            Resolved::Absent { .. }
+        ) || !matches!(
+            self.resolve(Request::legacy(
+                &target.name,
+                PageKind::from_journal(target.is_journal)
+            )),
+            Resolved::Absent { .. }
+        )
     }
 
     fn full_inventory(&self) -> Arc<Inventory> {
@@ -718,10 +724,10 @@ impl WholeGraph {
             });
         }
         entries.extend(self.graph.reference_only_pages().into_iter().map(|answer| {
-            let target = self.resolve(
+            let target = self.resolve(Request::legacy(
                 answer.opening_name.as_deref().unwrap_or(&answer.name),
-                answer.day.is_some(),
-            );
+                PageKind::from_journal(answer.day.is_some()),
+            ));
             fileless_entry(answer, target)
         }));
         let mut entries: Vec<_> = claimed
@@ -790,7 +796,10 @@ impl WholeGraph {
         let mut answer =
             crate::model::fileless_names::FilelessName::new(&self.journal_format, name);
         answer.name = name.to_owned();
-        let target = self.resolve(&answer.name, answer.day.is_some());
+        let target = self.resolve(Request::legacy(
+            &answer.name,
+            PageKind::from_journal(answer.day.is_some()),
+        ));
         fileless_entry(answer, target)
     }
 

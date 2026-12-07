@@ -12,6 +12,7 @@
 
 use std::fs;
 use std::path::Path;
+use tine_names::{PageKind, Request};
 
 use tine_names::Resolved;
 use tine_ops::pages;
@@ -106,7 +107,7 @@ fn fixture(root: &Path, files: &[(&str, &str)]) -> std::sync::Arc<Store> {
 
 fn owner(store: &Store, name: &str) -> Option<String> {
     let graph = store.whole_graph().unwrap();
-    match graph.resolve(name, false) {
+    match graph.resolve(Request::legacy(name, PageKind::Page)) {
         Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
         Resolved::Alias { owners, .. } => owners.first().map(|id| id.as_str().to_owned()),
         Resolved::Absent { .. } => None,

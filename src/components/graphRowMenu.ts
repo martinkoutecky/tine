@@ -1,5 +1,5 @@
 import { msg, render } from "../i18n";
-import type { KnownGraph } from "../backend";
+import type { DisplayKnownGraph } from "../ipc.gen";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { ContextMenuAction } from "../ui";
 import { copyTineLink } from "./blockLinkCopy";
@@ -19,7 +19,7 @@ export interface GraphRowMenuDeps {
 /** Actions for one remembered graph. Current-graph opens remain visible with
  * a reason but cannot run; mobile omits OS and peer-window actions. Each
  * operation reports its own failure. Cost: O(1), no I/O until an action runs. */
-export function graphRowMenuActions(graph: KnownGraph, deps: GraphRowMenuDeps): ContextMenuAction[] {
+export function graphRowMenuActions(graph: DisplayKnownGraph, deps: GraphRowMenuDeps): ContextMenuAction[] {
   const owner = bindingOwner();
   const open = (newWindow: boolean): void => {
     void writeOwned(owner, deps.openKnown(graph.path, newWindow))
