@@ -171,10 +171,8 @@ struct DateAlternative<'a> {
 /// Lower `(or B1 … Bn)` or `(or-join [?h ?d] B1 … Bn)` when every alternative
 /// is one of the four [`DateKind`]s on the same date variable, and every other
 /// use of that variable is a predicate after the group. Anything else is left
-/// for the caller to report as unsupported. `groups` has wrappers opened;
-/// `scoped[i]` says clause `i` came out of a one-branch `or-join`, whose scope
-/// the opening erased: such a clause never takes part here, as group or as
-/// predicate. One filter is lowered per kind present (at most four), each
+/// for the caller to report as unsupported. `groups` has wrappers opened.
+/// One filter is lowered per kind present (at most four), each
 /// with the trailing predicates, which must be ones the predicate lowerer
 /// translates. A group is refused at the first disqualifying use of its date.
 pub(super) fn lower_date_disjunctions(
