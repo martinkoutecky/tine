@@ -24,7 +24,7 @@ import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "./parse";
 import { beginEditGesture, renderedClickOffset } from "../components/blockGestures";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
-import { OccurrenceHostContext } from "../refOccurrence";
+import { OccurrenceHostContext } from "../references";
 import type { Span } from "./ast";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
 

@@ -2,7 +2,7 @@
   "src/selectionColdCost.test.ts",
   "src/selectionSubtreeUnits.test.ts",
   "src/render/OpeningText.test.tsx",
-  "src/components/CommentSiblingScaling.test.tsx",
+  "src/comments/view/CommentSiblingScaling.test.tsx",
   "src/query/QueryFoldLateGroups.cost.test.tsx",
   "src/render/Block.coldActivation.test.tsx",
   "src/document/admissionBudgets.test.ts",

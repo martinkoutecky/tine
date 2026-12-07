@@ -1,7 +1,7 @@
 use super::{off_ui_slot_read, Publication};
 use crate::state::{slot_for_context, GraphContext, GraphSlot};
 use std::sync::Arc;
-use tine_graph_features::graph_read_wire::{self, BlockRefCounts};
+use tine_interface::graph_read_wire::{self, BlockRefCounts};
 
 /// Counts of referrers by durable block ID over the whole graph, and the
 /// publication they were read at, fetched once per binding for badges and

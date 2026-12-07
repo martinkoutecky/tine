@@ -1,8 +1,8 @@
 import { createMemo } from "solid-js";
 import { blockIsOpaqueSheetView, node } from "../document";
 import { authorOf, quoteSelectorOf } from "../comments";
-import { authorKey } from "../commentIdentity";
-import type { CommentIndex } from "../commentIndex";
+import { authorKey } from "../comments";
+import type { CommentIndex } from "../comments";
 import { facetsOf, parseBody } from "./facets";
 import type { Block, Inline, ListItem } from "./ast";
 

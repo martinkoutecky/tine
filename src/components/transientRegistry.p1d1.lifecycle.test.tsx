@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { HelpPopup } from "./HelpShortcuts";
-import { InPageFind } from "./InPageFind";
+import { InPageFind } from "../references/view/InPageFind";
 import { Lightbox } from "./Toasts";
 import { installKeybindings } from "../keybindings";
 import { closeInPageFind, openInPageFind } from "../inpageFind";

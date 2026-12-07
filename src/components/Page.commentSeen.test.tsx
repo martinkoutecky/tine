@@ -11,7 +11,7 @@ import { resetStore } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetSeenForTests } from "../seen/seenState";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { PageView } from "./Page";
 
 beforeAll(async () => { await initParser(); });

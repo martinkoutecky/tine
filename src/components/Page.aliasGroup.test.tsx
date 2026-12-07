@@ -17,9 +17,9 @@ import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { AliasGroup, PageInventoryEntry } from "../types";
 import { current } from "../navigation";
 
-vi.mock("./LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
-vi.mock("./UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
-vi.mock("./TaggedPages", () => ({ TaggedPages: () => null }));
+vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
+vi.mock("../references/view/UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
+vi.mock("../references/view/TaggedPages", () => ({ TaggedPages: () => null }));
 beforeAll(initParser);
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });

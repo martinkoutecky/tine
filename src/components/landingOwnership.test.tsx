@@ -3,7 +3,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { QuickSwitcher } from "./QuickSwitcher";
+import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { closeSwitcher, openSwitcher, openSettings, closeSettings } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";

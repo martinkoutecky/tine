@@ -32,15 +32,15 @@ import { resetStore } from "./document";
 import { initParser } from "./render/parse";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import { setJournalFormats } from "./journal";
-import { resetReferenceSectionState } from "./referenceSectionState";
-import { AllPages, hiddenFromAllPages } from "./components/AllPages";
+import { resetReferenceSectionState } from "./references/referenceSectionState";
+import { AllPages, hiddenFromAllPages } from "./references/view/AllPages";
 import { allPages } from "./pages";
-import { backlinkCountsByRow, countKey } from "./allPagesList";
-import { LinkedReferences } from "./components/LinkedReferences";
+import { backlinkCountsByRow, countKey } from "./references/allPagesList";
+import { LinkedReferences } from "./references/view/LinkedReferences";
 import type { PaneRouter } from "./navigation/router";
 import type { PageInventoryEntry, RefGroup } from "./types";
 
-vi.mock("./components/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
+vi.mock("./references/view/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
 
 interface ModelPage {
   kind: "page" | "journal";

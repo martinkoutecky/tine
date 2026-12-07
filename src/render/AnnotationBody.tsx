@@ -2,9 +2,7 @@ import { t } from "../i18n";
 import { Show, type JSX } from "solid-js";
 import { InlineText } from "./inline";
 import { formatForPage } from "../document";
-import { HL_COLOR_BG, HL_COLOR_SOLID } from "../pdf";
-import { openAnnotationPdf } from "../openAnnotationPdf";
-import { PdfAreaImage } from "../components/PdfAreaImage";
+import { HL_COLOR_BG, HL_COLOR_SOLID, PdfAreaImage, openAnnotationPdf } from "../pdf";
 import type { Format } from "../types";
 
 // The colored, clickable swatch rendered for a PDF highlight (annotation) block:

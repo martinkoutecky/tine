@@ -4,7 +4,7 @@ import ts from "typescript";
 
 const rule = "I-12: resolve result locators through queryResultIdentity.ts::resolveResultRow; keep positional lookup at that boundary";
 const consumers = ["query/QueryCollapse.ts", "components/queryResultsCopy.ts", "render/SourceTaskCheckbox.tsx",
-  "components/LiveRefGroup.tsx", "sheet/formulaEval.ts", "query/QueryResultTask.tsx", "sheet/SheetTable.tsx", "sheet/SheetBoard.tsx"];
+  "references/view/LiveRefGroup.tsx", "sheet/formulaEval.ts", "query/QueryResultTask.tsx", "sheet/SheetTable.tsx", "sheet/SheetBoard.tsx"];
 
 it("I-12: result consumers use the shared boundary and never directly look up a result's id", () => {
   for (const file of consumers) {

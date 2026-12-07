@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 it("I-12: namespace identity calls pageIdentityKey (exemplar src/pageIdentity.ts)", () => {
-  const source = readFileSync("src/components/Namespace.tsx", "utf8");
+  const source = readFileSync("src/references/view/Namespace.tsx", "utf8");
   expect(source).toContain("pageIdentityKey(");
   expect(source).not.toMatch(/identityFold\(|toLowerCase\(/);
 });

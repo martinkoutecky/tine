@@ -716,7 +716,8 @@ fn journal_clients_match_legacy_feed_conflicts_read_trash_and_migration() {
         fs::write(new_root.join("journals").join(name), body).unwrap();
     }
     store.refresh(tine_store::Depth::Stamps).unwrap();
-    let new_feed = journals::feed_journals_desc_through(&store, Day(20260620)).unwrap();
+    let new_feed =
+        tine_interface::journals::feed_journals_desc_through(&store, Day(20260620)).unwrap();
     assert_eq!(
         new_feed.iter().map(|(day, _)| day.0).collect::<Vec<_>>(),
         &[20260620, 20260619, 20260618]

@@ -6,8 +6,8 @@
 import { createContext, createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 import { anchorQuote, quoteSelectorOf, resolvedOf, type QuoteSelector } from "../comments";
 import { node as docNode } from "../document";
-import type { CommentChildren } from "../commentChildren";
-import { createCommentChildren } from "../commentIndex";
+import type { CommentChildren } from "../comments";
+import { createCommentChildren } from "../comments";
 import { facetsOf } from "./facets";
 import { utf8ByteLength } from "./spans";
 import type { Format } from "./ast";

@@ -23,7 +23,7 @@ vi.mock("../favorites", async original => {
 // Rows show their unfolded children, as a hover preview's do.
 const MockRows = (props: { blocks: BlockDto[] }) =>
   <For each={props.blocks}>{block => <><span>{block.raw}</span>{!block.collapsed && <MockRows blocks={block.children} />}</>}</For>;
-vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (props: { blocks: BlockDto[] }) =>
+vi.mock("../references/view/LiveRefGroup", () => ({ LiveRefGroup: (props: { blocks: BlockDto[] }) =>
   <div class="answer"><MockRows blocks={props.blocks} /></div> }));
 
 let rev = 0;

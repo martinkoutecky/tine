@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { authorKey } from "../commentIdentity";
+import { authorKey } from "../comments/commentIdentity";
 
 // GH #892 (docs/contracts/theme-tokens.md section 8): the key two names are compared by, and the stylesheet
 // hooks the contract promises. The rows themselves are in Block.authorRuns.test.tsx.

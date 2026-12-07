@@ -4,7 +4,7 @@ import { guardedCommands } from "./cm6Commands";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
 import { insertEditorOutline, node, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
-import { pasteAsLinkEdit } from "../blockRefActions";
+import { pasteAsLinkEdit } from "../references";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { shortcutKey } from "../shortcutKey";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";

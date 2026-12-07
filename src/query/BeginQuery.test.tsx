@@ -10,7 +10,7 @@ import type { BlockDto, RefGroup } from "../types";
 import { Block } from "../render/BlockView";
 import { inspectBeginQuery, wholeBeginQueryPayload } from "../render/beginQuery";
 import containerGolden from "../../tests/fixtures/i12-begin-query-container-golden.json";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { RefBlocks } from "../render/RefBlocks";
 
 /** The engine's answer for an advanced BEGIN_QUERY (`query_parse` + `query_run`);

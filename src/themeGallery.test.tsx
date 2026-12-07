@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID } from "./lsShim";
+import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID } from "./plugins/lsShim";
 import {
   THEME_GALLERY_STYLE_ID,
   applyTheme,

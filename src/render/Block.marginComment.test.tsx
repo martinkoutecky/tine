@@ -15,7 +15,7 @@ import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { installKeybindings } from "../keybindings";
-import { commentOnPaletteSelection, rememberEditorSelectionForPalette, submitReply } from "../commentActions";
+import { commentOnPaletteSelection, rememberEditorSelectionForPalette, submitReply } from "../comments/commentActions";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { Block } from "./BlockView";
