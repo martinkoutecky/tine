@@ -1,6 +1,8 @@
 //! Reversible Logseq page filename codec shared by native graph operations and wasm.
 //! No parsing, filesystem, or graph state; each call costs O(input bytes).
 
+use tine_base::graph_paths::portable_part;
+
 /// Encode a page title as a reversible Windows-safe file stem using the
 /// Logseq format (`legacy = false` selects triple-lowbar). Cost O(title bytes),
 /// no I/O or failure. Existing file paths are never recoded.
@@ -34,28 +36,11 @@ pub fn encode_page_name(name: &str, legacy: bool) -> String {
             .replace("/_", "/%5F")
             .replace('/', "___"),
     };
-    let device = encoded
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim_end_matches(' ')
-        .to_uppercase();
-    let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ["COM", "LPT"].iter().any(|prefix| {
-            device.strip_prefix(prefix).is_some_and(|suffix| {
-                matches!(
-                    suffix,
-                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
-                )
-            })
-        });
-    if reserved {
-        let first_len = encoded.chars().next().map(char::len_utf8).unwrap_or(0);
+    // The codec has already escaped forbidden characters and trailing dots/spaces.
+    if !encoded.is_empty() && !portable_part(&encoded) {
         let mut safe = String::with_capacity(encoded.len() + 2);
-        for byte in &encoded.as_bytes()[..first_len] {
-            push_percent_byte(&mut safe, *byte);
-        }
-        safe.push_str(&encoded[first_len..]);
+        push_percent_byte(&mut safe, encoded.as_bytes()[0]); // device stems start with ASCII
+        safe.push_str(&encoded[1..]);
         encoded = safe;
     }
     encoded
