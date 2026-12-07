@@ -435,7 +435,7 @@ impl Store {
         asked.then_some(told)
     }
 
-    /// A journal day `name` the index resolves absent may have arrived
+    /// A journal day `day` the owner answers absent may have arrived
     /// unobserved under another accepted file name (GH #863, D3): stat each,
     /// the day's accepted stems (`JournalFormat::accepted_stems`) times the
     /// graph-text extensions. A hit the watcher has not observed is read and
@@ -448,13 +448,10 @@ impl Store {
     /// canonical day title unclaimed; a masked journal is no day's file.
     pub(super) fn reconcile_unindexed_day(
         &self,
-        name: &str,
+        day: JournalDate,
         view: &WholeGraph,
     ) -> Result<Option<UnindexedDay>, StoreError> {
         let format = &view.journal_format;
-        let Some(day) = format.parse(name) else {
-            return Ok(None);
-        };
         let key = tine_names::page_key(&format.title(day));
         if view.graph.real_page_owners().get(&key).is_some() {
             return Ok(None);

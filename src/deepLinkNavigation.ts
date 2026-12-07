@@ -21,7 +21,6 @@ import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
-import { ownerPath, resolvedTarget, refreshPageIndex } from "./pageIndex";
 import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
 
 export interface LinkTarget {
@@ -119,16 +118,10 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
   }
   const today = journalTitle(appNow());
   if (app.route === "page") {
-    // The one frontend name answerer (pageIndex.ts); a cold launch waits for it.
-    const fileId = () => (["page", "journal"] as const).map((kind) => resolvedTarget(app.page, kind))
-      .map((target) => ownerPath(target))
-      .find((id) => !!id);
-    if (!fileId()) await refreshPageIndex();
-    if (!current()) return;
-    const id = fileId();
-    const read = id ? await readOwned(owner, backend().getPageByPath(id)) : null;
-    if (read?.kind === "stale") return;
-    if (!read?.value) throw new Error(`the page "${app.page}" doesn't exist in the open graph`);
+    // The owner reads the written name and opens what exists.
+    const read = await readOwned(owner, backend().getPage(app.page));
+    if (read.kind === "stale") return;
+    if (!read.value) throw new Error(`the page "${app.page}" doesn't exist in the open graph`);
     open(pageTarget({ name: read.value.name, pageKind: read.value.kind, path: read.value.id }), "tab", { router });
     return;
   }

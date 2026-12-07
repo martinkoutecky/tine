@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use tine_names::{PageKind, Request};
 
 use serde_json::{json, Value};
 use tine_base::format::Format;
@@ -338,7 +339,7 @@ pub fn file_json(
     let stem = if journal_dir {
         let journal = config.journal_format();
         journal
-            .parse(file_stem)
+            .parse_stem(file_stem)
             .map(|day| journal.title(day))
             .unwrap_or_else(|| file_stem.to_owned())
     } else {
@@ -1183,13 +1184,16 @@ pub fn frontend_case(
         names.insert(s.clone());
         names.insert(view.link_target(s).name);
         let day = journal
-            .parse(s.trim())
+            .parse_stem(s.trim())
             .map(|d| json!([d.year, d.month, d.day]));
         let link = view.link_target(s);
         let backend = k::resolved_page(
             view,
             journal,
-            &view.resolve(&link.name, link.is_journal),
+            &view.resolve(Request::legacy(
+                &link.name,
+                PageKind::from_journal(link.is_journal),
+            )),
             &link.name,
             link.is_journal,
         );
@@ -1201,8 +1205,20 @@ pub fn frontend_case(
     let open: BTreeMap<String, Value> = names
         .iter()
         .map(|n| {
-            let j = k::resolved_page(view, journal, &view.resolve(n, true), n, true);
-            let p = k::resolved_page(view, journal, &view.resolve(n, false), n, false);
+            let j = k::resolved_page(
+                view,
+                journal,
+                &view.resolve(Request::legacy(n, PageKind::Journal)),
+                n,
+                true,
+            );
+            let p = k::resolved_page(
+                view,
+                journal,
+                &view.resolve(Request::legacy(n, PageKind::Page)),
+                n,
+                false,
+            );
             (
                 n.clone(),
                 json!({"journal": [j.0, j.1], "page": [p.0, p.1]}),
@@ -1282,8 +1298,8 @@ fn ref_group_wire(g: &RefGroup) -> Value {
     json!({
         "page": g.page,
         "kind": match g.kind {
-            tine_names::PageKind::Journal => "journal",
-            tine_names::PageKind::Page => "page",
+            PageKind::Journal => "journal",
+            PageKind::Page => "page",
         },
         "blocks": g.blocks.iter().map(|b| json!({
             "id": b.id,
@@ -1402,8 +1418,8 @@ pub fn compare_queries(ctx: &Ctx, queries: &[QuerySpec]) -> Vec<Diff> {
             QueryRows::Page { pages } => {
                 for row in pages {
                     let kind = match row.kind {
-                        tine_names::PageKind::Journal => "journal",
-                        tine_names::PageKind::Page => "page",
+                        PageKind::Journal => "journal",
+                        PageKind::Page => "page",
                     };
                     tine_pages.insert((kind.to_owned(), ctx.key(&row.name)));
                 }
@@ -1578,7 +1594,7 @@ pub fn compare_reference_days(ctx: &Ctx) -> Vec<Diff> {
                 .flat_map(|(_, s)| {
                     std::iter::once(s.as_str()).chain(tine_core::refs::namespace_refs(s))
                 })
-                .filter(|s| ctx.journal.parse(s.trim()).is_some())
+                .filter(|s| ctx.journal.parse_stem(s.trim()).is_some())
                 .map(str::to_owned)
                 .collect();
             if !dated.is_empty() {

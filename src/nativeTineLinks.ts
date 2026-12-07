@@ -7,6 +7,7 @@
 import type { TineLink } from "./deepLinks";
 import type { LinkTarget, LinkDelivery } from "./deepLinkNavigation";
 import type { ShareInboxListing } from "./document";
+import type { ByHandCommand } from "./ipc.gen";
 import type { WriteOwner } from "./owned";
 /** A live route snapshot, not a graph read. Mirrors owner/window.rs. */
 export type CurrentPage =
@@ -32,7 +33,7 @@ export interface NativeTineLinks {
   showKeyboard?(): Promise<void>;
 }
 export function nativeTineLinks(
-  call: <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+  call: <T>(command: ByHandCommand, args?: Record<string, unknown>) => Promise<T>,
   subscribe: NativeTineLinks["subscribe"],
 ): NativeTineLinks {
   return {

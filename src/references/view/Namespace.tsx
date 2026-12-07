@@ -6,7 +6,7 @@ import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../../pageIdentity";
 import { pageIcon } from "../../pageIconBatch";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
-import { allPageNames } from "../../pages";
+import { allPageNames, comparePageListNames } from "../../pages";
 import { allPageNameKeys, entityOpening, isNamespaceName, isNamespacePage, linkTarget, namespaceRow, namespaceTarget } from "../../pageIndex";
 import { isPublishedExport } from "../../publishedBackend";
 import { EmojiText } from "../../render/emoji";
@@ -172,8 +172,9 @@ export function buildNamespaceTree(names: readonly string[]): NsNode[] {
   const pending = [roots];
   while (pending.length) {
     const level = pending.pop()!;
-    level.sort((a, b) => a.seg.localeCompare(b.seg));
-    for (const node of level) if (node.children.length) pending.push(node.children);
+    for (const node of level.sort((a, b) => comparePageListNames(a.seg, b.seg))) {
+      if (node.children.length) pending.push(node.children);
+    }
   }
   return legacy ? roots : roots.filter((node) => node.children.length > 0 || kept.has(node));
 }
@@ -353,7 +354,7 @@ export function NamespaceMacro(props: { root: string }): JSX.Element {
  *  listed name below it (the inventory lists every namespace parent, so an
  *  intermediate level with no file of its own has its row, as in OG, where
  *  `a/b/c` makes page entities for `a/b` and `a` and `get-namespace-pages`
- *  returns each), as that name's segments, in key order. Nothing is synthesized
+ *  returns each), as that name's segments, ordered by the full name. Nothing is synthesized
  *  from a descendant's spelling. A namespaced leaf with nothing below it gets
  *  one row: its own parent path, the segments of its own name (as
  *  `NamespaceCrumb` shows them; declared: a split of the page's own name, not a
@@ -362,11 +363,11 @@ export function NamespaceMacro(props: { root: string }): JSX.Element {
  *  Logseq (`hierarchy.cljs` asks `namespace-page?`). O(names), and no key call
  *  per name for an `allPageNames()` list. */
 export function namespaceHierarchyRows(allNames: readonly string[], name: string): string[][] {
+  const breadcrumbs = (below: string[]) => below.sort(comparePageListNames).map((n) => n.split("/"));
   if (isPublishedExport()) {
     const prefix = `${pageIdentityKey(name)}/`;
     const below = allNames.filter((n) => pageIdentityKey(n).startsWith(prefix) && isNamespaceName(n));
-    if (below.length) return below.sort((a, b) => pageIdentityKey(a).localeCompare(pageIdentityKey(b))).map((n) => n.split("/"));
-    return isNamespaceName(name) ? [name.split("/").slice(0, -1)] : [];
+    return below.length ? breadcrumbs(below) : isNamespaceName(name) ? [name.split("/").slice(0, -1)] : [];
   }
   if (!isNamespacePage(name)) return [];
   const target = namespaceTarget(name);
@@ -376,8 +377,7 @@ export function namespaceHierarchyRows(allNames: readonly string[], name: string
     const { node, parent } = pending.pop()!;
     if (pageIdentityKey(node.full) === key && (node.kind ?? "page") === target?.kind) {
       const below = namespaceRows(node.children).map((row) => row.node.full);
-      if (below.length) return below.sort((a, b) => pageIdentityKey(a).localeCompare(pageIdentityKey(b))).map((n) => n.split("/"));
-      return parent ? [parent.full.split("/")] : [];
+      return below.length ? breadcrumbs(below) : parent ? [parent.full.split("/")] : [];
     }
     for (const child of node.children) pending.push({ node: child, parent: node });
   }

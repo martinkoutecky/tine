@@ -2,6 +2,7 @@
 //! OG `merge-pages!`), and namespaced `title::` pages rebind on rename (GH #451).
 use std::fs;
 use std::path::{Path, PathBuf};
+use tine_names::{PageKind, Request};
 use tine_ops::pages;
 use tine_store::Store;
 
@@ -108,7 +109,7 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
     );
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("Old", false),
+        graph.resolve(Request::legacy("Old", PageKind::Page)),
         tine_names::Resolved::Absent { .. }
     ));
     drop(store);
@@ -150,7 +151,7 @@ fn rename_merge_keeps_survivor_identity_and_joins_aliases() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
-        match graph.resolve(name, false) {
+        match graph.resolve(Request::legacy(name, PageKind::Page)) {
             tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), "pages/New.md"),
             tine_names::Resolved::Alias { owners, .. } => {
                 assert_eq!(owners[0].as_str(), "pages/New.md", "{name}")
@@ -259,7 +260,7 @@ fn namespaced_title_pages_rebind_their_own_title_on_rename() {
     for name in ["Arch", "Arch/Sub", "Arch/Loose"] {
         assert!(
             matches!(
-                graph.resolve(name, false),
+                graph.resolve(Request::legacy(name, PageKind::Page)),
                 tine_names::Resolved::Existing { .. }
             ),
             "{name}"
@@ -288,7 +289,7 @@ fn plain_merge_never_carries_the_source_title_into_the_survivor_header() {
     assert!(merged.contains("-\n  title:: Source"), "{merged}");
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("dst", false),
+        graph.resolve(Request::legacy("dst", PageKind::Page)),
         tine_names::Resolved::Existing { .. }
     ));
     drop(host);
@@ -446,7 +447,7 @@ fn org_merge_keeps_the_source_directives() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept"] {
-        let owner = match graph.resolve(name, false) {
+        let owner = match graph.resolve(Request::legacy(name, PageKind::Page)) {
             tine_names::Resolved::Existing { id, .. } => id,
             tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
             tine_names::Resolved::Absent { .. } => panic!("{name} lost its page"),

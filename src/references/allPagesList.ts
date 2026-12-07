@@ -1,5 +1,5 @@
 import type { PageBacklinkCounts, PageEntry } from "../types";
-import { pageListLabels } from "../pages";
+import { comparePageListNames, pageListLabels } from "../pages";
 
 // The All Pages view's list logic (GH #335): which rows, in what order, and which
 // slice of them is on screen. Pure functions over the one shared page index
@@ -42,8 +42,6 @@ export function backlinkCountsByRow([files, references]: PageBacklinkCounts): Ma
 /** Unix seconds of each page file by graph-relative path (`PageEntry.path`), from `page_modified`. */
 export type ModifiedTimes = ReadonlyMap<string, number>;
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-
 /** Clicking the active column flips it; clicking another column starts it in its natural
  *  direction: names ascend, times and journal days start newest-first. */
 export function nextSort(current: AllPagesSort, key: AllPagesSortKey): AllPagesSort {
@@ -77,7 +75,7 @@ export function listablePages(pages: readonly PageEntry[], includeJournals: bool
  *  the order is total and stable. O(k log k) for the k kept pages. `label` is the
  *  disambiguator over ALL listed pages (`pageListLabels`): the caller builds it once
  *  per listing so a keystroke in the filter does not rescan every page. */
-export function arrangeAllPages(
+export function buildAllPagesRows(
   pages: readonly PageEntry[],
   filter: string,
   sort: AllPagesSort,
@@ -88,7 +86,7 @@ export function arrangeAllPages(
   const needle = filter.trim().toLowerCase();
   const kept = needle ? pages.filter((page) => page.name.toLowerCase().includes(needle)) : pages.slice();
   const direction = sort.desc ? -1 : 1;
-  kept.sort((a, b) => {
+  return kept.sort((a, b) => {
     if (sort.key === "day") {
       const aHas = a.date_key !== null, bHas = b.date_key !== null;
       if (aHas !== bHas) return aHas ? -1 : 1;
@@ -99,11 +97,9 @@ export function arrangeAllPages(
       if ((at === undefined) !== (bt === undefined)) return at !== undefined ? -1 : 1;
       if (at !== undefined && at !== bt) return (at - (bt as number)) * direction;
     }
-    const byName = collator.compare(a.name, b.name);
-    if (byName !== 0) return (sort.key === "title" ? direction : 1) * byName;
-    return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
-  });
-  return kept.map((entry) => ({ entry, label: label(entry), modified: modified.get(entry.path), backlinks: backlinks.get(countKey(entry)) }));
+    return comparePageListNames(a.name, b.name) * (sort.key === "title" ? direction : 1)
+      || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  }).map((entry) => ({ entry, label: label(entry), modified: modified.get(entry.path), backlinks: backlinks.get(countKey(entry)) }));
 }
 
 /** The slice of a fixed-row-height list that must exist in the DOM. `overscan` rows

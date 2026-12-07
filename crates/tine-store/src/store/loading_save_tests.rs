@@ -8,6 +8,7 @@ use super::*;
 use crate::test_host_writer::HostWriter;
 use std::time::Duration;
 use tine_core::model::{BlockDto, PageDto};
+use tine_names::Request;
 
 fn old() -> SystemTime {
     SystemTime::now() - Duration::from_secs(3600)
@@ -111,7 +112,7 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         let hook = pause();
         *store.graph.discovery_walk_pause.lock().unwrap() = Some(Arc::clone(&hook));
         let lookup = Arc::clone(&store);
-        let lookup = std::thread::spawn(move || lookup.page_named(name, kind));
+        let lookup = std::thread::spawn(move || lookup.page_named(Request::legacy(name, kind)));
         wait_hook(&hook);
         *store.graph.discovery_walk_pause.lock().unwrap() = None;
         let mut config = (*store.graph.current_config()).clone();
@@ -221,7 +222,7 @@ fn assert_once(store: &Store, name: &str, text: &str) {
         "{name} holds the saved bytes"
     );
     assert!(matches!(
-        view.resolve(name, false),
+        view.resolve(Request::legacy(name, PageKind::Page)),
         Resolved::Existing { .. }
     ));
     assert_eq!(
@@ -465,7 +466,7 @@ fn day_answers(store: &Store) -> Vec<String> {
         for is_journal in [false, true] {
             out.push(format!(
                 "{name} ({is_journal}): {:?}",
-                view.resolve(name, is_journal)
+                view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))
             ));
         }
     }
@@ -777,7 +778,7 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     );
     let today = tine_config::date::JournalDate::today().title();
     assert!(store
-        .page_named(&today, PageKind::Journal)
+        .page_named(Request::legacy(&today, PageKind::Journal))
         .unwrap()
         .is_none());
     fs::remove_file(&held).unwrap();

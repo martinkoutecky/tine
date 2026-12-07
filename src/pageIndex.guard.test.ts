@@ -71,7 +71,8 @@ export function nameAnswererViolations(file: string, source: string): string[] {
     if (ts.isStringLiteralLike(node) && DELETED_COMMANDS.has(node.text)) {
       report(node, `deleted command "${node.text}"`);
     }
-    if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/backend.ts") {
+    if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/backend.ts" &&
+        !ts.isLiteralTypeNode(node.parent)) {
       report(node, "page_inventory invoked outside backend.ts");
     }
     // CM step 2 (I-12): which file an alias opens is the backend's first owner,
@@ -130,6 +131,8 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
     expect(nameAnswererViolations("src/publishedPermalink.ts", loop)).toHaveLength(2);
     expect(nameAnswererViolations("src/publishedPermalink.ts", 'await backend().resolvePage(name, "page");')).toEqual([]);
     expect(nameAnswererViolations("src/pageIndex.ts", "await backend().pageInventory();")).toEqual([]);
+    expect(nameAnswererViolations("src/ipc.gen.ts", 'type Command = "page_inventory";')).toEqual([]);
+    expect(nameAnswererViolations("src/components/Planted.tsx", 'invoke("page_inventory");')).toHaveLength(1);
   });
 
   it("rejects a planted second alias-owner pick (CM step 2 OW, I-12)", () => {

@@ -1,6 +1,7 @@
 //! The graph binding (STEP3 §3): its bookkeeping beside a model host, and
 //! its command path against a real Store with the driver thread running.
 use super::*;
+use tine_names::PageKind;
 
 #[test]
 fn m4_b2_a_blocked_orphan_is_evicted_when_its_obligation_ends() {
@@ -1493,7 +1494,10 @@ fn a_failed_first_publication_of_an_unchanged_file_keeps_its_row() {
     let live = Live::new(&[("pages/a.md", body)]);
     let named = || {
         matches!(
-            live.store.whole_graph().unwrap().resolve("Disk", false),
+            live.store
+                .whole_graph()
+                .unwrap()
+                .resolve(tine_names::Request::legacy("Disk", PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         )
     };
@@ -1525,7 +1529,10 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
     let live = Live::new(&[("pages/a.md", old)]);
     let names = |name: &str| {
         matches!(
-            live.store.whole_graph().unwrap().resolve(name, false),
+            live.store
+                .whole_graph()
+                .unwrap()
+                .resolve(tine_names::Request::legacy(name, PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         )
     };
@@ -2059,14 +2066,14 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
     let view = store.whole_graph().unwrap();
     assert!(
         matches!(
-            view.resolve("Owner", false),
+            view.resolve(tine_names::Request::legacy("Owner", PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         ),
         "(G): the publication's own name was not published"
     );
     assert!(
         !matches!(
-            view.resolve("Disk", false),
+            view.resolve(tine_names::Request::legacy("Disk", PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         ),
         "(G): the publication named the page from its file"

@@ -3,6 +3,7 @@ use super::*;
 use crate::store::TestPause;
 use crate::{Depth, Store};
 use std::sync::Condvar;
+use tine_names::{PageKind, Request};
 
 fn fixture(paused: bool) -> (tempfile::TempDir, Arc<Store>) {
     let dir = tempfile::tempdir_in(fs::canonicalize(std::env::temp_dir()).unwrap()).unwrap();
@@ -213,7 +214,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     assert_indexed(&store, "A", "same batch [[Target]]");
     let graph = store.whole_graph().unwrap();
     assert!(matches!(
-        graph.resolve("B", false),
+        graph.resolve(Request::legacy("B", PageKind::Page)),
         tine_names::Resolved::Absent { .. }
     ));
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);

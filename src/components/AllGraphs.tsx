@@ -46,7 +46,7 @@ export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
     <ResourceFailure of={graphs} what={t("command-go-all-graphs")} onRetry={() => void refetch()} />
     <div ref={list} onKeyDown={move}>
       <For each={rows()}>{graph => <div class="all-graphs-row" role="group" aria-label={graph.name} style={{ "margin-bottom": "16px" }}>
-        <button data-graph-open title={graph.display_path ?? graph.path}
+        <button data-graph-open title={graph.display_path}
           aria-current={graph.path === graphMeta()?.root ? "true" : undefined}
           onClick={event => attempt(() => actions().openKnown(graph.path, event.shiftKey && canRevealInFileManager()))}
           onKeyDown={event => {
@@ -55,7 +55,7 @@ export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
               attempt(() => actions().openKnown(graph.path, event.shiftKey && canRevealInFileManager()));
             }
           }}>{graph.name}</button>
-        <div>{graph.display_path ?? graph.path}</div>
+        <div>{graph.display_path}</div>
         <For each={graphRowMenuActions(graph, {
           openKnown: (path, newWindow) => actions().openKnown(path, newWindow),
           reveal: path => backend().revealKnownGraph(path), copyPath: writeClipboardText,

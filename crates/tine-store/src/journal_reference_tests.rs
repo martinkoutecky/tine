@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use tine_names::{PageId, Resolved};
+use tine_names::{PageKind, Request};
 use tine_store::{EditKind, OpenOptions, SaveBase, Store};
 
 fn scratch(tag: &str, config: &str, notes: &str) -> PathBuf {
@@ -40,7 +41,11 @@ fn referrers(store: &Store, target: &str) -> Vec<String> {
 
 fn rewrite_notes(store: &std::sync::Arc<Store>, raw: &str) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id: PageId = match store.whole_graph().unwrap().resolve("Notes", false) {
+    let id: PageId = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("Notes", PageKind::Page))
+    {
         Resolved::Existing { id, .. } => id,
         _ => panic!("Notes must exist"),
     };

@@ -151,10 +151,34 @@ describe("open(target, where, opts)", () => {
     expect(item.kind === "block" && item.path).toBeUndefined();
   });
 
-  it("maps a click's modifiers to a destination (GH #283, #438)", () => {
-    const ev = (m: Partial<MouseEvent>) => ({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...m });
-    expect([{}, { shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true, ctrlKey: true },
-      { shiftKey: true, altKey: true }, { ctrlKey: true, altKey: true }].map((m) => whereOf(ev(m))))
-      .toEqual(["here", "sidebar", "background", "background", "pane", "here", "pane", "pane"]);
+  // The one gesture table (GH #283, #438, #207, #1050): rows are gestures, columns the options surfaces pass. A key
+  // press has no button and means what the same primary click means; a middle press is a background tab whatever
+  // the modifiers and whatever the surface allows.
+  it("maps every gesture to a destination, for every option a surface passes", () => {
+    const mods = { plain: {}, shift: { shiftKey: true }, ctrl: { ctrlKey: true }, meta: { metaKey: true },
+      "ctrl+shift": { shiftKey: true, ctrlKey: true }, alt: { altKey: true }, "alt+shift": { shiftKey: true, altKey: true },
+      "ctrl+alt": { ctrlKey: true, altKey: true }, "meta+shift+alt": { metaKey: true, shiftKey: true, altKey: true } };
+    const gestures = Object.entries(mods).flatMap(([name, m]) => [
+      [`${name} key`, { ...m }], [`${name} click`, { ...m, button: 0 }], [`${name} middle`, { ...m, button: 1 }],
+    ] as const);
+    const options = [{}, { allows: ["here"] }, { allows: ["here", "pane"] }, { allows: ["here", "background"] },
+      { allows: ["here", "background", "pane"] }, { anyShift: true }] as const;
+    const table = Object.fromEntries(gestures.map(([name, m]) => [name, options.map((o) =>
+      whereOf({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...m }, o)).join(" ")]));
+    const keyed = {
+      plain: "here here here here here here",
+      shift: "sidebar here here here here sidebar",
+      ctrl: "background here here background background background",
+      meta: "background here here background background background",
+      "ctrl+shift": "here here here here here sidebar",
+      alt: "pane here pane here pane pane",
+      "alt+shift": "pane here pane here pane sidebar",
+      "ctrl+alt": "pane here pane here pane pane",
+      "meta+shift+alt": "pane here pane here pane sidebar",
+    };
+    const middle = "background background background background background background";
+    expect(table).toEqual(Object.fromEntries(Object.entries(keyed).flatMap(([name, row]) => [
+      [`${name} key`, row], [`${name} click`, row], [`${name} middle`, middle],
+    ])));
   });
 });

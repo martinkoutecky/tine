@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tine_graph_features::conflicts;
 use tine_names::PageId;
+use tine_names::{PageKind, Request};
 use tine_ops::pages;
 use tine_store::{Cancel, SaveBase, SearchRequest, Store};
 
@@ -29,7 +30,11 @@ fn save_named(
     edit: impl FnOnce(&mut tine_core::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store.whole_graph().unwrap().resolve(name, false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(name, PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
@@ -97,9 +102,7 @@ fn lists_journals_and_pages() {
 #[test]
 fn loads_a_page_with_nesting_and_properties() {
     let g = demo_graph();
-    let entry = g
-        .find_entry("logseq-claude", tine_names::PageKind::Page)
-        .unwrap();
+    let entry = g.find_entry("logseq-claude", PageKind::Page).unwrap();
     let dto = g.load_page(&entry).unwrap();
     assert_eq!(
         dto.pre_block.as_deref(),
@@ -914,10 +917,7 @@ fn sync_file_detects_external_change_and_suppresses_self() {
     let changed = store.whole_graph().unwrap();
     assert!(changed.rev() > initial, "external change detected");
     assert_eq!(store.page(&id).unwrap().doc.name, "S");
-    assert_eq!(
-        store.page(&id).unwrap().doc.kind,
-        tine_names::PageKind::Page
-    );
+    assert_eq!(store.page(&id).unwrap().doc.kind, PageKind::Page);
     assert_eq!(
         search_count(&store, "after"),
         1,
@@ -1385,7 +1385,11 @@ fn legacy_namespace_file_round_trips() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     // Discoverable under the decoded, slashed name.
-    let id = match store.whole_graph().unwrap().resolve("math/algebra", false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("math/algebra", PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("legacy %2F file should resolve under its slashed name"),
     };
@@ -1748,7 +1752,7 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
     pages.sort();
     let alias = |name| {
         matches!(
-            graph.resolve(name, false),
+            graph.resolve(Request::legacy(name, PageKind::Page)),
             tine_names::Resolved::Alias { .. }
         )
     };

@@ -185,7 +185,7 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
     let legacy = open_cp(root.path(), &cp);
     let legacy_view = legacy.whole_graph_reconciled().unwrap();
     assert!(matches!(
-        legacy_view.resolve("26-11-02", true),
+        legacy_view.resolve(Request::legacy("26-11-02", PageKind::Journal)),
         Resolved::Existing { id, .. } if id.as_str() == "journals/26_11_02.md"
     ));
     assert!(legacy.journal_days().contains(&Day(261102)));
@@ -207,7 +207,7 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
             let id = PageId::from(rel);
             assert!(
                 matches!(
-                    view.resolve(name, kind == PageKind::Journal),
+                    view.resolve(Request::legacy(name, kind)),
                     Resolved::Existing { id: found, .. } if found == id
                 ),
                 "{rel}"
@@ -509,7 +509,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
-        match graph.resolve(name, false) {
+        match graph.resolve(Request::legacy(name, PageKind::Page)) {
             tine_names::Resolved::Existing { id, .. } => assert_eq!(id.as_str(), path),
             _ => panic!("{name} does not name {path}"),
         }

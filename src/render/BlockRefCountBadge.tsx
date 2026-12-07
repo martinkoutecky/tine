@@ -1,9 +1,9 @@
 // OG's per-block reference-count badge: shown only when the block is referenced.
-// Plain click toggles the referrers panel below the block; shift-click opens the
-// block in the sidebar (matching OG and the bullet's shift-click).
+// Plain click toggles the referrers panel below the block; a modified click opens the
+// block where the bullet's would (Shift: the sidebar, as in OG).
 
 import { Show, type JSX } from "solid-js";
-import { open } from "../navigation";
+import { open, whereOf } from "../navigation";
 import { blockRefCount } from "../references";
 import { t } from "../i18n";
 import { parserReady } from "./parse";
@@ -17,8 +17,9 @@ export function BlockRefCountBadge(props: { id: string; hidden?: boolean; open: 
         title={t("editor-block-open-block-references-shift-click-sidebar")}
         onClick={(e) => {
           e.stopPropagation();
-          if (e.shiftKey) open(props.id, "sidebar");
-          else props.toggle();
+          const where = whereOf(e);
+          if (where === "here") props.toggle();
+          else open(props.id, where);
         }}
       >
         {blockRefCount(props.id)}

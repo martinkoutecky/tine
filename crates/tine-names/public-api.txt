@@ -21,6 +21,8 @@ pub fn tine_names::Inventory<'a>::resolve(&self, tine_names::Request<'_>) -> tin
 pub enum tine_names::PageKind
 pub tine_names::PageKind::Journal
 pub tine_names::PageKind::Page
+impl tine_names::PageKind
+pub fn tine_names::PageKind::from_journal(bool) -> Self
 impl core::clone::Clone for tine_names::PageKind
 pub fn tine_names::PageKind::clone(&self) -> tine_names::PageKind
 impl core::cmp::Eq for tine_names::PageKind
@@ -39,9 +41,15 @@ pub fn tine_names::PageKind::deserialize<__D>(__D) -> core::result::Result<Self,
 pub enum tine_names::Request<'a>
 pub tine_names::Request::Day(i64)
 pub tine_names::Request::File(&'a tine_names::PageId)
-pub tine_names::Request::Typed
-pub tine_names::Request::Typed::kind: tine_names::PageKind
-pub tine_names::Request::Typed::name: &'a str
+#[non_exhaustive] pub tine_names::Request::LegacyTyped
+pub tine_names::Request::LegacyTyped::kind: tine_names::PageKind
+pub tine_names::Request::LegacyTyped::name: &'a str
+pub tine_names::Request::Written(&'a str)
+impl<'a> tine_names::Request<'a>
+pub fn tine_names::Request<'a>::legacy(&'a str, tine_names::PageKind) -> Self
+impl<'a> core::clone::Clone for tine_names::Request<'a>
+pub fn tine_names::Request<'a>::clone(&self) -> tine_names::Request<'a>
+impl<'a> core::marker::Copy for tine_names::Request<'a>
 pub enum tine_names::Resolved
 #[non_exhaustive] pub tine_names::Resolved::Absent
 pub tine_names::Resolved::Absent::id: tine_names::PageId
@@ -280,10 +288,12 @@ impl core::clone::Clone for tine_names::RealPageOwners
 pub fn tine_names::RealPageOwners::clone(&self) -> tine_names::RealPageOwners
 pub struct tine_names::Target<'a>(_)
 impl<'a> tine_names::Target<'a>
+pub fn tine_names::Target<'a>::asks_journal(&self) -> bool
 pub fn tine_names::Target<'a>::day_proposal(self) -> core::option::Option<tine_names::PageId>
 pub fn tine_names::Target<'a>::entry(&self) -> core::option::Option<&'a tine_names::PageEntry>
-pub fn tine_names::Target<'a>::into_listed_file(self) -> core::option::Option<tine_names::PageId>
+pub fn tine_names::Target<'a>::file(&self) -> core::option::Option<&tine_names::PageId>
 pub fn tine_names::Target<'a>::into_named(self) -> core::option::Option<(tine_names::Resolved, core::option::Option<i64>)>
+pub fn tine_names::Target<'a>::unindexed_day(&self) -> core::option::Option<tine_config::date::JournalDate>
 pub trait tine_names::IndexedEntries
 pub fn tine_names::IndexedEntries::by_day(&self, i64) -> core::option::Option<&tine_names::PageEntry>
 pub fn tine_names::IndexedEntries::by_file(&self, &tine_names::PageId) -> core::option::Option<&tine_names::PageEntry>
@@ -293,7 +303,7 @@ pub fn tine_names::encode_page_name(&str, tine_config::FileNameFormat) -> alloc:
 pub fn tine_names::fold_file_name(&str) -> alloc::string::String
 pub fn tine_names::page_key(&str) -> alloc::string::String
 pub fn tine_names::proposed_day_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> tine_names::PageId
-pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, &str, bool) -> tine_names::PageId
+pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::Request<'_>) -> core::option::Option<tine_names::PageId>
 pub fn tine_names::proposed_page_leaf(&tine_config::Config, &str, tine_base::format::Format) -> alloc::string::String
 pub type tine_names::ClaimantMap = tine_base::persistent::Map<(bool, alloc::string::String), alloc::vec::Vec<tine_names::PageEntry>>
 pub type tine_names::ClaimantPaths = tine_base::persistent::Map<std::path::PathBuf, (tine_names::PageKind, alloc::string::String)>

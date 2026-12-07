@@ -44,6 +44,17 @@ pub enum PageKind {
     Page,
 }
 
+impl PageKind {
+    /// `Journal` when `journal`, else `Page`.
+    pub fn from_journal(journal: bool) -> Self {
+        if journal {
+            Self::Journal
+        } else {
+            Self::Page
+        }
+    }
+}
+
 /// Opaque graph-root-relative file identity, such as `pages/Example.md` or
 /// `logseq/config.edn`, including assets whose approved target may be outside
 /// the graph root. `Store::file_id` takes an area-relative name and adds its

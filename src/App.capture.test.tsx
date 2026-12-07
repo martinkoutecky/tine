@@ -102,7 +102,7 @@ it.each(["Destination", ""])("refuses graph A's delayed capture in graph B (titl
   let generation = 11;
   vi.spyOn(backend(), "graphBindingGeneration").mockImplementation(() => generation);
   const save = vi.spyOn(backend(), "pageSubmit");
-  const get = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) => ({ name, kind, title: name, id: `pages/${name}.md`, rev: "before", pre_block: null, blocks: [] }));
+  const get = vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) => ({ name, kind: kind ?? "page", title: name, id: `pages/${name}.md`, rev: "before", pre_block: null, blocks: [] }));
   const dispose = await installQuickCaptureReceiver();
   resetStore(); generation = 12;
   loadSingle({ name: "B", kind: "page", title: "B", id: "pages/B.md", pre_block: null, blocks: [] });
@@ -222,7 +222,7 @@ async function receiveConfigured(meta: Partial<GraphMeta>, payload: { title?: st
     loadSingle({ name, kind: "page", title: name, id: `pages/${name}.md`, rev: "before", pre_block: null, blocks: [] });
   }
   answerOpensFromDocument(await bindTestHost());
-  vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) => ({ name, kind, title: name, id: `pages/${name}.md`, rev: "before", pre_block: null, blocks: [] }));
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name, kind) => ({ name, kind: kind ?? "page", title: name, id: `pages/${name}.md`, rev: "before", pre_block: null, blocks: [] }));
   vi.spyOn(backend(), "pageWait").mockResolvedValue([]);
   const dispose = await installQuickCaptureReceiver();
   await h.receive!({ payload: { id: `cfg-${Math.random()}`, target: "main", bindingGeneration: 11, ...payload } });

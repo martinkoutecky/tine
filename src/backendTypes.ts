@@ -297,12 +297,6 @@ export interface TrayStatus {
   problem: string | null;
 }
 
-export interface KnownGraph {
-  path: string;
-  display_path?: string;
-  name: string;
-}
-
 export interface InstalledPluginRecord {
   id: string;
   version: string;
