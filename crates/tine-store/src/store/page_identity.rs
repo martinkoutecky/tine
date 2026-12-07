@@ -140,7 +140,8 @@ impl Store {
     pub(crate) fn spelled_destination(&self, file: &FileId) -> std::io::Result<PathBuf> {
         let candidate = self.graph.root.join(file.as_str());
         let parent = candidate.parent().unwrap();
-        let (existing, resolved) = crate::model::canonical_existing_ancestor(parent)?;
+        let (existing, resolved) =
+            crate::model::canonical_existing_ancestor(&self.graph.root, parent)?;
         Ok(resolved
             .join(parent.strip_prefix(existing).unwrap())
             .join(candidate.file_name().unwrap()))
@@ -339,7 +340,8 @@ impl Store {
             Err(error) => return Err(StoreError::from_io(error)),
         };
         let (existing, resolved) =
-            crate::model::canonical_existing_ancestor(&candidate).map_err(StoreError::from_io)?;
+            crate::model::canonical_existing_ancestor(&self.graph.root, &candidate)
+                .map_err(StoreError::from_io)?;
         if !candidate.starts_with(&area)
             || (!resolved.starts_with(&area_canonical)
                 && !(area_missing && area_canonical.starts_with(&resolved)))

@@ -4,17 +4,15 @@
 //! depends on; counted, so its cost stays one probe on a clean path and
 //! linear in the depth; and run over the memory and the disk source for the
 //! same spellings, which must answer alike.
-use super::{
-    locate_deepest, spelled_kind, spelled_path, tine_names, EntryKind, FileSource, Files,
-    MEMORY_ROOT,
-};
+use super::{spelled_disk_kind, spelled_path, tine_names, FileSource, Files, MEMORY_ROOT};
 use std::cell::{Cell, RefCell};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_files::atomic_file::EntryKind;
 
 thread_local! {
-    /// How many probes the disk source made on this thread ([`locate_deepest`]).
+    /// How many probes the disk source made on this thread ([`spelled_disk_kind`]).
     pub(super) static DISK_PROBES: Cell<usize> = const { Cell::new(0) };
     /// How many names a lookup visited on this thread: a memory walk's step,
     /// or a name the disk wrote into a probed path.
@@ -23,6 +21,12 @@ thread_local! {
     /// submitted to the filesystem on this thread: each probed path's names
     /// (what an SMB open carries, whatever API sends it).
     pub(super) static COMPONENTS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Count a probed `prefix`'s names below the graph `root` ([`COMPONENTS`]).
+pub(super) fn count_components(root: &Path, prefix: &Path) {
+    let below = (prefix.strip_prefix(root)).map_or(0, |rel| rel.components().count());
+    COMPONENTS.with(|count| count.set(count.get() + below));
 }
 
 /// A missing suffix costs ⌈log₂ d⌉ + 2 probes at most and so at most
@@ -151,15 +155,14 @@ fn answer(name: &str) -> io::Result<EntryKind> {
 
 /// The decision for `rel` given what a filesystem answers at each prefix
 /// (`at`, by clean names joined with `/`; an unlisted prefix is missing),
-/// and the prefixes probed, in order: the disk's lookup of the one path
-/// built for `rel`, then its binary search over that path's prefixes, each
-/// probe a borrowed prefix of it holding the asked number of names.
+/// and the prefixes probed, in order: the disk's reading of the one path
+/// built for `rel` ([`spelled_disk_kind`]), each probe a borrowed prefix of it.
 fn decide(rel: &str, at: &[(&str, &str)]) -> (String, Vec<String>) {
     let root = Path::new("r");
     let (path, names) = spelled_path(root, tine_names(rel).unwrap());
     let start = path.as_os_str().as_encoded_bytes().as_ptr();
     let probed = RefCell::new(Vec::new());
-    let probe = |prefix: &Path| {
+    let probe = |prefix: &Path, _follow: bool| {
         assert_eq!(
             prefix.as_os_str().as_encoded_bytes().as_ptr(),
             start,
@@ -174,19 +177,8 @@ fn decide(rel: &str, at: &[(&str, &str)]) -> (String, Vec<String>) {
         let found = at.iter().find(|(path, _)| *path == clean);
         answer(found.map_or("missing", |(_, kind)| kind))
     };
-    let whole = probe(&path);
-    let prefix = |depth: usize| {
-        let prefix = path.ancestors().nth(names - depth).unwrap();
-        assert_eq!(
-            prefix.strip_prefix(root).unwrap().components().count(),
-            depth
-        );
-        probe(prefix)
-    };
-    let is_dir = |kind: &EntryKind| matches!(kind, EntryKind::Dir);
-    let located = locate_deepest(names, whole, is_dir, prefix);
     let as_directory = super::spelled_as_directory(rel);
-    let decided = spelled_kind(as_directory, located, is_dir, Path::new(rel));
+    let decided = spelled_disk_kind(&path, names, as_directory, probe);
     (kind_name(&decided), probed.into_inner())
 }
 
@@ -212,10 +204,11 @@ fn windows_answers_read_as_tine_reads_them() {
 }
 
 /// Every other answer is the filesystem's, and prefixes are probed only
-/// after a `NotFound`, by a binary search for the deepest that exists
-/// (halving between the root and the whole path, stopping at one that is
-/// not a directory), never the whole path again (principle 2: nothing more
-/// on a clean path).
+/// after a `NotFound`, by the one existing-prefix walk (the parent, then
+/// halving between it and the root), never the whole path again (principle
+/// 2: nothing more on a clean path). An answer other than found or not found
+/// at any prefix is the answer, as the write-target check reads it; an entry
+/// that is neither a file nor a directory is asked again following it.
 #[test]
 fn other_answers_are_the_filesystems() {
     // (spelling, what is there, expected, prefixes probed)
@@ -225,19 +218,24 @@ fn other_answers_are_the_filesystems() {
         ("x/.", &[("x", "dir")], "dir", &["x"]),
         ("x/p", &[("x/p", "dir"), ("x", "file")], "dir", &["x/p"]),
         ("a/p", &[("a", "dir")], "NotFound", &["a/p", "a"]),
-        ("a/b/p", &[("a", "dir")], "NotFound", &["a/b/p", "a", "a/b"]),
+        ("a/b/p", &[("a", "dir")], "NotFound", &["a/b/p", "a/b", "a"]),
         (
             "a/b/p",
             &[("a", "dir"), ("a/b", "dir")],
             "NotFound",
-            &["a/b/p", "a", "a/b"],
+            &["a/b/p", "a/b"],
         ),
-        ("x/b/p", &[("x", "file")], "NotADirectory", &["x/b/p", "x"]),
+        (
+            "x/b/p",
+            &[("x", "file")],
+            "NotADirectory",
+            &["x/b/p", "x/b", "x"],
+        ),
         (
             "a/x/b/p",
             &[("a", "dir"), ("a/x", "file")],
             "NotADirectory",
-            &["a/x/b/p", "a/x"],
+            &["a/x/b/p", "a/x/b", "a/x"],
         ),
         (
             "a/b/c/d/p",
@@ -248,27 +246,32 @@ fn other_answers_are_the_filesystems() {
                 ("a/b/c/d", "dir"),
             ],
             "NotFound",
-            &["a/b/c/d/p", "a/b", "a/b/c", "a/b/c/d"],
+            &["a/b/c/d/p", "a/b/c/d"],
         ),
         (
             "x/b/c/d/p",
             &[("x", "file")],
             "NotADirectory",
-            &["x/b/c/d/p", "x/b", "x"],
+            &["x/b/c/d/p", "x/b/c/d", "x/b", "x"],
         ),
         (
             "a/b/x/c/d/p",
             &[("a", "dir"), ("a/b", "dir"), ("a/b/x", "file")],
             "NotADirectory",
-            &["a/b/x/c/d/p", "a/b/x"],
+            &["a/b/x/c/d/p", "a/b/x/c/d", "a/b/x", "a/b/x/c"],
         ),
-        ("x/p", &[("x", "other")], "NotADirectory", &["x/p", "x"]),
-        ("a/p", &[("a", "denied")], "NotFound", &["a/p", "a"]),
+        (
+            "x/p",
+            &[("x", "other")],
+            "NotADirectory",
+            &["x/p", "x", "x"],
+        ),
+        ("a/p", &[("a", "denied")], "PermissionDenied", &["a/p", "a"]),
         (
             "a/b/c/p",
             &[("a", "dir"), ("a/b", "denied")],
-            "NotFound",
-            &["a/b/c/p", "a/b"],
+            "PermissionDenied",
+            &["a/b/c/p", "a/b/c", "a/b"],
         ),
         ("p", &[], "NotFound", &["p"]),
         ("a/p", &[("a/p", "denied")], "PermissionDenied", &["a/p"]),
@@ -277,7 +280,7 @@ fn other_answers_are_the_filesystems() {
             "a/./b//c/",
             &[("a", "dir")],
             "NotFound",
-            &["a/b/c", "a", "a/b"],
+            &["a/b/c", "a/b", "a"],
         ),
     ];
     for (rel, at, expected, probed) in cases {
@@ -355,7 +358,7 @@ fn the_disk_reads_configured_spellings_by_tines_names() {
         ("x//./", "NotADirectory", 1),
         ("a/p", "NotFound", 2),
         ("b/p", "NotFound", 2),
-        ("a/b/c/d/p", "NotFound", 3),
+        ("a/b/c/d/p", "NotFound", 4),
     ];
     for (rel, kind, probes) in cases {
         assert_eq!(counted(rel), (kind.into(), probes), "{rel}");
