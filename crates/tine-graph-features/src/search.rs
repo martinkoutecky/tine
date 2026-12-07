@@ -155,7 +155,7 @@ pub fn run_graph_search_sequenced(
     page_view: Option<ViewSettings>,
     block_view: Option<ViewSettings>,
     transliteration: bool,
-) -> Result<QueryExecution, QueryError> {
+) -> Result<tine_store::Served<QueryExecution>, QueryError> {
     run_graph_search_after_scope(
         view,
         lanes,
@@ -173,6 +173,7 @@ pub fn run_graph_search_sequenced(
         #[cfg(test)]
         || {},
     )
+    .map(|answer| view.served(answer))
 }
 
 fn run_graph_search_after_scope(
@@ -386,7 +387,7 @@ mod tests {
         )
         .unwrap_or_else(|_| panic!("search failed"));
         resume.join().unwrap();
-        let hits = serde_json::to_string(&found.hits).unwrap();
+        let hits = serde_json::to_string(&found.into_answer().hits).unwrap();
         assert!(
             hits.contains("Freshpage"),
             "the page made while closed is found: {hits}"

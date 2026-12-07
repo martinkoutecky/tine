@@ -488,6 +488,7 @@ mod tests {
                     &parsed.query,
                     &ExecutionContext {
                         current_page: Some(page.into()),
+                        day: None,
                     },
                     tine_config::date::JournalDate::today(),
                 );

@@ -12,7 +12,7 @@ import { doc, setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/render/BlockView";
 import { taskFilter } from "../../src/query/queryBuilder";
-import type { ParsedQuery, QueryResult } from "../../src/query/queryIr";
+import type { ParsedQuery } from "../../src/query/queryIr";
 
 await initParser();
 const task = { id: "task", raw: "TODO Buy apples", children: [], collapsed: false };
@@ -34,11 +34,11 @@ b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({
   query: { anchor: "block", filter: taskFilter(["TODO"]), source: { kind: "og", original: "(task TODO)", og_options: "" } },
   view: { view: (properties.find(([key]) => key === "tine.view")?.[1] ?? "list") as "list" | "table" },
 });
-b.queryRun = async (): Promise<QueryResult> => ({ anchor: "block", groups: [
+b.queryRun = async (): ReturnType<typeof b.queryRun> => ({ rev: "0", answer: { anchor: "block", groups: [
   { page: "Shopping", kind: "page", blocks: [task, next].map(block => ({ ...block, breadcrumb: ["Weekly groceries"] })) },
   { page: "Bakery", kind: "page", blocks: [other] },
-], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 3, exceeded: false });
-b.queryRegistry = async () => ({ generation: 1, rows: [] });
+], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 3, exceeded: false } });
+b.queryRegistry = async () => ({ rev: "0", answer: { generation: 1, rows: [] } });
 b.queryOgExpressible = async () => true;
 b.printQuery = async () => "(task TODO)";
 render(() => <main style="max-width:760px;margin:24px auto;padding:16px"><h1>Shopping</h1><Block id="query" /></main>, document.getElementById("root")!);

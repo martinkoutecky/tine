@@ -16,8 +16,8 @@ import "../../src/styles/ls-shim.css";
 await initParser();
 const groups = [{ page: "Source", kind: "page" as const,
   blocks: [{ id: "mention", raw: "Target", collapsed: false, children: [] }] }];
-backend().getBacklinks = async () => groups;
-backend().getUnlinkedRefs = async () => groups;
+backend().getBacklinks = async () => ({ rev: "0", answer: groups });
+backend().getUnlinkedRefs = async () => ({ rev: "0", answer: groups });
 setDoc({ byId: { task: { id: "task", raw: "TODO Calendar fixture", page: "Source", parent: null, collapsed: false, children: [] } },
   pages: [{ name: "Source", kind: "page", title: "Source", roots: ["task"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: [], loaded: true });
 setSectionOverride("linked", "Target", true);

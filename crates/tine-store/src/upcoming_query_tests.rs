@@ -234,3 +234,46 @@ fn hb3lv8_a_day_relative_answer_names_its_day_and_a_date_free_one_does_not() {
         None
     );
 }
+
+#[test]
+fn a_query_run_uses_the_request_day_even_when_the_clock_differs() {
+    let temp = tempfile::tempdir().unwrap();
+    fixture(temp.path());
+    let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
+    let graph = store.whole_graph_reconciled().unwrap();
+    let tomorrow = TODAY.add_days(1);
+    let (query, view) = parse_query_input(
+        "any(direct_refs, day > today)",
+        QueryInput::Tql,
+        TODAY,
+        Registry::none(),
+    );
+    assert!(!query.is_invalid(), "{:?}", query.diagnostics);
+    let run = |day: Option<JournalDate>, clock| {
+        let context = ExecutionContext {
+            current_page: None,
+            day: day.map(|date| date.ordinal_key()),
+        };
+        let IrAnswer::Result(answer) = crate::query::exec::query_ir_on_day(
+            &graph.graph,
+            IrRequest::Run {
+                query: &query,
+                view: &view,
+                context: &context,
+            },
+            clock,
+        )
+        .unwrap() else {
+            panic!("run must return query rows")
+        };
+        answer
+    };
+    let today = run(Some(TODAY), tomorrow);
+    let next = run(Some(tomorrow), TODAY);
+    assert_eq!(today.as_of_day, Some(TODAY.ordinal_key()));
+    assert_eq!(next.as_of_day, Some(tomorrow.ordinal_key()));
+    let json = |answer: &_| serde_json::to_value(answer).unwrap();
+    assert_eq!(json(&today), json(&run(None, TODAY)));
+    assert_eq!(json(&next), json(&run(None, tomorrow)));
+    assert_ne!(json(&today)["groups"], json(&next)["groups"]);
+}

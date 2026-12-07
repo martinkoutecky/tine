@@ -1,12 +1,11 @@
 import { createSignal, getListener, onCleanup, type Signal } from "solid-js";
 
-interface Dependency { signal: Signal<number>; consumers: number; instance: number }
+interface Dependency { signal: Signal<bigint>; consumers: number; instance: number }
 /** Reactive dependencies own their signals. Imperative readers keep only a small
  * history; recreating a discarded key gets a new token, never an old cache hit. */
 export class ChangeKeyRegistry {
   private entries = new Map<string, Dependency>();
   private inactive = new Set<string>();
-  private sequence = 0;
   private nextInstance = 0;
   private released = new Set<(keys: readonly string[]) => void>();
   private acquired = new Set<(key: string) => void>();
@@ -17,10 +16,10 @@ export class ChangeKeyRegistry {
   onRelease(callback: (keys: readonly string[]) => void): void { this.released.add(callback); }
   onAcquire(callback: (key: string) => void): void { this.acquired.add(callback); }
 
-  read(key: string): { instance: number; revision: number } {
+  read(key: string): { instance: number; revision: bigint } {
     let entry = this.entries.get(key);
     if (!entry) {
-      entry = { signal: createSignal(0), consumers: 0, instance: ++this.nextInstance };
+      entry = { signal: createSignal(0n), consumers: 0, instance: ++this.nextInstance };
       this.entries.set(key, entry);
     }
     if (getListener()) {
@@ -59,6 +58,8 @@ export class ChangeKeyRegistry {
     return { instance: entry.instance, revision: entry.signal[0]() };
   }
 
-  advance(key: string): void { this.entries.get(key)?.signal[1](++this.sequence); }
+  advance(key: string, rev?: bigint): void {
+    this.entries.get(key)?.signal[1](previous => rev === undefined ? previous + 1n : rev > previous ? rev : previous);
+  }
   clear(): void { this.entries.clear(); this.inactive.clear(); }
 }

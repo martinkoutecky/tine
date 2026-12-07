@@ -25,7 +25,7 @@ const backendMock = vi.hoisted(() => {
     graphBindingGeneration: () => 0,
     pageInventory: vi.fn(async () => ({
       rev: "1",
-      entries: [
+      answer: { entries: [
         row(".", true),
         row("./x", true, true),
         row("../x", false, true),
@@ -40,7 +40,7 @@ const backendMock = vi.hoisted(() => {
         row("refs/only", false),
         row("https://a.b", false, true),
         row("https://a.b/c", false, true),
-      ],
+      ] },
     })),
   };
 });

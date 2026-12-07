@@ -85,7 +85,7 @@ struct link_identity::LinkInspection
 field link_identity::LinkInspection.identity
 field link_identity::LinkInspection.target_possible
 
-## Freshness (ceiling: 35)
+## Freshness (ceiling: 38)
 # GX4 S2 explicitly requires mounted unlinked targets in the publication host.
 # Store::subscribe owns the one dispatch stream, not the changing set of views;
 # adding a subscribe parameter cannot register/release targets after dispatch
@@ -135,6 +135,11 @@ fn store::Subscription::try_recv
 fn store::Subscription::start_rev
 fn store::Subscription::observe_watch_status
 struct store::GraphRev
+# Read adapters attach the held view's revision to their prepared answer.
+# The owner consumes the payload for CLI verbs with an unchanged wire shape.
+struct store::Served
+fn store::WholeGraph::served
+fn store::Served::into_answer
 struct store::Change
 enum store::SubscriptionEnd
 struct store::Subscription
@@ -188,7 +193,7 @@ fn store::Store::path_for_os_handoff
 struct store::Day
 struct store::FileRev
 
-## Reads (ceiling: 34)
+## Reads (ceiling: 33)
 # Day opens accept an ordinal. Store::page needs a path and always answers
 # bytes or a read error. The day read can also prove a vacant proposal or
 # report an occupied destination when no file claims the selected ordinal.
@@ -208,10 +213,6 @@ fn model::parse_input_depth_within_limit
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
 fn parsed_text::read
-# Ops step 6 (27 -> 28): `parsed_text::parse`, the parser for a stored file's format, moved here from
-# tine-graph-features' conflicts unchanged so the operations crate (templates, the PDF page) and conflicts
-# share it; `parsed_text::read` answers text, not a document.
-fn parsed_text::parse
 # One error for bytes that are not UTF-8, so a feature reader and the store word
 # and classify the refusal the same (the depth check above is a predicate and
 # cannot build it).
@@ -845,7 +846,7 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}

@@ -21,9 +21,9 @@ function mount() {
     shares: ["first", "second", "bad"].map(id => ({ shareId: id, state: "live", login: "octo", gistId: id,
       title: id, pages: 1, createdAt: "today", accountMatches: true })) });
   vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: {} } as never);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "block", exceeded: false, groups: [{ page: "Project", kind: "page",
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", exceeded: false, groups: [{ page: "Project", kind: "page",
     blocks: ["first", "second", "bad", "no-key"].map(id => ({ id, raw: "{{tine-query @page}}", collapsed: false, children: [],
-      properties: [["tine.share", `octo/${id}`]] })) }] } as never);
+      properties: [["tine.share", `octo/${id}`]] })) }] } } as never);
   const prepare = vi.spyOn(backend(), "quickSharePrepare").mockImplementation(async (_request, id) => {
     if (id === "bad") throw { kind: "notFound" };
     return prepared(id!);
@@ -133,10 +133,10 @@ it.each([[true, "page"], [false, "page"], [true, "block"], [false, "block"]] as 
   const { root, upload } = mount();
   if (!enabled) vi.mocked(backend().quickShareList).mockRejectedValue({ kind: "disabled" });
   const run = vi.mocked(backend().queryRun);
-  run.mockResolvedValue({ anchor: "block", exceeded: false, groups: [{ page: "Project", kind: "page", blocks: [
+  run.mockResolvedValue({ rev: "0", answer: { anchor: "block", exceeded: false, groups: [{ page: "Project", kind: "page", blocks: [
     { id: "folder", raw: "{{tine-query @page}}", properties: [["tine.export", "saved-leaf"]], children: [] },
     { id: "second", raw: "{{tine-query @page}}", properties: [["tine.share", "octo/second"]], children: [] },
-  ] }] } as never);
+  ] }] } } as never);
   const plan = vi.spyOn(backend(), "publishQueryPlan").mockResolvedValue({ anchor, rowCount: 1,
     pages: [{ name: "Public", path: "pages/Public.md", journal: false }], leftOut: [{ name: "Private", reason: "private" }],
     folder: "saved-leaf", path: "/graph/published-queries/saved-leaf", exists: true, fingerprint: "review", previousPages: ["Gone"] } as never);

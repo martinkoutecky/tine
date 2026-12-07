@@ -41,11 +41,12 @@ import { pluginManager } from "./plugins/manager";
 import { current as currentRouter } from "./navigation";
 import type { PaneSnapshot } from "./navigation/router";
 import type { GraphMeta } from "./types";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { backend } from "./backend";
 import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES, clearClipboardPayload, peekClipboardPayload } from "./clipboard";
 
 const pluginGraphMeta: GraphMeta = {
-  root: "/plugin-test", journals_dir: "journals", pages_dir: "pages", preferred_workflow: "now",
+  ...GRAPH_CONFIG_DEFAULTS, display_root: "/plugin-test", root: "/plugin-test", preferred_workflow: "now",
   shortcuts: {}, start_of_week: 6, block_hidden_properties: [], linked_references_collapsed_threshold: 100, ref_default_open_blocks_level: 2, default_journal_template: null,
   favorites: [], journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd",
   preferred_format: "md", macros: {}, enable_tooltip: true, file_name_format: "legacy", doc_mode_enter_for_new_block: false, logical_outdenting: false, enable_search_remove_accents: true, quick_capture_template_text: null, quick_capture_template_media: null, quick_capture_default_page: null, quick_capture_insert_today: false, quick_capture_redirect_page: false, enable_timetracking: true, show_brackets: true, logbook_with_second_support: true,

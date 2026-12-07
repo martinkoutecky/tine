@@ -37,8 +37,8 @@ describe("a page-title rename draft survives an external reload (og 20b)", () =>
       feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     const root = document.createElement("div");
     document.body.appendChild(root);

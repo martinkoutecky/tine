@@ -166,7 +166,7 @@ function seedPage(): void {
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
   // og: once loaded the route re-reads by the file path (loadedPage.id).
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
   backendReadsQueries(queryReadings());
 }
@@ -228,7 +228,7 @@ describe("PageView query undo lifecycle", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
     // og: once loaded the route re-reads by the file path (loadedPage.id).
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     vi.spyOn(backend(), "printQuery").mockImplementation(async (query) => printedArgument(query));
     backendReadsQueries(queryReadings());

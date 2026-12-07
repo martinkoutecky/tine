@@ -136,7 +136,7 @@ beforeEach(() => {
   // viewport would mount overscan alone (N2). Production sizing is unchanged.
   resetQueryRegistryRevisionForTests();
   vi.spyOn(backend(), "queryFacets").mockResolvedValue([]);
-  vi.spyOn(backend(), "queryRegistry").mockResolvedValue(snapshot([]));
+  vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: snapshot([]) });
   // The text pane's contents are PRINTED BY RUST (I-12); these tests are about
   // the popovers above it, so the printer is stubbed rather than exercised.
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(and (task TODO))");
@@ -411,7 +411,7 @@ describe("QueryBuilder registry sharing (Harvest W4-P1 item 3)", () => {
     let current = 0;
     const registry = vi.mocked(backend().queryRegistry);
     registry.mockReset();
-    registry.mockImplementation(async () => payloads[current]);
+    registry.mockImplementation(async () => ({ rev: "0", answer: payloads[current] }));
 
     const builders = Array.from({ length: 5 }, () => mountBuilder(taskFilter(["TODO"])));
     try {
@@ -482,8 +482,8 @@ describe("QueryBuilder registry landing (I-20)", () => {
     const registry = vi.mocked(backend().queryRegistry);
     registry.mockReset();
     let release!: (value: RegistrySnapshot) => void;
-    registry.mockResolvedValueOnce(snapshot([["obsolete-type", 4]]));
-    registry.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    registry.mockResolvedValueOnce({ rev: "0", answer: snapshot([["obsolete-type", 4]]) });
+    registry.mockImplementationOnce(() => new Promise((resolve) => { release = value => resolve({ rev: "0", answer: value }); }));
     const builder = mountBuilder();
     try {
       const sheet = builder.open();
@@ -511,9 +511,9 @@ describe("QueryBuilder registry landing (I-20)", () => {
     const registry = vi.mocked(backend().queryRegistry);
     registry.mockReset();
     let release: ((snapshot: RegistrySnapshot) => void) | null = null;
-    registry.mockImplementationOnce(async () => snapshot([["before-the-switch", 400]]));
+    registry.mockImplementationOnce(async () => ({ rev: "0", answer: snapshot([["before-the-switch", 400]]) }));
     registry.mockImplementationOnce(
-      () => new Promise<RegistrySnapshot>((resolve) => { release = resolve; }),
+      () => new Promise<RegistrySnapshot>((resolve) => { release = resolve; }).then(answer => ({ rev: "0", answer })),
     );
 
     const builder = mountBuilder(taskFilter(["TODO"]));

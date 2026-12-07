@@ -105,7 +105,7 @@ function queryOn(face: Face | "list", ids: string[]): void {
     group.blocks.push({ id, raw: n.raw, collapsed: false, children: [] });
     byPage.set(n.page, group);
   }
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([...byPage.values()]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([...byPage.values()]) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
 }

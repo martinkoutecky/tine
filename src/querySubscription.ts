@@ -5,8 +5,7 @@ import { backend } from "./backend";
 import { captureBinding } from "./binding";
 import { bindingOwner, readOwned } from "./owned";
 import { graphEpoch } from "./graphSession";
-import { changeSummary } from "./changeSummary";
-import { changed, changedAny, changeKeyPending, refreshEverything } from "./changeKeys";
+import { changedAny, due, floor, maxRev, refreshEverything } from "./changeKeys";
 import { resultsSettled } from "./queryResultsEpoch";
 import { onEachWindow } from "./windowRealm";
 import type { Query, ExecutionContext } from "./query";
@@ -39,7 +38,7 @@ onEachWindow(win => {
   };
 });
 
-export function createQuerySubscription(question: Accessor<QuerySubscription | undefined>, day: Accessor<number | undefined> = () => undefined) {
+export function createQuerySubscription(question: Accessor<QuerySubscription | undefined>, day: Accessor<number | undefined> = () => undefined, answers: Accessor<string[]> = () => []) {
   const descriptor = createMemo(() => JSON.stringify([graphEpoch(), day(), question() ?? null]));
   const subscription = createMemo(() => {
     descriptor();
@@ -51,11 +50,11 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     let active = true;
     const id = crypto.randomUUID();
     const [mode, setMode] = createSignal<"narrow" | "quiet" | "full">("full");
-    let baseline = "0";
+    let renewed = 0n;
     const renew = async () => {
       if (!active || !owner() || !request || !register) return;
       const result = await readOwned(owner, register(id, request, generation));
-      if (result.kind === "current" && active) { baseline = result.value.rev; setMode(result.value.mode); }
+      if (result.kind === "current" && active) { renewed = BigInt(result.value.rev); setMode(result.value.mode); }
     };
     let preparation = renew();
     let initial = true;
@@ -74,11 +73,13 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
       };
       void preparation.then(release, release).catch(() => { if (owner()) console.warn("query subscription cleanup failed"); });
     });
-    return { id, prepare, mode, registered: !!register, baseline: () => baseline, readStarted: false };
+    return { id, prepare, mode, registered: !!register, renewed: () => renewed, readStarted: false };
   });
   const [retryRevision, setRetryRevision] = createSignal(0);
   // A host without registration cannot classify this reader: stay conservative.
-  const raw = createMemo(() => `${day() ?? ""}:${subscription().registered ? changedAny([`query:${subscription().id}`]) : changed("publication")}:${retryRevision()}`);
+  const own = () => subscription().registered ? [`query:${subscription().id}`] : ["publication"];
+  const keys = () => [...own(), ...answers().map(key => `answer:${key}`)];
+  const raw = createMemo(() => `${day() ?? ""}:${changedAny(keys())}:${retryRevision()}`);
   const [quietRevision, setQuietRevision] = createSignal(untrack(raw));
   // An unknown plan can include links/near or a second result family. Its
   // conservative dependency must be conservative about graph-wide cost too.
@@ -130,14 +131,6 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     started.readStarted = true;
     return true;
   };
-  return { revision, ready, current: () => revision() === raw()
-    && !changeKeyPending(subscription().registered ? `query:${subscription().id}` : "publication"),
-    // Cache identity is sampled only when a read starts. It never schedules a
-    // read. Registration's host revision closes the late-mount/delayed-event
-    // race; the summary catches subsequent publications of this reader.
-    publication: () => untrack(() => {
-      const baseline = subscription().baseline();
-      const latest = changeSummary()?.rev ?? "0";
-      return `${BigInt(baseline) > BigInt(latest) ? baseline : latest}:${changed("publication")}`;
-    }) };
+  return { revision, ready, floor: () => maxRev(subscription().renewed(), floor(keys())),
+    due: () => maxRev(subscription().renewed(), due(keys())), ownDue: () => due(own()) };
 }

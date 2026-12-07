@@ -117,7 +117,7 @@ function printOf(query: Query): string {
 
 function arrange(): { print: ReturnType<typeof vi.fn> } {
   vi.spyOn(backend(), "parseQuery").mockImplementation(async (source: string) => reading(source));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   const print = vi.fn(async (query: Query) => printOf(query));
   vi.spyOn(backend(), "printQuery").mockImplementation(print);

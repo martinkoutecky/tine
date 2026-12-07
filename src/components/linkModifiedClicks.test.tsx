@@ -222,11 +222,11 @@ describe("modified-click contract on internal links (GH #283)", () => {
   });
 
   it("linked-reference page headers use the shared background-tab destination", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Backlink Owner",
       kind: "page",
       blocks: [{ id: "backlink-1", raw: "mentions [[Target]]", collapsed: false, children: [] }],
-    }]);
+    }] });
     const m = mount(() => <LinkedReferences name="Target" />);
     try {
       const header = await vi.waitFor(() => {
@@ -246,11 +246,11 @@ describe("modified-click contract on internal links (GH #283)", () => {
   });
 
   it("legacy query-table page cells use the shared background-tab destination", async () => {
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
       blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }],
-    }]));
+    }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },
     });
@@ -391,11 +391,11 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
   });
 
   it("Alt+click on a linked-reference page header opens the source page in the other pane", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Backlink Owner",
       kind: "page",
       blocks: [{ id: "backlink-1", raw: "mentions [[Target]]", collapsed: false, children: [] }],
-    }]);
+    }] });
     const m = mount(() => <LinkedReferences name="Target" />);
     try {
       const header = await vi.waitFor(() => {
@@ -414,11 +414,11 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
   });
 
   it("Alt+click on a legacy query-table page cell opens the hit page in the other pane", async () => {
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
       blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }],
-    }]));
+    }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },
     });

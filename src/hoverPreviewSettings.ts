@@ -7,7 +7,7 @@ import { createSignal } from "solid-js";
 import { msg } from "./i18n";
 import { backend } from "./backend";
 import { filePref, readFileString } from "./prefs";
-import { graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { changeGraphSetting } from "./graphPreferences";
 import { loadPreference, writePreference } from "./preferenceWrites";
 
@@ -43,8 +43,7 @@ export function hoverPreviewDelayMs(): number | null {
  *  `:ui/enable-tooltip?` (`state/enable-tooltip?`, `src/main/frontend/state.cljs:688`
  *  at `6e7afa8eb`): on when absent, only an explicit false turns them off. */
 export function previewsEnabled(): boolean {
-  const meta = graphMeta();
-  return meta ? meta.enable_tooltip : true;
+  return graphConfig().enable_tooltip;
 }
 
 export function changePreviewsEnabled(on: boolean): void {

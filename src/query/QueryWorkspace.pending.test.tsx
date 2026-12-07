@@ -26,7 +26,7 @@ describe("GH #838 Search tab says it is still searching", () => {
   function setup() {
     const route: QueryRoute = { kind: "query", id: "pending-838", sourceKind: "search", source: "", presentation: "search" };
     let finish!: (value: QueryExecution) => void;
-    const runGraphSearch = vi.fn(() => new Promise<QueryExecution>((resolve) => { finish = resolve; }));
+    const runGraphSearch = vi.fn(() => new Promise<QueryExecution>((resolve) => { finish = resolve; }).then(answer => ({ rev: "0", answer })));
     const deps = { serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), runGraphSearch,
       parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn() } as unknown as QueryWorkspaceDependencies;
     const root = document.createElement("div"); document.body.append(root);

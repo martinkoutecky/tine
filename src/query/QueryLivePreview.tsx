@@ -39,6 +39,7 @@ interface PreviewRequest {
   context?: ExecutionContext;
   both: boolean;
   key: string;
+  question: string;
 }
 /** GH #619 item 9: what "Pages and blocks" adds to an answer — the per-family totals and cut-off flags. */
 interface PreviewFamilies {
@@ -93,18 +94,20 @@ export function QueryLivePreview(props: {
 
 function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]): JSX.Element {
   const answerDay = createAnswerDay();
+  const context = () => ({ ...props.context?.(), day: answerDay.day() });
+  const questionKey = () => JSON.stringify([props.query(), props.view(), context(), props.both?.() === true]);
   const subscription = createQuerySubscription(() => {
     const query = props.query();
     return !query ? undefined : props.both?.() ? { kind: "full" }
-      : { kind: "query", query, context: props.context?.() ?? {} };
-  }, answerDay.day);
+      : { kind: "query", query, context: context() };
+  }, answerDay.day, () => [`ir-preview\0${questionKey()}`, `ir-twin\0preview\0${questionKey()}`]);
   const request = createMemo<PreviewRequest | undefined>(() => {
     const query = props.query();
     if (!query || !resultsSettled()) return undefined;
     const view = props.view();
-    const context = props.context?.();
     const both = props.both?.() === true;
-    return { query, view, context, both, key: JSON.stringify([query, view, context ?? null, both, resultsEpoch(), subscription.revision(), answerDay.day()]) };
+    const question = questionKey();
+    return { query, view, context: context(), both, question, key: JSON.stringify([question, resultsEpoch(), subscription.revision()]) };
   }, undefined, { equals: (a, b) => a?.key === b?.key });
 
   const [settled, setSettled] = createSignal<PreviewRequest | undefined>(untrack(request));
@@ -120,22 +123,22 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
     const owner = latestOwner(owners, "preview", graphOwner());
     const scope = `${graphMeta()?.root ?? ""}\0${graphEpoch()}`;
     if (!await subscription.ready()) return undefined;
-    const revision = `${untrack(subscription.revision)}\0${subscription.publication()}`;
+    const floor = subscription.floor();
     const ticket = captureResultsTicket();
     if (!ticket.settled) return undefined;
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
-      `ir-preview\0${req.key}\0${revision}`,
+      `ir-preview\0${req.question}`, floor,
       () => backend().queryRun(req.query, req.view, req.context),
     ));
     if (landed.kind === "stale" || !resultsTicketCurrent(ticket)) return undefined;
-    const result = landed.value;
+    const result = landed.value.answer;
     const diagnostics = (result.diagnostics ?? []).filter((d) => !d.disabled).map((d) => d.message);
     const asOfDay = result.as_of_day ?? null;
     if (req.both) {
       const twin = await bothFamilies(owner, {
-        scope, key: `preview\0${req.key}\0${revision}`, query: req.query, view: req.view,
-        context: req.context, own: result, hostBlockId: props.hostBlockId,
+        scope, key: `preview\0${req.question}`, floor, query: req.query, view: req.view,
+        context: req.context, own: landed.value, hostBlockId: props.hostBlockId,
       });
       if (!twin || !resultsTicketCurrent(ticket)) return undefined;
       const blocks = previewBlocks(twin.blockGroups);

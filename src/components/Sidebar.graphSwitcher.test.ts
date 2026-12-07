@@ -14,7 +14,7 @@ async function seedIndex(...rows: Array<[name: string, target: ResolvedPage]>) {
   const entries: PageInventoryEntry[] = rows.map(([name, target]) => ({
     key: pageIdentityKey(name), name, is_journal: false, day: null, target,
   }));
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
   resetPageIndex();
   await refreshPageIndex();
 }

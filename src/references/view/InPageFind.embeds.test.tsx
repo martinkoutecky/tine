@@ -57,13 +57,13 @@ it.each([
     ["More", page("More", [block("query-hit-more", "TODO needle more")])],
   ]);
   const reads = vi.spyOn(backend(), "getPage").mockImplementation(async name => pages.get(name) ?? null);
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   const pathReads = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [...pages.values()].find(page => page.id === path) ?? null);
   backendReadsQueries({ [queryArgument]: { form: "(task TODO)", opts: collapsed ? "{:collapsed? true}" : "" } });
   const groups = [{ page: "Tasks", kind: "page" as const, blocks: [queried] },
     { page: "More", kind: "page" as const, blocks: pages.get("More")!.blocks }].slice(0, groupCount);
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Host", pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <><div data-pane-id="main"><PageView /></div><InPageFind /></>, host);
@@ -166,11 +166,11 @@ it("counts a BEGIN_QUERY container as a pending host until its results are searc
     ["Tasks", page("Tasks", [queried])],
   ]);
   vi.spyOn(backend(), "getPage").mockImplementation(async name => pages.get(name) ?? null);
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [...pages.values()].find(page => page.id === path) ?? null);
   backendReadsQueries({ "(task TODO) {:table-view? false}": { form: "(task TODO)", opts: "{:table-view? false}" } });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{ page: "Tasks", kind: "page", blocks: [queried] }]));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [queried] }]) });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Host", pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <><div data-pane-id="main"><PageView /></div><InPageFind /></>, host);

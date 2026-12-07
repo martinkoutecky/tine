@@ -9,8 +9,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use tine_base::format::Format;
+use tine_core::doc::parse_page;
 use tine_core::DocBlock;
-use tine_store::parsed_text::parse;
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
@@ -53,7 +53,7 @@ fn main() {
                 continue;
             };
             let format = Format::from_path(f);
-            let (document, _) = parse(format, &content, false);
+            let (document, _) = parse_page(format, &content, false);
             let fmt = format.ext();
             if let Some(pre) = &document.pre_block {
                 // The page-property pre-block is real content lsdoc should see too.

@@ -7,7 +7,7 @@ import type { Format } from "../render/ast";
 import { blockRegions, editorOffsetOfRaw, editorText, editorTextJoin, mayHaveLogbook, hidePolicyHides, parserReady, rawByteOfEditor } from "../render/parse";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
 import { reportUiFailure } from "../uiFailure";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 
 import { property_line_json, page_regions_json, page_header_json, page_preamble_content_json, page_opening_groups_json, page_parts_with_property } from "../render/wasm/lsdoc_wasm.js";
 import type { RegionProperty } from "../render/parse";
@@ -355,7 +355,7 @@ const configured: Partial<Record<"builtin" | "sheet_cell", { signature: string; 
  * Config is read reactively, including when an editor is already mounted. */
 export function editorHidePolicy(policy: HidePolicy = BUILTIN_HIDE): HidePolicy {
   if (policy.kind !== "builtin" && policy.kind !== "sheet_cell") return policy;
-  const keys = graphMeta()?.block_hidden_properties ?? [];
+  const keys = graphConfig().block_hidden_properties;
   if (!keys.length) return policy;
   const signature = JSON.stringify([policy.kind, keys]);
   const slot = configured[policy.kind];

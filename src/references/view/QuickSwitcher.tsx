@@ -22,7 +22,7 @@ import { fuzzyScore } from "../../editor/autocomplete";
 import { SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
-import type { MatchSpan, ObjectiveMatchClass, PageKind, QueryExecution } from "../../types";
+import type { MatchSpan, ObjectiveMatchClass, PageKind, QueryExecution, Served } from "../../types";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../launcherRanking";
 import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
 import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../../document";
@@ -114,7 +114,7 @@ export function QuickSwitcher(): JSX.Element {
   const blocksWanted = () => !pagesOnly();
   const searchScope = {};
   let searchLive = true;
-  const pageReads = coalescedRead<Owned<QueryExecution>>();
+  const pageReads = coalescedRead<Owned<Served<QueryExecution>>>();
   onCleanup(() => { searchLive = false; pageReads.cancel(); });
   // Both branches still ask the same QueryPlan for its full ranked pool. A
   // zero limit skips the other branch, so pages never wait for block ranking.
@@ -140,7 +140,7 @@ export function QuickSwitcher(): JSX.Element {
         false, s.scope ?? undefined, undefined, undefined, s.transliteration,
       ));
       const answer = target === "pages" ? await pageReads.run(requestOwner, read) : await read();
-      return answer?.kind === "current" ? answer.value : undefined;
+      return answer?.kind === "current" ? answer.value.answer : undefined;
     },
   );
   const [pageResultsResource, { refetch: retryPages }] = searchResource("pages");

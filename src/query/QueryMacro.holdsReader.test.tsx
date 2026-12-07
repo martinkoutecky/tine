@@ -62,7 +62,7 @@ function load(queryRaw: string) {
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [],
   }] }];
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(structuredClone(groups)));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(structuredClone(groups)) }));
 }
 function mount() {
   const root = document.createElement("div");
@@ -91,7 +91,7 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
       await settle();
       expect(runs()).toBeGreaterThan(0);
       expect(snapshots).toEqual([]);
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([{ page: "Tasks", kind: "page", blocks: [] }]));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [] }]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(snapshots).toEqual([true]), { timeout: 4000 });
       await settle();
@@ -115,11 +115,11 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       const slot = root.querySelector(".query-slot")!;
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([]));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-block")).toBeNull(), { timeout: 4000 });
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
-        id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }] }]));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
+        id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }] }]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       await settle();

@@ -48,11 +48,11 @@ beforeEach(() => {
   });
   vi.spyOn(backend(), "queryOgExpressible").mockImplementation(async (query) => query.anchor === "page");
   vi.spyOn(backend(), "queryRun").mockImplementation(async (query) => query.anchor === "block"
-    ? blockRunResult([{ page: "Sheet", kind: "page", blocks: [
+    ? { rev: "0", answer: blockRunResult([{ page: "Sheet", kind: "page", blocks: [
       { id: "witness", raw: "Block result witness", collapsed: false, children: [] },
-    ] }])
-    : { anchor: "page", pages: [{ name: "Page result witness", kind: "page", path: "pages/Witness.md", properties: [] }],
-      total: 1, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } });
+    ] }]) }
+    : { rev: "0", answer: { anchor: "page", pages: [{ name: "Page result witness", kind: "page", path: "pages/Witness.md", properties: [] }],
+      total: 1, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } } });
 });
 afterEach(() => {
   clearTransientLayersForTest();

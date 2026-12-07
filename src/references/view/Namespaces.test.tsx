@@ -73,7 +73,7 @@ function spyOnEverythingElse() {
 }
 
 async function mountNamespaces(entries: PageInventoryEntry[], icons: Record<string, string> = {}) {
-  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
+  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
   const otherCalls = spyOnEverythingElse();
   const iconRead = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
     Object.fromEntries(names.filter((name) => name in icons).map((name) => [name, icons[name]])));
@@ -197,7 +197,7 @@ describe("the Namespaces view", () => {
 
   it("says so when the graph has no namespaced page", async () => {
     const { host, dispose } = await (async () => {
-      vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [existing("Plain")] });
+      vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Plain")] } });
       bumpGraphEpoch();
       const host = document.createElement("div");
       document.body.append(host);

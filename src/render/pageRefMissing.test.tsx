@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { installPageIndex, resetPageIndex, refreshPageIndex } from "../pageIndex";
 import { bumpPageInventoryRev } from "../graphSession";
-import type { PageInventory, ResolvedPage } from "../types";
+import type { PageInventory, ResolvedPage, Served } from "../types";
 import { PageRef } from "./inline";
 import { initParser } from "./parse";
 import { open } from "../navigation";
@@ -15,10 +15,10 @@ it("missing refs (never tags) restyle on alias/create/delete inventory changes w
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
   const absent: ResolvedPage = { kind: "absent", id: "pages/New.md" };
   const existing: ResolvedPage = { kind: "existing", id: "pages/filename.md", others: [] };
-  const inventory = (rev: number, target: ResolvedPage): PageInventory => ({ rev: String(rev), entries: [
+  const inventory = (rev: number, target: ResolvedPage): Served<PageInventory> => ({ rev: String(rev), answer: { entries: [
     { key: "new", name: "New", is_journal: false, day: null, target },
     { key: "café", name: "Café", is_journal: false, day: null, target: existing },
-  ] });
+  ] } });
   const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue(inventory(1, absent));
   installPageIndex();
   await refreshPageIndex();

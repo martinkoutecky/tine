@@ -24,7 +24,7 @@ import { reloadPage } from "../document/workingSet";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { commentMarginHidden, persistCommentMarginHidden } from "../comments/commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
-import { setBaseRev } from "../document/host/wiring";
+import { setBaseRev, untombstone } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";
 import * as nameIndex from "../nameIndex";
 
@@ -406,7 +406,8 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       expect(isFavorite("P", "page")).toBe(true);
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
-      load(); setDoc("pages", 0, "id", "pages/P.md");
+      // The remaining file loads as every page load does (upsertPage), which lifts the delete's tombstone.
+      load(); setDoc("pages", 0, "id", "pages/P.md"); untombstone("P");
       openPageContextMenu(10, 10, pageTarget({ name: "P", pageKind: "page", path: "pages/P.md" }), true);
       expect(document.querySelector('[data-page-action-id="delete-file"]')).toBeNull();
       expect(document.querySelector('[data-page-action-id="delete-page"]')?.textContent).toBe("Delete page");

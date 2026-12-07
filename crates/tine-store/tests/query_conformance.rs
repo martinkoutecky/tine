@@ -155,6 +155,7 @@ fn case(graph: &WholeGraph, query: &str, expected: &[&str]) {
 fn context_on_page(page: &str) -> ExecutionContext {
     ExecutionContext {
         current_page: Some(page.into()),
+        day: None,
     }
 }
 

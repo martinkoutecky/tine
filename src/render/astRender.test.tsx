@@ -850,7 +850,7 @@ describe("user macro helpers", () => {
 
   it("still dispatches a query nested in a configured macro", async () => {
     // master astRender.test: the engine's run carries the parsed source.
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     setGraphMeta({ root: "/test", macros: { outer: "{{query (task TODO)}}" } } as never);
     const root = document.createElement("div");
     const dispose = render(() => <AstBody raw="{{outer}}" />, root);

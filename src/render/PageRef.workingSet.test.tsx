@@ -19,10 +19,10 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     is_journal: true, day: 20261023, target: { kind: "alias", owners: [`pages/${owner}.md`] },
     link: { name: owner, kind: "page" } });
   resetPageIndex();
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [day("Alpha"),
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [day("Alpha"),
     { key: "alpha", name: "Alpha", is_journal: false, day: null, target: { kind: "absent", id: "pages/Alpha.md" } },
     { key: "beta", name: "Beta", is_journal: false, day: null, target: { kind: "existing", id: "pages/Beta.md", others: [] } },
-  ] });
+  ] } });
   installPageIndex();
   await vi.waitFor(() => expect(linkTarget("2026-10-23").name).toBe("Alpha"));
   const root = document.createElement("div");

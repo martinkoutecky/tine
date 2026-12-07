@@ -44,7 +44,7 @@ function engineReadsHostProperties(extra: Partial<ParsedQuery> = {}) {
     }
     return { query: { anchor: "block", filter: { kind: "true" }, source: { kind: "og", original: "(task TODO)", og_options: "" } }, view, ...extra };
   });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   return { parse, run };
 }
 
@@ -90,13 +90,13 @@ for (const format of ["md", "org"] as const) {
         query: { anchor: "block", filter: { kind: "true" }, source: { kind: "og", original: "(task NOW)", og_options: "" } },
         view, block_presentation: "table",
       });
-      const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({
+      const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
         ...blockRunResult([{ page: "Work", kind: "page", blocks: [
           { id: "high", raw: "NOW High points", properties: [["points", "7"], ["other", "hidden"]], collapsed: false, children: [] },
           { id: "low", raw: "NOW Low points", properties: [["points", "2"]], collapsed: false, children: [] },
         ] }]),
         statistics: { count: 2, aggregates: [["points", "sum"]], overall: [{ kind: "number", value: 9, skipped: 0 }], groups: null, group_by: null, grouping_status: "none" },
-      });
+      } });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <SurfaceContext.Provider value={surface}>
         <QueryMacro body={body} currentPage="Nov 8th, 2026" hideWhenEmpty hostRaw={{ raw, format }} />
@@ -141,10 +141,10 @@ it("GH #914: a section keeps its board and an explicitly empty column selection"
 
 it("GH #914: the existing sheet reads formulas, filtering, schema and widths from the same detached host", async () => {
   const { run } = engineReadsHostProperties({ view: { view: "table" }, block_presentation: "table" });
-  run.mockResolvedValue(blockRunResult([{ page: "Work", kind: "page", blocks: [
+  run.mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Work", kind: "page", blocks: [
     { id: "high", raw: "NOW High points\npoints:: 7", properties: [["points", "7"]], collapsed: false, children: [] },
     { id: "low", raw: "NOW Low points\npoints:: 2", properties: [["points", "2"]], collapsed: false, children: [] },
-  ] }]));
+  ] }]) });
   const { root, dispose } = mount(`${SECTION}\ntine.view:: table\ntine.fields:: points=number\ntine.formula.double:: points * 2\ntine.filter:: points > 3\ntine.table-widths:: title=240;prop%3Apoints=120`);
   try {
     await vi.waitFor(() => expect(root.querySelectorAll(".sheet-title-cell")).toHaveLength(1));
@@ -163,7 +163,7 @@ it("GH #914: a raw-only block renderer also supplies its host's View to the shar
     query: { anchor: "block", filter: { kind: "true" }, source: { kind: "og", original: "(task TODO)", og_options: "" } },
     view: supplied?.length ? { view: "table", columns: ["points"] } : {},
   }));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <AstBody raw={"{{query (task TODO)}}\ntine.view:: table\ntine.columns:: points"} format="md" />, root);
   try {
@@ -178,7 +178,7 @@ it.each(["md", "org"] as const)("the shared View reading keeps case-insensitive 
     query: { anchor: "block", filter: { kind: "true" }, source: { kind: "og", original: "(task TODO)", og_options: "" } },
     view: { view: properties?.find(([key]) => key.toLowerCase() === "tine.view")?.[1] === "table" ? "table" : "list" },
   }));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   const raw = `{{query (task TODO)}}\n${format === "md" ? "TINE.VIEW:: table" : ":PROPERTIES:\n:TINE.VIEW: table\n:END:"}`;
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacro body="query (task TODO)" hostRaw={{ raw, format }} />, root);

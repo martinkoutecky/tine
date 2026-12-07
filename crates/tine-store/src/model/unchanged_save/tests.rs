@@ -4,6 +4,7 @@
 use super::*;
 use crate::test_host_writer::HostWriter;
 use crate::{EditKind, SaveBase, Store};
+use tine_core::doc::page_parse_calls;
 use tine_names::PageId;
 
 /// Inputs of the existing save tests (`tests/save_layout_retention.rs`, the
@@ -37,7 +38,7 @@ const ORG: &[&str] = &[
 
 fn pure(rel: &str, text: &str) -> io::Result<String> {
     let path = Path::new(rel);
-    let (doc, opts) = parse(Format::from_path(path), text, true);
+    let (doc, opts) = parse_page(Format::from_path(path), text, true);
     unchanged_save(path, Some(rel), text, (doc, opts.unwrap_or_default()))
 }
 
@@ -232,20 +233,23 @@ fn the_pure_function_parses_and_serializes_once() {
     ] {
         let path = Path::new(rel);
         let format = Format::from_path(path);
-        SAVE_WORK.with(|w| w.set((0, 0)));
+        let start = page_parse_calls();
+        let serializations = SERIALIZATIONS.with(|count| count.get());
+        let work = || {
+            (
+                page_parse_calls() - start,
+                SERIALIZATIONS.with(|count| count.get()) - serializations,
+            )
+        };
         // The one parse of the candidate, shared by the P2 reading and P3.
-        let (doc, opts) = parse(format, text, true);
+        let (doc, opts) = parse_page(format, text, true);
         let parsed = (doc, opts.unwrap_or_default());
         let names = tine_config::FileNameFormat::TripleLowbar;
         let observed = tine_core::cm_check::observe_parsed(&parsed.0, format, names);
-        assert_eq!(SAVE_WORK.with(|w| w.get()), (1, 0), "{text:?}");
-        assert_eq!(
-            observed,
-            tine_core::cm_check::observe(text, format, names, parse)
-        );
-        assert_eq!(SAVE_WORK.with(|w| w.get()), (2, 0), "{text:?}");
-        SAVE_WORK.with(|w| w.set((0, 0)));
+        assert_eq!(work(), (1, 0), "{text:?}");
+        assert_eq!(observed, tine_core::cm_check::observe(text, format, names));
+        assert_eq!(work(), (2, 0), "{text:?}");
         assert_eq!(unchanged_save(path, Some(rel), text, parsed).unwrap(), text);
-        assert_eq!(SAVE_WORK.with(|w| w.get()), (1, 1), "{text:?}");
+        assert_eq!(work(), (3, 1), "{text:?}");
     }
 }

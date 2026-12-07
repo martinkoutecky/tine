@@ -1,7 +1,8 @@
 import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, type JSX } from "solid-js";
 import { backend } from "../../backend";
-import { changed } from "../../changeKeys";
+import { answerCurrent, changed, floor, tick, type Stamp } from "../../changeKeys";
+import type { QueryResult } from "../../query";
 import { referenceKey } from "../referenceKeys";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
 import { isPublishedExport } from "../../publishedBackend";
@@ -26,21 +27,25 @@ export function TaggedPages(props: { name: string }): JSX.Element {
   const owners = {};
   const [collapsed, setCollapsed] = createSignal(sectionOverride("tagged", props.name) ?? false);
   createEffect(() => setCollapsed(sectionOverride("tagged", props.name) ?? false));
-  const freshness = createCollapsedRevision(() => changed(referenceKey("tags", props.name)), collapsed, () => props.name);
-  const [answer, { refetch }] = createGraphResource(
+  const key = () => referenceKey("tags", props.name);
+  const freshness = createCollapsedRevision(() => changed(key()), collapsed, () => props.name);
+  const [answer, { refetch }] = createGraphResource<{ key: string; at: Stamp; answer: Extract<QueryResult, { anchor: "page" }> } | undefined, string>(
     () => isPublishedExport() ? null : freshness.revision(),
-    async (token) => {
+    async (_, { value }) => {
+      const startTick = tick();
+      if (value?.key === key() && answerCurrent(value.at, floor([key()]))) return value;
       const owner = latestOwner(owners, "tagged-pages", graphOwner());
       const result = await readOwned(owner, backend().taggedPages(props.name));
       if (result.kind === "stale") return undefined;
-      const diagnostic = result.value.diagnostics?.find(item => !item.disabled);
+      const { rev, answer } = result.value;
+      const diagnostic = answer.diagnostics?.find(item => !item.disabled);
       if (diagnostic) throw new Error(diagnostic.message);
-      if (result.value.anchor !== "page") throw new Error("Expected tagged pages");
-      freshness.remember(token);
-      return { ...result.value, pages: [...result.value.pages].sort((a, b) => comparePageListNames(a.name, b.name)) };
+      if (answer.anchor !== "page") throw new Error("Expected tagged pages");
+      return { key: key(), at: { rev: BigInt(rev), tick: startTick }, answer: { ...answer, pages: [...answer.pages].sort((a, b) => comparePageListNames(a.name, b.name)) } };
     },
   );
-  const rows = () => readOr(answer, undefined, "tagged pages");
+  const shown = () => readOr(answer, undefined, "tagged pages");
+  const rows = () => shown()?.answer;
   return <>
     <ResourceFailure of={answer} what="tagged pages" onRetry={() => void refetch()} />
     <Show when={rows()?.pages.length}>
@@ -51,7 +56,7 @@ export function TaggedPages(props: { name: string }): JSX.Element {
           setCollapsed(value);
         }}>
           <ReferenceDisclosure collapsed={collapsed()} />{t("tagged-pages-heading", { name: props.name })}
-          <span class="references-count"> {rows()?.pages.length}</span><StaleReferenceCount stale={freshness.stale()} />
+          <span class="references-count"> {rows()?.pages.length}</span><StaleReferenceCount stale={freshness.stale(shown()?.at, floor([key()]))} />
         </button>
         <Show when={!collapsed()}>
           <ul><For each={rows()?.pages}>{page => <li><PageRef name={page.name} alias={page.name} /></li>}</For></ul>

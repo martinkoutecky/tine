@@ -50,6 +50,7 @@ import type {
   QueryPublicationRequest,
   QueryPublicationPlan,
   PublicationReceipt,
+  Served,
 } from "./types";
 import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
 import type { ByHandCommand, Commands } from "./ipc.gen";
@@ -339,16 +340,16 @@ class TauriBackend implements Backend {
   gitFinishSetup(remoteUrl: string) { return this.call<GitAutocommitStatus>("git_finish_setup", { remoteUrl }); }
   suggestGraphName(dir: string) { return this.call<string>("suggest_graph_name", { dir }); }
   pageInventory() {
-    return this.call<import("./types").PageInventory>("page_inventory");
+    return this.call<Served<import("./types").PageInventory>>("page_inventory");
   }
   nameSnapshot() {
     return this.call<string>("name_snapshot");
   }
   pageModified() {
-    return this.call<import("./types").PageModified>("page_modified");
+    return this.call<Served<import("./types").PageModified>>("page_modified");
   }
   pageBacklinkCounts() {
-    return this.call<import("./types").PageBacklinkCounts>("page_backlink_counts");
+    return this.call<Served<import("./types").PageBacklinkCounts>>("page_backlink_counts");
   }
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences = false, throughDay: number | null = null) {
     return this.call<import("./types").JournalFeedPage>("journal_feed_page", { limit, beforeDay, waitForReferences, throughDay });
@@ -439,13 +440,13 @@ class TauriBackend implements Backend {
     return this.call<void>("set_guide_announced", { announced });
   }
   getBacklinks(name: string) {
-    return this.call<RefGroup[]>("get_backlinks", { name });
+    return this.call<Served<RefGroup[]>>("get_backlinks", { name });
   }
   getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]) {
     return this.call<BacklinkFilterContext>("get_backlink_filter_context", { name, targets });
   }
   getUnlinkedRefs(name: string) {
-    return this.call<RefGroup[]>("get_unlinked_refs", { name });
+    return this.call<Served<RefGroup[]>>("get_unlinked_refs", { name });
   }
   registerUnlinkedReference(subscription: string, target: string | null, bindingGeneration: number) {
     return this.call<void>("register_unlinked_reference", { subscription, target }, bindingGeneration);
@@ -454,10 +455,10 @@ class TauriBackend implements Backend {
     return this.call<import("./querySubscription").QueryRegistration>("register_query_subscription", { subscription, request }, bindingGeneration);
   }
   getBlockRefCounts() {
-    return this.call<import("./types").BlockRefCounts>("block_ref_counts", {});
+    return this.call<Served<Record<string, number>>>("block_ref_counts", {});
   }
   getBlockReferrers(uuid: string) {
-    return this.call<RefGroup[]>("block_referrers", { uuid });
+    return this.call<Served<RefGroup[]>>("block_referrers", { uuid });
   }
   renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string) {
     dropDisplayedFor({ name: old });
@@ -546,13 +547,13 @@ class TauriBackend implements Backend {
     return this.call<boolean>("query_og_expressible", { query, view });
   }
   queryRegistry() {
-    return this.call<RegistrySnapshot>("query_registry");
+    return this.call<Served<RegistrySnapshot>>("query_registry");
   }
   queryRun(query: Query, view: ViewSettings, context?: ExecutionContext) {
-    return this.call<QueryResult>("query_run", { query, view, context });
+    return this.call<Served<QueryResult>>("query_run", { query, view, context });
   }
   taggedPages(name: string) {
-    return this.call<QueryResult>("tagged_pages", { name });
+    return this.call<Served<QueryResult>>("tagged_pages", { name });
   }
   tagTableAvailable(name: string) {
     return this.call<boolean>("tag_table_available", { name });
@@ -634,10 +635,9 @@ class TauriBackend implements Backend {
     return this.call<RefGroup[]>("search", { query, limit, lane, laneSeq: ++this.laneSeq });
   }
   async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: import("./query").FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
-    const execution = await this.call<QueryExecution>("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
+    const { rev, answer } = await this.call<Served<QueryExecution>>("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
     return {
-      ...execution,
-      has_more: execution.has_more ?? { pages: false, blocks: false },
+      rev, answer: { ...answer, has_more: answer.has_more ?? { pages: false, blocks: false } },
     };
   }
   quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration = false) {

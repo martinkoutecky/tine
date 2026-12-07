@@ -103,9 +103,9 @@ async function measureRightSidebar() {
     { kind: "page", name: pageDto.name, pageKind: "page" },
     { kind: "block", uuid: "cs-one", page: pageDto.name, pageKind: "page" },
     { kind: "block", uuid: "cs-two", page: pageDto.name, pageKind: "page" }] });
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   const { root, dispose } = mount(() => <RightSidebar />);
   try {
     const header = required(root.querySelector<HTMLElement>(".right-sidebar-header"), "the right sidebar header");
@@ -132,7 +132,7 @@ const leftSidebarControls = (scope: ParentNode) => leftSidebarControlSet(scope).
 async function measureChrome() {
   setLeftSidebarOpen(true);
   // An empty graph: no favorites, no recent pages, no namespaced pages.
-  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [] });
+  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [] } });
   const app = mount(() => <App />);
   try {
     await refreshPageIndex();
@@ -155,7 +155,7 @@ async function measureChrome() {
     // Every conditional left-sidebar header: Favorites, Recent, Namespaces.
     seedFavorites(["Alpha"]);
     setRecentPages([{ name: "Alpha", kind: "page" }]);
-    inventory.mockResolvedValue({ rev: "2", entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] });
+    inventory.mockResolvedValue({ rev: "2", answer: { entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] } });
     await refreshPageIndex();
     counts["sidebar.left.full"] = await settled(() => leftSidebarControls(app.root));
     labels["sidebar.left.full"] = [...leftSidebarControlSet(app.root)].map(describeControl);

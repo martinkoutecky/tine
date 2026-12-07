@@ -12,6 +12,9 @@ mod block_region_ratchet;
 #[path = "block_regions.rs"]
 mod block_regions;
 
+#[path = "graph_config_defaults.rs"]
+mod graph_config_defaults;
+
 #[path = "bounded_projection.rs"]
 mod bounded_projection;
 
