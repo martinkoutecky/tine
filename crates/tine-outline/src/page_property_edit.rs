@@ -37,11 +37,19 @@ pub fn set(
     let value = value.map(storable).filter(|v| !v.is_empty());
     let value = value.as_deref();
     let lower = key.to_lowercase();
+    // The rows this edit owns are the rows the property panel shows as this
+    // field: the shared key identity, read from the authored spelling.
+    let folded = tine_text::property_keys::fold_property_key(key);
     let mut found = false;
     let mut out = Vec::new();
     for raw in parts {
         let properties = entries(raw, org)?;
-        let rows = properties.iter().filter(|p| p.key.to_lowercase() == lower);
+        let rows = properties.iter().filter(|p| {
+            // An invisible character beside the key makes it another key, as before.
+            let authored = p.key_range.slice(raw);
+            authored == authored.trim()
+                && tine_text::property_keys::normalized_property_key_eq(authored, &folded)
+        });
         if let Some(value) = value {
             let edits: Vec<_> = rows.map(|p| p.refill(raw, value)).collect();
             found |= !edits.is_empty();
@@ -912,5 +920,35 @@ mod tests {
                 "{raw:?} {key} {value:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_key_owns_the_rows_the_shared_identity_joins() {
+        let page = |raw: &str, key: &str, value: Option<&str>| {
+            set(&[raw.to_string()], false, key, value).map(|parts| parts.concat())
+        };
+        // Case pairs outside ASCII are two fields: neither write touches the other.
+        for (upper, lower) in [("É", "é"), ("Σ", "σ"), ("İ", "i̇"), ("ǅ", "ǆ")] {
+            let raw = format!("{upper}:: original\n\nBody");
+            assert_eq!(
+                page(&raw, lower, Some("new")),
+                Ok(format!("{lower}:: new\n{upper}:: original\n\nBody"))
+            );
+            let two = format!("{upper}:: a\n{lower}:: b\n\nBody");
+            assert_eq!(page(&two, lower, None), Ok(format!("{upper}:: a\n\nBody")));
+            assert_eq!(
+                page(&two, upper, Some("c")),
+                Ok(format!("{upper}:: c\n{lower}:: b\n\nBody"))
+            );
+        }
+        // ASCII case still joins, and so do the separators the identity joins.
+        assert_eq!(
+            page("Status:: a\nstatus:: b\n\nBody", "STATUS", Some("c")),
+            Ok("Status:: c\nstatus:: c\n\nBody".to_string())
+        );
+        assert_eq!(
+            page("Due_Date:: a\ndue-date:: b\n\nBody", "due-date", Some("c")),
+            Ok("Due_Date:: c\ndue-date:: c\n\nBody".to_string())
+        );
     }
 }
