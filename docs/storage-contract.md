@@ -1919,9 +1919,12 @@ reports a path under a file as not found and drops a trailing `/` or `.`) refuse
 stream) is refused before anything is probed; the spelling check refuses only a leading drive (`C:x`), and the
 containment check would pass `x/C:`. The memory source locates in one tree walk. The disk builds the probed path once
 (the root's own spelling, then the names after the platform separator) and probes it once: one `lstat`. Only after a
-not-found answer does it binary-search the deepest existing prefix (a prefix of an existing path exists), each probe a
-`stat` of one borrowed prefix of that path, stopping early at a prefix that is not a directory. For depth d that is at
-most ⌈log₂ d⌉ + 1 probes of at most d components each, O(d log d) components on every volume. The bound counts what
+not-found answer does it look for the deepest existing prefix, by the one existing-prefix walk the write-target check
+also reads (`tine_files::path_identity::deepest_existing`): the parent, then a binary search between it and the root
+(a prefix of an existing path exists), each probe an `lstat` of one borrowed prefix of that path; an answer other than
+found or not found is the answer, and a link or other special entry found there is read again following it. For
+depth d that is at most ⌈log₂ d⌉ + 2 probes (one more for a link) of at most d components each, O(d log d) components
+on every volume. The bound counts what
 crosses the wire too, since an SMB open carries the whole share-relative path whatever API sends it, so no walk by
 handles would cost less there. Construction
 and each lookup are one walk of the path's names (O(path bytes)); a parse read of a held file is a view of its bytes after the parse-input

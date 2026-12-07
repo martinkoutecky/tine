@@ -167,36 +167,35 @@ fn reprobed_existing_ancestor(target: &Path) -> Result<(&Path, PathBuf), Unresol
     }
 }
 
+/// [`deepest_existing_entry`], then its resolution.
 fn existing_ancestor_once(target: &Path) -> Result<(&Path, PathBuf), Unresolved> {
-    let mut existing = target;
-    loop {
-        match probe_lstat(existing) {
-            Ok(metadata) => {
-                let resolved = match probe_canonical(existing) {
-                    Ok(resolved) if metadata.file_type().is_symlink() => resolved,
-                    Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
-                    Err(error) if metadata.file_type().is_symlink() => {
-                        return Err(Unresolved::Link(error))
-                    }
-                    Err(error) => match (existing.parent(), existing.file_name()) {
-                        (Some(parent), Some(name)) => {
-                            probe_canonical(parent).map_err(Unresolved::Io)?.join(name)
-                        }
-                        _ => return Err(Unresolved::Io(error)),
-                    },
-                };
-                return Ok((existing, resolved));
+    let (existing, metadata) = deepest_existing_entry(target).map_err(Unresolved::Io)?;
+    let resolved = match probe_canonical(existing) {
+        Ok(resolved) if metadata.file_type().is_symlink() => resolved,
+        Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
+        Err(error) if metadata.file_type().is_symlink() => return Err(Unresolved::Link(error)),
+        Err(error) => match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                probe_canonical(parent).map_err(Unresolved::Io)?.join(name)
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                existing = existing.parent().ok_or_else(|| {
-                    Unresolved::Io(io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        "target has no existing ancestor",
-                    ))
-                })?;
-            }
-            Err(error) => return Err(Unresolved::Io(error)),
-        }
+            _ => return Err(Unresolved::Io(error)),
+        },
+    };
+    Ok((existing, resolved))
+}
+
+/// The deepest of `target` and its ancestors that exists without following
+/// a link there (a dangling link exists), by the one walk
+/// ([`deepest_existing`], no floor), and its `lstat`. An `lstat` answer
+/// other than not found is the answer; none existing is `InvalidInput`.
+fn deepest_existing_entry(target: &Path) -> io::Result<(&Path, fs::Metadata)> {
+    let names = target.ancestors().count();
+    match tine_files::path_identity::deepest_existing(target, names, probe_lstat)? {
+        (up, Some(metadata)) => Ok((target.ancestors().nth(up).expect("probed"), metadata)),
+        (_, None) => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "target has no existing ancestor",
+        )),
     }
 }
 
@@ -339,13 +338,9 @@ pub(crate) fn with_folding_alias<T>(asked: &Path, source: &Path, run: impl FnOnc
 /// expected canonical lexical location to reject any such alias.
 pub(super) fn path_uses_managed_alias(root: &Path, target: &Path) -> bool {
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut existing = target;
-    while probe_lstat(existing).is_err() {
-        let Some(parent) = existing.parent() else {
-            return true;
-        };
-        existing = parent;
-    }
+    let Ok((existing, _)) = deepest_existing_entry(target) else {
+        return true;
+    };
     let Ok(relative) = existing.strip_prefix(root) else {
         return true;
     };
@@ -542,6 +537,53 @@ mod write_target_probe_tests {
         assert_eq!(link_resolved.unwrap(), outside.join("Other.md"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&outside);
+    }
+
+    /// The write target's existing-prefix walk costs one `lstat` for a target
+    /// that exists, two for a missing leaf, and for a missing suffix of any
+    /// length at most 2 + ⌈log₂ n⌉ for n ancestors, not one per missing name
+    /// (the walk from the leaf up took 33 at 32 missing names). Run with
+    /// `--nocapture` for the counts.
+    #[test]
+    fn a_missing_suffix_costs_logarithmic_lstats() {
+        let root = crate::test_support::fresh_dir("tine-probe-suffix-");
+        fs::create_dir_all(&root).unwrap();
+        let mut wrong = Vec::new();
+        for missing in [0usize, 1, 2, 3, 8, 32] {
+            let base = root.join(format!("case-{missing}"));
+            fs::create_dir_all(&base).unwrap();
+            let target: PathBuf = (0..missing.max(1)).map(|i| format!("n{i}")).collect();
+            let target = base.join(target);
+            if missing == 0 {
+                fs::create_dir_all(&target).unwrap();
+            }
+            let n = target.ancestors().count();
+            let bound = match missing {
+                0 => 1,
+                1 => 2,
+                _ => 2 + n.next_power_of_two().trailing_zeros() as u64,
+            };
+            let (_, before, _) = TARGET_PROBES.with(|counts| counts.get());
+            let (existing, _) = canonical_existing_ancestor(&target).unwrap();
+            let (_, after, _) = TARGET_PROBES.with(|counts| counts.get());
+            let expected = if missing == 0 {
+                target.as_path()
+            } else {
+                &base
+            };
+            eprintln!(
+                "{missing} missing of {n} ancestors: {} lstats",
+                after - before
+            );
+            if existing != expected || after - before > bound {
+                wrong.push(format!(
+                    "{missing}: {} lstats at {existing:?}",
+                    after - before
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// The parent fallback is for ordinary entries only: a link that cannot be

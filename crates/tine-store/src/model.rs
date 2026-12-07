@@ -2715,7 +2715,7 @@ impl Graph {
     /// open then checks where links lead ([`validate_managed_dir`]); a memory
     /// graph has none. One `lstat` per directory, read by Tine's names on
     /// every platform ([`FileSource::lstat_spelled`]); a directory not found
-    /// adds a binary search of its prefixes, ⌈log₂ depth⌉ stats at most.
+    /// adds the existing-prefix walk, ⌈log₂ depth⌉ + 1 `lstat`s at most.
     pub(crate) fn check_layout(&self) -> io::Result<()> {
         let dirs = [
             (self.config.journals_dir.as_str(), "journals"),
@@ -2723,8 +2723,12 @@ impl Graph {
             ("logseq", "logseq"),
             ("publish", "publish"),
         ];
-        let is_file =
-            |path: &Path| matches!(self.source.lstat(path), Ok(file_source::EntryKind::File));
+        let is_file = |path: &Path| {
+            matches!(
+                self.source.lstat(path),
+                Ok(tine_files::atomic_file::EntryKind::File)
+            )
+        };
         for (raw, label) in dirs {
             managed_dir_spelling(raw, label)?;
             // One resolution of the spelling as given (MEMORY-SOURCE-MODEL Q2),
