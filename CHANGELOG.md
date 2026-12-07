@@ -26,7 +26,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 
 ### Fixed
-- On Windows, a graph holding a file named `COM0` or `LPT0` (for example `COM0.md`), or a device name followed by a non-ASCII space such as `CON　.md`, is now backed up, and backups holding such names list and restore instead of showing as damaged.
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.
 - Published pages render query macros spelled in mixed case, such as `{{Query …}}` and `{{TINE-QUERY …}}`, as queries.
 - Moving a journal's notes through its title opens the receiving page after the move saves (internal UI-JOURNAL-MOVE-RECEIVER).
