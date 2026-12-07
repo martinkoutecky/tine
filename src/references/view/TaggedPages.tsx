@@ -13,6 +13,7 @@ import { createCollapsedRevision } from "../../collapsedRevision";
 import { StaleReferenceCount } from "./StaleReferenceCount";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { createGraphResource } from "../../graphResource";
+import { comparePageListNames } from "../../pages";
 
 /** OG page.cljs tagged-pages: list pages whose page tags contain this name or,
  * unlike OG (GH #715), any name in its alias group, the same group Linked
@@ -36,7 +37,7 @@ export function TaggedPages(props: { name: string }): JSX.Element {
       if (diagnostic) throw new Error(diagnostic.message);
       if (result.value.anchor !== "page") throw new Error("Expected tagged pages");
       freshness.remember(token);
-      return { ...result.value, pages: [...result.value.pages].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())) };
+      return { ...result.value, pages: [...result.value.pages].sort((a, b) => comparePageListNames(a.name, b.name)) };
     },
   );
   const rows = () => readOr(answer, undefined, "tagged pages");

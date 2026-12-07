@@ -1,7 +1,7 @@
 use crate::name_claims::{ClaimantMap, OrdinaryClaims};
 use crate::{
-    compare_page_claimants, page_key, requested_kind, AliasClaims, FileId, Inventory, NameClaims,
-    PageEntry, PageId, PageKind, Request, Resolved,
+    compare_page_claimants, page_key, AliasClaims, FileId, Inventory, NameClaims, PageEntry,
+    PageId, PageKind, Request, Resolved,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -143,10 +143,7 @@ impl NameClaims {
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
         let (answer, day) = Inventory::Captured(self, None)
-            .resolve(Request::Typed {
-                name,
-                kind: requested_kind(journal),
-            })
+            .resolve(Request::legacy(name, PageKind::from_journal(journal)))
             .into_named()
             .expect("captured typed request");
         let destination = |id: &PageId| {

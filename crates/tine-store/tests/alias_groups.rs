@@ -3,6 +3,7 @@
 //! rule an alias-only name with several owners opens.
 
 use std::fs;
+use tine_names::{PageKind, Request};
 
 use tine_names::{PageId, Resolved};
 use tine_store::{InventoryScope, Store, WholeGraph};
@@ -27,7 +28,10 @@ fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
     for entry in &view.inventory(InventoryScope::AliasGroup(name)).0 {
         assert_eq!(
             ids(&entry.target),
-            ids(&view.resolve(&entry.name, entry.is_journal))
+            ids(&view.resolve(Request::legacy(
+                &entry.name,
+                PageKind::from_journal(entry.is_journal)
+            )))
         );
         match entry.target {
             Resolved::Existing { .. } => pages.push(entry.name.clone()),
@@ -239,7 +243,7 @@ fn configured_date_aliases_keep_case_sensitive_literals_and_loose_digits() {
     let _guard = crate::integration_lock();
     let format = tine_config::date::JournalFormat::new(Some("dd.MM.yyyy"), Some("X-yyyy_d_MM"));
     assert!(
-        format.parse("X-2026_03_10").is_some(),
+        format.parse_stem("X-2026_03_10").is_some(),
         "recognized authored spelling"
     );
     let (dir, store) = graph(&[
@@ -388,7 +392,8 @@ fn every_resolver_picks_the_same_first_owner() {
         ("pages/a b.md", "alias:: shared\n\n- spaced\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let Resolved::Alias { owners, .. } = view.resolve("shared", false) else {
+    let Resolved::Alias { owners, .. } = view.resolve(Request::legacy("shared", PageKind::Page))
+    else {
         panic!("shared is an alias");
     };
     let inventory = view.inventory(InventoryScope::All);
@@ -402,6 +407,6 @@ fn every_resolver_picks_the_same_first_owner() {
         .expect("the inventory lists the alias");
     assert_eq!(owners[0], PageId::from("pages/a b.md".to_owned()));
     assert_eq!(owners[0], listed[0]);
-    let opened = store.page_named("shared", tine_names::PageKind::Page);
+    let opened = store.page_named(Request::legacy("shared", PageKind::Page));
     assert_eq!(opened.unwrap().unwrap().id, owners[0]);
 }

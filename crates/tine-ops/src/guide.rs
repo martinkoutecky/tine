@@ -5,6 +5,7 @@
 //! graph path, name encoding, or transaction details.
 
 use std::io;
+use tine_names::{PageKind, Request};
 
 use tine_base::format::Format;
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;
@@ -143,7 +144,10 @@ pub fn copy_guide_into_graph(
     for template in GUIDE_TEMPLATES {
         let graph = store.plan_view().map_err(load_error)?;
         let name = guide_copy_page_name(template.title);
-        if matches!(graph.resolve(&name, false), Resolved::Existing { .. }) {
+        if matches!(
+            graph.resolve(Request::legacy(&name, PageKind::Page)),
+            Resolved::Existing { .. }
+        ) {
             skipped_pages.push(name);
             continue;
         }

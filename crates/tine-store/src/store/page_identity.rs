@@ -25,22 +25,21 @@ impl Store {
     /// listed in `unreadable_files()` and one bad file never blocks the graph.
     /// The selected file is read through `page()`, with the same safety, revision, and publication
     /// rules, including lock wait and read errors. It writes no page bytes.
+    /// Also answers whether the request asked a journal.
     pub(super) fn page_named_from_files(
         &self,
-        name: &str,
-        kind: PageKind,
-    ) -> Result<Option<PageRead>, StoreError> {
+        request: tine_names::Request<'_>,
+    ) -> Result<(Option<PageRead>, bool), StoreError> {
         // The ready view's lookup rule, without reclassifying the file.
         let format = self.graph.current_journal_format();
         let discover = |name: &str, kind| self.graph.find_claimants(name, kind);
         let config = || self.graph.current_config();
-        let id = tine_names::Inventory::Listing(&format, &config, &discover)
-            .resolve(tine_names::Request::Typed { name, kind })
-            .into_listed_file();
-        match id.map(|id| self.page(&id)).transpose() {
-            Err(StoreError::NotFound(_)) => Ok(None),
-            result => result,
-        }
+        let target = tine_names::Inventory::Listing(&format, &config, &discover).resolve(request);
+        let read = match target.file().map(|id| self.page(id)).transpose() {
+            Err(StoreError::NotFound(_)) => None,
+            result => result?,
+        };
+        Ok((read, target.asks_journal()))
     }
 
     /// Whether the page file `file` may carry a VCS anchor line (`<<<<<<< ` or
