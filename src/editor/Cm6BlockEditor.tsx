@@ -30,7 +30,7 @@ import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { commentEditorHide, marginNavigation } from "../comments";
 import { SheetCellContext } from "../sheet";
-import { cellOwner, takeTextPress } from "../actions";
+import { takeTextPress } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";
 import { editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from "../sheet";
 import { cm6Clipboard } from "./cm6Clipboard";
@@ -154,6 +154,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const gridCell = !!cell && editsLikeOutline(cell);
   const scope = gridCell ? gridOutlineScope(cell!) : props.scope;
   const structure = cm6Structure({ ...props, scope, cell, format, current, commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
+    view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
     collapse: useContext(CollapseSurfaceContext),
@@ -193,8 +194,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   });
   const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
     literal, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
-  const formatting = cm6Formatting({ ...props, format, current, commit, view: () => view,
-    owner: cell && editsLikeOutline(cell) ? cellOwner(cell) : null,
+  const formatting = cm6Formatting({ format, current, view: () => view, comment: () => void structure.commands["editor/comment"](),
     closeCompletion: completion.close, refreshCompletion: completion.refresh });
   const submitCapture = () => {
     if (!capture || !view) return false;
@@ -212,8 +212,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       },
       move: pos => view!.dispatch({ selection: { anchor: pos }, scrollIntoView: true }),
     },
-    view: () => view!, structure: structure.commands, formatting: formatting.commands,
-    completion: completion.commands, clipboard: clipboard.commands,
+    view: () => view!, table: structure.commands, completion: completion.commands, clipboard: clipboard.commands,
     capture: submitCapture, upload: () => { void assets.uploadAsset(); },
     photo: () => { void assets.capturePhotoCmd(); }, voice: () => { void assets.voiceMemoToggle(); },
   });
