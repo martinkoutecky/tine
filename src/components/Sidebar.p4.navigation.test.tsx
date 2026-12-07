@@ -91,7 +91,7 @@ describe("GH #161 successful left-navigation boundary", () => {
     }));
     vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
-      { name: "Known graph", path: "/graphs/known" },
+      { name: "Known graph", path: "/graphs/known", display_path: "/graphs/known" },
     ]);
     bumpGraphEpoch();
 

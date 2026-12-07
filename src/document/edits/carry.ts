@@ -9,6 +9,7 @@ import { produce } from "solid-js/store";
 import { refuseConflictedMove, type TransferResult } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 import { foldMarkedPageHeader, lonePlaceholder } from "../convert";
+import { draftPinned } from "../workingSet";
 
 // ---------------------------------------------------------------------------
 // Carry unfinished tasks forward (B)
@@ -84,10 +85,12 @@ export function carryUnfinished(
 // ---------------------------------------------------------------------------
 // Move a day's notes to a page (D-20261111-CMDF, D-20261115-HELP)
 /** The blank placeholder of `page`'s body below a marked page header, which a
- *  move to the page's end drops ({@link lonePlaceholder}). */
+ *  move to the page's end drops ({@link lonePlaceholder}). None while the page
+ *  holds text the store does not have yet (an IME composition, a sheet-cell or
+ *  title draft: {@link draftPinned}): the bullet may be where it lands. */
 function destinationPlaceholder(page: string): string | null {
   const p = pageByName(page);
-  return p ? lonePlaceholder(foldMarkedPageHeader(p)?.rootIds ?? []) : null;
+  return p && !draftPinned(page) ? lonePlaceholder(foldMarkedPageHeader(p)?.rootIds ?? []) : null;
 }
 
 // ---------------------------------------------------------------------------

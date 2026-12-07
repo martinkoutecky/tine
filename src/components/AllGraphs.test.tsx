@@ -12,7 +12,7 @@ it("offers All graphs in the shared shortcut settings and command palette", () =
 
 it("keeps the page usable when listing fails and retries the existing registry", async () => {
   const list = vi.spyOn(backend(), "listKnownGraphs").mockRejectedValueOnce(new Error("unavailable"))
-    .mockResolvedValue([{ name: "Recovered", path: "/recovered" }]);
+    .mockResolvedValue([{ name: "Recovered", path: "/recovered", display_path: "/recovered" }]);
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <AllGraphs />, root);
@@ -26,7 +26,7 @@ it("keeps the page usable when listing fails and retries the existing registry",
 });
 
 it("offers keyboard-focusable graph management and refetches after forgetting a graph", async () => {
-  vi.spyOn(backend(), "listKnownGraphs").mockResolvedValueOnce([{ name: "Work", path: "/work" }]).mockResolvedValue([]);
+  vi.spyOn(backend(), "listKnownGraphs").mockResolvedValueOnce([{ name: "Work", path: "/work", display_path: "/work" }]).mockResolvedValue([]);
   const forget = vi.spyOn(backend(), "forgetKnownGraph").mockResolvedValue(undefined);
   const root = document.createElement("div");
   document.body.append(root);
@@ -47,7 +47,8 @@ it("offers keyboard-focusable graph management and refetches after forgetting a 
 
 it("focuses graphs, moves with arrows/Home/End and opens with Enter or Shift+Enter", async () => {
   vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
-    { name: "Personal", path: "/personal" }, { name: "Work", path: "/work" },
+    { name: "Personal", path: "/personal", display_path: "/personal" },
+    { name: "Work", path: "/work", display_path: "/work" },
   ]);
   const openKnown = vi.fn(async () => ({ kind: "already_current" as const, root: "/personal" }));
   const root = document.createElement("div");

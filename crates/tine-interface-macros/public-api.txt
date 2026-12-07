@@ -1,0 +1,3 @@
+pub mod tine_interface_macros
+pub proc macro tine_interface_macros::#[command]
+pub proc macro tine_interface_macros::commands!()
