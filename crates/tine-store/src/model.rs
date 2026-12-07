@@ -2655,7 +2655,7 @@ fn managed_dir_spelling(raw: &str, label: &str) -> io::Result<()> {
 /// The root is canonical, or an absolute link-free spelling where volumes cannot say.
 fn path_stays_within_root(root: &Path, target: &Path) -> bool {
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    canonical_existing_ancestor(target)
+    canonical_existing_ancestor(root, target)
         .map(|(_, resolved)| resolved.starts_with(&canonical_root))
         .unwrap_or(false)
 }

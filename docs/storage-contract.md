@@ -1922,7 +1922,9 @@ containment check would pass `x/C:`. The memory source locates in one tree walk.
 not-found answer does it look for the deepest existing prefix, by the one existing-prefix walk the write-target check
 also reads (`tine_files::path_identity::deepest_existing`): the parent, then a binary search between it and the root
 (a prefix of an existing path exists), each probe an `lstat` of one borrowed prefix of that path; an answer other than
-found or not found is the answer, and a link or other special entry found there is read again following it. For
+found or not found is the answer, and a link or other special entry found there is read again following it. The
+write-target check searches the names below the graph root the same way and, only when none exists, probes the root
+and its ancestors nearest-first, so nothing above a root that exists is asked (a sandbox may deny it). For
 depth d that is at most ⌈log₂ d⌉ + 2 probes (one more for a link) of at most d components each, O(d log d) components
 on every volume. The bound counts what
 crosses the wire too, since an SMB open carries the whole share-relative path whatever API sends it, so no walk by

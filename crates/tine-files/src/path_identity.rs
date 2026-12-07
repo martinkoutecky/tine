@@ -62,9 +62,9 @@ fn has_link_component(path: &Path) -> bool {
 /// How much of `path` exists: the deepest of `path` and its ancestors, at
 /// most `names` names up, that `probe` finds, as how many names up it is and
 /// `probe`'s answer there. The ancestor `names` up is the floor: taken to
-/// exist, never probed, and answered as `None` (pass `path.ancestors().count()`
-/// for no floor). The one existing-prefix walk: callers choose the probe
-/// (`symlink_metadata`, with their own counters), not the search. A prefix
+/// exist, never probed, and answered as `None`. The one existing-prefix walk:
+/// callers choose the probe (`symlink_metadata`, with their own counters) and
+/// the floor (their graph root), not the search. A prefix
 /// of an existing path exists, so after `path` and its parent are not found,
 /// a binary search between the parent and the floor settles the rest. Any
 /// answer but found or `NotFound` is the walk's answer. Cost: one probe when
