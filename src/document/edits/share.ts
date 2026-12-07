@@ -2,6 +2,7 @@ import { backend } from "../../backend";
 import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../routeTypes";
 import { graphMeta } from "../../graphSession";
+import type { ByHandCommand } from "../../ipc.gen";
 import { appNow, journalTitle, localDayKey } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
@@ -89,7 +90,7 @@ export interface ShareInboxListing {
  * by operation id. Each id can be taken once per pass. The next listing reads
  * its durable state again, through the same bounded inbox scan. */
 export async function listShareIntake(
-  call: <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+  call: <T>(command: ByHandCommand, args?: Record<string, unknown>) => Promise<T>,
   owner: WriteOwner,
 ): Promise<ShareInboxListing> {
   const { items, rejected } = await call<{

@@ -28,6 +28,7 @@
 //! difference no class explains is a `FINDING` and fails the test.
 
 use super::*;
+use tine_names::{PageKind, Request};
 
 /// An injective token for a calendar day. Upper case, so no ordinary page
 /// key (`page_key` folds case) can equal it.
@@ -45,7 +46,7 @@ pub fn ordinal_token(ordinal: i64) -> String {
 /// the input's `canonicalDates` and `literalKeys` describe to the bridge.
 pub fn key(journal: &JournalFormat, s: &str) -> String {
     journal
-        .parse(s)
+        .parse_stem(s)
         .map(day_token)
         .unwrap_or_else(|| page_key(s))
 }
@@ -134,7 +135,7 @@ pub fn model_input(spec: &GraphSpec) -> Value {
             let mut names = tine_core::refs::namespace_refs(s)
                 .map(str::to_owned)
                 .collect::<Vec<_>>();
-            if let Some(day) = journal.parse(s) {
+            if let Some(day) = journal.parse_stem(s) {
                 names.extend(journal.spellings(day));
                 names.push(journal.title(day));
             }
@@ -149,11 +150,11 @@ pub fn model_input(spec: &GraphSpec) -> Value {
     input["keys"] = input["literalKeys"].clone();
     input["canonicalDates"] = json!(all
         .iter()
-        .filter_map(|s| journal.parse(s).map(|d| (page_key(s), day_token(d))))
+        .filter_map(|s| journal.parse_stem(s).map(|d| (page_key(s), day_token(d))))
         .collect::<BTreeMap<_, _>>());
     input["dateKeys"] = json!(all
         .iter()
-        .filter_map(|s| journal.parse(s).map(day_token))
+        .filter_map(|s| journal.parse_stem(s).map(day_token))
         .collect::<BTreeSet<_>>());
     input["claimantConfig"] = json!({
         "kindPref": "page", "order": "unsigned-utf8-relative-path",
@@ -213,7 +214,7 @@ pub fn spelling(ctx: &Ctx, p: &Page) -> String {
     }
     if p.0 == "journal" {
         if let Some(day) = p.1.strip_prefix("Day ") {
-            if let Some(d) = JournalFormat::new(None, None).parse(day) {
+            if let Some(d) = JournalFormat::new(None, None).parse_stem(day) {
                 return ctx.journal.title(d);
             }
         }
@@ -320,7 +321,10 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
         let p = resolved_page(
             view,
             &journal,
-            &view.resolve(&link.name, link.is_journal),
+            &view.resolve(Request::legacy(
+                &link.name,
+                PageKind::from_journal(link.is_journal),
+            )),
             &link.name,
             link.is_journal,
         );
@@ -600,9 +604,9 @@ fn model_claim(journal: &JournalFormat, f: &Value) -> Page {
         .filter(|_| f["dir"] == "pages")
         .unwrap_or_else(|| f["stem"].as_str().unwrap());
     let day = if f["dir"] == "journals" {
-        journal.parse(f["rawStem"].as_str().unwrap())
+        journal.parse_stem(f["rawStem"].as_str().unwrap())
     } else {
-        journal.parse(name)
+        journal.parse_stem(name)
     };
     match day {
         Some(d) => ("journal".to_owned(), day_token(d)),

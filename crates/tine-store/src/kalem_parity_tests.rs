@@ -1,5 +1,6 @@
 //! External oracle, independent of Tine's own conformance truth tables.
 use std::{collections::BTreeSet, path::Path};
+use tine_names::Request;
 
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
@@ -139,7 +140,7 @@ fn kalem_logseq_answers() {
                             // identifies a pre-block by the source file's line 0.
                             let raw = if block.page_property {
                                 store
-                                    .page_named(&group.page, group.kind)
+                                    .page_named(Request::legacy(&group.page, group.kind))
                                     .unwrap()
                                     .unwrap()
                                     .doc

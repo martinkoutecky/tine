@@ -40,7 +40,10 @@ export class BrowserGraph {
     get_block_ref_counts_json(): string;
     get_block_referrers_json(uuid: string): string;
     get_page_by_path_json(path: string, day?: bigint | null): string;
-    get_page_json(name: string, journal: boolean): string;
+    /**
+     * `journal` absent: the written name.
+     */
+    get_page_json(name: string, journal?: boolean | null): string;
     get_unlinked_refs_json(name: string): string;
     /**
      * The effective metadata of the desktop `load_graph` answer.

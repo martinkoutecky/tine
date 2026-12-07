@@ -73,10 +73,8 @@ export function JournalSectionsHeader(): JSX.Element {
 }
 
 async function readSections(names: string[]): Promise<Sections> {
-  const owner = graphOwner();
   if (names.length === 0) return null;
-  names = [...names].sort((a, b) => a.localeCompare(b));
-  const read = await readOwned(owner, backend().getPage(names[0], "page"));
+  const read = await readOwned(graphOwner(), backend().getPage(names[0], "page"));
   if (read.kind !== "current" || !read.value) return null;
   const format = read.value.format ?? "md";
   return { page: read.value.name, items: sectionItems(read.value.blocks, format, classify), ambiguous: names.slice(1) };

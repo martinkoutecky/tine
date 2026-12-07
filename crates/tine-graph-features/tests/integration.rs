@@ -111,6 +111,8 @@ mod custom_css_edit;
 #[path = "f8_concord.rs"]
 mod f8_concord;
 
+#[path = "export_written_links.rs"]
+mod export_written_links;
 #[path = "f8_duplicate_journal.rs"]
 mod f8_duplicate_journal;
 

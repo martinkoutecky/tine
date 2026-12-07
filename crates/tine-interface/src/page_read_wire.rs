@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 use tine_core::model::PageDto;
-use tine_names::{PageId, PageKind};
+use tine_names::{PageId, PageKind, Request};
 use tine_store::store::DayDepth;
 use tine_store::Store;
 use tine_store::{Day, PageRead, PageReadSource, StoreError, WholeGraph};
@@ -84,17 +84,20 @@ pub fn get_journal_day(source: PageSource<'_>, day: Day) -> Result<PagePathAnswe
     })
 }
 
-/// Resolve and read a name, including aliases. One owner query and one
-/// page read; the live store can reconcile a newly delivered journal.
+/// Resolve and read a name, including aliases: written text when `kind` is
+/// `None` (the owner reads it with no kind), else develop's typed request.
+/// One owner query and one page read; the live store can reconcile a newly
+/// delivered journal.
 pub fn get_page(
     source: PageSource<'_>,
     name: &str,
-    kind: PageKind,
+    kind: Option<PageKind>,
 ) -> Result<Option<PageWire>, StoreError> {
+    let request = kind.map_or(Request::Written(name), |kind| Request::legacy(name, kind));
     match source {
-        PageSource::Live(store) => Ok(store.page_named(name, kind)?.map(PageWire::from)),
+        PageSource::Live(store) => Ok(store.page_named(request)?.map(PageWire::from)),
         PageSource::View(view) => Ok(view
-            .page_owner(name, kind)
+            .page_owner(request)
             .and_then(|id| PageWire::from_view(view, id))),
     }
 }
@@ -308,7 +311,7 @@ mod tests {
         let (editable, _) = WholeGraph::from_files(files(), Vec::new(), true).unwrap();
         assert!(!read_only(&editable, "pages/Plain.md"));
         assert!(!feed_read_only(&editable));
-        let plain = get_page(PageSource::View(&editable), "plain", PageKind::Page);
+        let plain = get_page(PageSource::View(&editable), "plain", Some(PageKind::Page));
         assert!(!plain.unwrap().expect("by name").doc.read_only);
         assert!(read_only(&editable, "pages/Skipped.org"));
 

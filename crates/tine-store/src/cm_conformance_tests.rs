@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use tine_names::Request;
 
 use serde_json::{json, Value};
 use tine_names::{page_key, PageKind};
@@ -348,7 +349,7 @@ fn conceptual_model_conformance() {
                     .map(|name| {
                         let at = |kind| {
                             store
-                                .page_named(name, kind)
+                                .page_named(Request::legacy(name, kind))
                                 .unwrap()
                                 .map(|p| p.id.as_str().to_owned())
                         };
@@ -709,7 +710,7 @@ fn alias_header_cases() {
         let declared = document_alias_spellings(&shared::parse_file(rel, text));
         let mut resolves = BTreeMap::new();
         for alias in &declared {
-            let to = match view.resolve(alias, false) {
+            let to = match view.resolve(Request::legacy(alias, PageKind::Page)) {
                 tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
                 tine_names::Resolved::Alias { owners, .. } => {
                     owners.first().map(|id| id.as_str().to_owned())

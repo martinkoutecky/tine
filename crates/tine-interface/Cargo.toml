@@ -10,9 +10,12 @@ doctest = false
 
 [features]
 test-faults = []
+ts = ["dep:ts-rs"]
 
 [dependencies]
+tine-interface-macros = { path = "../tine-interface-macros" }
 serde = { workspace = true }
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }

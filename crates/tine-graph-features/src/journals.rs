@@ -57,7 +57,10 @@ pub(crate) fn journal_conflict_days(store: &Store) -> io::Result<Vec<(String, Jo
         // A read error only loses the ranking. The listing order below still
         // names a keeper.
         let opened = store
-            .page_named(&spelling, tine_names::PageKind::Journal)
+            .page_named(tine_names::Request::legacy(
+                &spelling,
+                tine_names::PageKind::Journal,
+            ))
             .ok()
             .flatten()
             .map(|read| read.id.as_str().to_owned());

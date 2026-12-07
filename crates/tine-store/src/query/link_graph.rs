@@ -32,6 +32,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use tine_names::PageKind;
 
 use tine_core::doc::DocBlock;
 use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
@@ -117,7 +118,7 @@ impl LinkGraph {
                     return false;
                 }
                 let key = tine_names::page_key(&entry.name);
-                let kind = usize::from(entry.kind == tine_names::PageKind::Journal);
+                let kind = usize::from(entry.kind == PageKind::Journal);
                 if table.by_key[kind].contains_key(&key) {
                     continue;
                 }
@@ -133,7 +134,7 @@ impl LinkGraph {
                 if cancelled() {
                     return false;
                 }
-                let source = table.by_key[usize::from(entry.kind == tine_names::PageKind::Journal)]
+                let source = table.by_key[usize::from(entry.kind == PageKind::Journal)]
                     [&tine_names::page_key(&entry.name)];
                 if favorites
                     .as_deref()
@@ -241,11 +242,11 @@ impl LinkGraph {
             self_keys.push(tine_names::page_key(&self_page));
             // A page-anchored query row of a reference-only page finds its
             // node by key, as a file row does (D-20261102-CM4 CM-REFONLY).
-            table.by_key[usize::from(format.parse(&canonical).is_some())]
+            table.by_key[usize::from(format.parse_stem(&canonical).is_some())]
                 .entry(tine_names::page_key(&canonical))
                 .or_insert(node);
             table.virtuals.push(VirtualNode {
-                journal_day: format.parse(&canonical).map(|day| day.ordinal_key()),
+                journal_day: format.parse_stem(&canonical).map(|day| day.ordinal_key()),
                 name: canonical,
             });
         }

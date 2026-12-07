@@ -7,6 +7,7 @@ import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLo
 import { graphOwner, latestOwner, readOwned } from "../../owned";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../../ui";
+import { comparePageListNames } from "../../pages";
 import { graphConfig } from "../../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../../types";
@@ -342,7 +343,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       .map(({ name, count }) => [name, count] as const)
       // GH #433: alphabetical (case-folded, locale-aware), so chips stay put as
       // counts change while typing or filtering. OG sorts by count.
-      .sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base", numeric: true }) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      .sort((a, b) => comparePageListNames(a[0], b[0]));
   });
 
   const orphanFilters = createMemo(() => {

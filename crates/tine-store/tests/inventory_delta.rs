@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_names::PageId;
+use tine_names::{PageKind, Request};
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -333,7 +334,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
                 .iter()
                 .find(|page| page.name == title)
                 .expect("query lists the day");
-            assert_eq!(page.kind, tine_names::PageKind::Journal);
+            assert_eq!(page.kind, PageKind::Journal);
             assert_eq!(page.journal_day, rows[0].day.map(|day| day.0));
             assert!(page.path.is_empty());
         }
@@ -468,7 +469,7 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
             matches!(&day.target, tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/2026_10_23.md")
         );
         assert!(matches!(
-            view.resolve("2026_10_23", false),
+            view.resolve(Request::legacy("2026_10_23", PageKind::Page)),
             tine_names::Resolved::Existing { .. }
         ));
         assert_eq!(view.link_target("2026-10-23").name, "2026_10_23");
@@ -573,7 +574,7 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     let journal = "journals/2026_10_23.md";
     assert_eq!(
         store
-            .page_named("2026-10-23", tine_names::PageKind::Journal)
+            .page_named(Request::legacy("2026-10-23", PageKind::Journal))
             .unwrap()
             .unwrap()
             .id
@@ -583,9 +584,10 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     let view = store.whole_graph().unwrap();
     for spelling in ["2026-10-23", "2026_10_23"] {
         for is_journal in [false, true] {
-            let tine_names::Resolved::Existing { id, others, .. } =
-                view.resolve(spelling, is_journal)
-            else {
+            let tine_names::Resolved::Existing { id, others, .. } = view.resolve(Request::legacy(
+                spelling,
+                PageKind::from_journal(is_journal),
+            )) else {
                 panic!("{spelling}: the day's files")
             };
             assert_eq!(id.as_str(), journal);
@@ -1527,7 +1529,7 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
         // Still a real page: listed with its own file.
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("ML", false), tine_names::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
+            matches!(view.resolve(Request::legacy("ML", PageKind::Page)), tine_names::Resolved::Existing { ref id, .. } if id.as_str() == "pages/ML.md"),
             "{what}: ML.md is still the page named ML"
         );
         store.close();

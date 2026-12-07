@@ -1,8 +1,11 @@
 //! I-13: Tauri commands that can wait for a graph load run off the UI thread.
 
+const COMMAND_ATTRIBUTES: [&str; 2] = ["#[tauri::command]", "#[tine_interface::command]"];
+
 fn commands(source: &str) -> Vec<(String, bool, String)> {
     source
-        .split("#[tauri::command]")
+        .replace(COMMAND_ATTRIBUTES[1], COMMAND_ATTRIBUTES[0])
+        .split(COMMAND_ATTRIBUTES[0])
         .skip(1)
         .filter_map(|tail| {
             let header = tail.find("fn ")?;
@@ -149,6 +152,7 @@ fn guard_detects_a_new_synchronous_load_wait() {
     for planted in [
         "#[tauri::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }",
         "#[tauri::command]\npub(crate) fn new_read() -> () { graph_view(&slot, Publication::Served); }",
+        "#[tine_interface::command]\npub(crate) fn new_read() -> () { slot.store.whole_graph(); }",
     ] {
         assert!(commands(planted)
             .iter()
@@ -184,7 +188,10 @@ fn tauri_sources(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
             && !path.file_name().unwrap().to_string_lossy().contains("test")
         {
             let source = std::fs::read_to_string(&path).unwrap();
-            if source.contains("#[tauri::command]") {
+            if COMMAND_ATTRIBUTES
+                .into_iter()
+                .any(|marker| source.contains(marker))
+            {
                 out.push((path.display().to_string(), source));
             }
         }
@@ -227,10 +234,12 @@ fn child_process_tauri_commands_leave_the_ui_thread() {
 
 #[test]
 fn guard_detects_a_synchronous_child_process_command() {
-    let planted = "#[tauri::command]\npub(crate) fn probe() -> () { std::process::Command::new(\"x\").output(); }";
-    assert!(commands(planted)
-        .iter()
-        .any(|(_, asynchronous, body)| !asynchronous && runs_child_process(body)));
+    for attribute in ["#[tauri::command]", "#[tine_interface::command]"] {
+        let planted = format!("{attribute}\npub(crate) fn probe() -> () {{ std::process::Command::new(\"x\").output(); }}");
+        assert!(commands(&planted)
+            .iter()
+            .any(|(_, asynchronous, body)| !asynchronous && runs_child_process(body)));
+    }
 }
 
 // --- R3 (og-flow3 finding 3): a command that takes the store writer or fsyncs

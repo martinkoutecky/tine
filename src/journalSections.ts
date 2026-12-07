@@ -12,6 +12,7 @@ import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { journalSectionsPage } from "./document";
 import { JOURNAL_SECTIONS_MARKER, markerQuery } from "./tineKeys";
+import { comparePageListNames } from "./pages";
 
 export const JOURNAL_SECTIONS_PROPERTY = JOURNAL_SECTIONS_MARKER;
 export const DEFAULT_JOURNAL_SECTIONS_PAGE = "Journal sections";
@@ -21,14 +22,15 @@ export const DEFAULT_JOURNAL_SECTIONS_PAGE = "Journal sections";
 export const sectionsMarker = (format: Format) =>
   format === "org" ? `#+${JOURNAL_SECTIONS_PROPERTY}: true` : `${JOURNAL_SECTIONS_PROPERTY}:: true`;
 
-/** Names of the pages carrying the marker, from the engine's page-property
- *  index (one evaluation, memoized per snapshot). */
+/** Names of the pages carrying the marker, in page-name order. The first is
+ *  the page both the journal and Settings use. One memoized query per snapshot. */
 export async function locateSectionsPages(): Promise<string[]> {
   const owner = graphOwner();
   const parsed = await readOwned(owner, backend().parseQuery(markerQuery(JOURNAL_SECTIONS_MARKER), "og"));
   if (parsed.kind === "stale") return [];
   const result = await readOwned(owner, backend().queryRun(parsed.value.query, parsed.value.view));
-  return result.kind === "current" && result.value.anchor === "page" ? result.value.pages.map((page) => page.name) : [];
+  return result.kind === "current" && result.value.anchor === "page"
+    ? result.value.pages.map((page) => page.name).sort(comparePageListNames) : [];
 }
 
 export type SectionItem = { kind: "upcoming" | "query" | "begin-query"; id: string; raw: string; format: Format };

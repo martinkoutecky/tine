@@ -3,7 +3,7 @@ import { graphRowMenuActions } from "./graphRowMenu";
 import { renderEnglish } from "../i18n";
 import { toUiText } from "../toasts";
 
-const graph = { name: "Notes", path: "/graphs/notes" };
+const graph = { name: "Notes", path: "/graphs/notes", display_path: "/graphs/notes" };
 
 it("keeps current graph actions visible but disabled and omits desktop actions on mobile", () => {
   const actions = graphRowMenuActions(graph, {

@@ -113,7 +113,7 @@ pub fn pinned_site<T>(
     days: Option<&tine_config::date::JournalFormat>,
     rename: impl FnOnce() -> Option<T>,
 ) -> Option<T> {
-    rename().filter(|_| days.is_none_or(|days| days.parse(name).is_none()))
+    rename().filter(|_| days.is_none_or(|days| days.parse_stem(name).is_none()))
 }
 
 /// The renamed spelling of a page name, including unclaimed namespace

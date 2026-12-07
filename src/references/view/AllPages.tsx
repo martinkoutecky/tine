@@ -12,7 +12,7 @@ import { PageIcon } from "../../render/PageIcon";
 import { newResizeObserver } from "../../windowRealm";
 import {
   DEFAULT_SORT,
-  arrangeAllPages,
+  buildAllPagesRows,
   formatPageDay,
   formatUpdated,
   listablePages,
@@ -67,7 +67,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
   const labels = createMemo(() => pageListLabels(listed() ?? []));
   const rows = createMemo<AllPagesRow[]>(() => {
     const pages = listed();
-    return pages ? arrangeAllPages(pages, filter(), sort(), labels(), modified(), backlinks()) : [];
+    return pages ? buildAllPagesRows(pages, filter(), sort(), labels(), modified(), backlinks()) : [];
   });
   const range = createMemo(() => visibleRange(scrollTop(), viewport(), ALL_PAGES_ROW_HEIGHT, rows().length));
   const slice = createMemo(() => rows().slice(range().start, range().end));

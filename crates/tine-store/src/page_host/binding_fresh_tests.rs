@@ -37,6 +37,7 @@
 use super::*;
 use crate::model::index_oracle_tests::{first_difference, snapshot_image};
 use std::collections::BTreeMap;
+use tine_names::{PageKind, Request};
 
 struct Rng(u64);
 impl Rng {
@@ -263,7 +264,7 @@ fn view_image(view: &crate::WholeGraph) -> String {
         for journal in [false, true] {
             out.push_str(&format!(
                 "resolve {name:?} {journal} {}\n",
-                resolved(view.resolve(name, journal))
+                resolved(view.resolve(Request::legacy(name, PageKind::from_journal(journal))))
             ));
         }
         out.push_str(&format!(
@@ -1111,10 +1112,7 @@ fn a_store_retitle_moves_the_live_page_list() {
     };
     // Warm both memos at the current generation.
     assert_eq!(names(&store), ["a", "b"]);
-    assert!(store
-        .graph
-        .find_entry("a", tine_names::PageKind::Page)
-        .is_some());
+    assert!(store.graph.find_entry("a", PageKind::Page).is_some());
 
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
@@ -1137,17 +1135,11 @@ fn a_store_retitle_moves_the_live_page_list() {
     listed.sort();
     assert_eq!(listed, ["Renamed", "b"]);
     assert!(
-        store
-            .graph
-            .find_entry("a", tine_names::PageKind::Page)
-            .is_none(),
+        store.graph.find_entry("a", PageKind::Page).is_none(),
         "the old name still finds the retitled page"
     );
     assert_eq!(
-        (store
-            .graph
-            .find_entry("Renamed", tine_names::PageKind::Page))
-        .map(|entry| entry.path),
+        (store.graph.find_entry("Renamed", PageKind::Page)).map(|entry| entry.path),
         Some(store.graph.root.join("pages/a.md")),
         "the new name finds nothing"
     );
@@ -1216,7 +1208,7 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
                 ),
             );
             assert!(
-                matches!(live.store.whole_graph().unwrap().resolve(&title, true),
+                matches!(live.store.whole_graph().unwrap().resolve(Request::legacy(&title, PageKind::Journal)),
                 tine_names::Resolved::Existing { others, .. } if others.len() == 1),
                 "the duplicate must remain detectable through the store API"
             );
@@ -1250,7 +1242,7 @@ fn a_journal_claimant_is_promoted_after_arrival_removal_and_held_reload() {
                 .corpus(None, true)
                 .pages
                 .into_iter()
-                .filter(|page| page.kind == tine_names::PageKind::Journal)
+                .filter(|page| page.kind == PageKind::Journal)
                 .map(|page| page.id)
                 .collect::<Vec<_>>()
         };
@@ -1296,7 +1288,7 @@ fn a_journal_claimant_is_promoted_after_arrival_removal_and_held_reload() {
 fn a_twin_claimed_name_keeps_its_icon_across_a_config_reload() {
     let image = |store: &Store| {
         let view = store.whole_graph().unwrap();
-        let canonical = resolved(view.resolve("Delta", false));
+        let canonical = resolved(view.resolve(Request::legacy("Delta", PageKind::Page)));
         format!("{canonical} {:?}", view.page_icons(&["Delta".to_owned()]))
     };
     for watch in [crate::WatchMode::Notify, crate::WatchMode::Poll] {
@@ -1356,7 +1348,7 @@ fn a_twin_icon_uses_path_precedence_and_preserves_an_absent_icon() {
         let store = Store::open(temp.path(), Default::default()).unwrap().0;
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(view.resolve("Delta", false), tine_names::Resolved::Existing { id, others, .. }
+            matches!(view.resolve(Request::legacy("Delta", PageKind::Page)), tine_names::Resolved::Existing { id, others, .. }
             if id.as_str() == "pages/AAA.md" && others.len() == 1)
         );
         let icons = view.page_icons(&["Delta".to_owned()]);

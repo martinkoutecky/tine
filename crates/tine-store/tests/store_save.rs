@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use tine_names::Request;
 
 use crate::host_faults::{abort_before, fail, Phase};
 use crate::test_host_writer::{HostWriter, SaveRefused};
@@ -571,7 +572,7 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
             _ => match store
                 .whole_graph()
                 .unwrap()
-                .resolve(&doc.name, doc.kind == PageKind::Journal)
+                .resolve(Request::legacy(&doc.name, doc.kind))
             {
                 tine_names::Resolved::Existing { id, .. }
                 | tine_names::Resolved::Absent { id, .. } => id,
@@ -779,7 +780,11 @@ fn absent_resolve_names_the_file_by_name_format_and_preferred_format() {
     )
     .unwrap();
     let (store, writer) = open(&fixture);
-    let id = match store.whole_graph().unwrap().resolve("Proj/Child", false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("Proj/Child", PageKind::Page))
+    {
         tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
@@ -800,7 +805,11 @@ fn create_new_onto_a_name_that_now_exists_conflicts_and_writes_nothing() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let fixture = Fixture::new();
     let (store, writer) = open(&fixture);
-    let id = match store.whole_graph().unwrap().resolve("New", false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("New", PageKind::Page))
+    {
         tine_names::Resolved::Absent { id, .. } => id,
         _ => panic!("a brand-new name must resolve Absent"),
     };
@@ -885,7 +894,7 @@ fn own_journal_creation_updates_day_and_published_answers() {
     assert_eq!(store.journal_id(crate::Day(20260925), false), id);
     let view = store.whole_graph().unwrap();
     assert!(matches!(
-        view.resolve("Sep 25th, 2026", true),
+        view.resolve(Request::legacy("Sep 25th, 2026", PageKind::Journal)),
         tine_names::Resolved::Existing { id: found, .. } if found == id
     ));
     assert!(view
@@ -919,7 +928,11 @@ fn a_loaded_stray_journal_saves_to_its_own_file() {
     let (store, writer) = open(&fixture);
     let stray = PageId::from("journals/Friday, 26-06-2026.md");
     let mut doc = store.page(&stray).unwrap().doc;
-    let resolved = match store.whole_graph().unwrap().resolve(&doc.name, true) {
+    let resolved = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(&doc.name, PageKind::Journal))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("the day must resolve to an existing journal"),
     };

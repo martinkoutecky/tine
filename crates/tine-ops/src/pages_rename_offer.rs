@@ -4,6 +4,7 @@
 //! (`rename_page_as`). Split from `pages.rs` along this seam
 //! (CM step 2 batch 12, PARITY-CAMPAIGN §3).
 use std::io;
+use tine_names::{PageKind, Request};
 use tine_store::io_error::load_error;
 
 use tine_names::PageId;
@@ -90,7 +91,7 @@ pub fn rename_offer(
 fn offer_source(graph: &WholeGraph, old: &str, path: Option<&str>) -> io::Result<Option<PageId>> {
     match path {
         Some(path) if path.trim().is_empty() => Ok(None),
-        _ => rewrite_target(graph.resolve(old, false), path),
+        _ => rewrite_target(graph.resolve(Request::legacy(old, PageKind::Page)), path),
     }
 }
 
@@ -288,7 +289,7 @@ fn alias_dialog(
     else {
         unreachable!("the alias dialog answers O3's alias-held refusal only");
     };
-    let owners = match graph.resolve(new, false) {
+    let owners = match graph.resolve(Request::legacy(new, PageKind::Page)) {
         tine_names::Resolved::Alias { owners, .. } => owners,
         _ => Vec::new(),
     };
@@ -452,9 +453,9 @@ fn day_move(
     };
     let days = store.config().config.journal_format();
     let same_day = days
-        .parse(new)
-        .is_some_and(|day| days.parse(old) == Some(day));
-    let Some(day_id) = existing(graph.resolve(old, true))
+        .parse_stem(new)
+        .is_some_and(|day| days.parse_stem(old) == Some(day));
+    let Some(day_id) = existing(graph.resolve(Request::legacy(old, PageKind::Journal)))
         .into_iter()
         .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
     else {
@@ -467,7 +468,7 @@ fn day_move(
     let mut release = None;
     let mut retargeted = None;
     let mut path = None;
-    let into = match graph.resolve(new, false) {
+    let into = match graph.resolve(Request::legacy(new, PageKind::Page)) {
         tine_names::Resolved::Existing { id, others, .. } => {
             if !others.is_empty() {
                 let mut files: Vec<String> = std::iter::once(&id)
@@ -510,12 +511,17 @@ fn day_move(
     };
     let journal = into
         .as_ref()
-        .map_or_else(|| days.parse(new).is_some(), |page| page.journal);
+        .map_or_else(|| days.parse_stem(new).is_some(), |page| page.journal);
     let path = into
         .as_ref()
         .and_then(|page| page.path.clone())
         .or(path)
-        .unwrap_or_else(|| graph.proposed_file(new, journal).as_str().to_owned());
+        .unwrap_or_else(|| {
+            graph
+                .proposed_file(Request::legacy(new, PageKind::from_journal(journal)))
+                .as_str()
+                .to_owned()
+        });
     let mut referrers = graph.explicit_referrers(&graph.name_owners(&day.name).spellings);
     referrers.retain(|id| *id != day_id);
     let (references, reference_count) = rename_helpers::names(
@@ -543,7 +549,7 @@ fn day_move(
 /// The contested dialog's answer: the claiming files and the one `name`
 /// opens now. Cost: one name resolution.
 fn contested(graph: &tine_store::WholeGraph, name: String, files: Vec<String>) -> RenameOffer {
-    let opens = match graph.resolve(&name, false) {
+    let opens = match graph.resolve(Request::legacy(&name, PageKind::Page)) {
         tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
         _ => None,
     };
