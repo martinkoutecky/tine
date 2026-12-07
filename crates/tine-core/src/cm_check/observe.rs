@@ -9,19 +9,13 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
-use crate::doc::DocBlock;
+use crate::doc::{DocBlock, ParsePage};
 use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_outline::block_regions::{BlockRegions, Property};
-
-#[cfg(test)]
-thread_local! {
-    /// Whole-document parses `observe` ran on this thread (tests reset it).
-    pub(super) static DOCUMENT_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
 
 /// How one file is read: its format and the graph's file-name codec (an Org
 /// `file:` link's stem names a page through it).
@@ -32,27 +26,14 @@ struct Reader<'a> {
     names: FileNameFormat,
 }
 
-/// Lean `Observations.read`: how the parser reads `text` as a page file of
-/// `format`, coordinates kept for the expected side and erased by the
-/// comparison. One whole-document parse; block projections and their optional
-/// rename evidence share each distinct raw block's first parse. O(text bytes).
-pub fn observe(text: &str, format: Format, names: FileNameFormat) -> Content {
-    #[cfg(test)]
-    DOCUMENT_PARSES.with(|n| n.set(n.get() + 1));
-    let doc = if format == Format::Org {
-        crate::org::parse_org(text)
-    } else {
-        crate::doc::parse(text)
-    };
-    observe_parsed(text, &doc, format, names)
+/// Observe file text using the supplied page parser. One document read, O(page bytes).
+pub fn observe(text: &str, format: Format, names: FileNameFormat, parse: ParsePage) -> Content {
+    observe_parsed(&parse(format, text, false).0, format, names)
 }
 
-/// [`observe`] of a text whose whole-document parse `doc` the caller already
-/// holds (the store parses a candidate once for this check and its save).
-/// Everything is read from `doc`; the text argument is unused and goes with
-/// the dead query override (manager ruling Q5, with the measurement harness).
+/// Observe the caller's whole-document parse (the store parses a candidate
+/// once for this check and its save).
 pub fn observe_parsed(
-    _text: &str,
     doc: &crate::doc::Document,
     format: Format,
     names: FileNameFormat,

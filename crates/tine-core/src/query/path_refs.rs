@@ -98,6 +98,9 @@ pub trait PathRefVisitor<'a, N> {
     fn leave(&mut self, node: &'a N) {
         let _ = node;
     }
+    fn done(&self) -> bool {
+        false
+    }
 }
 
 impl<'a, N: 'a, F> PathRefVisitor<'a, N> for F
@@ -126,6 +129,9 @@ pub fn dfs_path_refs<'a, N: 'a, C, R, V>(
     V: PathRefVisitor<'a, N>,
 {
     for node in nodes {
+        if visitor.done() {
+            break;
+        }
         visitor.enter(node, counts);
         if track {
             push_refs(refs(node), counts);

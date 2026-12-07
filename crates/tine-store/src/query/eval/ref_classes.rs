@@ -210,6 +210,7 @@ fn collect(filter: &Filter, in_ref: bool, out: &mut Vec<String>) {
                 collect(pred, matches!(rel, Rel::Refs | Rel::DirectRefs), out)
             }
             Leaf::Near { seeds, .. } => collect(seeds, false, out),
+            Leaf::Exists { pred, .. } => collect(pred, false, out),
             Leaf::Attr {
                 attr: Attr::Name,
                 op: CmpOp::Eq,

@@ -37,7 +37,7 @@ use tine_core::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::ir::{
     Anchor, Attr, Bounds, CmpOp, ExecutionContext, ExplainEmptyResult, Filter, Leaf, Quant, Query,
-    Rel, SortDir, ViewSettings,
+    Rel, SortDir, Source, ViewSettings,
 };
 use tine_query::og::rebase_to_block;
 use tine_query::sort::{compare_sort_decorations, SortDecor};
@@ -199,7 +199,7 @@ impl Plan {
         }
         self.filter.any_leaf(&mut |leaf| match leaf {
             Leaf::Attr { value, .. } => is_now(value),
-            Leaf::Rel { .. } | Leaf::Near { .. } => false,
+            Leaf::Rel { .. } | Leaf::Near { .. } | Leaf::Exists { .. } => false,
         })
     }
 
@@ -487,25 +487,40 @@ impl Plan {
                         post_order(seeds, out);
                         out.push(leaf);
                     }
+                    Leaf::Exists { .. } => out.push(leaf),
                     Leaf::Attr { .. } => {}
                 },
                 Filter::True | Filter::False | Filter::Raw { .. } => {}
             }
         }
-        let table = graph.link_graph(cancelled)?;
-        let mut answers = LinkAnswers::new(Arc::clone(&table));
         let mut leaves = Vec::new();
         post_order(&self.filter, &mut leaves);
+        let table = if leaves
+            .iter()
+            .any(|leaf| !matches!(leaf, Leaf::Exists { .. }))
+        {
+            Some(graph.link_graph(cancelled)?)
+        } else {
+            None
+        };
+        let mut answers = LinkAnswers::new(table.clone());
         for leaf in leaves {
+            let table = table.as_deref();
+            let nodes = |filter: &Filter| {
+                self.node_set(
+                    filter, table?, candidates, config, atoms, &answers, cancelled,
+                )
+            };
             let set = match leaf {
-                Leaf::Rel { pred, .. } => {
-                    self.node_set(pred, &table, candidates, config, atoms, &answers, cancelled)?
-                }
-                Leaf::Near { seeds, k, dir } => {
-                    let seeds = self.node_set(
-                        seeds, &table, candidates, config, atoms, &answers, cancelled,
-                    )?;
-                    table.ball(&seeds, *k, *dir, cancelled)?
+                Leaf::Rel { pred, .. } => nodes(pred)?,
+                Leaf::Near { seeds, k, dir } => table?.ball(&nodes(seeds)?, *k, *dir, cancelled)?,
+                Leaf::Exists { anchor, pred } => {
+                    let query = Query::new(*anchor, (**pred).clone(), Source::Builder);
+                    let witness = plan(graph, &query, self.today, false, true);
+                    #[cfg(test)]
+                    scope_tests::EXISTS_RUNS.with(|runs| runs.set(runs.get() + 1));
+                    answers.insert_exists(leaf, count::<true>(graph, &witness, cancelled)? != 0);
+                    continue;
                 }
                 Leaf::Attr { .. } => continue,
             };
@@ -529,6 +544,7 @@ impl Plan {
         doc: &'a Document,
         facts: &PageFacts,
         out: &mut Vec<Hit<'a>>,
+        stop: impl Fn(usize) -> bool,
     ) {
         for (ordinal, block) in facts.pre_blocks().iter().enumerate() {
             if !self.page_property_rows && !block.uuid.text().starts_with("page-preamble:") {
@@ -537,15 +553,19 @@ impl Plan {
             if eval::eval_block(&self.filter, block, &PathRefCounts::new(), ctx) {
                 out.push(Hit::PreBlock(ordinal));
             }
+            if stop(out.len()) {
+                return;
+            }
         }
-        struct Roots<'a, 'o, 'c, 'data> {
+        struct Roots<'a, 'o, 'c, 'data, F> {
             top_level_only: bool,
             filter: &'c Filter,
             ctx: &'c EvalCtx<'data>,
             matched: Vec<bool>,
             out: &'o mut Vec<Hit<'a>>,
+            stop: F,
         }
-        impl<'a> PathRefVisitor<'a, DocBlock> for Roots<'a, '_, '_, '_> {
+        impl<'a, F: Fn(usize) -> bool> PathRefVisitor<'a, DocBlock> for Roots<'a, '_, '_, '_, F> {
             fn enter(&mut self, block: &'a DocBlock, ancestors: &PathRefCounts) {
                 let hit = eval::eval_block(self.filter, block, ancestors, self.ctx);
                 if hit && !(self.top_level_only && self.matched.last().copied().unwrap_or(false)) {
@@ -556,6 +576,9 @@ impl Plan {
             fn leave(&mut self, _block: &'a DocBlock) {
                 self.matched.pop();
             }
+            fn done(&self) -> bool {
+                (self.stop)(self.out.len())
+            }
         }
         let mut visitor = Roots {
             top_level_only: self.top_level_only,
@@ -563,6 +586,7 @@ impl Plan {
             ctx,
             matched: vec![false],
             out,
+            stop,
         };
         eval::walk_path_refs(&doc.roots, self.track, &mut visitor);
     }
@@ -598,7 +622,7 @@ impl Plan {
             Anchor::Page => eval::eval_page(&self.filter, &ctx),
             Anchor::Block => {
                 let mut hits = Vec::new();
-                self.block_hits(&ctx, doc, facts, &mut hits);
+                self.block_hits(&ctx, doc, facts, &mut hits, |_| false);
                 !hits.is_empty()
             }
         }
@@ -771,7 +795,7 @@ fn cost(filter: &Filter) -> u8 {
                 attr: Attr::Content,
                 ..
             } => 4,
-            Leaf::Attr { .. } => 0,
+            Leaf::Attr { .. } | Leaf::Exists { .. } => 0,
             // Read from the precomputed table: O(own links) per row.
             Leaf::Near { .. } => 1,
             Leaf::Rel { rel, .. } => match rel {
@@ -871,6 +895,7 @@ fn execute_cancellable(
                         doc,
                         &facts,
                         &mut hits,
+                        |_| false,
                     );
                     if !hits.is_empty() {
                         groups.push((entry, facts, hits));
@@ -1100,9 +1125,12 @@ fn execute_cancellable(
     Ok(Some(result))
 }
 
-/// Count the rows a plan matches, constructing nothing (explain-empty's probe).
-/// `None` once `cancelled` stops its link work.
-fn count(graph: &ReadSnapshot, plan: &Plan, cancelled: &dyn Fn() -> bool) -> Option<usize> {
+/// Count matches for explain-empty, or stop at the first witness for `Exists`.
+fn count<const FIRST: bool>(
+    graph: &ReadSnapshot,
+    plan: &Plan,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<usize> {
     graph.with_pages(|pages| {
         let candidates = candidates::Candidates::new(graph, pages, plan);
         let config = candidates.config();
@@ -1124,9 +1152,17 @@ fn count(graph: &ReadSnapshot, plan: &Plan, cancelled: &dyn Fn() -> bool) -> Opt
                 Anchor::Page => count += usize::from(eval::eval_page(&plan.filter, &ctx)),
                 Anchor::Block => {
                     hits.clear();
-                    plan.block_hits(&ctx, doc, &facts, &mut hits);
+                    plan.block_hits(&ctx, doc, &facts, &mut hits, |hits| {
+                        FIRST && (hits != 0 || cancelled())
+                    });
+                    if FIRST && cancelled() {
+                        return None;
+                    }
                     count += hits.len();
                 }
+            }
+            if FIRST && count != 0 {
+                break;
             }
         }
         Some(count)
@@ -1315,7 +1351,7 @@ pub(crate) fn explain_empty(
                 false,
                 !resolved.keeps_block_children(),
             );
-            count(graph, &plan, cancelled)
+            count::<false>(graph, &plan, cancelled)
         })
         .collect::<Option<_>>()?;
     Some(

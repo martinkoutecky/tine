@@ -36,6 +36,9 @@ pub struct Document {
     pub org: bool,
 }
 
+pub(crate) type ParsePage =
+    fn(tine_base::format::Format, &str, bool) -> (Document, Option<SerializeOpts>);
+
 /// One parsed block with raw text and nested children.
 #[deny(missing_docs)]
 #[derive(Debug, Serialize, Deserialize)]

@@ -287,7 +287,7 @@ fn block_dates_page_attribution_releases_older_snapshots() {
     }
     let start = Instant::now();
     PEAK_DOCS.with(|peak| peak.set(0));
-    let mut history = History::new(&g.repo, false, blobs, vec![false; 21]);
+    let mut history = History::new(&g.repo, Format::Md, blobs, vec![false; 21]);
     let mut paths = Vec::new();
     each(&history.snapshot_doc(20).unwrap().roots, &[], &mut |p| {
         paths.push(p)

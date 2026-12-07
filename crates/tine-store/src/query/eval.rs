@@ -518,6 +518,7 @@ fn eval_block_leaf(
         },
         // A page condition: reached from a block row only through `page(…)`.
         Leaf::Near { .. } => false,
+        Leaf::Exists { .. } => ctx.links.exists(leaf),
     }
 }
 
@@ -579,6 +580,7 @@ pub(crate) fn eval_page(filter: &Filter, ctx: &EvalCtx) -> bool {
             Leaf::Near { .. } => ctx
                 .links
                 .near(leaf, ctx.link_node, &ctx.page_key, ctx.is_journal),
+            Leaf::Exists { .. } => ctx.links.exists(leaf),
             Leaf::Rel { rel, quant, pred } => match rel {
                 Rel::Props => eval_props(*quant, pred, ctx.page_props, ctx),
                 Rel::Blocks => eval_page_blocks(*quant, pred, ctx),

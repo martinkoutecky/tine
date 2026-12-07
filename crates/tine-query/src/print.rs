@@ -102,6 +102,12 @@ pub fn query_print(
     dialect: PrintDialect,
     preserve_form: bool,
 ) -> Result<String, Diagnostic> {
+    if matches!(dialect, PrintDialect::Tql | PrintDialect::TqlMacro) && query.filter.has_exists() {
+        return Err(Diagnostic::new(
+            DiagnosticKind::NotApplicable,
+            "Independent advanced clauses have no TQL spelling",
+        ));
+    }
     if dialect == PrintDialect::Tql {
         if preserve_form {
             return Err(Diagnostic::new(
@@ -430,6 +436,7 @@ fn tql_leaf(leaf: &Leaf, through_page: bool) -> String {
             text.push(')');
             text
         }
+        Leaf::Exists { .. } => "exists(…)".into(),
     }
 }
 
@@ -755,7 +762,7 @@ fn og_leaf(leaf: &Leaf, anchor: Anchor, through_page: bool) -> Option<String> {
         Leaf::Rel { rel, quant, pred } => og_rel(*rel, *quant, pred, anchor, through_page),
         // Tine-only (docs/contracts/tql-links-near.md): OG's DSL has no link
         // traversal, so a query using one saves as `{{tine-query}}`.
-        Leaf::Near { .. } => None,
+        Leaf::Near { .. } | Leaf::Exists { .. } => None,
     }
 }
 
