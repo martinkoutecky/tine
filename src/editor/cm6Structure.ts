@@ -1,23 +1,19 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import {
-  beginPageHeaderEdit, blockHasFoldableBody, insertSiblingAfterSubtree,
-  moveBlockFeed, moveItem,
-  node, pageByName, prevVisible, setCollapsed, withBlockMoving, type OutlineScope, type PendingEdit,
-} from "../document";
-import { selectBlock, selectBlockSubtree } from "../actions";
-import { captureEditIntent, editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
+import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
+import { selectBlock } from "../actions";
+import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
 import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
-import { guardedCommands } from "./cm6Commands";
-import { noticeMoveOutOfView } from "../moveNotice";
+import { editorCommandTable } from "./editorCommands";
+import type { Edit } from "../text";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import { type CollapseSurfaceApi } from "../render";
 import type { RowHost } from "../render/block/embedRowHost";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
-import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, type KeySplice } from "./keyIntent";
+import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice } from "./keyIntent";
 
 interface StructureContext {
   cell?: SheetCellCtx | null;
@@ -26,6 +22,11 @@ interface StructureContext {
   scope: OutlineScope | null;
   format: "md" | "org";
   current(): boolean;
+  view(): EditorView | undefined;
+  capture: boolean;
+  /** The formatting edit path (`cm6Formatting`). */
+  edit(edit: Edit): void;
+  closeCompletion(): void;
   commit(text: string): void;
   /** The write `commit(text)` would make, decided but not made. */
   stage(text: string): PendingEdit;
@@ -84,70 +85,20 @@ export function cm6Structure(ctx: StructureContext) {
     v.dispatch({ changes: { from, to, insert }, selection: { anchor: caret }, userEvent });
   const keyMode = { format: () => ctx.format, calc: ctx.calc, code: () => ctx.code() !== null };
   const keyRow = { id: ctx.id, scope: ctx.scope, rowHost: ctx.embedExit?.rowHost };
-  const nudge = (v: EditorView, out: boolean) => indentKeyIntent(out, v.state.doc.toString(), selection(v), {
-    ...keyMode, ...keyRow, cell: ctx.cell, surface: editSurface(), commit: ctx.commit,
-    splice: (edit, action) => spliceKey(v, edit, action),
-  });
-  const move = (v: EditorView, dir: -1 | 1) => {
-    const s = selection(v);
-    const { id, scope } = position();
-    ctx.commit(v.state.doc.toString());
-    void withBlockMoving(node(id)?.page ?? "", async () => {
-      startEditing(ctx.id, s, null, editSurface());
-      const intentIsCurrent = captureEditIntent();
-      const moving = scope && !scope.navOnly ? moveItem(id, dir) : moveBlockFeed(id, dir);
-      const active = () => v.dom.ownerDocument.activeElement;
-      if (intentIsCurrent() && (active() === v.contentDOM || active() === v.dom.ownerDocument.body)) restore(v, s);
-      const moved = await moving;
-      if (ctx.current() && moved !== false && moved !== "none") noticeMoveOutOfView(id, scope);
-      await new Promise<void>(resolve => v.dom.ownerDocument.defaultView!.requestAnimationFrame(() => resolve()));
+  const view = () => ctx.view()!;
+  const commands = editorCommandTable({
+    ...keyMode, ...keyRow, cell: ctx.cell, surface: ctx.surface, embedExit: ctx.embedExit, collapse: ctx.collapse, capture: ctx.capture,
+    current: ctx.current, ready: () => ctx.current() && !!ctx.view()?.dom.isConnected && !view().compositionStarted,
+    element: () => view().dom, text: () => view().state.doc.toString(), selection: () => selection(view()),
+    commit: ctx.commit, edit: ctx.edit, closeCompletion: ctx.closeCompletion,
+    splice: edit => spliceKey(view(), edit, "input"), softNewline: () => softNewline(view()),
+    atEdge: dir => atEdge(view(), dir > 0),
+    restoreMoved: s => { const v = view(); return settled => {
+      const active = v.dom.ownerDocument.activeElement;
       // A DOM reorder can clear the browser range while retaining focus. CM's
       // observer reconciles that range on its frame; restore both state and DOM.
-      if (intentIsCurrent()) restore(v, s);
-    }).catch(() => console.error("Block move failed"));
-    return true;
-  };
-  const collapse = (value: boolean) => {
-    if (!ctx.collapse) setCollapsed(ctx.id, value);
-    else if (blockHasFoldableBody(ctx.id)) {
-      const current = ctx.collapse.collapsed(ctx.id, node(ctx.id).collapsed);
-      if (current !== value) ctx.collapse.toggle(ctx.id, current);
-    }
-    return true;
-  };
-  const selectBlockAtEdge = (v: EditorView, dir: -1 | 1) => {
-    if (!atEdge(v, dir > 0)) return false;
-    const selected = position(); selectBlock(selected.id, selected.scope, selected.surface);
-    return true;
-  };
-  const commands = guardedCommands<[EditorView]>(v => ctx.current() && !v.compositionStarted, {
-    "editor/indent": v => nudge(v, false),
-    "editor/outdent": v => nudge(v, true),
-    "editor/move-block-up": v => move(v, -1),
-    "editor/move-block-down": v => move(v, 1),
-    "editor/collapse": () => collapse(true),
-    "editor/expand": () => collapse(false),
-    "editor/new-sibling-after-subtree": v => {
-      const id = insertSiblingAfterSubtree(ctx.id, () => ctx.commit(v.state.doc.toString()), ctx.scope?.forceExpandedRoot === ctx.id);
-      if (id) startEditing(id, 0, null, editSurface());
-      return true;
-    },
-    "editor/soft-newline": softNewline,
-    "editor/select-embedding-block": v => {
-      if (!ctx.embedExit) return false;
-      const host = v.dom.closest(".embed-block, .embed-page")?.closest<HTMLElement>(".ls-block");
-      selectBlock(ctx.embedExit.hostBlockId, null, ctx.embedExit.hostSurface);
-      host?.querySelector<HTMLElement>(":scope > .block-main")?.scrollIntoView?.({ block: "nearest" });
-      return true;
-    },
-    "editor/select-all": v => {
-      const s = v.state.selection.main;
-      if (s.from !== 0 || s.to !== v.state.doc.length) return false;
-      const selected = position(); selectBlockSubtree(selected.id, selected.scope, selected.surface);
-      return true;
-    },
-    "editor/select-block-up": v => selectBlockAtEdge(v, -1),
-    "editor/select-block-down": v => selectBlockAtEdge(v, 1),
+      if (settled || active === v.contentDOM || active === v.dom.ownerDocument.body) restore(v, s);
+    }; },
   });
   const outlineKeys = (v: EditorView) => ({
     ...keyMode, ...keyRow, surface: editSurface(), navigationSurface: navSurface(),

@@ -17,14 +17,10 @@ import {
   OUTLINE_MAX_SOURCE_CHARS,
   pastedPlainBlocks,
   type OutlineNode,
-  toggleInlineFormat,
-  insertLink,
   wrapLink,
   isPasteableUrl,
   videoPasteMacro,
   type Edit,
-  type InlineFormat,
-  cycleMarkerSmart,
   splitProps,
   BUILTIN_HIDE,
   SHEET_CELL_HIDE,
@@ -42,8 +38,8 @@ import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
-import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, setCollapsed, beginPageHeaderEdit, finishPageHeaderEdit, insertSiblingAfterSubtree, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, moveBlockFeed, moveItem, isBlockMoving, withBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
-import { selectBlock, selectBlockSubtree, isSelected, cellOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
+import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
+import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -78,7 +74,7 @@ import { insertYoutubeTimestamp } from "../components/youtubeTimestampEdit";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
-import { workflow, openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest } from "../ui";
+import { openContextMenu, openDatePicker, autoPairing, typographyMode, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { ResultWriteTargetContext, liveWriteTarget } from "../components/queryResultIdentity";
 import { toggleViewFold, viewFoldSurface } from "./block/readOnlyFold";
@@ -124,11 +120,9 @@ import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost
 import { beginEditGesture, dragId, dropInd, renderedClickOffset } from "../components/blockGestures";
 import { noteInstanceOwner } from "../editor/renderedSelectionDelete";
 import { bodyNeighbor, type PendingEdit } from "../document";
-import { noticeMoveOutOfView } from "../moveNotice";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
-import { commentFromEditor } from "../comments";
 import { setCollapsedBlocks } from "../document";
 import { CommentMessages } from "../comments";
 import { commentKey } from "../editor/commentKeys";
@@ -139,12 +133,13 @@ import {
 import { BlockRefCountBadge } from "./BlockRefCountBadge";
 import { authorMarksHidden } from "../authorMarksPref";
 import type { AuthorNeighbors } from "./authorRuns";
-import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, nextFrame, requestFrame, viewportOf } from "../windowRealm";
+import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
 import { EditorGate, cm6EditorEnabled } from "../editor";
 import { noteLayoutDirAttr } from "../noteLayoutSetting";
 import { arrowLeave, blockDirAttr } from "./textDirection";
 import { editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline, structuralWriters } from "../sheet";
-import { deleteEmptyCodeKey, indentKeyIntent, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "../editor/keyIntent";
+import { deleteEmptyCodeKey, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "../editor/keyIntent";
+import { editorCommandTable } from "../editor/editorCommands";
 import { gridEntry } from "../sheet";
 export { applySheetViewSlashAction } from "./block/sheetViewSlash";
 
@@ -492,13 +487,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const editSurface = () => surfaceKey.startsWith("embed:") ? surfaceKey : null;
   // Where this row sits: a whole-block embed's root row stands for its host (D-20261030-EMB).
   const position = (): RowHost => embedNavExit?.rowHost(props.id) ?? { id: props.id, scope: outlineScope, surface: surfaceKey };
-  const setOccurrenceCollapsed = (value: boolean) => {
-    if (!collapseSurface) { setCollapsed(props.id, value); return; }
-    const n = docNode(props.id);
-    if (!n || !blockHasFoldableBody(props.id)) return;
-    const current = collapseSurface.collapsed(props.id, n.collapsed);
-    if (current !== value) collapseSurface.toggle(props.id, current);
-  };
   const { viewPrev, viewNext } = marginNavigation(props.id, outlineScope, surfaceKey, () => pageFmt());
   let ref!: HTMLTextAreaElement;
   let pendingScrollAnchor: ReturnType<typeof captureEditorScrollAnchor> | undefined;
@@ -1054,67 +1042,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     refreshAutocompleteAfterInput();
   };
 
-  // Move the block up/down among siblings, keeping edit mode + caret (the DOM
-  // reorder briefly blurs the textarea; cross-day it remounts). A whole-block
-  // embed's root moves its host on this page, like Tab (D-20261030-EMB).
-  const moveBlockCmd = (e: KeyboardEvent, dir: 1 | -1): boolean => {
-    e.preventDefault();
-    const movedEditor = ref;
-    const { id, scope } = position();
-    const selection = { start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length };
-    const restore = () => restoreMovedSelection(ref, props.id, selection.start, selection.end, selection.direction);
-    commit(ref.value);
-    void withBlockMoving(docNode(id)?.page ?? "", async () => {
-      startEditing(props.id, selection, null, editSurface());
-      const intentIsCurrent = captureEditIntent();
-      // A sibling reorder happens synchronously (a feed move's own sync part)
-      // and keeps this textarea. Restore it in the same gesture: waiting a
-      // frame lets Android dismiss the IME despite the later focus.
-      const move = scope && !scope.navOnly ? moveItem(id, dir) : moveBlockFeed(id, dir);
-      if (intentIsCurrent() && ref === movedEditor && movedEditor.isConnected && editingId() === props.id
-        && (documentOf(movedEditor).activeElement === movedEditor
-          || documentOf(movedEditor).activeElement === documentOf(movedEditor).body)) restore();
-      const moved = await move;
-      // GH #641: a move this surface cannot show says where the block went.
-      if (moved !== false && moved !== "none") noticeMoveOutOfView(id, scope);
-      await nextFrame(ref);
-      if (intentIsCurrent() && documentOf(ref).activeElement !== ref) restore();
-    }).catch(() => console.error("Block move failed"));
-    return true;
-  };
-  // Shift+Up/Down: start a block selection only when the caret is on the block's
-  // first/last VISUAL row (source-`\n` pre-filter + visual-row check, so a long
-  // wrapped line isn't treated as one line). Off the edge → return false so the
-  // textarea extends the selection by a wrapped line natively.
-  const selectBlockCmd = (e: KeyboardEvent, dir: 1 | -1): boolean => {
-    const raw = ref.value;
-    // Test the ACTIVE end of the selection (the one Shift+Arrow moves), not the
-    // anchor: when a selection is extended down through a multiline block, the
-    // caret is at selectionEnd while selectionStart stays put up top — using the
-    // anchor meant a multiline block never reached the "last row" test, so it
-    // never switched from text-selection to block-selection (a single-line block
-    // happened to work because anchor == caret).
-    const caret = ref.selectionDirection === "backward" ? ref.selectionStart : ref.selectionEnd;
-    const atEdge =
-      dir > 0
-        ? !raw.slice(caret).includes("\n") && caretAtLastRow(ref, caret)
-        : !raw.slice(0, caret).includes("\n") && caretAtFirstRow(ref, caret);
-    if (!atEdge) return false;
-    e.preventDefault();
-    commit(raw);
-    const selected = position(); selectBlock(selected.id, selected.scope, selected.surface);
-    return true;
-  };
-  const cycleTodoCmd = () => {
-    const start = ref.selectionStart;
-    const { raw: newRaw, delta } = cycleMarkerSmart(ref.value, workflow(), pageFmt());
-    commit(newRaw);
-    const pos = Math.max(0, start + delta);
-    queueMicrotask(() => {
-      syncTextareaToStore(ref, newRaw, textareaValue(), pos);
-      autosize();
-    });
-  };
   const softNewlineCmd = () => {
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
@@ -1162,85 +1089,36 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     openDatePicker(props.id, "scheduled", r.left, r.bottom + 4, resultTarget(props.id));
   };
 
-  const applyInlineFormat = (kind: InlineFormat) => {
-    applyEdit(toggleInlineFormat(
-      ref.value,
-      ref.selectionStart,
-      ref.selectionEnd,
-      pageFmt(),
-      kind,
-      ref.selectionDirection,
-    ));
-  };
-
-  // Editor command handlers keyed by command id (see keybindings.ts). Each does
-  // its own preventDefault when it handles the event and returns whether it did
-  // (false → fall through to native handling). Read ref fresh at call time.
-  const runEditorCmd: Record<string, (e: KeyboardEvent) => boolean> = {
-    ...Object.fromEntries(Object.entries(textCommandHandlers({
-      text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret,
-    })).map(([id, run]) => [id, (e: KeyboardEvent) => { e.preventDefault(); return run(); }])),
-    "editor/insert-youtube-timestamp": (e) => { e.preventDefault(); insertYoutubeTimestamp(ref, applyEdit); return true; },
-    "editor/select-embedding-block": (e) => {
-      if (!embedNavExit) return false;
-      e.preventDefault();
-      commit(ref.value);
-      // The source's outline scope belongs to the embed. Selection belongs to
-      // its containing outline instead (including a nested embed's host).
-      const host = ref.closest(".embed-block, .embed-page")?.closest<HTMLElement>(".ls-block");
-      selectBlock(embedNavExit.hostBlockId, null, embedNavExit.hostSurface);
-      host?.querySelector<HTMLElement>(":scope > .block-main")?.scrollIntoView?.({ block: "nearest" });
-      return true;
-    },
-    "editor/bold": (e) => { e.preventDefault(); applyInlineFormat("bold"); return true; },
-    "editor/italics": (e) => { e.preventDefault(); applyInlineFormat("italic"); return true; },
-    "editor/strike-through": (e) => { e.preventDefault(); applyInlineFormat("strikethrough"); return true; },
-    "editor/highlight": (e) => { e.preventDefault(); applyInlineFormat("highlight"); return true; },
-    "editor/insert-link": (e) => { e.preventDefault(); applyEdit(insertLink(ref.value, ref.selectionStart, ref.selectionEnd, pageFmt())); return true; },
-    // GH #279: embed twin of Mod+C; with a text selection decline so the platform copy runs.
-    "editor/copy-embed": (e) => { if (ref.selectionStart !== ref.selectionEnd) return false; e.preventDefault(); commit(ref.value); void copyBlockLink(props.id, "embed"); return true; },
-    // Margin dialogue (vision §3.7). Always consumed: Ctrl/Cmd+R must not reach
-    // the webview, whose default is reload. The capture window shows one block.
-    "editor/comment": (e) => { e.preventDefault(); e.stopPropagation(); if (!cap) commentFromEditor(props.id, ref, commit, surfaceKey, sheetCell && editsLikeOutline(sheetCell) ? cellOwner(sheetCell) : null); return true; },
-    "editor/move-block-up": (e) => moveBlockCmd(e, -1),
-    "editor/move-block-down": (e) => moveBlockCmd(e, 1),
-    "editor/collapse": (e) => { e.preventDefault(); setOccurrenceCollapsed(true); return true; },
-    "editor/expand": (e) => { e.preventDefault(); setOccurrenceCollapsed(false); return true; },
-    "editor/select-block-up": (e) => selectBlockCmd(e, -1),
-    "editor/select-block-down": (e) => selectBlockCmd(e, 1),
-    "editor/select-all": (e) => {
-      // GH #262: first press keeps the native select-all-text behaviour
-      // (return false without preventDefault). A press with the text already
-      // fully selected escalates to a block-level subtree selection; later
-      // presses climb ancestors in selection mode (keybindings.ts).
-      const fullySelected = ref.selectionStart === 0 && ref.selectionEnd === ref.value.length;
-      if (!fullySelected) return false;
-      e.preventDefault();
-      commit(ref.value);
-      const selected = position(); selectBlockSubtree(selected.id, selected.scope, selected.surface);
-      return true;
-    },
-    "editor/cycle-todo": (e) => { e.preventDefault(); cycleTodoCmd(); return true; },
-    "editor/new-sibling-after-subtree": (e) => {
-      e.preventDefault();
-      const created = insertSiblingAfterSubtree(props.id, () => commit(ref.value), outlineScope?.forceExpandedRoot === props.id);
-      if (created) startEditing(created, 0, null, editSurface());
-      return true;
-    },
-    "editor/indent": e => runIndentKey(e, false),
-    "editor/outdent": e => runIndentKey(e, true),
-  };
   const spliceKey = ({ from, to, insert, caret }: KeySplice) =>
     applyEdit({ text: ref.value.slice(0, from) + insert + ref.value.slice(to), start: caret, end: caret });
   const keyRow = { id: props.id, scope: outlineScope, rowHost: embedNavExit?.rowHost };
-  const indentKeys = { ...keyMode, ...keyRow, cell: sheetCell, surface: editSurface(), commit, splice: spliceKey };
-  const runIndentKey = (e: KeyboardEvent, out: boolean) => {
-    e.preventDefault();
-    return indentKeyIntent(out, ref.value, {
-      start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length,
-    }, indentKeys);
+  // Editor commands keyed by command id (see keybindings.ts). A command returns
+  // whether it handled the key (false → native handling). Read ref at call time.
+  const runEditorCmd: Record<string, () => boolean> = {
+    ...textCommandHandlers({ text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret }),
+    ...editorCommandTable({
+      ...keyMode, ...keyRow, cell: sheetCell, surface: surfaceKey, embedExit: embedNavExit, collapse: collapseSurface, capture: !!cap,
+      ready: () => !compositionActive, current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,
+      selection: () => ({ start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length }),
+      commit, edit: applyEdit, splice: spliceKey, softNewline: softNewlineCmd, closeCompletion: closeAc,
+      // Shift+Up/Down select the block only from its first/last VISUAL row (source-`\n` pre-filter +
+      // visual-row check), testing the selection's active end; elsewhere the textarea extends it natively.
+      atEdge: dir => {
+        const raw = ref.value, caret = ref.selectionDirection === "backward" ? ref.selectionStart : ref.selectionEnd;
+        return dir > 0 ? !raw.slice(caret).includes("\n") && caretAtLastRow(ref, caret) : !raw.slice(0, caret).includes("\n") && caretAtFirstRow(ref, caret);
+      },
+      // The DOM reorder briefly blurs the textarea; cross-day it remounts.
+      restoreMoved: s => {
+        const moved = ref, restore = () => restoreMovedSelection(ref, props.id, s.start, s.end, s.direction);
+        return settled => {
+          const active = documentOf(ref).activeElement;
+          if (settled ? active !== ref : ref === moved && moved.isConnected && editingId() === props.id
+            && (active === moved || active === documentOf(moved).body)) restore();
+        };
+      },
+    }),
+    "editor/insert-youtube-timestamp": () => { insertYoutubeTimestamp(ref, applyEdit); return true; },
   };
-  const mobileKeyEvent = { preventDefault() {} } as KeyboardEvent;
   const dispatchMobileEditorCommand = (command: MobileEditorCommandId): boolean => runGridOutline(sheetCell, () => {
     if (!ref || !ref.isConnected) return false;
     if (sheetCell && gridBlocksCommand(props.id, sheetCell, command)) return true;
@@ -1252,10 +1130,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       case "editor/move-block-down":
       case "editor/select-embedding-block":
       case "editor/cycle-todo":
-        return runEditorCmd[command]?.(mobileKeyEvent) ?? false;
       case "editor/soft-newline":
-        softNewlineCmd();
-        return true;
+        return runEditorCmd[command]();
       case "editor/upload-asset":
         uploadAsset();
         return true;
@@ -1430,7 +1306,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       e.preventDefault();
       return;
     }
-    if (cmd && runEditorCmd[cmd]?.(original)) return;
+    if (cmd && runEditorCmd[cmd]?.()) { original.preventDefault(); return; }
 
     // Quick-capture window key handling (cap set only there). Runs AFTER the
     // autocomplete-popup block above, so when the popup is open Enter still
@@ -1886,7 +1762,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
           >…</button>
           <Show when={!cap}>
             <button type="button" data-selection-action="comment" title={translate("comment-toolbar-shortcut")} aria-label={translate("comment-toolbar")}
-              onClick={() => commentFromEditor(props.id, ref, commit, surfaceKey, sheetCell && editsLikeOutline(sheetCell) ? cellOwner(sheetCell) : null)}>
+              onClick={() => runEditorCmd["editor/comment"]()}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-3 3V11.5a10 10 0 0 1 20 0Z" /></svg>
             </button>
           </Show>
