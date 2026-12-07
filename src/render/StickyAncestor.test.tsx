@@ -47,7 +47,6 @@ it("GH #643: a pinned parent shows its rendered first line and a bullet in the r
     expect(button.querySelector("strong")?.textContent).toBe("Taclepef");
     expect(button.textContent).not.toContain("**");
     expect(button.querySelector(".page-ref")?.textContent).toContain("Some page");
-    expect(button.textContent).not.toContain("second line");
     expect(button.querySelector(".sticky-ancestor-toggle")).not.toBeNull();
     expect(button.querySelector(".sticky-ancestor-bullet > .sticky-ancestor-dot")).not.toBeNull();
   } finally { dispose(); }

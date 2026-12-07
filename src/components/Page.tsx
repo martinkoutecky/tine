@@ -45,8 +45,8 @@ import { SheetTable } from "../sheet";
 import { TodayTaskSummary } from "../references";
 import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
-import { visibleBody, isRenderHiddenPageProp } from "../render/block";
-import { InlineText, PageRef } from "../render";
+import { isRenderHiddenPageProp } from "../render/block";
+import { crumbLineLabel, InlineText, PageRef } from "../render";
 import { EmojiText } from "../render/emoji";
 import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
@@ -938,7 +938,6 @@ function ZoomedView(props: { id: string }): JSX.Element {
     const owner = pageByName(pageName());
     return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
   };
-  const crumb = (id: string) => visibleBody(docNode(id).raw, formatForBlock(id))[0] || "…";
   const editSurface = () => paneSurface(pane.paneId);
   const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
   const owner = createOutlineOwner({ surface: editSurface(), scope });
@@ -973,7 +972,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
                 onClick={(e) => open(aid, whereOf(e), { router })}
                 onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
-                <InlineText text={crumb(aid)} format={formatForBlock(aid)} />
+                <InlineText text={crumbLineLabel(docNode(aid).raw, formatForBlock(aid))} format={formatForBlock(aid)} />
               </a>
             </>
           )}
