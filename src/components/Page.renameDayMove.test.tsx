@@ -38,7 +38,7 @@ it.each([
   ["title", true],
   ["menu", true],
 ] as const)("opens the published journal move receiver from %s (navigated away: %s)", async (entry, navigateAway) => {
-  setGraphMeta({ root: "/g", pages_dir: "pages", journals_dir: "journals", preferred_format: "md" } as GraphMeta);
+  setGraphMeta({ root: "/g", preferred_format: "md" } as GraphMeta);
   const day: PageRead = {
     name: DAY, title: DAY, kind: "journal", id: DAY_PATH, rev: "day-rev", pre_block: null,
     blocks: [{ id: "day-note", raw: "A note to move", collapsed: false, children: [] }],

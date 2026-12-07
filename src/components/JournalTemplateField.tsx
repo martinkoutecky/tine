@@ -1,6 +1,6 @@
 import { For, Show, onCleanup, type JSX } from "solid-js";
 import { backend } from "../backend";
-import { setJournalTemplate, graphMeta } from "../graphSession";
+import { setJournalTemplate, graphConfig } from "../graphSession";
 import { graphOwner, readOwned } from "../owned";
 import { readOr } from "../resourceRead";
 import { reportUiFailure } from "../uiFailure";
@@ -21,7 +21,7 @@ export function JournalTemplateField(): JSX.Element {
     try { const result = await readOwned(owner, backend().listTemplateNames()); return result.kind === "current" ? result.value : undefined; }
     catch (error) { if (owner()) reportUiFailure("template-read", error); throw error; }
   });
-  const current = () => graphMeta()?.default_journal_template ?? "";
+  const current = () => graphConfig().default_journal_template ?? "";
   const list = () => readOr(templatesResource, undefined, "journal templates") ?? [];
   const selected = () => list().includes(current());
   const missing = () => templatesResource.error === undefined && !templatesResource.loading && current() !== "" && !selected();

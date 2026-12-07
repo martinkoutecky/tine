@@ -1129,6 +1129,93 @@ describe("QuickSwitcher search syntax help", () => {
   });
 });
 
+// Rows that allow fewer destinations than a page result: a command or Create row has no sidebar or background tab,
+// and the embryo pane opens everything in itself except a background tab. A modified click there opens here.
+describe("QuickSwitcher rows with fewer destinations", () => {
+  const press = (row: HTMLElement, init: MouseEventInit) =>
+    row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init }));
+
+  it.each([
+    ["Shift", { shiftKey: true }, 1], ["Ctrl", { ctrlKey: true }, 1], ["Alt", { altKey: true }, 1], ["middle", { button: 1 }, 0],
+  ] as const)("a command row on %s-click runs %i time(s)", async (_label, init, runs) => {
+    const run = vi.fn();
+    const commands = vi.spyOn(keybindings, "paletteCommands").mockReturnValue([
+      { id: "test/restricted", label: "Restricted command", english: "Restricted command", binding: "", run },
+    ]);
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openCommandPalette();
+      const row = await vi.waitFor(() => {
+        const row = root.querySelector<HTMLElement>(".switcher-row");
+        expect(row?.textContent).toContain("Restricted command");
+        return row!;
+      });
+      press(row, init);
+      expect(run).toHaveBeenCalledTimes(runs);
+      expect(root.querySelector(".switcher-input") === null).toBe(runs === 1);
+    } finally { dispose(); commands.mockRestore(); }
+  });
+
+  it("a Create row creates and opens here on Ctrl-click, and a middle press creates nothing", async () => {
+    await bindTestHost();
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    const createRow = async (name: string) => {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      return vi.waitFor(() => {
+        const row = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+          .find((row) => row.textContent?.includes(`Create page: ${name}`));
+        expect(row).toBeDefined();
+        return row!;
+      });
+    };
+    try {
+      press(await createRow("Middle pressed"), { button: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(save).not.toHaveBeenCalled();
+      expect(root.querySelector(".switcher-input")).not.toBeNull();
+      closeSwitcher();
+      press(await createRow("Ctrl created"), { ctrlKey: true });
+      await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Ctrl created" }));
+      expect(currentRouter().tabs()).toHaveLength(1);
+      expect(save).toHaveBeenCalledTimes(1);
+    } finally { save.mockRestore(); dispose(); }
+  });
+
+  it.each([
+    ["Shift", "embryo", { shiftKey: true }], ["Alt", "embryo", { altKey: true }], ["Ctrl", "background", { ctrlKey: true }],
+  ] as const)("an embryo pane's page row on %s-click opens in the %s", async (_label, destination, init) => {
+    setRecentPages([{ name: "Embryo hit", kind: "page", path: "pages/Embryo hit.md" }]);
+    const embryo = splitPane("main", "row")!;
+    focusPane("main");
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher({ mode: "embryo", paneId: embryo, prefill: "" });
+      const row = await vi.waitFor(() => {
+        const row = [...root.querySelectorAll<HTMLElement>(".switcher-row")].find((row) => row.textContent?.includes("Embryo hit"));
+        expect(row).toBeDefined();
+        return row!;
+      });
+      const embryoRoute = paneRouter(embryo).route();
+      press(row, init);
+      if (destination === "embryo") {
+        expect(paneRouter(embryo).route()).toMatchObject({ kind: "page", name: "Embryo hit" });
+        expect(rightSidebar()).toEqual([]);
+        expect(layoutPaneIds()).toHaveLength(2);
+      } else {
+        expect(paneRouter(embryo).route()).toEqual(embryoRoute);
+        expect(paneRouter("main").tabs().map(tabRoute)).toContainEqual(expect.objectContaining({ kind: "page", name: "Embryo hit" }));
+      }
+    } finally { dispose(); }
+  });
+});
+
 describe("QuickSwitcher page-result long-press (GH #207)", () => {
   it("opens a page result's context menu on a still touch hold and keeps Search open", async () => {
     const { contextMenu, closeContextMenu, switcherOpen } = await import("../../ui");

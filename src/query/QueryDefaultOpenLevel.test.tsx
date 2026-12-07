@@ -95,7 +95,7 @@ describe("query results honor the default open level (GH #793)", () => {
     [10, { todo: false, kid: false }, true],
     [1, { todo: true }, false], // level 1 folds the hit itself
   ])("level %s", async (level, foldedRows, grandShown) => {
-    setGraphMeta({ root: "/graphs/A", ref_default_open_blocks_level: level } as never);
+    setGraphMeta({ root: "/graphs/A", ...(level === undefined ? {} : { ref_default_open_blocks_level: level }) } as never);
     load("{{query (task TODO)}}");
     const { root, dispose } = mount();
     try {

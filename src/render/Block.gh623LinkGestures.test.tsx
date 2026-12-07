@@ -67,4 +67,26 @@ describe("GH #623 rendered block link gesture siblings", () => {
       } finally { dispose(); }
     });
   }
+
+  // A Guide page has no sidebar destination: Shift opens it here; the other gestures keep theirs.
+  it.each([["Shift", { shiftKey: true }, "here"], ["Ctrl", { ctrlKey: true }, "background"]] as const)(
+    "a Guide link on %s-click opens %s", async (_gesture, modifier, destination) => {
+      loadSingle({ name: "Source", kind: "page", title: "Source", pre_block: null,
+        blocks: [{ id: "source-link", raw: "Open [[Tine-guide/Getting started]]", collapsed: false, children: [] }] });
+      const root = document.createElement("div");
+      document.body.append(root);
+      const dispose = render(() => <Block id="source-link" />, root);
+      try {
+        const anchor = await vi.waitFor(() => {
+          const element = root.querySelector<HTMLElement>("a.page-ref");
+          expect(element).not.toBeNull();
+          return element!;
+        });
+        anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...modifier }));
+        expect(rightSidebar()).toEqual([]);
+        const opened = { kind: "page", name: "Tine-guide/Getting started" };
+        if (destination === "here") expect(paneRouter("main").route()).toMatchObject(opened);
+        else expect(paneRouter("main").tabs()[1].history[0]).toMatchObject(opened);
+      } finally { dispose(); }
+    });
 });

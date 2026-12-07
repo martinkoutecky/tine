@@ -5,7 +5,7 @@ import {
   isQuotedPagePropertyValue,
   propertyKeyNorm,
 } from "./block";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { InlineText, PageRef } from "./inline";
 import { linkable_property_names } from "./wasm/lsdoc_wasm.js";
 import { PAGE_ICON_PROPERTIES } from "../pageIconImage";
@@ -31,7 +31,7 @@ export function PagePropertyValue(props: {
     return host && `${host}/property/${JSON.stringify(propertyKeyNorm(props.propertyKey))}`;
   };
   const names = createMemo(() =>
-    isLinkablePropertyKey(props.propertyKey, graphMeta()?.linkable_property_keys) && !isQuotedPagePropertyValue(props.value)
+    isLinkablePropertyKey(props.propertyKey, graphConfig().linkable_property_keys) && !isQuotedPagePropertyValue(props.value)
       ? linkable_property_names(props.value, props.format === "org")
       : [],
   );

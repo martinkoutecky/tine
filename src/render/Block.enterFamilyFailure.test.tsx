@@ -62,11 +62,12 @@ import type { Format } from "./ast";
 import { setToasts, toasts } from "../toasts";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { editorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 
 const META: GraphMeta = {
-  root: "/tmp/enter-family-graph", journals_dir: "journals", pages_dir: "pages", preferred_workflow: "now",
+  ...GRAPH_CONFIG_DEFAULTS, display_root: "/tmp/enter-family-graph", root: "/tmp/enter-family-graph", preferred_workflow: "now",
   shortcuts: {}, start_of_week: 6, block_hidden_properties: [], linked_references_collapsed_threshold: 100, ref_default_open_blocks_level: 2, default_journal_template: null,
   favorites: [], journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd",
   preferred_format: "md", macros: {}, enable_tooltip: true, file_name_format: "legacy", doc_mode_enter_for_new_block: false, logical_outdenting: false, enable_search_remove_accents: true, quick_capture_template_text: null, quick_capture_template_media: null, quick_capture_default_page: null, quick_capture_insert_today: false, quick_capture_redirect_page: false, enable_timetracking: true, show_brackets: true, logbook_with_second_support: true,
