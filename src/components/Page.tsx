@@ -18,7 +18,7 @@ import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryBu
 import { openShareDialog } from "../shareState";
 import { ShareIcon } from "./ShareIcon";
 import { QuickShareAll } from "./QuickShareAll";
-import { graphEpoch, graphMeta } from "../graphSession";
+import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
 import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
@@ -1284,10 +1284,10 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
         inGraph={!props.page.guide}
         onEdit={editPageHeader}
       />
-      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties)).length}>
+      <Show when={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties)).length}>
         <div class="page-properties" onClick={editPageHeader}>
           {/* `alias` is surfaced by AliasGroupHeader. */}
-          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphMeta()?.block_hidden_properties))}>
+          <For each={headerProperties().filter(([k]) => !isRenderHiddenPageProp(k, graphConfig().block_hidden_properties))}>
             {([key, value]) => (
               <div class="prop-row">
                 <span class="prop-key"><Show when={!props.page.guide} fallback={key}><PropertyKey name={key} /></Show></span>{props.page.guide ? " " : ": "}

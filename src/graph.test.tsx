@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
 import type { GraphFolderPickResult, PreparedGraphFolder, LoadGraphResult } from "./backend";
 import type { GraphMeta, JournalDayAnswer, PageDto, PageRead } from "./types";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import type { Unsettled } from "./document";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { expectOrderedIn } from "./testOrder.test.support";
@@ -10,9 +11,8 @@ import { expectOrderedIn } from "./testOrder.test.support";
 const toastLabel = (text: string | UiText) => typeof text === "string" ? text : renderEnglish(text);
 
 const META: GraphMeta = {
+  ...GRAPH_CONFIG_DEFAULTS, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
-  journals_dir: "journals",
-  pages_dir: "pages",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,

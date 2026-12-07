@@ -51,7 +51,7 @@ const pageOf = (name: string, tag: string): PageDto => ({
 
 async function mountReferences(level: number | undefined) {
   vi.stubGlobal("IntersectionObserver", AllNearObserver);
-  setGraphMeta({ root: "/graphs/A", ref_default_open_blocks_level: level } as never);
+  setGraphMeta({ root: "/graphs/A", ...(level === undefined ? {} : { ref_default_open_blocks_level: level }) } as never);
   const pages = [pageOf("Alpha", "a"), pageOf("Beta", "b")];
   const groups: RefGroup[] = pages.map((p) => ({ page: p.name, kind: p.kind, blocks: [{ ...p.blocks[0], children: [] }] }));
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);

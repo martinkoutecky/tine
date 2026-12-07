@@ -3,7 +3,7 @@ import { appendToTodayJournal, captureToPage, flushPage, node, pageByName, watch
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { msg } from "./i18n";
-import { graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { appNow, journalTitle, localDayKey } from "./journal";
 import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
 import type { PageTarget } from "./routeTypes";
@@ -116,13 +116,13 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     // A title routes the capture to a NEW (or existing) page; empty → today.
     // GH #832/#833: OG's `:quick-capture-options` / `:quick-capture-templates`
     // (quickCaptureConfig.ts). A typed title still wins; unset keys change nothing.
-    const meta = graphMeta();
+    const config = graphConfig();
     const options: QuickCaptureOptions = {
-      defaultPage: meta?.quick_capture_default_page,
-      insertToday: meta?.quick_capture_insert_today === true,
-      redirectPage: meta?.quick_capture_redirect_page === true,
-      textTemplate: meta?.quick_capture_template_text,
-      enableJournals: meta?.enable_journals,
+      defaultPage: config.quick_capture_default_page,
+      insertToday: config.quick_capture_insert_today,
+      redirectPage: config.quick_capture_redirect_page,
+      textTemplate: config.quick_capture_template_text,
+      enableJournals: config.enable_journals,
     };
     const selected = id ? selectedDays.get(id) : undefined;
     const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, options);
@@ -131,7 +131,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     if (id && destination.kind === "journal" && !selected) selectedDays.set(id, { day: today, at: now });
     const title = destination.kind === "page" ? destination.name : "";
     const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, options, {
-      time: captureTime(now), date: journalTitle(now), format: meta?.preferred_format ?? "md",
+      time: captureTime(now), date: journalTitle(now), format: config.preferred_format,
     });
     const save = async () => {
       let ok = false;

@@ -944,8 +944,6 @@ impl core::fmt::Debug for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::GraphMeta
-pub fn tine_core::model::GraphMeta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::model::JournalConflict
 pub tine_core::model::JournalConflict::files: alloc::vec::Vec<tine_core::model::JournalFile>
 pub tine_core::model::JournalConflict::title: alloc::string::String
@@ -2479,8 +2477,6 @@ impl core::fmt::Debug for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_core::model::GraphMeta
 pub fn tine_core::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::GraphMeta
-pub fn tine_core::model::GraphMeta::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::PageDto
 pub tine_core::PageDto::blocks: alloc::vec::Vec<tine_core::model::BlockDto>
 pub tine_core::PageDto::format: tine_base::format::Format

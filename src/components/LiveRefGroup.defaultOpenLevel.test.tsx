@@ -12,7 +12,7 @@ import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
 import type { BlockDto, PageDto } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
-import { foldsByDefaultInResults, refDefaultOpenBlocksLevel } from "../refOpenLevel";
+import { foldsByDefaultInResults } from "../refOpenLevel";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {
@@ -78,13 +78,6 @@ describe("the default open level of references (GH #793)", () => {
         expect(doc.byId[id].raw, id).not.toContain("collapsed");
       }
     } finally { dispose(); }
-  });
-
-  it("uses 2 for a value that is not an integer", async () => {
-    for (const bad of [2.5, "5", null, undefined, Number.NaN]) {
-      meta(bad);
-      expect(refDefaultOpenBlocksLevel(), String(bad)).toBe(2);
-    }
   });
 
   it("keeps a block's own collapsed:: true folded however high the level, as OG does", async () => {

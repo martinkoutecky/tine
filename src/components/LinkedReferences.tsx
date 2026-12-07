@@ -7,7 +7,7 @@ import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLo
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../ui";
-import { graphMeta } from "../graphSession";
+import { graphConfig } from "../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../types";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
@@ -92,12 +92,9 @@ function fallbackFilterEntry(block: BlockDto): SearchableFilterEntry {
 // The "Linked References" section (backlinks). Live, editable, collapsible, and
 // filterable by co-referenced page (click a chip: include → exclude → off),
 // mirroring OG's reference filter.
-// GH #479: the graph's `:ref/linked-references-collapsed-threshold` decides;
-// 100 is OG's fallback when the key is absent. Zero is a real setting
-// ("always collapsed"), so this never treats a falsy threshold as unset.
-const OG_REFERENCE_COLLAPSE_THRESHOLD = 100;
-const referenceCollapseThreshold = () =>
-  graphMeta()?.linked_references_collapsed_threshold ?? OG_REFERENCE_COLLAPSE_THRESHOLD;
+// GH #479: the graph's `:ref/linked-references-collapsed-threshold` decides.
+// Zero is a real setting ("always collapsed").
+const referenceCollapseThreshold = () => graphConfig().linked_references_collapsed_threshold;
 
 /** Show bounded backlinks for one page. Text filters and OR include / cumulative
  * exclude chips use the same source-root context; export snapshots visible rows.

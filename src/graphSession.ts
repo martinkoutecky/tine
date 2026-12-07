@@ -1,12 +1,18 @@
 import { msg } from "./i18n";
-import { createSignal } from "solid-js";
-import { type GraphMeta } from "./types";
+import { createMemo, createRoot, createSignal } from "solid-js";
+import { type GraphConfig, type GraphMeta } from "./types";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { backend } from "./backend";
 import { pushToast } from "./toasts";
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, advanceRevision, currentRevision, serializeDurable } from "./owned";
 
 export const [graphMeta, setGraphMeta] = createSignal<GraphMeta | null>(null);
+
+/** The graph config in effect, reactive on `graphMeta`: the open graph's meta over `tine-config`'s defaults, and the
+ *  defaults alone before a graph's meta arrives. The window states no default of its own. One spread per meta
+ *  publication; a read is a field read. */
+export const graphConfig = createRoot(() => createMemo<GraphConfig>(() => ({ ...GRAPH_CONFIG_DEFAULTS, ...graphMeta() })));
 
 // True once the startup graph-load attempt has finished (success OR failure). The
 // onboarding Welcome screen shows only when this is set AND no graph loaded — so a
