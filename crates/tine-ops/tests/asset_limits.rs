@@ -51,7 +51,7 @@ fn bounded_asset_read_admits_through_ingress_limit() {
 }
 
 #[test]
-fn native_capture_commits_through_each_stream_limit() {
+fn stream_import_commits_through_each_capture_limit() {
     let _integration_guard = crate::integration_lock();
     let graph = tempfile::tempdir().unwrap();
     let (store, _, _) = Store::open(graph.path(), Default::default()).unwrap();

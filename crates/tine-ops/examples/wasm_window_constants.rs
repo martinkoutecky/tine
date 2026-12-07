@@ -23,7 +23,8 @@ pub(crate) fn assert_window_constants_current() {
     let committed: Vec<_> = source
         .lines()
         .filter(|line| {
-            line.starts_with("export const ")
+            let line = line.trim_start();
+            line.starts_with("export ")
                 && !line.starts_with("export const LSDOC_TAG = ")
                 && !line.starts_with("export const WASM_B64 = ")
         })

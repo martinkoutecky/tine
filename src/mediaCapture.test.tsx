@@ -114,4 +114,25 @@ describe("desktop voice-recording ownership and bounds", () => {
     expect(error).not.toHaveBeenCalled();
     expect(trackStopped).toBe(true);
   });
+
+  it("assembles a real recording of exactly the generated limit", async () => {
+    vi.stubGlobal("Blob", NodeBlob);
+    const complete = vi.fn();
+    const error = vi.fn();
+    await startDesktopVoiceRecording(Symbol("full-size"), { complete, error });
+    const recorder = FakeRecorder.instances[0];
+    const bytes = new Uint8Array(DESKTOP_RECORDING_MAX_BYTES);
+    bytes[0] = 3;
+    bytes[bytes.length - 1] = 7;
+    recorder.ondataavailable?.({ data: new Blob([bytes], { type: recorder.mimeType }) } as BlobEvent);
+    expect(recorder.state).toBe("inactive");
+
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const [recorded, , limited] = complete.mock.calls[0];
+    expect(recorded.byteLength).toBe(DESKTOP_RECORDING_MAX_BYTES);
+    expect(recorded[0]).toBe(3);
+    expect(recorded[recorded.length - 1]).toBe(7);
+    expect(limited).toBe(true);
+    expect(error).not.toHaveBeenCalled();
+  });
 });
