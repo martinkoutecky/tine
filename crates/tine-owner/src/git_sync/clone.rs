@@ -13,7 +13,7 @@ const FOLD_NAMES: bool = false;
 
 /// Validate before making a directory or retaining a credential. UI accepts
 /// HTTPS only; file remotes are available to Rust fixture tests.
-pub(crate) fn repository_name(url: &str) -> Result<String, Outcome> {
+pub fn repository_name(url: &str) -> Result<String, Outcome> {
     #[cfg(test)]
     let local = url.starts_with("file://");
     #[cfg(not(test))]
@@ -45,7 +45,7 @@ pub(crate) fn repository_name(url: &str) -> Result<String, Outcome> {
 }
 
 impl Operation {
-    pub(crate) fn clone_graph(self, url: &str, root: &Path) -> Outcome {
+    pub fn clone_graph(self, url: &str, root: &Path) -> Outcome {
         self.clone_on_volume(url, root, None)
     }
 
@@ -55,7 +55,7 @@ impl Operation {
         let mut checkout_started = false;
         let result = self.execute(|| {
             repository_name(url)?;
-            tine_owner::git_open::configure_libgit2();
+            crate::git_open::configure_libgit2();
             let created = match std::fs::symlink_metadata(root) {
                 Ok(m) if m.is_dir() && !m.file_type().is_symlink() => {
                     if std::fs::read_dir(root).map_err(io_error)?.next().is_some() {

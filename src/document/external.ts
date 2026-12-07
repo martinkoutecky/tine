@@ -10,7 +10,6 @@ import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { bumpPageInventoryRev } from "../graphSession";
-import { toLoadablePage } from "./convert";
 import { readLoadedPublicationPages, loadedPageByPath, pageByName } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
@@ -183,7 +182,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
       if (!dto) { disappeared = !!loaded?.id; return; }
       if (exact && dto.id !== exact) return;
       if (exact && dto.name !== currentName && !rekeyPageIdentityByPath(exact, dto.name)) return;
-      if (!reloadPageIfStillSafe(dto.name, toLoadablePage(dto, dto.name))) deferExternalReload(currentName, c, own, ui);
+      if (!reloadPageIfStillSafe(dto.name, dto)) deferExternalReload(currentName, c, own, ui);
     });
     if (result.kind === "stale") return;
     if (disappeared) {

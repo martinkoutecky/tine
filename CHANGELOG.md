@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
+- Git sync refuses a repository whose `core.autocrlf` is set to anything but `false` at every step, as pulling already did: `no`, `off`, `0` or an empty value no longer let fetch and push run and then stop at the pull. For those values and for an unrecognized one, Settings now offers **Turn off line-ending conversion for this repository** when it is safe.
 - Carrying unfinished tasks keeps the journal selected when you start, even across midnight. If that journal becomes unavailable or shares its title with a source journal, Tine explains why the carry stopped (internal REG-CARRY-HELD-JOURNAL).
 - The task filter and supplemental state-board columns list task markers in the same order as native queries (internal REG-TASK-MARKER-ORDER).
 - Journal title formats without a year use the default `MMM do, yyyy`. Tine shows a notice and explains the fallback in Journals settings. A saved journal view whose old title matches no file or date closes when opened (UI-RESTORED-JOURNAL-TITLE).

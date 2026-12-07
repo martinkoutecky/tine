@@ -172,6 +172,12 @@ function plantedTree(files: Record<string, string>): { scan: Map<string, number>
 }
 
 describe("platform identity is an allowlist (D-20261018-W1)", () => {
+  it("keeps viewport media queries and drawer classification in viewportClass", () => {
+    const outsideOwner = sourceFiles(SRC).filter(path => path !== join(SRC, "viewportClass.ts"));
+    const classifier = /\(\s*(?:max|min)-(?:width|height)\s*:\s*\d|\b(?:isMobileDrawerViewport|mobileDrawerMatches)\s*\(/;
+    expect(outsideOwner.filter(path => classifier.test(readFileSync(path, "utf8"))).map(path => relative(ROOT, path))).toEqual([]);
+  });
+
   it("every read of platform identity in src is listed with a reason and use count, and every entry is live", () => {
     const entries = parseAllowlist(readFileSync(join(SRC, "PLATFORM_IDENTITY.txt"), "utf8"));
     expect(check(scanTree(), entries), "add the entry with a reason, or express the gate with viewportClass / inputCapability").toEqual([]);

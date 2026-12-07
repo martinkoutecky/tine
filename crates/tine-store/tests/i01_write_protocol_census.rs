@@ -673,11 +673,11 @@ fn every_content_mutation_has_a_reviewed_owner() {
             assert!([
                 ("crates/tine-store/src/store.rs", "Store::create_graph"),
                 (
-                    "src-tauri/src/owner/git_sync/clone.rs",
+                    "crates/tine-owner/src/git_sync/clone.rs",
                     "Operation::clone_on_volume"
                 ),
                 (
-                    "src-tauri/src/owner/git_sync/clone.rs",
+                    "crates/tine-owner/src/git_sync/clone.rs",
                     "CloneFolder::cleanup"
                 ),
             ]
@@ -859,11 +859,11 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
         roots,
         [
             (
-                "src-tauri/src/owner/git_sync/clone.rs",
+                "crates/tine-owner/src/git_sync/clone.rs",
                 "Operation::clone_on_volume"
             ),
             (
-                "src-tauri/src/owner/git_sync/clone.rs",
+                "crates/tine-owner/src/git_sync/clone.rs",
                 "CloneFolder::cleanup"
             ),
             ("crates/tine-store/src/store.rs", "Store::create_graph"),

@@ -8,6 +8,7 @@ import { pushUndo } from "../history";
 import { produce } from "solid-js/store";
 import { refuseConflictedMove, type TransferResult } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { foldMarkedPageHeader, lonePlaceholder } from "../convert";
 
 // ---------------------------------------------------------------------------
 // Carry unfinished tasks forward (B)
@@ -70,7 +71,7 @@ export function carryUnfinished(
     if (keys.length > before) sources.push(fp);
   }
   if (!keys.length) return none;
-  const change = outlineChange({ verb: "move_to_page_end", keys, page: today, lead: header || null, stub: null }, [today, ...sources]);
+  const change = outlineChange({ verb: "move_to_page_end", keys, page: today, lead: header || null, stub: null, placeholder: destinationPlaceholder(today) }, [today, ...sources]);
   if ("refused" in change) {
     noteOutlineRefusal(change.refused);
     return none;
@@ -82,6 +83,13 @@ export function carryUnfinished(
 
 // ---------------------------------------------------------------------------
 // Move a day's notes to a page (D-20261111-CMDF, D-20261115-HELP)
+/** The blank placeholder of `page`'s body below a marked page header, which a
+ *  move to the page's end drops ({@link lonePlaceholder}). */
+function destinationPlaceholder(page: string): string | null {
+  const p = pageByName(page);
+  return p ? lonePlaceholder(foldMarkedPageHeader(p)?.rootIds ?? []) : null;
+}
+
 // ---------------------------------------------------------------------------
 
 /** The day-transfer plan, the one answer to "which root of `day` is its
@@ -124,7 +132,7 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
   const ids = plan.blocks;
   if (day === page || !ids.length || !pageWritable(day) || !pageWritable(page)) return none;
   if (refuseConflictedMove([day, page])) return none;
-  const change = outlineChange({ verb: "move_to_page_end", keys: ids, page, lead: null, stub }, [day, page]);
+  const change = outlineChange({ verb: "move_to_page_end", keys: ids, page, lead: null, stub, placeholder: destinationPlaceholder(page) }, [day, page]);
   if ("refused" in change) {
     noteOutlineRefusal(change.refused);
     return none;

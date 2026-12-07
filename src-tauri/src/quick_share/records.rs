@@ -13,12 +13,12 @@
 //!   (recovery: Connect writes a fresh one; the token is re-obtainable).
 
 use super::Token;
-use crate::device_io::read_app_text;
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tine_files::atomic_file::atomic_write_private;
+use tine_files::regular_file::read_app_text;
 
 pub(crate) const ACCOUNT_FILE: &str = "quick-share-account.json";
 pub(crate) const SHARES_FILE: &str = "quick-shares.json";

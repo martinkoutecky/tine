@@ -66,7 +66,15 @@ pub fn apply_with_policy(
             page,
             lead,
             stub,
-        } => page_end::move_to_page_end(&mut cx, keys, page, lead.as_deref(), stub.as_deref())?,
+            placeholder,
+        } => page_end::move_to_page_end(
+            &mut cx,
+            keys,
+            page,
+            lead.as_deref(),
+            stub.as_deref(),
+            placeholder.as_deref(),
+        )?,
         Verb::MoveUpDown {
             keys,
             up,

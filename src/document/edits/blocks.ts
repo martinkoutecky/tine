@@ -474,13 +474,15 @@ export function deleteBlock(id: string) {
   notice.show();
 }
 
-/** Re-seed the phantom empty bullet on a page emptied of its last block. Explicit
- *  "Delete block" / selection-delete bypass the Backspace last-block guard, so a page
- *  CAN reach zero roots — and then has nothing to type into. Mirrors {@link emptyPage}
- *  exactly: an editable blank root that is deliberately NOT marked dirty, so — like a
- *  brand-new day — it shows a bullet to write in but only persists to disk once the
- *  user actually types (the edit path marks it dirty then). Returns the new id, or
- *  null if the page is missing, read-only, or already non-empty. */
+/** The one seeder of an empty page's first block: the phantom empty bullet of a
+ *  page with no body (a file with none, a page with no file, a page emptied of its
+ *  last block by an explicit "Delete block", which bypasses the Backspace
+ *  last-block guard), which would otherwise have nothing to type into. An editable
+ *  blank root that is deliberately NOT marked dirty, so — like a brand-new day — it
+ *  shows a bullet to write in but only persists to disk once the user actually
+ *  types (the edit path marks it dirty then); saving it untouched writes no body
+ *  ({@link lonePlaceholder}). Returns the new id, or null if the page is missing,
+ *  read-only, or already non-empty. */
 export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boolean } = {}): string | null {
   const page = pageByName(pageName);
   if (!page || !pageWritable(pageName)) return null;

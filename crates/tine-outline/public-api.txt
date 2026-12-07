@@ -519,6 +519,7 @@ pub tine_outline::outline::Verb::MoveToPageEnd
 pub tine_outline::outline::Verb::MoveToPageEnd::keys: alloc::vec::Vec<tine_outline::outline::Key>
 pub tine_outline::outline::Verb::MoveToPageEnd::lead: core::option::Option<alloc::string::String>
 pub tine_outline::outline::Verb::MoveToPageEnd::page: alloc::string::String
+pub tine_outline::outline::Verb::MoveToPageEnd::placeholder: core::option::Option<tine_outline::outline::Key>
 pub tine_outline::outline::Verb::MoveToPageEnd::stub: core::option::Option<alloc::string::String>
 pub tine_outline::outline::Verb::MoveUpDown
 pub tine_outline::outline::Verb::MoveUpDown::keys: alloc::vec::Vec<tine_outline::outline::Key>
