@@ -1,6 +1,6 @@
 //! The window's table of graph config defaults (`src/graphConfigDefaults.gen.ts`) is the settings payload of a graph
-//! without config.edn, field for field: every key the payload carries takes its default from `Config::default`, and
-//! the window states none of its own. `TINE_UPDATE_GRAPH_CONFIG_DEFAULTS=1` rewrites the file.
+//! without config.edn, field for field: every key the payload carries takes its default from `Config::default`.
+//! `TINE_UPDATE_GRAPH_CONFIG_DEFAULTS=1` rewrites the file.
 use std::path::Path;
 use tine_config::{date::JournalFormat, Config};
 use tine_core::model::GraphMeta;

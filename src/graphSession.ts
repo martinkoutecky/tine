@@ -10,8 +10,7 @@ import { bindingOwner, advanceRevision, currentRevision, serializeDurable } from
 export const [graphMeta, setGraphMeta] = createSignal<GraphMeta | null>(null);
 
 /** The graph config in effect, reactive on `graphMeta`: the open graph's meta over `tine-config`'s defaults, and the
- *  defaults alone before a graph's meta arrives. The window states no default of its own. One spread per meta
- *  publication; a read is a field read. */
+ *  defaults alone before a graph's meta arrives. One spread per meta publication; a read is a field read. */
 export const graphConfig = createRoot(() => createMemo<GraphConfig>(() => ({ ...GRAPH_CONFIG_DEFAULTS, ...graphMeta() })));
 
 // True once the startup graph-load attempt has finished (success OR failure). The

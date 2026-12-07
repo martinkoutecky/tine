@@ -397,10 +397,16 @@ export function agendaQuery(): string {
   return `tine-query ${agendaTql()}`;
 }
 
+/** The agenda's days ahead: the graph's `:scheduled/future-days` when its config.edn sets it, else this device's
+ *  preference. */
+export function agendaDaysAheadInEffect(): number {
+  return graphConfig().scheduled_future_days ?? agendaDaysAhead();
+}
+
 /** Shared by the journal agenda and persisted agenda sections. */
 export function agendaTql(): string {
   const lo = `-${agendaDaysBack()}d`;
-  const ahead = graphMeta()?.scheduled_future_days ?? agendaDaysAhead();
+  const ahead = agendaDaysAheadInEffect();
   const hi = `${ahead < 0 ? "" : "+"}${ahead}d`;
   return `@block and (scheduled between '${lo}' and '${hi}' or deadline between '${lo}' and '${hi}') and not (task in ('DONE', 'CANCELED', 'CANCELLED'))`;
 }

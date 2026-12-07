@@ -48,7 +48,7 @@ async function mount(surface: "ref", page: PageDto = chain()) {
 
 describe("the default open level of references (GH #793)", () => {
   it("is OG's 2 without the key: the hit opens and its first child folds", async () => {
-    setGraphMeta({ root: "/graphs/A" } as never); // an older host that does not send the key
+    setGraphMeta({ root: "/graphs/A" } as never); // a meta without the key
     const { shown, dispose } = await mount("ref");
     try {
       expect(shown("hit")).toBe(true);
