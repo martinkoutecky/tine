@@ -25,7 +25,7 @@ import { LinkDepthContext } from "../../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
 import { readOr } from "../../resourceRead";
 import { openPageProps } from "../../ui";
-import { open } from "../../navigation";
+import { open, whereOf } from "../../navigation";
 import "./LiveRefGroup.css";
 import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../components/queryResultIdentity";
 import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
@@ -827,7 +827,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                             }} onClick={(event) => {
                               event.stopPropagation();
                               if (!c.id || !docNode(c.id)) return;
-                              if (event.shiftKey) open(c.id, "sidebar");
+                              const where = whereOf(event);
+                              if (where !== "here") open(c.id, where);
                               else {
                                 const key = displayed().starts.get(id);
                                 if (key !== undefined) setContextRoots((roots) => ({ ...roots, [key]: c.id! }));

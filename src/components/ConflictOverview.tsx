@@ -2,7 +2,7 @@ import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { pageTarget, type PaneRouter, open as openAt } from "../navigation";
+import { pageTarget, type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
@@ -72,9 +72,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
   };
   const orphans = (): SyncConflict[] => syncConflicts().filter((c) => !c.base_path);
   const open = (conflict: ConflictObject, event: MouseEvent) => {
-    const target = pageTarget({ name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path });
-    // Shift- or middle-click keeps the overview in view beside the page.
-    openAt(target, event.shiftKey || event.button === 1 ? "sidebar" : "here", { router: props.router });
+    openAt(pageTarget({ name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path }), whereOf(event), { router: props.router });
   };
   const total = pendingConflictCount;
   return (
@@ -102,7 +100,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                           class="conflict-overview-open"
                           title={t("conflict-overview-open-the-page-to-resolve-it-shift-click")}
                           onClick={(event) => open(conflict, event)}
-                          onAuxClick={(event) => { if (event.button === 1) open(conflict, event); }}
+                          onAuxClick={(event) => linkAuxClick(event, () => open(conflict, event))}
                         >
                           {conflict.page_name}
                         </button>
@@ -113,7 +111,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                           <For each={conflict.sides}>{(side, index) => <Show when={side.path}>
                             <button class="settings-btn" onClick={(event) => {
                               const target = pageTarget({ name: conflict.page_name, pageKind: side.kind ?? conflict.kind, path: side.path! });
-                              openAt(target, event.shiftKey ? "sidebar" : "here", { router: props.router });
+                              openAt(target, whereOf(event), { router: props.router });
                             }}>{side.label}{index() === 0 ? ` · ${t("conflict-overview-opening-file")}` : ""}</button>
                           </Show>}</For>
                           </div>

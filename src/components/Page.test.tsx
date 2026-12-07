@@ -24,6 +24,7 @@ import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
+import { layoutPaneIds } from "../navigation/panes";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { isSaving } from "../document/host/wiring";
 import { flushChangeKeys, pendingDataRevision } from "../changeKeys";
@@ -1828,6 +1829,33 @@ describe("page actions entry point", () => {
       dispose();
     }
   });
+});
+
+describe("a Guide page's title", () => {
+  it.each([["Shift", { shiftKey: true }], ["Ctrl", { ctrlKey: true }], ["Alt", { altKey: true }]] as const)(
+    "opens here on %s-click: a Guide title allows no other destination", async (_label, init) => {
+      const dto: PageDto = { name: "Guide title", kind: "page", title: "Guide title", pre_block: null,
+        blocks: [{ id: "guide-root", raw: "Body", collapsed: false, children: [] }] };
+      setDoc({ byId: { "guide-root": node("guide-root", "Body", dto.name) },
+        pages: [{ ...page(dto.name, "page", ["guide-root"]), guide: true }], feed: [], loaded: true });
+      vi.spyOn(backend(), "getPage").mockResolvedValue(unpinned(dto));
+      mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }), { inPlace: true });
+      const { root, dispose } = mount(() => <PageView />);
+      try {
+        const title = await vi.waitFor(() => {
+          const element = root.querySelector<HTMLElement>(".page-title");
+          expect(element).not.toBeNull();
+          return element!;
+        });
+        title.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+        expect(mainPaneRouter.tabs()).toHaveLength(1);
+        expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: dto.name });
+        expect(rightSidebar()).toEqual([]);
+        expect(layoutPaneIds()).toEqual(["main"]);
+      } finally {
+        dispose();
+      }
+    });
 });
 
 describe("page route loading", () => {

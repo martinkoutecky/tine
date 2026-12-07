@@ -73,6 +73,42 @@ describe("right sidebar collection disclosures", () => {
     }
   });
 
+  it("opens a sidebar page title here on Shift-click, its sidebar destination having no meaning there", async () => {
+    const { root, dispose } = mount([{ kind: "page", name: page.name, pageKind: "page" }]);
+    try {
+      const title = await vi.waitFor(() => {
+        const element = root.querySelector<HTMLElement>(".rs-item-title");
+        expect(element?.textContent).toBe(page.name);
+        return element!;
+      });
+      title.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+      expect(current().route()).toMatchObject({ kind: "page", name: page.name });
+      expect(rightSidebar()).toHaveLength(1);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("opens a block crumb's middle-click in a background tab and keeps the sidebar item", async () => {
+    let leaf = { id: "mid-leaf", raw: "Leaf", collapsed: false, children: [] as PageDto["blocks"] };
+    leaf = { id: "mid-parent", raw: "Parent", collapsed: false, children: [leaf] };
+    const { root, dispose } = mount([{ kind: "block", uuid: "mid-leaf", page: page.name, pageKind: "page" }], { ...page, blocks: [leaf] });
+    try {
+      const crumb = await vi.waitFor(() => {
+        const element = root.querySelector<HTMLElement>(".rs-crumb");
+        expect(element?.textContent).toBe("Parent");
+        return element!;
+      });
+      const tabs = current().tabs().length;
+      crumb.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+      expect(rightSidebar()).toEqual([expect.objectContaining({ kind: "block", uuid: "mid-leaf" })]);
+      expect(current().tabs()).toHaveLength(tabs + 1);
+      expect(current().tabs().at(-1)!.history[0]).toMatchObject({ kind: "page", name: page.name, block: "mid-parent" });
+    } finally {
+      dispose();
+    }
+  });
+
   it("shows the opened block's ancestors after its page, nearest three after an ellipsis, rendered (GH #640)", async () => {
     let leaf = { id: "deep-leaf", raw: "Leaf itself", collapsed: false, children: [] as PageDto["blocks"] };
     for (const [id, raw] of [["deep-4", "Fourth **bold**"], ["deep-3", "Third"], ["deep-2", "Second"], ["deep-1", "First"]] as const)
