@@ -94,10 +94,10 @@ describe("error and danger colors (UI-DANGER-THEME-CONTRAST)", () => {
     }
   }
   it("all formerly undefined error/danger consumers share the public override", () => {
-    const source = consumers.map(css).join("\n") + readFileSync("src/components/PluginsTab.tsx", "utf8");
+    const source = consumers.map(css).join("\n") + readFileSync("src/plugins/view/PluginsTab.tsx", "utf8");
     expect(source).not.toMatch(/var\(--(?:danger-color|danger|error)\b/);
     for (const file of consumers) expect(css(file)).toContain("var(--tine-danger-color,");
-    expect(readFileSync("src/components/PluginsTab.tsx", "utf8")).toContain("var(--tine-danger-color,");
+    expect(readFileSync("src/plugins/view/PluginsTab.tsx", "utf8")).toContain("var(--tine-danger-color,");
   });
   it("the Guide explains the public danger override and its theme default", () => {
     const guide = readFileSync("crates/tine-guide/src/templates/customize-look.md", "utf8");

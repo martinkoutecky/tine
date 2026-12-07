@@ -5,7 +5,7 @@ import { insertEmptyChildBlock, resetStore } from "../document";
 import { reloadPage } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import type { BlockDto } from "../types";
 
 // UI-QUERY-RESULT-EPOCH-FLICKER: adding a block on today's journal made the

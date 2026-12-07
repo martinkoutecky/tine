@@ -6,7 +6,7 @@ import { DATE_PRESETS } from "../query/dateExpr";
 import { PAGE_PROP_SPECS } from "../text/properties";
 import { SEARCH_SYNTAX } from "../query/searchQuery";
 import { SELECTION_ACTIONS } from "../editor/selectionActions";
-import { PdfExportDialog } from "./PdfExportDialog";
+import { PdfExportDialog } from "../pdf/view/PdfExportDialog";
 import { setPdfExportPage } from "../ui";
 import { createTableColumnResize } from "../sheet/tableColumnResize";
 import { resetStore } from "../document";

@@ -59,7 +59,7 @@ const REALM_ALLOW: Record<string, string> = {
     "Pointer capability (pointer/any-pointer media features) is a device-wide fact asked of the main window; a workspace window shares the same input devices.",
   "src/themePreference.ts window.matchMedia":
     "prefers-color-scheme is an OS-wide preference; the resulting theme attributes are mirrored into workspace windows centrally.",
-  "src/lsShim.ts document.getElementById":
+  "src/plugins/lsShim.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",
   "src/themeGallery.ts document.getElementById":
     "Writes the main window's <head> stylesheet, the single source that src/workspaceWindows.ts mirrors into every workspace window.",

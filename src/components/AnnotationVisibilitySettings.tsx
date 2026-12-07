@@ -1,8 +1,8 @@
 import { t } from "../i18n";
 import { settings } from "./settingDefinitions";
 import { Field, Toggle } from "./settingsField";
-import { commentMarginHidden, commentsInPopup, changeCommentsInPopup } from "../commentMarginPref";
-import { toggleCommentMargin } from "../commentMargin";
+import { commentMarginHidden, commentsInPopup, changeCommentsInPopup } from "../comments";
+import { toggleCommentMargin } from "../comments";
 import { authorMarksHidden, toggleAuthorMarks } from "../authorMarksPref";
 
 export function AnnotationVisibilitySettings() {

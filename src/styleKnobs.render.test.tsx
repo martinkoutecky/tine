@@ -4,7 +4,7 @@ import { backend } from "./backend";
 import { applyCustomCss, setCustomCssDisabled } from "./customCss";
 import { Settings } from "./components/Settings";
 import { StyleKnobsSettings } from "./components/StyleKnobsSettings";
-import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID } from "./lsShim";
+import { CUSTOM_CSS_STYLE_ID, LS_SHIM_STYLE_ID } from "./plugins/lsShim";
 import { STYLE_KNOBS_KEY, STYLE_KNOBS_STYLE_ID, initStyleKnobs, styleKnobValues, type StyleKnob } from "./styleKnobs";
 import { THEME_GALLERY_STYLE_ID, ensureThemeStyle } from "./themeGallery";
 import { closeSettings, openSettings } from "./ui";

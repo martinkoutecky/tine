@@ -28,7 +28,7 @@ import { commentKey } from "./commentKeys";
 import { CaptureCtx, CollapseSurfaceContext, EmbedNavExitContext } from "../render";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
-import { commentEditorHide, marginNavigation } from "../components/blockComments";
+import { commentEditorHide, marginNavigation } from "../comments";
 import { SheetCellContext } from "../sheet";
 import { cellOwner, takeTextPress } from "../actions";
 import { cm6SheetKeys } from "./cm6SheetKeys";

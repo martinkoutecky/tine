@@ -75,6 +75,8 @@ export function readSizeCounts(root) {
   const baseline = Object.fromEntries(filesAtBase(root).map((file) => [file, lines(execFileSync("git", ["show", `${BASE}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }))]));
   baseline["src/render/BlockView.tsx"] = baseline["src/components/Block.tsx"];
   delete baseline["src/components/Block.tsx"];
+  baseline["src/pdf/view/PdfViewer.tsx"] = baseline["src/components/PdfViewer.tsx"];
+  delete baseline["src/components/PdfViewer.tsx"];
   const current = Object.fromEntries(currentFiles(root).map((file) => [file, lines(fs.readFileSync(path.join(root, file), "utf8"))]));
   return { current, baseline };
 }
@@ -201,8 +203,8 @@ export function readWriterSiteCounts(root) {
   baseline["crates/tine-core/build.rs"] = 1;
   // The window's twelve localStorage writes moved into the preference door, which writes through one site.
   for (const [file, sites] of [["src/ui.ts", 2], ["src/sidebarSizing.ts", 2], ["src/zoom.ts", 1], ["src/graph.ts", 1],
-    ["src/components/ExportModal.tsx", 1], ["src/components/LinkedReferences.tsx", 1], ["src/components/Macro.tsx", 1],
-    ["src/components/PdfExportDialog.tsx", 1], ["src/components/PdfViewer.tsx", 1], ["src/components/Settings.tsx", 1]]) {
+    ["src/references/view/ExportModal.tsx", 1], ["src/references/view/LinkedReferences.tsx", 1], ["src/components/Macro.tsx", 1],
+    ["src/pdf/view/PdfExportDialog.tsx", 1], ["src/pdf/view/PdfViewer.tsx", 1], ["src/components/Settings.tsx", 1]]) {
     baseline[file] -= sites;
   }
   baseline["src/prefs/index.ts"] = 1;

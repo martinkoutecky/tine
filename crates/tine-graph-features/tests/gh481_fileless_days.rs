@@ -1,11 +1,11 @@
-use tine_graph_features::journals;
+use tine_interface::journals;
 use tine_store::{Depth, Store};
 
 fn completed_feed(
     store: &Store,
     limit: usize,
     before: Option<i64>,
-) -> std::io::Result<journals::FeedPage<journals::FeedRead>> {
+) -> std::io::Result<journals::FeedPage<tine_interface::page_read_wire::PageWire>> {
     journals::feed_page_through(store, limit, before, None, true)
 }
 

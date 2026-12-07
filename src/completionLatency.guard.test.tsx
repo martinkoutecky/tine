@@ -3,7 +3,7 @@ import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { editorCompletions, type CompletionAdapter } from "./editor/editorCompletions";
-import { QuickSwitcher } from "./components/QuickSwitcher";
+import { QuickSwitcher } from "./references/view/QuickSwitcher";
 import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { openSwitcher, closeSwitcher } from "./ui";

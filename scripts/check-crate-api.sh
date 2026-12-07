@@ -30,7 +30,7 @@
 # Not checked: lsdoc-wasm, wasm32 only; its interface is the JavaScript one the window loads, which the
 # committed lsdoc WASM contract checks.
 NOT_CHECKED=(lsdoc-wasm)
-BAN_CRATES=(tine-core tine-query tine-graph-features tine-ops)
+BAN_CRATES=(tine-core tine-query tine-graph-features tine-interface tine-ops)
 CPA_VERSION=0.52.0
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
