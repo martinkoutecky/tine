@@ -233,7 +233,7 @@ fn a_completed_discard_of_a_refused_form_stays_trivia_before_and_inside_the_root
                     };
                     let source = format!("{prefix}{{{nl}{before}{hidden}{nl}{after}{pages}{nl}}}");
                     check(&source, Keep, &mut failures);
-                    if Config::parse(&source).pages_dir != "notes" {
+                    if Config::parse(&source).pages_dir() != "notes" {
                         failures.push(format!("{source:?}: entries after the discard unread"));
                     }
                     if Config::parse_for_publication(&source).is_some() {
@@ -351,5 +351,5 @@ fn damage_without_an_exclusion_keyword_neither_hides_nor_closes() {
     }
     // Entries before a stop are admitted settings.
     let cfg = Config::parse("{:pages-directory \"notes\" :bad #<x> :journals-directory \"j\"}");
-    assert_eq!(cfg.pages_dir, "notes");
+    assert_eq!(cfg.pages_dir(), "notes");
 }

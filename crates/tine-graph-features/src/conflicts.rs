@@ -58,19 +58,7 @@ fn copy_gone() -> io::Error {
 }
 
 pub(crate) fn id(store: &Store, rel: &str) -> io::Result<FileId> {
-    let config = store.config();
-    for (area, dir) in [
-        (Area::Pages, &config.pages_dir),
-        (Area::Journals, &config.journals_dir),
-    ] {
-        if let Some(tail) = rel.strip_prefix(&format!("{dir}/")) {
-            let file = store.file_id(area, tail).map_err(|_| invalid_path())?;
-            return tine_store::is_graph_text(&file)
-                .then_some(file)
-                .ok_or_else(invalid_path);
-        }
-    }
-    Err(invalid_path())
+    tine_ops::pages::text_file(store, rel).map_err(|_| invalid_path())
 }
 
 pub(crate) fn read_text(store: &Store, id: &FileId) -> io::Result<(String, FileRev)> {
@@ -169,10 +157,10 @@ impl Unreadable {
 /// a journal (K SPEC §2.1).
 fn graph_text_stem(store: &Store, file: &FileId) -> Option<(PageKind, String)> {
     let config = store.config();
-    let under = |dir: &str| file.as_str().starts_with(&format!("{dir}/"));
-    let kind = if under(&config.journals_dir) {
+    let layout = &config.layout;
+    let kind = if layout.journals.contains(file.as_str()) {
         PageKind::Journal
-    } else if under(&config.pages_dir) {
+    } else if layout.pages.contains(file.as_str()) {
         PageKind::Page
     } else {
         return None;
@@ -648,8 +636,7 @@ pub(crate) fn dto(store: &Store, id: &PageId, mut doc: Document) -> PageDto {
     // stem.
     let pre = doc.pre_block.as_deref().unwrap_or("");
     let (kind, name) = page_answer_of(store, id, pre.as_bytes()).unwrap_or_else(|| {
-        let journals = format!("{}/", store.config().journals_dir);
-        let kind = if id.as_str().starts_with(&journals) {
+        let kind = if store.config().layout.journals.contains(id.as_str()) {
             PageKind::Journal
         } else {
             PageKind::Page

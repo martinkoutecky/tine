@@ -9,7 +9,9 @@
 mod build_key;
 pub mod date;
 pub mod edit;
+pub mod layout;
 
+use layout::{Directory, Layout};
 use std::collections::HashMap;
 use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};
 
@@ -55,10 +57,8 @@ pub struct Config {
     pub journal_config_diagnostics: Vec<String>,
     /// The reason the authored title pattern was refused, if the default applies.
     pub journal_title_format_refusal: Option<JournalTitleFormatRefusal>,
-    /// Configured journal directory, relative to the graph root.
-    pub journals_dir: String,
-    /// Configured ordinary-page directory, relative to the graph root.
-    pub pages_dir: String,
+    /// The configured pages and journals directories.
+    pub layout: Layout,
     /// OG `:hidden` graph-relative literal path prefixes.
     pub hidden: Vec<String>,
     /// A malformed or over-limit `:hidden` vector (a torn or hand-broken
@@ -282,8 +282,10 @@ impl Default for Config {
             scheduled_future_days: None,
             journal_config_diagnostics: Vec::new(),
             journal_title_format_refusal: None,
-            journals_dir: "journals".into(),
-            pages_dir: "pages".into(),
+            layout: Layout {
+                pages: Directory::new("pages".into()),
+                journals: Directory::new("journals".into()),
+            },
             hidden: Vec::new(),
             hidden_parse_failed_closed: false,
             preferred_workflow: Workflow::Now,
@@ -336,6 +338,25 @@ impl Default for LogbookSettings {
 }
 
 impl Config {
+    /// The authored pages directory, for constructing paths and config text.
+    pub fn pages_dir(&self) -> &str {
+        self.layout.pages.as_str()
+    }
+
+    /// The authored journals directory, for constructing paths and config text.
+    pub fn journals_dir(&self) -> &str {
+        self.layout.journals.as_str()
+    }
+
+    /// Restore the directory settings retained alongside a published name inventory.
+    pub fn with_directories(mut self, pages: String, journals: String) -> Self {
+        self.layout = Layout {
+            pages: Directory::new(pages),
+            journals: Directory::new(journals),
+        };
+        self
+    }
+
     /// Effective reading settings for a source publication, excluding defaults.
     /// O(retained settings and their values), with no access to authored text.
     pub fn publication_reading_values(&self) -> Vec<(&'static str, tine_base::edn::Edn)> {
@@ -343,8 +364,7 @@ impl Config {
 
         // Exhaustive so that a new field requires a disclosure decision.
         let Self {
-            journals_dir,
-            pages_dir,
+            layout,
             start_of_week,
             block_hidden_properties,
             separated_by_commas,
@@ -396,11 +416,13 @@ impl Config {
         [
             (
                 ":pages-directory",
-                (pages_dir != &defaults.pages_dir).then(|| Edn::Str(pages_dir.clone())),
+                (layout.pages.as_str() != defaults.pages_dir())
+                    .then(|| Edn::Str(self.pages_dir().to_owned())),
             ),
             (
                 ":journals-directory",
-                (journals_dir != &defaults.journals_dir).then(|| Edn::Str(journals_dir.clone())),
+                (layout.journals.as_str() != defaults.journals_dir())
+                    .then(|| Edn::Str(self.journals_dir().to_owned())),
             ),
             (
                 ":journal/page-title-format",
@@ -509,10 +531,10 @@ impl Config {
         cfg.scheduled_future_days = journal.future_days;
         cfg.journal_config_diagnostics = journal.diagnostics;
         if let Some(v) = settings.string(":journals-directory") {
-            cfg.journals_dir = v;
+            cfg.layout.journals = Directory::new(v);
         }
         if let Some(v) = settings.string(":pages-directory") {
-            cfg.pages_dir = v;
+            cfg.layout.pages = Directory::new(v);
         }
         match entries.and_then(edn::config_exclusions) {
             Ok(hidden) => cfg.hidden = hidden,
@@ -1310,7 +1332,7 @@ mod tests {
                     if cfg.hidden_parse_failed_closed || !cfg.hidden.is_empty() {
                         failures.push(format!("{source:?}"));
                     }
-                    assert_eq!(cfg.pages_dir, Config::default().pages_dir, "{source:?}");
+                    assert_eq!(cfg.pages_dir(), Config::default().pages_dir(), "{source:?}");
                 }
             }
         }
@@ -1369,11 +1391,13 @@ mod tests {
                         let cfg = Config::parse(&source);
                         if cfg.hidden != ["pages/Secret.md"]
                             || cfg.hidden_parse_failed_closed
-                            || cfg.pages_dir != "notes"
+                            || cfg.pages_dir() != "notes"
                         {
                             failures.push(format!(
                                 "{source:?} => hidden={:?}, closed={}, pages_dir={:?}",
-                                cfg.hidden, cfg.hidden_parse_failed_closed, cfg.pages_dir
+                                cfg.hidden,
+                                cfg.hidden_parse_failed_closed,
+                                cfg.pages_dir()
                             ));
                         }
                         assert!(
@@ -1480,10 +1504,11 @@ mod tests {
         ] {
             let source = format!("{read}{suffix}");
             let cfg = Config::parse(&source);
-            if cfg.hidden_parse_failed_closed != closed || cfg.pages_dir != pages_dir {
+            if cfg.hidden_parse_failed_closed != closed || cfg.pages_dir() != pages_dir {
                 failures.push(format!(
                     "{source:?}: expected ({closed}, {pages_dir}), got ({}, {})",
-                    cfg.hidden_parse_failed_closed, cfg.pages_dir
+                    cfg.hidden_parse_failed_closed,
+                    cfg.pages_dir()
                 ));
             }
         }
@@ -1952,7 +1977,7 @@ mod tests {
                       :journals-directory "diary"
                       :start-of-week 2}"#;
         let cfg = Config::parse(edn);
-        assert_eq!(cfg.journals_dir, "diary");
+        assert_eq!(cfg.journals_dir(), "diary");
         assert_eq!(cfg.start_of_week, 2);
     }
 }
@@ -1970,8 +1995,8 @@ mod commented_dirs_test {
  ;; :journals-directory "your-directory"
 }"#;
         let cfg = Config::parse(edn);
-        assert_eq!(cfg.journals_dir, "journals");
-        assert_eq!(cfg.pages_dir, "pages");
+        assert_eq!(cfg.journals_dir(), "journals");
+        assert_eq!(cfg.pages_dir(), "pages");
     }
 }
 

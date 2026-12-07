@@ -105,7 +105,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
         Resolved::Absent { id, .. } => id.as_str().to_owned(),
         other => panic!("not absent: {other:?}"),
     };
-    let day_file = format!("{}/{stem}.{ext}", config.journals_dir);
+    let day_file = format!("{}/{stem}.{ext}", config.journals_dir());
     assert_eq!(
         absent(Resolved::absent_day(&config, &format, day)),
         day_file
@@ -113,9 +113,9 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     assert_eq!(absent(resolve(&format.title(day), false)), day_file);
     assert_eq!(
         absent(resolve("notes", true)),
-        format!("{}/notes.{ext}", config.journals_dir)
+        format!("{}/notes.{ext}", config.journals_dir())
     );
-    let page_file = format!("{}/notes.{ext}", config.pages_dir);
+    let page_file = format!("{}/notes.{ext}", config.pages_dir());
     assert_eq!(absent(resolve("notes", false)), page_file);
     assert_eq!(absent(Resolved::absent_page(&config, "notes")), page_file);
 }

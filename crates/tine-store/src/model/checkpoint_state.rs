@@ -286,7 +286,7 @@ impl Graph {
         ));
         let (pages, _) = active_pages::capture(
             &physical_pages,
-            (&real_page_names, &config.journals_dir),
+            (&real_page_names, config.journals_dir()),
             None,
             &[],
         );

@@ -25,7 +25,7 @@ impl Store {
                 .into_iter()
                 .chain(snapshot.names.bucket(&title, PageKind::Journal).first())
                 .min_by(|a, b| {
-                    tine_names::compare_page_claimants(&snapshot.config.config.journals_dir, a, b)
+                    tine_names::compare_page_claimants(snapshot.config.config.journals_dir(), a, b)
                 })
                 .is_none_or(holds_day)
         } else {
@@ -86,7 +86,7 @@ impl Store {
                 if listed.iter().any(|claimant| claimant.path == entry.path) {
                     return listed[0].path == entry.path;
                 }
-                let journals_dir = &snapshot.config.config.journals_dir;
+                let journals_dir = snapshot.config.config.journals_dir();
                 return listed.iter().all(|claimant| {
                     tine_names::compare_page_claimants(journals_dir, entry, claimant).is_lt()
                 });
@@ -344,7 +344,7 @@ impl Snapshot {
                 };
                 // A journals-directory file is named by its file name alone; a
                 // day elsewhere is named by its bytes (CM SPEC §2.1).
-                if kind == ChangeKind::Modified && path.starts_with(graph.journals_path()) {
+                if kind == ChangeKind::Modified && graph.in_journals(&path) {
                     return None;
                 }
                 // A short-year title can be shared across centuries.
@@ -390,7 +390,7 @@ impl Snapshot {
             let previous = old.expect("name index from old generation");
             let mut list = Arc::clone(&previous.list);
             let mut claimants = Arc::clone(previous.names.claimants());
-            let journals_dir = graph.current_config().journals_dir.clone();
+            let journals_dir = graph.current_config().journals_dir().to_owned();
             for (kind, entry) in changed_names {
                 let path = entry.path.clone();
                 let buckets = Arc::make_mut(&mut claimants);
@@ -716,7 +716,7 @@ impl ChangeFeed {
         // Modified file with no previous name), and a file in any directory
         // may be a day (CM SPEC §2.1), so the day index patches what the page
         // list and claimants patch (`patch_journal_ids` keeps the days).
-        let journals_dir = self.graph.current_config().journals_dir.clone();
+        let journals_dir = self.graph.current_config().journals_dir().to_owned();
         let journal_files = |pending: &PendingFiles| -> Vec<PathBuf> {
             (pending.files().iter())
                 .map(|(id, _, _)| self.graph.root.join(id.as_str()))

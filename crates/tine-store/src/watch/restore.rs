@@ -127,7 +127,7 @@ impl WatchHandle {
             LoadStatus::Failed(_)
         ) {
             *self.core.journal_ids.lock().unwrap() = journal_ids_from_entries(
-                &self.core.graph.current_config().journals_dir,
+                self.core.graph.current_config().journals_dir(),
                 self.core.graph.list_pages_shared().as_ref(),
             );
             self.core.changes.rev()

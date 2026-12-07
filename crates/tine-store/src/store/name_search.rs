@@ -8,7 +8,7 @@ impl WholeGraph {
     /// scan; O(R log D + date-name alias lookups), R indexed reference names,
     /// D distinct referenced dates. Publications update the existing index.
     pub(super) fn referenced_journal_days(&self) -> Vec<Day> {
-        let journal_prefix = format!("{}/", self.config.config.journals_dir);
+        let journals = &self.config.config.layout.journals;
         self.graph
             .explicit_reference_names()
             .inspect(|_| {
@@ -28,9 +28,7 @@ impl WholeGraph {
                             .graph
                             .alias_owner_paths(&tine_names::page_key(spelling), None)
                             .is_some_and(|owners| {
-                                owners
-                                    .iter()
-                                    .any(|owner| !owner.starts_with(&journal_prefix))
+                                owners.iter().any(|owner| !journals.contains(owner))
                             })
                 }) {
                     return None;

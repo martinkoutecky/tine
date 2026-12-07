@@ -160,13 +160,13 @@ fn unreadable_config_reports_problem_without_changing_legacy_defaults() {
     std::fs::write(fixture.root().join("logseq/config.edn"), [0xff]).unwrap();
     let (store, _, state) = Store::open(fixture.root(), OpenOptions::default()).unwrap();
     assert!(state.problem.is_some());
-    assert_eq!(state.config.pages_dir, "pages");
+    assert_eq!(state.config.pages_dir(), "pages");
     assert_eq!(
         store.config().problem.unwrap().kind,
         std::io::ErrorKind::InvalidData
     );
     store.close();
-    assert_eq!(store.config().pages_dir, "pages");
+    assert_eq!(store.config().pages_dir(), "pages");
 }
 
 #[test]

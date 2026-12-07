@@ -303,8 +303,8 @@ impl BackupSource {
         let assets_dir_name = config.assets_directory_name.clone();
         Ok(Self {
             root,
-            journals_dir: config.journals_dir.clone(),
-            pages_dir: config.pages_dir.clone(),
+            journals_dir: config.journals_dir().to_owned(),
+            pages_dir: config.pages_dir().to_owned(),
             assets_dir_name,
             hidden: config.hidden.clone(),
             hidden_parse_failed_closed: config.hidden_parse_failed_closed,

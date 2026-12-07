@@ -60,7 +60,7 @@ impl NameClaims {
 
     pub fn empty(config: Config) -> Self {
         let format = Arc::new(config.journal_format());
-        let real_names = RealPageOwners::new(Arc::new(RealPageNames::new()), &config.journals_dir);
+        let real_names = RealPageOwners::new(Arc::new(RealPageNames::new()), config.journals_dir());
         Self::new(
             PathBuf::new(),
             Arc::new(config),
@@ -102,7 +102,7 @@ impl NameClaims {
             .into_iter()
             .flat_map(|kind| self.bucket(name, kind).iter().cloned())
             .collect();
-        entries.sort_by(|a, b| compare_page_claimants(&self.config.journals_dir, a, b));
+        entries.sort_by(|a, b| compare_page_claimants(self.config.journals_dir(), a, b));
         entries
     }
 
@@ -139,7 +139,7 @@ impl NameClaims {
             claimants: crate::claimants(self, &lookup),
             declarers: self.alias_declarers(name, day),
             spellings,
-            journals_dir: self.config.journals_dir.clone(),
+            journals_dir: self.config.journals_dir().to_owned(),
         }
     }
 

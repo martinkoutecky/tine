@@ -52,8 +52,8 @@ struct Settings {
 impl Settings {
     fn of(config: &Config) -> Self {
         Self {
-            pages: config.pages_dir.clone(),
-            journals: config.journals_dir.clone(),
+            pages: config.pages_dir().to_owned(),
+            journals: config.journals_dir().to_owned(),
             preferred: config.preferred_format,
             triple_lowbar: config.file_name_format == FileNameFormat::TripleLowbar,
             journal_file: config.journal_file_name_format.clone(),
@@ -62,9 +62,7 @@ impl Settings {
     }
 
     fn into_config(self) -> Config {
-        let mut config = Config::default();
-        config.pages_dir = self.pages;
-        config.journals_dir = self.journals;
+        let mut config = Config::default().with_directories(self.pages, self.journals);
         config.preferred_format = self.preferred;
         config.file_name_format = if self.triple_lowbar {
             FileNameFormat::TripleLowbar
@@ -342,7 +340,7 @@ impl NameEdits {
             let key = (entry.kind == PageKind::Journal, page_key(&entry.name));
             let mut bucket = buckets.get(&key).cloned().unwrap_or_default();
             let index = bucket.partition_point(|other| {
-                compare_page_claimants(&claims.config.journals_dir, other, &entry).is_lt()
+                compare_page_claimants(claims.config.journals_dir(), other, &entry).is_lt()
             });
             bucket.insert(index, entry);
             buckets.insert(key, bucket);

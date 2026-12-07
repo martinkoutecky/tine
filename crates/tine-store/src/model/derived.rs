@@ -371,9 +371,12 @@ impl Graph {
         if path_is_sync_conflict(&path) || !graph_text_eligible(&self.root, &path, &config) {
             return None;
         }
-        let (format, journals) = (self.current_journal_format(), self.journals_path());
-        let entry = listed_entry(self, (&format, &journals, config.file_name_format), path)?;
-        Some(entry)
+        let format = self.current_journal_format();
+        listed_entry(
+            self,
+            (&format, &config.layout.journals, config.file_name_format),
+            path,
+        )
     }
 
     /// The row `key`'s owner bytes give: its entry named from `bytes`, and
@@ -650,11 +653,7 @@ impl Graph {
         entries.retain(|entry| self.disk_sourced_in(memo, &entry.path));
         #[cfg(test)]
         crate::store::pause_at_hook(&self.certify_pause);
-        let formats = (
-            self.current_journal_format(),
-            self.journals_path(),
-            self.current_config().file_name_format,
-        );
+        let (format, config) = (self.current_journal_format(), self.current_config());
         for (key, bytes) in self.held.published() {
             if let Some(entry) = self.owned_entry(&key, &bytes) {
                 // As the listing: an ordinary-kind listing keeps a day only a
@@ -662,7 +661,8 @@ impl Graph {
                 let title_day = kind == Some(PageKind::Page)
                     && entry.kind == PageKind::Journal
                     && !super::page_identity::journal_listing_covers(
-                        (&formats.0, &formats.1, formats.2),
+                        (&format, &config),
+                        &self.root,
                         &entry.path,
                     );
                 if kind.is_none_or(|kind| kind == entry.kind) || title_day {

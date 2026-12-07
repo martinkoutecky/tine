@@ -24,6 +24,11 @@ impl Graph {
             .collect())
     }
 
+    pub(crate) fn in_journals(&self, path: &Path) -> bool {
+        let config = self.current_config();
+        config.layout.journals.contains_at(&self.root, path)
+    }
+
     /// Whether the unreadable graph-text entry `failed` (a row of
     /// [`Graph::unreadable_pages`]) could be the ordinary page whose
     /// `page_key` is `key`. Refusal `R-CREATE-UNREADABLE-OWNER`
@@ -54,7 +59,7 @@ impl Graph {
         }
         let stem = path.file_stem().and_then(|stem| stem.to_str());
         let fmt = self.current_config().file_name_format;
-        if path.starts_with(self.journals_path()) {
+        if self.in_journals(&path) {
             return false;
         }
         if stem.is_some_and(|stem| tine_names::page_key(&decode_page_name(stem, fmt)) == key) {
@@ -544,7 +549,7 @@ impl Graph {
     ) -> io::Result<bool> {
         let config = self.current_config();
         let format = self.current_journal_format();
-        let journals = self.journals_path();
+        let journals = &config.layout.journals;
         let mut possible = false;
         let mut failure = None;
         let errors = walk_graph_page_files(self, &self.root, &self.root, &config, |path| {
@@ -556,11 +561,11 @@ impl Graph {
             } else if let Some(name) = page {
                 let entry = listed_entry(
                     self,
-                    (&format, &journals, config.file_name_format),
+                    (&format, journals, config.file_name_format),
                     path.clone(),
                 );
                 let claimed = match entry {
-                    Some(entry) if path.starts_with(&journals) => Ok(Some(entry)),
+                    Some(entry) if journals.contains_at(&self.root, &path) => Ok(Some(entry)),
                     Some(mut entry) => effective_page_name(
                         &self.source,
                         &path,
@@ -717,16 +722,17 @@ pub(super) fn list_graph_pages_kind(
 /// or another file whose decoded file name is a date. The rows it does not
 /// cover are the files that are days only through their `title::`.
 pub(crate) fn journal_listing_covers(
-    (format, journals, name_format): (&JournalFormat, &Path, FileNameFormat),
+    (format, config): (&JournalFormat, &Config),
+    root: &Path,
     path: &Path,
 ) -> bool {
-    path.starts_with(journals)
+    config.layout.journals.contains_at(root, path)
         || path
             .file_stem()
             .and_then(|stem| stem.to_str())
             .is_some_and(|stem| {
                 format
-                    .parse_stem(&decode_page_name(stem, name_format))
+                    .parse_stem(&decode_page_name(stem, config.file_name_format))
                     .is_some()
             })
 }
@@ -738,20 +744,17 @@ fn list_pages(
     let mut entries = Vec::new();
     let root = &graph.root;
     let format = graph.current_journal_format();
-    let name_format = graph.current_config().file_name_format;
-    let journals = graph.journals_path();
     let config = graph.current_config();
+    let name_format = config.file_name_format;
     if !graph_text_directory_scannable(root, root, &config) {
         return (entries, Vec::new());
     }
     let mut failures = Vec::new();
     let walk_errors = walk_graph_page_files(graph, root, root, &config, |path| {
-        let in_journals = path.starts_with(&journals);
+        let in_journals = config.layout.journals.contains_at(root, &path);
         match kind {
             Some(PageKind::Page) if in_journals => return,
-            Some(PageKind::Journal)
-                if !journal_listing_covers((&format, &journals, name_format), &path) =>
-            {
+            Some(PageKind::Journal) if !journal_listing_covers((&format, &config), root, &path) => {
                 return
             }
             _ => {}
@@ -787,7 +790,7 @@ fn list_pages(
         // `list_graph_pages_kind`).
         let title_day = kind == Some(PageKind::Page)
             && claimed == PageKind::Journal
-            && !journal_listing_covers((&format, &journals, name_format), &path);
+            && !journal_listing_covers((&format, &config), root, &path);
         if kind.is_some_and(|kind| kind != claimed) && !title_day {
             return;
         }
@@ -840,9 +843,8 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
     let mut stamps = HashMap::new();
     let root = &graph.root;
     let format = graph.current_journal_format();
-    let name_format = graph.current_config().file_name_format;
-    let journals = graph.journals_path();
     let config = graph.current_config();
+    let formats = (&*format, &config.layout.journals, config.file_name_format);
     if !graph_text_directory_scannable(root, root, &config) {
         return (entries, tracked_only, Vec::new(), stamps);
     }
@@ -859,7 +861,7 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
             tracked_only.push(path);
             return;
         }
-        entries.extend(listed_entry(graph, (&format, &journals, name_format), path));
+        entries.extend(listed_entry(graph, formats, path));
     });
     (entries, tracked_only, errors, stamps)
 }
@@ -872,11 +874,15 @@ pub(crate) fn launch_listing_walk(graph: &Graph) -> LaunchListing {
 /// listing.
 pub(super) fn listed_entry(
     graph: &Graph,
-    (format, journals, name_format): (&JournalFormat, &Path, FileNameFormat),
+    (format, journals, name_format): (
+        &JournalFormat,
+        &tine_config::layout::Directory,
+        FileNameFormat,
+    ),
     path: PathBuf,
 ) -> Option<PageEntry> {
     let stem = path.file_stem().and_then(|stem| stem.to_str())?;
-    let (name, kind, date_key) = if path.starts_with(journals) {
+    let (name, kind, date_key) = if journals.contains_at(&graph.root, &path) {
         let (name, date_key) = super::journal_stem_name(format, stem);
         (name, PageKind::Journal, date_key)
     } else {

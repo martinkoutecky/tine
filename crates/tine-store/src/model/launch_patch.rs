@@ -107,7 +107,8 @@ impl Graph {
         let mut racy = std::collections::HashSet::new();
         // Successful reads name their own parsed rows. Retain just the
         // physical names for unreadable, unparsed or withheld pages.
-        let journals = self.journals_path();
+        let config = self.current_config();
+        let journals = &config.layout.journals;
         let mut discovery: Vec<(tine_names::FileId, crate::IoError)> = Vec::new();
         // Per-file phase time accumulates across the worker threads (atomics, no
         // allocation): read/parse/stat are summed THREAD time, so with N workers
@@ -152,7 +153,7 @@ impl Graph {
                 // launch diff reconciles whatever is there now.
                 Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
                 Err(error) => {
-                    if !e.path.starts_with(&journals) {
+                    if !journals.contains_at(&self.root, &e.path) {
                         name_failure = Some(io::Error::new(error.kind(), error.to_string()));
                     }
                     let result = PageParseFailure::unreadable(
@@ -413,7 +414,7 @@ impl Graph {
     fn rederive(&self, pass: &mut LaunchPass, paths: &BTreeSet<PathBuf>) -> Option<()> {
         let config = self.current_config();
         let format = self.current_journal_format();
-        let journals = self.journals_path();
+        let journals = &config.layout.journals;
         for path in paths {
             // A config change rereads every page (eligibility, formats).
             if *path == self.root.join("logseq/config.edn") {
@@ -442,7 +443,7 @@ impl Graph {
             pass.racy.insert(path.clone());
             let listed = page_identity::graph_text_eligible(&self.root, path, &config)
                 .then(|| {
-                    let formats = (&*format, journals.as_path(), config.file_name_format);
+                    let formats = (&*format, journals, config.file_name_format);
                     page_identity::listed_entry(self, formats, path.clone())
                 })
                 .flatten();
@@ -471,7 +472,7 @@ impl Graph {
                 Ok(content) => content,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => {
-                    if !path.starts_with(&journals) {
+                    if !journals.contains_at(&self.root, path) {
                         let failure = io::Error::new(error.kind(), error.to_string());
                         pass.discovery
                             .push((tine_names::FileId::from(rel.clone()), failure.into()));

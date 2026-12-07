@@ -393,11 +393,7 @@ impl<'a> PagePlan<'a> {
                 // Reject an unreadable replacement before further native
                 // validation walks; its byte bound is already known.
                 validation::page_bytes(&file, &new)?;
-                if file
-                    .as_str()
-                    .starts_with(&format!("{}/", self.store.config().pages_dir))
-                    && !merge
-                {
+                if !merge && config.layout.pages.contains(file.as_str()) {
                     validation::title_identity(
                         &old,
                         &new,
@@ -472,10 +468,10 @@ impl<'a> PagePlan<'a> {
                     (None, Some(_)) => unreachable!(),
                 };
                 if let (Some(old), Some(new)) = (&old, &new) {
-                    if let Some(map) = renames.as_ref().filter(|_| {
-                        file.as_str()
-                            .starts_with(&format!("{}/", self.store.config().pages_dir))
-                    }) {
+                    if let Some(map) = renames
+                        .as_ref()
+                        .filter(|_| config.layout.pages.contains(file.as_str()))
+                    {
                         validation::title_identity(
                             old,
                             new,

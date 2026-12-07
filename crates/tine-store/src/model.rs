@@ -916,7 +916,7 @@ impl ReadSnapshot {
         let physical_changed_paths = changed_paths;
         let (pages, semantic_paths) = active_pages::capture(
             &physical_pages,
-            (&real_page_names, &config.journals_dir),
+            (&real_page_names, config.journals_dir()),
             old,
             changed_paths,
         );
@@ -2698,8 +2698,8 @@ impl Graph {
     /// adds the existing-prefix walk, ⌈log₂ depth⌉ + 1 `lstat`s at most.
     pub(crate) fn check_layout(&self) -> io::Result<()> {
         let dirs = [
-            (self.config.journals_dir.as_str(), "journals"),
-            (self.config.pages_dir.as_str(), "pages"),
+            (self.config.journals_dir(), "journals"),
+            (self.config.pages_dir(), "pages"),
             ("logseq", "logseq"),
             ("publish", "publish"),
         ];
@@ -2740,8 +2740,8 @@ impl Graph {
     }
 
     pub(crate) fn validate_config_layout(&self, config: &Config) -> io::Result<()> {
-        validate_managed_dir(&self.root, &config.journals_dir, "journals")?;
-        validate_managed_dir(&self.root, &config.pages_dir, "pages")
+        validate_managed_dir(&self.root, config.journals_dir(), "journals")?;
+        validate_managed_dir(&self.root, config.pages_dir(), "pages")
     }
 
     #[cfg(test)]
@@ -2840,8 +2840,8 @@ impl Graph {
     ) -> Result<Graph, CheckedOpenError> {
         let mut graph = Self::open_inner(root);
         graph.check_layout()?;
-        validate_managed_dir(&graph.root, &graph.config.journals_dir, "journals")?;
-        validate_managed_dir(&graph.root, &graph.config.pages_dir, "pages")?;
+        validate_managed_dir(&graph.root, graph.config.journals_dir(), "journals")?;
+        validate_managed_dir(&graph.root, graph.config.pages_dir(), "pages")?;
         validate_managed_dir(&graph.root, "logseq", "logseq")?;
         validate_managed_dir(&graph.root, "publish", "publish")?;
         if let Some(resolved) = Self::external_assets_target(&graph.root)? {
@@ -3057,13 +3057,14 @@ impl Graph {
         self.cache_generation() != mark.0
     }
 
+    #[cfg(test)]
     pub(crate) fn journals_path(&self) -> PathBuf {
-        self.root.join(&self.current_config().journals_dir)
+        self.root.join(self.current_config().journals_dir())
     }
 
     #[cfg(test)]
     pub(crate) fn pages_path(&self) -> PathBuf {
-        self.root.join(&self.current_config().pages_dir)
+        self.root.join(self.current_config().pages_dir())
     }
 
     /// Graph-root-relative, forward-slashed path for an absolute file path inside
@@ -3137,7 +3138,7 @@ impl Graph {
                 PageKind::Journal,
                 &self.current_journal_format(),
                 self.current_config().file_name_format,
-                &self.current_config().journals_dir,
+                self.current_config().journals_dir(),
             )
             .into_iter()
             .filter(|e| e.date_key.is_some())
@@ -3147,7 +3148,7 @@ impl Graph {
         // a `yyyy_MM_dd` file) must appear ONCE — both files resolve to the same
         // page name, so otherwise the day renders twice. The stray stays visible
         // via tine_graph_features::journals::journal_conflicts for reconciliation.
-        let mut js = dedup_journal_days(&self.current_config().journals_dir, raw);
+        let mut js = dedup_journal_days(self.current_config().journals_dir(), raw);
         js.sort_by_key(|e| std::cmp::Reverse(e.date_key.unwrap_or(0)));
         js
     }
@@ -3847,11 +3848,12 @@ impl Graph {
 
     /// The page entry `path` names, its page name from `text` when given.
     pub(crate) fn page_entry_in(&self, path: &Path, text: Option<&str>) -> Option<PageEntry> {
-        if !graph_text_eligible(&self.root, path, &self.current_config()) {
+        let config = self.current_config();
+        if !graph_text_eligible(&self.root, path, &config) {
             return None;
         }
         let stem = path.file_stem().and_then(|s| s.to_str())?;
-        let entry = if path.starts_with(self.journals_path()) {
+        let entry = if config.layout.journals.contains_at(&self.root, path) {
             let (name, date_key) = journal_stem_name(&self.current_journal_format(), stem);
             PageEntry {
                 name,
@@ -3861,8 +3863,7 @@ impl Graph {
                 path: path.to_path_buf(),
             }
         } else {
-            let name =
-                self.discover_page_name(path, stem, self.current_config().file_name_format, text)?;
+            let name = self.discover_page_name(path, stem, config.file_name_format, text)?;
             let (name, kind, date_key) =
                 tine_names::claims::page_file_claim(&self.current_journal_format(), name);
             PageEntry {
@@ -6248,8 +6249,8 @@ mod tests {
             PageKind::Page => g.pages_path(),
         };
         let rel_dir = match kind {
-            PageKind::Journal => &g.config.journals_dir,
-            PageKind::Page => &g.config.pages_dir,
+            PageKind::Journal => g.config.journals_dir(),
+            PageKind::Page => g.config.pages_dir(),
         };
         let matches: Vec<PageEntry> = list_md(
             &dir,

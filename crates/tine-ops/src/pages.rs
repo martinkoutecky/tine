@@ -67,17 +67,7 @@ pub fn source_path_for_os_handoff(
     path: Option<&str>,
 ) -> Result<std::path::PathBuf, PageReadError> {
     let id = if let Some(path) = path.filter(|path| !path.trim().is_empty()) {
-        let config = store.config();
-        let file = [
-            (Area::Pages, config.pages_dir.as_str()),
-            (Area::Journals, config.journals_dir.as_str()),
-        ]
-        .into_iter()
-        .find_map(|(area, dir)| {
-            path.strip_prefix(&format!("{dir}/"))
-                .and_then(|rel| store.file_id(area, rel).ok())
-        })
-        .ok_or_else(|| {
+        let file = text_file(store, path).map_err(|_| {
             PageReadError::Store(StoreError::InvalidTarget("invalid page path".into()))
         })?;
         store.as_page(&file).ok_or_else(|| {
@@ -330,21 +320,19 @@ fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
     tine_store::parsed_text::read(store, file)
 }
 
-fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
-    let config = store.config();
-    for (area, dir) in [
-        (Area::Pages, &config.pages_dir),
-        (Area::Journals, &config.journals_dir),
-    ] {
-        if let Some(tail) = rel.strip_prefix(&format!("{dir}/")) {
-            if let Ok(file) = store.file_id(area, tail) {
-                if tine_store::is_graph_text(&file) {
-                    return Ok(file);
-                }
-            }
-        }
-    }
-    Err(error(io::ErrorKind::InvalidInput, "invalid file path"))
+/// Validate a graph text ID accepted by the configured pages or journals area.
+/// Cost O(path length), with no I/O.
+pub fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
+    let invalid = || error(io::ErrorKind::InvalidInput, "invalid file path");
+    let (area, tail) = store
+        .config()
+        .layout
+        .file_id_parts(rel, [Area::Pages, Area::Journals])
+        .ok_or_else(invalid)?;
+    let file = store.file_id(area, tail).map_err(|_| invalid())?;
+    tine_store::is_graph_text(&file)
+        .then_some(file)
+        .ok_or_else(invalid)
 }
 
 /// Rename a page and its file-backed namespace descendants in one transaction.

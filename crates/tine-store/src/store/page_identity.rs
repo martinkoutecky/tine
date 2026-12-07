@@ -2,13 +2,6 @@
 
 use super::*;
 
-// File ids are slash-separated, already validated lexical paths. Test the
-// component boundary without allocating a directory prefix on every read.
-fn in_directory(path: &str, directory: &str) -> bool {
-    path.strip_prefix(directory)
-        .is_some_and(|tail| tail.starts_with('/'))
-}
-
 impl Store {
     /// The file-name listing answer: read a page by effective name, or a day
     /// by any accepted spelling (its files in any directory, CM SPEC §2.1),
@@ -199,7 +192,7 @@ impl Store {
         self.validate_file_with_config(file, &self.graph.current_config())
     }
 
-    fn validate_file_with_config(
+    pub(super) fn validate_file_with_config(
         &self,
         file: &FileId,
         config: &tine_config::Config,
@@ -224,8 +217,7 @@ impl Store {
         }
         // D-20261026-GI: only this fixed graph-root non-page file joins the
         // existing areas, for autocommit's guarded ignore-rule append.
-        if !in_directory(path, &config.pages_dir)
-            && !in_directory(path, &config.journals_dir)
+        if config.layout.file_id_parts(path, [(), ()]).is_none()
             && !path.starts_with("assets/")
             && !path.starts_with("logseq/")
             && !crate::model::graph_text_relative_eligible(path, config)
@@ -237,13 +229,12 @@ impl Store {
     }
 
     pub(super) fn area_root(&self, file: &FileId) -> Result<PathBuf, StoreError> {
-        self.validate_file(file)?;
         let path = file.as_str();
         let config = self.graph.current_config();
-        let area = if in_directory(path, &config.pages_dir) {
-            config.pages_dir.as_str()
-        } else if in_directory(path, &config.journals_dir) {
-            config.journals_dir.as_str()
+        self.validate_file_with_config(file, &config)?;
+        let areas = [config.pages_dir(), config.journals_dir()];
+        let area = if let Some((area, _)) = config.layout.file_id_parts(path, areas) {
+            area
         } else if path == ".gitignore" || crate::model::graph_text_relative_eligible(path, &config)
         {
             return Ok(self.graph.root.clone());

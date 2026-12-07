@@ -91,6 +91,7 @@ icon:: 🗄️
 	- **Mark page seen** is in the page's actions menu and the command palette; **Mark whole graph seen** is in the command palette and Settings → **Graph**; **Forget seen state** (Settings → **Graph**) clears what this device remembers, after which every page compares against the moment you press it. The record lives on this device only, never in the graph and never synced.
 - ## Trash
 	- Deleting a page or journal moves the file to `logseq/.tine-trash/pages/` or `logseq/.tine-trash/journals/`, not permanent deletion. Its name gains a timestamp followed by `__`.
+	- A single trailing slash in a configured folder has the same meaning for trash placement as the plain folder spelling.
 	- Duplicate journal files you trash and unused media from an orphan scan land there too, and discarded sync-conflict copies and a file's pre-resolution version go to `logseq/.tine-trash/conflicts/`.
 	- To restore something, open the matching typed folder, remove the timestamp and `__` from its name, then move it into `pages/`, `journals/`, or `assets/` with your file manager. Tine picks it up like any external change.
 	- Settings → **Files** → **Orphaned media** (**Scan for orphans**) can find media no block links to (a deleted block keeps its files, so unused media accumulates) and trash it, and **Empty asset trash** deletes *asset* trash permanently — page, journal, and conflict recovery files are always kept.

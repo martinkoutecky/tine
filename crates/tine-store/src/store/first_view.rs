@@ -91,7 +91,7 @@ impl Store {
 
     pub(crate) fn refresh_journal_ids(&self) {
         let found = journal_ids_from_entries(
-            &self.graph.current_config().journals_dir,
+            self.graph.current_config().journals_dir(),
             self.graph.list_pages_shared().as_ref(),
         );
         *self.journal_ids.lock().unwrap() = found;
@@ -109,7 +109,7 @@ impl ChangeFeed {
     /// The day index from the journal directory's file names (no file opened).
     fn refresh_journal_names(&self) {
         *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
-            &self.graph.current_config().journals_dir,
+            self.graph.current_config().journals_dir(),
             &self.graph.scan_journal_names(),
         );
     }

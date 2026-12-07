@@ -1220,34 +1220,24 @@ impl<'a> PagePlan<'a> {
 
     fn trash_id(&self, file: &FileId) -> FileId {
         let rel = file.as_str();
-        let page_area = rel
-            .starts_with(&format!("{}/", self.store.graph.current_config().pages_dir))
-            || rel.starts_with(&format!(
-                "{}/",
-                self.store.graph.current_config().journals_dir
-            ));
-        let stem = Path::new(rel)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
-        let kind = if page_area && tine_core::model::is_sync_conflict(stem) {
+        let config = self.store.graph.current_config();
+        let layout = &config.layout;
+        let path = Path::new(rel);
+        let in_pages = layout.pages.contains(rel);
+        let in_journals = layout.journals.contains(rel);
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        let kind = if (in_pages || in_journals) && tine_core::model::is_sync_conflict(stem) {
             "conflicts"
-        } else if rel.starts_with(&format!("{}/", self.store.graph.current_config().pages_dir)) {
+        } else if in_pages {
             "pages"
-        } else if rel.starts_with(&format!(
-            "{}/",
-            self.store.graph.current_config().journals_dir
-        )) {
+        } else if in_journals {
             "journals"
         } else if rel.starts_with("assets/") {
             "assets"
         } else {
             "other"
         };
-        let name = Path::new(rel)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("file");
+        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
         FileId::from(format!(
             "logseq/.tine-trash/{kind}/{}",
             tine_files::atomic_file::prefixed_name(&format!("{}__", trash_stamp()), name)

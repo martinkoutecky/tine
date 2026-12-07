@@ -915,7 +915,7 @@ impl Store {
         let writer = Arc::new(Mutex::new(()));
         let load = Arc::new(LoadState::new(LoadStatus::Ready));
         let journal_ids = Arc::new(Mutex::new(journal_ids_from_entries(
-            &graph.current_config().journals_dir,
+            graph.current_config().journals_dir(),
             graph.list_pages_shared().as_ref(),
         )));
         let config_state = Arc::new(RwLock::new(ConfigState::of(
@@ -1166,7 +1166,8 @@ impl Store {
                 })?;
         graph.install_live_config();
         let journals = graph.scan_journal_names();
-        let journal_ids = journal_ids_from_entries(&graph.current_config().journals_dir, &journals);
+        let journal_ids =
+            journal_ids_from_entries(graph.current_config().journals_dir(), &journals);
         let problem = graph.config_read_problem.clone();
         let mut config = ConfigState::of(&graph, Arc::new(graph.config.clone()), problem);
         config.source = graph.config_source.take();
@@ -1710,16 +1711,17 @@ impl Store {
         if area == Area::Meta && rel.starts_with(".tine-") {
             return Err(StoreError::InvalidTarget(rel.into()));
         }
+        let config = self.graph.current_config();
         let directory = match area {
-            Area::Pages => &self.graph.current_config().pages_dir,
-            Area::Journals => &self.graph.current_config().journals_dir,
+            Area::Pages => config.pages_dir(),
+            Area::Journals => config.journals_dir(),
             Area::Assets => "assets",
             Area::Meta => "logseq",
             Area::Trash => "logseq/.tine-trash",
             Area::Graph => return self.graph_text_file_id(rel),
         };
         let id = FileId::from(format!("{directory}/{rel}"));
-        self.validate_file(&id)?;
+        self.validate_file_with_config(&id, &config)?;
         Ok(id)
     }
 
@@ -1815,11 +1817,14 @@ impl Store {
             self.file_id(area, rel)?;
         }
         let root = match area {
-            Area::Pages => self.graph.root.join(&self.graph.current_config().pages_dir),
+            Area::Pages => self
+                .graph
+                .root
+                .join(self.graph.current_config().pages_dir()),
             Area::Journals => self
                 .graph
                 .root
-                .join(&self.graph.current_config().journals_dir),
+                .join(self.graph.current_config().journals_dir()),
             Area::Assets => {
                 let live = match canonical_existing_path(&self.graph.root.join("assets")) {
                     Ok(path) => path,

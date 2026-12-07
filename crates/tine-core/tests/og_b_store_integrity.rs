@@ -19,7 +19,7 @@ fn config_reads_only_direct_entries_at_each_map_level() {
                          :enabled-in-all-blocks false}}"#,
     );
     assert_eq!(config.favorites, ["Real"]);
-    assert_eq!(config.pages_dir, "real-pages");
+    assert_eq!(config.pages_dir(), "real-pages");
     assert_eq!(config.preferred_format, Format::Md);
     assert_eq!(
         config.shortcuts["cmd"],
@@ -44,7 +44,7 @@ fn config_strings_share_the_edn_decoder() {
     );
     assert_eq!(config.favorites, ["A", "A", "😀"]);
     assert_eq!(config.hidden, config.favorites);
-    assert_eq!(config.pages_dir, "pages");
+    assert_eq!(config.pages_dir(), "pages");
     assert_eq!(config.default_home.as_deref(), Some("A"));
     assert_eq!(config.default_journal_template.as_deref(), Some("A"));
     assert_eq!(config.shortcuts["cmd"], ShortcutBinding::Single("A".into()));
@@ -91,10 +91,10 @@ fn config_values_come_from_the_shared_edn_reader() {
 #[test]
 fn a_torn_later_form_does_not_relocate_an_already_read_directory() {
     let config = Config::parse(r#"{:pages-directory "archive" :favorites ["Real"] :unfinished ["#);
-    assert_eq!(config.pages_dir, "archive");
+    assert_eq!(config.pages_dir(), "archive");
     assert_eq!(config.favorites, ["Real"]);
     let nested = Config::parse(
         r#"{:extension {:pages-directory "shadow"} :pages-directory "archive" :unfinished ["#,
     );
-    assert_eq!(nested.pages_dir, "archive");
+    assert_eq!(nested.pages_dir(), "archive");
 }

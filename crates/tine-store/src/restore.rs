@@ -230,8 +230,8 @@ impl Store {
                     let config = tine_config::Config::parse(text);
                     self.graph.validate_config_layout(&config)?;
                     let current = self.graph.current_config();
-                    if config.pages_dir != current.pages_dir
-                        || config.journals_dir != current.journals_dir
+                    if config.pages_dir() != current.pages_dir()
+                        || config.journals_dir() != current.journals_dir()
                     {
                         return Err(io::Error::new(
                             io::ErrorKind::InvalidInput,
@@ -251,11 +251,11 @@ impl Store {
         for (label, path) in [
             (
                 "journals",
-                root_path.join(&self.graph.current_config().journals_dir),
+                root_path.join(self.graph.current_config().journals_dir()),
             ),
             (
                 "pages",
-                root_path.join(&self.graph.current_config().pages_dir),
+                root_path.join(self.graph.current_config().pages_dir()),
             ),
             ("config", root_path.join("logseq/config.edn")),
         ] {
@@ -281,10 +281,10 @@ impl Store {
         // resolved here, before any recovery area is reserved.
         let destinations = files.iter().map(|file| match file.area {
             Area::Pages => root_path
-                .join(&self.graph.current_config().pages_dir)
+                .join(self.graph.current_config().pages_dir())
                 .join(&file.rel),
             Area::Journals => root_path
-                .join(&self.graph.current_config().journals_dir)
+                .join(self.graph.current_config().journals_dir())
                 .join(&file.rel),
             Area::Assets => assets_path.join(&file.rel),
             Area::Graph => root_path.join(&file.rel),
@@ -346,13 +346,13 @@ impl Store {
                 (
                     Area::Journals,
                     "restore journals failed",
-                    config.journals_dir.as_str(),
+                    config.journals_dir(),
                     "journals",
                 ),
                 (
                     Area::Pages,
                     "restore pages failed",
-                    config.pages_dir.as_str(),
+                    config.pages_dir(),
                     "pages",
                 ),
             ],

@@ -263,7 +263,7 @@ fn an_unsafe_delivered_config_keeps_the_served_one_and_pages_stay_observed() {
         external_change_naming(&subscription, "pages/Seen.md", Duration::from_secs(10)),
         "a refused config must not stop page observation"
     );
-    assert_eq!(store.config().pages_dir, "pages");
+    assert_eq!(store.config().pages_dir(), "pages");
     assert_eq!(store.config().preferred_format.ext(), "md");
     store.close();
     drop(store);
