@@ -17,6 +17,7 @@ import { dismissToast, pushToast, toasts } from "../../toasts";
 import { clearOnBindingInvalidated } from "../../binding";
 import { blockHasFoldableBody, blockHasPageEmbed } from "./blocks";
 import { queryOptionFolds, storedFold } from "./queryFoldOption";
+import { applyOutlineChange, outlineChange } from "../kernel";
 
 /** Pure Markdown property rewrite for one compound store mutation. It scans only
  * the canonical head (title — or, when the first line is itself a property, no
@@ -243,37 +244,36 @@ export function setPageProperty(pageName: string, key: string, value: string | n
   if (!edit) return;
   if (key.toLowerCase() === "title") noteTitleIdentityIntent(pageName);
   pushUndo(`pageprop:${pageName}:${key}`, [pageName]);
-  setDoc(produce(edit));
+  edit();
   markDirty(pageName, "save-block");
 }
 
-/** {@link setPageProperty}'s text change alone, against the page as it stands
- *  now, for a caller that applies it with `setDoc(produce(edit))` in the same
+/** {@link setPageProperty}'s change alone, against the page as it stands
+ *  now, for a caller that applies it in the same
  *  tick inside its own edit (no undo step, dirty mark or save of its own).
  *  `header`: the page-header root a caller decided earlier (the day move's
  *  plan, which an edit since may have emptied), instead of {@link pageHeaderRoot} now.
  *  Null: no change, or the page is missing or read-only. O(property text). */
-export function pagePropertyEdit(pageName: string, key: string, value: string | null, header?: Node | null): ((s: DocState) => void) | null {
+export function pagePropertyEdit(pageName: string, key: string, value: string | null, header?: Node | null): (() => void) | null {
   const idx = doc.pages.findIndex((x) => x.name === pageName);
   if (idx < 0 || !pageWritable(pageName)) return null;
   const page = doc.pages[idx];
   const parts = pagePropertyParts(page, null, header);
   const next = pagePartsWithProperty(parts.map((part) => part.text), page.format, key, value);
   if (next.every((text, i) => text === parts[i].text)) return null;
-  return (s) => {
+  const removed = parts.find((part, i) => part.kind === "root" && part.text !== "" && next[i] === ""
+    && doc.byId[part.id].originatedFromPageHeader && doc.byId[part.id].children.length === 0);
+  const change = removed?.kind === "root" ? outlineChange({ verb: "remove_page_header", key: removed.id }, [pageName]) : null;
+  if (change && "refused" in change) return null;
+  const update = (s: DocState) => {
     parts.forEach((part, i) => {
-      if (next[i] === part.text) return;
+      if (next[i] === part.text || part === removed) return;
       if (part.kind === "preBlock") {
         s.pages[idx].preBlock = next[i].trim() === "" ? null : next[i];
-        return;
-      }
-      const node = s.byId[part.id];
-      if (node.originatedFromPageHeader && next[i] === "" && node.children.length === 0) {
-        if (s.pages[idx].roots[0] === part.id) s.pages[idx].roots.shift();
-        delete s.byId[part.id];
       } else writeRaw(s, part.id, next[i]);
     });
   };
+  return () => change ? applyOutlineChange(change, update) : setDoc(produce(update));
 }
 
 /** Where page `page`'s header ends, as the parser answered it (D-20261119-PG):
@@ -303,23 +303,12 @@ export function beginPageHeaderEdit(pageName: string): string | null {
   const split = splitPagePreamble(page.preBlock);
   if (!split.properties || !isPageHeaderPropertiesOnly(split.properties)) return null;
   const id = freshId();
-  setDoc(
-    produce((s) => {
-      const index = s.pages.findIndex((p) => p.name === pageName);
-      s.pages[index].preBlock = split.remainder;
-      s.byId[id] = {
-        id,
-        raw: split.properties!,
-        collapsed: false,
-        parent: null,
-        page: pageName,
-        children: [],
-        originatedFromPageHeader: true,
-        headerOpening: split.content,
-      };
-      s.pages[index].roots.unshift(id);
-    })
-  );
+  const change = outlineChange({ verb: "insert_page_start", page: pageName, key: id, raw: split.properties, header: true }, [pageName]);
+  if ("refused" in change) return null;
+  applyOutlineChange(change, (s) => {
+    s.pages.find((p) => p.name === pageName)!.preBlock = split.remainder;
+    s.byId[id].headerOpening = split.content;
+  });
   return id;
 }
 
@@ -331,16 +320,8 @@ export function finishPageHeaderEdit(id: string): void {
   dropHeaderLeadingBlankLines(id);
   const node = doc.byId[id];
   if (!node?.originatedFromPageHeader || node.raw !== "" || node.children.length > 0 || graphRewriteFrozen()) return;
-  // Only the page's first root is its header; a marked node pushed below another
-  // block is an ordinary block and stays where it is.
-  if (pageByName(node.page)?.roots[0] !== id) return;
-  setDoc(
-    produce((s) => {
-      const page = s.pages.find((p) => p.name === node.page);
-      if (page?.roots[0] === id) page.roots.shift();
-      delete s.byId[id];
-    })
-  );
+  const change = outlineChange({ verb: "remove_page_header", key: id }, [node.page]);
+  if (!("refused" in change)) applyOutlineChange(change);
 }
 
 /** On leaving the header editor, drop the blank lines Enter left at its start
@@ -437,19 +418,15 @@ export function promotePagePreamble(pageName: string): string | null {
   if (!page || !pageWritable(pageName)) return null;
   const { properties, content } = pageOpening(page);
   if (!content) return null;
-  pushUndo(`promote-preamble:${pageName}`, [pageName]);
+  const header = doc.byId[page.roots[0]];
   const id = freshId();
-  setDoc(
-    produce((s) => {
-      const index = s.pages.findIndex((p) => p.name === pageName);
-      const header = s.byId[s.pages[index].roots[0]];
-      // A header editor's root keeps the header; its pre-block is this text.
-      s.pages[index].preBlock = header?.originatedFromPageHeader ? null : properties;
-      s.byId[id] = { id, raw: content, collapsed: false, parent: null, page: pageName, children: [] };
-      if (header?.originatedFromPageHeader) header.headerOpening = null;
-      s.pages[index].roots.splice(header?.originatedFromPageHeader ? 1 : 0, 0, id);
-    })
-  );
+  const change = outlineChange({ verb: "insert_page_start", page: pageName, key: id, raw: content, header: false }, [pageName]);
+  if ("refused" in change) return null;
+  pushUndo(`promote-preamble:${pageName}`, [pageName]);
+  applyOutlineChange(change, (s) => {
+    s.pages.find((p) => p.name === pageName)!.preBlock = header?.originatedFromPageHeader ? null : properties;
+    if (header?.originatedFromPageHeader) s.byId[header.id].headerOpening = null;
+  });
   markDirty(pageName, ["save-block", "insert-blocks"]);
   return id;
 }

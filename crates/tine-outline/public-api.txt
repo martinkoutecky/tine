@@ -503,6 +503,11 @@ pub tine_outline::outline::Verb::InsertOutline::blocks: alloc::vec::Vec<tine_out
 pub tine_outline::outline::Verb::InsertOutline::live_ids: alloc::vec::Vec<alloc::string::String>
 pub tine_outline::outline::Verb::InsertOutline::place: tine_outline::outline::Place
 pub tine_outline::outline::Verb::InsertOutline::reuse: core::option::Option<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::InsertPageStart
+pub tine_outline::outline::Verb::InsertPageStart::header: bool
+pub tine_outline::outline::Verb::InsertPageStart::key: tine_outline::outline::Key
+pub tine_outline::outline::Verb::InsertPageStart::page: alloc::string::String
+pub tine_outline::outline::Verb::InsertPageStart::raw: alloc::string::String
 pub tine_outline::outline::Verb::Merge
 pub tine_outline::outline::Verb::Merge::absorbed: tine_outline::outline::Key
 pub tine_outline::outline::Verb::Merge::absorbed_referenced: bool
@@ -529,6 +534,9 @@ pub tine_outline::outline::Verb::Outdent
 pub tine_outline::outline::Verb::Outdent::keys: alloc::vec::Vec<tine_outline::outline::Key>
 pub tine_outline::outline::Verb::Outdent::logical: bool
 pub tine_outline::outline::Verb::Outdent::retain: alloc::vec::Vec<tine_outline::outline::Key>
+pub tine_outline::outline::Verb::RemovePageHeader
+pub tine_outline::outline::Verb::RemovePageHeader::key: tine_outline::outline::Key
+pub tine_outline::outline::Verb::RemovePageHeader::successor: core::option::Option<tine_outline::outline::Key>
 pub tine_outline::outline::Verb::ReplaceChildOrders
 pub tine_outline::outline::Verb::ReplaceChildOrders::orders: alloc::vec::Vec<(tine_outline::outline::Key, alloc::vec::Vec<tine_outline::outline::Key>)>
 pub tine_outline::outline::Verb::Split

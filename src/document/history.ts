@@ -12,6 +12,7 @@ import { invalidateAllMatrixDimensions } from "../sheet/matrix";
 import { pageWritable } from "./edits/properties";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToast } from "../toasts";
+import { applyOutlineChange, outlineChange } from "./kernel";
 
 // ---------------------------------------------------------------------------
 // Undo / redo (snapshot-based; typing in one block coalesces to one step)
@@ -41,8 +42,9 @@ interface RawEntry {
   /** A transient page-header node can legitimately disappear when its text is
    * deleted. Carry the structural shell on its normal O(1) typing undo entry so
    * Undo can restore it and Redo can remove it again without an extra step. */
-  headerRoot?: { node: Node; rootIndex: number };
-  removeHeaderOnApply?: boolean;
+  headerRoot?: Node;
+  /** Present when Redo removes the header. Holds any mark displaced by Undo. */
+  reexposeHeader?: string | null;
   context: HistoryContext;
   /** Page-instance generations this entry was recorded against (GH #305). */
   instances: Record<string, number>;
@@ -330,9 +332,6 @@ export function pushRawUndo(id: string, prevRaw: string) {
   const tag = `type:${id}`;
   if (tag === lastUndoTag) return; // mid-burst: keep the first (pre-burst) raw
   const node = doc.byId[id];
-  const rootIndex = node.originatedFromPageHeader
-    ? (pageByName(node.page)?.roots.indexOf(id) ?? -1)
-    : -1;
   undoStack.push({
     kind: "raw",
     id,
@@ -340,7 +339,7 @@ export function pushRawUndo(id: string, prevRaw: string) {
     page: node.page,
     context: captureHistoryContext(),
     instances: captureInstances([node.page]),
-    ...(rootIndex >= 0 ? { headerRoot: { node: cloneNode(node), rootIndex } } : {}),
+    ...(node.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
   });
   if (undoStack.length > 200) undoStack.shift();
   redoStack = [];
@@ -352,9 +351,6 @@ export function pushRawUndo(id: string, prevRaw: string) {
 function applyEntry(e: UndoEntry): UndoEntry {
   if (e.kind === "raw") {
     const node = doc.byId[e.id];
-    const rootIndex = node?.originatedFromPageHeader
-      ? (pageByName(node.page)?.roots.indexOf(e.id) ?? -1)
-      : -1;
     const inverse: RawEntry = {
       kind: "raw",
       id: e.id,
@@ -362,30 +358,24 @@ function applyEntry(e: UndoEntry): UndoEntry {
       page: e.page,
       context: captureHistoryContext(),
       instances: captureInstances([e.page]),
-      ...(node && rootIndex >= 0 ? { headerRoot: { node: cloneNode(node), rootIndex } } : {}),
+      ...(node?.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
       ...(e.preservedIds?.length ? { preservedIds: [...e.preservedIds] } : {}),
     };
     if (node) {
-      if (e.removeHeaderOnApply && node.originatedFromPageHeader) {
-        setDoc(produce((s) => {
-          const page = s.pages.find((p) => p.name === node.page);
-          if (page) page.roots = page.roots.filter((id) => id !== e.id);
-          delete s.byId[e.id];
-        }));
-        inverse.headerRoot = { node: cloneNode(node), rootIndex: Math.max(0, rootIndex) };
+      if (e.reexposeHeader !== undefined && node.originatedFromPageHeader) {
+        const change = outlineChange({ verb: "remove_page_header", key: e.id, successor: e.reexposeHeader }, [e.page]);
+        if ("refused" in change) return inverse;
+        applyOutlineChange(change);
       } else {
         setDoc("byId", e.id, "raw", e.raw);
       }
       addDirty(e.page, "save-block");
     } else if (e.headerRoot) {
-      const restored = { ...cloneNode(e.headerRoot.node), raw: e.raw };
-      setDoc(produce((s) => {
-        s.byId[e.id] = restored;
-        const page = s.pages.find((p) => p.name === e.page);
-        if (page) page.roots.splice(Math.min(e.headerRoot!.rootIndex, page.roots.length), 0, e.id);
-      }));
-      inverse.headerRoot = { node: cloneNode(restored), rootIndex: e.headerRoot.rootIndex };
-      inverse.removeHeaderOnApply = true;
+      const { headerOpening, collapsed } = e.headerRoot;
+      const change = outlineChange({ verb: "insert_page_start", page: e.page, key: e.id, raw: e.raw, header: true }, [e.page]);
+      if ("refused" in change) return inverse;
+      applyOutlineChange(change, (s) => Object.assign(s.byId[e.id], { headerOpening, collapsed }));
+      inverse.reexposeHeader = change.pages[0].header?.[0] ?? null;
       addDirty(e.page, "save-block");
     }
     return inverse;
