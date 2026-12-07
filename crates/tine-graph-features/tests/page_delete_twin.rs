@@ -3,6 +3,7 @@
 //! page host's guarded deletion. A delete by name still refuses the twins.
 use std::fs;
 use std::sync::Arc;
+use tine_names::Request;
 
 use tine_core::concord_queue::ConflictSource;
 use tine_graph_features::conflicts;
@@ -42,7 +43,11 @@ fn rev_of(root: &tempfile::TempDir, path: &str) -> String {
 }
 
 fn claimants(store: &Store) -> Vec<String> {
-    match store.whole_graph().unwrap().resolve("XX1", false) {
+    match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("XX1", PageKind::Page))
+    {
         Resolved::Existing { id, others, .. } => std::iter::once(id)
             .chain(others)
             .map(|id| id.as_str().to_owned())

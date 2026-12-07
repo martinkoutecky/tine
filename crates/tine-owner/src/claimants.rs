@@ -3,6 +3,7 @@
 use serde_json::json;
 use tine_config::date::JournalDate;
 use tine_names::{PageId, Resolved};
+use tine_names::{PageKind, Request};
 use tine_store::{Day, WholeGraph};
 
 use crate::verbs::{graph_load_failed, not_found, Binding};
@@ -59,7 +60,7 @@ pub fn named_rewrite_page(graph: &WholeGraph, name: &str) -> Result<Option<PageI
 /// One lookup of `name` in `graph` for a write, counted (`op_counts`).
 fn lookup(slot: &impl Binding, graph: &WholeGraph, name: &str, journal: bool) -> Resolved {
     crate::op_counts::count(slot.root_key(), crate::op_counts::Op::Lookup);
-    graph.resolve(name, journal)
+    graph.resolve(Request::legacy(name, PageKind::from_journal(journal)))
 }
 
 /// Admit the name resolver's sole owner or proposed file for a write.

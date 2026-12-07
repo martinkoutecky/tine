@@ -311,9 +311,9 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     }
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
-    const where = whereOf(e);
+    const where = whereOf(e, { allows: isGuidePageName(targetName()) ? ["here", "background", "pane"] : undefined });
     if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
-    else open(target(), where === "sidebar" && isGuidePageName(targetName()) ? "here" : where, { source: pane?.paneId });
+    else open(target(), where, { source: pane?.paneId });
   };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its

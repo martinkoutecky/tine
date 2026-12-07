@@ -2,6 +2,7 @@
 //! DESIGN §3.1), against a real Store.
 use super::super::apply::{ApplyRefusal, Effect, Expected, HostOp};
 use super::*;
+use tine_names::{PageKind, Request};
 
 #[test]
 fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() {
@@ -1350,7 +1351,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
                 std::thread::sleep(Duration::from_millis(5));
             }
             let visible = || {
-                matches!(live.store.whole_graph().unwrap().resolve(&target_name, false),
+                matches!(live.store.whole_graph().unwrap().resolve(Request::legacy(&target_name, PageKind::Page)),
                 tine_names::Resolved::Existing { id, .. } if id.as_str() == to)
             };
             assert!(

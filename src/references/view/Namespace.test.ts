@@ -48,6 +48,11 @@ describe("buildNamespaceTree", () => {
     expect(b.children.map((n) => n.full)).toEqual(["a/b/c", "a/b/d"]);
   });
 
+  it("keeps inventory order when sibling labels compare equal", async () => {
+    const [root] = buildNamespaceTree(await listed(["root", "root/ς", "ROOT/Σ"]));
+    expect(root.children.map(node => node.seg)).toEqual(["ς", "Σ"]);
+  });
+
   it("shows the namespace parents the inventory lists", async () => {
     const tree = buildNamespaceTree(await listed(["x/y/z", "x", "x/y"]));
     expect(tree[0].seg).toBe("x");

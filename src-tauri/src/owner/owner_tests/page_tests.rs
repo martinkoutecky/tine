@@ -1,4 +1,5 @@
 use super::*;
+use tine_names::{PageKind, Request};
 
 /// GH #908: all CLI read verbs share the app's graph-text scope, including
 /// the indexes and memoized answers restored from a headless checkpoint.
@@ -297,7 +298,11 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
     for name in names {
         assert!(
             matches!(
-                graph.store.whole_graph().unwrap().resolve(&name, false),
+                graph
+                    .store
+                    .whole_graph()
+                    .unwrap()
+                    .resolve(Request::legacy(&name, PageKind::Page)),
                 tine_names::Resolved::Existing { .. }
             ),
             "completed rename lost {name}"
@@ -817,7 +822,13 @@ fn a_cli_add_to_an_alias_added_while_closed_lands_in_its_page_right_after_launch
             )
             .unwrap()
         },
-        |view| assert_eq!(view.resolve("Zqx Alias", false).page_owner(), None),
+        |view| {
+            assert_eq!(
+                view.resolve(Request::legacy("Zqx Alias", PageKind::Page))
+                    .page_owner(),
+                None
+            )
+        },
     );
     launch
         .verb(

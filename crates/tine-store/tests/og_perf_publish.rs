@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+use tine_names::Request;
 
 use crate::test_host_writer::HostWriter;
 use tine_base::cost_counters;
@@ -70,7 +71,11 @@ fn doc(name: &str, kind: PageKind, title: &str) -> PageDto {
 
 /// The user's path: resolve the name, then save the proposed id as CreateNew.
 fn create_page(store: &Store, writer: &HostWriter, name: &str) {
-    let id = match store.whole_graph().unwrap().resolve(name, false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(name, PageKind::Page))
+    {
         Resolved::Absent { id, .. } => id,
         _ => panic!("{name} should resolve as absent"),
     };
@@ -149,7 +154,9 @@ fn creates_and_a_favourite_toggle_list_and_open_no_other_page() {
     // Same answers as a fresh listing: the created page and journal resolve,
     // the duplicate day keeps its date-stem winner, every title still names.
     let view = store.whole_graph().unwrap();
-    let existing = |name: &str, journal: bool| match view.resolve(name, journal) {
+    let existing = |name: &str, journal: bool| match view
+        .resolve(Request::legacy(name, PageKind::from_journal(journal)))
+    {
         Resolved::Existing { id, others, .. } => (id.as_str().to_owned(), others.len()),
         _ => panic!("{name} should resolve to its page"),
     };
@@ -209,11 +216,11 @@ fn an_outside_favourite_edit_rescans_nothing_but_a_hidden_edit_does() {
     );
     let view = store.whole_graph().unwrap();
     assert!(matches!(
-        view.resolve("Name 0", false),
+        view.resolve(Request::legacy("Name 0", PageKind::Page)),
         Resolved::Absent { .. }
     ));
     assert!(matches!(
-        view.resolve("Name 1", false),
+        view.resolve(Request::legacy("Name 1", PageKind::Page)),
         Resolved::Existing { .. }
     ));
     store.close();

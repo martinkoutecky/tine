@@ -8,6 +8,7 @@ import { pageIdentityKey } from "../../pageIdentity";
 import { readOr } from "../../resourceRead";
 import { PageRef } from "../../render";
 import { createGraphResource } from "../../graphResource";
+import { comparePageListNames } from "../../pages";
 
 /** The page header's alias group (D-20261019-AL1/AL2, card hB9Zjw): an alias
  * group is one thing, so the header tells "the names this thing has" from
@@ -54,9 +55,7 @@ export function AliasGroupHeader(props: {
     for (const name of props.declared) add(resolvedTarget(name)?.kind === "existing" ? pages : aliases, name);
     for (const name of group?.aliases ?? []) add(aliases, name);
     for (const name of group?.pages ?? []) add(pages, name);
-    // One order for the whole group, whichever member's page shows it.
-    const byName = (a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase());
-    return { aliases: aliases.sort(byName), pages: pages.sort(byName) };
+    return { aliases: aliases.sort(comparePageListNames), pages: pages.sort(comparePageListNames) };
   });
   return <>
     <Show when={rows().aliases.length}>

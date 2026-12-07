@@ -1,5 +1,6 @@
 //! GH #905: a clean held page follows external removal through its owner.
 use super::*;
+use tine_names::{PageKind, Request};
 
 #[test]
 fn a_fileless_held_journal_reads_a_late_sync_delivery_without_a_watcher_event() {
@@ -274,7 +275,7 @@ fn a_pinned_fileless_day_never_answers_its_twin() {
         ));
     }
     let named = (live.store)
-        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
+        .page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal))
         .unwrap()
         .expect("the day opens by name");
     assert_eq!(named.id.as_str(), "journals/2026-11-10.md");
@@ -402,7 +403,7 @@ fn an_absent_day_opens_a_file_delivered_unobserved_under_another_accepted_name()
         b"- delivered under the ISO name\n",
     );
     let read = (live.store)
-        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
+        .page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal))
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-10.md");
@@ -455,7 +456,7 @@ fn a_held_absent_day_keeps_an_unobserved_masked_delivery_absent() {
         for spelling in ["2026-10-23", "2026_10_23"] {
             let day = live
                 .store
-                .page_named(spelling, tine_names::PageKind::Journal)
+                .page_named(Request::legacy(spelling, PageKind::Journal))
                 .unwrap()
                 .expect("the day's file");
             assert_eq!(day.id.as_str(), "pages/2026_10_23.md");
@@ -521,7 +522,7 @@ fn a_held_absent_day_opens_by_name_a_missed_delivery_its_busy_owner_observes() {
     deliver(&live, &key, b"- Journal delivered by sync\n");
     let store = Arc::clone(&live.store);
     let named = std::thread::spawn(move || {
-        store.page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
+        store.page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal))
     });
     // The owner stays busy until the lookup waits for it (or answered).
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -553,7 +554,7 @@ fn an_absent_day_whose_unobserved_delivery_cannot_be_read_answers_the_error() {
     // The watcher's refusal keeps the file's stamp: a second lookup sees it
     // unchanged since observed and must still answer the error (review r4).
     for lookup in 1..=2 {
-        match (live.store).page_named("Nov 10th, 2026", tine_names::PageKind::Journal) {
+        match (live.store).page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal)) {
             Err(crate::StoreError::NotFound(_)) | Ok(None) => {
                 panic!("lookup {lookup}: an unreadable delivered day answered absent")
             }
@@ -579,7 +580,7 @@ fn an_absent_day_in_an_unsearchable_journals_folder_answers_the_error() {
     let journals = live.root.join("journals");
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o600)).unwrap();
     let probe = fs::symlink_metadata(journals.join("2026-11-10.md"));
-    let named = (live.store).page_named("Nov 10th, 2026", tine_names::PageKind::Journal);
+    let named = (live.store).page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal));
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o755)).unwrap();
     if probe.is_ok() {
         return; // running with privileges that bypass the permission bits
@@ -612,7 +613,7 @@ fn an_absent_day_held_before_its_first_publication_opens_its_delivered_file() {
         crate::model::Source::HeldUnindexed
     ));
     let read = (live.store)
-        .page_named("Nov 10th, 2026", tine_names::PageKind::Journal)
+        .page_named(Request::legacy("Nov 10th, 2026", PageKind::Journal))
         .unwrap()
         .expect("the held delivered day opens");
     assert_eq!(read.id.as_str(), rel);
@@ -636,7 +637,7 @@ fn an_absent_day_opens_an_unpadded_delivery_and_proposes_no_duplicate() {
     deaf(&live);
     deliver(&live, "journals/2026-11-1.md", b"- delivered unpadded\n");
     let read = (live.store)
-        .page_named("Nov 1st, 2026", tine_names::PageKind::Journal)
+        .page_named(Request::legacy("Nov 1st, 2026", PageKind::Journal))
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-1.md");
@@ -661,7 +662,7 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         );
         let (key, _) = live.open("pages/shared-elias/Survey test.md");
         assert!(
-            matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == key && others.is_empty())
+            matches!(live.store.whole_graph().unwrap().resolve(Request::legacy("Survey test", PageKind::Page)), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == key && others.is_empty())
         );
         fs::create_dir_all(live.root.join("pages/live")).unwrap();
         fs::copy(
@@ -673,7 +674,7 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         live.store.refresh(crate::Depth::Stamps).unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            if matches!(live.store.whole_graph().unwrap().resolve("Survey test", false), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == "pages/live/Survey test.md" && others.is_empty())
+            if matches!(live.store.whole_graph().unwrap().resolve(Request::legacy("Survey test", PageKind::Page)), tine_names::Resolved::Existing { id, others, .. } if id.as_str() == "pages/live/Survey test.md" && others.is_empty())
             {
                 break;
             }
@@ -706,7 +707,7 @@ fn closing_a_stale_sidebar_path_does_not_create_a_phantom_file_claimant() {
         .store
         .whole_graph()
         .unwrap()
-        .resolve("Survey test", false)
+        .resolve(Request::legacy("Survey test", PageKind::Page))
     {
         tine_names::Resolved::Existing { id, others, .. } => {
             assert_eq!(id.as_str(), "pages/shared-elias/Survey test.md");
@@ -788,7 +789,7 @@ fn a_day_proposal_preserves_an_unobserved_title_only_claimant() {
         "- new note\n"
     );
     let original_read = live.store.page(&PageId::from(original)).unwrap();
-    assert_eq!(original_read.doc.kind, tine_names::PageKind::Journal);
+    assert_eq!(original_read.doc.kind, PageKind::Journal);
     let (_, DaySelection::File(opened, Ok(read))) = live
         .store
         .journal_destination(day, crate::store::DayDepth::Read)

@@ -1163,7 +1163,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             title={props.page.guide ? t("page-ui-bundled-guide-page") : t("page-ui-double-click-to-rename-shift-click-sidebar-ctrl-middle")}
             onMouseDown={linkMouseDown}
             // A guide page's own title ignores modified clicks.
-            onClick={(e) => open(pageTarget(), props.page.guide ? "here" : whereOf(e), { router })}
+            onClick={(e) => open(pageTarget(), whereOf(e, { allows: props.page.guide ? ["here"] : undefined }), { router })}
             onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget(), "background"))}
             onDblClick={startRename}
             onContextMenu={(e) => {

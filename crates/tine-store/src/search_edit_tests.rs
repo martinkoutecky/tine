@@ -5,6 +5,7 @@ use crate::test_config_client::ConfigClient;
 use std::sync::Arc;
 use tine_interface::journals;
 use tine_names::PageKind;
+use tine_names::Request;
 use tine_ops::assets;
 use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
@@ -36,7 +37,11 @@ fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGro
 
 fn toggle_and_save(store: &std::sync::Arc<Store>, name: &str, journal: bool) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store.whole_graph().unwrap().resolve(name, journal) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(name, PageKind::from_journal(journal)))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
@@ -59,7 +64,11 @@ fn save_named(
     edit: impl FnOnce(&mut tine_core::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store.whole_graph().unwrap().resolve(name, false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy(name, PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("missing page {name}"),
     };
@@ -533,7 +542,11 @@ fn frontend_added_id_survives_reload_and_resolves() {
 
     // Simulate the frontend save: load the page, append `id:: <uuid>` to the
     // query block's raw (what ensureStableBlockId does), save back.
-    let id = match store.whole_graph().unwrap().resolve("TODOs", false) {
+    let id = match store
+        .whole_graph()
+        .unwrap()
+        .resolve(Request::legacy("TODOs", PageKind::Page))
+    {
         tine_names::Resolved::Existing { id, .. } => id,
         _ => panic!("TODOs missing"),
     };
@@ -931,7 +944,10 @@ fn delete_page_moves_to_trash_recoverable() {
     // Gone from pages/, no longer resolvable...
     assert!(!root.join("pages").join("Doomed.md").exists());
     assert!(matches!(
-        store.whole_graph().unwrap().resolve("Doomed", false),
+        store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy("Doomed", PageKind::Page)),
         tine_names::Resolved::Absent { .. }
     ));
     assert!(store

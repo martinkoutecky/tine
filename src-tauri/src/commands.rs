@@ -276,7 +276,7 @@ pub(crate) use rename::*;
 #[tauri::command]
 pub(crate) async fn get_page(
     name: String,
-    kind: PageKind,
+    kind: Option<PageKind>,
     state: GraphContext<'_>,
 ) -> Result<Option<PageWire>, String> {
     let slot = slot_for_context(&state)?;
@@ -539,7 +539,11 @@ mod graph_wide_command_boundary_tests {
             let signature = format!("pub(crate) async fn {name}(");
             let start = source.find(&signature).expect("command stays async");
             let tail = &source[start..];
-            let end = tail.find("\n#[tauri::command]").unwrap_or(tail.len());
+            let end = ["\n#[tauri::command]", "\n#[tine_interface::command]"]
+                .into_iter()
+                .filter_map(|attribute| tail.find(attribute))
+                .min()
+                .unwrap_or(tail.len());
             assert!(
                 tail[..end].contains("tauri::async_runtime::spawn_blocking")
                     || tail[..end].contains("off_ui_graph_read("),

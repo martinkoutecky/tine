@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
+use tine_names::{PageKind, Request};
 
 use tine_graph_features::{conflicts, journals};
 use tine_names::Resolved;
@@ -54,7 +55,12 @@ impl Graph {
         self.store.plan_view().unwrap();
     }
     fn published(&self, name: &str) -> Vec<String> {
-        match self.store.whole_graph().unwrap().resolve(name, false) {
+        match self
+            .store
+            .whole_graph()
+            .unwrap()
+            .resolve(Request::legacy(name, PageKind::Page))
+        {
             Resolved::Existing { id, others, .. } => std::iter::once(id)
                 .chain(others)
                 .map(|id| id.as_str().to_owned())
