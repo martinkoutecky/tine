@@ -770,8 +770,9 @@ try {
     throw new Error(`the refused move above the page properties changed the page: ${JSON.stringify(moveSaved)}`);
   }
   // GH #317: notes are available even when a sections page replaces config queries.
+  // The title format names one day (so it is in use) and has an unsupported part (`ww`).
   fs.writeFileSync(`${GRAPH}/pages/Journal sections.md`, "tine.journal-sections:: true\n\n- My sections\n");
-  fs.writeFileSync(`${GRAPH}/logseq/config.edn`, '{:journal/page-title-format "yyyy-ww" :journal/file-name-format "yyyy_MM_dd"}\n');
+  fs.writeFileSync(`${GRAPH}/logseq/config.edn`, '{:journal/page-title-format "yyyy-MM-dd-ww" :journal/file-name-format "yyyy_MM_dd"}\n');
   await browser.$('button[title^="Settings"]').click();
   await browser.$(".settings-modal").waitForExist({ timeout: 5_000 });
   await browser.execute(() => [...document.querySelectorAll(".settings-nav-item")].find(n => n.textContent?.trim() === "Journals")?.click());
@@ -782,7 +783,7 @@ try {
   await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".settings-hint")]
     .some(n => n.textContent?.includes("Today's sections are defined"))), { timeout: 15_000 });
   await browser.execute(() => {
-    const select = [...document.querySelectorAll(".settings-modal select")].find(s => s.value === "yyyy-ww");
+    const select = [...document.querySelectorAll(".settings-modal select")].find(s => s.value === "yyyy-MM-dd-ww");
     if (!select) throw new Error("missing journal title format picker");
     select.value = "yyyy-MM-dd";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -793,7 +794,16 @@ try {
   await browser.waitUntil(async () => (await notes()).some(n => n.includes(":journal/file-name-format") && n.includes("ww")), {
     timeout: 15_000, timeoutMsg: "Settings did not update the file format note after an external config edit",
   });
-  console.log(`PASS: page-header click/edit/navigation, native replacements (${replacementTrace.length}+${selectAllTrace.length} input events), deletion, disk bytes, real-app reopen, distinct Tab refusal, and live Settings journal pattern notes`);
+  // A title format that names no day is refused: the default titles apply, Settings says why, and the
+  // refused pattern, being unused, gets no unsupported-part note.
+  fs.writeFileSync(`${GRAPH}/logseq/config.edn`, '{:journal/page-title-format "yyyy-ww" :journal/file-name-format "yyyy_ww"}\n');
+  await browser.waitUntil(async () => {
+    const current = await notes();
+    return current.some(n => n.includes("is missing a month or a day of the month. Tine is using MMM do, yyyy."))
+      && current.some(n => n.includes(":journal/file-name-format") && n.includes("ww"))
+      && !current.some(n => n.includes(":journal/page-title-format"));
+  }, { timeout: 15_000, timeoutMsg: "Settings did not explain the refused day-less title format after an external config edit" });
+  console.log(`PASS: page-header click/edit/navigation, native replacements (${replacementTrace.length}+${selectAllTrace.length} input events), deletion, disk bytes, real-app reopen, distinct Tab refusal, and live Settings journal pattern notes and refusal`);
 } catch (error) {
   const artifacts = process.env.E2E_ARTIFACT_DIR || TMP;
   try { await browser?.saveScreenshot(path.join(artifacts, "page-properties-failure.png")); } catch {}
