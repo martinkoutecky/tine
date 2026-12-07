@@ -11,26 +11,6 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
     INTEGRATION_LOCK.write().unwrap_or_else(|e| e.into_inner())
 }
 
-// The alias cost probe uses process-global counters. Its old integration
-// harness serialized every case; isolate it from unrelated library tests.
-fn isolated_cost_case(name: &str) -> bool {
-    const CASE: &str = "TINE_PRIVATE_TRANSACTION_COST_CASE";
-    if std::env::var(CASE).as_deref() == Ok(name) {
-        return false;
-    }
-    let output = std::process::Command::new(crate::test_binary::own_test_binary())
-        .args(["--exact", name, "--test-threads=1", "--nocapture"])
-        .env(CASE, name)
-        .output()
-        .expect("start isolated transaction cost probe");
-    assert!(
-        output.status.success(),
-        "{name}: {}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    true
-}
 #[path = "../tests/answer_changes.rs"]
 mod answer_changes;
 #[path = "../tests/c3s_content_loss.rs"]
