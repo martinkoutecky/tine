@@ -19,7 +19,7 @@ import "/src/styles/app.css";
 import { initParser } from "/src/render/parse";
 import { loadSingle } from "/src/document/workingSet";
 import { startEditing } from "/src/editorController";
-import { Block } from "/src/components/Block";
+import { Block } from "/src/render";
 await initParser();
 let dispose;
 window.fixture = ({ rows, titled, sidebar, top }) => {

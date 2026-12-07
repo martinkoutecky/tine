@@ -6,8 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For, type JSX } from "solid-js";
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
-import { Block } from "./components/Block";
-import { RefBlocks } from "./components/RefBlocks";
+import { Block } from "./render/BlockView";
+import { RefBlocks } from "./render/RefBlocks";
 import { CommentNameSetting } from "./components/CommentNameSetting";
 import { backend } from "./backend";
 import { commentRaw, replyRaw } from "./comments";

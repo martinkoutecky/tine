@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
-import { VideoMacro, YoutubeTimestamp, youtubeTimestampMacroFor } from "./MediaMacros";
+import { VideoMacro, YoutubeTimestamp, youtubeTimestampMacroFor } from "../render/MediaMacros";
 
 interface MockPlayer {
   seekTo: ReturnType<typeof vi.fn>;

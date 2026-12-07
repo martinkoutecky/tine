@@ -16,7 +16,7 @@ import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { closeContextMenu, openPageContextMenu } from "./ui";
 import { setToasts } from "./toasts";
 import type { PaneSnapshot } from "./navigation/router";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import { ContextMenu } from "./components/ContextMenu";
 import { InPageFind } from "./components/InPageFind";
 import { blk, installBlockEditorLifecycle, mount, page } from "./tests/blockEditorTestkit";

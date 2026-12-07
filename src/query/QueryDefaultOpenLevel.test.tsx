@@ -3,7 +3,7 @@
 // pinned by QueryExpandChildren.test.tsx; here the key moves it.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { resetStore } from "../document";

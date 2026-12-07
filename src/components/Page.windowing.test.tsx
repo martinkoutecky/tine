@@ -3,7 +3,7 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
-import { CollapseSurfaceContext, type CollapseSurfaceApi } from "./Block";
+import { CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
 import { backend } from "../backend";
 import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";

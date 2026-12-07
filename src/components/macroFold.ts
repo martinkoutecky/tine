@@ -3,10 +3,10 @@ import { blockPageReadOnly, blockWritable, formatForBlock, liveDtoBlock, node as
 import { embedBlockTarget, embedMacroArg } from "../embedTarget";
 import { resolvedBlockRefSync } from "../resolveBatch";
 import { blockFoldState } from "../render/parse";
-import { CollapseSurfaceContext, type CollapseSurfaceApi } from "./Block";
-import { readOnlyFold } from "./block/readOnlyFold";
-import { isBlockEmbedMacro } from "./blockParts";
-import { detectMacro } from "./Rendered";
+import { CollapseSurfaceContext, type CollapseSurfaceApi } from "../render";
+import { readOnlyFold } from "../render/block/readOnlyFold";
+import { isBlockEmbedMacro } from "../render/blockParts";
+import { detectMacro } from "../render";
 
 /** This row's fold in the current surface, with its stored fold as the fallback.
  *  Macro bodies fold with their host row. */

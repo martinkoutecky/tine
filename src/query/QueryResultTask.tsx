@@ -3,7 +3,7 @@ import { blockExternalId, pageByName } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
 import { recordFacets } from "../sheet";
 import type { FormulaEvalRow } from "../sheet";
-import { SourceTaskCheckbox } from "../components/SourceTaskCheckbox";
+import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
 import { pageTarget, open, whereOf } from "../navigation";
 
 export function queryResultTarget(row: FormulaEvalRow) {

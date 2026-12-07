@@ -1,10 +1,10 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { PageRef, renderInlines } from "../render/inline";
-import { BodySourceContext, renderBlocks } from "../render/body";
+import { PageRef, renderInlines } from "../render";
+import { BodySourceContext, renderBlocks } from "../render";
 import { renderedClickOffset } from "../components/blockGestures";
-import { CalGlyph } from "../components/blockParts";
+import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
 import { codeSourceCaret } from "./codeFence";

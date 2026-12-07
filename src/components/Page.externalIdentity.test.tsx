@@ -4,8 +4,8 @@ import { pageByName } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";
 import { editingId, startEditing } from "../editorController";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
-import { BlockList } from "./BlockList";
-import { SurfaceContext } from "./Block";
+import { BlockList } from "../render/BlockList";
+import { SurfaceContext } from "../render/BlockView";
 import { editorIn } from "../tests/editorDriver";
 import { setDoc } from "../document/model";
 

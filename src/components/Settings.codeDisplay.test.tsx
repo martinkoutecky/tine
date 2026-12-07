@@ -9,7 +9,7 @@ import { initParser } from "../render/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
 import { startEditing, endEdit } from "../editorController";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { Settings } from "./Settings";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";

@@ -23,7 +23,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import type { BlockDto } from "./types";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { Block } from "./components/Block";
+import { Block } from "./render/BlockView";
 import * as wiring from "./document/host/wiring";
 import * as model from "./document/model";
 import { current } from "./navigation";

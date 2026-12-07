@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
-import { TableWrap, longCellClass } from "../components/TableWrap";
+import { TableWrap, longCellClass } from "./TableWrap";
 // Block-body rendering: splits a block's text lines into paragraphs, fenced
 // code blocks (syntax-highlighted), and markdown tables.
 

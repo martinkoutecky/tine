@@ -6,7 +6,7 @@ import { openPdf, layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../
 import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdfNavigation";
 import type { PdfRoute } from "../routeTypes";
 import { setDoc } from "../document/model";
-import { AnnotationBody } from "../components/AnnotationBody";
+import { AnnotationBody } from "./AnnotationBody";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";

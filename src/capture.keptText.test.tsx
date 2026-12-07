@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("./render/parse", () => ({ initParser: async () => {} }));
 vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
-vi.mock("./components/Block", () => ({
+vi.mock("./render", () => ({
   Block: () => null,
   CaptureCtx: { Provider: (props: { value: { submit: () => void }; children: unknown }) => {
     h.captureApi = props.value;

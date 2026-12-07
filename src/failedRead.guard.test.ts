@@ -50,7 +50,7 @@ const TS_BASELINE: Record<string, number> = {
   "src/backend.ts": 1,
   "src/components/ExportModal.tsx": 1,
   "src/components/LinkedReferences.tsx": 1,
-  "src/components/MediaMacros.tsx": 1,
+  "src/render/MediaMacros.tsx": 1,
   "src/components/UnlinkedReferences.tsx": 1,
   "src/editor/htmlPaste.ts": 1,
   "src/favorites.ts": 1,

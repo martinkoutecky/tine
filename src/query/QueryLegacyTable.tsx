@@ -1,9 +1,9 @@
 import { t } from "../i18n";
-import { TableWrap } from "../components/TableWrap";
+import { TableWrap } from "../render/TableWrap";
 import { For, Match, Switch, type JSX } from "solid-js";
 import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
-import { InlineText } from "../render/inline";
+import { InlineText } from "../render";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { cellText, type Row } from "./queryMacroSupport";
 

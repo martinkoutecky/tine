@@ -6,7 +6,7 @@ import { allPageNames, allPages } from "../pages";
 import { installPageIndex } from "../pageIndex";
 import { openPageContextMenu } from "../ui";
 import { pageIcon } from "../pageIconBatch";
-import { PageIcon } from "./PageIcon";
+import { PageIcon } from "../render/PageIcon";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { newResizeObserver } from "../windowRealm";
 import { namespaceTreeFor, nsNodeTarget } from "./Namespace";

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Block } from "../components/Block";
+import { Block } from "../render/BlockView";
 import { SheetBoard } from "./SheetBoard";
 import { SheetTable } from "./SheetTable";
 import { resetStore } from "../document";

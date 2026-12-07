@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 import solid from "vite-plugin-solid";
 import { chromium } from "playwright";
+import { screenshotBaseline } from "./lib/screenshot-baseline.mjs";
 
 const out = process.argv[2] ?? "target/artifacts/fix-beta-883-mb/after";
 const baseline = process.env.AUTHOR_ALIGNMENT_BASE;
@@ -17,10 +18,7 @@ const ids = [2, 3, 4].map(n => `88300000-0000-4000-8000-${String(n).padStart(12,
 mkdirSync(out, { recursive: true });
 // No PDF is opened: as in shot-interface-zoom, omit the decoder build plugin.
 const server = await createServer({ configFile: false,
-  plugins: [{ name: "author-alignment-baseline", enforce: "pre", load(id) {
-    if (baseline && id === `${process.cwd()}/src/components/Block.tsx`)
-      return execFileSync("git", ["show", `${baseline}:src/components/Block.tsx`], { encoding: "utf8" });
-  } }, solid()],
+  plugins: [screenshotBaseline(baseline, [["src/render/BlockView.tsx", "src/components/Block.tsx"]]), solid()],
   define: { __BUILD_TIME__: JSON.stringify("1970-01-01T00:00:00Z"), __GIT_COMMIT__: JSON.stringify("author-alignment-proof"), __TINE_COMMUNITY_REGISTRY__: "true" },
   server: { port: 0, watch: { ignored: ["**/target/**", "**/.toolchain/**", "**/.cargo/**"] } },
 });

@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
-import { openOutboundLink } from "../components/ExternalLink";
+import { openOutboundLink } from "./ExternalLink";
 import { FileConsentAsk, fileConsentAsk } from "../fileConsent";
 import { endCaptureShow } from "../captureShow";
 import { graphMeta, setGraphMeta } from "../graphSession";

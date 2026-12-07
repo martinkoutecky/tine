@@ -22,7 +22,7 @@ import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestk
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import type { BlockDto, PageDto } from "../types";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { renderedClickOffset } from "./blockGestures";
 
 class AllNearObserver implements IntersectionObserver {

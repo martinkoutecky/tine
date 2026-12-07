@@ -18,7 +18,7 @@ const fixture = gh745Page(images);
 const PATH = "pages/GH745 outline.md";
 const png = [...gh745Png(zlib)];
 const baseline = process.env.GH745_BASE === "1";
-const originals = new Map(baseline ? ["src/components/BlockList.tsx", "src/render/inline.tsx", "src/assetCache.ts", "src/editor/caretReveal.ts"].map((file) =>
+const originals = new Map(baseline ? ["src/render/BlockList.tsx", "src/render/inline.tsx", "src/assetCache.ts", "src/editor/caretReveal.ts"].map((file) =>
   [path.resolve(file), execFileSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" })]) : []);
 const server = await createServer({ cacheDir: path.resolve(out, ".vite"), server: { port: 31975, strictPort: false, watch: null,
   fs: { allow: [process.cwd(), path.dirname(fs.realpathSync("node_modules/vite"))] } }, plugins: [{

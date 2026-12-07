@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { AudioOverlay } from "../components/AudioOverlay";
-import { ExternalLink } from "../components/ExternalLink";
+import { ExternalLink } from "./ExternalLink";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { initLinkSchemeSettings } from "../linkSchemeSettings";
 import * as panes from "../navigation/panes";

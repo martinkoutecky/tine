@@ -15,7 +15,7 @@ import { filePathUrl, resolvedFilePath } from "./relativeFileLink";
 import type { Inline } from "./ast";
 import { backend } from "../backend";
 import * as panes from "../navigation/panes";
-import * as outbound from "../components/ExternalLink";
+import * as outbound from "./ExternalLink";
 import * as assetCache from "../assetCache";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";

@@ -16,7 +16,7 @@ import { invalidateBinding } from "../binding";
 import { setGraphMeta } from "../graphSession";
 import { initParser } from "../render/parse";
 import { startEditing } from "../editorController";
-import { Block } from "./Block";
+import { Block } from "../render/BlockView";
 import { Settings } from "./Settings";
 import type { BlockDto, PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";

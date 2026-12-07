@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { readFileSync } from "node:fs";
-import { Block, SurfaceContext } from "../components/Block";
+import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";

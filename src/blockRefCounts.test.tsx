@@ -9,7 +9,7 @@ import { setToasts, toasts } from "./toasts";
 import { initParser } from "./render/parse";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { BlockRefCountBadge } from "./components/BlockRefCountBadge";
+import { BlockRefCountBadge } from "./render/BlockRefCountBadge";
 import * as badgeCounts from "./blockRefCounts";
 
 it.each([8, 32])("GH #886: a count delta leaves K unrelated mounted badges asleep, K=%i", K => {

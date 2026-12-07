@@ -12,7 +12,7 @@ import { installBlockEditorLifecycle, mount } from "../tests/blockEditorTestkit"
 import { PageView } from "./Page";
 import { paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../paneContext";
-import { SurfaceContext } from "./Block";
+import { SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "./RightSidebar";
 import { applySidebarSession } from "../ui";
 import { AstBody } from "../render/body";
