@@ -84,7 +84,7 @@ fn sides(
             roots: Vec::new(),
             org: fmt == Format::Org,
         },
-        |(text, _)| parse(text, fmt),
+        |(text, _)| parse(fmt, text, false).0,
     );
     (fmt, mine, theirs)
 }
@@ -105,7 +105,8 @@ pub fn live_conflict_diff(
     let (fmt, mine, theirs) = sides(&file, draft, &now);
     let mut diff = match base_for(bases, base_rev) {
         Some((base, token)) => {
-            let mut diff = sync_diff::diff3_docs(&parse(base, fmt), &mine, &theirs);
+            let base = parse(fmt, base, false).0;
+            let mut diff = sync_diff::diff3_docs(&base, &mine, &theirs, None, parse);
             diff.merge_base_rev = Some(token);
             diff
         }
@@ -160,7 +161,7 @@ pub fn merge_live_conflict(
     let (fmt, mine, theirs) = sides(&file, draft, &now);
     let base_doc = match (merge_base_rev, decisions.values().any(|d| d == "merged")) {
         (Some(wanted), true) => match bases.iter().find(|text| token(text) == wanted) {
-            Some(base) => Some(parse(base, fmt)),
+            Some(base) => Some(parse(fmt, base, false).0),
             None => {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
@@ -176,6 +177,7 @@ pub fn merge_live_conflict(
         &theirs.roots,
         None,
         decisions,
+        parse,
     )
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine, &theirs)?;

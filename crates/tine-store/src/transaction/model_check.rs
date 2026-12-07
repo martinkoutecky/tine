@@ -8,6 +8,7 @@
 //! from disk: the step's staged bytes and the writer's reading of them.
 
 use super::*;
+use crate::{model::unchanged_save::unchanged_save, parsed_text};
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check::{self, Content as Observed, Expect};
@@ -104,8 +105,9 @@ pub(super) fn check(
     let path = Path::new(file.as_str());
     let format = Format::from_path(path);
     let plan = &check.plan;
-    let parsed = crate::model::parse_doc_with_opts(path, text);
-    let reading = cm_check::observe_parsed(text, &parsed.0, format, plan.names);
+    let (doc, opts) = parsed_text::parse(format, text, true);
+    let parsed = (doc, opts.unwrap_or_default());
+    let reading = cm_check::observe_parsed(&parsed.0, format, plan.names);
     let before = match observed {
         Some(before) => before,
         None if old == new => Arc::new(reading.clone()),
@@ -113,6 +115,7 @@ pub(super) fn check(
             old_text,
             Format::from_path(Path::new(source_file.as_str())),
             plan.names,
+            parsed_text::parse,
         )),
     };
     let rename = match &plan.old {
@@ -143,8 +146,7 @@ pub(super) fn check(
     // rewrite (it moves verbatim)"; the save refuses it (R-VCS-MARKERS) and
     // publishes nothing, which leaves its bytes and its path (open question
     // Q9 for the manager: ruling Q6 and O4 disagree on this file).
-    let save =
-        || crate::model::unchanged_save::unchanged_save(path, Some(file.as_str()), text, parsed);
+    let save = || unchanged_save(path, Some(file.as_str()), text, parsed);
     #[cfg(feature = "test-faults")]
     let save = || tine_base::cost_counters::model_check_save(save);
     let saved = save();

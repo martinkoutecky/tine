@@ -21,6 +21,7 @@ RefBlocks
 Rendered
 SurfaceContext
 calloutLead
+crumbLineLabel  # why: the one line every ancestor crumb shows; batch-crate-render-R9
 detectMacro
 renderBlocks
 renderInlines

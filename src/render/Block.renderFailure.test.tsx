@@ -97,7 +97,7 @@ it("isolates the sticky ancestor's duplicate label render", () => {
   let dispose = () => {};
   try {
     dispose = render(() => <FailureBoundary region="This page"><div>
-      <StickyAncestor id="sticky" raw="repairable sticky source" /><div class="block-main">healthy row</div>
+      <StickyAncestor id="sticky" raw={"status:: open\nrepairable sticky source"} /><div class="block-main">healthy row</div>
     </div></FailureBoundary>, root);
     expect(root.textContent).toContain("healthy row");
     expect(root.textContent).toContain("repairable sticky source");

@@ -22,6 +22,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_base::format::Format;
 use tine_config::Config;
 use tine_core::doc::Document;
 use tine_names::PageKind;
@@ -49,9 +50,11 @@ pub fn publication_page_identities(
         .map(|(path, bytes)| {
             let path = Path::new(path);
             let content = crate::model::validate_parse_text(bytes, path)?;
-            std::panic::catch_unwind(|| crate::model::parse_doc(path, content)).map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, crate::model::ParserPanicked)
-            })
+            let format = Format::from_path(path);
+            std::panic::catch_unwind(|| crate::parsed_text::parse(format, content, false).0)
+                .map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidData, crate::model::ParserPanicked)
+                })
         })
         .transpose()?;
     Ok((graph.config, pages, generated))

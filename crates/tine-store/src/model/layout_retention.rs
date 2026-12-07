@@ -101,19 +101,19 @@ pub(super) fn serialize(
     }
     // Safety net: the reused lines must re-parse to exactly the DTO, or a
     // neighbour's layout changed its meaning.
-    let reparsed = super::parse_doc(std::path::Path::new("new.md"), &result);
+    let (reparsed, _) = super::parse(tine_base::format::Format::Md, &result, false);
     if reparsed.pre_block == doc.pre_block && reparsed.roots == doc.roots {
         return Some((result, reparsed));
     }
     // A DTO that cannot round-trip at all (e.g. blocks after an unterminated
     // fence) keeps this layout only when it means what a full rebuild means.
     super::unchanged_save::counted_serialization();
-    (reparsed
-        == super::parse_doc(
-            std::path::Path::new("new.md"),
-            &doc::serialize_with(doc, opts),
-        ))
-    .then_some((result, reparsed))
+    let (rebuilt, _) = super::parse(
+        tine_base::format::Format::Md,
+        &doc::serialize_with(doc, opts),
+        false,
+    );
+    (reparsed == rebuilt).then_some((result, reparsed))
 }
 
 /// Give an Org save's LF-separated `serialized` text (`org::serialize_org_detect`

@@ -101,13 +101,13 @@ pub(crate) fn revert_doc(
     steps: &[RevertStep<'_>],
     fmt: Format,
 ) -> Result<(Document, bool, Vec<KeptBlock>), sync_diff::MergeRefused> {
-    let start = parse(current, fmt);
+    let (start, _) = parse(fmt, current, false);
     let mut doc = start.clone();
     let mut kept = Vec::new();
     for step in steps {
-        let base = parse(step.after, fmt);
-        let theirs = parse(step.before, fmt);
-        let diff = sync_diff::diff3_docs(&base, &doc, &theirs);
+        let (base, _) = parse(fmt, step.after, false);
+        let (theirs, _) = parse(fmt, step.before, false);
+        let diff = sync_diff::diff3_docs(&base, &doc, &theirs, None, parse);
         let partners = Partners::new(&base, &doc, &theirs);
         let mut decisions = HashMap::new();
         decide(&diff.rows, &partners, &mut decisions, &mut kept);
@@ -117,6 +117,7 @@ pub(crate) fn revert_doc(
             &theirs.roots,
             None,
             &decisions,
+            parse,
         )?;
         let pre_block = revert_pre(&base, &doc, &theirs, &mut kept);
         doc = Document {
