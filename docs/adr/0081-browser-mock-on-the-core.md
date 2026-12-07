@@ -34,7 +34,9 @@ same shape: one engine, with storage behind an interface.
 
 1. **The mock answers no graph question.** One forward table, `src/graphForwards.ts`, maps each `Backend` read to
    its core command and result. `publishedBackend.ts` and `src/mock.ts` both spread it, so there is no second
-   adapter.
+   adapter. The browser core (`lsdoc-wasm`) and desktop commands use `tine-interface` for inventory, page and
+   journal reads, graph reads, query results and errors, and page-change payloads. The interface reads from
+   `tine-store` and uses the name and query types from the core crates.
 2. **The graph is files.** The mock opens `src/mock/graph/` (and the files its URL flags add under `src/mock/flags/`
    or generate) as an editable `BrowserGraph`. Each file is given a fixed time, so recency order is deterministic.
    Journals are named by `:journal/file-name-format` and namespaces by `:file/name-format`, as on disk.

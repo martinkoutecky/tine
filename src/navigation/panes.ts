@@ -4,8 +4,8 @@ import {
   resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
 import { pageTarget, type Route, type PageFollower, type PageTarget, type PdfRoute } from "../routeTypes";
-import { publishPdfNavigationIntent } from "../pdfNavigation";
-import { authorizeExternalPdf, type ExternalPdfRead } from "../externalPdfSource";
+import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
+import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
 import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";

@@ -9,7 +9,7 @@ import type { BlockDto, PageDto } from "../types";
 
 // Every block in this file is "referenced three times", so the badge renders
 // without a backend round-trip.
-vi.mock("../blockRefCounts", () => ({ blockRefCount: () => 3 }));
+vi.mock("../references/blockRefCounts", () => ({ blockRefCount: () => 3 }));
 
 const { Block } = await import("./BlockView");
 

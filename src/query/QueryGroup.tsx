@@ -7,7 +7,7 @@ import { openPageContextMenu } from "../ui";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { observeNear, unobserveNear } from "../lazyObserve";
-import { LiveRefGroup } from "../components/LiveRefGroup";
+import { LiveRefGroup } from "../references";
 import { requestFrame } from "../windowRealm";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { registerQueryResultList, type QueryResultList } from "../collapseCommandSurface";

@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use tine_graph_features::{conflicts, journals};
+use tine_interface::journals::feed_page;
 use tine_names::FileId;
 use tine_store::Store;
 
@@ -48,7 +49,7 @@ fn journal_feed_serves_readable_days_and_reports_the_bad_one() {
     #[cfg(unix)]
     write_non_utf8_name(&root.join("journals"));
     store.refresh(tine_store::Depth::Stamps).unwrap();
-    let feed = journals::feed_page(&store, 10, None).expect("one bad journal blocked the feed");
+    let feed = feed_page(&store, 10, None).expect("one bad journal blocked the feed");
     let names: Vec<&str> = feed.pages.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(
         names,
@@ -70,8 +71,8 @@ fn journal_feed_serves_readable_days_and_reports_the_bad_one() {
         feed.unreadable
     );
     // Paging across the bad day keeps the cursor moving.
-    let first = journals::feed_page(&store, 1, None).unwrap();
-    let rest = journals::feed_page(&store, 1, first.next_before_day).unwrap();
+    let first = feed_page(&store, 1, None).unwrap();
+    let rest = feed_page(&store, 1, first.next_before_day).unwrap();
     assert_eq!(rest.pages[0].id.as_str(), "journals/2026_01_01.md");
     assert!(rest.done);
     store.close();

@@ -13,7 +13,7 @@ import { setGraphMeta } from "../graphSession";
 import { clearTransientLayersForTest } from "../transientLayers";
 import type { BlockDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { removeAuthorTarget } from "../blockRefActions";
+import { removeAuthorTarget } from "../references/blockRefActions";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";

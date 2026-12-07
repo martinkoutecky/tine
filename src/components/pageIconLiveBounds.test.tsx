@@ -11,7 +11,7 @@ import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { acquireAssetBlob, clearAssetBlobCache, seedAssetBlob } from "../assetCache";
 import { applyObservedAssetChanges } from "../assetRefresh";
 import { PageIcon } from "../render/PageIcon";
-import { NamespaceMacro } from "./Namespace";
+import { NamespaceMacro } from "../references/view/Namespace";
 
 const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOkAAAAASUVORK5CYII="), c => c.charCodeAt(0));
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };

@@ -95,7 +95,7 @@ beforeAll(async () => {
     if (holdCounts) await new Promise<void>(resolve => initialCounts.push(resolve));
     return { rev: image.rev, counts: image.counts };
   });
-  const { blockRefCount } = await import("../../blockRefCounts");
+  const { blockRefCount } = await import("../../references/blockRefCounts");
   createRoot(dispose => { disposeCount = dispose; mountedCount = createMemo(() => blockRefCount(TARGET)); });
   installPageIdentityNavigation(() => {});
 }, 600_000);

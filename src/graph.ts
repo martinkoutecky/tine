@@ -34,7 +34,7 @@ import type { DraftStatus, Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
-import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdfOwnership";
+import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
 import { openConfiguredHomePage } from "./homePage";
 import { hasRestoredSession } from "./session";
 import { isPublishedExport } from "./publishedBackend";

@@ -62,7 +62,7 @@ Already mounted embed/query sources stay pinned while Find is open, so scrolling
 cannot replace searched live descendants with shallow result copies. Closing
 Find releases that hold. Unvisited hosts and reference panels gain no hold.
 
-Visible admissions precede overscan work. `src/referenceAdmission.ts` alone
+Visible admissions precede overscan work. `src/references/referenceAdmission.ts` alone
 decides the order: callers name the element the work is for and whether it is
 urgent (a Find or navigation reveal), never a priority. Work whose element is in
 view, or that is urgent, runs first, oldest first; everything else follows,

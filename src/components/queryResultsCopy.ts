@@ -8,7 +8,7 @@ import { graphOwner, readOwned, type Owner } from "../owned";
 import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";
 import { openExportNodesModal } from "../ui";
-import { blockDtosToExportNodes } from "./ExportModal";
+import { blockDtosToExportNodes } from "../references";
 import type { ExportNode } from "../render/export";
 import type { BlockDto, PageEntry, RefGroup } from "../types";
 import { projectExportNodes } from "../render/export";

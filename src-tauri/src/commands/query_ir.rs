@@ -10,8 +10,8 @@ use tine_core::query::QueryResult;
 #[cfg(test)]
 use tine_core::{query::registry::Registry, query::wire_parse::parse_query_pair};
 #[cfg(test)]
-use tine_graph_features::query_wire::run;
-use tine_graph_features::query_wire::{
+use tine_interface::query_wire::run;
+use tine_interface::query_wire::{
     explain_empty, parse, registry, run_wire, tagged_pages as tagged_pages_answer,
     validate_query_source, QueryRunAnswer, QUERY_CANCELLED,
 };

@@ -14,7 +14,7 @@ import { SHARE_PROPERTY, ensureExportsPage, locateExportsPages } from "../export
 import { queryMacroExtents } from "../text";
 import { bindingOwner, ownedWhen, readOwned, type Owner, type WriteOwner } from "../owned";
 import type { PageKind } from "../types";
-import { COMMENTS_PROPERTY, stageExportComments } from "../exportComments";
+import { COMMENTS_PROPERTY, stageExportComments } from "../comments";
 
 /** The property value of a share: `<login>/<gist_id>`, never the key. */
 export function shareValue(login: string, gistId: string): string {

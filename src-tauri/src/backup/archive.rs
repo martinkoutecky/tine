@@ -15,6 +15,7 @@
 
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Seek, SeekFrom};
+use tine_base::graph_paths::portable_part;
 
 pub(super) const MANIFEST_NAME: &str = "tine-backup.json";
 pub(super) const ZIP_SCHEMA: u32 = 5;
@@ -169,8 +170,8 @@ pub(super) fn parse_manifest(bytes: &[u8]) -> Result<ZipManifest, Problem> {
 
 /// The entry-path policy, applied by the writer and the reader alike:
 /// relative `/`-separated components, none empty, `.` or `..`; no NUL or
-/// backslash; at most [`MAX_NAME_BYTES`]. With `windows`, also no drive,
-/// stream or reserved-device syntax and no trailing dot or space.
+/// backslash; at most [`MAX_NAME_BYTES`]. With `windows`, also every part
+/// [`portable_part`] or [`superscript_port_part`].
 pub(super) fn path_is_safe(path: &str, windows: bool) -> bool {
     if path.is_empty()
         || path.len() > MAX_NAME_BYTES
@@ -181,31 +182,25 @@ pub(super) fn path_is_safe(path: &str, windows: bool) -> bool {
         return false;
     }
     path.split('/').all(|part| {
-        !part.is_empty() && part != "." && part != ".." && (!windows || windows_part_is_safe(part))
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && (!windows || portable_part(part) || superscript_port_part(part))
     })
 }
 
-fn windows_part_is_safe(part: &str) -> bool {
-    if part.ends_with('.') || part.ends_with(' ') {
-        return false;
-    }
-    if part
-        .chars()
-        .any(|c| c < ' ' || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'))
-    {
-        return false;
-    }
-    let stem = part
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim_end()
-        .to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.len() == 4
-            && stem.as_bytes()[3].is_ascii_digit());
-    !reserved
+/// A part whose stem is `COM` or `LPT` with a superscript digit, otherwise
+/// portable. Windows reserves these stems, but earlier Windows writers of
+/// this archive admitted them, so backups holding one keep listing and
+/// restoring, and graphs holding one keep being backed up.
+fn superscript_port_part(part: &str) -> bool {
+    // The port's three ASCII letters break no other rule, so the rest of
+    // the part carries every rule but the device name.
+    let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
+    stem.split_at_checked(3).is_some_and(|(port, digit)| {
+        (port.eq_ignore_ascii_case("COM") || port.eq_ignore_ascii_case("LPT"))
+            && matches!(digit, "¹" | "²" | "³")
+    }) && portable_part(&part[3..])
 }
 
 /// Every path safe and byte-unique: the archive's own identity. Whether

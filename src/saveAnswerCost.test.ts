@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { blockRefCount } from "./blockRefCounts";
+import { blockRefCount } from "./references/blockRefCounts";
 import { installPageIndex } from "./pageIndex";
 import { loadFeed, setRaw, resetStore, flushPage } from "./document";
 import { bumpGraphEpoch } from "./graphSession";

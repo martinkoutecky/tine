@@ -15,7 +15,7 @@ import { clearClipboardPayload } from "./clipboard";
 import { BUILTIN_KEYS, commandDefaults, installKeybindings, paletteCommands } from "./keybindings";
 import { closeSwitcher, switcherOpen, switcherPrefill } from "./ui";
 import { editingId, endEdit, startEditing } from "./editorController";
-import { pasteAsLinkEdit, removeAuthorTarget } from "./blockRefActions";
+import { pasteAsLinkEdit, removeAuthorTarget } from "./references/blockRefActions";
 import { setGraphMeta } from "./graphSession";
 import { resetTabsToJournals } from "./navigation/router";
 import { setToasts, toasts } from "./toasts";

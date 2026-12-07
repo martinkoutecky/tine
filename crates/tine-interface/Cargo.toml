@@ -1,0 +1,27 @@
+[package]
+name = "tine-interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+test-faults = []
+
+[dependencies]
+serde = { workspace = true }
+tine-base = { path = "../tine-base" }
+tine-config = { path = "../tine-config" }
+tine-core = { path = "../tine-core" }
+tine-names = { path = "../tine-names" }
+tine-query = { path = "../tine-query" }
+tine-store = { path = "../tine-store" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tine-base = { path = "../tine-base", features = ["test-faults"] }
+tine-store = { path = "../tine-store", features = ["test-faults"] }
+tempfile = "3"

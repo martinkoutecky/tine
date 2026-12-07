@@ -7,7 +7,7 @@ import { requestBlockReferences, setBlockReferencesRequest } from "../ui";
 import { initParser } from "./parse";
 import { Block } from "./BlockView";
 
-vi.mock("../components/LiveRefGroup", () => ({
+vi.mock("../references/view/LiveRefGroup", () => ({
   LiveRefGroup: () => null,
 }));
 

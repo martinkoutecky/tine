@@ -25,7 +25,7 @@ import { startEditing } from "../editorController";
 import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
 import { CrossingNotice } from "../components/CrossingNotice";
-import { SearchResultRow } from "../components/SearchResultRow";
+import { SearchResultRow } from "../references";
 import {
   editEdnTitle,
   readEdnOptions,

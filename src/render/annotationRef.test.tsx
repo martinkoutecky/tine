@@ -3,13 +3,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { openPdf, layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
-import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdfNavigation";
+import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdf/pdfNavigation";
 import type { PdfRoute } from "../routeTypes";
 import { setDoc } from "../document/model";
 import { AnnotationBody } from "./AnnotationBody";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdfOwnership";
+import { activatePdfOwnership, resetPdfOwnershipForTest } from "../pdf/pdfOwnership";
 
 beforeAll(async () => {
   await initParser();

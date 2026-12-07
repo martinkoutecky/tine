@@ -6,7 +6,7 @@ import { doubleRefKind } from "./autopair";
 import { selectionWrapOnKey } from "./typingRules";
 import type { EditorOriginalKey } from "../ctrlArrowAlias";
 import { workflow } from "../ui";
-import { commentFromEditor } from "../commentActions";
+import { commentFromEditor } from "../comments";
 import { CaptureCtx } from "../render";
 import { selectionActionLabel } from "../components/SelectionActionLabel";
 import { registerTransientLayer } from "../transientLayers";

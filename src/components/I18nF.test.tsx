@@ -9,7 +9,7 @@ import { QuerySentence } from "../query/querySheetParts";
 import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilter } from "../query/queryBuilder";
 import type { ConflictObject, DiffRow } from "../types";
 import type { Filter, Query } from "../query/queryIr";
-import { PdfOutlineTree } from "./PdfOutlineTree";
+import { PdfOutlineTree } from "../pdf/view/PdfOutlineTree";
 import { SheetAggregateFooterCell } from "../sheet/SheetAggregateFooter";
 import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu } from "../ui";
