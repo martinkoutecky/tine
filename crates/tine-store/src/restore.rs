@@ -753,7 +753,7 @@ mod destination_tests {
 
 fn ensure_target_within_root(root: &Path, target: &Path) -> io::Result<()> {
     let canonical_root = tine_files::path_identity::canonical_existing_path(root)?;
-    let (existing, canonical_existing) = crate::model::canonical_existing_ancestor(target)?;
+    let (existing, canonical_existing) = crate::model::canonical_existing_ancestor(root, target)?;
     let expected = existing
         .strip_prefix(root)
         .map(|rel| canonical_root.join(rel))

@@ -85,6 +85,7 @@ fn assert_clean(file: &str, source: &str) {
 
 #[test]
 fn new_filename_spelling_delegates_to_base() {
+    let _integration_guard = crate::integration_lock();
     let paths = include_str!("../../tine-base/src/graph_paths.rs");
     let outline = include_str!("../../tine-outline/src/page_filename.rs");
     let store = include_str!("../../tine-store/src/store.rs");
@@ -185,6 +186,7 @@ fn shared_answers_have_one_definition() {
 
 #[test]
 fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
+    let _integration_guard = crate::integration_lock();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
     let render = read("crates/tine-graph-features/src/render.rs");

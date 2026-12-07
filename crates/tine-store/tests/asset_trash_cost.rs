@@ -200,9 +200,10 @@ fn run(pages: usize) -> Vec<(&'static str, (u64, u64))> {
 #[test]
 fn one_asset_trash_scans_no_graph_under_the_writer() {
     let _integration_guard = crate::test_transactions::exclusive_integration_lock();
-    if crate::test_transactions::isolated_cost_case(
-        "test_transactions::asset_trash_cost::one_asset_trash_scans_no_graph_under_the_writer",
-    ) {
+    if crate::test_binary::isolated_cost_case(concat!(
+        module_path!(),
+        "::one_asset_trash_scans_no_graph_under_the_writer"
+    )) {
         return;
     }
     let small = run(40);

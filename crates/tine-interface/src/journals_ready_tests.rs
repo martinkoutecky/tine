@@ -159,6 +159,13 @@ fn feed_and_upcoming_agree_with_direct_day_selection() {
 fn upcoming_claim_rows_read_no_future_bodies() {
     use tine_base::cost_counters::snapshot;
 
+    if tine_store::test_binary::isolated_cost_case(concat!(
+        module_path!(),
+        "::upcoming_claim_rows_read_no_future_bodies"
+    )) {
+        return;
+    }
+
     let root = tempfile::tempdir().unwrap();
     for dir in ["pages", "journals"] {
         std::fs::create_dir(root.path().join(dir)).unwrap();
