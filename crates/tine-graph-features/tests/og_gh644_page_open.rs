@@ -7,7 +7,7 @@
 //! \"byte range starts at N+1 but ends at N\"". Invariant I-2: one bad file
 //! must not refuse the graph.
 use std::fs;
-use tine_graph_features::page_read_wire::{get_page, PageSource};
+use tine_interface::page_read_wire::{get_page, PageSource};
 use tine_names::PageKind;
 use tine_store::{InventoryScope, Store};
 

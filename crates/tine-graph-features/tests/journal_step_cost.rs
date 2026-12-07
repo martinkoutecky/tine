@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::time::{Duration, Instant};
 use tine_base::cost_counters;
 use tine_config::date::JournalDate;
-use tine_graph_features::journals::feed_page_through;
+use tine_interface::journals::feed_page_through;
 use tine_store::Store;
 
 thread_local! {
@@ -113,8 +113,8 @@ fn measure(enforce_cost: bool) {
                 .take(4)
                 .map(|n| date(n).ordinal_key())
                 .collect();
-            let days = |page: &tine_graph_features::journals::FeedPage<
-                tine_graph_features::journals::FeedRead,
+            let days = |page: &tine_interface::journals::FeedPage<
+                tine_interface::page_read_wire::PageWire,
             >| {
                 page.pages
                     .iter()

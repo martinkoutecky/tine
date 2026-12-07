@@ -1,9 +1,9 @@
 //! Name-discovery transport: readable names plus the unreadable paths, and
 //! the wire form of one name's resolution. The row, resolution and alias
-//! group shapes live in `tine_graph_features::inventory_wire`, shared with the
+//! group shapes live in `tine_interface::inventory_wire`, shared with the
 //! published snapshot's `answers` (one serializer per answer, I-12).
 use serde::Serialize;
-use tine_graph_features::inventory_wire::{entry_wire, PageInventoryEntryWire};
+use tine_interface::inventory_wire::{entry_wire, PageInventoryEntryWire};
 
 /// The current claims publication for a bind or a gap recovery.
 #[tauri::command]
@@ -48,7 +48,7 @@ use tine_store as store_crate;
 #[cfg(test)]
 mod inventory_adapter_tests {
     use super::*;
-    use tine_graph_features::inventory_wire::{
+    use tine_interface::inventory_wire::{
         page_inventory_wire, page_modified_wire, resolve_name, PageInventoryWire, ResolvedWire,
     };
     use tine_names::PageId;

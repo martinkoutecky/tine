@@ -209,12 +209,12 @@ fn upcoming_claim_rows_read_no_future_bodies() {
     store.close();
 }
 
-fn virtual_day(store: &Store, day: Day) -> FeedRead {
+fn virtual_day(store: &Store, day: Day) -> PageWire {
     let config = store.config();
     let title = config
         .journal_format()
         .title(JournalDate::from_ordinal(day.0));
-    FeedRead {
+    PageWire {
         id: store.journal_id(day, false),
         day: Some(day.0),
         proposed: None,
@@ -540,7 +540,7 @@ fn gf4_ready_feed_matches_legacy_days_bodies_and_cursors() {
         }
         page
     };
-    let wire = |page: FeedPage<FeedRead>| {
+    let wire = |page: FeedPage<PageWire>| {
         serde_json::json!({
             "pages": page.pages.into_iter().map(|p| (p.id.as_str().to_owned(), p.doc)).collect::<Vec<_>>(),
             "upcoming": page.upcoming.into_iter().map(|p| (p.id.as_str().to_owned(), p.doc)).collect::<Vec<_>>(),
@@ -619,7 +619,7 @@ fn scroll_steps_page_from_the_day_index_and_match_the_listing() {
         }
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.whole_graph().unwrap();
-        let wire = |page: FeedPage<FeedRead>| {
+        let wire = |page: FeedPage<PageWire>| {
             serde_json::json!({
                 "pages": page.pages.into_iter().map(|p| (p.id.as_str().to_owned(), p.doc)).collect::<Vec<_>>(),
                 "upcoming": page.upcoming.into_iter().map(|p| (p.id.as_str().to_owned(), p.doc)).collect::<Vec<_>>(),
@@ -732,7 +732,7 @@ fn realistic_graph_scroll_steps() {
             as_of_day,
             |id| {
                 Ok(match store.page(id) {
-                    Ok(read) => Loaded::Page(FeedRead::from(read)),
+                    Ok(read) => Loaded::Page(PageWire::from(read)),
                     Err(StoreError::NotFound(_)) => Loaded::Gone,
                     Err(error) => Loaded::Unreadable(store_error(error).to_string()),
                 })
@@ -832,7 +832,7 @@ fn the_feed_shows_a_day_held_by_a_date_named_pages_file_once() {
         };
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
-        let ids = |page: FeedPage<FeedRead>| -> Vec<String> {
+        let ids = |page: FeedPage<PageWire>| -> Vec<String> {
             page.pages
                 .iter()
                 .map(|read| read.id.as_str().to_owned())

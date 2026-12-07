@@ -10,13 +10,13 @@ use serde::Serialize;
 use std::sync::Arc;
 use tauri::{State, WebviewWindow};
 use tine_core::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, RefGroup};
-use tine_graph_features::graph_read_wire::{self, AutocompleteFacetScope};
-use tine_graph_features::inventory_wire::{
+use tine_graph_features::search as graph_search;
+use tine_interface::graph_read_wire::{self, AutocompleteFacetScope};
+use tine_interface::inventory_wire::{
     alias_group_wire, capture_quick_switch as capture_completion, completion_entries,
     page_inventory_wire, page_modified_wire, resolve_name, AliasGroupWire, CompletionPageEntry,
     PageInventoryWire, PageModifiedWire, ResolvedWire,
 };
-use tine_graph_features::search as graph_search;
 use tine_names::{PageId, PageKind};
 use tine_ops::assets::{MAX_PHOTO_BYTES, MAX_RECORDING_BYTES};
 use tine_ops::journals::{self, JournalFilenameMigration};
@@ -40,7 +40,7 @@ fn feature_pdf_error(error: std::io::Error) -> String {
     }
 }
 
-use tine_graph_features::page_read_wire::{PagePathAnswer, PageSource, PageWire};
+use tine_interface::page_read_wire::{PagePathAnswer, PageSource, PageWire};
 fn store_error(error: StoreError) -> String {
     match error {
         StoreError::NotFound(_) => std::io::ErrorKind::NotFound.to_string(),
@@ -186,7 +186,8 @@ fn refuse_bound_graph_path(
 }
 
 pub(crate) mod query_error_wire;
-use query_error_wire::{query_error, reference_error};
+use query_error_wire::reference_error;
+use tine_interface::query_error_wire::query_error;
 
 #[tauri::command]
 pub(crate) fn load_workspaces(
@@ -280,7 +281,7 @@ pub(crate) async fn get_page(
 ) -> Result<Option<PageWire>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), &name, kind)
+        tine_interface::page_read_wire::get_page(PageSource::Live(&slot.store), &name, kind)
             .map_err(store_error)
     })
     .await
@@ -2095,7 +2096,7 @@ pub(crate) async fn get_page_by_path(
 ) -> Result<PagePathAnswer, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::page_read_wire::get_page_by_path(
+        tine_interface::page_read_wire::get_page_by_path(
             PageSource::Live(&slot.store),
             PageId::from(path),
         )

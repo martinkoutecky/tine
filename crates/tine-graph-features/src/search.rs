@@ -311,12 +311,12 @@ fn run_advanced_query_after_scope(
     query: &str,
     after_scope: impl FnOnce(),
 ) -> Result<tine_core::query::AdvancedResult, String> {
-    validate_source(query).map_err(crate::query_error_wire::query_error)?;
+    validate_source(query).map_err(tine_interface::query_error_wire::query_error)?;
     let view = store.whole_graph().map_err(|error| format!("{error:?}"))?;
     after_scope();
     match view
         .query(query, tine_store::QueryDialect::Advanced)
-        .map_err(crate::query_error_wire::query_error)?
+        .map_err(tine_interface::query_error_wire::query_error)?
     {
         tine_store::QueryResult::Advanced(result) => Ok(result),
         tine_store::QueryResult::Simple(_) => unreachable!(),

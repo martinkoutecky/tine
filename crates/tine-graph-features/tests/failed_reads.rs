@@ -133,7 +133,7 @@ fn journal_scan_failure_never_reports_a_completed_empty_feed() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = graph("journal-scan");
     store.close();
-    let error = tine_graph_features::journals::feed_page(&store, 10, None)
+    let error = tine_interface::journals::feed_page(&store, 10, None)
         .err()
         .unwrap();
     assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);

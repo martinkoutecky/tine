@@ -27,10 +27,12 @@ impl<'ast> Visit<'ast> for BodyScan {
                 .iter()
                 .map(|s| s.ident.to_string())
                 .collect();
-            if segments
-                .first()
-                .is_some_and(|s| matches!(s.as_str(), "tine_graph_features" | "tine_ops"))
-                || segments.as_slice() == ["asset_handoff_target"]
+            if segments.first().is_some_and(|s| {
+                matches!(
+                    s.as_str(),
+                    "tine_graph_features" | "tine_interface" | "tine_ops"
+                )
+            }) || segments.as_slice() == ["asset_handoff_target"]
             {
                 self.graph_calls += 1;
             }
@@ -168,8 +170,8 @@ fn second_store_call_is_detected() {
     assert!(scan(planted).contains(&"bad: more than one store/client call".into()));
     let clients = r#"#[tauri::command]
         fn bad(state: GraphContext<'_>) {
-            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "A", Some(kind));
-            let _ = tine_graph_features::page_read_wire::get_page(PageSource::Live(&slot.store), "B", Some(kind));
+            let _ = tine_interface::page_read_wire::get_page(PageSource::Live(&slot.store), "A", Some(kind));
+            let _ = tine_interface::page_read_wire::get_page(PageSource::Live(&slot.store), "B", Some(kind));
         }"#;
     assert!(scan(clients).contains(&"bad: more than one store/client call".into()));
 }
@@ -261,6 +263,10 @@ fn graph_features_do_not_classify_error_text() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-graph-features/src");
     let mut files = Vec::new();
     feature_files(&root, &mut files);
+    feature_files(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-interface/src"),
+        &mut files,
+    );
     feature_files(
         &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-ops/src"),
         &mut files,

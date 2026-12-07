@@ -52,7 +52,7 @@ fn f8_cross_kind_feed_shows_the_journal_over_a_date_titled_page() {
         let mut answers = Vec::new();
         for include_references in [false, true] {
             for before in [None, Some(20261107)] {
-                let feed = tine_graph_features::journals::feed_page_through(
+                let feed = tine_interface::journals::feed_page_through(
                     store,
                     10,
                     before,
@@ -166,7 +166,7 @@ fn f8_cross_kind_loading_feed_shows_the_journal_over_a_date_titled_page() {
     let (send, receive) = std::sync::mpsc::channel();
     let reader = std::sync::Arc::clone(&store);
     let thread = std::thread::spawn(move || {
-        send.send(tine_graph_features::journals::feed_page_through(
+        send.send(tine_interface::journals::feed_page_through(
             &reader, 10, None, None, false,
         ))
         .unwrap();
@@ -584,7 +584,7 @@ fn opening_the_day_by_title_reads_the_file_the_queue_object_names() {
     store.refresh(tine_store::Depth::Stamps).unwrap();
     let queue = conflicts::conflict_inventory(&store).unwrap().queue;
     let object = day(&queue).expect("queued");
-    use tine_graph_features::page_read_wire::{get_page, PageSource};
+    use tine_interface::page_read_wire::{get_page, PageSource};
     let read = get_page(
         PageSource::Live(&store),
         &object.page_name,

@@ -1,7 +1,7 @@
 //! Journals feed bridge: file-backed bodies and virtual referenced days.
 use super::*;
-use tine_graph_features::journals::FeedPage;
-use tine_graph_features::page_read_wire::{get_journal_day, PagePathAnswer};
+use tine_interface::journals::FeedPage;
+use tine_interface::page_read_wire::{get_journal_day, PagePathAnswer};
 
 #[tauri::command]
 pub(crate) async fn journal_day(
@@ -26,7 +26,7 @@ pub(crate) async fn journal_feed_page(
 ) -> Result<FeedPage<PageWire>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::page_read_wire::journal_feed_page(
+        tine_interface::page_read_wire::journal_feed_page(
             PageSource::Live(&slot.store),
             limit,
             before_day,
