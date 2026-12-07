@@ -8,10 +8,10 @@ use git2::{Index, IndexEntry, Oid, Repository, Signature};
 use std::path::Path;
 
 use super::Graph;
-use crate::owner::git_pull::{pull, test_hook, Held, PullOutcome, Step};
 use crate::owner::GIT;
 use tine_names::PageId;
 use tine_owner::git_autocommit::{commit_now, Outcome, UNTRACK_MESSAGE};
+use tine_owner::git_pull::{pull, test_hook, Held, PullOutcome, Step};
 use tine_store::ApplyRefusal;
 
 const A_AT_H: &str = "- one\n  id:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n\t- under one\n- two\n";
@@ -33,7 +33,7 @@ fn r2_late_publication_after_retry_snapshot_keeps_window_undo() {
         *captured.borrow_mut() = Some(op.clone());
         Some((false, Err(ApplyRefusal::Uncertain)))
     });
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&*slot, &GIT), PullOutcome::Incomplete(_)));
     test_hook::clear();
     let mut pending = delayed.borrow_mut().take();
     let window = slot.clone();
@@ -72,7 +72,7 @@ fn r2_late_publication_after_retry_snapshot_keeps_window_undo() {
         assert_eq!(test_hook::applied(&root), ["pages/window.md"]);
         None
     });
-    let outcome = pull(&slot);
+    let outcome = pull(&*slot, &GIT);
     assert_eq!(
         disk(&graph, "pages/window.md").unwrap(),
         b"- old\n",
@@ -84,7 +84,7 @@ fn r2_late_publication_after_retry_snapshot_keeps_window_undo() {
     );
     assert_eq!(head(&repo), h);
     test_hook::clear();
-    assert_eq!(landed(&pull(&slot)), 0);
+    assert_eq!(landed(&pull(&*slot, &GIT)), 0);
     assert_eq!(head(&repo), up);
     assert_eq!(disk(&graph, "pages/window.md").unwrap(), b"- old\n");
 }
@@ -119,7 +119,7 @@ fn r2_unicode_case_only_rename_lands_on_sensitive_volume() {
                 assert_eq!(op.pages.len(), 2, "never a source-only deletion");
                 None
             });
-            let outcome = pull(&slot);
+            let outcome = pull(&slot, &GIT);
             landed(&outcome);
             test_hook::clear();
             assert_eq!(disk(&graph, "pages/É.md").unwrap(), bytes);
@@ -130,6 +130,31 @@ fn r2_unicode_case_only_rename_lands_on_sensitive_volume() {
             assert!(listed.contains(&std::ffi::OsString::from("É.md")));
             assert!(!listed.contains(&std::ffi::OsString::from("é.md")));
         }
+    }
+}
+
+/// The pull asks the transport's `core.autocrlf` answer: every value but
+/// `false` refuses before anything lands.
+#[test]
+fn pull_refuses_every_autocrlf_value_but_false() {
+    for value in ["true", "input", "no", "off", "0", "", "maybe"] {
+        test_hook::clear();
+        let graph = Graph::new();
+        let repo = repo(&graph);
+        let slot = graph.slot();
+        let h = head(&repo);
+        upstream(&repo, &[Edit::Write("pages/a.md", b"- theirs\n")]);
+        repo.config()
+            .unwrap()
+            .set_str("core.autocrlf", value)
+            .unwrap();
+        let outcome = pull(&slot, &GIT);
+        assert!(
+            matches!(&outcome, PullOutcome::Unusable(tine_owner::git_autocommit::Unusable::Conversion(m))
+                if *m == format!("core.autocrlf = {value}")),
+            "{value:?}: {outcome:?}"
+        );
+        assert_eq!(head(&repo), h);
     }
 }
 
@@ -315,7 +340,7 @@ fn q_git_pull_lands_a_fast_forward() {
             Edit::Write("logseq/config.edn", config),
         ],
     );
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert_eq!(landed(&outcome), 5);
     assert_eq!(
         outcome,
@@ -341,7 +366,7 @@ fn q_git_pull_lands_a_fast_forward() {
         "a pulled deletion keeps the bytes"
     );
     assert_eq!(dirty(&repo), Vec::<String>::new());
-    assert_eq!(pull(&slot), PullOutcome::UpToDate);
+    assert_eq!(pull(&slot, &GIT), PullOutcome::UpToDate);
 }
 
 #[test]
@@ -358,20 +383,20 @@ fn q_git_up_to_date_no_upstream_and_diverged() {
             .unwrap();
         commit_all(&bare, "initial");
     }
-    assert_eq!(pull(&slot), PullOutcome::NoUpstream);
+    assert_eq!(pull(&slot, &GIT), PullOutcome::NoUpstream);
     let _ = std::fs::remove_dir_all(graph.root.join(".git"));
     let repo = repo(&graph);
     let h = head(&repo);
     let branch = repo.head().unwrap().shorthand().unwrap().to_string();
     repo.reference(&format!("refs/remotes/origin/{branch}"), h, true, "fetch")
         .unwrap();
-    assert_eq!(pull(&slot), PullOutcome::UpToDate);
+    assert_eq!(pull(&slot, &GIT), PullOutcome::UpToDate);
     // Both sides moved: the remote's commit and a local one on `H`.
     upstream(&repo, &[Edit::Write("pages/a.md", b"- theirs\n")]);
     std::fs::write(graph.root.join("pages/b.md"), "- mine\n").unwrap();
     commit_all(&repo, "local");
     let local = head(&repo);
-    assert!(matches!(pull(&slot), PullOutcome::Diverged(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Diverged(_)));
     assert_eq!(head(&repo), local);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), A_AT_H.as_bytes());
 }
@@ -394,13 +419,13 @@ fn q_git_unsaved_input_holds_then_lands() {
         ))
     });
     assert_eq!(
-        pull(&slot),
+        pull(&slot, &GIT),
         PullOutcome::Held(Held::Unsaved("pages/a.md".into()))
     );
     assert_eq!(head(&repo), h);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), A_AT_H.as_bytes());
     test_hook::clear();
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
 }
 
@@ -418,7 +443,7 @@ fn q_git_page_changed_after_the_pre_pull_autocommit_holds_then_diverges() {
         std::fs::write(root.join("pages/a.md"), "- mine, just now\n").unwrap();
         Some((true, Ok(())))
     });
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(
         matches!(outcome, PullOutcome::Held(Held::Changed(_))),
         "{outcome:?}"
@@ -427,7 +452,7 @@ fn q_git_page_changed_after_the_pre_pull_autocommit_holds_then_diverges() {
     assert_eq!(head(&repo), h);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- mine, just now\n");
     // The next cycle's autocommit records it; the remote has other commits.
-    assert!(matches!(pull(&slot), PullOutcome::Diverged(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Diverged(_)));
     assert_ne!(head(&repo), h);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- mine, just now\n");
 }
@@ -461,7 +486,7 @@ fn q_git_outside_edit_to_a_pulled_file_during_the_apply_is_kept() {
     test_hook::on_after_host(move || {
         std::fs::write(root.join("assets/n.txt"), "outside, just now\n").unwrap();
     });
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert_eq!(
         outcome,
         PullOutcome::Held(Held::Changed("assets/n.txt".into()))
@@ -477,7 +502,7 @@ fn q_git_outside_edit_to_a_pulled_file_during_the_apply_is_kept() {
     // Not a half-applied pull (the file holds neither H nor U): the next
     // cycle's autocommit records it; the remote has other commits.
     graph.store.refresh(tine_store::Depth::Bytes).unwrap();
-    assert!(matches!(pull(&slot), PullOutcome::Diverged(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Diverged(_)));
     assert_ne!(head(&repo), h);
     assert_eq!(
         disk(&graph, "assets/n.txt").unwrap(),
@@ -502,7 +527,7 @@ fn crash_after_index(
         ],
     );
     test_hook::crash_at(Step::AfterIndex);
-    assert!(matches!(pull(slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(slot, &GIT), PullOutcome::Incomplete(_)));
     assert!(repo.path().join("index.lock").exists());
     assert_eq!(head(repo), h);
     assert_eq!(index_tree(repo), tree_of(repo, up));
@@ -519,7 +544,7 @@ fn q_git_crash_between_index_and_ref_resumes() {
     let (_, up) = crash_after_index(&graph, &repo, &slot);
     // The next cycle: the stale lock holds it until the user removes it.
     assert_eq!(
-        pull(&slot),
+        pull(&slot, &GIT),
         PullOutcome::Held(Held::Busy("index.lock".into()))
     );
     remove_lock(&repo);
@@ -529,7 +554,7 @@ fn q_git_crash_between_index_and_ref_resumes() {
         commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
-    assert_eq!(landed(&pull(&slot)), 0);
+    assert_eq!(landed(&pull(&slot, &GIT)), 0);
     assert_eq!(head(&repo), up);
     assert_eq!(dirty(&repo), Vec::<String>::new());
 }
@@ -553,7 +578,7 @@ fn q_git_plain_commit_after_the_crash_records_no_reversion() {
         tree_of(&repo, up),
         "no reversion recorded"
     );
-    assert!(matches!(pull(&slot), PullOutcome::Diverged(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Diverged(_)));
 }
 
 #[test]
@@ -573,7 +598,7 @@ fn q_git_every_crash_point_keeps_head_and_index_consistent() {
         );
         test_hook::crash_at(step);
         assert!(
-            matches!(pull(&slot), PullOutcome::Incomplete(_)),
+            matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)),
             "{step:?}"
         );
         // The branch never moves ahead of the index (the model's reversion).
@@ -585,7 +610,7 @@ fn q_git_every_crash_point_keeps_head_and_index_consistent() {
             Outcome::PullPending,
             "{step:?}"
         );
-        landed(&pull(&slot));
+        landed(&pull(&slot, &GIT));
         assert_eq!(head(&repo), up, "{step:?}");
         assert_eq!(disk(&graph, "assets/n.txt").unwrap(), b"note\n");
         assert_eq!(dirty(&repo), Vec::<String>::new(), "{step:?}");
@@ -612,7 +637,7 @@ fn q_git_resume_test_that_cannot_scan_defers_the_autocommit() {
         ],
     );
     test_hook::crash_at(Step::AfterPages);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     let _ = std::fs::remove_file(repo.path().join("index.lock"));
     test_hook::restart(&graph.root);
     test_hook::fail_status();
@@ -621,7 +646,7 @@ fn q_git_resume_test_that_cannot_scan_defers_the_autocommit() {
         Outcome::PullPending
     );
     assert_eq!(head(&repo), h, "the half-applied tree was committed");
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
     assert_eq!(dirty(&repo), Vec::<String>::new());
 }
@@ -641,7 +666,7 @@ fn q_git_resume_test_that_cannot_hash_a_file_defers_the_autocommit() {
         ],
     );
     test_hook::crash_at(Step::AfterPages);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     let _ = std::fs::remove_file(repo.path().join("index.lock"));
     test_hook::restart(&graph.root);
     test_hook::fail_hash();
@@ -650,7 +675,7 @@ fn q_git_resume_test_that_cannot_hash_a_file_defers_the_autocommit() {
         Outcome::PullPending
     );
     assert_eq!(head(&repo), h, "the half-applied tree was committed");
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
     assert_eq!(dirty(&repo), Vec::<String>::new());
 }
@@ -669,12 +694,12 @@ fn q_git_resume_after_uncertain() {
         ],
     );
     test_hook::on_host(|_| Some((true, Err(ApplyRefusal::Uncertain))));
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     test_hook::clear();
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- theirs\n");
     test_hook::restart(&graph.root);
     // Only the asset is left; the page is already at `U`.
-    assert_eq!(landed(&pull(&slot)), 1);
+    assert_eq!(landed(&pull(&slot, &GIT)), 1);
     assert_eq!(head(&repo), up);
 }
 
@@ -686,14 +711,14 @@ fn q_git_edit_back_to_h_within_the_process_is_kept() {
     let slot = graph.slot();
     let up = upstream(&repo, &[Edit::Write("pages/a.md", b"- theirs\n")]);
     test_hook::crash_at(Step::BarrierFails);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     assert_eq!(
         test_hook::applied(&graph.root),
         vec!["pages/a.md".to_string()]
     );
     // The user restores the old text before the next cycle (P4).
     std::fs::write(graph.root.join("pages/a.md"), A_AT_H).unwrap();
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), A_AT_H.as_bytes());
     // The restored text is the user's change on top of `U`.
@@ -716,7 +741,7 @@ fn q_git_foreign_staged_blob_refuses() {
         .add_frombuffer(&entry("pages/a.md", 0o100644), b"- staged by hand\n")
         .unwrap();
     index.write().unwrap();
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(
         matches!(&outcome, PullOutcome::Refused { path, .. } if path == "pages/a.md"),
         "{outcome:?}"
@@ -745,7 +770,7 @@ fn q_git_page_rename_lands_and_resumes() {
             // The receiver written, the source not yet deleted.
             std::fs::write(graph.root.join("pages/b2.md"), &new).unwrap();
         }
-        landed(&pull(&slot));
+        landed(&pull(&slot, &GIT));
         assert_eq!(head(&repo), up);
         assert_eq!(disk(&graph, "pages/b.md"), None, "{edited} {half_done}");
         assert_eq!(
@@ -766,11 +791,11 @@ fn q_git_barrier_syncs_paths_already_at_u() {
     let slot = graph.slot();
     upstream(&repo, &[Edit::Write("pages/a.md", b"- theirs\n")]);
     test_hook::on_host(|_| Some((true, Err(ApplyRefusal::Uncertain))));
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     test_hook::clear();
     test_hook::restart(&graph.root);
     let _ = tine_files::directory_durability::take_synced_directories();
-    assert_eq!(landed(&pull(&slot)), 0);
+    assert_eq!(landed(&pull(&slot, &GIT)), 0);
     let synced = tine_files::directory_durability::take_synced_directories();
     let pages = graph.root.join("pages");
     assert!(
@@ -812,7 +837,7 @@ fn q_git_refuses_by_name_before_writing() {
         edits.push(Edit::Write("pages/b.md", b"- theirs\n"));
         upstream(&repo, &edits);
         let before = disk(&graph, "pages/b.md");
-        let outcome = pull(&slot);
+        let outcome = pull(&slot, &GIT);
         assert!(
             matches!(&outcome, PullOutcome::Refused { path: p, .. } if p == path),
             "{name}: {outcome:?}"
@@ -858,7 +883,7 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         ],
     );
     assert_eq!(
-        pull(&slot),
+        pull(&slot, &GIT),
         PullOutcome::Landed {
             from: h,
             to: u1,
@@ -883,7 +908,7 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         ],
     );
     assert_eq!(
-        pull(&slot),
+        pull(&slot, &GIT),
         PullOutcome::Landed {
             from: u1,
             to: u2,
@@ -935,7 +960,7 @@ fn q_git_own_entries_resume_across_index_and_ref() {
         ],
     );
     test_hook::crash_at(Step::AfterIndex);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     assert_eq!(head(&repo), h);
     assert_eq!(index_tree(&repo), tree_of(&repo, up), "the index names U");
     test_hook::restart(&graph.root);
@@ -944,7 +969,7 @@ fn q_git_own_entries_resume_across_index_and_ref() {
         commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
-    assert_eq!(landed(&pull(&slot)), 0);
+    assert_eq!(landed(&pull(&slot, &GIT)), 0);
     assert_eq!(head(&repo), up);
     assert_eq!(index_tree(&repo), tree_of(&repo, up), "nothing staged");
     assert_eq!(disk(&graph, own), None);
@@ -959,7 +984,7 @@ fn q_git_ignored_local_file_in_the_way_refuses() {
     let slot = graph.slot();
     std::fs::write(graph.root.join("pages/ign.md"), "- mine, ignored\n").unwrap();
     upstream(&repo, &[Edit::Write("pages/ign.md", b"- theirs\n")]);
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(
         matches!(&outcome, PullOutcome::Refused { path, reason } if path == "pages/ign.md" && reason.contains("ignored")),
         "{outcome:?}"
@@ -1011,9 +1036,9 @@ fn q_git_publication_is_remembered_before_host_returns() {
         }
     });
     test_hook::crash_at(Step::BarrierFails);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&*slot, &GIT), PullOutcome::Incomplete(_)));
     assert_eq!(test_hook::applied(&graph.root), ["pages/window.md"]);
-    landed(&pull(&slot));
+    landed(&pull(&*slot, &GIT));
     assert_eq!(head(&repo), up);
     assert_eq!(disk(&graph, "pages/window.md").unwrap(), b"- old\n");
 }
@@ -1031,7 +1056,7 @@ fn q_git_publication_after_uncertain_updates_the_retained_sink() {
         *captured.borrow_mut() = Some(op.clone());
         Some((false, Err(ApplyRefusal::Uncertain)))
     });
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     assert!(test_hook::applied(&graph.root).is_empty());
     test_hook::clear();
     // Owner has returned; the original HostOp still owns its sink. The
@@ -1042,7 +1067,7 @@ fn q_git_publication_after_uncertain_updates_the_retained_sink() {
         .unwrap();
     assert_eq!(test_hook::applied(&graph.root), ["pages/a.md"]);
     std::fs::write(graph.root.join("pages/a.md"), A_AT_H).unwrap();
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), A_AT_H.as_bytes());
 }
@@ -1057,7 +1082,7 @@ fn q_git_pending_target_survives_refetch() {
         let h = head(&repo);
         let u1 = upstream(&repo, &[Edit::Write("pages/a.md", b"- first\n")]);
         test_hook::crash_at(Step::BarrierFails);
-        assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+        assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
         if undo {
             std::fs::write(graph.root.join("pages/a.md"), A_AT_H).unwrap();
         }
@@ -1076,7 +1101,7 @@ fn q_git_pending_target_survives_refetch() {
             "{auto:?}"
         );
         assert_eq!(head(&repo), h);
-        landed(&pull(&slot));
+        landed(&pull(&slot, &GIT));
         assert_eq!(head(&repo), u1, "finish the pending target first");
         assert_eq!(
             disk(&graph, "pages/a.md").unwrap(),
@@ -1087,7 +1112,7 @@ fn q_git_pending_target_survives_refetch() {
             }
         );
         if !undo {
-            landed(&pull(&slot));
+            landed(&pull(&slot, &GIT));
             assert_eq!(head(&repo), u2);
             assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- second\n");
         }
@@ -1103,13 +1128,13 @@ fn q_git_force_push_preserves_the_pending_target() {
     let h = head(&repo);
     upstream(&repo, &[Edit::Write("pages/a.md", b"- first\n")]);
     test_hook::crash_at(Step::BarrierFails);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     upstream(&repo, &[Edit::Write("pages/a.md", b"- force pushed\n")]);
     assert_eq!(
         commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
         Outcome::PullPending
     );
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(
         matches!(outcome, PullOutcome::Diverged(ref why) if why.contains("force push")),
         "{outcome:?}"
@@ -1155,7 +1180,7 @@ fn q_git_case_only_rename_keeps_both_sides() {
                 assert_eq!(op.pages.len(), 2, "never a source-only deletion");
                 None
             });
-            landed(&pull(&slot));
+            landed(&pull(&slot, &GIT));
             test_hook::clear();
             assert_eq!(head(&repo), up);
             assert_eq!(disk(&graph, "pages/A.md").unwrap(), bytes);
@@ -1198,7 +1223,7 @@ fn q_git_all_planning_refusals_precede_page_writes() {
                 ),
             ],
         );
-        let outcome = pull(&slot);
+        let outcome = pull(&slot, &GIT);
         assert!(
             matches!(&outcome, PullOutcome::Refused { path, .. } if path == bad),
             "{outcome:?}"
@@ -1227,7 +1252,7 @@ fn q_git_later_rename_planning_refusal_precedes_the_first_move() {
             Edit::Write("pages/z2.md", b"- unique z\n"),
         ],
     );
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(
         matches!(&outcome, PullOutcome::Refused { path, .. }
         if path == "pages/z2.md"),
@@ -1255,7 +1280,7 @@ fn q_git_late_staged_refusal_names_partial_progress() {
         index.write().unwrap();
     });
     for _ in 0..2 {
-        let outcome = pull(&slot);
+        let outcome = pull(&slot, &GIT);
         assert!(
             matches!(&outcome, PullOutcome::StoppedPartway { path, reason }
             if path == "pages/a.md" && reason.contains("files were already updated")),
@@ -1283,11 +1308,11 @@ fn q_git_checkout_race_is_diverged() {
             .set_head("refs/heads/other")
             .unwrap();
     });
-    let outcome = pull(&slot);
+    let outcome = pull(&slot, &GIT);
     assert!(matches!(outcome, PullOutcome::Diverged(_)), "{outcome:?}");
     assert_eq!(head(&repo), h);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- theirs\n");
-    assert!(matches!(pull(&slot), PullOutcome::Diverged(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Diverged(_)));
 }
 
 #[test]
@@ -1302,7 +1327,7 @@ fn q_git_pull_inside_a_bigger_work_tree_refuses() {
         config.set_str("user.email", "martin@example.org").unwrap();
     }
     commit_all(&repo, "initial");
-    let outcome = pull(&graph.slot());
+    let outcome = pull(&graph.slot(), &GIT);
     assert_eq!(outcome.code(), "refused", "{outcome:?}");
 }
 
@@ -1312,9 +1337,9 @@ fn q_git_pull_inside_a_bigger_work_tree_refuses() {
 /// change, so the autocommit is not deferred.
 #[test]
 fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
-    use crate::owner::git_pull::defers_autocommit;
     use tine_files::atomic_file::{tine_temp_names, TEMP_LOOK_ALIKES};
     use tine_owner::git_autocommit::open_checked;
+    use tine_owner::git_pull::defers_autocommit;
     test_hook::clear();
     let graph = Graph::new();
     let repo = repo(&graph);
@@ -1327,7 +1352,7 @@ fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
         ],
     );
     test_hook::crash_at(Step::AfterPages);
-    assert!(matches!(pull(&slot), PullOutcome::Incomplete(_)));
+    assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     let _ = std::fs::remove_file(repo.path().join("index.lock"));
     test_hook::restart(&graph.root);
     let deferred = || defers_autocommit(&open_checked(&graph.root, &GIT).unwrap());
@@ -1353,7 +1378,7 @@ fn q_git_resume_test_leaves_out_exactly_tines_temp_names() {
     for path in &tine {
         std::fs::remove_file(path).unwrap();
     }
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(head(&repo), up);
 }
 
@@ -1378,7 +1403,7 @@ fn a_tracked_tine_temp_still_on_disk_lets_a_clean_checkout_fast_forward() {
     let repo = repo(&graph);
     let slot = graph.slot();
     let up = upstream(&repo, &[Edit::Write("pages/a.md", b"- theirs\n")]);
-    landed(&pull(&slot));
+    landed(&pull(&slot, &GIT));
     assert_eq!(
         head(&repo),
         up,
@@ -1408,7 +1433,7 @@ fn an_interrupted_pull_that_deleted_a_tracked_tine_temp_resumes() {
         let up = upstream(&repo, &[Edit::Remove(TEMP)]);
         test_hook::crash_at(step);
         assert!(
-            matches!(pull(&slot), PullOutcome::Incomplete(_)),
+            matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)),
             "{step:?}"
         );
         assert_eq!(disk(&graph, TEMP), None, "{step:?}: the pull deleted it");
@@ -1421,7 +1446,7 @@ fn an_interrupted_pull_that_deleted_a_tracked_tine_temp_resumes() {
             "{step:?}: the pull's own deletion was taken for a local change"
         );
         assert_eq!(head(&repo), h, "{step:?}");
-        landed(&pull(&slot));
+        landed(&pull(&slot, &GIT));
         assert_eq!(head(&repo), up, "{step:?}");
     }
 }

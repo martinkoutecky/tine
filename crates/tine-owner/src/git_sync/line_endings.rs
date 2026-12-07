@@ -1,9 +1,10 @@
 //! Repository-local escape from the sync conversion refusal (D-20261028-CRLF).
-use super::super::GIT;
 use std::path::Path;
-use tine_owner::git_run::{open_repo_at, serialized, Repo};
 
-use tine_owner::git_worker_sync::LineEndingsProbe as Probe;
+use crate::git_autocommit::GitEnvironment;
+use crate::git_run::{open_repo_at, serialized, Repo};
+
+use crate::git_worker_sync::LineEndingsProbe as Probe;
 
 fn blocked(reason: impl Into<String>) -> Probe {
     Probe {
@@ -19,17 +20,17 @@ fn blocked(reason: impl Into<String>) -> Probe {
 /// only, so it takes no lock: a scan of a big graph must not hold index.lock
 /// against the user's own git (or block an autocommit) on every status read.
 /// Clicking repeats the probe under the locks (`disable`).
-pub(crate) fn probe(root: &Path) -> Probe {
-    repository(root)
+pub fn probe(root: &Path, git: &'static GitEnvironment) -> Probe {
+    repository(root, git)
         .and_then(|repo| inspect(&repo))
         .unwrap_or_else(blocked)
 }
 
 /// Same process and index locks as an autocommit, across both check and change.
 /// libgit2 locks/replaces the local config atomically. No graph/index/ref write.
-pub(crate) fn disable(root: &Path) -> Result<(), String> {
+pub fn disable(root: &Path, git: &'static GitEnvironment) -> Result<(), String> {
     serialized(|| {
-        let repo = repository(root)?;
+        let repo = repository(root, git)?;
         let _index = repo.lock_index(false).map_err(|e| e.message())?;
         let result = inspect(&repo)?;
         if !result.safe {
@@ -62,12 +63,12 @@ fn git_message(error: git2::Error) -> String {
     error.message().to_owned()
 }
 
-fn repository(root: &Path) -> Result<Repo, String> {
-    let repo = open_repo_at(root, &GIT).map_err(|e| e.message)?;
+fn repository(root: &Path, git: &'static GitEnvironment) -> Result<Repo, String> {
+    let repo = open_repo_at(root, git).map_err(|e| e.message)?;
     if !repo.prefix.as_os_str().is_empty() {
         return Err("sync requires the graph to be the repository work tree root".into());
     }
-    tine_owner::git_autocommit::check_config(&repo).map_err(|e| e.message())?;
+    crate::git_autocommit::check_config(&repo).map_err(|e| e.message())?;
     Ok(repo)
 }
 
@@ -86,10 +87,9 @@ fn inspect(repo: &Repo) -> Result<Probe, String> {
     }) {
         return Err("core.autocrlf is overridden above the repository-local config; turn it off there first".into());
     }
-    if !(config.get_bool("core.autocrlf").unwrap_or(false)
-        || config
-            .get_string("core.autocrlf")
-            .is_ok_and(|v| v.eq_ignore_ascii_case("input")))
+    if super::autocrlf_conversion(&config)
+        .map_err(git_message)?
+        .is_none()
     {
         return Err("core.autocrlf is not enabled; check the current sync refusal".into());
     }
@@ -123,6 +123,7 @@ fn inspect(repo: &Repo) -> Result<Probe, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git_autocommit::test_git::GIT;
     use git2::{Repository, Signature};
     use std::fs;
 
@@ -171,8 +172,8 @@ mod tests {
             let before = fs::read(&inherited).unwrap();
             let index_before = fs::read(repo.path().join("index")).unwrap();
             let tip_before = repo.head().unwrap().target();
-            assert!(probe(dir.path()).safe, "{value}");
-            disable(dir.path()).unwrap();
+            assert!(probe(dir.path(), &GIT).safe, "{value}");
+            disable(dir.path(), &GIT).unwrap();
             assert!(!repo.config().unwrap().get_bool("core.autocrlf").unwrap());
             assert_eq!(fs::read(&inherited).unwrap(), before);
             assert_eq!(fs::read(repo.path().join("index")).unwrap(), index_before);
@@ -189,11 +190,11 @@ mod tests {
         let (dir, repo) = fixture();
         fs::write(dir.path().join("pages/a.md"), "- original\r\n").unwrap();
         fs::remove_file(dir.path().join("pages/b.md")).unwrap();
-        let got = probe(dir.path());
+        let got = probe(dir.path(), &GIT);
         assert!(!got.safe);
         assert_eq!(got.differing, 2);
         assert_eq!(got.sample.as_deref(), Some("pages/a.md"));
-        assert!(disable(dir.path()).is_err());
+        assert!(disable(dir.path(), &GIT).is_err());
         assert!(repo.config().unwrap().get_bool("core.autocrlf").unwrap());
         fs::write(dir.path().join("pages/a.md"), "- original\n").unwrap();
         fs::write(dir.path().join("pages/b.md"), "- second\n").unwrap();
@@ -202,11 +203,15 @@ mod tests {
         entry.mode = 0o160000;
         index.add(&entry).unwrap();
         index.write().unwrap();
-        assert_eq!(probe(dir.path()).differing, 1, "a gitlink is never safe");
+        assert_eq!(
+            probe(dir.path(), &GIT).differing,
+            1,
+            "a gitlink is never safe"
+        );
         fs::remove_file(dir.path().join("pages/b.md")).unwrap();
         fs::create_dir(dir.path().join("pages/b.md")).unwrap();
         assert_eq!(
-            probe(dir.path()).differing,
+            probe(dir.path(), &GIT).differing,
             2,
             "unreadable as regular bytes"
         );
@@ -228,11 +233,11 @@ mod tests {
                 format!("pages/*.md {rule}\n"),
             )
             .unwrap();
-            let got = probe(dir.path());
+            let got = probe(dir.path(), &GIT);
             assert!(!got.safe);
             assert!(got.reason.as_deref().unwrap().contains("pages/"), "{got:?}");
             let before = fs::read(repo.path().join("config")).unwrap();
-            assert!(disable(dir.path()).is_err());
+            assert!(disable(dir.path(), &GIT).is_err());
             assert_eq!(fs::read(repo.path().join("config")).unwrap(), before);
         }
         let (dir, repo) = fixture();
@@ -240,22 +245,50 @@ mod tests {
             .unwrap()
             .set_bool("core.autocrlf", false)
             .unwrap();
-        assert!(!probe(dir.path()).safe);
-        assert!(disable(dir.path()).is_err());
+        assert!(!probe(dir.path(), &GIT).safe);
+        assert!(disable(dir.path(), &GIT).is_err());
     }
 
     #[test]
     fn crlf_click_rechecks_bytes_and_respects_index_lock() {
         let (dir, repo) = fixture();
-        assert!(probe(dir.path()).safe);
+        assert!(probe(dir.path(), &GIT).safe);
         fs::write(dir.path().join("pages/a.md"), "- edited after the notice\n").unwrap();
         let before = fs::read(repo.path().join("config")).unwrap();
-        assert!(disable(dir.path()).is_err());
+        assert!(disable(dir.path(), &GIT).is_err());
         assert_eq!(fs::read(repo.path().join("config")).unwrap(), before);
         fs::write(dir.path().join("pages/a.md"), "- original\n").unwrap();
         fs::write(repo.path().join("index.lock"), "other git command").unwrap();
-        let error = disable(dir.path()).unwrap_err();
+        let error = disable(dir.path(), &GIT).unwrap_err();
         assert!(error.contains("index.lock"), "{error}");
         assert_eq!(fs::read(repo.path().join("config")).unwrap(), before);
+    }
+
+    /// One answer for every sync door: any `core.autocrlf` value but `false`
+    /// refuses, also those git reads as false (`no`, `off`, `0`, empty) or
+    /// cannot read (`maybe`); the escape counts each as enabled and turns it
+    /// off.
+    #[test]
+    fn every_autocrlf_value_but_false_refuses_sync_and_the_escape_turns_it_off() {
+        for value in ["no", "off", "0", "", "maybe"] {
+            let (dir, repo) = fixture();
+            repo.config()
+                .unwrap()
+                .set_str("core.autocrlf", value)
+                .unwrap();
+            let config = repo.config().unwrap();
+            assert_eq!(
+                super::super::autocrlf_conversion(&config).unwrap(),
+                Some(value.to_owned())
+            );
+            assert!(
+                matches!(super::super::config_checked(dir.path(), &GIT),
+                    Err(super::super::Outcome::Refused(m)) if m.contains("conversion")),
+                "{value:?}"
+            );
+            assert!(probe(dir.path(), &GIT).safe, "{value:?}");
+            disable(dir.path(), &GIT).unwrap();
+            assert!(super::super::config_checked(dir.path(), &GIT).is_ok());
+        }
     }
 }

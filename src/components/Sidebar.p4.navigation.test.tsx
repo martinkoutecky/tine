@@ -2,7 +2,7 @@ import { pageTarget } from "../routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { installMobileDrawerMode } from "../mobileDrawers";
+import { installMainViewportLayout } from "../viewportClass";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry, PageInventoryEntry } from "../types";
@@ -73,7 +73,7 @@ describe("GH #161 successful left-navigation boundary", () => {
   it("closes and focuses only after a mounted active in-window destination succeeds", async () => {
     const media = mobileMedia();
     vi.stubGlobal("matchMedia", vi.fn(() => media));
-    const uninstallMode = installMobileDrawerMode();
+    const uninstallMode = installMainViewportLayout();
 
     const pages = [
       page("A path target", "pages/nested/a-path-target.md"),

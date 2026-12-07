@@ -217,7 +217,6 @@ storedFold  # why: the bullet's fold including a query's authored default, read 
 subscribeOwnerFlush  # why: the window answers its graph owner's flush before a CLI write (CLI slice 2); batch-cli-slice2
 switcherPage
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
-toLoadablePage
 toggleBlockProperty
 toggleCollapse
 toggleListItemAtIndex

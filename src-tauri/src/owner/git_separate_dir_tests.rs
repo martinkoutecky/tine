@@ -7,8 +7,7 @@
 //! and sync it like any other, write nothing but git's own metadata into the
 //! separate directory, and never convert the layout.
 
-use crate::owner::git_sync::{Operation, Outcome as Net, TransportOptions};
-use crate::owner::{git_ignore_setup::prepare_git_ignore, git_status::git_status, GIT};
+use crate::owner::GIT;
 use crate::state::{GraphSlot, PageHostSlot};
 use git2::Oid;
 use git2::{Repository, Signature};
@@ -21,6 +20,9 @@ use tine_owner::git_autocommit::{
     backgrounded_at, commit_now, foregrounded_at, last_attempt, request_sync, set_settings,
     start_worker, GitSettings, Outcome, Policy, MESSAGE,
 };
+use tine_owner::git_ignore_setup::prepare_git_ignore;
+use tine_owner::git_status::git_status;
+use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use tine_owner::git_worker_sync::NoCredentials;
 use tine_store::{Depth, PageHost, Store};
 
@@ -43,6 +45,7 @@ fn operation() -> Operation {
         Arc::new(NoCredentials),
         Arc::new(AtomicBool::new(false)),
         &TransportOptions::default(),
+        &GIT,
     )
     .unwrap()
 }
@@ -327,6 +330,7 @@ fn separate_git_dir_commits_and_syncs(layout: Layout) {
             policy: Policy::SyncAutomatically,
             interval: Duration::from_secs(600),
         },
+        &GIT,
     );
     assert!(status.repository, "{layout:?}: {status:?}");
     assert_eq!(status.unusable, None, "{layout:?}");
@@ -337,7 +341,7 @@ fn separate_git_dir_commits_and_syncs(layout: Layout) {
     // The .gitignore step writes the graph root's .gitignore (never the git
     // directory's info/exclude).
     assert_eq!(
-        prepare_git_ignore(&g.store, &g.root, Some(&g.app_data)).unwrap(),
+        prepare_git_ignore(&g.store, &g.root, Some(&g.app_data), &GIT).unwrap(),
         BOTH,
         "{layout:?}"
     );
@@ -469,7 +473,7 @@ fn gh872_a_graph_inside_a_separate_dir_work_tree_commits_only_itself() {
         b"- see [[a]]\n",
         "a change outside the nested graph is not committed"
     );
-    let status = git_status(&nested, GitSettings::default());
+    let status = git_status(&nested, GitSettings::default(), &GIT);
     assert_eq!(status.unusable, None);
     assert!(matches!(
         status.sync_unusable.as_ref(),
@@ -496,7 +500,7 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
         ("not a gitfile\n".to_owned(), "malformed"),
     ] {
         fs::write(root.join(".git"), &gitfile).unwrap();
-        let status = git_status(&root, GitSettings::default());
+        let status = git_status(&root, GitSettings::default(), &GIT);
         assert!(
             matches!(&status.unusable, Some((_, why)) if why.contains(says)),
             "{gitfile:?}: {status:?}"
@@ -506,7 +510,7 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
             .message()
             .contains(says));
         let store = Store::open(&root, Default::default()).unwrap().0;
-        assert!(prepare_git_ignore(&store, &root, Some(&dir.path().join("app"))).is_err());
+        assert!(prepare_git_ignore(&store, &root, Some(&dir.path().join("app")), &GIT).is_err());
         assert_eq!(fs::read_to_string(root.join(".git")).unwrap(), gitfile);
         assert!(!root.join(".gitignore").exists());
         assert!(!dir.path().join("gone").exists());
@@ -521,7 +525,7 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
         .unwrap()
         .set_str("core.worktree", &elsewhere.to_string_lossy())
         .unwrap();
-    let status = git_status(&g.root, GitSettings::default());
+    let status = git_status(&g.root, GitSettings::default(), &GIT);
     assert!(
         matches!(&status.unusable, Some((_, why)) if why.contains("not inside its repository's work tree")),
         "{status:?}"

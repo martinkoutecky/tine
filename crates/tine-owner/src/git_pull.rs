@@ -40,16 +40,14 @@ use tine_store::{
     ApplyRefusal, Content, EditKind, FileRev, HostEffect, HostOp, Input, TrashIf, TxOutcome, Why,
 };
 
-use super::GIT;
-use crate::state::GraphSlot;
-use tine_owner::git_autocommit::{self, Outcome, Unusable};
-use tine_owner::git_run::{LockRefusal, Repo, RUN_LOCK};
+use crate::git_autocommit::{self, GitEnvironment, Outcome, Unusable, WorkerBinding};
+use crate::git_run::{LockRefusal, Repo, RUN_LOCK};
 
 const REFLOG: &str = "tine: pull (fast-forward)";
 
 /// Why a pull did not land now, but may on a later cycle.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Held {
+pub enum Held {
     /// A pulled page has unsaved input (`pull-held: unsaved`).
     Unsaved(String),
     /// A file no longer holds its `H` bytes (`pull-held: changed`): the next
@@ -62,7 +60,7 @@ pub(crate) enum Held {
 
 /// What one pull cycle came to (ADR 0078 §4, the refusal table).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum PullOutcome {
+pub enum PullOutcome {
     /// `HEAD` already is, or descends from, the upstream tip.
     UpToDate,
     /// The branch moved from `from` to `to`; `written` paths were written
@@ -98,7 +96,7 @@ pub(crate) enum PullOutcome {
 }
 
 impl PullOutcome {
-    pub(crate) fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Self::UpToDate => "up-to-date",
             Self::Landed { .. } => "landed",
@@ -218,19 +216,19 @@ fn pending_upstream(repo: &Repo) -> Option<(Oid, Oid)> {
 /// cycle diverge. Costs
 /// one status scan, and only while such a `U` exists. A scan that fails defers
 /// too (REG-SB1-GIT-RESUME-STATUS-ERROR).
-pub(super) fn defers_autocommit(repo: &Repo) -> bool {
+pub fn defers_autocommit(repo: &Repo) -> bool {
     if !repo.prefix.as_os_str().is_empty() {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!("not deferred: graph prefix {:?}", repo.prefix));
         return false;
     }
     let Some((head, up)) = pending_upstream(repo) else {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!("not deferred: no pending upstream"));
         return false;
     };
     let Some(key) = work_tree_key(repo) else {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!(
             "not deferred: work-tree canonicalization failed"
         ));
@@ -240,7 +238,7 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
         repo.repo.find_commit(head).and_then(|c| c.tree()),
         repo.repo.find_commit(up).and_then(|c| c.tree()),
     ) else {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!("not deferred: cannot read H={head} or U={up}"));
         return false;
     };
@@ -254,7 +252,7 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
         .renames_head_to_index(false)
         .renames_index_to_workdir(false);
     let scanned = repo.repo.statuses(Some(&mut options));
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     let scanned = if test_hook::status_fails() {
         Err(git2::Error::from_str("error reading file for hashing: "))
     } else {
@@ -264,14 +262,14 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
     // cannot rule the pull out, and committing then would record the
     // half-applied tree as a local change: defer, the next one asks again.
     let Ok(statuses) = scanned else {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!("deferred: status scan failed"));
         return true;
     };
     let mut differs = false;
     for entry in statuses.iter() {
         let Ok(path) = std::str::from_utf8(entry.path_bytes()) else {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             test_hook::resume_note(format_args!(
                 "not deferred: non-UTF-8 path {:?}",
                 entry.path_bytes()
@@ -313,7 +311,7 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
             Ok(blob) => blob,
             // A folder or link where a file was is a local change.
             Err(e) if e.kind() == std::io::ErrorKind::InvalidInput => {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 test_hook::resume_note(format_args!(
                     "not deferred: {path:?} is not a regular file: {e}"
                 ));
@@ -323,13 +321,13 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
             // violation) cannot rule the pull out either: defer, as for a
             // failed scan (REG-SB1-GIT-RESUME-HASH-ERROR).
             Err(_error) => {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-hooks"))]
                 test_hook::resume_note(format_args!("deferred: hash of {path:?} failed: {_error}"));
                 return true;
             }
         };
         if on_disk != at_u {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             test_hook::resume_note(format_args!(
                 "not deferred: {path:?} status={:?} disk={on_disk:?} H={:?} U={at_u:?}; H={head} U={up}",
                 entry.status(), blob_at(&h_tree, path),
@@ -338,14 +336,14 @@ pub(super) fn defers_autocommit(repo: &Repo) -> bool {
         }
         // A path `U` does not change differs from `H` only by a local edit.
         if at_u == blob_at(&h_tree, path) {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-hooks"))]
             test_hook::resume_note(format_args!(
                 "not deferred: {path:?} differs in status but H=U={at_u:?}"
             ));
             return false;
         }
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     test_hook::resume_note(format_args!(
         "deferred={differs}: completed status scan H={head} U={up}"
     ));
@@ -361,11 +359,11 @@ fn blob_at(tree: &git2::Tree<'_>, path: &str) -> Option<Oid> {
 /// symlink or other non-file is an `InvalidInput` error, a failed read any
 /// other error.
 fn hash_on_disk(path: &Path) -> std::io::Result<Option<Oid>> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::hash_fails() {
         return Err(std::io::Error::other("error reading file for hashing"));
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::folding() && !path.exists() {
         if let Some(parent) = path.parent() {
             if let Ok(entries) = std::fs::read_dir(parent) {
@@ -456,14 +454,14 @@ fn changed(path: &str) -> PullOutcome {
 
 /// Pull now: the pre-pull autocommit (unless the resume test defers it),
 /// then the fast-forward to the fetched upstream tip.
-pub(crate) fn pull(slot: &GraphSlot) -> PullOutcome {
+pub fn pull(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOutcome {
     let _run = RUN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    pull_locked(slot)
+    pull_locked(slot, git)
 }
 
-fn pull_locked(slot: &GraphSlot) -> PullOutcome {
-    let root = &slot.root_key;
-    let repo = match git_autocommit::open_checked(root, &GIT) {
+fn pull_locked(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOutcome {
+    let root = slot.root_key();
+    let repo = match git_autocommit::open_checked(root, git) {
         Ok(repo) => repo,
         Err(error) => return PullOutcome::Unusable(error),
     };
@@ -509,7 +507,7 @@ fn pull_locked(slot: &GraphSlot) -> PullOutcome {
     }
     // The pre-pull autocommit (ADR §3); the resume test inside it (P3)
     // keeps a half-applied pull from being committed as a local change.
-    match git_autocommit::commit_locked(root, git_autocommit::MESSAGE, &GIT) {
+    match git_autocommit::commit_locked(root, git_autocommit::MESSAGE, git) {
         Ok(Outcome::Committed(_)) => {
             return PullOutcome::Diverged(
                 "this device had changes, now committed; the remote has others".into(),
@@ -537,18 +535,14 @@ fn check_sync(repo: &Repo) -> Result<(), PullOutcome> {
             "sync needs the graph folder to be the repository's top folder; a pull would change files outside the graph".into(),
         )));
     }
-    let config = repo
-        .repo
-        .config()
-        .map_err(|e| PullOutcome::Unusable(Unusable::Failed(e.message().into())))?;
-    if let Ok(value) = config.get_string("core.autocrlf") {
-        if !value.eq_ignore_ascii_case("false") {
-            return Err(PullOutcome::Unusable(Unusable::Conversion(format!(
-                "core.autocrlf = {value}"
-            ))));
-        }
+    let failed = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
+    let config = repo.repo.config().map_err(failed)?;
+    match crate::git_sync::autocrlf_conversion(&config).map_err(failed)? {
+        Some(value) => Err(PullOutcome::Unusable(Unusable::Conversion(format!(
+            "core.autocrlf = {value}"
+        )))),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn regular(mode: FileMode) -> Option<u32> {
@@ -561,7 +555,7 @@ fn regular(mode: FileMode) -> Option<u32> {
 
 /// The changed entries between `H` and `U` (step 1, first half: their kinds).
 fn changes(
-    slot: &GraphSlot,
+    slot: &dyn WorkerBinding,
     repo: &Repo,
     h_tree: &git2::Tree<'_>,
     u_tree: &git2::Tree<'_>,
@@ -580,7 +574,7 @@ fn changes(
         .and_then(|c| c.get_bool("core.filemode").ok())
         .unwrap_or(cfg!(unix));
     let is_page = |path: &str| {
-        slot.store
+        slot.store()
             .as_page(&FileId::from(path.to_string()))
             .is_some()
     };
@@ -685,7 +679,7 @@ fn changes(
 /// earlier cycle, or by this process's pull: P4). Every path must hold its
 /// `H` or its `U` content; anything else is a local change (`pull-held`).
 fn pre_check(
-    slot: &GraphSlot,
+    slot: &dyn WorkerBinding,
     repo: &Repo,
     changes: &[Change],
     applied: &HashSet<String>,
@@ -697,8 +691,7 @@ fn pre_check(
         let mut pending: Vec<&str> = Vec::new();
         for path in change.paths() {
             if let Some(attr) =
-                tine_owner::git_run::checkout_conversion(&repo.repo, Path::new(path))
-                    .map_err(git)?
+                crate::git_run::checkout_conversion(&repo.repo, Path::new(path)).map_err(git)?
             {
                 return Err(refused(
                     path,
@@ -706,7 +699,7 @@ fn pre_check(
                 ));
             }
             let id = FileId::from(path.to_string());
-            let full = match slot.store.path_for_os_handoff(&id, false) {
+            let full = match slot.store().path_for_os_handoff(&id, false) {
                 Ok(full) => full,
                 Err(
                     tine_store::StoreError::InvalidTarget(_)
@@ -740,7 +733,7 @@ fn pre_check(
             // The OS handoff may canonicalize an alias to its source. Test
             // the requested lexical spelling, not that resolved handoff.
             let disk = match if case_move
-                && !listed_entry(&slot.root_key.join(path))
+                && !listed_entry(&slot.root_key().join(path))
                     .map_err(|e| PullOutcome::Incomplete(format!("{path}: {e}")))?
             {
                 Ok(None)
@@ -805,7 +798,7 @@ fn listed_entry(path: &Path) -> std::io::Result<bool> {
 }
 
 /// The pull's steps 1–5 over `H` = `head`, `U` = `up`.
-fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome {
+fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> PullOutcome {
     let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
     let Some(key) = work_tree_key(repo) else {
         return PullOutcome::Unusable(Unusable::Repository("the work tree is gone".into()));
@@ -886,7 +879,7 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
             return late(outcome);
         }
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::crash(Step::AfterPages) {
         forget_applied(&key);
         return PullOutcome::Incomplete("test: crash after the pages".into());
@@ -920,7 +913,7 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
     }
 
     // Step 4: the durability barrier, holding index.lock (P2).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     test_hook::before_lock();
     let mut lock = match repo.lock_index(false) {
         Ok(lock) => lock,
@@ -937,7 +930,7 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
             "a pulled file could not be made durable: {error}"
         ));
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::crash(Step::AfterBarrier) {
         forget_applied(&key);
         std::mem::forget(lock);
@@ -968,8 +961,8 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
                 None => (None, 0, change.old.as_ref().map_or(0o100644, |o| o.mode)),
             };
             match lock.set_committed(path, blob, size, mode, h, h) {
-                Ok(tine_owner::git_run::IndexSync::Synced) => {}
-                Ok(tine_owner::git_run::IndexSync::StagedKept) => {
+                Ok(crate::git_run::IndexSync::Synced) => {}
+                Ok(crate::git_run::IndexSync::StagedKept) => {
                     return late(refused(
                         path,
                         "a staged change other than this device's or the remote's",
@@ -985,7 +978,7 @@ fn apply_pull(slot: &GraphSlot, repo: &Repo, head: Oid, up: Oid) -> PullOutcome 
     if let Err(error) = lock.install() {
         return PullOutcome::Incomplete(format!("the index could not be written: {error}"));
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::crash(Step::AfterIndex) {
         forget_applied(&key);
         std::mem::forget(lock);
@@ -1135,11 +1128,11 @@ mod planning_tests {
 
 /// The non-rename pages as one host operation, planned from `H`'s bytes.
 fn plan_pages(
-    slot: &GraphSlot,
+    slot: &dyn WorkerBinding,
     changes: &[&Change],
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
 ) -> Result<HostOp, PullOutcome> {
-    let mut tx = slot.store.page_plan(Some(EditKind::ReplacePage));
+    let mut tx = slot.store().page_plan(Some(EditKind::ReplacePage));
     for change in changes {
         match (&change.old, &change.new) {
             (Some(old), Some(new)) => {
@@ -1171,14 +1164,14 @@ fn plan_pages(
 /// One detected page rename as its own host operation: the move, with the
 /// receiver taking `U`'s blob.
 fn plan_rename(
-    slot: &GraphSlot,
+    slot: &dyn WorkerBinding,
     change: &Change,
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
 ) -> Result<HostOp, PullOutcome> {
     let (Some(old), Some(new)) = (&change.old, &change.new) else {
         unreachable!("a rename has both sides")
     };
-    let mut tx = slot.store.page_plan(Some(EditKind::RenamePage));
+    let mut tx = slot.store().page_plan(Some(EditKind::RenamePage));
     let old_bytes = blob(old.blob)?;
     tx.move_file(
         &FileId::from(old.path.clone()),
@@ -1220,22 +1213,20 @@ fn page_input(path: &str, bytes: &[u8]) -> Result<(), PullOutcome> {
     Ok(())
 }
 
-fn host_apply(slot: &GraphSlot, op: HostOp) -> Result<(), PullOutcome> {
-    #[cfg(test)]
+fn host_apply(slot: &dyn WorkerBinding, op: HostOp) -> Result<(), PullOutcome> {
+    #[cfg(any(test, feature = "test-hooks"))]
     let injected = test_hook::host(&op);
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-hooks")))]
     let injected: Option<(bool, Result<(), ApplyRefusal>)> = None;
     let result = match injected {
         Some((false, result)) => result,
         Some((true, result)) => {
-            let real = crate::page_commands::with_host(slot, |host| host.apply(op))
-                .map_err(PullOutcome::Incomplete)?;
+            let real = slot.apply_on_host(op).map_err(PullOutcome::Incomplete)?;
             real.and(result)
         }
-        None => crate::page_commands::with_host(slot, |host| host.apply(op))
-            .map_err(PullOutcome::Incomplete)?,
+        None => slot.apply_on_host(op).map_err(PullOutcome::Incomplete)?,
     };
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-hooks"))]
     test_hook::after_host();
     result.map_err(|refusal| match refusal {
         ApplyRefusal::Unsaved { spelling, .. } => {
@@ -1249,11 +1240,11 @@ fn host_apply(slot: &GraphSlot, op: HostOp) -> Result<(), PullOutcome> {
 
 /// Step 3 for one non-page change: the store's checked atomic writer.
 fn plan_other<'a>(
-    slot: &'a GraphSlot,
+    slot: &'a dyn WorkerBinding,
     change: &Change,
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
 ) -> Result<tine_store::Transaction<'a>, PullOutcome> {
-    let mut tx = slot.store.transaction(None);
+    let mut tx = slot.store().transaction(None);
     match (&change.old, &change.new) {
         (Some(old), Some(new)) => {
             let rev = FileRev::from_bytes(&blob(old.blob)?);
@@ -1278,8 +1269,8 @@ fn plan_other<'a>(
 /// `U` included; a deleted file's folder and the graph trash's folders. The
 /// folder sync is the store's: strict on Unix, no flush on Windows (ADR 0078
 /// §2, D-20261028-WDD).
-fn barrier(slot: &GraphSlot, root: &Path, changes: &[Change]) -> std::io::Result<()> {
-    #[cfg(test)]
+fn barrier(slot: &dyn WorkerBinding, root: &Path, changes: &[Change]) -> std::io::Result<()> {
+    #[cfg(any(test, feature = "test-hooks"))]
     if test_hook::crash(Step::BarrierFails) {
         return Err(std::io::Error::other("test: the barrier's sync failed"));
     }
@@ -1292,7 +1283,7 @@ fn barrier(slot: &GraphSlot, root: &Path, changes: &[Change]) -> std::io::Result
     for change in changes {
         for path in change.paths() {
             let full = slot
-                .store
+                .store()
                 .path_for_os_handoff(&FileId::from(path.to_string()), false)
                 .map_err(|e| std::io::Error::other(format!("{path}: {e:?}")))?;
             if change.u_blob(path).is_some() {
@@ -1329,17 +1320,17 @@ fn barrier(slot: &GraphSlot, root: &Path, changes: &[Change]) -> std::io::Result
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-hooks"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
+pub enum Step {
     AfterPages,
     BarrierFails,
     AfterBarrier,
     AfterIndex,
 }
 
-#[cfg(test)]
-pub(crate) mod test_hook {
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod test_hook {
     use super::*;
 
     type HostHook = Box<dyn FnMut(&HostOp) -> Option<(bool, Result<(), ApplyRefusal>)>>;
@@ -1356,11 +1347,11 @@ pub(crate) mod test_hook {
 
     /// Capture the actual P3 decisions without an extra status scan racing
     /// host recovery before the cycle under investigation.
-    pub(crate) fn record_resume() {
+    pub fn record_resume() {
         RESUME_NOTES.with(|notes| *notes.borrow_mut() = Some(Vec::new()));
     }
 
-    pub(crate) fn take_resume_notes() -> Vec<String> {
+    pub fn take_resume_notes() -> Vec<String> {
         RESUME_NOTES.with(|notes| notes.borrow_mut().take().unwrap_or_default())
     }
 
@@ -1374,18 +1365,18 @@ pub(crate) mod test_hook {
 
     /// Answer the next host operations: `Some((apply_first, result))`
     /// reports `result`, after really applying when `apply_first`.
-    pub(crate) fn on_host(
+    pub fn on_host(
         hook: impl FnMut(&HostOp) -> Option<(bool, Result<(), ApplyRefusal>)> + 'static,
     ) {
         HOST.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
     }
 
     /// Stop the next pull at `step` as a crash would (one shot).
-    pub(crate) fn crash_at(step: Step) {
+    pub fn crash_at(step: Step) {
         CRASH.with(|c| *c.borrow_mut() = Some(step));
     }
 
-    pub(crate) fn clear() {
+    pub fn clear() {
         HOST.with(|h| *h.borrow_mut() = None);
         CRASH.with(|c| *c.borrow_mut() = None);
         BEFORE_LOCK.with(|h| *h.borrow_mut() = None);
@@ -1398,7 +1389,7 @@ pub(crate) mod test_hook {
 
     /// Fail the next resume test's status scan, as a page save replacing a
     /// file under libgit2's hashing does (one shot).
-    pub(crate) fn fail_status() {
+    pub fn fail_status() {
         STATUS_FAILS.with(|f| f.set(true));
     }
 
@@ -1408,7 +1399,7 @@ pub(crate) mod test_hook {
 
     /// Fail the next on-disk hash, as a read racing a save's replace can
     /// (one shot).
-    pub(crate) fn fail_hash() {
+    pub fn fail_hash() {
         HASH_FAILS.with(|f| f.set(true));
     }
 
@@ -1431,7 +1422,7 @@ pub(crate) mod test_hook {
     }
 
     /// What this process's P4 set holds for the graph at `root`.
-    pub(crate) fn applied(root: &Path) -> Vec<String> {
+    pub fn applied(root: &Path) -> Vec<String> {
         let key = std::fs::canonicalize(root).unwrap();
         let map = APPLIED.lock().unwrap();
         let mut paths: Vec<String> = map
@@ -1451,11 +1442,11 @@ pub(crate) mod test_hook {
     }
 
     /// A process restart: the P4 set is gone.
-    pub(crate) fn restart(root: &Path) {
+    pub fn restart(root: &Path) {
         forget_applied(&std::fs::canonicalize(root).unwrap());
     }
 
-    pub(crate) fn on_before_lock(hook: impl FnOnce() + 'static) {
+    pub fn on_before_lock(hook: impl FnOnce() + 'static) {
         BEFORE_LOCK.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
     }
 
@@ -1467,7 +1458,7 @@ pub(crate) mod test_hook {
         });
     }
 
-    pub(crate) fn on_after_host(hook: impl FnOnce() + 'static) {
+    pub fn on_after_host(hook: impl FnOnce() + 'static) {
         AFTER_HOST.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
     }
 
@@ -1479,7 +1470,7 @@ pub(crate) mod test_hook {
         });
     }
 
-    pub(crate) fn simulate_folding() {
+    pub fn simulate_folding() {
         FOLDING.with(|f| f.set(true));
     }
     pub(super) fn folding() -> bool {

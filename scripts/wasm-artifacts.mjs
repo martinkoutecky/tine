@@ -33,8 +33,7 @@ export const wasmArtifacts = [
   // Shared BMP and AVIF labels measured 1,695,007 parser bytes.
   { dir: "src/render/wasm", feature: null, maxBytes: 1_697_007 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
-  // 2026-12-07: the owner's written-name request and reader measured 4,914,267 bytes. Ceiling 4,915,267.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_915_267 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_913_842 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

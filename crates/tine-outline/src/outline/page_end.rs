@@ -6,17 +6,10 @@ pub(super) fn move_to_page_end(
     page: &str,
     lead: Option<&str>,
     stub: Option<&str>,
+    placeholder: Option<&str>,
 ) -> Result<(), Reason> {
     let d = cx.tx_of_page(page)?;
-    let roots = cx.txs[d].siblings(None)?;
-    let at = roots.len();
-    let placeholder = match roots {
-        [p] if !header::is_first_root_header(&cx.txs[d], p) => cx.txs[d]
-            .block(p)
-            .filter(|b| b.children.is_empty() && blank(&b.raw))
-            .map(|_| p.clone()),
-        _ => None,
-    };
+    let at = cx.txs[d].siblings(None)?.len();
     let target = Place::Slot {
         parent: None,
         page: page.into(),
@@ -41,18 +34,11 @@ pub(super) fn move_to_page_end(
     }
     if let Some(p) = placeholder {
         let tx = &mut cx.txs[d];
-        tx.detach(&p)?;
-        tx.remove_subtree(&p)?;
+        tx.detach(p)?;
+        tx.remove_subtree(p)?;
         tx.kind(&[EditKind::DeleteBlocks]);
     }
     Ok(())
-}
-
-/// Blank as the window's JavaScript `trim` reads it (develop's placeholder
-/// test): Unicode White_Space except U+0085, and U+FEFF.
-fn blank(raw: &str) -> bool {
-    raw.chars()
-        .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
 #[cfg(test)]
@@ -66,7 +52,15 @@ mod tests {
             page: page.into(),
             lead: lead.map(str::to_string),
             stub: stub.map(str::to_string),
+            placeholder: None,
         }
+    }
+
+    fn dropping(mut verb: Verb, key: &str) -> Verb {
+        if let Verb::MoveToPageEnd { placeholder, .. } = &mut verb {
+            *placeholder = Some(key.into());
+        }
+        verb
     }
 
     #[test]
@@ -80,7 +74,7 @@ mod tests {
         let mut today = page("Today", &[("p", " ", &[])], &["p"]);
         let change = run(
             &[first, second, today.clone()],
-            verb(&["s", "f"], "Today", Some("Carried over"), None),
+            dropping(verb(&["s", "f"], "Today", Some("Carried over"), None), "p"),
         )
         .unwrap();
         let edges: Vec<_> = change
@@ -142,41 +136,25 @@ mod tests {
     }
 
     #[test]
-    fn only_a_lone_blank_leaf_outside_the_header_is_a_placeholder() {
+    fn drops_only_the_placeholder_the_caller_names() {
         let source = page("Day", &[("r", "note", &[])], &["r"]);
-        let mut header = page("Header", &[("p", "", &[])], &["p"]);
-        header.header_root = Some("p".into());
-        for (mut dest, expected) in [
-            (
-                page("Next line", &[("p", "\u{85}", &[])], &["p"]),
-                vec!["p", "r"],
+        let blank = page("Blank", &[("p", " ", &[])], &["p"]);
+        let mut kept = blank.clone();
+        let change = run(
+            &[source.clone(), blank.clone()],
+            verb(&["r"], "Blank", None, None),
+        )
+        .unwrap();
+        change.apply_to(&mut kept);
+        assert_eq!(kept.roots, ["p", "r"], "no placeholder named: kept");
+        assert_eq!(
+            run(
+                &[source, blank],
+                dropping(verb(&["r"], "Blank", None, None), "elsewhere")
             ),
-            (page("BOM", &[("p", "\u{feff}", &[])], &["p"]), vec!["r"]),
-            (page("Spaces", &[("p", "  ", &[])], &["p"]), vec!["r"]),
-            (
-                page("Parent", &[("p", "", &["c"]), ("c", "note", &[])], &["p"]),
-                vec!["p", "r"],
-            ),
-            (
-                page("Two roots", &[("p", "", &[]), ("q", "", &[])], &["p", "q"]),
-                vec!["p", "q", "r"],
-            ),
-            (header, vec!["p", "r"]),
-        ] {
-            let change = run(
-                &[source.clone(), dest.clone()],
-                verb(&["r"], &dest.name, None, None),
-            )
-            .unwrap();
-            change.apply_to(&mut dest);
-            assert_eq!(dest.roots, expected, "{}", dest.name);
-            assert_eq!(
-                dest.blocks.contains_key("p"),
-                expected.contains(&"p"),
-                "{}",
-                dest.name
-            );
-        }
+            Err(Reason::Incomplete),
+            "a key that is not a block of the page is refused"
+        );
     }
 
     #[test]

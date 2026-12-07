@@ -47,11 +47,17 @@ fn entries(dir: &Path) -> Vec<String> {
 
 /// One call of each helper: one temp payload, one file fsync and one
 /// directory fsync on the thread's counters, and at least those two on
-/// the process-wide cost counters (other tests' writes only add to them;
-/// the exact count is `tests/cb1_temp_recipe.rs`'s, under the lock). The
-/// copy helpers used to report 0 file fsyncs here.
+/// the process-wide cost counters. The copy helpers used to report 0
+/// file fsyncs here.
 #[test]
 fn every_write_helper_syncs_its_file_and_directory_once() {
+    if crate::test_binary::isolated_cost_case(concat!(
+        module_path!(),
+        "::every_write_helper_syncs_its_file_and_directory_once"
+    )) {
+        return;
+    }
+
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.bin");
     fs::write(&source, b"payload").unwrap();

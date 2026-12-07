@@ -1,5 +1,5 @@
 import { activeWindow } from "./windowRealm";
-import { mobileDrawerMode } from "./mobileDrawers";
+import { mobileDrawerMode } from "./viewportClass";
 import { setLeftSidebarOpen, sidebarOpen } from "./ui";
 
 declare global {

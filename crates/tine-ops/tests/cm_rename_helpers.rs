@@ -21,6 +21,7 @@ use tine_store::Store;
 
 #[test]
 fn named_delete_and_rename_offers_use_the_shared_rewrite_target() {
+    let _guard = crate::integration_lock();
     let delete = include_str!("../src/pages_delete.rs");
     let (page_offers, _) = include_str!("../src/pages_rename_offer.rs")
         .split_once("\nfn day_move(")
