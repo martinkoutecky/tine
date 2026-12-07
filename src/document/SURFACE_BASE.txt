@@ -121,7 +121,6 @@ setSchedule
 splitBlock
 stopOwnNumberedListOnEmptyEnter
 switcherPage
-toLoadablePage
 toggleBlockProperty
 toggleCollapse
 toggleListItemAtIndex

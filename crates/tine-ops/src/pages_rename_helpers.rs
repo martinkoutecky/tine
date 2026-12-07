@@ -615,6 +615,13 @@ mod tests {
     /// choices (each choice once asked the whole rename question again).
     #[test]
     fn the_dialog_walks_the_graph_once_for_any_number_of_merge_choices() {
+        if tine_store::test_binary::isolated_cost_case(concat!(
+            module_path!(),
+            "::the_dialog_walks_the_graph_once_for_any_number_of_merge_choices"
+        )) {
+            return;
+        }
+
         let mut walks = Vec::new();
         for c in [1, 4, 16] {
             let mut files: Vec<(String, String)> = (0..c)

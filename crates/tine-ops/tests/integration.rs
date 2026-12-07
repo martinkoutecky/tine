@@ -3,11 +3,8 @@
 #[path = "logseq_pdf_edn.rs"]
 mod logseq_pdf_edn;
 
-// tine-store owns how a test starts its own binary again; tine-ops' one such
-// test compiles the same source.
 #[cfg(unix)]
-#[path = "../../tine-store/src/test_binary.rs"]
-mod test_binary;
+use tine_store::test_binary;
 
 #[path = "region_edit_regressions.rs"]
 mod region_edit_regressions;
@@ -34,6 +31,17 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
     INTEGRATION_LOCK
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+mod asset_limits;
+
+#[path = "../examples/wasm_window_constants.rs"]
+mod wasm_window_constants;
+
+#[test]
+fn committed_window_constants_match_rust() {
+    let _integration_guard = integration_lock();
+    wasm_window_constants::assert_window_constants_current();
 }
 
 #[path = "c3w_rename_refs.rs"]
