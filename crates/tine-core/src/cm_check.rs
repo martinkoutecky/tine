@@ -29,28 +29,6 @@ pub(crate) use observe::observe_with_readings;
 pub use observe::{observe, observe_parsed};
 
 #[cfg(test)]
-mod fixture_reader {
-    use super::*;
-
-    thread_local! {
-        pub(super) static DOCUMENT_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    }
-
-    pub(super) fn parse(
-        format: Format,
-        text: &str,
-        _: bool,
-    ) -> (crate::doc::Document, Option<crate::doc::SerializeOpts>) {
-        DOCUMENT_PARSES.with(|n| n.set(n.get() + 1));
-        let doc = match format {
-            Format::Md => crate::doc::parse(text),
-            Format::Org => crate::org::parse_org(text),
-        };
-        (doc, None)
-    }
-}
-
-#[cfg(test)]
 mod site_tests;
 #[cfg(test)]
 mod tests;

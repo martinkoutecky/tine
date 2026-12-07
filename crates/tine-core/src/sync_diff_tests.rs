@@ -1,16 +1,8 @@
 use super::*;
-use crate::doc::{self, SerializeOpts};
-
-fn read_fixture(format: Format, text: &str, _: bool) -> (Document, Option<SerializeOpts>) {
-    let doc = match format {
-        Format::Md => doc::parse(text),
-        Format::Org => crate::org::parse_org(text),
-    };
-    (doc, None)
-}
+use crate::doc;
 
 fn diff3_docs(base: &Document, mine: &Document, theirs: &Document) -> SyncConflictDiff {
-    super::diff3_docs(base, mine, theirs, None, read_fixture)
+    super::diff3_docs(base, mine, theirs, None)
 }
 
 fn diff3_docs_with_artifact(
@@ -19,47 +11,7 @@ fn diff3_docs_with_artifact(
     theirs: &Document,
     artifact: Option<&Document>,
 ) -> SyncConflictDiff {
-    super::diff3_docs(base, mine, theirs, artifact, read_fixture)
-}
-
-fn merge_blocks(
-    mine: &[DocBlock],
-    theirs: &[DocBlock],
-    decisions: &HashMap<String, String>,
-) -> Result<Vec<DocBlock>, MergeRefused> {
-    super::merge_blocks(mine, theirs, decisions, read_fixture)
-}
-
-fn merge_blocks3(
-    base: Option<&[DocBlock]>,
-    mine: &[DocBlock],
-    theirs: &[DocBlock],
-    artifact: Option<&[DocBlock]>,
-    decisions: &HashMap<String, String>,
-) -> Result<Vec<DocBlock>, MergeRefused> {
-    super::merge_blocks3(base, mine, theirs, artifact, decisions, read_fixture)
-}
-
-fn merged_body_is_valid(text: &str, org: bool) -> bool {
-    super::merged_body_is_valid(text, org, read_fixture)
-}
-
-fn merged_body(
-    base_mine: Option<&DocBlock>,
-    base_theirs: Option<&DocBlock>,
-    mine: &DocBlock,
-    theirs: &DocBlock,
-) -> Option<String> {
-    super::merged_body(base_mine, base_theirs, mine, theirs, read_fixture)
-}
-
-fn artifact_body(
-    art_mine: Option<&DocBlock>,
-    art_theirs: Option<&DocBlock>,
-    mine: &DocBlock,
-    theirs: &DocBlock,
-) -> Option<String> {
-    super::artifact_body(art_mine, art_theirs, mine, theirs, read_fixture)
+    super::diff3_docs(base, mine, theirs, artifact)
 }
 
 fn parse(s: &str) -> doc::Document {

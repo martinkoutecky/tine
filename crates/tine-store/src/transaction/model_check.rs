@@ -8,10 +8,11 @@
 //! from disk: the step's staged bytes and the writer's reading of them.
 
 use super::*;
-use crate::{model::unchanged_save::unchanged_save, parsed_text};
+use crate::model::unchanged_save::unchanged_save;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check::{self, Content as Observed, Expect};
+use tine_core::doc::parse_page;
 
 /// The rename every step of one rename or merge is checked against, shared
 /// by its steps: the model's `old` and `Plan.destination`, with the planning
@@ -105,7 +106,7 @@ pub(super) fn check(
     let path = Path::new(file.as_str());
     let format = Format::from_path(path);
     let plan = &check.plan;
-    let (doc, opts) = parsed_text::parse(format, text, true);
+    let (doc, opts) = parse_page(format, text, true);
     let parsed = (doc, opts.unwrap_or_default());
     let reading = cm_check::observe_parsed(&parsed.0, format, plan.names);
     let before = match observed {
@@ -115,7 +116,6 @@ pub(super) fn check(
             old_text,
             Format::from_path(Path::new(source_file.as_str())),
             plan.names,
-            parsed_text::parse,
         )),
     };
     let rename = match &plan.old {

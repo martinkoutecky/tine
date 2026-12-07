@@ -20,8 +20,8 @@ mod inline_map;
 mod launch_patch;
 mod layout_retention;
 pub(crate) mod persistent;
-use crate::parsed_text::parse;
 use persistent::{EntryList, Map as SharedMap, Pages};
+use tine_core::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
 pub(crate) mod file_source;
@@ -512,7 +512,7 @@ pub(crate) fn collect_file_asset_refs(path: &Path, names: &mut HashSet<String>) 
     let content = std::str::from_utf8(&bytes)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let (doc, _) = parse(Format::from_path(path), content, false);
+        let (doc, _) = parse_page(Format::from_path(path), content, false);
         collect_document_asset_refs(&doc, names);
     }))
     .map_err(|_| io::Error::other("asset reference parser panicked"))?;
@@ -550,7 +550,7 @@ pub(crate) fn bytes_hold_block_id(path: &Path, bytes: &[u8], id: &str) -> bool {
         return false;
     };
     let mut found = false;
-    let (doc, _) = parse(Format::from_path(path), content, false);
+    let (doc, _) = parse_page(Format::from_path(path), content, false);
     SnapshotBlockIndex::for_each_block_id(&doc, |block| {
         found |= block == id;
     });
@@ -4152,7 +4152,7 @@ impl Graph {
         {
             panic!("injected external sync parser panic");
         }
-        let (mut newdoc, _) = parse(Format::from_path(path), content, false);
+        let (mut newdoc, _) = parse_page(Format::from_path(path), content, false);
         match self.kept_row(path, &newdoc) {
             None => {
                 #[cfg(test)]
@@ -4251,7 +4251,7 @@ impl Graph {
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
-            let (mut old, opts) = parse(format, source, true);
+            let (mut old, opts) = parse_page(format, source, true);
             let cached = self
                 .with_cached(path, |row| row.map(|(_, cached)| Arc::clone(cached)))
                 .flatten();
@@ -6727,7 +6727,7 @@ mod tests {
             rel_path: Some(format!("pages/{name}.md").into()),
             path: dir.join("pages").join(format!("{name}.md")),
         };
-        let doc = |_: &str, content: &str| Arc::new(parse(Format::Md, content, false).0);
+        let doc = |_: &str, content: &str| Arc::new(parse_page(Format::Md, content, false).0);
         let ballast = (0..16)
             .map(|i| format!("- ballast {i}\n  id:: ballast-{i}\n"))
             .collect::<String>();
@@ -6847,7 +6847,7 @@ mod tests {
             rel_path: Some(format!("pages/{name}.md").into()),
             path: dir.join("pages").join(format!("{name}.md")),
         };
-        let doc = |_: &str, content: &str| Arc::new(parse(Format::Md, content, false).0);
+        let doc = |_: &str, content: &str| Arc::new(parse_page(Format::Md, content, false).0);
         let ballast = (0..16)
             .map(|i| format!("- ballast {i}\n  id:: ballast-{i}\n"))
             .collect::<String>();
@@ -9920,11 +9920,11 @@ mod tests {
         let mut pages = Arc::new(Pages::from(vec![
             (
                 entry("Ballast"),
-                Arc::new(parse(Format::Md, &ballast, false).0),
+                Arc::new(parse_page(Format::Md, &ballast, false).0),
             ),
             (
                 entry("Active"),
-                Arc::new(parse(Format::Md, "- row\n  id:: active-0\n", false).0),
+                Arc::new(parse_page(Format::Md, "- row\n  id:: active-0\n", false).0),
             ),
         ]));
         let mut index = SnapshotBlockIndex::build(&pages);
@@ -9933,7 +9933,9 @@ mod tests {
                 pages[0].clone(),
                 (
                     entry("Active"),
-                    Arc::new(parse(Format::Md, &format!("- row\n  id:: active-{edit}\n"), false).0),
+                    Arc::new(
+                        parse_page(Format::Md, &format!("- row\n  id:: active-{edit}\n"), false).0,
+                    ),
                 ),
             ]));
             index = SnapshotBlockIndex::capture(
