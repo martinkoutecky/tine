@@ -12,8 +12,8 @@ const answer = (rev: number, inventoryChanged: boolean, blockRefCounts: Record<s
 const event = (answers: GraphAnswersChange): GraphChange => ({ name: "Outside", kind: "page", created: false, removed: false, answers });
 beforeEach(async () => {
   resetStore(); vi.restoreAllMocks();
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "100", entries: [] });
-  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: { [one]: 1 } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "100", answer: { entries: [] } });
+  vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: { [one]: 1 } });
   installPageIndex(); bumpGraphEpoch();
   await vi.waitFor(() => expect(blockRefCount(one)).toBe(1));
   await vi.waitFor(() => expect(backend().pageInventory).toHaveBeenCalled());
@@ -59,7 +59,7 @@ it("out-of-order deltas order each target independently and reject another bindi
 });
 it("an initial count response landing after a notification cannot overwrite its targets", async () => {
   let finish!: (counts: Record<string, number>) => void;
-  vi.mocked(backend().getBlockRefCounts).mockImplementation(() => new Promise((resolve) => { finish = (counts) => resolve({ rev: "0", counts }); }));
+  vi.mocked(backend().getBlockRefCounts).mockImplementation(() => new Promise((resolve) => { finish = (answer) => resolve({ rev: "0", answer }); }));
   bumpGraphEpoch();
   await vi.waitFor(() => expect(finish).toBeDefined());
   applyGraphAnswers(answer(1, false, { [two]:7 }));

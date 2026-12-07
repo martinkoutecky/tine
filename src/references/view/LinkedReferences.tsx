@@ -145,35 +145,30 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
   });
   const registration = registerUnlinkedReader(unlinkedTarget);
   const freshness = createCollapsedRevision(dependency.revision, collapsed, () => props.name);
-  const answerRevisions = new WeakMap<RefGroup[], string>();
-  const [groupsResource] = createMembershipResource(
+  const [groupsResource, , stamp] = createMembershipResource(
     () => props.unlinked ? unlinkedTarget() : props.name,
     () => props.name,
     async (n) => {
-      const token = freshness.revision();
       const owner = latestOwner(readScope, "backlinks", graphOwner(() => alive && props.name === n));
       setLoadError(null);
       try {
         if (props.unlinked) await registration();
-        if (!owner()) return [];
+        if (!owner()) return undefined;
         const result = await readOwned(owner, props.unlinked ? backend().getUnlinkedRefs(n) : backend().getBacklinks(n));
-        if (result.kind === "current") {
-          answerRevisions.set(result.value, token);
-        }
-        return result.kind === "current" ? result.value : [];
+        return result.kind === "current" ? result.value : undefined;
       } catch (error) {
         if (owner()) setLoadError(classifyReferenceLoadError(error));
-        return [];
+        return undefined;
       }
     },
     // Editing the source in the feed cannot unmount that editor when these
     // backlinks change. Only an editor inside the result surface needs its
     // answer retained until blur; source edits may follow published revisions.
     (groups, id) => (!props.journalFeed || !!activeSurface()?.startsWith("ref:")) && groupsContainEdit(groups, id),
-    undefined, false, freshness.revision,
+    undefined, false, freshness.revision, dependency,
   );
   // The resource loader reports failures through loadError; readOr covers reads.
-  const groups = () => readOr(groupsResource, undefined, "linked references");
+  const groups = () => loadError() === null ? readOr(groupsResource, undefined, "linked references") : undefined;
   const mergedGroups = createMemo(() => mergeReferenceGroups(groups() ?? []));
   createEffect(() => {
     const adopted = groups();
@@ -182,8 +177,6 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
     // A late response may have been rejected while an edited result is held.
     // Only adopted membership can change the threshold or count freshness.
     setLoadedCount(mergedGroups().reduce((count, group) => count + group.blocks.length, 0));
-    const token = answerRevisions.get(adopted);
-    if (token !== undefined) freshness.remember(token);
   });
   // Unlinked's saved override is historically "open", linked's is "collapsed".
   const setCollapsedOverride = (value: boolean) => {
@@ -446,7 +439,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
         <div class="references-header" onClick={() => setCollapsedOverride(!collapsed())}>
           <ReferenceDisclosure collapsed={collapsed()} />
           {heading()} <Show when={!props.unlinked || groups() !== undefined}><span class="references-count" title={t("references-count-title", { blocks: count(), pages: shown().filter((g) => g.blocks.length > 0).length })}>{count()}</span></Show>
-          <StaleReferenceCount stale={freshness.stale() && (!props.unlinked || groups() !== undefined)} />
+          <StaleReferenceCount stale={freshness.stale(stamp(), dependency.floor())} />
           <Show when={props.unlinked && groupsResource.loading && groups() === undefined}><span class="references-loading"> {t("references-loading")}</span></Show>
           <Show when={!collapsed() && shown().length > 1}>
             <span class="reference-bulk-controls" role="group" aria-label={t(props.unlinked ? "references-groups-unlinked" : "references-groups-linked")}>

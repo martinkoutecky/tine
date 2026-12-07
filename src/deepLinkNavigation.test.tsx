@@ -165,14 +165,14 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("a graph-less page (Spotlight, Open page intent) opens the existing page of the open graph", async () => {
     const api = await setup();
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [
-      { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] });
+    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+      { key: pageIdentityKey(dto.name), name: dto.name, is_journal: false, day: null, target: { kind: "existing", id: dto.id, others: [] } }] } });
     await openTineLink({ kind: "url", url: `tine://page/${encodeURIComponent(dto.name.toLowerCase())}` });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, path: dto.id });
   });
   it("a missing page is an error and nothing is created", async () => {
     const api = await setup(); const before = currentRouter().route(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", entries: [] });
+    vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [] } });
     await openTineLink({ kind: "url", url: "tine://page/Gone" });
     expect(currentRouter().route()).toEqual(before);
     expect(save).not.toHaveBeenCalled();

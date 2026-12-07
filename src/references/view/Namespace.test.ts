@@ -5,7 +5,7 @@ const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntry[] }));
 vi.mock("../../publishedBackend", () => ({ isPublishedExport: () => mode.published }));
 vi.mock("../../backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
-  pageInventory: async () => ({ rev: "1", entries: inventory.entries }),
+  pageInventory: async () => ({ rev: "1", answer: { entries: inventory.entries } }),
 }) }));
 import { buildNamespaceTree, namespaceHierarchyRows, namespaceNode, namespaceRows } from "./Namespace";
 import { refreshPageIndex, resetPageIndex } from "../../pageIndex";

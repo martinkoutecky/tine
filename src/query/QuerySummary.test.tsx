@@ -113,7 +113,7 @@ function load(raw: string, view: ViewSettings): void {
     },
     view,
   } as unknown as ParsedQuery));
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(statisticsResult(groups(), view));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: statisticsResult(groups(), view) });
 }
 
 // Fixture producer: the component receives already-computed facts. The final
@@ -163,14 +163,14 @@ const cells = (root: HTMLElement, selector: string) =>
 
 it("q4_query_summary_and_footer_use_returned_statistics", async () => {
   load("{{query (todo TODO)}}\ntine.view:: table", { view: "table", aggregates: [["cost", "sum"]] });
-  vi.mocked(backend().queryRun).mockResolvedValue({
+  vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: {
     ...blockRunResult(groups()),
     statistics: {
       count: 100, aggregates: [["cost", "sum"]], group_by: null,
       overall: [{ kind: "number", value: 12345, skipped: 0 }],
       groups: null, grouping_status: "none",
     },
-  } as ReturnType<typeof blockRunResult>);
+  } as ReturnType<typeof blockRunResult> });
   const { root, dispose } = await mountQuery();
   try {
     expect(cells(root, ".query-summary .qs-value")).toContain("12345");
@@ -215,11 +215,11 @@ describe("the overall summary", () => {
     load("{{query (todo TODO)}}", {
       aggregates: [["prop:cost", "sum"], ["formula:cost", "sum"], ["cost", "sum"]],
     });
-    vi.mocked(backend().queryRun).mockResolvedValue(statisticsResult([{
+    vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: statisticsResult([{
       page: "Alpha", kind: "page", blocks: [
         resultBlock("literal", "A result", [["prop:cost", "7"], ["formula:cost", "11"], ["cost", "2"]]),
       ],
-    }], { aggregates: [["prop:cost", "sum"], ["formula:cost", "sum"], ["cost", "sum"]] }));
+    }], { aggregates: [["prop:cost", "sum"], ["formula:cost", "sum"], ["cost", "sum"]] }) });
     const { root, dispose } = await mountQuery();
     try {
       expect(cells(root, ".query-summary .qs-value")).toEqual(["7", "11", "2"]);

@@ -48,14 +48,14 @@ describe("block referrer panel durable identity (GH #154)", () => {
       feed: ["Target page"],
       loaded: true,
     });
-    const getReferrers = vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([{
+    const getReferrers = vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [{
       page: "Referrers",
       kind: "page",
       blocks: [
         { id: "referrer-one", raw: `((${durable}))`, collapsed: false, children: [] },
         { id: "referrer-two", raw: `((${durable}))`, collapsed: false, children: [] },
       ],
-    }]);
+    }] });
     const { BlockReferences } = await import("./BlockReferences");
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -99,11 +99,11 @@ describe("block referrer panel durable identity (GH #154)", () => {
       feed: ["hls__paper"],
       loaded: true,
     });
-    const getReferrers = vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([{
+    const getReferrers = vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [{
       page: "Referrers",
       kind: "page",
       blocks: [{ id: "referrer", raw: `((${authoredId}))`, collapsed: false, children: [] }],
-    }]);
+    }] });
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <Block id={runtimeId} />, root);
@@ -123,10 +123,10 @@ describe("block referrer panel durable identity (GH #154)", () => {
 });
 
 it("collapses every block-reference location and reopens one source", async () => {
-  vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([
+  vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [
     { page: "A", kind: "page", blocks: [{ id: "a", raw: "x", collapsed: false, children: [] }] },
     { page: "B", kind: "page", blocks: [{ id: "b", raw: "y", collapsed: false, children: [] }] },
-  ]);
+  ] });
   const { BlockReferences } = await import("./BlockReferences");
   const root = document.createElement("div");
   document.body.append(root);
@@ -152,9 +152,9 @@ it("collapses every block-reference location and reopens one source", async () =
 it("shows a failure row instead of throwing, and Retry loads the references", async () => {
   const referrers = vi.spyOn(backend(), "getBlockReferrers")
     .mockRejectedValueOnce(new Error("referrers unavailable"))
-    .mockResolvedValue([
+    .mockResolvedValue({ rev: "0", answer: [
       { page: "A", kind: "page", blocks: [{ id: "a", raw: "x", collapsed: false, children: [] }] },
-    ]);
+    ] });
   const { BlockReferences } = await import("./BlockReferences");
   const root = document.createElement("div");
   document.body.append(root);

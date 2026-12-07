@@ -23,6 +23,7 @@ fn ask(slot: &Arc<GraphSlot>, at: Publication) -> mpsc::Receiver<Result<bool, St
     std::thread::spawn(move || {
         let listed = graph_view(&slot, at).map(|view| {
             page_inventory_wire(&view)
+                .into_answer()
                 .entries
                 .iter()
                 .any(|entry| entry.name == "Zqx Fresh")

@@ -142,7 +142,7 @@ async function saveThroughPane(root: HTMLElement, text: string): Promise<void> {
 
 /** Arm the run/print/expressible answers for a save that DOES cross. */
 function arrangeCrossing(dismissed: string[] = []): void {
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
   vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
   vi.spyOn(backend(), "getAppBool").mockImplementation(async (key, fallback) =>
@@ -206,7 +206,7 @@ describe("C1: a crossing says so", () => {
 describe("C4: a save that does not cross says nothing", () => {
   it("stays silent when the edit is still OG-expressible", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult(groups()));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task DONE)");
     const load_ = vi.spyOn(backend(), "getAppBool");

@@ -90,8 +90,8 @@ const show = (p: ModelPage) => `("${p.kind}", "${p.key}")`;
 /** All Pages with journals shown: per row, its file path (a reference-only
  *  row, which has none: `ref:` and its name's key) and Backlinks cell. */
 async function allPagesRows(c: Case): Promise<{ rows: Map<string, string>; hidden: string[] }> {
-  vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
-  vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([...c.counts, "1"]);
+  vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", answer: [] });
+  vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue({ rev: "1", answer: c.counts });
   vi.spyOn(backend(), "pageIcons").mockResolvedValue({});
   const router = { openPageTarget: vi.fn(), openInNewTab: vi.fn() } as unknown as PaneRouter;
   const host = document.createElement("div");
@@ -122,7 +122,7 @@ async function allPagesRows(c: Case): Promise<{ rows: Map<string, string>; hidde
     // A file All Pages leaves out as an OG built-in page (batch 5) keeps its
     // count checked: the cell its row would show, by the row's own key
     // (`countKey`) over the view's own count map (`backlinkCountsByRow`).
-    const counts = backlinkCountsByRow([...c.counts, "1"]);
+    const counts = backlinkCountsByRow(c.counts);
     const hidden: string[] = [];
     for (const page of allPages() ?? []) {
       if (!hiddenFromAllPages(page) || shown.has(page.path)) continue;
@@ -138,7 +138,7 @@ async function allPagesRows(c: Case): Promise<{ rows: Map<string, string>; hidde
 
 /** The count in the Linked References header of `name`. */
 async function headerCount(name: string, groups: RefGroup[]): Promise<string> {
-  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+  const read = vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: [] });
   const host = document.createElement("div");
   document.body.append(host);
@@ -163,7 +163,7 @@ async function headerCount(name: string, groups: RefGroup[]): Promise<string> {
 async function runCase(c: Case): Promise<string[]> {
   resetPageIndex();
   setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: c.inventory });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
   bumpGraphEpoch();
   await refreshPageIndex();
   const diffs: string[] = [];

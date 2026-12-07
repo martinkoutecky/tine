@@ -148,18 +148,18 @@ async function seedNamespaceInventory(names: string[]) {
     }
   }
   // Each row carries the tree parent the store answers.
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: entries.map(withOrdinaryParent) });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: entries.map(withOrdinaryParent) } });
   resetPageIndex();
   await refreshPageIndex();
 }
 
 describe("reference page headers follow the gesture contract (GH #207)", () => {
   it("unlinked-reference page header: middle/ctrl → background tab, shift → sidebar, mousedown default suppressed", async () => {
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
       page: "Source",
       kind: "page",
       blocks: [{ id: "u1", raw: "plain mention of Target", collapsed: false, children: [] }],
-    }]);
+    }] });
     const m = mount(() => <UnlinkedReferences name="Target" />);
     try {
       m.root.querySelector<HTMLElement>(".references-header")!.click();
@@ -195,11 +195,11 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
   });
 
   it("linked-reference page header suppresses the middle-mousedown default", async () => {
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([{
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [{
       page: "Backlink Owner",
       kind: "page",
       blocks: [{ id: "b1", raw: "mentions [[Target]]", collapsed: false, children: [] }],
-    }]);
+    }] });
     const m = mount(() => <LinkedReferences name="Target" />);
     try {
       const header = await vi.waitFor(() => {
@@ -226,11 +226,11 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
   });
 
   it("block-references page header suppresses the middle-mousedown default", async () => {
-    vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([{
+    vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [{
       page: "Referrer",
       kind: "page",
       blocks: [{ id: "b1", raw: "refs ((block-x))", collapsed: false, children: [] }],
-    }]);
+    }] });
     const m = mount(() => <BlockReferences id="block-x" />);
     try {
       const header = await vi.waitFor(() => {
@@ -405,9 +405,9 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
       pre_block: null,
       blocks: [{ id: "twin-b", raw: "body", collapsed: false, children: [] }],
     });
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
-    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
     applySidebarSession({ right: true, items: [{ kind: "page", name: "Twin", pageKind: "page" }] });
     const m = mount(() => <RightSidebar />);
     try {
@@ -448,11 +448,11 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
 
   it("block-hit rows: middle/ctrl → background tab with block anchor, shift → sidebar", async () => {
     loadQueryDoc("{{query (task TODO)}}\ntine.view:: search");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Sheet",
       kind: "page",
       blocks: [{ id: "b1", raw: "Body hit", collapsed: false, children: [] }],
-    }]));
+    }]) });
     const m = mount(() => <Block id="query" />);
     try {
       const row = await vi.waitFor(() => {
@@ -490,7 +490,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
       explanation: { branches: [] },
       cancelled: false,
     };
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue(execution);
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
     loadQueryDoc('{{query (search "Twin")}}\ntine.view:: search');
     const m = mount(() => <Block id="query" />);
     try {
@@ -530,7 +530,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
       explanation: { branches: [] },
       cancelled: false,
     } as unknown as QueryExecution;
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue(execution);
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
     loadQueryDoc('{{query (search "needle")}}\ntine.view:: search');
     const m = mount(() => <Block id="query" />);
     try {
@@ -549,11 +549,11 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
   });
 
   it("legacy table page cells and list headers suppress the middle-mousedown default", async () => {
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([{
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
       blocks: [{ id: "q1", raw: "TODO row", collapsed: false, children: [] }],
-    }]));
+    }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },
       "(task DONE)": { form: "(task DONE)" },

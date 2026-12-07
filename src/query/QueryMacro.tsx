@@ -54,7 +54,7 @@ import { facetsOf } from "../render/facets";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, type QueryView } from "./QueryResultParts";
-import type { Format, QueryHit, QueryPublicationRequest, RefGroup } from "../types";
+import type { Format, QueryHit, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "../queryResultCache";
 import { bothFamilies } from "../queryTwin";
 import { queryCurrentPage } from "../queryCurrentPage";
@@ -325,9 +325,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // A typed advanced `:current-page` input binds OG's current page (#301).
   // Master: a typed `:current-page` input binds the focused pane's page; every
   // other query runs bound to the page the query block is on.
-  const executionContext = (): ExecutionContext | undefined => {
+  const executionContext = (query = reading()): ExecutionContext | undefined => {
     const source = props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
-    const page = reading()?.current_page_input
+    const page = query?.current_page_input
       ? queryCurrentPage()
       : source;
     return page ? { current_page: page } : undefined;
@@ -387,18 +387,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // reruns wait for input quiet; identical requests still share one IPC.
   // A collapsed query keeps its existing initial-count/skip-reruns policy.
   const answerDay = createAnswerDay();
-  const subscription = createQuerySubscription(() => {
+  const runQuestion = createMemo(() => {
     const query = runnable();
     if (!query || emptyDraft()) return undefined;
-    // Search and the engine's independently re-read second family have no
-    // single plan at this boundary. Keep their safe full dependency.
-    return friendlySearch() !== null || bothKinds() ? { kind: "full" }
-      : { kind: "query", query: query.query, context: executionContext() ?? {} };
-  }, answerDay.day);
-  const runRequest = createMemo(() => {
-    const query = runnable();
-    if (!query || emptyDraft()) return undefined;
-    const context = executionContext();
+    const context = executionContext(query);
     const search = friendlySearch();
     const both = search === null && bothKinds();
     // Authored options (title, collapsed, table) do not change the question.
@@ -417,38 +409,52 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // date has moved past the shown answer's (card hB3Lv8); like a save, it
     // keeps that answer on screen until the new one lands.
     // The query's publication key (`subscription.revision`) owns reruns; the
-    // results epoch gates adoption only (`scopedRevision` below), so a page
+    // results epoch gates adoption only, so a page
     // create, delete or rename elsewhere does not rerun an unrelated query
     // (D-20261102-PERF row 3), as for the Query workspace (GH #907).
-    const key = `${JSON.stringify([displayKey, query.query, query.view])}\0${answerDay.day()}`;
-    return { query, context, search, displayKey, key, both, folded: collapsed() };
-  }, undefined, { equals: (a, b) => a?.key === b?.key && a?.folded === b?.folded });
-  const runRevision = (folded: boolean) => folded ? "collapsed" : subscription.revision();
+    const key = `${search === null ? "ir" : "friendly-search"}\0${JSON.stringify([displayKey, query.query, query.view, query.page_match_scope])}`;
+    const properties = both ? hostProperties() : undefined;
+    const twinKey = both ? `${key}\0${JSON.stringify([...properties!].sort(([a], [b]) => a.localeCompare(b)))}` : undefined;
+    return { query, context, search, displayKey, key, twinKey, properties };
+  }, undefined, { equals: (a, b) => a?.key === b?.key && a?.twinKey === b?.twinKey });
+  const runRequest = createMemo(() => {
+    const question = runQuestion();
+    if (!question) return undefined;
+    const day = answerDay.day();
+    const key = `${question.key}\0${day}`;
+    return { ...question, key, context: { ...question.context, day },
+      twinKey: question.twinKey && `${question.twinKey}\0${day}` };
+  }, undefined, { equals: (a, b) => a?.key === b?.key && a?.twinKey === b?.twinKey });
+  const subscription = createQuerySubscription(() => {
+    const request = runRequest();
+    if (!request) return undefined;
+    return request.search !== null || request.twinKey ? { kind: "full" }
+      : { kind: "query", query: request.query.query, context: request.context };
+  }, () => runRequest()?.context.day ?? answerDay.day(), () => {
+    const request = runRequest();
+    return !request ? [] : request.twinKey ? [request.key, `ir-twin\0${request.twinKey}`] : [request.key];
+  });
   const runOwners = {};
-  const [operation] = createMembershipResource(runRequest, () => runRequest()?.displayKey ?? "", async (request): Promise<QueryOperation | undefined> => {
-    const revision = runRevision(request.folded);
+  const [operation] = createMembershipResource(runRequest, () => runRequest()?.displayKey ?? "", async (request): Promise<Served<QueryOperation> | undefined> => {
     if (!await subscription.ready()) return undefined;
-    const cacheKey = `${request.key}\0${revision}\0${subscription.publication()}`;
+    const floor = subscription.floor();
     const owner = latestOwner(runOwners, "run", graphOwner());
     const scope = `${graphMeta()?.root ?? ""}\0${graphEpoch()}`;
     if (request.search !== null) {
       const searchSource = request.search;
+      const lane = `inline-query:${props.blockId ?? currentPage() ?? "global"}`;
       const landed = await readOwned(owner, sharedQueryResult(
         scope,
-        `friendly-search\0${cacheKey}`,
+        request.key, floor,
         () => request.query.page_match_scope
-          ? backend().runGraphSearch(
-            searchSource, 500, 5_000, `inline-query:${props.blockId ?? currentPage() ?? "global"}`, false,
-            undefined, request.query.page_match_scope,
-          )
-          : backend().runGraphSearch(
-            searchSource, 500, 5_000, `inline-query:${props.blockId ?? currentPage() ?? "global"}`, false,
-          ),
+          ? backend().runGraphSearch(searchSource, 500, 5_000, lane, false, undefined, request.query.page_match_scope)
+          : backend().runGraphSearch(searchSource, 500, 5_000, lane, false),
       ));
       if (landed.kind === "stale") return undefined;
       // The Search presentation renders these hits directly, so the host block
       // comes out here too — the exclusion `withoutHostBlock` makes (GH #469).
-      const hits = landed.value.hits.filter((hit) => !(hit.entity === "block" && hit.block.id === props.blockId));
+      const { rev, answer } = landed.value;
+      const hits = answer.hits.filter((hit) => !(hit.entity === "block" && hit.block.id === props.blockId));
       const grouped = new Map<string, RefGroup>();
       for (const hit of hits) {
         if (hit.entity !== "block") continue;
@@ -457,32 +463,34 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         group.blocks.push(hit.block);
         grouped.set(key, group);
       }
-      return {
+      return { rev, answer: {
         requestKey: request.displayKey,
         groups: [...grouped.values()], pages: null, diagnostics: [],
-        report: null, search: hits.length === landed.value.hits.length ? landed.value : { ...landed.value, hits }, matchedTotal: null,
+        report: null, search: hits.length === answer.hits.length ? answer : { ...answer, hits }, matchedTotal: null,
         asOfDay: null, both: null,
-      };
+      } };
     }
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
-      `ir\0${cacheKey}`,
+      request.key, floor,
       () => backend().queryRun(request.query.query, request.query.view, request.context),
     ));
     if (landed.kind === "stale") return undefined;
-    const result = landed.value;
+    const result = landed.value.answer;
+    let rev = landed.value.rev;
     let both: BothFamilies | null = null;
     let twinGroups: RefGroup[] = [];
-    if (request.both) {
+    if (request.twinKey) {
       const twin = await bothFamilies(owner, {
-        scope, key: cacheKey, query: request.query.query, view: request.query.view,
-        context: request.context, own: result, hostBlockId: props.blockId, hostProperties: hostProperties(),
+        scope, key: request.twinKey, floor, query: request.query.query, view: request.query.view,
+        context: request.context, own: landed.value, hostBlockId: props.blockId, hostProperties: request.properties,
       });
       if (!twin) return undefined;
       both = twin.both;
+      rev = twin.rev;
       twinGroups = twin.blockGroups;
     }
-    return {
+    return { rev, answer: {
       requestKey: request.displayKey,
       groups: both ? twinGroups : result.anchor === "block" ? withoutHostBlock(result.groups, props.blockId) : [],
       pages: both ? null : result.anchor === "page" ? result.pages : null,
@@ -493,7 +501,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       matchedTotal: result.matched_total ?? null,
       asOfDay: result.as_of_day ?? null,
       both,
-    };
+    } };
   }, (value, id) => !!value && groupsContainEdit(value.groups, id), () => !collapsed(), true, subscription.revision, subscription);
   /** The last coherent answer; an errored run shows its error, not old rows. */
   const displayed = (): QueryOperation | undefined => {
@@ -554,7 +562,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const explainRequest = createMemo(() => {
     const request = runRequest();
     if (!explainOpen() || !request || request.search !== null || !ranEmpty()) return;
-    return { request, revision: runRevision(request.folded) };
+    return { request, revision: subscription.revision() };
   }, undefined, { equals: (a, b) => a?.request === b?.request && a?.revision === b?.revision });
   const explainOwners = {};
   const [explained] = createGraphResource(explainRequest, async ({ request }): Promise<ExplainEmptyResult | undefined> => {

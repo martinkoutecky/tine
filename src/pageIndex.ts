@@ -9,7 +9,7 @@ import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
 import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
-import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage } from "./types";
+import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage, Served } from "./types";
 
 // The frontend's ONE name answerer: the latest `page_inventory` result, keyed by
 // the backend's `tine_names::page_key`. It answers a name by looking up
@@ -176,20 +176,20 @@ export async function refreshPageIndex(): Promise<void> {
   if (isQuickCaptureWindow()) return;
   const requested = generation;
   const owner = latestOwner(refreshScope, "inventory", graphOwner(() => requested === generation));
-  let inventory: PageInventory;
+  let served: Served<PageInventory>;
   try {
     const result = await readOwned(owner, backend().pageInventory());
     if (result.kind === "stale") return;
-    inventory = result.value;
+    served = result.value;
   } catch (error) {
     if (owner()) reportUiFailure("page-inventory", error);
     return;
   }
-  if (inventory.unreadable?.length) reportUnreadableFiles(inventory.unreadable);
-  const rev = BigInt(inventory.rev);
+  if (served.answer.unreadable?.length) reportUnreadableFiles(served.answer.unreadable);
+  const rev = BigInt(served.rev);
   const current = held();
   if (current && current.generation === generation && rev < current.rev) return;
-  const next = build(inventory, rev);
+  const next = build(served.answer, rev);
   batch(() => {
     setHeld(next);
     for (const key of new Set([...current?.entries.keys() ?? [], ...next.entries.keys()])) {

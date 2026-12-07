@@ -230,7 +230,7 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
       view: {}, legacy_table: false,
     }) as ParsedQuery);
   });
-  const answer = (groups: RefGroup[]) => vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+  const answer = (groups: RefGroup[]) => vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
 
   it("an embed shown as a query result stays a result row: the query folds, the embed's host is untouched", async () => {
     const source = page("Source", [S1()]);

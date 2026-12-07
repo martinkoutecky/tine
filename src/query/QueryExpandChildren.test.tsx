@@ -81,7 +81,7 @@ function load(queryRaw: string) {
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [{ id: "kid", raw: "Kid row", collapsed: false, children: [{ id: "grand", raw: "Grand row", collapsed: false, children: [] }] }],
   }] }];
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult(groups));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
 }
 function mount() {
   const root = document.createElement("div");

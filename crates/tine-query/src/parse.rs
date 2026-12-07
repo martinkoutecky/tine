@@ -470,6 +470,7 @@ pub fn resolve_for_execution(
     today: JournalDate,
 ) -> ResolvedQuery {
     use ir::{Diagnostic, DiagnosticKind};
+    let today = context.day.map_or(today, JournalDate::from_ordinal);
 
     let Source::Advanced { original, .. } = &query.source else {
         // OG and TQL keep their date literals unresolved in the IR (`Value::Date`),

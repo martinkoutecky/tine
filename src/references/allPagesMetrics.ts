@@ -35,8 +35,8 @@ const shared = createRoot(() => {
       bind: map.bind,
     };
   }
-  const modified = metric(() => backend().pageModified(), (value) => ({ rev: BigInt(value.rev), rows: new Map(value.modified) }));
-  const backlinks = metric(() => backend().pageBacklinkCounts(), (value) => ({ rev: BigInt(value[2]), rows: backlinkCountsByRow(value) }));
+  const modified = metric(() => backend().pageModified(), ({ rev, answer }) => ({ rev: BigInt(rev), rows: new Map(answer) }));
+  const backlinks = metric(() => backend().pageBacklinkCounts(), ({ rev, answer }) => ({ rev: BigInt(rev), rows: backlinkCountsByRow(answer) }));
   observePageMetricsAnswers((change: GraphAnswersChange) => {
     const rev = BigInt(change.rev);
     batch(() => {

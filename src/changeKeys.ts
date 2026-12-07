@@ -10,7 +10,12 @@ import { pageIdentityKey } from "./pageIdentity";
 import { refreshReadsIdle } from "./refreshReads";
 
 export const [refreshEverything, setRefreshEverything] = createSignal(false);
-const [fullRevision, setFullRevision] = createSignal(0);
+const [tick, setTick] = createSignal(0);
+const [fullFloor, setFullFloor] = createSignal(0n);
+export const maxRev = (a: bigint, b: bigint) => a > b ? a : b;
+export type Stamp = { rev: bigint; tick: number };
+export { tick };
+export const answerCurrent = (at: Stamp, floor: bigint) => at.rev >= floor && at.tick === tick();
 let fullFlushes = 0;
 /** App-lifetime diagnostic count of conservative full flushes, excluding
  * binding resets. Observation only: every fallback still fires every key. */
@@ -21,17 +26,20 @@ const invalidators = new Set<(affected: ReadonlySet<string> | null) => void>();
 export const changeKeyHasConsumers = (key: string) => keys.hasConsumers(key);
 export const onChangeKeyReleased = (callback: (keys: readonly string[]) => void) => keys.onRelease(callback);
 export const onChangeKeyAcquired = (callback: (key: string) => void) => keys.onAcquire(callback);
-/** Adoption checks must also see evidence staged behind the publication gate:
- * a relevant change is already stale before its coalesced revision releases. */
-export function changeKeyPending(key: string): boolean {
+export function floor(dependencies: readonly string[]): bigint {
   ensureEpoch();
-  return staged && (pendingFull || pending.has(key));
+  return dependencies.reduce((rev, key) => maxRev(rev, keys.read(key).revision), fullFloor());
 }
+export function due(dependencies: readonly string[]): bigint {
+  const released = floor(dependencies);
+  return pendingFull || dependencies.some(key => pending.has(key)) ? maxRev(released, stagedRev) : released;
+}
+export const advanceChangeKey = (key: string, rev: bigint) => keys.advance(key, rev);
 export const onChangeKeysFlushed = (callback: (affected: ReadonlySet<string> | null) => void) => { invalidators.add(callback); };
 let epoch = -1;
 let pending = new Set<string>();
 let pendingFull = false;
-let staged = false;
+let stagedRev = 0n;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let serial = 0;
 /** The trailing release waits at most this long for the previous refresh
@@ -86,8 +94,8 @@ export function noteOwnPublication(): void {
 /** An outside change releases immediately when its summary is absent or its
  * publication key is still staged. Repeated evidence can release still-staged
  * keys without a full refresh. */
-export function releaseOutsideChange(hasSummary: boolean): void {
-  if (!hasSummary || changeKeyPending("publication")) flushChangeKeys(hasSummary);
+export function releaseOutsideChange(hasSummary: boolean, rev?: string): void {
+  if (!hasSummary || pending.has("publication")) flushChangeKeys(hasSummary, rev);
 }
 
 /** Read-only: derived membership waits for the coalesced own release. */
@@ -101,10 +109,14 @@ function reset(): void {
   if (timer) clearTimeout(timer);
   timer = undefined;
   serial++;
-  staged = pendingFull = false;
+  stagedRev = 0n;
+  pendingFull = false;
+  keys.clear();
+  setFullFloor(0n);
 }
 clearOnBindingInvalidated(() => {
-  epoch = -1; reset(); keys.clear(); pending.clear(); setFullRevision(n => n + 1);
+  pending.clear();
+  batch(() => { epoch = -1; reset(); setTick(n => n + 1); });
   if (ownTimer) clearTimeout(ownTimer);
   ownTimer = undefined;
   ownRound?.();
@@ -112,7 +124,7 @@ clearOnBindingInvalidated(() => {
 });
 function ensureEpoch(): number {
   const next = graphEpoch();
-  if (epoch !== next) { reset(); keys.clear(); pending.clear(); epoch = next; }
+  if (epoch !== next) { epoch = next; pending.clear(); reset(); }
   return next;
 }
 
@@ -121,23 +133,23 @@ function ensureEpoch(): number {
 export function changed(key: string): string {
   const current = ensureEpoch();
   const { instance, revision } = keys.read(key);
-  return `${current}:${fullRevision()}:${instance}:${revision}`;
+  return `${current}:${tick()}:${fullFloor()}:${instance}:${revision}`;
 }
 
 /** One token for a dynamic set of dependencies. Adding a freshly shown member
  * at revision zero establishes its subscription without causing another read. */
 export function changedAny(dependencies: readonly string[]): string {
   const current = ensureEpoch();
-  let revision = 0;
+  let revision = 0n;
   for (const key of dependencies) {
     revision += keys.read(key).revision;
   }
-  return `${current}:${fullRevision()}:${revision}`;
+  return `${current}:${tick()}:${fullFloor()}:${revision}`;
 }
 
 export function stageChangeKeys(change: ChangeSummary): void {
   ensureEpoch();
-  staged = true;
+  stagedRev = BigInt(change.rev);
   // Broad consumers (All Pages metadata and lifecycle wakeups) explicitly
   // depend on publication; this does not turn precise readers into full ones.
   pending.add("publication");
@@ -175,18 +187,24 @@ export function stageChangeKeys(change: ChangeSummary): void {
 
 /** A caller without summary evidence must fire every key. The save/external
  * callers opt into staged evidence; an absent summary still falls back to full. */
-export function flushChangeKeys(hasSummary = false): void {
+export function flushChangeKeys(hasSummary = false, outsideRev?: string): void {
   ensureEpoch();
-  const full = !hasSummary || !staged || pendingFull;
+  const full = !hasSummary || !pending.size || pendingFull;
+  const rev = hasSummary && pending.size ? stagedRev : outsideRev === undefined ? undefined : BigInt(outsideRev);
   const affected = pending;
   pending = new Set();
-  staged = pendingFull = false;
+  stagedRev = 0n; pendingFull = false;
   if (timer) clearTimeout(timer);
   timer = undefined;
   serial++;
   batch(() => {
     for (const invalidate of invalidators) invalidate(full ? null : affected);
-    if (full) { fullFlushes++; setFullRevision(n => n + 1); }
-    else for (const key of affected) keys.advance(key);
+    if (full) {
+      fullFlushes++;
+      if (rev === undefined) setTick(n => n + 1);
+      else setFullFloor(previous => maxRev(previous, rev));
+    } else {
+      for (const key of affected) keys.advance(key, rev!);
+    }
   });
 }

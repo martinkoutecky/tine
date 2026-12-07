@@ -127,7 +127,7 @@ impl QueryTarget {
                     crate::query::exec::plan(
                         graph,
                         resolved.query(),
-                        today,
+                        resolved.today(),
                         false,
                         !resolved.keeps_block_children(),
                     )

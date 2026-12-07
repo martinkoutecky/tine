@@ -217,7 +217,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     // The query registry and the OG printer are native; the preview answers as a published export does.
     async queryRegistry() {
-      return { rows: [], generation: 0 };
+      return { rev: "0", answer: { rows: [], generation: 0 } };
     },
     async queryOgExpressible() {
       return false;

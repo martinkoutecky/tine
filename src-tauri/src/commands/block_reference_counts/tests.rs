@@ -80,6 +80,6 @@ fn first_block_ref_counts_include_offline_reference_changes() {
         result => result.unwrap(),
     };
     worker.join().unwrap();
-    let counts = answer.unwrap().counts;
+    let counts = answer.unwrap().into_answer();
     assert_eq!((counts.get(ADDED), counts.get(REMOVED)), (Some(&2), None));
 }

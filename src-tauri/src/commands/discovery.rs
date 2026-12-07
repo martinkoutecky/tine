@@ -102,7 +102,11 @@ mod inventory_adapter_tests {
         let store = open(&root, &files);
         let view = store.whole_graph().unwrap();
         let wire = page_inventory_wire(&view);
-        assert_eq!(wire.rev, String::from(view.rev()));
+        assert_eq!(
+            serde_json::to_value(&wire).unwrap()["rev"],
+            String::from(view.rev())
+        );
+        let wire = wire.into_answer();
         let rows: Vec<serde_json::Value> = (rows(&wire).iter())
             .map(|row| serde_json::from_str(row).unwrap())
             .collect();
@@ -140,9 +144,12 @@ mod inventory_adapter_tests {
             tine_store::Store::open(&root, tine_store::OpenOptions::default()).unwrap();
         let view = store.whole_graph().unwrap();
         let wire = page_modified_wire(&view);
-        assert_eq!(wire.rev, String::from(view.rev()));
         assert_eq!(
-            serde_json::to_string(&wire.modified).unwrap(),
+            serde_json::to_value(&wire).unwrap()["rev"],
+            String::from(view.rev())
+        );
+        assert_eq!(
+            serde_json::to_string(&wire.into_answer()).unwrap(),
             r#"[["journals/2026_06_26.md",1700000100],["pages/Alpha.md",1700000000]]"#
         );
         std::fs::remove_dir_all(root).unwrap();
@@ -172,7 +179,7 @@ mod inventory_adapter_tests {
             runs[runs.len() / 2]
         };
         let (first, bytes) = time(&store);
-        let wire = page_inventory_wire(&store.whole_graph().unwrap());
+        let wire = page_inventory_wire(&store.whole_graph().unwrap()).into_answer();
         let warm: Vec<_> = (0..20).map(|_| time(&store).0).collect();
         let target = wire
             .entries
@@ -241,7 +248,7 @@ mod inventory_adapter_tests {
             runs.sort();
             runs[runs.len() / 2]
         };
-        let wire = page_inventory_wire(&store.whole_graph().unwrap());
+        let wire = page_inventory_wire(&store.whole_graph().unwrap()).into_answer();
         let (target, existing) = {
             let mut target = None;
             let mut existing = None;
@@ -392,7 +399,7 @@ mod inventory_adapter_tests {
             ],
         );
         let view = store.whole_graph().unwrap();
-        let wire = page_inventory_wire(&view);
+        let wire = page_inventory_wire(&view).into_answer();
         for key in ["real", "café"] {
             let entries: Vec<_> = wire.entries.iter().filter(|e| e.key == key).collect();
             assert_eq!(entries.len(), 1, "one entry for {key}");
@@ -411,7 +418,7 @@ mod inventory_adapter_tests {
         let store = open(&root, &[("pages/Good.md", "- good\n")]);
         std::fs::write(root.join("pages/Bad.md"), b"title:: unknown \xff\n").unwrap();
         store.refresh(tine_store::Depth::Stamps).unwrap();
-        let wire = page_inventory_wire(&store.whole_graph().unwrap());
+        let wire = page_inventory_wire(&store.whole_graph().unwrap()).into_answer();
         assert!(wire.entries.iter().any(|entry| entry.name == "Good"));
         assert_eq!(wire.unreadable.len(), 1);
         assert!(wire.unreadable[0].starts_with("pages/Bad.md: "));
@@ -427,6 +434,7 @@ mod inventory_adapter_tests {
         std::fs::write(root.join("pages/Bad.md"), "- repaired\n").unwrap();
         store.refresh(tine_store::Depth::Stamps).unwrap();
         assert!(page_inventory_wire(&store.whole_graph().unwrap())
+            .into_answer()
             .unreadable
             .is_empty());
         store.close();

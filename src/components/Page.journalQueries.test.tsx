@@ -73,10 +73,10 @@ it.each(["config diagnostic", "Sections lookup error", "Sections read error", "p
       disconnect() {}
     });
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([
       { page: source.name, kind: source.kind, path: source.id, blocks: [task] },
       ...Array.from({ length: 32 }, (_, i) => ({ page: `Source ${i}`, kind: source.kind, blocks: [{ ...task, id: `task-${i}` }] })),
-    ]));
+    ]) });
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : null);
   }
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
@@ -140,8 +140,8 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
       default_journal_queries: surface === "configured query" ? [{ title: "Tasks", body: "query (task TODO)", error: null }] : [],
     } as GraphMeta);
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)" }, [agendaTql()]: { form: agendaTql(), kind: "tql" } });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([group, otherGroup]));
-    vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([group]);
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([group, otherGroup]) });
+    vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [group] });
     vi.spyOn(backend(), "getPage").mockImplementation(async name => [sections, source].find(page => page.name === name) ?? null);
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [source, otherSource].find(page => page.id === path) ?? null);
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [{
@@ -260,12 +260,12 @@ it("keeps supported simple and advanced results usable beside an unsupported que
   }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";
-    if (source === unsupported) return blockRunResult([], { supported: false, ignored: ["graph-code"] });
-    return blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
+    if (source === unsupported) return { rev: "0", answer: blockRunResult([], { supported: false, ignored: ["graph-code"] }) };
+    return { rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
       id: source === advanced ? "advanced-hit" : "simple-hit",
       raw: source === advanced ? "TODO Advanced result" : "TODO Simple result",
       collapsed: false, children: [],
-    }] }]);
+    }] }]) };
   });
   setGraphMeta({ disable_scheduled_and_deadline_query: true, default_journal_queries: [
     { title: "Simple", body: "query (task TODO)", error: null },
@@ -316,11 +316,11 @@ it("hides a default journal query with no results, as OG does, but keeps a refus
   }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
   vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";
-    if (source === unsupported) return blockRunResult([], { supported: false, ignored: ["graph-code"] });
-    if (source !== "(task LATER)") return blockRunResult([]);
-    return blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
+    if (source === unsupported) return { rev: "0", answer: blockRunResult([], { supported: false, ignored: ["graph-code"] }) };
+    if (source !== "(task LATER)") return { rev: "0", answer: blockRunResult([]) };
+    return { rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
       id: "later-hit", raw: "LATER Kept result", collapsed: false, children: [],
-    }] }]);
+    }] }]) };
   });
   setGraphMeta({ disable_scheduled_and_deadline_query: true, default_journal_queries: [
     { title: "Empty simple", body: "query (task TODO)", error: null },

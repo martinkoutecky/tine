@@ -231,7 +231,7 @@ describe("quick share generation 2", () => {
       JSON.stringify({ share: { name: "Example", exported_at: "" } }),
     );
     try {
-      expect(JSON.parse(graph.page_inventory_json()).entries.map((entry: { name: string }) => entry.name))
+      expect(JSON.parse(graph.page_inventory_json()).answer.entries.map((entry: { name: string }) => entry.name))
         .toEqual(expect.arrayContaining(["Queries", "Containers"]));
     } finally {
       graph.free();

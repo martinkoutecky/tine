@@ -93,7 +93,7 @@ async function mountTarget(sourcePages = sources, referenceGroups = groups, visi
   });
   vi.spyOn(backend(), "getPage").mockImplementation(async name => name === routedPage.name ? routedPage : sourcePages.find(source => source.name === name) ?? null);
   const readByPath = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === routedPage.id ? routedPage : sourcePages.find(source => source.id === path) ?? null);
-  const backlinks = vi.spyOn(backend(), "getBacklinks").mockResolvedValue(referenceGroups);
+  const backlinks = vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: referenceGroups });
   const writeText = vi.spyOn(backend(), "writeText").mockResolvedValue(undefined);
   const writeRich = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Target", pageKind: "page" });
@@ -399,7 +399,7 @@ it.each(["group to group", "Linked to Unlinked", "page to embed"])("starts in th
   const withEmbed = { ...target, blocks: [...target.blocks, embedHost] };
   const mention = block("gamma-mention", "Plain mention of Target");
   const gamma = { ...sources[2], blocks: [{ ...excludedHit, children: [mention] }] };
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{ ...groups[2], blocks: [shallow(mention)] }]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...groups[2], blocks: [shallow(mention)] }] });
   const { root, liveRow, writeRich } = await mountTarget([...sources.slice(0, 2), gamma, embedded], groups, ["Alpha", "Beta", "Gamma"], withEmbed);
   const [alpha, beta] = root.querySelectorAll<HTMLElement>(".linked-references .reference-group");
   await vi.waitFor(() => expect(liveRow(coldHit.id)).not.toBeNull());
@@ -486,7 +486,7 @@ it.each([".embed-action-source", ".qc-actions summary", "inside one dialog"].fla
       block("focus-query-host", "{{query (task TODO)}}"),
     ] };
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([groups[1]]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([groups[1]]) });
     const { root, writeRich } = await mountTarget([...sources, embedded], groups, ["Alpha", "Beta", "Embedded"], routed);
     if (control === "inside one dialog") {
       root.setAttribute("role", "dialog");
@@ -548,7 +548,7 @@ it.each(["missing embed", "self embed", "folded embed", "collapsed reference", "
     ...target.blocks, block("missing-embed", "{{embed [[Missing]]}}"), block("self-embed", "{{embed [[Target]]}}"),
     { ...block("folded-embed", "{{embed [[Embedded]]}}"), collapsed: true },
   ] };
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{ page: unlinked.name, path: unlinked.id, kind: unlinked.kind, blocks: [mention] }]);
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ page: unlinked.name, path: unlinked.id, kind: unlinked.kind, blocks: [mention] }] });
   const { root, readByPath, writeRich } = await mountTarget([...sources, embedded, unlinked], groups, ["Alpha", "Unlinked"], routed);
   if (zone === "collapsed reference") root.querySelector<HTMLButtonElement>(".reference-group-disclosure")!.click();
   if (zone === "reference excerpt") root.querySelector<HTMLButtonElement>(".unlinked-references .references-header")!.click();
@@ -589,7 +589,7 @@ it.each(["Linked", "Unlinked"].flatMap(section => ["gap", "Shift-click", "Shift+
   const second = unlinked ? block("beta-context", "Second context", [block("beta-mention", "Another mention of Target")]) : coldHit;
   const pages = [{ ...sources[0], blocks: [first] }, { ...sources[1], blocks: [second] }];
   const hits = pages.map(({ name, kind, id, blocks }) => ({ page: name, kind, path: id, blocks: (unlinked ? blocks[0].children : blocks).map(shallow) }));
-  if (unlinked) vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue(hits);
+  if (unlinked) vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: hits });
   // The mount fixture uses the first Linked hit as its ready signal.
   const { root, writeRich } = await mountTarget(unlinked
     ? [{ ...pages[0], blocks: [hit, first] }, ...pages.slice(1)] : pages,
@@ -696,12 +696,12 @@ it.each(blankSurfaces.flatMap(([surface, outline, id]) =>
   const embedded = page("Embedded", [block("embedded-root", "Embedded body", [block("embedded-child", "Embed child")])]);
   const mention = block("unlinked-child", "A plain mention of Target");
   const unlinked = page("Unlinked", [block("unlinked-root", "Unlinked context", [mention])]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
     page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention)],
-  }]);
-  vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([groups[1]]);
+  }] });
+  vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [groups[1]] });
   backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([groups[1]]));
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([groups[1]]) });
   const { root, writeRich } = await mountTarget([...sources, embedded, unlinked], groups, ["Alpha", "Beta", "Embedded", "Unlinked"], routed);
   if (surface === "Unlinked References") {
     root.querySelector<HTMLElement>(".unlinked-references .references-header")!.click();
@@ -784,9 +784,9 @@ it.each(["plain", "full text", "live breadcrumb", "direct Delete"])("leaves Unli
   const excerpt = block("excerpt", "Another mention of Target", [block("hidden", "Undisplayed child")]);
   const parent = block("mention-parent", "Breadcrumb parent", [mention]);
   const unlinked = page("Unlinked", [parent, excerpt]);
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
     page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention), shallow(excerpt)],
-  }]);
+  }] });
   const { root, liveRow, writeRich } = await mountTarget([...sources, unlinked], groups, ["Alpha", "Unlinked"]);
   root.querySelector<HTMLElement>(".unlinked-references .references-header")!.click();
   const group = await vi.waitFor(() => {
@@ -865,14 +865,14 @@ it.each([
     routed.blocks.push(block("embed-host", `{{embed ((${uuid}))}}`));
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(id => id === uuid ? result : null));
   }
-  if (surface === "child-only block references") vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue([result]);
+  if (surface === "child-only block references") vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [result] });
   if (surface === "child-only Unlinked References") {
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([{ ...result, blocks: [shallow(leaf)] }]);
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...result, blocks: [shallow(leaf)] }] });
   }
   if (surface === "child-only query results") {
     routed.blocks.push(block("query-host", "{{query (task TODO)}}"));
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([result]));
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([result]) });
   }
   const linked = surface === "child-only Linked References" ? [...groups, result] : groups;
   const { root, writeRich } = await mountTarget([...sources, source], linked, ["Alpha", "Source"], routed);

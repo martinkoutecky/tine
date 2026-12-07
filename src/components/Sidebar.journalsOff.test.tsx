@@ -10,12 +10,12 @@ import type { GraphMeta, PageInventory } from "../types";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { pageIdentityKey } from "../pageIdentity";
 
-const inventory = (...names: string[]): PageInventory => ({ rev: "1", entries: names.map((name) => ({
+const inventory = (...names: string[]): PageInventory => ({ entries: names.map((name) => ({
   key: pageIdentityKey(name), name, is_journal: false, day: null, target: { kind: "existing", id: `pages/${name}.md`, others: [] },
 })) } as unknown as PageInventory);
 async function loadPages(...names: string[]) {
   resetPageIndex();
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue(inventory(...names));
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: inventory(...names) });
   await refreshPageIndex();
 }
 

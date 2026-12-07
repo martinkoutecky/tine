@@ -393,9 +393,10 @@ export interface PageInventoryDelta {
   entries: PageInventoryEntry[];
 }
 
-/** `page_inventory` result; `rev` is the graph revision it was read at. */
+export interface Served<T> { rev: string; answer: T }
+
+/** `page_inventory` result. */
 export interface PageInventory {
-  rev: string;
   entries: PageInventoryEntry[];
   /** Graph-relative `path: reason` strings whose page name couldn't be read; left out of `entries`
    *  names but never failing the inventory. */
@@ -408,22 +409,11 @@ export interface PageInventory {
  *  graph-relative path (a non-owner twin has none: All pages shows a dash);
  *  `references` one row per reference-only page, by the name its inventory
  *  entry carries. */
-/** The final tuple member orders this snapshot against publication deltas. */
-export type PageBacklinkCounts = [files: [string, number][], references: [string, number][], rev: string];
-
-/** `block_ref_counts` result: referrers by durable block id, and the
- *  publication revision the map was read at. */
-export interface BlockRefCounts {
-  rev: string;
-  counts: Record<string, number>;
-}
+export type PageBacklinkCounts = [files: [string, number][], references: [string, number][]];
 
 /** `page_modified` result: `[graph-relative path, Unix seconds]` for each page
  *  file whose last-modified time the store holds. A file with no time is absent. */
-export interface PageModified {
-  rev: string;
-  modified: [string, number][];
-}
+export type PageModified = [string, number][];
 
 /** One authoritative Journals-feed transaction.  Cursor fields are ordinal
  * journal days, never counts of returned DTOs (a selected file may vanish). */

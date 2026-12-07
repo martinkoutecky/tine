@@ -85,7 +85,7 @@ struct link_identity::LinkInspection
 field link_identity::LinkInspection.identity
 field link_identity::LinkInspection.target_possible
 
-## Freshness (ceiling: 35)
+## Freshness (ceiling: 38)
 # GX4 S2 explicitly requires mounted unlinked targets in the publication host.
 # Store::subscribe owns the one dispatch stream, not the changing set of views;
 # adding a subscribe parameter cannot register/release targets after dispatch
@@ -135,6 +135,11 @@ fn store::Subscription::try_recv
 fn store::Subscription::start_rev
 fn store::Subscription::observe_watch_status
 struct store::GraphRev
+# Read adapters attach the held view's revision to their prepared answer.
+# The owner consumes the payload for CLI verbs with an unchanged wire shape.
+struct store::Served
+fn store::WholeGraph::served
+fn store::Served::into_answer
 struct store::Change
 enum store::SubscriptionEnd
 struct store::Subscription
@@ -845,7 +850,7 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}

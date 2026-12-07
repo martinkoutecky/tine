@@ -52,12 +52,12 @@ it("keeps Themes separate from Appearance and reveals rare controls through sear
 });
 
 it("hides empty Namespaces and follows live graph inventory", async () => {
-  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [] });
+  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [] } });
   const root = mount(() => <Sidebar />); await refreshPageIndex();
   expect(root.textContent?.toLowerCase()).not.toContain("namespaces");
-  inventory.mockResolvedValue({ rev: "2", entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] });
+  inventory.mockResolvedValue({ rev: "2", answer: { entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] } });
   await refreshPageIndex(); expect(root.textContent?.toLowerCase()).toContain("namespaces");
-  inventory.mockResolvedValue({ rev: "3", entries: [] });
+  inventory.mockResolvedValue({ rev: "3", answer: { entries: [] } });
   await refreshPageIndex(); expect(root.textContent?.toLowerCase()).not.toContain("namespaces");
 });
 

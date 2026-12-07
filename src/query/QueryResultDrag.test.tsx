@@ -26,9 +26,9 @@ beforeEach(() => {
   vi.spyOn(backend(), "parseQuery").mockResolvedValue(parsed);
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@block");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => blockRunResult([{ page: "Src", kind: "page", blocks: [
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Src", kind: "page", blocks: [
     { id: "hit", raw: "TODO result block", collapsed: false, children: [], marker: "TODO" },
-  ] }]));
+  ] }]) }));
 });
 afterEach(() => {
   clearTransientLayersForTest();

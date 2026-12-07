@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use tine_core::model::{BacklinkFilterContext, BacklinkFilterTarget, GraphMeta, RefGroup};
 use tine_core::BlockPreview;
-use tine_store::{ConfigState, FacetPolicy, QueryError, WholeGraph};
+use tine_store::{ConfigState, FacetPolicy, QueryError, Served, WholeGraph};
 
 use crate::query_error_wire::query_error;
 
@@ -31,8 +31,8 @@ pub fn page_icons(view: &WholeGraph, names: &[String]) -> HashMap<String, String
 }
 
 /// Linked reference groups, bounded by the store, O(blocks) worst case.
-pub fn backlinks(view: &WholeGraph, name: &str) -> Result<Arc<Vec<RefGroup>>, QueryError> {
-    view.backlinks(name)
+pub fn backlinks(view: &WholeGraph, name: &str) -> Result<Served<Arc<Vec<RefGroup>>>, QueryError> {
+    view.backlinks(name).map(|answer| view.served(answer))
 }
 
 /// Visible text and facets for selected backlink roots, O(blocks) worst case.
@@ -46,28 +46,28 @@ pub fn backlink_filter_context(
 }
 
 /// Unlinked mention groups, bounded by the store, O(blocks + matching text).
-pub fn unlinked_refs(view: &WholeGraph, name: &str) -> Result<Arc<Vec<RefGroup>>, QueryError> {
+pub fn unlinked_refs(
+    view: &WholeGraph,
+    name: &str,
+) -> Result<Served<Arc<Vec<RefGroup>>>, QueryError> {
     view.unlinked_references(name)
+        .map(|answer| view.served(answer))
 }
 
 /// The captured block-reference counts and the publication revision they
 /// were read at, shared with no copy until serialization.
-#[derive(serde::Serialize)]
-pub struct BlockRefCounts {
-    pub rev: String,
-    pub counts: Arc<HashMap<String, usize>>,
-}
-
-pub fn block_ref_counts(view: &WholeGraph) -> BlockRefCounts {
-    BlockRefCounts {
-        rev: view.rev().into(),
-        counts: view.block_ref_counts(),
-    }
+pub fn block_ref_counts(view: &WholeGraph) -> Served<Arc<HashMap<String, usize>>> {
+    view.served(view.block_ref_counts())
 }
 
 /// The bounded referrers of one block identifier.
-pub fn block_referrers(view: &WholeGraph, uuid: &str) -> Result<Arc<Vec<RefGroup>>, String> {
-    view.block_referrers(uuid).map_err(query_error)
+pub fn block_referrers(
+    view: &WholeGraph,
+    uuid: &str,
+) -> Result<Served<Arc<Vec<RefGroup>>>, String> {
+    view.block_referrers(uuid)
+        .map(|answer| view.served(answer))
+        .map_err(query_error)
 }
 
 /// Shallow active block resolution, one indexed lookup per requested id.

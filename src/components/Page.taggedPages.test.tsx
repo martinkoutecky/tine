@@ -21,7 +21,7 @@ beforeAll(initParser);
 afterEach(() => { resetReferenceSectionState(); applySidebarSession({ right: false, items: [] }); resetStore(); resetTabsToJournals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 const result = (names: string[]): QueryResult => ({ anchor: "page", pages: names.map(name => ({ name, kind: "page", path: `pages/${name}.md`, properties: [] })), total: names.length, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } });
 it("GH #739: a tagged-page fold survives remount and page changes, and resets with the graph", async () => {
-  vi.spyOn(backend(), "taggedPages").mockResolvedValue(result(["Tagged page"]));
+  vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: result(["Tagged page"]) });
   const host = document.createElement("div"); document.body.append(host);
   const [name, setName] = createSignal("Research");
   let dispose = render(() => <TaggedPages name={name()} />, host);
@@ -47,9 +47,9 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => ({ ...dto, name: path.includes("Updated") ? "Updated" : "Research", id: path }));
   loadSingle(dto);
   vi.spyOn(backend(), "parseQuery").mockImplementation(async () => ({ query: { anchor: "block", filter: { kind: "and", items: [] }, source: { kind: "builder" } }, view: {} }));
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] } }));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: { anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] } } }));
   let names = ["Zulu", "Alpha"];
-  const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => result(names));
+  const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => ({ rev: "0", answer: result(names) }));
   mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <PageView />, host);
@@ -71,7 +71,7 @@ it("sidebar page uses the same tagged-page section, folds, and omits an empty re
   const dto = { id: "pages/Research.md", name: "Research", kind: "page" as const, title: "Research", pre_block: null, blocks: [] };
   loadSingle(dto);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
-  const run = vi.spyOn(backend(), "taggedPages").mockResolvedValue(result(["Tagged page"]));
+  const run = vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: result(["Tagged page"]) });
   applySidebarSession({ right: true, items: [{ kind: "page", name: "Research", pageKind: "page" }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <RightSidebar />, host);
@@ -81,13 +81,13 @@ it("sidebar page uses the same tagged-page section, folds, and omits an empty re
     fold.click(); expect(host.querySelector(".tagged-pages li")).toBeNull();
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     fold.click(); expect(host.querySelector(".tagged-pages li")).not.toBeNull();
-    run.mockResolvedValue(result([])); flushChangeKeys();
+    run.mockResolvedValue({ rev: "0", answer: result([]) }); flushChangeKeys();
     await vi.waitFor(() => expect(host.querySelector(".tagged-pages")).toBeNull());
   } finally { dispose(); }
 });
 it("a failed tag query displays a retry instead of claiming no tagged pages", async () => {
   vi.spyOn(backend(), "taggedPages").mockRejectedValueOnce(new Error("read failed"))
-    .mockResolvedValue(result(["Recovered page"]));
+    .mockResolvedValue({ rev: "0", answer: result(["Recovered page"]) });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <TaggedPages name="Research" />, host);
   try {
@@ -98,7 +98,7 @@ it("a failed tag query displays a retry instead of claiming no tagged pages", as
 });
 it("GH #715: the section shows the alias-group rows tagged_pages answers, not the literal (page-tags) query", async () => {
   const parse = vi.spyOn(backend(), "parseQuery");
-  const tagged = vi.spyOn(backend(), "taggedPages").mockImplementation(async name => result(name === "My Important Page" ? ["page_X", "page_Y"] : []));
+  const tagged = vi.spyOn(backend(), "taggedPages").mockImplementation(async name => ({ rev: "0", answer: result(name === "My Important Page" ? ["page_X", "page_Y"] : []) }));
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <TaggedPages name="My Important Page" />, host);
   try {
@@ -108,7 +108,7 @@ it("GH #715: the section shows the alias-group rows tagged_pages answers, not th
   } finally { dispose(); }
 });
 it("GH #715: a page tagged with its own alias lists itself, as Logseq lists a self-tagged page", async () => {
-  const tagged = vi.spyOn(backend(), "taggedPages").mockResolvedValue(result(["Selfie", "Other"]));
+  const tagged = vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: result(["Selfie", "Other"]) });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <TaggedPages name="Selfie" />, host);
   try {

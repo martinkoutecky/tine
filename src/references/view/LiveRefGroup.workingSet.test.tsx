@@ -67,7 +67,7 @@ describe("GH #849: linked references over more pages than the working set holds"
       disconnect() { for (const target of [...this.targets]) this.unobserve(target); this.observed.clear(); }
     });
     const groups: RefGroup[] = Array.from({ length: count }, (_, i) => ({ page: name(i), kind: "page", blocks: [row(i)] } as unknown as RefGroup));
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue(groups);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     const read = vi.spyOn(backend(), "getPage").mockImplementation(async (page: string) => dto(Number(page.split(" ")[1])) as never);
     const root = document.createElement("div");
     document.body.appendChild(root);

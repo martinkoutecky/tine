@@ -200,7 +200,9 @@ describe("Journals feed generation lifecycle", () => {
     const section: PageDto = { name: "S5 sections", title: "S5 sections", kind: "page", pre_block: "tine/journal-sections:: true",
       blocks: [{ id: "upcoming-section", raw: "{{upcoming}}", collapsed: false, children: [] }] };
     vi.spyOn(backend(), "getPage").mockImplementation(async name => unpinned(name === section.name ? section : today));
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ anchor: "page", pages: [{ name: section.name }] } as unknown as Awaited<ReturnType<ReturnType<typeof backend>["queryRun"]>>);
+    vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({
+      rev: String(rev), answer: { anchor: "page", pages: [{ name: section.name }] },
+    } as unknown as Awaited<ReturnType<ReturnType<typeof backend>["queryRun"]>>));
     const api = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([], { upcoming: [unpinned(journalDto("Future day"))] }));
     mainPaneRouter.replaceActiveRoute({ kind: "page", name: today.name, pageKind: "journal" });
     const mounted = mount(() => <PageView />);
@@ -952,10 +954,10 @@ describe("tag-page table", () => {
       query: { anchor: "block", filter: { kind: "true" }, source: { kind: "og", original: '(tag "Tag")', og_options: "" } },
       view: {},
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
       anchor: "block", groups, diagnostics: [],
       report: { ran: ["tag"], ignored: [], supported: true }, total: 1, exceeded: false,
-    });
+    } });
 
     const tagPage = pageByName("Tag")!;
     const { root, dispose } = mount(() => (
@@ -1429,8 +1431,8 @@ describe("page actions entry point", () => {
       pages: [{ ...page(dto.name, "page", ["rename-away-root"]), id: dto.id }], feed: [], loaded: true });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     let finish!: () => void;
     const rename = vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ outcome: "renamed", renamed: [{ from: "Rename away", to: "Renamed away", path: "pages/Rename away.md" }], touched: [] }); }));
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
@@ -1464,8 +1466,8 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     const reads = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([]));
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Reached rename", to: "Reached renamed", path: "pages/Reached rename.md" }], touched: [] });
     if (previous === "journals") resetTabsToJournals();
     else mainPaneRouter.openPageTarget(pageTarget({ name: previous, pageKind: "page" }), { inPlace: true });
@@ -1524,8 +1526,8 @@ describe("page actions entry point", () => {
     setDoc({ byId: { "duplicate-root": node("duplicate-root", "Body", dto.name) },
       pages: [{ ...page(dto.name, "page", ["duplicate-root"]), id: dto.id }], feed: [], loaded: true });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     const message = "Multiple files share this page identity:\n\n“pages/Marketing Box.md”\n“pages/copy/Marketing Box.md”\n\nTo resolve this, merge one file into the other or remove one, then try again.";
     vi.spyOn(backend(), "renamePage").mockRejectedValue(message);
     const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
@@ -1561,8 +1563,8 @@ describe("page actions entry point", () => {
       loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
-    vi.spyOn(backend(), "getBacklinks").mockResolvedValue([]);
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue([]);
+    vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     let finishFirstRename!: () => void;
     const rename = vi.spyOn(backend(), "renamePage")
       .mockImplementationOnce((from, to) => new Promise((resolve) => { finishFirstRename = () => resolve({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }); }))

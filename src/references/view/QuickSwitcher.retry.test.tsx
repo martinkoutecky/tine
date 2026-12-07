@@ -10,7 +10,7 @@ afterEach(() => { closeSwitcher(); resetStore(); vi.restoreAllMocks(); setToasts
 it("retries a failed search in place, without a red toast or a false empty result", async () => {
   setToasts([]);
   const search = vi.spyOn(backend(), "runGraphSearch").mockRejectedValueOnce(new Error("search failed"))
-    .mockResolvedValue({ hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false });
+    .mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false } });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QuickSwitcher />, root);
   openSwitcher();

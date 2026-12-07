@@ -42,6 +42,7 @@ pub(super) fn run_query(
     let view = tine_core::query::wire_parse::anchored_view(parsed, parsed.query.anchor);
     let context = tine_query::ir::ExecutionContext {
         current_page: current_page.map(str::to_owned),
+        day: None,
     };
     let result = core
         .query_ir(

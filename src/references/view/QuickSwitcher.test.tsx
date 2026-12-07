@@ -31,12 +31,12 @@ afterEach(() => {
 describe("QuickSwitcher search syntax help", () => {
   it("carries comment membership into root, reply and body palette rows", async () => {
     await bindTestHost();
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: ["root", "reply", "body"].map(id => ({ entity: "block" as const, page: "Notes", kind: "page" as const,
         block: { id, raw: `needle ${id}`, children: [], collapsed: false, breadcrumb: ["Host"] },
         display_text: `needle ${id}`, evidence: [], is_comment: id !== "body" })),
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     try {
@@ -55,12 +55,12 @@ describe("QuickSwitcher search syntax help", () => {
     "opens a $kind row in the focused split through $pointerType input", async ({ pointerType, kind }) => {
       await bindTestHost();
       const name = kind === "create" ? `Fresh pointer page ${pointerType}` : "Alpha";
-      const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+      const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
         hits: kind === "block" ? [{ entity: "block", page: name, kind: "page", path: `pages/${name}.md`,
           block: { id: "pointer-block", raw: "Pointer block", children: [], collapsed: false },
           display_text: "Pointer block", evidence: [], match_class: "body_evidence" }] : [],
         diagnostics: [], explanation: { branches: [] }, cancelled: false,
-      });
+      } });
       const save = vi.spyOn(backend(), "pageSubmit");
       const pane = splitPane("main", "row")!;
       setFocusedPaneId(pane);
@@ -160,13 +160,13 @@ describe("QuickSwitcher search syntax help", () => {
     } finally { dispose(); commands.mockRestore(); }
   });
   it.each(["main", "sidebar", "background"])("opens a page-property search hit as its owning page in %s", async (destination) => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{ entity: "block", page: "Property Host", kind: "page", path: "pages/Property Host.md",
         block: { id: "page-property:Page:property host", raw: "reviewer:: Avery", page_property: true, children: [], collapsed: false },
         display_text: "reviewer:: Avery", evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 11, end: 16 }] }],
         match_class: "body_evidence" }],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     try {
@@ -211,12 +211,12 @@ describe("QuickSwitcher search syntax help", () => {
   });
   it("GH #151 shows Pinyin page hits and refetches when the device setting turns off", async () => {
     setPinyinMatchingEnabled(true);
-    const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async (...args) => ({
+    const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async (...args) => ({ rev: "0", answer: {
       hits: args[8] ? [{ entity: "page" as const, page: { name: "北京", kind: "page" as const,
         path: "pages/北京.md", date_key: null }, display_text: "北京", evidence: [], score: 200,
         match_class: "transliteration" as const }] : [],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    }));
+    } }));
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "pages" });
@@ -235,7 +235,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
   it("GH #663 switches an open current-page search to unrestricted page-name search", async () => {
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Origin", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
@@ -252,7 +252,7 @@ describe("QuickSwitcher search syntax help", () => {
     dispose(); search.mockRestore();
   });
   it.each(["pages", "content"] as const)("GH #663 limits %s search to the requested result kind", async (mode) => {
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode } as Parameters<typeof openSwitcher>[0]);
@@ -324,9 +324,9 @@ describe("QuickSwitcher search syntax help", () => {
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
     const open = vi.spyOn(backend(), "pageOpen");
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -356,7 +356,7 @@ describe("QuickSwitcher search syntax help", () => {
     [true, true],
     [false, false],
   ] as const)("renders the result-window affordance only when page results are truncated (%s)", async (truncated, expected) => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Needle page", kind: "page", date_key: null, path: "pages/needle.md" },
@@ -369,7 +369,7 @@ describe("QuickSwitcher search syntax help", () => {
       explanation: { branches: [] },
       cancelled: false,
       has_more: { pages: truncated, blocks: false },
-    });
+    } });
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -441,7 +441,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("shows alias context on an alias-matched page and navigates to the canonical owner (GH #353)", async () => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Research Hub", kind: "page", date_key: null, path: "pages/research-hub.md" },
@@ -455,7 +455,7 @@ describe("QuickSwitcher search syntax help", () => {
       explanation: { branches: [] },
       cancelled: false,
       has_more: { pages: false, blocks: false },
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -488,7 +488,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("opens a selected page in the right sidebar on Shift-only Enter", async () => {
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Sidebar target", kind: "page", date_key: null, path: "pages/sidebar-target.md" },
@@ -500,7 +500,7 @@ describe("QuickSwitcher search syntax help", () => {
       diagnostics: [],
       explanation: { branches: [] },
       cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -531,7 +531,7 @@ describe("QuickSwitcher search syntax help", () => {
     ["Ctrl", { ctrlKey: true }],
     ["Command", { metaKey: true }],
   ] as const)("does not reinterpret %s-Shift-Enter as sidebar activation", async (_label, modifier) => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Ordinary target", kind: "page", date_key: null, path: "pages/ordinary-target.md" },
@@ -541,7 +541,7 @@ describe("QuickSwitcher search syntax help", () => {
         match_class: "exact",
       }],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -565,7 +565,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("keeps Alt other-pane precedence when Shift is also held", async () => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Other-pane target", kind: "page", date_key: null, path: "pages/other-pane-target.md" },
@@ -575,7 +575,7 @@ describe("QuickSwitcher search syntax help", () => {
         match_class: "exact",
       }],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -643,7 +643,7 @@ describe("QuickSwitcher search syntax help", () => {
       return null;
     });
     const deletes = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "block",
         page: "Unloaded",
@@ -662,7 +662,7 @@ describe("QuickSwitcher search syntax help", () => {
         match_class: "body_evidence",
       }],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -702,7 +702,7 @@ describe("QuickSwitcher search syntax help", () => {
       id: path, name: "Twin", kind: "page", title: "Twin", pre_block: null,
       blocks: [{ id: "exact-runtime-block", raw: "owned needle\nid:: exact-authored-block", collapsed: false, children: [] }],
     });
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [
         {
           entity: "page",
@@ -731,7 +731,7 @@ describe("QuickSwitcher search syntax help", () => {
         },
       ],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     const openResults = async () => {
@@ -790,7 +790,7 @@ describe("QuickSwitcher search syntax help", () => {
     const other = splitPane("main", "row")!;
     paneRouter(other).replaceActiveRoute({ kind: "page", name: "Twin", pageKind: "page", path: "pages/second/Twin.md" });
     focusPane(other);
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "block",
         page: "Twin",
@@ -803,7 +803,7 @@ describe("QuickSwitcher search syntax help", () => {
       diagnostics: [],
       explanation: { branches: [] },
       cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
@@ -826,9 +826,9 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("falls back to ordinary global search when current-page search opens from a non-page route", async () => {
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
@@ -845,7 +845,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("suppresses Create when the backend classifies a canonical-equivalent page as exact", async () => {
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
         page: { name: "Cafe\u0301", kind: "page", date_key: null, path: "pages/cafe.md" },
@@ -855,7 +855,7 @@ describe("QuickSwitcher search syntax help", () => {
         match_class: "exact",
       }],
       diagnostics: [], explanation: { branches: [] }, cancelled: false,
-    });
+    } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();

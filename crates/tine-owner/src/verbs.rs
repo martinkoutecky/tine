@@ -195,7 +195,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 false,
             )
             .map_err(|e| read_failed(b.log(), Diag::ReadFailed, query_error(e)))?;
-            Ok(ok("search", to_value(b.log(), &execution)?))
+            Ok(ok("search", to_value(b.log(), &execution.into_answer())?))
         }
         "query" => {
             let QueryArgs { text, tql } = parse(args)?;

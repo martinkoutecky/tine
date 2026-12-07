@@ -373,7 +373,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const runtimeId = "11111111-1111-4111-8111-111111111111";
       const target = { id: runtimeId, raw: "first", collapsed: false, children: [] };
       const path = `pages/Source.${format}`;
-      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", counts: {} });
+      vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       setGraphMeta(META); bumpGraphEpoch();
       openAsLoaded(await bindTestHost());
       vi.spyOn(backend(), "getPage").mockResolvedValue({

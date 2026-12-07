@@ -2683,6 +2683,20 @@ pub struct WholeGraph {
     memory: Option<memory::MemoryGraph>,
 }
 
+/// An answer and the publication revision of the view that served it.
+#[derive(Debug, serde::Serialize)]
+pub struct Served<T> {
+    rev: String,
+    answer: T,
+}
+
+impl<T> Served<T> {
+    /// Extract the answer for a caller that consumes only the payload.
+    pub fn into_answer(self) -> T {
+        self.answer
+    }
+}
+
 mod template_names;
 fn bounded(result: BoundedRefGroups, what: Budget) -> Result<Arc<Vec<RefGroup>>, QueryError> {
     if result.exceeded {
@@ -2928,6 +2942,14 @@ impl WholeGraph {
     /// this view remain at the same revision.
     pub fn rev(&self) -> GraphRev {
         self.rev
+    }
+
+    /// Stamp an answer computed from this view.
+    pub fn served<T>(&self, answer: T) -> Served<T> {
+        Served {
+            rev: self.rev.into(),
+            answer,
+        }
     }
 
     /// Backlinks to a decoded page or journal title or alias, compared by

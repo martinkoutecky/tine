@@ -64,11 +64,11 @@ function spyOnEverythingElse() {
 }
 
 async function mountAllPages(entries = inventory(), modified: [string, number][] | "fail" = [], backlinks: [string, number][] = [], references: [string, number][] = []) {
-  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries });
+  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
   const readModified = vi.spyOn(backend(), "pageModified");
   if (modified === "fail") readModified.mockRejectedValue(new Error("no times"));
-  else readModified.mockResolvedValue({ rev: "1", modified });
-  const readCounts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([backlinks, references, "1"]);
+  else readModified.mockResolvedValue({ rev: "1", answer: modified });
+  const readCounts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue({ rev: "1", answer: [backlinks, references] });
   const otherCalls = spyOnEverythingElse();
   const icons = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
     Object.fromEntries(names.filter((name) => name === "Page 00001").map((name) => [name, "🚩"])));
@@ -110,7 +110,7 @@ describe("the All Pages view", () => {
       expect(readCounts).toHaveBeenCalledTimes(1);
       expect(readModified).toHaveBeenCalledTimes(1);
       // An unrelated newer row also cannot hide an older full invalidation.
-      readCounts.mockResolvedValue([[["pages/Alpha.md", 6], ["pages/Beta.md", 8]], [], "8"]);
+      readCounts.mockResolvedValue({ rev: "8", answer: [[["pages/Alpha.md", 6], ["pages/Beta.md", 8]], []] });
       applyGraphAnswers({ rev: "5", inventoryChanged: false, blockRefCounts: {}, pageBacklinkCounts: null });
       await vi.waitFor(() => expect([...host.querySelectorAll(".all-pages-backlinks")].map(el => el.textContent)).toEqual(["6", "8"]));
       expect(readCounts).toHaveBeenCalledTimes(2);
@@ -145,7 +145,7 @@ describe("the All Pages view", () => {
     const { host, readCounts, readModified, dispose } = await mountAllPages([existing("Alpha")], [], [["pages/Alpha.md", 1]]);
     try {
       await vi.waitFor(() => expect(host.querySelector(".all-pages-backlinks")!.textContent).toBe("1"));
-      readCounts.mockResolvedValue([[["pages/Alpha.md", 4]], [], "2"]);
+      readCounts.mockResolvedValue({ rev: "2", answer: [[["pages/Alpha.md", 4]], []] });
       applyGraphAnswers({ rev: "2", inventoryChanged: false, blockRefCounts: {}, pageModified: [], pageBacklinkCounts: null });
       await vi.waitFor(() => expect(host.querySelector(".all-pages-backlinks")!.textContent).toBe("4"));
       expect(readCounts).toHaveBeenCalledTimes(2);
@@ -153,9 +153,9 @@ describe("the All Pages view", () => {
     } finally { dispose(); }
   });
   it("rejects previous-graph late metrics and replays rows newer than a seed", async () => {
-    let finishTimes!: (value: import("../../types").PageModified) => void;
-    let finishCounts!: (value: import("../../types").PageBacklinkCounts) => void;
-    const inventoryRead = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [existing("Old")] });
+    let finishTimes!: (value: import("../../types").Served<import("../../types").PageModified>) => void;
+    let finishCounts!: (value: import("../../types").Served<import("../../types").PageBacklinkCounts>) => void;
+    const inventoryRead = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Old")] } });
     vi.spyOn(backend(), "pageIcons").mockResolvedValue({});
     const times = vi.spyOn(backend(), "pageModified").mockImplementationOnce(() => new Promise(resolve => { finishTimes = resolve; }));
     const counts = vi.spyOn(backend(), "pageBacklinkCounts").mockImplementationOnce(() => new Promise(resolve => { finishCounts = resolve; }));
@@ -164,20 +164,20 @@ describe("the All Pages view", () => {
     const dispose = render(() => <AllPages router={stubRouter()} />, host);
     try {
       await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(1));
-      inventoryRead.mockResolvedValue({ rev: "1", entries: [existing("New"), existing("Other")] });
-      times.mockResolvedValue({ rev: "1", modified: [["pages/New.md", 1]] });
-      let finishNew!: (value: import("../../types").PageBacklinkCounts) => void;
+      inventoryRead.mockResolvedValue({ rev: "1", answer: { entries: [existing("New"), existing("Other")] } });
+      times.mockResolvedValue({ rev: "1", answer: [["pages/New.md", 1]] });
+      let finishNew!: (value: import("../../types").Served<import("../../types").PageBacklinkCounts>) => void;
       counts.mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
       bumpGraphEpoch();
       await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
       applyGraphAnswers({ rev: "2", inventoryChanged: false, blockRefCounts: {},
         pageModified: [["pages/Other.md", 2]], pageBacklinkCounts: [["pages/New.md", 8]] });
-      finishNew([[["pages/New.md", 1], ["pages/Other.md", 3]], [], "1"]);
+      finishNew({ rev: "1", answer: [[["pages/New.md", 1], ["pages/Other.md", 3]], []] });
       column(host, "Backlinks").click();
       await vi.waitFor(() => expect(rowNames(host)).toEqual(["New", "Other"]));
       expect([...host.querySelectorAll(".all-pages-backlinks")].map(el => el.textContent)).toEqual(["8", "3"]);
-      finishTimes({ rev: "99", modified: [["pages/Other.md", 99]] });
-      finishCounts([[["pages/Other.md", 99]], [], "99"]);
+      finishTimes({ rev: "99", answer: [["pages/Other.md", 99]] });
+      finishCounts({ rev: "99", answer: [[["pages/Other.md", 99]], []] });
       await settle();
       expect(rowNames(host)).toEqual(["New", "Other"]);
       expect([...host.querySelectorAll(".all-pages-backlinks")].map(el => el.textContent)).toEqual(["8", "3"]);
@@ -473,9 +473,9 @@ describe("the All Pages view", () => {
 
 describe("the sidebar entry", () => {
   it("opens the full view directly from the All pages entry", async () => {
-    const times = vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", modified: [] });
-    const counts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue([[], [], "1"]);
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", entries: [existing("Alpha")] });
+    const times = vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", answer: [] });
+    const counts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue({ rev: "1", answer: [[], []] });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Alpha")] } });
     bumpGraphEpoch();
     const host = document.createElement("div");
     document.body.append(host);

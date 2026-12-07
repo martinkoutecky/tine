@@ -12,6 +12,7 @@
 // follows the date (`watch-for-date!`, 5 s).
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
+import { createSignal } from "solid-js";
 import type { JSX } from "solid-js";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
@@ -21,7 +22,6 @@ import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
 import { currentDayKey, journalTitle, localDateFromDayKey, localDayKey, setBackendClock, setCurrentDayKeyForTest } from "../journal";
-import type { QueryResult } from "./queryIr";
 
 beforeAll(async () => {
   await initParser();
@@ -57,11 +57,12 @@ function nextDay(key: number): number {
  *  store does for a day-relative query; `dayRelative: false` answers as a
  *  date-free query does, with no day. */
 function backendAnswering(dayRelative: boolean, day: () => number) {
-  return vi.spyOn(backend(), "queryRun").mockImplementation(async (): Promise<QueryResult> => {
+  return vi.spyOn(backend(), "queryRun").mockImplementation(async (_query, _view, context) => {
+    const resolved = dayRelative ? context?.day ?? day() : day();
     const result = blockRunResult([{ page: "Plans", kind: "page", blocks: [
-      { id: `row-${day()}`, raw: `upcoming as of ${day()}`, collapsed: false, children: [] },
+      { id: `row-${resolved}`, raw: `upcoming as of ${resolved}`, collapsed: false, children: [] },
     ] }]);
-    return dayRelative ? { ...result, as_of_day: day() } : result;
+    return { rev: "0", answer: dayRelative ? { ...result, as_of_day: resolved } : result };
   });
 }
 
@@ -78,12 +79,34 @@ it("re-asks a day-relative query once the local date changes, and shows the new 
     await vi.waitFor(() => expect(root.textContent).toContain(`upcoming as of ${backendDay}`));
     expect(root.textContent).not.toContain(`upcoming as of ${yesterday}`);
     expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls.map(([, , context]) => context?.day)).toEqual([yesterday, backendDay]);
     // The new answer is for the new day: nothing further to re-ask.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(run).toHaveBeenCalledTimes(2);
   } finally {
     dispose();
   }
+});
+
+it("an edit after midnight asks for the new day on its first run", async () => {
+  const yesterday = currentDayKey(), today = nextDay(yesterday);
+  const [body, setBody] = createSignal("query (task TODO)");
+  const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (_query, _view, context) => ({
+    rev: "0", answer: {
+      ...blockRunResult([{ page: "Plans", kind: "page", blocks: [
+        { id: "row", raw: `asked for ${context?.day}`, collapsed: false, children: [] },
+      ] }]),
+      ...(body().includes("today") ? { as_of_day: context?.day } : {}),
+    },
+  }));
+  const { root, dispose } = mount(() => <QueryMacro body={body()} />);
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain(`asked for ${yesterday}`));
+    setCurrentDayKeyForTest(today);
+    setBody("query (between today +7d)");
+    await vi.waitFor(() => expect(root.textContent).toContain(`asked for ${today}`));
+    expect(run.mock.calls.map(([, , context]) => context?.day)).toEqual([yesterday, today]);
+  } finally { dispose(); }
 });
 
 it("does not re-run a date-independent query when the date changes", async () => {
@@ -161,16 +184,16 @@ it("an advanced query whose :current-page falls back to today's journal follows 
   // OG `current-page-fn`: no routed page and no home page binds today's journal.
   const argument = "{:query [:find (pull ?b [*]) :in $ ?p :where [?b :block/page ?p]] :inputs [:current-page]}";
   backendReadsQueries({ [argument]: { form: argument, kind: "advanced", current_page_input: true } });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue(blockRunResult([]));
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   const today = () => journalTitle(localDateFromDayKey(currentDayKey()));
   const { dispose } = mount(() => <QueryMacro body={`query ${argument}`} />);
   try {
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
-    expect(run.mock.calls[0][2]).toEqual({ current_page: today() });
+    expect(run.mock.calls[0][2]).toEqual({ current_page: today(), day: currentDayKey() });
     const before = today();
     setCurrentDayKeyForTest(nextDay(currentDayKey()));
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
-    expect(run.mock.calls[1][2]).toEqual({ current_page: today() });
+    expect(run.mock.calls[1][2]).toEqual({ current_page: today(), day: currentDayKey() });
     expect(today()).not.toBe(before);
   } finally {
     dispose();

@@ -12,7 +12,7 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { applySidebarSession } from "../ui";
 import { setToasts } from "../toasts";
-import type { PageInventory, PageInventoryEntry, PageRead } from "../types";
+import type { PageInventory, PageInventoryEntry, PageRead, Served } from "../types";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
 
@@ -45,10 +45,10 @@ async function fixture(name: string, kind: PageRead["kind"], canonicalPath: stri
     target: { kind: "existing", id: canonicalPath, others: [twinPath] },
     link: { name, kind },
   };
-  let releaseInventory!: (inventory: PageInventory) => void;
-  const inventory = new Promise<PageInventory>(resolve => { releaseInventory = resolve; });
+  let releaseInventory!: (inventory: Served<PageInventory>) => void;
+  const inventory = new Promise<Served<PageInventory>>(resolve => { releaseInventory = resolve; });
   const publishInventory = async () => {
-    releaseInventory({ rev: "1", entries: [row] });
+    releaseInventory({ rev: "1", answer: { entries: [row] } });
     await refreshPageIndex();
   };
   vi.spyOn(backend(), "pageInventory").mockReturnValue(inventory);

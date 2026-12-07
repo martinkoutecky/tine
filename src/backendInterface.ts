@@ -42,6 +42,7 @@ import type {
   QueryPublicationRequest,
   QueryPublicationPlan,
   PublicationReceipt,
+  Served,
 } from "./types";
 import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, KnownGraph, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
 import type { EditKinds } from "./editKind";
@@ -125,12 +126,12 @@ export interface Backend {
    *  names), each with the backend's resolved target. Cached only by
    *  `pageIndex.ts` holds the full inventory; `store.ts` separately indexes
    *  loaded pages in its working set. */
-  pageInventory(): Promise<import("./types").PageInventory>;
+  pageInventory(): Promise<Served<import("./types").PageInventory>>;
   nameSnapshot?(): Promise<string>;
   /** Last-modified time of every page file, read once when the All pages view
    *  opens: times the store already holds (no stat, nothing persisted). */
-  pageModified(): Promise<import("./types").PageModified>;
-  pageBacklinkCounts(): Promise<import("./types").PageBacklinkCounts>;
+  pageModified(): Promise<Served<import("./types").PageModified>>;
+  pageBacklinkCounts(): Promise<Served<import("./types").PageBacklinkCounts>>;
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): Promise<import("./types").JournalFeedPage>;
   /** Journal date-keys (yyyymmdd) whose page has real content. */
   journalContentDays(): Promise<number[]>;
@@ -193,18 +194,18 @@ export interface Backend {
   copyGuideIntoGraph(title: string, kind: "replace-page"): Promise<GuideCopyResult>;
   /** Persist the graph-local one-time Guide announcement flag. */
   setGuideAnnounced(announced: boolean): Promise<void>;
-  getBacklinks(name: string): Promise<RefGroup[]>;
+  getBacklinks(name: string): Promise<Served<RefGroup[]>>;
   /** Parser-owned visible-subtree/facet index for only the roots in an open
    *  Linked References filter. Ordinary backlink DTOs stay shallow. */
   getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]): Promise<BacklinkFilterContext>;
-  getUnlinkedRefs(name: string): Promise<RefGroup[]>;
+  getUnlinkedRefs(name: string): Promise<Served<RefGroup[]>>;
   registerUnlinkedReference?(subscription: string, target: string | null, bindingGeneration: number): Promise<void>;
   registerQuerySubscription?(subscription: string, request: import("./querySubscription").QuerySubscription | null,
     bindingGeneration: number): Promise<import("./querySubscription").QueryRegistration>;
   /** Map of block uuid → number of blocks that reference it (the count badge). */
-  getBlockRefCounts(): Promise<import("./types").BlockRefCounts>;
+  getBlockRefCounts(): Promise<Served<Record<string, number>>>;
   /** Blocks that reference block `uuid`, grouped by page (the referrers panel). */
-  getBlockReferrers(uuid: string): Promise<RefGroup[]>;
+  getBlockReferrers(uuid: string): Promise<Served<RefGroup[]>>;
   /** Rename a page and update all [[refs]]/#tags across the graph. `mergeInto`
    *  is the confirmed path of the one file that holds `next`; the backend
    *  merges into it in one transaction and refuses if that changed, or if
@@ -290,18 +291,18 @@ export interface Backend {
   /** One row per normalized property key, at most eight top values. Built once
    *  per generation, O(pages + blocks); waits for graph load. Rejects a missing,
    *  stale, closed or failed graph. */
-  queryRegistry(): Promise<RegistrySnapshot>;
+  queryRegistry(): Promise<Served<RegistrySnapshot>>;
   /** Evaluate in memory, O(pages + blocks) cold, memoized per snapshot. Invalid
    *  input resolves with diagnostics and zero rows. An answer over 20,000 rows
    *  or 32 MiB, or over the statistics budget, rejects; no truncated answer is
-   *  returned. Context binds only advanced `:current-page`; OG/TQL ignore it. */
-  queryRun(query: Query, view: ViewSettings, context?: ExecutionContext): Promise<QueryResult>;
+   *  returned. Context names the execution day and binds advanced `:current-page`. */
+  queryRun(query: Query, view: ViewSettings, context?: ExecutionContext): Promise<Served<QueryResult>>;
   /** GH #715: the "Pages tagged with" rows (page anchor) of a page or alias
    *  name: pages tagged with any name in its alias group (the Linked References
    *  group), itself included when it tags itself so. Unlike `(page-tags …)`,
    *  which stays literal. Same
    *  cost, memoization and bounds as `queryRun`. */
-  taggedPages(name: string): Promise<QueryResult>;
+  taggedPages(name: string): Promise<Served<QueryResult>>;
   /** Exact tag-query existence from maintained membership. One boolean IPC,
    *  O(alias component × log targets); no query parsing or block DTOs. */
   tagTableAvailable(name: string): Promise<boolean>;
@@ -508,7 +509,7 @@ export interface Backend {
     pageMatchScope?: import("./query").FriendlyPageMatchScope,
     views?: { page: ViewSettings; block: ViewSettings },
     transliteration?: boolean
-  ): Promise<QueryExecution>;
+  ): Promise<Served<QueryExecution>>;
   quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration?: boolean): Promise<PageEntry[]>;
   /** Capture-only page/tag completion capability. It is intentionally not the
    * general graph command route used by the main WebView. */

@@ -7,7 +7,7 @@ import { bumpGraphEpoch } from "./graphSession";
 import { applyChangeSummary } from "./changeSummary";
 import { installResultsPendingGate, resultsSettled } from "./queryResultsEpoch";
 import { createMembershipResource } from "./resultMembership";
-import { flushChangeKeys, setRefreshEverything } from "./changeKeys";
+import { answerCurrent, flushChangeKeys, setRefreshEverything, tick } from "./changeKeys";
 import type { ChangeSummary } from "./backendTypes";
 
 let rev = 0;
@@ -82,14 +82,15 @@ it("a Search action ticket sees a relevant staged publication before its coalesc
   }, root);
   await vi.advanceTimersByTimeAsync(0);
   const id = registration.mock.calls[0][0];
-  expect(subscription.current()).toBe(true);
+  const shown = { rev: BigInt(rev), tick: tick() };
+  expect(answerCurrent(shown, subscription.due())).toBe(true);
   applyChangeSummary({ rev: String(++rev), pages: [], blocks: [], linksTo: [], props: {}, inventoryChanged: false,
     full: false, queryTo: [id] });
-  expect(subscription.current()).toBe(false);
+  expect(answerCurrent(shown, subscription.due())).toBe(false);
   flushChangeKeys(true);
-  expect(subscription.current()).toBe(false);
+  expect(answerCurrent(shown, subscription.due())).toBe(false);
   await vi.advanceTimersByTimeAsync(200);
-  expect(subscription.current()).toBe(true);
+  expect(answerCurrent({ ...shown, rev: BigInt(rev) }, subscription.due())).toBe(true);
 });
 
 it("coalesces a typing burst, waits past the quiet boundary for the latest publication, and runs once", async () => {

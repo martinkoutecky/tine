@@ -15,7 +15,7 @@ import { readOwned, type Owner } from "./owned";
 import { sharedQueryResult } from "./queryResultCache";
 import { withoutHostBlock, resultTruncated, type BothFamilies } from "./query";
 import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult, ViewSettings } from "./query";
-import type { RefGroup } from "./types";
+import type { RefGroup, Served } from "./types";
 
 const note = (diagnostics: Diagnostic[] | undefined): string | null => {
   const live = (diagnostics ?? []).filter((d) => !d.disabled);
@@ -27,28 +27,31 @@ export async function bothFamilies(owner: Owner, args: {
   scope: string;
   /** Distinguishes this caller's cache entries; the caller's request key goes after it. */
   key: string;
+  floor: bigint;
   query: Query;
   view: ViewSettings;
   context?: ExecutionContext;
-  own: QueryResult;
+  own: Served<QueryResult>;
   hostBlockId?: string;
   hostProperties?: [string, string][];
-}): Promise<{ both: BothFamilies; blockGroups: RefGroup[] } | undefined> {
-  const { scope, key, query, view, context, own } = args;
+}): Promise<{ both: BothFamilies; blockGroups: RefGroup[]; rev: string } | undefined> {
+  const { scope, key, floor, query, view, context, own: { rev, answer: own } } = args;
   const other: Anchor = query.anchor === "page" ? "block" : "page";
   const printed = await readOwned(owner, backend().printQuery({ ...query, anchor: other }, view, "tql"));
   if (printed.kind === "stale") return undefined;
-  const reread = await readOwned(owner, sharedQueryResult(scope, `ir-twin-parse\0${key}`, () =>
-    backend().parseQuery(printed.value, "tql", args.hostProperties)));
+  const reread = await readOwned(owner, sharedQueryResult(scope, `ir-twin-parse\0${key}`, floor, async () =>
+    ({ rev: floor.toString(), answer: await backend().parseQuery(printed.value, "tql", args.hostProperties) })));
   if (reread.kind === "stale") return undefined;
-  const twin = await readOwned(owner, sharedQueryResult(scope, `ir-twin\0${key}`, () =>
-    backend().queryRun(reread.value.query, reread.value.view, context)));
+  const { query: twinQuery, view: twinView } = reread.value.answer;
+  const twin = await readOwned(owner, sharedQueryResult(scope, `ir-twin\0${key}`, floor, () =>
+    backend().queryRun(twinQuery, twinView, context), JSON.stringify([twinQuery, twinView, context])));
   if (twin.kind === "stale") return undefined;
-  const pagesResult = own.anchor === "page" ? own : twin.value;
-  const blocksResult = own.anchor === "block" ? own : twin.value;
+  const pagesResult = own.anchor === "page" ? own : twin.value.answer;
+  const blocksResult = own.anchor === "block" ? own : twin.value.answer;
   const pages = pagesResult.anchor === "page" ? pagesResult.pages : [];
   const blockGroups = blocksResult.anchor === "block" ? withoutHostBlock(blocksResult.groups, args.hostBlockId) : [];
   return {
+    rev: BigInt(rev) < BigInt(twin.value.rev) ? rev : twin.value.rev,
     blockGroups,
     both: {
       pages,
