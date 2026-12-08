@@ -9,7 +9,7 @@ import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend, type CustomCssChange, type GraphConfigChange } from "./backend";
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
-import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpoch } from "./graphSession";
+import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
@@ -133,9 +133,10 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
       ? pushToast(msg("journal-title-format-refused", { reason: refusal, format: meta.journal_page_title_format }), "warn")
       : undefined;
   }
-  if (!previous) seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);
+  const { favorites, favorites_page } = graphConfig();
+  if (!previous) seedFavorites(favorites, favorites_page);
   else if (previous.favorites !== meta.favorites || previous.favorites_page !== meta.favorites_page)
-    favoritesPublished(meta.favorites ?? [], meta.favorites_page ?? null);
+    favoritesPublished(favorites, favorites_page);
 }
 
 /** Load a graph by path ("" → backend uses env/CLI). Updates meta, persists a

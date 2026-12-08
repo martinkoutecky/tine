@@ -43,7 +43,7 @@ export function setJournalTemplate(name: string | null) {
   const binding = captureBinding();
   const m = graphMeta();
   if (m && confirmedTemplate?.root !== m.root) {
-    confirmedTemplate = { root: m.root, value: m.default_journal_template ?? null };
+    confirmedTemplate = { root: m.root, value: graphConfig().default_journal_template };
   }
   const root = m?.root;
   const revision = advanceRevision(journalTemplateWrites);

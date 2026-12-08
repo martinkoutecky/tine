@@ -148,6 +148,7 @@ async function loadHarness(
   vi.doMock("./graphSession", () => ({
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
+    graphConfig: () => meta ?? GRAPH_CONFIG_DEFAULTS,
     graphEpoch: () => 0,
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     bumpPageInventoryRev: () => { events.push("bump-inventory"); },

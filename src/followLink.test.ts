@@ -18,7 +18,7 @@ describe("follow the link at the caret", () => {
     const go = vi.spyOn(navigation, "open").mockImplementation(() => {});
     const deps = { read: read("see [[file:./Ten___Child.org][ten]]", 12, "org") };
     try {
-      for (const [codec, target] of [["legacy", "Ten___Child"], ["triple-lowbar", "Ten/Child"], ["legacy", "Ten___Child"]]) {
+      for (const [codec, target] of [["legacy", "Ten___Child"], ["triple-lowbar", "Ten/Child"], ["legacy", "Ten___Child"]] as const) {
         setFileNameFormat(codec);
         expect(followLinkUnderCaret(deps)).toBe(true);
         expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "here");
