@@ -33,7 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
-- Quick Share and query exports reserve home page names such as `/2026-11-06/` that read as journal dates.
+- Quick Share refuses a home page name such as `/2026-11-06/` that reads as a journal date.
 - Devices with the same marked exports pages now pick the same page for new folder export and Quick Share definitions, regardless of locale. Existing definitions stay where they were saved.
 - A table cell in a declared column named with a space, such as `Due Date`, no longer writes a line Logseq reads as text when the row lacks that property; Tine shows a notice.
 - When the same query is open in two panes, a relevant change refreshes both panes with one read.
