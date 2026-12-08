@@ -122,7 +122,7 @@ impl Graph {
     /// decoded file stem, claims (`tine_names::claims::page_file_claim`: a date
     /// is that day). On an error the entry keeps its file-name claim.
     pub(super) fn name_from(&self, entry: &mut PageEntry, content: &str) -> io::Result<()> {
-        if entry.path.starts_with(self.journals_path()) {
+        if self.in_journals(&entry.path) {
             return Ok(());
         }
         let stem = entry

@@ -3057,6 +3057,7 @@ impl Graph {
         self.cache_generation() != mark.0
     }
 
+    #[cfg(test)]
     pub(crate) fn journals_path(&self) -> PathBuf {
         self.root.join(&self.current_config().journals_dir)
     }
@@ -3847,11 +3848,12 @@ impl Graph {
 
     /// The page entry `path` names, its page name from `text` when given.
     pub(crate) fn page_entry_in(&self, path: &Path, text: Option<&str>) -> Option<PageEntry> {
-        if !graph_text_eligible(&self.root, path, &self.current_config()) {
+        let config = self.current_config();
+        if !graph_text_eligible(&self.root, path, &config) {
             return None;
         }
         let stem = path.file_stem().and_then(|s| s.to_str())?;
-        let entry = if path.starts_with(self.journals_path()) {
+        let entry = if tine_config::layout::contains_at(&config.journals_dir, &self.root, path) {
             let (name, date_key) = journal_stem_name(&self.current_journal_format(), stem);
             PageEntry {
                 name,
@@ -3861,8 +3863,7 @@ impl Graph {
                 path: path.to_path_buf(),
             }
         } else {
-            let name =
-                self.discover_page_name(path, stem, self.current_config().file_name_format, text)?;
+            let name = self.discover_page_name(path, stem, config.file_name_format, text)?;
             let (name, kind, date_key) =
                 tine_names::claims::page_file_claim(&self.current_journal_format(), name);
             PageEntry {

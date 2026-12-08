@@ -729,10 +729,10 @@ impl Core {
             // would build the whole graph here, under the writer. The page
             // already reads from its file; the launch pass takes the row in.
             if !files.is_empty() || unreadable_changed {
-                let journals = format!("{}/", self.graph.current_config().journals_dir);
+                let config = self.graph.current_config();
                 let journal_set_changed = files.iter().any(|(id, kind, _)| {
-                    id.as_str().starts_with(&journals)
-                        && matches!(kind, ChangeKind::Created | ChangeKind::Removed)
+                    matches!(kind, ChangeKind::Created | ChangeKind::Removed)
+                        && tine_config::layout::contains(&config.journals_dir, id.as_str())
                 });
                 self.changes.defer_publication(
                     Origin::External,

@@ -344,7 +344,7 @@ impl Snapshot {
                 };
                 // A journals-directory file is named by its file name alone; a
                 // day elsewhere is named by its bytes (CM SPEC §2.1).
-                if kind == ChangeKind::Modified && path.starts_with(graph.journals_path()) {
+                if kind == ChangeKind::Modified && graph.in_journals(&path) {
                     return None;
                 }
                 // A short-year title can be shared across centuries.
