@@ -1,4 +1,4 @@
-import { pageTarget } from "../routeTypes";
+import { file as fileTarget, pageTarget } from "../routeTypes";
 import { imeOwnsKey } from "../shortcutKey";
 import { settings } from "./settingDefinitions";
 import { showRewriteRefusal } from "../renameRefusal";
@@ -1274,7 +1274,7 @@ function JournalConflictsPanel(): JSX.Element {
     await writeOwned(owner, reconcile(() => backend().trashJournalFile(name, "delete-page"), msg("settings-ui-moved-to-trash", { name })));
   };
   const openFileRow = (file: JournalFile, title: string) => {
-    open(pageTarget({ name: title, pageKind: "journal", path: file.path }));
+    open(fileTarget(file.path, title, "journal"));
     closeSettings();
   };
   const openDay = (title: string) => {
