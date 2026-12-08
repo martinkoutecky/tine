@@ -4,7 +4,7 @@
 import type { Format } from "./ast";
 import { MARKERS, headerTokens } from "../markers";
 import { acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy } from "../text";
-import { blockRegions, parserReady } from "./parse";
+import { blockRegions, parserReady, type BlockRegions } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import {
   split_linkable_property as splitLinkableProperty,
@@ -74,30 +74,33 @@ export function normalizeImplicitPageName(value: string): string {
   return trimmed.trim();
 }
 
-/** A block's *visible body* lines: the readable text the reader sees, with the
- *  marker / priority / heading prefix stripped from the first line and the
- *  property / planning / drawer (LOGBOOK, PROPERTIES, CLOCK) lines removed. EVERY
- *  decision is the parser's (I-12): header facts from `headerTokens`, metadata
- *  line extents from lsdoc's block regions (`blockRegions`); code containers are
- *  content because lsdoc forms no metadata inside them. Nothing here recognizes a
- *  property, planning line or drawer by its text. Before the parser is ready no
- *  fact is known and the lines come back unchanged.
- *
- *  This is ONLY the body text — for short labels (breadcrumbs, search, sidebar
- *  titles) and the reference-panel inline render. The block-header FACTS
- *  (marker / priority / heading / scheduled / deadline / properties) are NOT
- *  derived here; they come from the one lsdoc parse via `render/facets` `facetsOf`.
- *  So there's no second facet recognizer — just one body-text extractor. */
-export function visibleBody(raw: string, format: Format): string[] {
+const authoredBodies = new WeakMap<BlockRegions, readonly string[]>();
+
+/** Authored display lines from one raw block. The core supplies the header tokens and metadata
+ * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
+ * A one-line body without possible metadata uses the light header read. Other bodies are
+ * projected once per retained block parse. */
+export function visibleBody(raw: string, format: Format): readonly string[] {
+  const parsed = parserReady() && (raw.includes("\n") || raw.includes(":")) ? blockRegions(raw, format) : undefined;
+  const regions = parsed?.quarantined ? undefined : parsed;
+  const cached = regions && authoredBodies.get(regions);
+  if (cached) return cached;
   // Recognize against the whole raw, as the source block does. Looking only at
   // line one mistakes `TODO\nbody` for a task and misses leading blank lines.
-  const { marker, priority } = headerTokens(raw, format);
+  const { marker, priority } = headerTokens(raw, format, regions?.header);
   const from = marker ? marker.end + (raw[marker.end] === " " ? 1 : 0) : 0;
   // The accepted priority token (only whitespace can precede it) is facet, not body text.
   const cut = priority && priority.start >= from
     ? { start: priority.start, end: priority.end + (/\s/.test(raw[priority.end] ?? "") ? 1 : 0) }
     : null;
-  const meta = metadataLineRanges(raw, from, format);
+  let meta: number[][] = [];
+  if (regions) {
+    const toUtf16 = utf8ToUtf16Cursor(raw);
+    meta = [...regions.property_regions, ...regions.planning.map((token) => token.line), ...regions.drawers.map((drawer) => drawer.range)]
+      .sort((a, b) => a[0] - b[0])
+      .map(([start, end]) => [toUtf16(start), toUtf16(end)]);
+  }
+  let region = 0;
   const lines: string[] = [];
   let pos = 0;
   for (const line of raw.split("\n")) {
@@ -105,22 +108,21 @@ export function visibleBody(raw: string, format: Format): string[] {
     const end = start + line.length;
     pos = end + 1;
     if (end < from) continue; // before the header token (a skipped leading line)
-    if (start >= from && meta.some(([a, b]) => a < pos && start < b)) continue;
-    let text = line;
+    while (region < meta.length && meta[region][1] <= start) region++;
+    if (start >= from && region < meta.length && meta[region][0] < pos) continue;
     const head = Math.max(from - start, 0);
-    if (cut && cut.start >= start && cut.start <= end) {
-      text = line.slice(head, cut.start - start) + line.slice(Math.min(cut.end, end) - start);
-    } else if (head > 0) {
-      text = line.slice(head);
-    }
-    lines.push(text);
+    lines.push(cut && cut.start >= start && cut.start <= end
+      ? line.slice(head, cut.start - start) + line.slice(Math.min(cut.end, end) - start)
+      : line.slice(head));
   }
   if (lines.length === 0) lines.push("");
   // Strip the heading prefix from the first line (`TODO ## x` keeps its heading after the marker).
   const heading = format === "md" ? /^(#{1,6}) /.exec(lines[0]) : null;
   if (heading) lines[0] = lines[0].slice(heading[1].length + 1);
-  while (lines.length > 1 && lines[0].trim() === "") lines.shift();
-  return lines;
+  const first = lines.findIndex((line) => line.trim() !== "");
+  const body = first === 0 ? lines : lines.slice(first);
+  if (regions) authoredBodies.set(regions, body);
+  return body;
 }
 
 /** First nonblank authored line after applying the supplied property policy. */
@@ -130,45 +132,17 @@ export function firstBlockSourceLine(raw: string, format: Format, hide: HidePoli
 
 /** First visible body line, retaining inline markup. With no source format,
  * keep the supplied text. Formats one block body. */
-export function visibleBlockLine(raw: string, format: Format | null | undefined): string {
+export function authoredBlockLine(raw: string, format: Format | null | undefined): string {
   return format ? visibleBody(raw, format)[0] : raw;
 }
 
 /** Visible body joined for single-line displays, retaining inline markup.
  * With no source format, keep the supplied text. Formats one block body. */
-export function visibleBlockExcerpt(raw: string, format: Format | null | undefined): string {
+export function authoredBlockExcerpt(raw: string, format: Format | null | undefined): string {
   return format ? visibleBody(raw, format).join(" ") : raw;
 }
 
 /** The line that labels a block as an ancestor in a breadcrumb: its first
  * visible body line, with inline markup kept, or `…` when that line is blank.
  * Formats one block body. */
-export function crumbLineLabel(raw: string, format: Format): string { const line = visibleBody(raw, format)[0]; return line?.trim() ? line : "…"; }
-
-/** Whether `raw` can hold anything the block regions would remove: more than one
- *  line or a colon (property separator, planning keyword). Admission only (skips the parse of the
- *  common one-line label); lsdoc decides the rest. */
-function needsRegions(raw: string): boolean {
-  return raw.includes("\n") || raw.includes(":");
-}
-
-/** UTF-16 `[start, end)` extents (newline included) of every metadata line lsdoc
- *  accepted in `raw` at or after UTF-16 offset `from`: properties, planning lines
- *  and drawers. Empty before the parser is ready or for a quarantined block. */
-function metadataLineRanges(raw: string, from: number, format: Format): [number, number][] {
-  if (!parserReady() || !needsRegions(raw)) return [];
-  const regions = blockRegions(raw, format);
-  if (regions.quarantined) return [];
-  const bytes = [
-    ...regions.property_regions,
-    ...regions.planning.map((p) => p.line),
-    ...regions.drawers.map((d) => d.range),
-  ].sort((x, y) => x[0] - y[0]);
-  const at = utf8ToUtf16Cursor(raw);
-  const out: [number, number][] = [];
-  for (const [a, b] of bytes) {
-    const range: [number, number] = [at(a), at(b)];
-    if (range[1] > from) out.push(range);
-  }
-  return out;
-}
+export function crumbLineLabel(raw: string, format: Format): string { const line = authoredBlockLine(raw, format); return line.trim() ? line : "…"; }

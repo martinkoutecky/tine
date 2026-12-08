@@ -9,12 +9,12 @@ import { isCommentBlock } from "../comments";
 // exports as `{view: "error"}` and Rust falls back to the plain outline plus a note.
 import { appNow } from "../journal";
 import { facetsFromDto } from "../render/facets";
-import { visibleBody } from "../render/block";
+import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
 import { formatForPage } from "../document";
 import { blockBackgroundColor } from "../blockColors";
 import type { BlockDto, QueryPublicationRequest } from "../types";
 import { aggregate, AGGREGATE_LABELS, collectAggregateColumns } from "./aggregate";
-import { boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns } from "./boardColumns";
+import { boardCardChips, boardGroupField, buildBoardColumns } from "./boardColumns";
 import { cellView, displayFieldValue, type CellView } from "./cellPresentation";
 import { childrenSheetConfig } from "./childrenSheet";
 import { schemaByIdentity, sheetConfig } from "./config";
@@ -28,7 +28,7 @@ import {
   type FormulaEvalRow,
 } from "./formulaEval";
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
-import { fieldIdsForRecords, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
+import { fieldIdsForRecords, rowRaw, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { queryColumnFieldId } from "./tablePresentation";
 import type { ViewSettings } from "../query";
 
@@ -157,7 +157,7 @@ function boardBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows:
       label: col.label,
       cards: col.rows.map((row) => ({
         ix: Number(row.id),
-        title: boardRowTitle(row, formatForPage(row.page)),
+        title: authoredBlockLine(rowRaw(row), formatForPage(row.page)),
         bg: bgOf(row.dto!),
         chips: boardCardChips(row, groupBy),
       })),
@@ -175,7 +175,7 @@ function gridBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>): Sheet
   const body = cells.map((row, r) => ({
     cellIds: row.map((cell, c) => {
       const id = `${r}.${c}`;
-      raws.set(id, visibleBody(cell.raw, formatForPage(input.page)).join(" "));
+      raws.set(id, authoredBlockExcerpt(cell.raw, formatForPage(input.page)));
       return id;
     }),
   }));
