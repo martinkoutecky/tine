@@ -138,14 +138,6 @@ pub fn page_alias_spellings(
     )
 }
 
-/// OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
-/// `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
-/// frontend's fallback when the graph's `linkable_property_keys` is absent.
-#[wasm_bindgen]
-pub fn is_editable_linkable_built_in(key: &str) -> bool {
-    tine_text::property_keys::is_og_linkable_property_key(key)
-}
-
 /// Every page name one block's source references, in source order (may
 /// repeat): the reference evidence's own walk (`reference_evidence/walk.rs`)
 /// over the same block parse, under the default parse config. O(block bytes)
@@ -287,8 +279,7 @@ pub fn page_header_json(raw: &str) -> String {
 
 /// Shared native target classification on an accepted AST link. O(target).
 /// `legacy_file_names`: the graph's `:file/name-format` is legacy (GraphMeta
-/// `file_name_format`); only read with `filename_candidates`, where omitting it
-/// means legacy, the graph default (`Config::default`).
+/// `file_name_format`); only read with `filename_candidates`.
 #[wasm_bindgen]
 pub fn reference_target_name(
     kind: &str,
@@ -296,7 +287,7 @@ pub fn reference_target_name(
     label: &str,
     org: bool,
     filename_candidates: bool,
-    legacy_file_names: Option<bool>,
+    legacy_file_names: bool,
 ) -> Option<String> {
     block_regions::reference_target_name(
         kind,
@@ -304,7 +295,7 @@ pub fn reference_target_name(
         label,
         org,
         filename_candidates,
-        legacy_file_names.unwrap_or(true),
+        legacy_file_names,
     )
 }
 

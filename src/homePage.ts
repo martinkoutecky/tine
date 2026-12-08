@@ -6,7 +6,7 @@ import { msg } from "./i18n";
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
 import { backend } from "./backend";
-import { graphConfig, graphMeta } from "./graphSession";
+import { graphConfig } from "./graphSession";
 import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
@@ -17,7 +17,7 @@ import { pushToast } from "./toasts";
 /** Configured home page name, trimmed (the backend keeps the config value
  *  untrimmed and drops only blank ones); null when none. O(1), no I/O. */
 export function configuredHomePage(): string | null {
-  return graphMeta()?.default_home?.trim() || null;
+  return graphConfig().default_home?.trim() || null;
 }
 
 /** The page the sidebar's home entry shows INSTEAD of Journals: set only when the
@@ -60,7 +60,7 @@ export type HomeOutcome = "opened" | "unresolved" | "stale";
  *  whole-graph parse — O(pages) — so on graph open the home page can land
  *  seconds after the landing on a large graph, or not at all if the user
  *  navigates first. Writes nothing to the graph (navigation schedules the
- *  usual session save). The name is read from `graphMeta` at call time, which
+ *  usual session save). The name is read from `graphConfig` at call time, which
  *  follows an outside config.edn edit, a Settings choice and a rename of the
  *  home page without reopening the graph. */
 export async function openConfiguredHomePage(): Promise<HomeOutcome> {
