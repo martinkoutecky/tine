@@ -16,10 +16,7 @@ it onto a body line when replacing the timestamp. Mid-prose timestamps remain
 body content.
 
 Window labels read the authored body from these bundled header and metadata ranges.
-First-line labels keep the markup of the first visible authored line. Excerpts join
-the visible lines with spaces. The window retains those lines with the exact parsed
-block and format. Single-line labels that cannot contain metadata can use the light
-header read. Publication search uses its plain-text projection.
+First-line labels keep the markup of the first visible authored line.
 
 Document loads, templates, outline import and clipboard paste fold a block when
 any primary `collapsed` row has the value `true`. A primary `false` overrides
