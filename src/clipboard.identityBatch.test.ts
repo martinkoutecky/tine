@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { backend } from "./backend";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload } from "./clipboard";
 import { buildClipboardPayload, deleteBlock, loadFeed, pasteClipboardPayload, redo, resetStore, undo } from "./document";
-import { doc, hasLoadedIdentityCollision, loadedIdentityCollisions } from "./document/model";
+import { doc, hasLoadedIdentityCollision, loadedHolders } from "./document/model";
 import { initParser } from "./render/parse";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { setGraphMeta } from "./graphSession";
@@ -99,7 +99,7 @@ describe("preserved clipboard identity checks are one pass (master 8c495c1ce)", 
       block("org", "y\n:PROPERTIES:\n:id: 33333333-3333-4333-8333-333333333333\n:END:"),
     ])]);
     const free = "44444444-4444-4444-8444-444444444444";
-    expect([...loadedIdentityCollisions([upper, "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333", free])])
+    expect([...loadedHolders([upper, "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333", free])])
       .toEqual([upper, "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]);
     expect(hasLoadedIdentityCollision([free])).toBe(false);
     expect(hasLoadedIdentityCollision([free, free.toUpperCase()])).toBe(true);

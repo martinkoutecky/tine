@@ -1,6 +1,6 @@
 // master b3fc9c813 (F1): selection indent/outdent is ONE store publication however
 // many roots are selected, and the page ends dirty. The counter sits at the real
-// boundary (`setDoc`), so the old per-root loop (N moves + writeCollapsed) fails it.
+// boundary, so the old per-root loop (N moves + writeCollapsed) fails it.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const counts = { publications: 0 };
@@ -10,7 +10,15 @@ vi.mock("../model", async (importOriginal) => {
     counts.publications++;
     return (actual.setDoc as (...a: unknown[]) => unknown)(...args);
   }) as typeof actual.setDoc;
-  return { ...actual, setDoc };
+  const editPages: typeof actual.editPages = (...args) => {
+    counts.publications++;
+    return actual.editPages(...args);
+  };
+  const writeWholePages: typeof actual.writeWholePages = (...args) => {
+    counts.publications++;
+    return actual.writeWholePages(...args);
+  };
+  return { ...actual, setDoc, editPages, writeWholePages };
 });
 
 import { initParser } from "../../render/parse";

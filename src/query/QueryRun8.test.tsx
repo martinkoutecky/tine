@@ -1,10 +1,9 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
-import { produce } from "solid-js/store";
 import { render } from "solid-js/web";
 import { initParser } from "../render/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
-import { doc, setDoc } from "../document/model";
+import { doc, editPages, setDoc } from "../document/model";
 import { adoptResults, beginResultsChange, captureResultsTicket, installResultsPendingGate } from "../queryResultsEpoch";
 import { resolveResultRow } from "../components/queryResultIdentity";
 import { SheetTable } from "../sheet/SheetTable";
@@ -102,7 +101,7 @@ it.each(["Enter", "Tab", "blur"])("R8-2: refused %s retains the typed draft acro
   if (action === "blur") input.dispatchEvent(new FocusEvent("blur")); else key(input, action);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
   expect(blockProperty("same", "owner")).toBe("Original");
-  setDoc(produce(state => { delete state.byId.same; state.byId.same = { id: "same", raw: "Replacement\nowner:: Replacement", page: "Source", parent: null, children: [], collapsed: false }; }));
+  editPages(["Source"], state => { delete state.byId.same; state.byId.same = { id: "same", raw: "Replacement\nowner:: Replacement", page: "Source", parent: null, children: [], collapsed: false }; });
   finish(); await Promise.resolve();
   setGroups([]);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");

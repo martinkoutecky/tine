@@ -3,13 +3,12 @@ import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings } from "../../render/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, hideKeys, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
-import { bumpCollapseEpochs, doc, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
+import { bumpCollapseEpochs, doc, editPages, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
 import { propertyKeyNorm } from "../../render/block";
 import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
 import { markDirty, noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
-import { produce } from "solid-js/store";
 import { batch } from "solid-js";
 import { type Format } from "../../types";
 import { graphRewriteFrozen } from "../graphRewriteState";
@@ -255,7 +254,7 @@ export function pagePropertyEdit(pageName: string, key: string, value: string | 
       } else writeRaw(s, part.id, next[i]);
     });
   };
-  return () => change ? applyOutlineChange(change, update) : setDoc(produce(update));
+  return () => change ? applyOutlineChange(change, update) : editPages([pageName], update);
 }
 
 /** Where page `page`'s header ends, as the parser answered it (D-20261119-PG):
@@ -697,12 +696,12 @@ export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean)
   if (!changes.length) return;
   const pages = [...new Set(changes.map(change => change.page))];
   pushUndo("collapse-all", pages);
-  setDoc(produce(state => {
+  editPages(pages, (state) => {
     for (const change of changes) {
       state.byId[change.id].collapsed = value;
       writeRaw(state, change.id, change.raw);
     }
-  }));
+  });
   bumpCollapseEpochs(changes.map(change => change.id));
   for (const page of pages) markDirty(page, "save-block");
 }
@@ -751,16 +750,14 @@ export function setCollapsedBlocks(ids: readonly string[], collapsed: boolean) {
     .filter((change): change is { id: string; raw: string } => change !== null);
   if (!changes.length) return;
   pushUndo("collapse-descendants", [page]);
-  setDoc(
-    produce((state) => {
-      for (const change of changes) {
-        const child = state.byId[change.id];
-        if (!child) continue;
-        child.collapsed = collapsed;
-        writeRaw(state, change.id, change.raw);
-      }
-    })
-  );
+  editPages([page], (state) => {
+    for (const change of changes) {
+      const child = state.byId[change.id];
+      if (!child) continue;
+      child.collapsed = collapsed;
+      writeRaw(state, change.id, change.raw);
+    }
+  });
   bumpCollapseEpochs(changes.map((change) => change.id));
   markDirty(page, "save-block");
 }

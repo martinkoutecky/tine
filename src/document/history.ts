@@ -1,11 +1,11 @@
 import { msg } from "../i18n";
-import { FeedPage, Node, doc, pageByName, setDoc, hasLoadedIdentityCollision } from "./model";
+import { FeedPage, Node, doc, editPages, pageByName, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import { type Route } from "../routeTypes";
 import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
 import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
-import { unwrap, produce } from "solid-js/store";
+import { unwrap } from "solid-js/store";
 import { createSignal } from "solid-js";
 import { purgePageNodes } from "./convert";
 import { invalidateAllMatrixDimensions } from "../sheet/matrix";
@@ -387,42 +387,44 @@ function applyEntry(e: UndoEntry): UndoEntry {
     // store is always internally consistent. (A page loaded AFTER the snapshot is
     // dropped cleanly rather than left with dangling roots — but every op that can
     // touch multiple pages now declares its scope, so this path is a last resort.)
-    setDoc(
-      produce((s) => {
-        const nodes: Record<string, Node> = {};
-        for (const id in e.nodes) nodes[id] = cloneNode(e.nodes[id]);
-        s.byId = nodes;
-        s.pages = e.pageObjs.map((po) => clonePages([po])[0]);
-      })
-    );
+    editPages(null, (s) => {
+      const nodes: Record<string, Node> = {};
+      for (const id in e.nodes) nodes[id] = cloneNode(e.nodes[id]);
+      s.byId = nodes;
+      s.pages = e.pageObjs.map((po) => clonePages([po])[0]);
+    });
   } else {
     // Scoped restore: touch ONLY the affected pages, so pages loaded/edited
     // concurrently on OTHER pages are left intact.
-    const scope = e.pages;
-    setDoc(
-      produce((s) => {
-        // Drop the affected pages' CURRENT nodes (incl. ones the op added) by
-        // walking their current root subtrees — O(affected page sizes), not a
-        // full byId sweep. Then reinstate the snapshot. (Same root-walk
-        // purgePageNodes uses for upsert/forget.)
-        for (const name of scope) purgePageNodes(s, name);
-        for (const id in e.nodes) s.byId[id] = cloneNode(e.nodes[id]); // reinstate the snapshot
-        for (const po of e.pageObjs) {
-          const restored = clonePages([po])[0];
-          const i = s.pages.findIndex((p) => p.name === po.name);
-          if (i >= 0) {
-            // Page views key their lifetime by this object: restore its complete
-            // snapshot in place so undo/redo never unmounts an open editor or
-            // query sheet (master 7fcd4c98d).
-            const current = s.pages[i];
-            for (const key of Object.keys(current)) {
-              if (!Object.hasOwn(restored, key)) Reflect.deleteProperty(current, key);
-            }
-            Object.assign(current, restored);
-          } else s.pages.push(restored);
-        }
-      })
-    );
+    const scope = new Set(e.pages);
+    editPages(e.pages, (s) => {
+      let orphaned = false;
+      // Drop the affected pages' CURRENT nodes (incl. ones the op added) by
+      // walking their current root subtrees — O(affected page sizes), not a
+      // full byId sweep. Then reinstate the snapshot. (Same root-walk
+      // purgePageNodes uses for upsert/forget.)
+      for (const name of scope) purgePageNodes(s, name);
+      for (const id in e.nodes) {
+        const current = s.byId[id];
+        if (current && !scope.has(current.page)) orphaned = true;
+        s.byId[id] = cloneNode(e.nodes[id]);
+      }
+      for (const po of e.pageObjs) {
+        const restored = clonePages([po])[0];
+        const i = s.pages.findIndex((p) => p.name === po.name);
+        if (i >= 0) {
+          // Page views key their lifetime by this object: restore its complete
+          // snapshot in place so undo/redo never unmounts an open editor or
+          // query sheet (master 7fcd4c98d).
+          const current = s.pages[i];
+          for (const key of Object.keys(current)) {
+            if (!Object.hasOwn(restored, key)) Reflect.deleteProperty(current, key);
+          }
+          Object.assign(current, restored);
+        } else s.pages.push(restored);
+      }
+      if (orphaned) return "orphaned";
+    });
   }
   // Multi-page replay is registered as one group by undo/redo immediately after
   // applyEntry returns; a one-page replay needs only its ordinary dirty bit.
