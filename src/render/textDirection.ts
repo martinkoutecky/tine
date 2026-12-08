@@ -12,7 +12,7 @@
 // so a left-to-right graph takes no parse and no DOM change. Only a block that has
 // one (or any block under the mirrored note layout) reads the parse, which the
 // renderer has already cached for that raw.
-import type { Block, Format, Inline } from "./ast";
+import type { Block, Format, Inline, ListItem } from "./ast";
 import { parseBody } from "./facets";
 import { parserReady } from "./parse";
 import { noteLayoutRtl } from "../noteLayoutSetting";
@@ -35,68 +35,54 @@ export function firstStrongDirection(text: string): TextDirection | null {
   return RTL_START.test(hit[0]) || hit[0] === "؜" ? "rtl" : "ltr";
 }
 
-interface Found { prose: TextDirection | null; label: TextDirection | null }
-
-function scanInlines(inlines: readonly Inline[], found: Found, inLabel: boolean): void {
-  for (const inline of inlines) {
-    if (found.prose) return;
-    switch (inline.k) {
-      case "plain":
-        if (inLabel) found.label ??= firstStrongDirection(inline.text);
-        else found.prose = firstStrongDirection(inline.text);
-        break;
-      case "emphasis": case "subscript": case "superscript":
-        scanInlines(inline.children, found, inLabel);
-        break;
-      // A link or tag names something: `[[Tine]] یک برنامه است` is a Persian
-      // sentence. They decide only for a block with no prose of its own.
-      case "link":
-        if (inline.label?.length) scanInlines(inline.label, found, true);
-        else if (inline.url.type === "page_ref") found.label ??= firstStrongDirection(inline.url.v);
-        break;
-      case "tag":
-        scanInlines(inline.children, found, true);
-        break;
-      // Code, math, timestamps, macros and the rest are not the block's language.
-      default:
+function directionOfParsedRuns(body: readonly Block[]): TextDirection | null {
+  let firstLabel: TextDirection | null = null;
+  function firstRunDirection(nodes: readonly (Block | ListItem | Inline)[], inLabel = false): TextDirection | null {
+    for (const node of nodes) {
+      let direction: TextDirection | null = null;
+      if ("k" in node) {
+        switch (node.k) {
+          case "plain":
+            direction = firstStrongDirection(node.text);
+            break;
+          case "emphasis": case "subscript": case "superscript":
+            direction = firstRunDirection(node.children, inLabel);
+            break;
+          case "link": case "tag": {
+            if (!inLabel && firstLabel) break;
+            const label = node.k === "link" ? node.label : node.children;
+            if (label?.length) direction = firstRunDirection(label, true);
+            else if (node.k === "link" && node.url.type === "page_ref") direction = firstStrongDirection(node.url.v);
+            // A name sets direction only when the block has no prose.
+            if (!inLabel) {
+              firstLabel = direction;
+              continue;
+            }
+            break;
+          }
+        }
+      } else if ("inline" in node) direction = firstRunDirection(node.inline);
+      else if ("children" in node) direction = firstRunDirection(node.children);
+      else if (!("kind" in node)) direction = firstRunDirection(node.content) ?? firstRunDirection(node.items);
+      else if (node.kind === "list") direction = firstRunDirection(node.items);
+      else if (node.kind === "table") {
+        for (const cell of node.header ?? []) if ((direction = firstRunDirection(cell))) return direction;
+        for (const row of node.rows) {
+          for (const cell of row) if ((direction = firstRunDirection(cell))) return direction;
+        }
+      }
+      if (direction) return direction;
     }
+    return null;
   }
-}
-
-function scanBlocks(blocks: readonly Block[], found: Found): void {
-  for (const block of blocks) {
-    if (found.prose) return;
-    switch (block.kind) {
-      case "paragraph": case "heading": case "bullet": case "footnote_def":
-        scanInlines(block.inline, found, false);
-        break;
-      case "quote": case "custom":
-        scanBlocks(block.children, found);
-        break;
-      case "list":
-        for (const item of block.items) scanListItem(item, found);
-        break;
-      case "table":
-        for (const cell of [...(block.header ?? []), ...block.rows.flat()]) scanInlines(cell, found, false);
-        break;
-      default:
-    }
-  }
-}
-
-function scanListItem(item: Extract<Block, { kind: "list" }>["items"][number], found: Found): void {
-  scanBlocks(item.content, found);
-  for (const child of item.items) scanListItem(child, found);
+  return firstRunDirection(body) ?? firstLabel;
 }
 
 /** What the reader sees decides: prose first, then link and tag labels, else null
  *  (no language: inherit the note layout). Falls back to the raw text only before
  *  the parser is up. */
 export function blockTextDirection(raw: string, format: Format): TextDirection | null {
-  if (!parserReady()) return firstStrongDirection(raw);
-  const found: Found = { prose: null, label: null };
-  scanBlocks(parseBody(raw, format), found);
-  return found.prose ?? found.label;
+  return parserReady() ? directionOfParsedRuns(parseBody(raw, format)) : firstStrongDirection(raw);
 }
 
 /** The `dir` attribute for a block's rendered body and for its editor. */

@@ -70,6 +70,35 @@ describe("live results in the sheet", () => {
     } finally { view.dispose(); }
   });
 
+  it.each(["md", "org"] as const)("uses authored continuation spacing and shows the task marker in %s", async (format) => {
+    const longLine = "a".repeat(205);
+    const metadata = format === "md" ? "owner:: Ada" : ":PROPERTIES:\r\n:OWNER: Ada\r\n:END:";
+    const inputs = [
+      { raw: "first\n\nlast" },
+      { raw: "first\n" },
+      { raw: `first\r\n${metadata}\r\nnext\r\n` },
+      { raw: "TODO write\n\nnext", marker: "TODO" },
+      { raw: `${longLine}\n\nlast word` },
+      { raw: "TODO [#A] write", marker: "TODO" },
+      { raw: "TODO ", marker: "TODO" },
+    ];
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({
+      rev: "0",
+      answer: blockRunResult([{
+        page: "Alpha", kind: "page", format,
+        blocks: inputs.map((input, index) => ({ id: `hit-${index}`, collapsed: false, children: [], ...input })),
+      }]),
+    });
+    const view = mountBuilder(NARROW);
+    try {
+      await vi.waitFor(() => expect(view.live()?.querySelectorAll(".search-result-excerpt")).toHaveLength(inputs.length));
+      const excerpts = [...view.live()!.querySelectorAll(".search-result-excerpt")].map((row) => row.textContent);
+      expect(excerpts).toEqual([
+        "first  last", "first ", "first\r next\r ", "TODO write  next", `${longLine}  las…`, "TODO write", "TODO",
+      ]);
+    } finally { view.dispose(); }
+  });
+
   it("follows an edit: removing a condition re-runs the query and the sheet shows the new answer", async () => {
     const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (query) =>
       JSON.stringify(query.filter).includes("page_ref") || JSON.stringify(query.filter).includes("Alpha")
