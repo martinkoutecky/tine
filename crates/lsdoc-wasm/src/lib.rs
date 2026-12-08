@@ -442,8 +442,8 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     if !is_org {
         block_regions::strip_swallowed_rows(raw, &mut text);
     }
-    // The sole macro as its place in the tree: [top-level block, inline].
     let blocks = text.tree();
+    // The sole macro as its place in the tree: [top-level block, inline].
     let sole_macro = tine_core::standalone_macro::sole_macro(blocks).and_then(|node| {
         blocks
             .iter()
@@ -457,14 +457,43 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
                 _ => None,
             })
     });
-    format!(
-        "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}}}",
+    let mut bundle = format!(
+        "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}",
         text.json(),
         serde_json::to_string(&regions).unwrap(),
         serde_json::to_string(&regions.fold_state()).unwrap(),
         serde_json::to_string(&render_planning).unwrap(),
         serde_json::to_string(&sole_macro).unwrap(),
-    )
+    );
+    // Hash tags and Org headline tags are the two ways to get a tag in these runs.
+    if !untitled
+        && raw
+            .bytes()
+            .any(|byte| byte == b'#' || (is_org && byte == b':'))
+    {
+        let positions = text.positions();
+        let start = bundle.len();
+        tine_core::render::visit_visible_tags(blocks, true, |name, span| {
+            bundle.push_str(if bundle.len() == start {
+                ",\"visible_tags\":[["
+            } else {
+                ",["
+            });
+            let span = span.map(|span| {
+                let range = positions.covers(span);
+                (range.start, range.end)
+            });
+            bundle.push_str(&serde_json::to_string(name).unwrap());
+            bundle.push(',');
+            bundle.push_str(&serde_json::to_string(&span).unwrap());
+            bundle.push(']');
+        });
+        if bundle.len() != start {
+            bundle.push(']');
+        }
+    }
+    bundle.push('}');
+    bundle
 }
 /// The window's cached regions for exactly `raw`, as the structural editors take them.
 fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockRegions, JsValue> {

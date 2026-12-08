@@ -37,11 +37,11 @@ export function TaggedPages(props: { name: string }): JSX.Element {
       const owner = latestOwner(owners, "tagged-pages", graphOwner());
       const result = await readOwned(owner, backend().taggedPages(props.name));
       if (result.kind === "stale") return undefined;
-      const { rev, answer } = result.value;
-      const diagnostic = answer.diagnostics?.find(item => !item.disabled);
+      const { rev, answer: found } = result.value;
+      const diagnostic = found.diagnostics?.find(item => !item.disabled);
       if (diagnostic) throw new Error(diagnostic.message);
-      if (answer.anchor !== "page") throw new Error("Expected tagged pages");
-      return { key: key(), at: { rev: BigInt(rev), tick: startTick }, answer: { ...answer, pages: [...answer.pages].sort((a, b) => comparePageListNames(a.name, b.name)) } };
+      if (found.anchor !== "page") throw new Error("Expected tagged pages");
+      return { key: key(), at: { rev: BigInt(rev), tick: startTick }, answer: { ...found, pages: [...found.pages].sort((a, b) => comparePageListNames(a.name, b.name)) } };
     },
   );
   const shown = () => readOr(answer, undefined, "tagged pages");

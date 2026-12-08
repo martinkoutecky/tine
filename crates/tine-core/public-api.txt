@@ -2038,6 +2038,7 @@ pub fn tine_core::render::builtin_macro(&str) -> &'static str
 pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
 pub fn tine_core::render::parse_projection(&str, bool) -> (tine_text::block::BlockText, lsdoc::projection::Refs)
 pub fn tine_core::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
+pub fn tine_core::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
 pub mod tine_core::render_facets
 pub fn tine_core::render_facets::is_render_hidden_page_prop(&str, &[alloc::string::String]) -> bool
 pub fn tine_core::render_facets::is_render_hidden_prop(&str, &[alloc::string::String]) -> bool

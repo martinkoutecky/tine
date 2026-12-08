@@ -199,49 +199,12 @@ impl SpanMapper {
     }
 }
 
-fn flatten_inlines(inlines: &[Inline], out: &mut String) {
-    for inline in inlines {
-        match inline {
-            Inline::Plain { text, .. }
-            | Inline::Code { text, .. }
-            | Inline::Verbatim { text, .. } => out.push_str(text),
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. }
-            | Inline::Tag { children, .. } => flatten_inlines(children, out),
-            Inline::Link { url, label, .. } => {
-                if label.is_empty() {
-                    match url {
-                        Url::PageRef { v }
-                        | Url::BlockRef { v }
-                        | Url::Search { v }
-                        | Url::File { v }
-                        | Url::EmbedData { v } => out.push_str(v),
-                        Url::Complex { link, .. } => {
-                            if let Some(link) = link {
-                                out.push_str(link);
-                            }
-                        }
-                    }
-                } else {
-                    flatten_inlines(label, out);
-                }
-            }
-            Inline::NestedLink { content, .. } => out.push_str(content),
-            Inline::Target { text, .. } => out.push_str(text),
-            Inline::Entity { unicode, .. } => out.push_str(unicode),
-            Inline::Latex { body, .. } => out.push_str(body),
-            Inline::Hiccup { v, .. } => out.push_str(v),
-            _ => {}
-        }
-    }
-}
-
+use crate::render::bare_inline_text;
 use block_regions::unbracket;
 
 fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
     let mut text = String::new();
-    flatten_inlines(label, &mut text);
+    bare_inline_text(label, &mut text);
     let (kind, value) = match url {
         Url::PageRef { v } => ("page_ref", v.as_str()),
         Url::Search { v } => ("search", v.as_str()),
@@ -255,7 +218,7 @@ fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
 
 fn tag_name(children: &[Inline]) -> String {
     let mut value = String::new();
-    flatten_inlines(children, &mut value);
+    bare_inline_text(children, &mut value);
     value
 }
 
