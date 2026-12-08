@@ -1,7 +1,7 @@
 import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders, setRaw, withUndoUnit, blockPageReadOnly, node as docNode } from "../document";
 import { authoredBlockLine } from "../render/block";
 import { MARKERS } from "../markers";
-import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeField, type FieldId } from "./fields";
+import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeFieldVisibly, type FieldId } from "./fields";
 import { fieldIdentity, firstFieldsByIdentity, sheetConfigFromRaw } from "./config";
 
 const NONE_LABEL = "(none)";
@@ -169,7 +169,7 @@ export function flatten(parentId: string): boolean {
         const value = parseLabel(field, group.label);
         if (value == null) continue;
         for (const row of group.rows) {
-          if (!readField(row, field, identity) && !writeField(row, field, value)) group.retain = true;
+          if (!readField(row, field, identity) && !writeFieldVisibly(row, field, value)) return false;
         }
       }
     }
