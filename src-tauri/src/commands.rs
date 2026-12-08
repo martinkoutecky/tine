@@ -556,7 +556,7 @@ mod graph_wide_command_boundary_tests {
 }
 
 /// Reveal an exported site using the shared desktop file-manager helper.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn reveal_export(path: String) -> Result<(), String> {
     #[cfg(desktop)]
     {
@@ -580,7 +580,7 @@ pub(crate) async fn reveal_export(path: String) -> Result<(), String> {
 /// Render one page to a self-contained HTML document (assets inlined, no sidebar)
 /// for the print-to-PDF export, with the dialog's options. `Err("no-page")` if the
 /// page doesn't exist.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_print_html(
     name: String,
     opts: tine_graph_features::print::PrintOpts,
@@ -600,7 +600,7 @@ pub(crate) async fn page_print_html(
 /// Resolve every query macro in one Copy / Export session under one cumulative
 /// construction budget. Unlike `get_page`, this returns only selected subtrees;
 /// unrelated page content is never cloned across IPC or retained by the WebView.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn export_query_subtrees(
     specs: Vec<tine_core::query::QueryExportSpec>,
     state: GraphContext<'_>,
@@ -649,7 +649,7 @@ pub(crate) async fn run_graph_search(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_facets(
     state: GraphContext<'_>,
     scope: AutocompleteFacetScope,
@@ -661,7 +661,7 @@ pub(crate) async fn query_facets(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_icons(
     names: Vec<String>,
     state: GraphContext<'_>,

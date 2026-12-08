@@ -6,16 +6,8 @@ import { parseIsoDateLike } from "./typed";
 
 /** How one sheet cell value is presented. The live cell renderer and the static
  *  export both read THIS answer; neither re-decides what a value looks like. */
-export type CellView =
-  | { k: "none" }
-  | { k: "marker"; raw: string; text: string }
-  | { k: "priority"; raw: string; text: string }
-  | { k: "date"; cls: "scheduled" | "deadline"; text: string }
-  | { k: "chips"; values: string[] }
-  | { k: "check"; checked: boolean }
-  | { k: "inline"; text: string }
-  | { k: "error"; message: string }
-  | { k: "plain"; text: string };
+import type { CellView } from "../ipc.gen";
+export type { CellView } from "../ipc.gen";
 
 /** True for a declared enumerated field type. */
 export function isEnumFieldType(type: FieldType | undefined): type is { enum: readonly string[] } {

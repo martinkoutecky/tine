@@ -1,6 +1,7 @@
 // TS mirrors of the Rust DTOs (crates/logseq-core/src/model.rs).
 
-export type PageKind = "journal" | "page";
+export type { PageKind, Served } from "./ipc.gen";
+import type { PageKind } from "./ipc.gen";
 
 export interface BlockDto {
   id: string;
@@ -40,75 +41,12 @@ export interface BlockPreview {
   truncated: number;
 }
 
-/** One rendered query macro requested by a Copy / Export session. */
-export interface QueryExportSpec {
-  key: string;
-  query: string;
-  /** Dialect of `query`; the `tine-query` macro is TQL. Absent means OG. */
-  dialect?: "og" | "tql";
-}
-
-/** Native hierarchy projection for one query macro. */
-export interface QueryExportResult {
-  key: string;
-  groups: RefGroup[];
-  shown: number;
-  total: number;
-  omitted_nodes: number;
-}
-
-/** Every result in this batch shared one native root/node/byte budget. */
-export interface QueryExportBatch {
-  results: QueryExportResult[];
-  omitted_queries: number;
-}
-
-/** One reviewed query publication over the same text and host properties sent
- * to `parseQuery`. Publication writes a graph query leaf, preserves replaced
- * output in recovery and refuses a changed source fingerprint. */
-export interface QueryPublicationRequest {
-  includeComments?: boolean;
-  argument: string;
-  dialect: import("./query").QueryTextDialect;
-  properties: [string, string][];
-  currentPage?: string | null;
-  textualCurrentPage?: string;
-  hostBlockId?: string | null;
-  folder?: string | null;
-  replace?: boolean;
-  assetBudgetBytes?: number | null;
-  /** "Include the query text" (off by default): only then does the export carry the query itself. */
-  includeQueryText?: boolean;
-  name: string;
-}
-
-export interface QueryPublicationPlan {
-  includeComments?: boolean;
-  usesCurrentPage?: boolean;
-  anchor: "block" | "page";
-  rowCount: number;
-  pages: { name: string; path: string; journal: boolean }[];
-  /** Selected by the query but not exported: `public:: false` pages and the exports page. */
-  leftOut: { name: string; path: string; reason: "private" | "exportsPage" }[];
-  /** The query's own page is among the exported pages. */
-  selectsHostPage: boolean;
-  folder: string;
-  path: string;
-  exists: boolean;
-  suggestedFolder: string | null;
-  fingerprint: string;
-  /** Names in the existing leaf snapshot, excluding its synthetic home; absent when unavailable. */
-  previousPages?: string[] | null;
-}
-
-export interface PublicationReceipt {
-  path: string;
-  pages: number;
-  files: number;
-  retired: string | null;
-  warnings: string[];
-}
-
+export type {
+  QueryExportBatch, QueryExportResult, QueryExportSpec,
+  QueryExportRequest as QueryPublicationRequest,
+  QueryExportPlan as QueryPublicationPlan,
+  ExportReceipt as PublicationReceipt,
+} from "./ipc.gen";
 /** On-disk page format: markdown (default) or org. */
 export type Format = "md" | "org";
 
@@ -395,7 +333,6 @@ export interface PageInventoryDelta {
   entries: PageInventoryEntry[];
 }
 
-export interface Served<T> { rev: string; answer: T }
 
 /** `page_inventory` result. */
 export interface PageInventory {
@@ -868,17 +805,7 @@ export interface PdfState {
   scale: number | null;
 }
 
-/** Options for the print-to-PDF export (chosen in the pre-export dialog). Field
- *  names are snake_case to match the Rust `PrintOpts` serde deserialization. */
-export interface PrintOpts {
-  include_comments?: boolean;
-  /** Expand `collapsed:: true` blocks (true = print the whole page). */
-  expand_collapsed: boolean;
-  /** Base body font size, px. */
-  font_px: number;
-  /** Page margin, mm (all four sides). */
-  margin_mm: number;
-}
+export type { PrintOpts } from "./ipc.gen";
 /** A title-named journal file and the date name it would get (proposed only). */
 export type JournalFilenameMigration = { from: string; to: string };
 

@@ -36,6 +36,7 @@ pub fn decode_page_name(stem: &str, fmt: tine_config::FileNameFormat) -> String 
 /// Whether a page file is a journal or an ordinary page.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum PageKind {
     /// Date-based journal page.

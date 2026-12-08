@@ -148,6 +148,7 @@ fn records_error(message: String) -> QsError {
 
 /// `connect_status` answers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareConnectStatus"))]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub(crate) enum ConnectStatus {
     Pending,
@@ -163,6 +164,7 @@ pub(crate) enum ConnectStatus {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareConnectStart"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ConnectStart {
     pub attempt_id: String,
@@ -203,6 +205,7 @@ struct Prepared {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickSharePrepared"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PrepareResult {
     pub prepare_id: String,
@@ -214,6 +217,7 @@ pub(crate) struct PrepareResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareCreated"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Created {
     pub share_id: String,
@@ -224,6 +228,7 @@ pub(crate) struct Created {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareListed"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ListedShare {
     pub share_id: String,
@@ -238,6 +243,7 @@ pub(crate) struct ListedShare {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareConnectedAccount"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ConnectedAccount {
     pub login: String,
@@ -245,6 +251,7 @@ pub(crate) struct ConnectedAccount {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareListing"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Listing {
     /// Development builds only: an unauthenticated, read-only HTTPS diagnostic.
@@ -256,6 +263,7 @@ pub(crate) struct Listing {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareCheckOutcome"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum CheckOutcome {
     Live,
@@ -269,6 +277,7 @@ pub(crate) enum CheckOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareDeleteOutcome"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum DeleteOutcome {
     Deleted,
@@ -277,6 +286,7 @@ pub(crate) enum DeleteOutcome {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareFound"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FoundShare {
     pub gist_id: String,
@@ -1075,7 +1085,7 @@ fn clipboard(app: &tauri::AppHandle) -> impl FnOnce(&str) -> bool + '_ {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_prepare(
     request: QueryExportRequest,
     share_id: Option<String>,
@@ -1100,7 +1110,7 @@ pub(crate) async fn quick_share_prepare(
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_create(
     prepare_id: String,
     app: tauri::AppHandle,
@@ -1109,7 +1119,7 @@ pub(crate) async fn quick_share_create(
     service.create_share(&prepare_id, clipboard(&app)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn quick_share_discard(
     prepare_id: String,
     app: tauri::AppHandle,
@@ -1118,7 +1128,7 @@ pub(crate) fn quick_share_discard(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_list(app: tauri::AppHandle) -> Result<Listing, QsError> {
     let service = service(&app)?;
     tauri::async_runtime::spawn_blocking(move || service.listing())
@@ -1128,7 +1138,7 @@ pub(crate) async fn quick_share_list(app: tauri::AppHandle) -> Result<Listing, Q
 
 /// No service, account, token, graph or caller-supplied URL is involved. Release
 /// builds cannot make this diagnostic request even through direct IPC.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_test_connection() -> github::ConnectionTestResult {
     #[cfg(debug_assertions)]
     {
@@ -1143,7 +1153,7 @@ pub(crate) async fn quick_share_test_connection() -> github::ConnectionTestResul
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_check(
     share_id: String,
     app: tauri::AppHandle,
@@ -1151,12 +1161,12 @@ pub(crate) async fn quick_share_check(
     service(&app)?.check_share(&share_id).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_find(app: tauri::AppHandle) -> Result<Vec<FoundShare>, QsError> {
     service(&app)?.find_shares().await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_delete(
     share_id: Option<String>,
     gist_id: Option<String>,
@@ -1167,7 +1177,7 @@ pub(crate) async fn quick_share_delete(
         .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_forget(
     share_id: String,
     app: tauri::AppHandle,
@@ -1178,7 +1188,7 @@ pub(crate) async fn quick_share_forget(
         .map_err(|_| QsError::Unavailable)?
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn quick_share_copy_link(
     share_id: String,
     app: tauri::AppHandle,
@@ -1186,14 +1196,14 @@ pub(crate) fn quick_share_copy_link(
     service(&app)?.copy_link(&share_id, clipboard(&app))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_connect_start(
     app: tauri::AppHandle,
 ) -> Result<ConnectStart, QsError> {
     service(&app)?.connect_start().await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn quick_share_connect_status(
     attempt_id: String,
     app: tauri::AppHandle,
@@ -1201,7 +1211,7 @@ pub(crate) fn quick_share_connect_status(
     Ok(service(&app)?.connect_status(&attempt_id))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn quick_share_connect_cancel(
     attempt_id: String,
     app: tauri::AppHandle,
@@ -1210,7 +1220,7 @@ pub(crate) fn quick_share_connect_cancel(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_share_disconnect(app: tauri::AppHandle) -> Result<(), QsError> {
     let service = service(&app)?;
     tauri::async_runtime::spawn_blocking(move || service.disconnect())

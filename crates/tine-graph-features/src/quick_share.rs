@@ -45,6 +45,7 @@ const ENC_INFO: &[u8] = b"tine-share/1/enc";
 
 /// What a share would carry, shown before anything is uploaded.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "QuickSharePreview"))]
 #[serde(rename_all = "camelCase")]
 pub struct SharePreview {
     pub include_comments: bool,

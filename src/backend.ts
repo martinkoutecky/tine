@@ -18,7 +18,6 @@ import type {
   QueryPrintDialect,
   QueryResult,
   QueryTextDialect,
-  RegistrySnapshot,
   ViewSettings,
 } from "./query";
 import type {
@@ -45,11 +44,8 @@ import type {
   PdfState,
   QueryExecution,
   QueryPageScope,
-  QueryExportBatch,
   QueryExportSpec,
   QueryPublicationRequest,
-  QueryPublicationPlan,
-  PublicationReceipt,
   Served,
 } from "./types";
 import type { PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus } from "./backendTypes";
@@ -58,11 +54,10 @@ export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, Medi
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
-import type { SheetExport, SheetInput, SheetScope } from "./sheet";
+import type { SheetExport, SheetScope } from "./sheet";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";
-import type { QuickShareCheckOutcome, QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareDeleteOutcome, QuickShareFound, QuickShareListing, QuickSharePrepared } from "./quickShare/commands";
 import { clipboardImageToPng } from "./clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
@@ -479,65 +474,65 @@ class TauriBackend implements Backend {
     return this.call<import("./types").IdentityFollow>("follow_page_identity", { path, old });
   }
   publishQueryPlan(request: QueryPublicationRequest) {
-    return this.call<QueryPublicationPlan>("publish_query_plan", { request });
+    return this.call("publish_query_plan", { request });
   }
   publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]) {
-    return this.call<PublicationReceipt>("publish_query", { request, fingerprint, sheets });
+    return this.call("publish_query", { request, fingerprint, sheets });
   }
   publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments = true) {
-    return this.call<PublicationReceipt>("publish_live", { destination, name, allPages, sheets, includeComments });
+    return this.call("publish_live", { destination, name, allPages, sheets, includeComments });
   }
   quickSharePrepare(request: QueryPublicationRequest, shareId?: string) {
-    return this.call<QuickSharePrepared>("quick_share_prepare", { request, shareId });
+    return this.call("quick_share_prepare", { request, shareId });
   }
   quickShareCreate(prepareId: string) {
-    return this.call<QuickShareCreated>("quick_share_create", { prepareId });
+    return this.call("quick_share_create", { prepareId });
   }
   quickShareDiscard(prepareId: string) {
-    return this.call<void>("quick_share_discard", { prepareId });
+    return this.call("quick_share_discard", { prepareId });
   }
   quickShareList() {
-    return this.call<QuickShareListing>("quick_share_list");
+    return this.call("quick_share_list");
   }
   quickShareTestConnection() {
-    return this.call<import("./quickShare/commands").QuickShareConnectionTest>("quick_share_test_connection");
+    return this.call("quick_share_test_connection");
   }
   quickShareCheck(shareId: string) {
-    return this.call<QuickShareCheckOutcome>("quick_share_check", { shareId });
+    return this.call("quick_share_check", { shareId });
   }
   quickShareFind() {
-    return this.call<QuickShareFound[]>("quick_share_find");
+    return this.call("quick_share_find");
   }
   quickShareDelete(target: { shareId: string } | { gistId: string }) {
-    return this.call<QuickShareDeleteOutcome>("quick_share_delete", {
+    return this.call("quick_share_delete", {
       shareId: "shareId" in target ? target.shareId : null, gistId: "gistId" in target ? target.gistId : null });
   }
   quickShareForget(shareId: string) {
-    return this.call<void>("quick_share_forget", { shareId });
+    return this.call("quick_share_forget", { shareId });
   }
   quickShareCopyLink(shareId: string) {
-    return this.call<boolean>("quick_share_copy_link", { shareId });
+    return this.call("quick_share_copy_link", { shareId });
   }
   quickShareConnectStart() {
-    return this.call<QuickShareConnectStart>("quick_share_connect_start");
+    return this.call("quick_share_connect_start");
   }
   quickShareConnectStatus(attemptId: string) {
-    return this.call<QuickShareConnectStatus>("quick_share_connect_status", { attemptId });
+    return this.call("quick_share_connect_status", { attemptId });
   }
   quickShareConnectCancel(attemptId: string) {
-    return this.call<void>("quick_share_connect_cancel", { attemptId });
+    return this.call("quick_share_connect_cancel", { attemptId });
   }
   quickShareDisconnect() {
-    return this.call<void>("quick_share_disconnect");
+    return this.call("quick_share_disconnect");
   }
   sheetExportInputs(pages?: string[], scope?: SheetScope) {
-    return this.call<SheetInput[]>("sheet_export_inputs", { pages: pages ?? null, scope: scope ?? null });
+    return this.call("sheet_export_inputs", { pages: pages ?? null, scope: scope ?? null });
   }
   pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]) {
-    return this.call<string>("page_print_html", { name, opts, sheets });
+    return this.call("page_print_html", { name, opts, sheets });
   }
   exportQuerySubtrees(specs: QueryExportSpec[]) {
-    return this.call<QueryExportBatch>("export_query_subtrees", { specs });
+    return this.call("export_query_subtrees", { specs });
   }
   parseQuery(text: string, dialect: QueryTextDialect, blockProperties?: [string, string][]) {
     return this.call<ParsedQuery>("query_parse", { text, dialect, blockProperties });
@@ -551,25 +546,25 @@ class TauriBackend implements Backend {
     return this.call<boolean>("query_og_expressible", { query, view });
   }
   queryRegistry() {
-    return this.call<Served<RegistrySnapshot>>("query_registry");
+    return this.call("query_registry");
   }
   queryRun(query: Query, view: ViewSettings, context?: ExecutionContext) {
     return this.call<Served<QueryResult>>("query_run", { query, view, context });
   }
   taggedPages(name: string) {
-    return this.call<Served<QueryResult>>("tagged_pages", { name });
+    return this.call("tagged_pages", { name });
   }
   tagTableAvailable(name: string) {
-    return this.call<boolean>("tag_table_available", { name });
+    return this.call("tag_table_available", { name });
   }
   queryExplainEmpty(query: Query, view: ViewSettings, context?: ExecutionContext) {
     return this.call<ExplainEmptyResult>("query_explain_empty", { query, view, context });
   }
   queryFacets(scope: FacetScope) {
-    return this.call<[string, string[]][]>("query_facets", { scope });
+    return this.call("query_facets", { scope });
   }
   pageIcons(names: string[]) {
-    return this.call<Record<string, string>>("page_icons", { names });
+    return this.call("page_icons", { names });
   }
   setFavorites(names: string[], page: string | null = null) {
     return this.call<void>("set_favorites", { names, page });
@@ -839,7 +834,7 @@ class TauriBackend implements Backend {
     const res = await open({ directory: true, multiple: false, title: title ?? t("backend-backend-open-graph-folder"), defaultPath });
     return typeof res === "string" ? res : null;
   }
-  revealExport(path: string) { return this.call<void>("reveal_export", { path }); }
+  revealExport(path: string) { return this.call("reveal_export", { path }); }
   readCssFile(global: boolean) { return this.call("read_css_file", { global }); }
   saveCssFile(global: boolean, text: string, revision: string | null) { return this.call("save_css_file", { global, text, revision }); }
   pickGraphFolder() {

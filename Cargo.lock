@@ -5221,6 +5221,7 @@ dependencies = [
  "tine-query",
  "tine-search",
  "tine-text",
+ "ts-rs",
  "unicode-normalization",
  "unicode-segmentation",
  "url",
@@ -5265,6 +5266,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5329,6 +5331,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-outline",
+ "ts-rs",
  "unicode-normalization",
 ]
 
@@ -5418,6 +5421,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5463,6 +5467,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
  "unicode-casefold",
  "unicode-normalization",
  "unicode-segmentation",

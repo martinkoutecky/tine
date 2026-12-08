@@ -92,9 +92,9 @@ tauri = { version = "2", features = ["test"] }
 unicode-normalization = "0.1"
 tine-base = { path = "../crates/tine-base", features = ["test-faults"] }
 tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
-tine-store = { path = "../crates/tine-store", features = ["test-faults"] }
+tine-store = { path = "../crates/tine-store", features = ["test-faults", "ts"] }
 # The quick-share tests call graph-features test-support helpers.
-tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults"] }
+tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults", "ts"] }
 tine-ops = { path = "../crates/tine-ops", features = ["test-faults"] }
 tine-outline = { path = "../crates/tine-outline" }
 tine-owner = { path = "../crates/tine-owner", features = ["test-hooks", "ts"] }
