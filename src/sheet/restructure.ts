@@ -169,7 +169,7 @@ export function flatten(parentId: string): boolean {
         const value = parseLabel(field, group.label);
         if (value == null) continue;
         for (const row of group.rows) {
-          if (!readField(row, field, identity)) writeField(row, field, value);
+          if (!readField(row, field, identity) && !writeField(row, field, value)) group.retain = true;
         }
       }
     }

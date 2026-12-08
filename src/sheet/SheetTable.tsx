@@ -14,7 +14,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
-import { BUILTIN_HIDE } from "../text";
+import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { isLegacyBareColumnList } from "../query";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
@@ -774,7 +774,7 @@ export function SheetTable(props: {
 
   const addPropertyColumn = (key: string) => {
     const clean = key.trim();
-    if (!clean || /[:\s]/.test(clean)) return;
+    if (!propertyKeyCanCreate(clean, formatForBlock(props.ownerId))) return;
     const field: FieldId = `prop:${clean}`;
     if (!defaultFields().has(fieldIdentity(field))) setExtraFields((cur) => [...cur, field]);
   };
