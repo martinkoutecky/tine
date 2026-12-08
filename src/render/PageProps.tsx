@@ -7,6 +7,7 @@ import {
   setBlockProperty, setPageProperty,
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
+import { literalBlockLine } from "./block";
 import { facetsOf } from "./facets";
 import { blockRegions } from "./parse";
 import { dismissTopTransient, registerTransientLayer } from "../transientLayers";
@@ -81,7 +82,7 @@ function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | un
 
 function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } {
   if (scope.kind === "page") return { title: t("page-props-page-properties"), subject: scope.name };
-  const first = (node(scope.id)?.raw ?? "").split("\n")[0]?.trim() ?? "";
+  const first = literalBlockLine(node(scope.id)?.raw ?? "");
   return { title: t("page-props-block-properties"), subject: first.length > 48 ? `${first.slice(0, 48)}…` : first };
 }
 
