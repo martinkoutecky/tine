@@ -956,7 +956,7 @@ describe("QueryMacro sheet integration", () => {
   });
   it("does not build search excerpts for a collapsed List query, and builds them when Search is chosen", async () => {
     loadQueryDoc('{{query (task TODO) {:collapsed? true}}}');
-    const visible = vi.spyOn(blockRender, "visibleBlockExcerpt");
+    const visible = vi.spyOn(blockRender, "authoredBlockExcerpt");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-count")?.textContent).toContain("1"));

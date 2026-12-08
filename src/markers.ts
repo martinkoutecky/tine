@@ -1,4 +1,4 @@
-import { parserReady } from "./render/parse";
+import { parserReady, type BlockRegions } from "./render/parse";
 import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./render/wasm/lsdoc_wasm.js";
 import { TASK_MARKERS } from "./render/wasm/lsdoc_wasm_bytes";
 import { utf8ToUtf16Cursor } from "./render/utf16Cursor";
@@ -49,21 +49,24 @@ let memo: { raw: string; format: "md" | "org"; tokens: HeaderTokens } | undefine
  * The substring test is only a cheap pre-filter that cannot reject any parser-accepted marker, so
  * ordinary blocks never reach the parser. Before the parser is ready there is no answer (null).
  * One-entry memo: a typing step reads the previous raw (hit) and the new one (one light parse).
+ * A caller holding regions for the same raw and format can reuse their header without a call.
  */
-export function headerTokens(raw: string, format: "md" | "org" = "md"): HeaderTokens {
+export function headerTokens(raw: string, format: "md" | "org" = "md", header?: BlockRegions["header"]): HeaderTokens {
   const none = { marker: null, priority: null, unplaced: false };
   if (!parserReady() || (!MARKERS.some((m) => raw.includes(m)) && !raw.includes("[#"))) return none;
   if (memo?.raw !== raw || memo.format !== format) {
-    let json: string | undefined;
-    for (let attempt = 0; attempt < 2 && json === undefined; attempt++) {
-      try { json = header_tokens_json(raw, format === "org"); } catch (error) {
-        __tineReinstantiate();
-        // The retry recovers a poisoned instance; only a second failure is shown.
-        if (attempt === 1) reportUiFailure("marker-read", error);
+    if (!header) {
+      let json: string | undefined;
+      for (let attempt = 0; attempt < 2 && json === undefined; attempt++) {
+        try { json = header_tokens_json(raw, format === "org"); } catch (error) {
+          __tineReinstantiate();
+          // The retry recovers a poisoned instance; only a second failure is shown.
+          if (attempt === 1) reportUiFailure("marker-read", error);
+        }
       }
+      if (json === undefined) return none;
+      header = JSON.parse(json) as BlockRegions["header"];
     }
-    if (json === undefined) return none;
-    const header = JSON.parse(json) as { marker: string | null; priority: string | null; marker_range: [number, number] | null; priority_range: [number, number] | null };
     const toUtf16 = utf8ToUtf16Cursor(raw);
     const token = (text: string | null, range: [number, number] | null): HeaderToken | null =>
       text !== null && range ? { text, start: toUtf16(range[0]), end: toUtf16(range[1]) } : null;
