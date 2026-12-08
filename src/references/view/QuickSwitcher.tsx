@@ -12,7 +12,7 @@ import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, whereOf,
   type Where,
 } from "../../navigation";
-import { pageTarget, type PageTarget } from "../../routeTypes";
+import { blockPageTarget, file, pageTarget, type PageTarget } from "../../routeTypes";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -368,9 +368,10 @@ export function QuickSwitcher(): JSX.Element {
     closeSwitcher();
   };
 
+  const pageHitTarget = (it: Extract<Item, { t: "page" }>, emptyPath?: string) =>
+    it.path ? file(it.path, it.name, it.pageKind) : pageTarget({ name: it.name, pageKind: it.pageKind, path: emptyPath });
   const hitTarget = (it: Extract<Item, { t: "page" | "block" }>): OpenTarget => it.t === "page"
-    ? pageTarget({ name: it.name, pageKind: it.pageKind, path: it.path })
-    : pageTarget({ name: it.page, pageKind: it.pageKind, path: it.path, block: it.pageHeader ? undefined : it.blockId });
+    ? pageHitTarget(it, it.path) : blockPageTarget(it, it.pageHeader ? undefined : it.blockId);
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
@@ -389,8 +390,7 @@ export function QuickSwitcher(): JSX.Element {
         {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
-          const target = created.value;
-          open(target?.path ? target : pageTarget({ name: it.name, pageKind: "page" }), "here", { router });
+          open(created.value, "here", { router });
         }
         break;
       case "command":
@@ -412,8 +412,7 @@ export function QuickSwitcher(): JSX.Element {
         {
           const created = await createPageFile(it.name);
           if (created.kind === "stale") return;
-          const target = created.value;
-          open(pageTarget({ name: target?.name ?? it.name, pageKind: target?.pageKind ?? "page", path: target?.path }), "pane");
+          open(created.value, "pane");
         }
         break;
       case "command":
@@ -449,10 +448,10 @@ export function QuickSwitcher(): JSX.Element {
   // `stale` means the graph changed while the page was being created: the caller
   // must not open anything (and the user has been told). A refused create
   // keeps the written name available as a virtual route.
-  const createPageFile = async (name: string): Promise<Owned<PageTarget | null>> => {
+  const createPageFile = async (name: string): Promise<Owned<PageTarget>> => {
     const binding = captureBinding();
     const owner = bindingOwner();
-    const stale = (): Owned<null> => {
+    const stale = (): Owned<PageTarget> => {
       pushToast(msg("quick-switcher-the-graph-changed-before-the-page-was-created"), "warn");
       return { kind: "stale" };
     };
@@ -460,7 +459,7 @@ export function QuickSwitcher(): JSX.Element {
       const local = resolveName(name, "page");
       if ((local.kind === "existing" || local.kind === "alias") && local.destination) {
         const { path, title, kind } = local.destination;
-        return { kind: "current", value: pageTarget({ name: title, pageKind: kind, path }) };
+        return { kind: "current", value: file(path, title, kind) };
       }
       // Recheck at the existing native preflight before asking the host to
       // create. The guarded submit still checks the exact file and revision.
@@ -477,7 +476,7 @@ export function QuickSwitcher(): JSX.Element {
         if (targetResult.kind === "stale") return stale();
         const target = targetResult.value;
         if (!target) throw new Error("resolved page disappeared");
-        return { kind: "current", value: pageTarget({ name: target.name, pageKind: target.kind, path: target.id }) };
+        return { kind: "current", value: file(target.id, target.name, target.kind) };
       }
       const saved = await writeOwned(owner, saveCreatedPage(name, switcherPage(name), { bindingGeneration: binding.backendGeneration }));
       if (saved.kind === "stale") return stale();
@@ -486,16 +485,16 @@ export function QuickSwitcher(): JSX.Element {
         const read = await readOwned(owner, backend().getPageByPath(path));
         if (read.kind === "stale") return stale();
         const dto = read.value;
-        if (dto) return { kind: "current", value: pageTarget({ path, name: dto.name, pageKind: dto.kind }) };
+        if (dto) return { kind: "current", value: file(path, dto.name, dto.kind) };
       } catch {
         if (!owner()) return stale();
         // The exact route owns read failures and retries for its file.
       }
-      return { kind: "current", value: pageTarget({ path, name, pageKind: "page" }) };
+      return { kind: "current", value: file(path, name, "page") };
     } catch (error) {
       if (error instanceof CreatePageRefusal && error.reason === "graph-changed") return stale();
       pushToast(msg("quick-switcher-could-not-create-it-will-be-saved-on", { name: String(name), error: String(error) }), "error");
-      return { kind: "current", value: null };
+      return { kind: "current", value: pageTarget({ name, pageKind: "page" }) };
     }
   };
 
@@ -503,8 +502,7 @@ export function QuickSwitcher(): JSX.Element {
     try {
       const result = await createPageFile(name);
       if (result.kind === "stale") return;
-      const target = result.value;
-      open(target ?? pageTarget({ name, pageKind: "page" }));
+      open(result.value);
     } catch (error) {
       pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
     }
@@ -640,11 +638,7 @@ export function QuickSwitcher(): JSX.Element {
                             if (it.t !== "page" || !shouldOpenTextContextMenu(e)) return;
                             e.preventDefault();
                             e.stopPropagation();
-                            openPageContextMenu(e.clientX, e.clientY, pageTarget({
-                              name: it.name,
-                              pageKind: it.pageKind,
-                              ...(it.path ? { path: it.path } : {}),
-                            }));
+                            openPageContextMenu(e.clientX, e.clientY, pageHitTarget(it));
                           }}
                         >
                           <Row item={it} />

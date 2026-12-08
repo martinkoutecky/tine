@@ -1,5 +1,5 @@
 import type { PaneRouter, open } from "./navigation";
-import { pageTarget, type Route } from "./routeTypes";
+import { blockPageTarget, file, type Route } from "./routeTypes";
 import type { Backend } from "./backend";
 import type { linkTarget } from "./pageIndex";
 import { ownerPath } from "./inventoryRows";
@@ -81,13 +81,13 @@ export async function openPublishedPermalink(
     const group = await reads.resolveBlock(target.block);
     if (!current()) return { status: "ignored" };
     if (!group) return { status: "missing" };
-    go(pageTarget({ name: group.page, pageKind: group.kind, path: group.path, block: target.block }), "here", { router, show: "in-page" });
+    go(blockPageTarget({ page: group.page, pageKind: group.kind, path: group.path }, target.block), "here", { router, show: "in-page" });
   } else {
     const link = pageLink(target.page);
     const path = ownerPath(await reads.resolvePage(link.name, link.kind));
     if (!current()) return { status: "ignored" };
     if (!path) return { status: "missing" };
-    go(pageTarget({ name: link.name, pageKind: link.kind, path }), "here", { router });
+    go(file(path, link.name, link.kind), "here", { router });
   }
   return { status: "opened", target, route: router.route() };
 }

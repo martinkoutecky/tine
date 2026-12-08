@@ -1,6 +1,7 @@
 import { t } from "../../i18n";
 import { For, Show, createMemo, createSignal, type JSX, type Signal } from "solid-js";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { blockPageTarget } from "../../routeTypes";
 import { openContextMenu } from "../../ui";
 import { shouldOpenBlockContextMenu } from "../../contextMenuPolicy";
 import { focusedSurfaceOwner } from "../../focusedSurface";
@@ -32,7 +33,7 @@ function focusMainOccurrence(
   span: MatchSpan,
   path?: string,
 ) {
-  open(pageTarget({ name: page, pageKind: kind, block: blockId, ...(path ? { path } : {}) }), "here", { show: "in-page" });
+  open(blockPageTarget({ page, pageKind: kind, path: path || undefined }, blockId), "here", { show: "in-page" });
   // The retry loop below waits for the target page to load. It belongs to the
   // surface the click opened, so a later navigation, tab or pane change, or a
   // graph switch, ends it instead of grabbing the editor from wherever the user
@@ -150,7 +151,7 @@ export function ReferenceExcerptBlocks(props: {
           const index = spans().findIndex((candidate) => candidate.start === span.start && candidate.end === span.end);
           return index < 0 ? 1 : index + 1;
         };
-        const source = () => ({ name: props.page, pageKind: props.kind, block: blockDtoExternalId(block), path: props.path });
+        const source = () => blockPageTarget({ page: props.page, pageKind: props.kind, path: props.path }, blockDtoExternalId(block));
         const jumpTo = (span: MatchSpan) => focusMainOccurrence(props.page, props.kind, blockDtoExternalId(block), span, props.path);
         return (
           <div
@@ -175,8 +176,8 @@ export function ReferenceExcerptBlocks(props: {
               title={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
               aria-label={t("reference-evidence-open-this-block-in", { page: String(props.page) })}
               onMouseDown={linkMouseDown}
-              onClick={(event) => open(pageTarget(source()), whereOf(event), { show: "in-page" })}
-              onAuxClick={(event) => linkAuxClick(event, () => open(pageTarget(source()), "background"))}
+              onClick={(event) => open(source(), whereOf(event), { show: "in-page" })}
+              onAuxClick={(event) => linkAuxClick(event, () => open(source(), "background"))}
             >•</button>
             <div class="reference-excerpt-content">
               <div class="reference-excerpt-text" aria-label={block.raw}>

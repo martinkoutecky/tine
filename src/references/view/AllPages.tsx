@@ -1,7 +1,8 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
-import { pageTarget, type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
+import { file, pageTarget } from "../../routeTypes";
 import type { PageEntry } from "../../types";
 import { allPages, pageListLabels } from "../../pages";
 import { entityOpening, installPageIndex, referenceOnlyPages } from "../../pageIndex";
@@ -95,7 +96,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
   const targetFor = (entry: PageEntry) => {
     // A reference-only page has no file: it opens by name (path `""`).
     const opening = entry.path ? { name: entry.name, kind: entry.kind } : entityOpening(entry.name, entry.kind);
-    return pageTarget({ name: opening.name, pageKind: opening.kind, path: entry.path || undefined });
+    return entry.path ? file(entry.path, opening.name, opening.kind) : pageTarget({ name: opening.name, pageKind: opening.kind });
   };
 
   return (
