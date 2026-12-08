@@ -78,6 +78,7 @@ it("the Guide explains editor shortcut priority and the sheet caret", () => {
   expect(sheets).toContain("Typing `::` in a cell leaves the caret after the colons");
   expect(sheets).toContain("A cell edits only the first matching property line and keeps its spelling.");
   expect(sheets).toContain("`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer.");
+  expect(sheets).toContain("If a row cannot take its group label as a field value, Tine shows an error and keeps the original groups and rows.");
 });
 
 it("the Guide explains compatible plugin updates and the complete Chinese interface", () => {

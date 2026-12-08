@@ -314,6 +314,34 @@ describe("after a write the control shows the saved value and the gesture is ove
     dispose();
   });
 
+  it.each(["text", "checkbox", "date"])("keeps the %s cell's edit state when an Org drawer refuses insertion", (type) => {
+    const raw = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing";
+    load({
+      table: node("table", `Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: ready=${type}\n:END:`, null, ["r1"]),
+      r1: node("r1", raw, "table"),
+    }, "table", "org");
+    const { root, dispose } = mount(() => <><Block id="table" /><DatePicker /></>);
+    try {
+      const target = cell(root, 0, "prop:ready");
+      if (type === "text") {
+        typeInto(root, target, "Tuesday");
+        expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("Tuesday");
+      } else if (type === "checkbox") {
+        const box = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        box.click();
+        expect(box.checked).toBe(false);
+      } else {
+        target.click();
+        document.querySelector<HTMLButtonElement>('.date-picker button[data-day="10"]')!.click();
+        expect(document.querySelector(".date-picker")).not.toBeNull();
+      }
+      expect(doc.byId.r1.raw).toBe(raw);
+      expect(saveFixture.markDirty).not.toHaveBeenCalled();
+      expect(toasts().filter((toast) => toast.kind === "error").map((toast) => [toast.message, toast.count ?? 1]))
+        .toEqual([["Properties drawer has no parser-owned closer", 1]]);
+    } finally { dispose(); }
+  });
+
   const picker = () => document.querySelector<HTMLElement>(".date-picker");
   const dismissals: [string, () => void][] = [
     ["day selection", () => [...picker()!.querySelectorAll<HTMLElement>(".dp-cell")].find((el) => el.textContent?.trim() === "10")!.click()],

@@ -99,29 +99,37 @@ export function setEmbedRootFold(id: string, collapsed: boolean): void {
   applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
-/** Edit the first authored line of the cell's property and report whether it changed. Cost is one `editBlock`. */
-export function setCellProperty(id: string, key: string, value: string | null, reportError: boolean): boolean {
-  return applyBlockProperty(id, { kind: "property", key, value, exact: true }, reportError);
+/** Edit the first authored line of the cell's property. True includes a valid
+ * no-op. On refusal, an edit error goes to the supplied reporter. Cost is one `editBlock`. */
+export function setCellProperty(id: string, key: string, value: string | null, onError?: (error: unknown) => void): boolean {
+  return applyBlockProperty(id, { kind: "property", key, value, exact: true }, onError);
 }
 
 type BlockPropertyEdit = { kind: "property"; key: string; value: string | null; exact: boolean }
   | { kind: "fold"; value: boolean };
 
-function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, reportError = true): boolean {
+function reportPropertyError(error: unknown): void {
+  pushToast(rawText(String(error)), "error");
+}
+
+function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, onError = reportPropertyError): boolean {
   const ids = typeof target === "string" ? [target] : target;
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
     for (const id of ids) {
       const node = doc.byId[id];
-      if (!node || !blockWritable(id)) continue;
+      if (!node || !blockWritable(id)) {
+        if (typeof target === "string") return false;
+        continue;
+      }
       const raw = editBlock(node.raw, formatForBlock(id), edit);
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
-    if (reportError) pushToast(rawText(String(e)), "error");
+    onError(e);
     return false;
   }
-  if (!changes.length) return false;
+  if (!changes.length) return true;
   const pages = [...new Set(changes.map(change => change.page))];
   const key = edit.kind === "property" ? edit.key : "collapsed";
   pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
