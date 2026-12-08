@@ -2,15 +2,17 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { GitSyncNotice } from "./GitSyncNotice";
 import { backend } from "../backend";
-import type { GitSyncStatus } from "../backendTypes";
+import type { SyncStatus } from "../ipc.gen";
+import { gitStatus, lastGitAttempt } from "../tests/gitStatus";
 import { setGraphMeta } from "../graphSession";
 import { settingsOpen, settingsTabRequest, closeSettings } from "../ui";
 import type { GraphMeta } from "../types";
 
 afterEach(() => { vi.restoreAllMocks(); setGraphMeta(null); closeSettings(); document.body.innerHTML = ""; });
 
-const sync = (over: Partial<GitSyncStatus> = {}): GitSyncStatus => ({
-  running: false, at: 1_700_000_000, code: "diverged", message: null, path: null, ok_at: null, failures: 1, persistent: true, ...over,
+const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
+  running: false, at: 1_700_000_000, code: "diverged", message: null, path: null, ok_at: null,
+  failures: 1, persistent: true, line_endings: null, ...over,
 });
 function mount() {
   setGraphMeta({ root: "/graph" } as GraphMeta);
@@ -49,7 +51,9 @@ it("offers sign-in for a rejected token and Sync now for a remote that could not
   view.dispose(); document.body.innerHTML = ""; closeSettings();
 
   notice.mockResolvedValue(sync({ code: "network", message: "connection refused", failures: 3 }));
-  const now = vi.spyOn(backend(), "gitSyncNow").mockResolvedValue({ available: true, interval_minutes: 45, last: { committed_at: null, commit: null, refused: null, stale_lock: null, sync: sync({ code: "network", running: true }) } });
+  const now = vi.spyOn(backend(), "gitSyncNow").mockResolvedValue(gitStatus({
+    interval_minutes: 45, last: lastGitAttempt({ sync: sync({ code: "network", running: true }) }),
+  }));
   view = mount();
   await vi.waitFor(() => expect(view.root.textContent).toContain("couldn't reach the remote (connection refused)"));
   view.root.querySelector<HTMLButtonElement>("[data-git-sync-fix=sync-now]")!.click();
@@ -67,7 +71,7 @@ it("shows nothing for a problem that has not persisted", async () => {
 
 it("offers the safe repository repair and clears the notice after the command succeeds", async () => {
   vi.spyOn(backend(), "gitSyncNotice").mockResolvedValue(sync({ code: "refused", line_endings: { safe: true, differing: 0, sample: null, reason: null } }));
-  const repair = vi.spyOn(backend(), "gitDisableLineEndings").mockResolvedValue({ available: true, interval_minutes: 45 });
+  const repair = vi.spyOn(backend(), "gitDisableLineEndings").mockResolvedValue(gitStatus({ interval_minutes: 45 }));
   const { root, dispose } = mount();
   await vi.waitFor(() => expect(root.textContent).toContain("Turn off line-ending conversion for this repository"));
   root.querySelector<HTMLButtonElement>("[data-git-sync-fix=line-endings]")!.click();
@@ -101,7 +105,7 @@ const staleLock = { path: "/graph/.git/index.lock", modified: 1_700_000_000, tok
 
 it("GS-LOCK: offers to remove a stale index.lock, passes its token back, and clears after the click", async () => {
   vi.spyOn(backend(), "gitSyncNotice").mockResolvedValue(sync({ code: "stale-lock", path: staleLock.path, stale_lock: staleLock }));
-  const remove = vi.spyOn(backend(), "gitRemoveStaleLock").mockResolvedValue({ available: true, interval_minutes: 45 });
+  const remove = vi.spyOn(backend(), "gitRemoveStaleLock").mockResolvedValue(gitStatus({ interval_minutes: 45 }));
   const { root, dispose } = mount();
   await vi.waitFor(() => expect(root.querySelector("[data-git-sync-fix=remove-stale-lock]")).not.toBeNull());
   expect(root.textContent).toContain("Git commits are waiting");

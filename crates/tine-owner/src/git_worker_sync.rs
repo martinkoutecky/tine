@@ -64,6 +64,7 @@ impl Cycle {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct LineEndingsProbe {
     pub safe: bool,
@@ -73,6 +74,7 @@ pub struct LineEndingsProbe {
 }
 
 /// The last sync cycle, as Settings and the app's notice show it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 pub struct SyncStatus {
     /// A cycle is running now.
@@ -94,6 +96,7 @@ pub struct SyncStatus {
     /// Only on the app's notice (row `stale-lock`): the stale `index.lock`
     /// it offers to remove ([`crate::git_stale_lock`]).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub stale_lock: Option<super::git_stale_lock::StaleLock>,
 }
 

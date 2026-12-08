@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { backend } from "../backend";
-import type { GitAutocommitStatus, GitSyncStatus } from "../backendTypes";
+import type { GitStatus, SyncStatus } from "../ipc.gen";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { writeClipboardText } from "../clipboard";
@@ -15,7 +15,7 @@ import { openGuide } from "../guide";
 const POLL_SECONDS = 15;
 
 /** The ways to fix a sync problem (D-20261027-OF), shared by Settings → Graph → Git and the app's notice. */
-export function GitSyncFixes(props: { problem: GitSyncProblem; onSignIn: () => void; onSyncNow: () => void; onRepaired?: (value: GitAutocommitStatus) => void }): JSX.Element {
+export function GitSyncFixes(props: { problem: GitSyncProblem; onSignIn: () => void; onSyncNow: () => void; onRepaired?: (value: GitStatus) => void }): JSX.Element {
   const [error, setError] = createSignal("");
   const [repairing, setRepairing] = createSignal(false);
   const repair = async () => {
@@ -72,7 +72,7 @@ export function GitSyncFixes(props: { problem: GitSyncProblem; onSignIn: () => v
 /** A sync problem that persists (ADR 0078 §4: one that needs the user at once, or one that kept failing), on the
  *  app's persistent graph-notice surface. No dismissal: it clears when a sync succeeds or sync is turned off. */
 export function GitSyncNotice(): JSX.Element {
-  const [sync, setSync] = createSignal<GitSyncStatus | null>(null);
+  const [sync, setSync] = createSignal<SyncStatus | null>(null);
   createEffect(() => {
     graphEpoch();
     const root = graphMeta()?.root;

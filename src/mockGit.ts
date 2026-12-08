@@ -32,5 +32,5 @@ export const mockGitCommands = {
   gitSignIn: () => Promise.reject(new Error("git is not available in the browser mock")),
   gitSignOut: () => Promise.reject(new Error("git is not available in the browser mock")),
   // No repository, so no git thread to tell.
-  async gitAppLifecycle(): Promise<void> {},
+  async gitAppLifecycle() {},
 } satisfies Partial<Backend>;

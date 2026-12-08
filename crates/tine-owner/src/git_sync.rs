@@ -534,6 +534,7 @@ pub fn configure_initial_remote(
 }
 
 /// The tracked remote Settings names (Tine never changes remote configuration).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Remote {
     pub name: String,

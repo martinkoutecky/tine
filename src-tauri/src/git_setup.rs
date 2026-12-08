@@ -7,6 +7,7 @@ use tine_owner::git_autocommit as autocommit;
 use tine_owner::git_status::GitStatus;
 use tine_owner::git_sync;
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub(crate) enum CloneResult {
@@ -24,7 +25,7 @@ fn outcome(result: git_sync::Outcome) -> Result<bool, String> {
 }
 
 /// No graph binding is needed: this token goes through sync's private store.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_setup_sign_in(
     url: String,
     username: String,
@@ -41,7 +42,7 @@ pub(crate) async fn git_setup_sign_in(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_clone_graph(
     dir: String,
     url: String,
@@ -79,7 +80,7 @@ pub(crate) async fn git_clone_graph(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_init_graph(
     remote_url: Option<String>,
     app: tauri::AppHandle,
@@ -120,7 +121,7 @@ fn finish_setup(
     tine_owner::git_setup::finish_setup(&slot.root_key, url, data.as_deref(), &GIT)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_finish_setup(
     remote_url: String,
     app: tauri::AppHandle,
@@ -139,4 +140,47 @@ pub(crate) async fn git_finish_setup(
         Ok(crate::git_settings::autocommit_status(&app, &slot))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, to_value};
+    use tine_owner::{git_stale_lock::StaleLock, git_worker_sync::SyncStatus};
+
+    #[test]
+    fn git_command_results_follow_serde_wire_shapes() {
+        let root = tempfile::tempdir().unwrap();
+        let status = tine_owner::git_status::git_status(root.path(), Default::default(), &GIT);
+        let status = to_value(status).unwrap();
+        assert_eq!(status["available"], json!(true));
+        assert_eq!(status["branch"], json!(null));
+        assert!(status.as_object().unwrap().contains_key("branch"));
+        let sync = status["last"]["sync"].as_object().unwrap();
+        assert_eq!(sync.get("line_endings"), Some(&json!(null)));
+        assert!(!sync.contains_key("stale_lock"));
+
+        let lock = json!({"path": ".git/index.lock", "modified": 123, "token": "lock"});
+        let notice = SyncStatus {
+            stale_lock: Some(StaleLock {
+                path: ".git/index.lock".into(),
+                modified: 123,
+                token: "lock".into(),
+            }),
+            ..Default::default()
+        };
+        assert_eq!(to_value(Some(notice)).unwrap()["stale_lock"], lock);
+        assert_eq!(to_value(None::<SyncStatus>).unwrap(), json!(null));
+        assert_eq!(
+            to_value(CloneResult::AuthRequired).unwrap(),
+            json!({"kind": "auth-required"})
+        );
+        assert_eq!(
+            to_value(CloneResult::Cloned {
+                root: "/fixture".into()
+            })
+            .unwrap(),
+            json!({"kind": "cloned", "root": "/fixture"}),
+        );
+    }
 }

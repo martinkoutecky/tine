@@ -5394,6 +5394,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tokio",
+ "ts-rs",
  "uuid",
  "windows-sys 0.61.2",
 ]

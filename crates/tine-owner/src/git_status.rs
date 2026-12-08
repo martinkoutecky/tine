@@ -1,6 +1,6 @@
 //! Shared Settings status and the explicit repository-setup result.
 use crate::git_autocommit::{
-    last_attempt, record_setup, repository_status, GitEnvironment, GitSettings, LastAttempt, Policy,
+    last_attempt, record_setup, repository_status, GitEnvironment, GitSettings, Policy,
 };
 use crate::git_sync::{self, credentials::Tokens};
 use crate::git_sync_cycle;
@@ -9,10 +9,12 @@ use serde::Serialize;
 use std::path::Path;
 
 /// What Settings → Graph → Git shows.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct GitStatus {
     /// Git features exist here: always in the app (all five targets, slice 3);
     /// the browser mock and a published graph send `false`.
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub available: bool,
     /// The graph is inside a git work tree.
     pub repository: bool,
@@ -31,6 +33,32 @@ pub struct GitStatus {
     /// The username this device signed in with for the remote's host.
     pub signed_in: Option<String>,
     pub setup_pending: bool,
+}
+
+/// What Settings shows about the last attempt.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct LastAttempt {
+    /// One `.gitignore` setup event, retained for this worker's lifetime so
+    /// Settings can disclose the changed file even when opened after the
+    /// initial bind: the file, the lines added (or attempted, on failure).
+    pub gitignore_added: Option<String>,
+    pub gitignore_lines: Vec<String>,
+    pub gitignore_failed: bool,
+    /// Maintenance waits for retry; this is separate from a commit refusal.
+    pub repack_deferred: bool,
+    /// Unix seconds of the last autocommit this process made.
+    pub committed_at: Option<i64>,
+    pub commit: Option<String>,
+    /// The last refusal (`Unusable::code`) and its message.
+    pub refused: Option<(String, String)>,
+    /// A lock stayed held through several cycles: probably
+    /// left by a crash. Settings names it.
+    pub stale_lock: Option<String>,
+    /// The held `index.lock` looks stale ([`super::git_stale_lock`]): Settings
+    /// and the app's notice offer to remove it. Tine never removes it unasked.
+    pub stale_lock_offer: Option<super::git_stale_lock::StaleLock>,
+    pub sync: SyncStatus,
 }
 
 /// The status with the username `tokens` keep for the remote's host.
