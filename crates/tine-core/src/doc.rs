@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::outline;
 use tine_base::format::Format;
-use tine_text::Format as OutlineFormat;
+use tine_outline::block_text::text_format;
 
 pub mod native;
 mod search;
@@ -657,12 +657,7 @@ pub(crate) fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlin
 /// Read the outline and its document together, with the pre-block's line
 /// count. Markdown drops the pre-block's trailing blank lines. O(page bytes).
 fn read_page_outline(text: &str, lf: &str, is_org: bool) -> (tine_text::Layout, Document, usize) {
-    let format = if is_org {
-        OutlineFormat::Org
-    } else {
-        OutlineFormat::Markdown
-    };
-    let page = outline::page_or_preamble(text, lf, format);
+    let page = outline::page_or_preamble(text, lf, text_format(is_org));
     let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
     while !is_org && pre > 0 && text[page.payload(pre - 1)].trim().is_empty() {
         pre -= 1;
@@ -727,7 +722,7 @@ impl SerializeOpts {
             Some(s) => {
                 let s = normalize_line_endings(s);
                 Self::of_page(
-                    &outline::page_or_preamble(&s, &s, OutlineFormat::Markdown),
+                    &outline::page_or_preamble(&s, &s, tine_text::Format::Markdown),
                     &s,
                     crate::org::trailing_newlines(&s),
                 )

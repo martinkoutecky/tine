@@ -52,6 +52,7 @@ use crate::refs::is_linkable_property_separator;
 use crate::text_trace::{TextTrace, TraceError};
 use tine_config::FileNameFormat;
 use tine_names::page_key;
+use tine_outline::block_text::text_format;
 use tine_query::macro_text::check_macro_argument;
 use tine_query::print::respell_page_operand;
 use tine_query::query_macro_extents;
@@ -633,16 +634,11 @@ fn page_edits(
 ) -> Vec<Edit> {
     #[cfg(feature = "test-counters")]
     crate::text_trace::work::page_walk();
-    let format = if is_org {
-        tine_text::Format::Org
-    } else {
-        tine_text::Format::Markdown
-    };
     // An outline lsdoc cannot represent has no blocks: the page parse reads the
     // whole text as the pre-block (`doc::parse`), and so does the rename.
     let headers = match parsed {
         Some((headers, _)) => headers.to_vec(),
-        None => outline::headers(text, format).unwrap_or_default(),
+        None => outline::headers(text, text_format(is_org)).unwrap_or_default(),
     };
     let mut parsed_blocks = Vec::new();
     if let Some((_, doc)) = parsed {
