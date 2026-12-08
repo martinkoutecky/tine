@@ -1,0 +1,436 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { unwrap } from "solid-js/store";
+import { backend } from "../backend";
+import { loadBrowserCore } from "../browserCore";
+import * as identities from "../blockIdentity";
+import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload } from "../clipboard";
+import { installDiskHost } from "../diskHost.test.support";
+import { templateToOutline } from "../editor/templateVars";
+import { setGraphMeta } from "../graphSession";
+import { msg } from "../i18n";
+import { clearParseCache } from "../render/parse";
+import { BUILTIN_HIDE } from "../text";
+import type { Format, PageDto, PageRead } from "../types";
+import {
+  buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
+  insertEditorOutline, insertEmptyChildBlock, insertOutlineAfter, installHistoryRouteContextAdapter,
+  installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, pageByName,
+  pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, sanitizeOutlineIdsForPaste,
+  setBlockProperty, setHeadings, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
+} from ".";
+import { bindTestHost } from "./host/wiring.test.support";
+import { transferInProgress, unsettledPages } from "./host/wiring";
+import * as model from "./model";
+import { doc, formatForPage, loadedHolders } from "./model";
+import { reloadPage } from "./workingSet";
+
+const ID = "abcdefab-1111-4111-8111-111111111111";
+const OTHER = "abcdefab-2222-4222-8222-222222222222";
+const encode = (text: string) => new TextEncoder().encode(text);
+const block = (raw: string) => ({ raw, children: [] });
+const dto = (id: string, raw = id) => ({ ...block(raw), id, collapsed: false });
+const filed = (name: string, format: Format, blocks = [dto(name)]) => ({
+  id: `pages/${name}.${format}`, rev: "1", name, title: name, format, kind: "page" as const, pre_block: null, blocks,
+});
+const claim = (raw: string, id: string, format: Format = "md") => format === "md"
+  ? `${raw}\nid:: ${id}`
+  : `${raw}\n:PROPERTIES:\n:id: ${id}\n:END:`;
+
+// Develop's collision walk. Its per-node read cache has no effect on the answer.
+function scanLoadedHolders(incomingIds: readonly string[]): Set<string> {
+  const collisions = new Set<string>();
+  if (!incomingIds.length) return collisions;
+  const loaded = new Set<string>();
+  for (const [key, node] of Object.entries(doc.byId)) {
+    if (node) {
+      loaded.add(key.toLowerCase());
+      for (const identity of identities.acceptedBlockIdentityClaims(node.raw, formatForPage(node.page))) {
+        loaded.add(identity.toLowerCase());
+      }
+    }
+  }
+  for (const id of incomingIds) if (loaded.has(id.toLowerCase())) collisions.add(id);
+  return collisions;
+}
+
+afterEach(() => {
+  resetStore();
+  clearClipboardPayload();
+  setGraphMeta(null);
+  vi.restoreAllMocks();
+});
+
+it("rechecks the loaded claim even after its page settled during the indexed lookup", async () => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const files = ["pages/Target.md", "pages/Holder.md"];
+  const graph = new BrowserGraph(files, [encode("- Target\n"), encode("- Holder\n")], '{"editable":true}');
+  const read = (file: string): PageRead => ({
+    ...JSON.parse(graph.get_page_by_path_json(file)).page, rev: String(graph.version(file)),
+  });
+  try {
+    setGraphMeta({ root: "/graph" } as never);
+    for (const file of files) expect(loadRoutedPage(read(file))).toBeNull();
+    installDiskHost(await bindTestHost(), {
+      read,
+      write: (file, dto) => {
+        expect(JSON.parse(graph.submit_page_json(file, JSON.stringify(dto), graph.version(file))).written).toBeTruthy();
+        return String(graph.version(file));
+      },
+    });
+    const targetKey = pageByName("Target")!.roots[0];
+    const holderKey = pageByName("Holder")!.roots[0];
+    expect(holderKey).not.toBe(ID);
+    expect(loadedHolders([ID])).toEqual(new Set());
+    let finish!: () => void;
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation((ids) => {
+      const current = JSON.parse(graph.resolve_blocks_json(JSON.stringify(ids)));
+      expect(current).toEqual([null]);
+      return new Promise((resolve) => { finish = () => resolve(current); });
+    });
+    const pasted = `Pasted\nid:: ${ID}`;
+    const pending = sanitizeOutlineIdsForPaste(targetKey, [block(pasted)]);
+    expect(backend().resolveBlocks).toHaveBeenCalledWith([ID]);
+    setRaw(holderKey, `Holder\nid:: ${ID}`);
+    await flushPage("Holder");
+    expect(unsettledPages()).not.toContain("Holder");
+    expect(doc.byId[ID]).toBeUndefined();
+    finish();
+    expect(await pending).toEqual([block("Pasted")]);
+  } finally {
+    resetStore();
+    graph.free();
+  }
+});
+
+async function pageOnlyUndoTrace(same: (label: string) => void) {
+  const { BrowserGraph } = await loadBrowserCore();
+  const files = ["pages/Source.md", "pages/Target.md"];
+  const graph = new BrowserGraph(files, [encode("- Source\n- Moved\n"), encode("- Target\n")], '{"editable":true}');
+  const read = (file: string): PageRead => ({
+    ...JSON.parse(graph.get_page_by_path_json(file)).page, rev: String(graph.version(file)),
+  });
+  let pageOnly = false;
+  try {
+    setGraphMeta({ root: "/graph" } as never);
+    for (const file of files) expect(loadRoutedPage(read(file))).toBeNull();
+    installDiskHost(await bindTestHost(), {
+      read,
+      write: (file, dto) => {
+        expect(JSON.parse(graph.submit_page_json(file, JSON.stringify(dto), graph.version(file))).written).toBeTruthy();
+        return String(graph.version(file));
+      },
+    });
+    vi.spyOn(backend(), "writeRich").mockResolvedValue();
+    const key = pageByName("Source")!.roots[1];
+    const target = pageByName("Target")!.roots[0];
+    await copyBlockOutline("cut", "clipboard", buildClipboardPayload([key])!);
+    deleteBlock(key);
+    expect(await flushPage("Source")).toBe(true);
+    expect(await pasteClipboardPayload(target, peekClipboardPayload()!)).toBe(key);
+    expect(doc.byId[key].page).toBe("Target");
+    same("private cut and paste");
+    const child = insertEmptyChildBlock(key, 0)!;
+    expect(child).toBeTruthy();
+    setRaw(child, `Child\nid:: ${ID}`);
+    expect(loadedHolders([ID])).toEqual(new Set([ID]));
+    installHistoryRouteContextAdapter({ capture: () => ({ paneId: "test", route: { kind: "page", name: "Source", pageKind: "page" } }), restore: () => false });
+    expect(toggleUndoRedoMode()).toBe("Page only");
+    pageOnly = true;
+    expect(undo()).toBe(true);
+    expect(pageByName("Source")!.roots).toContain(key);
+    expect(pageByName("Target")!.roots).toContain(key);
+    expect(doc.byId[key].children).toEqual([]);
+    expect(doc.byId[child]).toMatchObject({ page: "Target", raw: `Child\nid:: ${ID}` });
+    same("page-only Undo");
+    expect(insertEmptyChildBlock(target, 0)).toBeTruthy();
+    same("edit after page-only Undo");
+    expect(loadedHolders([ID])).toEqual(new Set([ID]));
+    await Promise.all([flushPage("Source"), flushPage("Target")]);
+  } finally {
+    if (pageOnly) toggleUndoRedoMode();
+    installHistoryRouteContextAdapter({ capture: () => null, restore: () => false });
+    resetStore();
+    graph.free();
+  }
+}
+
+
+it("settles claim changes after a host lookup starts, including structural writes and page admission", async () => {
+  setGraphMeta({ root: "/graph" } as never);
+  const target = filed("Target", "md");
+  const holder = filed("Holder", "md");
+  const incoming = filed("Incoming", "md", [dto("incoming", claim("Incoming", ID))]);
+  const pasted = block(claim("Pasted", ID));
+  expect(loadRoutedPage(target)).toBeNull();
+  expect(loadRoutedPage(holder)).toBeNull();
+  const disk = new Map<string, PageDto>([target, holder, incoming].map(page => [page.id, page]));
+  installDiskHost(await bindTestHost(), {
+    read: file => disk.get(file) ?? null,
+    write: (file, page) => {
+      disk.set(file, { ...page, rev: String(Number(disk.get(file)?.rev) + 1) });
+      return disk.get(file)!.rev!;
+    },
+  });
+
+  for (const operation of ["structural", "admitted", "released"] as const) {
+    const heldBefore = operation === "released";
+    expect(loadedHolders([ID]).has(ID)).toBe(heldBefore);
+    if (heldBefore) {
+      setRaw("incoming", "The block gives up its ID");
+      expect(await flushPage("Incoming")).toBe(true);
+    }
+    let resolve!: (matches: null[]) => void;
+    const lookup = vi.spyOn(backend(), "resolveBlocks").mockImplementation(() =>
+      new Promise(done => { resolve = done; }));
+    const pending = sanitizeOutlineIdsForPaste("Target", [pasted]);
+    if (operation === "structural") {
+      expect(insertOutlineAfter("Holder", [pasted])).toBeTruthy();
+      expect(await flushPage("Holder")).toBe(true);
+      expect(unsettledPages()).not.toContain("Holder");
+    }
+    if (operation === "admitted") expect(loadRoutedPage(incoming)).toBeNull();
+    resolve([null]);
+    expect(await pending).toEqual([heldBefore ? pasted : block("Pasted")]);
+    if (operation === "structural") {
+      deleteBlock(pageByName("Holder")!.roots[1]);
+      expect(await flushPage("Holder")).toBe(true);
+    }
+    lookup.mockRestore();
+  }
+});
+
+it("counts actual holders of inherited names and preserves both plain-paste rows", async () => {
+  const { BrowserGraph } = await loadBrowserCore();
+  const file = "pages/Target.md";
+  const graph = new BrowserGraph([file], [encode("- Target\n")], '{"editable":true}');
+  const read = (): PageRead => ({ ...JSON.parse(graph.get_page_by_path_json(file)).page, rev: String(graph.version(file)) });
+  try {
+    setGraphMeta({ root: "/graph" } as never);
+    expect(loadRoutedPage(read())).toBeNull();
+    let written: string | undefined;
+    installDiskHost(await bindTestHost(), {
+      read,
+      write: (_file, page) => {
+        const answer = JSON.parse(graph.submit_page_json(file, JSON.stringify(page), graph.version(file)));
+        expect(answer.written).toBeTruthy();
+        written = answer.written.text;
+        return String(graph.version(file));
+      },
+    });
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(() => null));
+    const target = pageByName("Target")!.roots[0];
+    const inherited = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+    expect(loadedHolders(inherited)).toEqual(new Set());
+    for (const id of inherited.slice(0, 2)) {
+      const raw = claim("Imported", id);
+      const imported = insertOutlineAfter(target, [block(raw)])!;
+      expect(doc.byId[imported].raw).toBe(raw);
+      expect(loadedHolders([id, id.toUpperCase()])).toEqual(new Set([id, id.toUpperCase()]));
+      expect(await flushPage("Target")).toBe(true);
+      expect(written).toBe(`- Target\n- Imported\n  id:: ${id}\n`);
+      deleteBlock(imported);
+      const withBothRows = claim(claim("Pasted", ID), id);
+      const prepared = await sanitizeOutlineIdsForPaste(target, [block(withBothRows)]);
+      const pasted = insertEditorOutline(target, prepared!, { raw: "Target", write() {} }, "paste", {
+        hide: BUILTIN_HIDE, tooDeep: msg("editor-block-pasted-outline-is-too-deep"),
+        refused: msg("editor-block-pasted-outline-was-refused"),
+      })!;
+      expect(doc.byId[pasted].raw).toBe(withBothRows);
+      expect(await flushPage("Target")).toBe(true);
+      expect(written).toBe(`- Target\n- Pasted\n  id:: ${ID}\n  id:: ${id}\n`);
+      deleteBlock(pasted);
+      expect(await flushPage("Target")).toBe(true);
+    }
+    setRaw(target, claim("Target", "toString"));
+    expect(loadedHolders(inherited)).toEqual(new Set(["toString"]));
+    expect(await flushPage("Target")).toBe(true);
+  } finally {
+    resetStore();
+    graph.free();
+  }
+});
+
+it("matches the develop walk after each operation in generated editing sequences", async () => {
+  setGraphMeta({ root: "/graph" } as never);
+  vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(() => null));
+  vi.spyOn(backend(), "writeRich").mockResolvedValue();
+  const disk = new Map<string, PageDto>();
+  const host = await bindTestHost();
+  installDiskHost(host, {
+    read: file => disk.get(file) ?? null,
+    write: (file, page) => {
+      const rev = String(1 + Number(disk.get(file)?.rev ?? 0));
+      disk.set(file, { ...page, rev });
+      return rev;
+    },
+  });
+
+  let seed = 0x1208;
+  const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
+  const ids = Array.from({ length: 12 }, (_, i) => `abcdefab-1111-4111-8111-${i.toString().padStart(12, "0")}`);
+  const candidates = new Set([...ids, ID, OTHER, "free"]);
+  const same = (label: string) => {
+    Object.keys(doc.byId).forEach(key => candidates.add(key));
+    const spellings = [...candidates].flatMap(id => [id, id.toUpperCase(), id.toLowerCase()]);
+    expect(loadedHolders(spellings), label).toEqual(scanLoadedHolders(spellings));
+  };
+  const pageA = filed("A", "md", [dto("A-head"), dto("a-body")]);
+  const pageB = filed("B", "org", [dto("B-head"), dto("b-body")]);
+  for (const page of [pageA, pageB]) {
+    disk.set(page.id, page);
+    expect(loadRoutedPage(page)).toBeNull();
+    same("admission");
+  }
+
+  for (let i = 0; i < 96; i++) {
+    const page = next() < 0x80000000 ? pageA : pageB;
+    const [head, ...rest] = pageByName(page.name)!.roots;
+    const target = rest[next() % rest.length] ?? head;
+    const id = ids[next() % ids.length];
+    const label = `operation ${i} in ${page.name}`;
+    switch (i % 12) {
+      case 0: setRaw(target, claim(`Text ${i}`, id, page.format)); break;
+      case 1: setPageProperty(page.name, "status", `Status ${i}`); break;
+      case 2: setRaw(target, `Text ${i}`); break;
+      case 3: splitBlock(target, 1); break;
+      case 4: if (rest[0]) indentBlock(rest[0], 0); break;
+      case 5: if (rest[0]) moveItem(rest[0], 1); break;
+      case 6: {
+        const raw = claim(`Plain ${i}`, id, page.format);
+        const prepared = await sanitizeOutlineIdsForPaste(head, [block(raw)]);
+        expect(prepared).not.toBeNull();
+        insertOutlineAfter(head, prepared!);
+        break;
+      }
+      case 7: {
+        const template = templateToOutline(dto("", claim("Template <% today %>", id, page.format)), page.name);
+        expect(insertOutlineAfter(head, [template])).toBeTruthy();
+        break;
+      }
+      case 8: setHeadings([head, ...rest], 2); break;
+      case 9: setBlockProperty(target, "description", `Value ${i}`); break;
+      case 10: if (rest[0]) deleteBlock(rest[0]); break;
+      case 11: {
+        const beforeUndo = JSON.stringify(doc.byId);
+        expect(undo()).toBe(true);
+        same(`${label}: Undo`);
+        redo();
+        expect(JSON.parse(JSON.stringify(doc.byId))).toEqual(JSON.parse(beforeUndo));
+        break;
+      }
+    }
+    same(label);
+  }
+
+  expect(await flushPage("A")).toBe(true);
+  expect(await flushPage("B")).toBe(true);
+  const moving = insertOutlineAfter("A-head", [block(claim("Move", OTHER))])!;
+  expect(moving).toBeTruthy();
+  same("before cross-page move");
+  expect(await moveBlocksRelative([moving], "B-head", "after")).toBe(true);
+  same("cross-page move");
+  await vi.waitFor(() => expect(transferInProgress()).toBe(false));
+  const moved = pageByName("B")!.roots.find(key => doc.byId[key].raw.includes("Move"))!;
+  const payload = buildClipboardPayload([moved]);
+  expect(payload).not.toBeNull();
+  await copyBlockOutline("copy", "clipboard", payload);
+  expect(await pasteClipboardPayload(pageByName("A")!.roots[0], peekClipboardPayload()!)).toBeTruthy();
+  same("private copy");
+
+  expect(await flushPage("A")).toBe(true);
+  const reloaded = { ...filed("A", "md", [dto("Reloaded", claim("Reloaded", OTHER))]), rev: "1000" };
+  disk.set(reloaded.id, reloaded);
+  reloadPage(reloaded);
+  same("reload");
+  installPageIdentityNavigation(() => {});
+  expect(rekeyPageIdentityByPath(reloaded.id, "Renamed", true)).toBe(true);
+  same("rename");
+
+  const draft = { ...filed("New", "md"), id: undefined, rev: undefined };
+  expect(loadRoutedPage(draft)).toBeNull();
+  same("draft admitted");
+  setRaw("New", claim("New draft", ID));
+  same("draft edit");
+  expect(await flushPage("New")).toBe(true);
+  expect(pageByName("New")?.id).toBeTruthy();
+  same("first save");
+
+  for (let i = 0; i < 80; i++) expect(ensurePageLoaded(filed(`Extra${i}`, "md", [dto(`extra${i}`, claim("Extra", ids[i % ids.length]))]))).toBeNull();
+  expect(pageByName("Renamed")).toBeUndefined();
+  same("eviction at working set cap");
+  resetStore();
+  vi.restoreAllMocks();
+  await pageOnlyUndoTrace(same);
+});
+
+it("reads claims only from written blocks or pages, and imports in one lookup", async () => {
+  setGraphMeta({ root: "/graph" } as never);
+  for (let i = 0; i < 78; i++) expect(ensurePageLoaded(filed(`Other${i}`, "md"))).toBeNull();
+  const active = filed("Active", "md", [dto("active"), dto("sibling")]);
+  expect(loadRoutedPage(active)).toBeNull();
+  expect(loadedHolders([ID])).toEqual(new Set());
+  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  const checkReads = (count: number) => {
+    const entries = vi.spyOn(Object, "entries");
+    try {
+      loadedHolders([ID, OTHER]);
+      expect(entries).not.toHaveBeenCalledWith(doc.byId);
+      expect(entries).not.toHaveBeenCalledWith(unwrap(doc.byId));
+    } finally { entries.mockRestore(); }
+    expect(reads).toHaveBeenCalledTimes(count);
+    reads.mockClear();
+  };
+
+  setRaw("active", claim("Active", ID));
+  expect(reads).not.toHaveBeenCalled();
+  checkReads(1);
+  clearParseCache();
+  checkReads(0);
+  expect(insertEmptyChildBlock("active", 0)).toBeTruthy();
+  checkReads(3);
+
+  expect(ensurePageLoaded(filed("Added", "md"))).toBeNull();
+  checkReads(1);
+  expect(doc.pages).toHaveLength(80);
+  expect(ensurePageLoaded(filed("Blank", "md", []))).toBeNull();
+  expect(pageByName("Other0")).toBeUndefined();
+  checkReads(0);
+
+  const lookup = vi.spyOn(model, "loadedHolders");
+  expect(insertOutlineAfter("active", [block(claim("First", ID)), block(claim("Second", OTHER))])).toBeTruthy();
+  expect(lookup).toHaveBeenCalledExactlyOnceWith([ID, OTHER]);
+  lookup.mockRestore();
+
+  const disk = new Map<string, PageDto>();
+  installDiskHost(await bindTestHost(), {
+    read: file => disk.get(file) ?? null,
+    write: (file, page) => {
+      disk.set(file, { ...page, rev: "2" });
+      return "2";
+    },
+  });
+  const draft = { ...filed("Draft", "md", [dto("draft")]), id: undefined, rev: undefined };
+  expect(loadRoutedPage(draft)).toBeNull();
+  expect(pageByName("Draft")?.id).toBeUndefined();
+  setRaw("draft", claim("Draft", OTHER));
+  loadedHolders([OTHER]);
+  reads.mockClear();
+  expect(await flushPage("Draft")).toBe(true);
+  expect(pageByName("Draft")?.id).toBeTruthy();
+  checkReads(1);
+  checkReads(0);
+});
+
+it("rebuilds at the next read after more than 512 distinct text writes", () => {
+  const blocks = Array.from({ length: 513 }, (_, i) => dto(`row-${i}`));
+  expect(loadRoutedPage(filed("Bulk", "md", blocks))).toBeNull();
+  expect(loadedHolders([ID])).toEqual(new Set());
+  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  for (const { id } of blocks) model.setDoc("byId", id, "raw", claim(id, ID));
+  expect(reads).not.toHaveBeenCalled();
+  expect(loadedHolders([ID])).toEqual(new Set([ID]));
+  expect(reads).toHaveBeenCalledTimes(blocks.length);
+  reads.mockClear();
+  expect(loadedHolders([ID])).toEqual(new Set([ID]));
+  expect(reads).not.toHaveBeenCalled();
+});

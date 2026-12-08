@@ -4,14 +4,14 @@
 // applies its answer in one store mutation. Undo, dirty marking, the caret and
 // toasts stay with the caller, in the order DESIGN §6 fixes: on refusal stop
 // (no undo entry), pushUndo, apply, markDirty, startEditing.
-import { produce, unwrap } from "solid-js/store";
+import { unwrap } from "solid-js/store";
 import type { EditKind, EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
-import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw, type DocState } from "./model";
+import { doc, editPages, keySource, keysUsed, pageByName, pageReadOnly, writeRaw, type DocState } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
 import { editorHidePolicy } from "../text";
@@ -230,7 +230,7 @@ export function applyOutlineChange(change: OutlineChange, update?: (s: DocState)
   if (change.transfers.length) transferBefore.set(change, capturePages(outlineChangePages(change)));
   keysUsed(change.keysUsed);
   const upserted = new Set(change.pages.flatMap((p) => p.upserts.map((u) => u.key)));
-  setDoc(produce((s) => {
+  editPages(outlineChangePages(change), (s) => {
     for (const patch of change.pages) {
       for (const key of patch.deleted) if (!upserted.has(key)) delete s.byId[key];
     }
@@ -261,7 +261,7 @@ export function applyOutlineChange(change: OutlineChange, update?: (s: DocState)
       }
     }
     update?.(s);
-  }));
+  });
 }
 
 /** Save an applied change (DESIGN §6 step 6): each changed page is marked

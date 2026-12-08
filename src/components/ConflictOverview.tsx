@@ -2,7 +2,8 @@ import { msg, t, render, type Msg } from "../i18n";
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { pageTarget, type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
+import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
+import { file } from "../routeTypes";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
@@ -72,7 +73,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
   };
   const orphans = (): SyncConflict[] => syncConflicts().filter((c) => !c.base_path);
   const open = (conflict: ConflictObject, event: MouseEvent) => {
-    openAt(pageTarget({ name: conflict.page_name, pageKind: conflict.kind, path: conflict.page_path }), whereOf(event), { router: props.router });
+    openAt(file(conflict.page_path, conflict.page_name, conflict.kind), whereOf(event), { router: props.router });
   };
   const total = pendingConflictCount;
   return (
@@ -110,7 +111,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                           <div class="conflict-overview-name-files">
                           <For each={conflict.sides}>{(side, index) => <Show when={side.path}>
                             <button class="settings-btn" onClick={(event) => {
-                              const target = pageTarget({ name: conflict.page_name, pageKind: side.kind ?? conflict.kind, path: side.path! });
+                              const target = file(side.path!, conflict.page_name, side.kind ?? conflict.kind);
                               openAt(target, whereOf(event), { router: props.router });
                             }}>{side.label}{index() === 0 ? ` · ${t("conflict-overview-opening-file")}` : ""}</button>
                           </Show>}</For>

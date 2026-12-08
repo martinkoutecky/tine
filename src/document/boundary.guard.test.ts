@@ -71,8 +71,8 @@ function containerImportViolations(all: Sources): string[] {
     for (const entry of imports(file, source)) {
       const target = resolved(file, entry.spec, all);
       if (!target?.startsWith(`${DOC}/`)) continue;
-      for (const name of entry.names.filter((name) => name === "doc" || name === "setDoc"))
-        bad.push(`I-11: no doc/setDoc import outside document; ${file} imports ${name}; exemplar src/render/PageProps.tsx`);
+      for (const name of entry.names.filter((name) => ["doc", "setDoc", "editPages", "writeWholePages"].includes(name)))
+        bad.push(`I-11: no document container import outside document; ${file} imports ${name}; exemplar src/render/PageProps.tsx`);
     }
   }
   return bad;
@@ -202,8 +202,8 @@ function assertNoDocumentCycle(all: Sources): void {
 it("I-11 document containers stay private", () => {
   const all = sources();
   expect(containerImportViolations(all)).toEqual([]);
-  all.set("src/__plant.ts", 'import { setDoc } from "./document";');
-  expect(containerImportViolations(all)[0]).toContain("I-11: no doc/setDoc import");
+  all.set("src/__plant.ts", 'import { setDoc, editPages, writeWholePages } from "./document/model";');
+  expect(containerImportViolations(all)).toHaveLength(3);
 }, SCAN_TIMEOUT_MS);
 
 it("I-1 backend page writes use the page host", () => {

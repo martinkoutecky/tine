@@ -20,7 +20,7 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } fro
 import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { pageTarget, parseBlockPos, type PageFollower, type PageTarget } from "./routeTypes";
+import { file, pageTarget, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
 import { PaneContext } from "./paneContext";
 import { exitPaneSelect } from "./paneSelect";
 import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
@@ -214,7 +214,7 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
       const toastId = pushToast(
         msg("ui-sync-conflicts", { count: arrived.length }),
         "info",
-        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget(pageTarget({ name: first.page_name, pageKind: first.kind, path: first.page_path })) },
+        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget(file(first.page_path, first.page_name, first.kind)) },
           onDismiss: () => forgetArrivalNotice(toastId) }
       );
       trackArrivalNotice(toastId, arrived.map((conflict) => conflict.id));
@@ -571,18 +571,18 @@ export { favorites, favoriteKey, isFavorite, seedFavorites, setFavorites, toggle
  * favoriteKey (kind + page identity); recents and sidebar check kind/path.
  * Favorite changes queue config write; others schedule session persistence.
  * O(favorites + recents + sidebar items). */
-export function removeDeletedPageFromNavigation(target: PageTarget): void;
+export function removeDeletedPageFromNavigation(target: PageLocation): void;
 export function removeDeletedPageFromNavigation(name: string, kind: PageKind): void;
-export function removeDeletedPageFromNavigation(targetOrName: PageTarget | string, kind?: PageKind) {
-  const target: PageTarget = typeof targetOrName === "string"
-    ? pageTarget({ name: targetOrName, pageKind: kind! })
+export function removeDeletedPageFromNavigation(targetOrName: PageLocation | string, kind?: PageKind) {
+  const target: PageLocation = typeof targetOrName === "string"
+    ? { name: targetOrName, pageKind: kind! }
     : targetOrName;
   forgetDeletedFavorite(target.name, target.pageKind);
   removeDeletedFileFromNavigation(target);
 }
 
 /** Recents and sidebar only: a deleted file whose name lives on keeps its favorite (GH #978). */
-export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOnly = false } = {}): void {
+export function removeDeletedFileFromNavigation(target: PageLocation, { pathlessOnly = false } = {}): void {
   const { name, pageKind: kind } = target;
   const matchesPath = (path: string | undefined) => target.path === path || (!pathlessOnly && target.path === undefined);
   const nextRecents = recentPages().filter((r) => !(
@@ -603,14 +603,14 @@ export function removeDeletedFileFromNavigation(target: PageTarget, { pathlessOn
 
 /** Re-key one resolved page identity in Recent and the sidebar, deduplicating
  * destinations even if the source is absent. O(recents² + sidebar items). */
-export function renamePageInNavigation(from: PageTarget, to: PageTarget): void;
+export function renamePageInNavigation(from: PageLocation, to: PageLocation): void;
 export function renamePageInNavigation(from: string, to: string): void;
-export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName: PageTarget | string) {
-  const from: PageTarget = typeof fromOrName === "string"
-    ? pageTarget({ name: fromOrName, pageKind: "page" })
+export function renamePageInNavigation(fromOrName: PageLocation | string, toOrName: PageLocation | string) {
+  const from: PageLocation = typeof fromOrName === "string"
+    ? { name: fromOrName, pageKind: "page" }
     : fromOrName;
-  const to: PageTarget = typeof toOrName === "string"
-    ? pageTarget({ name: toOrName, pageKind: from.pageKind })
+  const to: PageLocation = typeof toOrName === "string"
+    ? { name: toOrName, pageKind: from.pageKind }
     : toOrName;
   followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
     && (from.path === undefined || page.path === from.path) ? to : null);
@@ -620,7 +620,7 @@ export function renamePageInNavigation(fromOrName: PageTarget | string, toOrName
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow(pageTarget({ name: item.name, pageKind: item.kind, path: item.path }));
+    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
     const next = to
       ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
       : item;
@@ -635,7 +635,7 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = follow(pageTarget({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path }));
+    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { ...item, name: to.name, pageKind: to.pageKind, path: to.path }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
@@ -688,9 +688,9 @@ export { sanitizeRecent };
 export function clearRecent() {
   setRecentPages([]);
 }
-export function pushRecent(target: PageTarget): void;
+export function pushRecent(target: PageLocation): void;
 export function pushRecent(name: string, kind?: PageKind): void;
-export function pushRecent(targetOrName: PageTarget | string, kind: PageKind = "page") {
+export function pushRecent(targetOrName: PageLocation | string, kind: PageKind = "page") {
   const target: RecentItem = typeof targetOrName === "string"
     ? { name: targetOrName, kind }
     : { name: targetOrName.name, kind: targetOrName.pageKind, ...(targetOrName.path ? { path: targetOrName.path } : {}) };
@@ -962,7 +962,8 @@ export function openPageInSidebar(
   pageKind: PageKind = "page",
   path?: string,
 ) {
-  const target = resolvePageTarget(typeof targetOrName === "string" ? pageTarget({ name: targetOrName, pageKind, path }) : targetOrName);
+  const target = resolvePageTarget(typeof targetOrName !== "string" ? targetOrName
+    : path ? file(path, targetOrName, pageKind) : pageTarget({ name: targetOrName, pageKind, path }));
   const { name } = target;
   pageKind = target.pageKind;
   path = target.path;

@@ -17,6 +17,7 @@ import { For, Show, createEffect, createRenderEffect, createMemo, createResource
 import { Dynamic } from "solid-js/web";
 import { assetRelPath, extOf, mediaKind } from "../media";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { blockPageTarget } from "../routeTypes";
 import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
@@ -1331,7 +1332,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           const g = grp();
           if (!g) return;
           const ref = blockRefTarget(props.id, g);
-          linkAuxClick(e, () => open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), "background"));
+          linkAuxClick(e, () => open(blockPageTarget(ref, ref.uuid), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
         onPointerLeave={peek.anchorLeave}
@@ -1369,7 +1370,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           // Plain click: Tine scrolls + flashes the block in context (default); the
           // OG behavior — zoom into the block as its own page — is opt-in
           // (Settings → ref-click-zoom).
-          open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), where, { source: pane?.paneId, show: "ref" });
+          open(blockPageTarget(ref, ref.uuid), where, { source: pane?.paneId, show: "ref" });
         }}
       >
         <Show when={lines() !== undefined} fallback={<>(({props.id}))</>}>

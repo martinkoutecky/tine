@@ -311,6 +311,9 @@ pub struct BlockDto {
     /// Unit cost: 14–15 compact JSON bytes per projected block; no persisted change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub has_id: Option<bool>,
+    /// Derived own numbered-list facet. Unit cost: 20 JSON bytes when true.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_numbered: bool,
     /// Raw block text, including properties. Page saves serialize this body;
     /// derived facets and `breadcrumb` do not add text. The `page_property`
     /// flag does not suppress serialization of this raw body.

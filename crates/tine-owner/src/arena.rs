@@ -114,6 +114,7 @@ fn block_metadata(block: &BlockDto) -> BlockDto {
     let BlockDto {
         id,
         has_id,
+        own_numbered,
         raw: _,
         collapsed,
         children: _,
@@ -132,6 +133,7 @@ fn block_metadata(block: &BlockDto) -> BlockDto {
     BlockDto {
         id: id.clone(),
         has_id: *has_id,
+        own_numbered: *own_numbered,
         raw: String::new(),
         collapsed: *collapsed,
         children: Vec::new(),
@@ -207,6 +209,7 @@ mod tests {
             let mut node = block(&format!("node {depth}"), tree);
             node.id = format!("id-{depth}");
             node.has_id = Some(true);
+            node.own_numbered = depth % 2 == 0;
             node.comment = depth % 2 == 0;
             node.marker = Some("TODO".into());
             node.tags = vec!["tag".into()];

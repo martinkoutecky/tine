@@ -6,7 +6,7 @@ import { BlockList } from "../render";
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarQuery } from "../ui";
+import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -23,7 +23,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { pageTarget, type PageTarget } from "../routeTypes";
+import { blockPageTarget, pageTarget, stored, type PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "../render";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
@@ -239,16 +239,13 @@ export function RightSidebar(): JSX.Element {
 // has unsaved work says so and re-runs once that page is replaceable, instead
 // of leaving an empty body observing nothing (GH #254 family, master 7bd793bd0).
 function useEnsurePage(
-  name: () => string,
-  kind: () => "journal" | "page",
-  path: () => string | undefined,
+  target: () => PageTarget,
   enabled: () => boolean,
   followInventory = false,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const target = (): PageTarget => pageTarget({ name: name(), pageKind: kind(), path: path() });
   const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
@@ -328,7 +325,7 @@ function SidebarItemView(props: {
  * Item toggles and header bulk actions retain the other operations.
  * The menu floats out of the item (the
  * item clips its overflow) and closes on an outside press or Escape. */
-function ItemActions(props: { index: number; surfaceKey: string; page?: { name: string; pageKind: "journal" | "page"; path?: string }; collapsed: boolean; onClose: () => void }): JSX.Element {
+function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarPage; collapsed: boolean; onClose: () => void }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [pos, setPos] = createSignal({ top: 0, right: 0 });
   const menuId = `rs-item-menu-${createUniqueId()}`;
@@ -414,7 +411,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: { name: 
 }
 
 function PageItem(props: {
-  item: { name: string; pageKind: "journal" | "page"; path?: string };
+  item: SidebarPage;
   surfaceKey: string;
   collapsed: boolean;
   onToggle: (control: HTMLButtonElement) => void;
@@ -422,9 +419,7 @@ function PageItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => props.item.name,
-    () => props.item.pageKind,
-    () => props.item.path,
+    () => stored(props.item),
     () => !props.collapsed,
     true,
   );
@@ -439,8 +434,8 @@ function PageItem(props: {
           if (rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
-          openAt(pageTarget(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(pageTarget(props.item), "background"))}>
+          openAt(stored(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
+        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(stored(props.item), "background"))}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
         <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
@@ -486,9 +481,7 @@ function BlockItem(props: {
   row: Row;
 }): JSX.Element {
   const { page, loadError } = useEnsurePage(
-    () => props.item.page,
-    () => props.item.pageKind,
-    () => props.item.path,
+    () => blockPageTarget(props.item),
     () => !props.collapsed,
   );
   // Resolve the durable sidebar identity back to the current live store node so
@@ -521,7 +514,7 @@ function BlockItem(props: {
     const ref = blockPositionRef(blockRef(aid));
     const at = { ...(ref.path ? { path: ref.path } : {}), ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
     if (where === "here") replaceSidebarItem(props.item as SidebarBlock, { kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind, ...at, collapsed: false });
-    else openAt(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...at }), where);
+    else openAt({ ...blockPageTarget(ref, ref.uuid), ...at }, where);
   };
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
@@ -532,12 +525,7 @@ function BlockItem(props: {
         </button>
         <a
           class="rs-item-title"
-          onClick={() => rowReorderClickSuppressed() || openAt(pageTarget({
-            name: props.item.page,
-            pageKind: props.item.pageKind,
-            block: props.item.uuid,
-            path: props.item.path,
-          }), "here", { show: "in-page" })}
+          onClick={() => rowReorderClickSuppressed() || openAt(blockPageTarget(props.item, props.item.uuid), "here", { show: "in-page" })}
           title={t("right-sidebar-on", { page: String(props.item.page) })}
         >
           {title()}

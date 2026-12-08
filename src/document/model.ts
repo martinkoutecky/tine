@@ -125,17 +125,37 @@ export function onPageRawChanged(fn: (id: string) => void, pages: Iterable<strin
     }
   };
 }
-/** The only in-place raw assignment, for `setDoc(produce(...))` drafts. */
+/** The only in-place raw assignment for document drafts. */
 export function writeRaw(state: DocState, id: string, raw: string): void {
   state.byId[id].raw = raw;
   producedRaw.push(id);
 }
-export const setDoc: typeof writeDoc = ((...args: unknown[]) => {
+type FieldValue<T> = T | ((previous: T) => T);
+export function setDoc(state: Partial<DocState>): void;
+export function setDoc<K extends keyof DocState>(key: K, value: DocState[K]): void;
+export function setDoc(key: "byId", id: string, value: Node | undefined): void;
+export function setDoc<K extends keyof Node>(key: "byId", id: string, field: K, value: FieldValue<Node[K]>): void;
+export function setDoc(key: "pages", at: number, value: Partial<FeedPage>): void;
+export function setDoc<K extends keyof FeedPage>(key: "pages", at: number | ((page: FeedPage) => boolean), field: K, value: FieldValue<FeedPage[K]>): void;
+export function setDoc(...args: unknown[]): void { writeDocument(null, false, args); }
+
+/** Apply one edit to its named pages, or replace the document for whole-snapshot history.
+ * A scoped restore can report "orphaned" when it may leave blocks outside any page tree. */
+export function editPages(pages: readonly string[] | null, write: (state: DocState) => void | "orphaned"): void {
+  writeDocument(pages, false, [produce<DocState>(state => {
+    if (write(state) === "orphaned") loadedHoldersMayBeOrphaned = true;
+  })]);
+}
+
+function writeDocument(pages: readonly string[] | null, wholePages: boolean, args: unknown[]): void {
   const fieldOnly = args.length === 4 && ((args[0] === "byId" && ["raw", "loadedRaw", "collapsed"].includes(String(args[2])))
     || (args[0] === "pages" && ["preBlock", "title"].includes(String(args[2]))));
+  const structural = !fieldOnly && args[0] !== "feed" && args[0] !== "loaded";
   batch(() => {
-    const finish = hydrating || fieldOnly || args[0] === "feed" || args[0] === "loaded" ? null : beginResultsChange();
+    const finish = hydrating || !structural ? null : beginResultsChange();
     try {
+      const block = structural && args[0] === "byId" && typeof args[1] === "string" ? args[1] : undefined;
+      const oldPage = block === undefined ? undefined : unwrap(doc.byId)[block]?.page;
       producedRaw = [];
       (writeDoc as (...args: unknown[]) => void)(...args);
       flushFacetOwners();
@@ -143,6 +163,15 @@ export const setDoc: typeof writeDoc = ((...args: unknown[]) => {
       const changedRaw = rawField ? [args[1] as string] : producedRaw;
       producedRaw = [];
       untrack(() => {
+        if (structural) {
+          publishPageIndex();
+          if (typeof args[0] === "object") loadedHoldersMayBeOrphaned = false;
+          const page = args[0] === "pages" && typeof args[1] === "number" ? doc.pages[args[1]]?.name
+            : block === undefined ? undefined : unwrap(doc.byId)[block]?.page;
+          invalidateLoadedHolders(pages ?? (page === undefined && oldPage === undefined ? null : [oldPage, page]));
+        }
+        for (const id of changedRaw) pendingHolderBlocks.add(id);
+        if (pendingHolderBlocks.size > 512) invalidateLoadedHolders(null);
         for (const id of changedRaw) {
           for (const listener of rawListeners.get(id) ?? []) listener(id);
           const page = pageRawListeners.size ? doc.byId[id]?.page : undefined;
@@ -150,16 +179,15 @@ export const setDoc: typeof writeDoc = ((...args: unknown[]) => {
         }
         if (rawField) {
           updateAuthoredIdentity(args[1] as string);
-        } else if (!fieldOnly && args[0] !== "feed" && args[0] !== "loaded") {
-          publishPageIndex();
+        } else if (structural) {
           // Producers can replace/reparent/remove arbitrary nodes. Rebuild on
           // the next lookup, never on ordinary raw-only typing or folding.
-          if (scopedStructurePages) {
+          if (wholePages && pages) {
             // GH #886: admitting, replacing or evicting whole pages changes only
             // those pages' trees. Clearing every page's index made each mounted
             // reference group rebuild its source's claims per page load, so a
             // scroll through N groups did N x N work.
-            for (const page of scopedStructurePages) {
+            for (const page of pages) {
               authoredIdentityPages.delete(page);
               setPageStructureRevisions(page, (v) => (v ?? 0) + 1);
             }
@@ -176,7 +204,7 @@ export const setDoc: typeof writeDoc = ((...args: unknown[]) => {
       if (finish) { if (typeof args[0] === "object") finish(); else queueMicrotask(finish); }
     }
   });
-}) as typeof writeDoc;
+}
 
 // Monotonic per-block count of SOURCE collapse writes (writeCollapsed and the
 // descendants batch). Query bulk-fold requests capture these generations so a
@@ -222,16 +250,13 @@ const authoredIdentityPages = new Map<string, AuthoredIdentityPage>();
 clearOnBindingInvalidated(() => authoredIdentityPages.clear());
 const [identityStructureRevision, setIdentityStructureRevision] = createSignal(0);
 const [pageStructureRevisions, setPageStructureRevisions] = createStore<Record<string, number | undefined>>({});
-let scopedStructurePages: readonly string[] | null = null;
-/** Run a setDoc write that adds, replaces or removes only the whole pages in
+/** Add, replace or remove only the whole pages in
  * `pages` (read after the write, so a producer may fill the array as it goes).
  * Their authored-identity indexes rebuild; other pages' do not. Only page
  * admission, reload, forget and eviction use this: an edit producer can move
  * nodes between pages and keeps the global invalidation. */
-export function writeWholePages<T>(pages: readonly string[], write: () => T): T {
-  const outer = scopedStructurePages;
-  scopedStructurePages = pages;
-  try { return write(); } finally { scopedStructurePages = outer; }
+export function writeWholePages(pages: readonly string[], write: (state: DocState) => void): void {
+  writeDocument(pages, true, [produce(write)]);
 }
 /** Moves on every write that can change any page's structure (each setDoc write
  * except the raw/loadedRaw/collapsed/preBlock/title fields, feed and loaded),
@@ -315,33 +340,85 @@ export function authoredBlockClaims(page: string, identity: string): ReadonlySet
   return index.claims.get(identity);
 }
 
-// Retain claims with each live node, beyond the bounded render AST cache. A
-// second paste over >8k loaded blocks must not reparse the entire working set.
-const identityClaimsByNode = new WeakMap<Node, { raw: string; format: Format; ids: readonly string[] }>();
+const holderPages = new Map<string, Map<string, string[]>>();
+const holderCounts = new Map<string, number>();
+const pendingHolderBlocks = new Set<string>();
+let pendingHolderPages: Set<string> | null = null;
+let loadedHoldersMayBeOrphaned = false;
 
-/** Which of `incomingIds` collide with a live identity in the loaded document
- *  (a runtime key or parser-accepted reserved id, case-insensitive)? ONE pass over the loaded
- *  document however many candidates are asked about — the per-id predicate this
- *  replaces re-scanned every key and raw for each candidate (master 8c495c1ce).
- *  This is the only answer to "is this id live?". */
-export function loadedIdentityCollisions(incomingIds: readonly string[]): Set<string> {
-  const collisions = new Set<string>();
-  if (!incomingIds.length) return collisions;
-  const loaded = new Set<string>();
-  for (const [key, node] of Object.entries(doc.byId)) {
-    if (node) loaded.add(key.toLowerCase());
-    if (node) {
-      const format = formatForPage(node.page);
-      let claims = identityClaimsByNode.get(node);
-      if (!claims || claims.raw !== node.raw || claims.format !== format) {
-        claims = { raw: node.raw, format, ids: acceptedBlockIdentityClaims(node.raw, format) };
-        identityClaimsByNode.set(node, claims);
-      }
-      for (const identity of claims.ids) loaded.add(identity.toLowerCase());
-    }
+function clearHolderIndex(): void {
+  holderPages.clear();
+  holderCounts.clear();
+  pendingHolderBlocks.clear();
+  pendingHolderPages = null;
+}
+clearOnBindingInvalidated(clearHolderIndex);
+
+function countHolders(ids: readonly string[], delta: number): void {
+  for (const id of ids) {
+    const count = (holderCounts.get(id) ?? 0) + delta;
+    if (count) holderCounts.set(id, count); else holderCounts.delete(id);
   }
-  for (const id of incomingIds) if (loaded.has(id.toLowerCase())) collisions.add(id);
-  return collisions;
+}
+
+function invalidateLoadedHolders(pages: readonly (string | undefined)[] | null): void {
+  if (!pages || (pages.length && loadedHoldersMayBeOrphaned)) {
+    clearHolderIndex();
+  } else for (const page of pages) {
+    if (page === undefined) continue;
+    for (const ids of holderPages.get(page)?.values() ?? []) countHolders(ids, -1);
+    holderPages.delete(page);
+    if (pageByName(page)) pendingHolderPages?.add(page); else pendingHolderPages?.delete(page);
+  }
+}
+
+function indexLoadedHolder(key: string, node: Node): void {
+  const ids = acceptedBlockIdentityClaims(node.raw, formatForPage(node.page)).map(id => id.toLowerCase());
+  const normalized = key.toLowerCase();
+  if (key !== normalized) ids.push(normalized);
+  let page = holderPages.get(node.page);
+  countHolders(page?.get(key) ?? [], -1);
+  if (ids.length) {
+    if (!page) holderPages.set(node.page, page = new Map());
+    page.set(key, ids);
+    countHolders(ids, 1);
+  } else if (page?.delete(key) && !page.size) holderPages.delete(node.page);
+}
+
+/** Which IDs a loaded block holds now, by runtime key or any parser-accepted ID row,
+ *  case-insensitively. Synchronous, including unsaved edits in this window. Cost is O(ids)
+ *  plus the blocks on structurally changed pages and individually edited blocks since the
+ *  last read, with a working-set rebuild after a whole reset,
+ *  a large burst of text edits, or a structural edit after history has orphaned blocks. */
+export function loadedHolders(ids: readonly string[]): Set<string> {
+  if (!ids.length) return new Set();
+  return untrack(() => {
+    const { byId, pages } = unwrap(doc);
+    if (!pendingHolderPages && loadedHoldersMayBeOrphaned) {
+      for (const [key, node] of Object.entries(byId)) if (node) indexLoadedHolder(key, node);
+    } else {
+      for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
+        const stack = [...(unwrap(pageByName(name))?.roots ?? [])];
+        while (stack.length) {
+          const key = stack.pop()!;
+          const node = byId[key];
+          if (node?.page !== name) continue;
+          indexLoadedHolder(key, node);
+          for (const child of node.children) stack.push(child);
+        }
+      }
+      if (pendingHolderPages) for (const key of pendingHolderBlocks) {
+        const node = byId[key];
+        if (node && !pendingHolderPages.has(node.page)) indexLoadedHolder(key, node);
+      }
+    }
+    (pendingHolderPages ??= new Set()).clear();
+    pendingHolderBlocks.clear();
+    return new Set(ids.filter(id => {
+      const normalized = id.toLowerCase();
+      return holderCounts.has(normalized) || (Object.hasOwn(byId, normalized) && byId[normalized]);
+    }));
+  });
 }
 
 /** Does any candidate collide with a live identity, or with another candidate?
@@ -354,12 +431,7 @@ export function hasLoadedIdentityCollision(incomingIds: readonly string[]): bool
     if (seen.has(normalized)) return true;
     seen.add(normalized);
   }
-  return loadedIdentityCollisions(incomingIds).size > 0;
-}
-
-export function docHasBlockIdentity(id: string): boolean {
-  if (doc.byId[id]) return true;
-  return loadedIdentityCollisions([id]).size > 0;
+  return loadedHolders(incomingIds).size > 0;
 }
 
 

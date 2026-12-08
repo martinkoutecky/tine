@@ -1,8 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal, getOwner, type Owner } from "solid-js";
-import { produce } from "solid-js/store";
 import { resetStore } from "../document";
-import { setDoc, writeRaw, type Node } from "../document/model";
+import { editPages, setDoc, writeRaw, type Node } from "../document/model";
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
 import * as documentDoor from "../document";
 
@@ -114,7 +113,7 @@ it("BIGLOAD-090b: a producer raw write reaches the window through the raw funnel
     const model = createOutlineWindowModel(() => ["root"], () => (_id, _page, stored) => stored);
     const geometry = createOutlineWindowGeometry(model, () => 900, () => "16px sans-serif");
     const before = model(), version = geometry().version();
-    setDoc(produce(state => writeRaw(state, "child", "one\ntwo\nthree")));
+    editPages(["Window"], state => writeRaw(state, "child", "one\ntwo\nthree"));
     expect(model()).toBe(before);
     expect(geometry().estimate()).toBe(108);
     expect(geometry().version()).toBeGreaterThan(version);

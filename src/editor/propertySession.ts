@@ -4,8 +4,16 @@
 // Other mutations, other surfaces and rendering after edit exit read raw normally.
 import { blockRegions, type BlockIdentityFacts } from "../render/parse";
 import { facetsOf, type Facets } from "../render/facets";
+import { own_numbered } from "../render/wasm/lsdoc_wasm.js";
 import { existingBlockId } from "../document";
 import { editorHidePolicy, hasLogbookDrawer, splitLogbook, hides, joinProps, splitProps, type HidePolicy, type PropFormat } from "../text";
+
+/** Project retained Org rows in their editor order, using the text owner's list rule. */
+function withRetainedProperties(facts: Facets, retained: [string, string][], ownCount: number): Facets {
+  if (!retained.length) return facts;
+  const properties = [...facts.properties.slice(0, ownCount), ...retained, ...facts.properties.slice(ownCount)];
+  return { ...facts, properties, ownNumbered: own_numbered(JSON.stringify(properties)) };
+}
 
 export function propertyEditorSession() {
   let edited: { raw: string; format: PropFormat; hide: HidePolicy; hiddenFacts: [string, string][]; parts: ReturnType<typeof splitProps>; facets: Facets; identity: BlockIdentityFacts } | undefined;
@@ -57,7 +65,7 @@ export function propertyEditorSession() {
         const ownCount = blockRegions(visible, format).properties.filter((p) => p.primary).length;
         edited = { raw, format, hide, hiddenFacts: retained, parts: { visible, hidden },
           identity: { raw, format, value: existingBlockId(raw, format) },
-          facets: format === "org" ? { ...facts, properties: [...facts.properties.slice(0, ownCount), ...retained, ...facts.properties.slice(ownCount)] } : facetsOf(raw, format) };
+          facets: format === "org" ? withRetainedProperties(facts, retained, ownCount) : facetsOf(raw, format) };
       } else if (format === "org" && hidden && own.length) {
         const retained = previousHidden();
         const priorIdentity = this.identity(previous, format).value;
@@ -67,7 +75,7 @@ export function propertyEditorSession() {
         const parts = splitProps(visible, hide, format);
         edited = { raw, format, hide, hiddenFacts: [...hiddenFacts, ...retained], identity: { raw, format, value: blockRegions(visible, format).id?.value ?? priorIdentity },
           parts: { visible: parts.visible, hidden: [parts.hidden, hidden].filter(Boolean).join("\n") },
-          facets: { ...facts, properties: [...facts.properties.slice(0, ownCount), ...retained, ...facts.properties.slice(ownCount)] } };
+          facets: withRetainedProperties(facts, retained, ownCount) };
       } else edited = undefined;
       return raw;
     },

@@ -892,7 +892,7 @@ pub fn js_trim(s: &str) -> &str {
 
 /// Why an outline verb's text edit cannot be made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     /// A text's parse is quarantined or opaque, so its rows cannot be moved.
     Unparseable,
     /// A merge would drop a referenced `id::`: both blocks have one.
@@ -1007,8 +1007,10 @@ impl<'a> Cut<'a> {
     /// `:logseq.order-list-type`).
     pub(crate) fn split_off(&self) -> Result<String, Refusal> {
         let text = if self.head { "" } else { self.after() };
-        if crate::block_text::is_ordered(self.raw, self.is_org) {
-            with_list_type(text, self.is_org, "number")
+        use crate::block_text::{declared_properties, own_numbered, text_format};
+        let block = tine_text::BlockText::titled(self.raw, text_format(self.is_org));
+        if own_numbered(declared_properties(&block)) {
+            with_own_numbered(text, self.is_org, true)
         } else {
             Ok(text.to_string())
         }
@@ -1097,22 +1099,37 @@ pub(crate) fn without_id(raw: &str, is_org: bool) -> String {
     split(raw, is_org, &hide).visible
 }
 
-/// The text with its list type set to `value`: the window's
-/// `rawWithOrderListType` (`edits/properties.ts`). OG writes the property at
-/// `outliner/core.cljs:420-433` (6e7afa8eb).
-pub(crate) fn with_list_type(raw: &str, is_org: bool, value: &str) -> Result<String, Refusal> {
+/// Set or clear the block's own list type using parser-owned metadata placement.
+/// O(block bytes). OG writes the property at `outliner/core.cljs:420-433` (6e7afa8eb).
+pub(crate) fn with_list_type(
+    raw: &str,
+    is_org: bool,
+    value: Option<&str>,
+) -> Result<String, Refusal> {
     use crate::block_text::ORDER_LIST_KEY;
     let hide = HidePolicy::Keys {
         keys: vec![ORDER_LIST_KEY.to_string()],
         norm: true,
     };
     let visible = split(raw, is_org, &hide).visible;
+    let Some(value) = value else {
+        return Ok(visible);
+    };
     let property = if is_org {
         format!(":{ORDER_LIST_KEY}: {value}")
     } else {
         format!("{ORDER_LIST_KEY}:: {value}")
     };
     join_or_refuse(&visible, &property, is_org)
+}
+
+/// Set the block's own numbered-list property or clear it.
+pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<String, Refusal> {
+    with_list_type(
+        raw,
+        is_org,
+        enabled.then_some(crate::block_text::NUMBERED_LIST_TYPE),
+    )
 }
 
 /// Clear the source fold when an outline operation reveals the new parent.
@@ -1131,6 +1148,47 @@ pub(crate) fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_type_writer_replaces_underscore_spelling_instead_of_duplicating_it() {
+        let next = with_list_type(
+            "item\nlogseq.order_list_type:: number",
+            false,
+            Some("bullet"),
+        )
+        .expect("editable block");
+        let spellings = [
+            "order-list-type",
+            "order-list_type",
+            "order_list-type",
+            "order_list_type",
+        ];
+        let matches: usize = spellings
+            .iter()
+            .map(|&spelling| next.matches(spelling).count())
+            .sum();
+        assert_eq!(matches, 1);
+        assert!(next.contains("logseq.order-list-type:: bullet"));
+    }
+
+    #[test]
+    fn split_uses_the_same_trimmed_list_type_as_insertion() {
+        for org in [false, true] {
+            for (value, numbered) in [
+                ("\u{feff}number\u{feff}", true),
+                ("\u{85}number\u{85}", false),
+            ] {
+                let raw = with_list_type("item", org, Some(value)).expect("editable block");
+                let cut = Cut::at(&raw, org, &HidePolicy::Builtin, 1);
+                let expected = if numbered {
+                    with_own_numbered("tem", org, true).expect("editable block")
+                } else {
+                    "tem".into()
+                };
+                assert_eq!(cut.split_off().expect("editable block"), expected);
+            }
+        }
+    }
 
     #[test]
     fn gh741_logbook_property_key_casing_matrix() {

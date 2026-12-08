@@ -16,7 +16,8 @@ import { BlockRenderBoundary } from "./BlockRenderBoundary";
 import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
-import { pageTarget as routePageTarget, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
+import { blockPageTarget, pageTarget as routePageTarget } from "../routeTypes";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
@@ -213,7 +214,7 @@ function RefBlock(props: {
   };
   const pageTarget = (): OpenTarget => {
     const t = refTarget();
-    return routePageTarget({ name: t.page, pageKind: t.pageKind, path: t.path });
+    return blockPageTarget(t);
   };
   return (
     <div
