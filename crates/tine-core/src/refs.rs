@@ -294,11 +294,7 @@ pub fn physical_outline(
     text: &str,
     is_org: bool,
 ) -> Vec<(std::ops::Range<usize>, usize, u32, usize)> {
-    let format = if is_org {
-        tine_text::Format::Org
-    } else {
-        tine_text::Format::Markdown
-    };
+    let format = tine_outline::block_text::text_format(is_org);
     let page = crate::outline::page(text, format)
         .unwrap_or_else(|_| tine_text::Layout::preamble_only(text, format));
     (page.slots().iter().enumerate())
