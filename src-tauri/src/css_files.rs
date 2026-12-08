@@ -121,7 +121,7 @@ fn checked_opener(command: &mut std::process::Command) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn edit_global_css(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(not(desktop))]
     {
@@ -144,6 +144,7 @@ pub(crate) async fn edit_global_css(app: tauri::AppHandle) -> Result<(), String>
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct CssFile {
     text: String,
     revision: Option<String>,
@@ -189,7 +190,7 @@ fn global_save(path: &Path, text: &str, revision: Option<&str>) -> Result<String
     Ok(FileRev::from_bytes(text.as_bytes()).into())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_css_file(
     global: bool,
     app: tauri::AppHandle,
@@ -219,7 +220,7 @@ pub(crate) async fn read_css_file(
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_css_file(
     global: bool,
     text: String,

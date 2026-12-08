@@ -189,7 +189,7 @@ pub(crate) mod query_error_wire;
 use query_error_wire::reference_error;
 use tine_interface::query_error_wire::query_error;
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn load_workspaces(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -197,7 +197,7 @@ pub(crate) fn load_workspaces(
     crate::settings::load_workspaces(app, state)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_workspaces(
     data: String,
     app: tauri::AppHandle,
@@ -818,7 +818,7 @@ pub(crate) async fn set_journal_title_format(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, String> {
     with_config_store(&state, move |store| {
         tine_ops::custom_css::read_graph_stylesheet(store)
@@ -832,7 +832,7 @@ pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, S
 /// and open it in the OS default editor. Desktop only: the mobile builds have no
 /// editor hand-off, so they refuse before touching the graph. Rust owns the path;
 /// the WebView supplies none. Cost: O(path components) plus one small create.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn edit_custom_css(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -1278,7 +1278,7 @@ pub(crate) fn close_graph_window(
 /// debugging (GH #31). `open_devtools`/`close_devtools` are compiled in because
 /// we enable tauri's `devtools` feature unconditionally (see Cargo.toml) — so
 /// this works in shipped release builds, not just debug.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn tine_open_devtools(window: tauri::WebviewWindow) {
     if window.is_devtools_open() {
         window.close_devtools();

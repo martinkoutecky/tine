@@ -1,42 +1,14 @@
-/** Plain data shapes carried by `Backend` (diagnostics, backups, graph change
- *  events). Split from `backend.ts` along the type/implementation seam; import
- *  them from `./backend`, which re-exports every one. */
+/** Window-side backend types for adapters and IPC shapes awaiting generation. */
 import type { GraphMeta, PageInventoryDelta } from "./types";
 import type { ConfigProblem } from "./ipc.gen";
 
-export interface DebugInfo {
-  enabled: boolean;
-  path: string;
-  /** The flight recorder is persisted in app data for this run. */
-  recorderActive: boolean;
-  /** The previous run ended without an orderly shutdown. */
-  previousExitUnclean: boolean;
-}
-
-export interface DiagnosticReport {
-  text: string;
-  suggestedFileName: string;
-}
+import type { Commands } from "./ipc.gen";
+export type { EditorFocusGuard, EditorFocusMissed } from "./ipc.gen";
 
 export type DiagnosticFrontendKind =
   | "uncaught_error" | "unhandled_rejection" | "heartbeat_delay"
   | "updater_failure" | "updater_manual_only" | "close_discarded_unsaved" | "error_toast" | "journal_feed" | "page_open_refused"
   | "editor_focus_missed";
-
-/** Which `startEditing` guard refused the request, if any (GH #939). */
-export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
-
-/** GH #939: content-free facts when no editor of a requested block holds focus
- * one frame after the request. No ids, text, titles or paths. */
-export interface EditorFocusMissed {
-  entry: "enter-split" | "other";
-  documentHasFocus: boolean;
-  guard: EditorFocusGuard;
-  targetMounted: boolean;
-  /** `activeElement`'s tag from a closed list; anything else is "other". */
-  activeTag: "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
-  activeIsBlockEditor: boolean;
-}
 
 /** Closed tokens only: journal names, paths and backend error text never enter
  * the always-on report (I-5). These describe the read/publication boundary. */
@@ -51,62 +23,13 @@ export type JournalFeedCause = "empty-rejection" | "other-rejection";
 /** Why a close discarded drafts: a save failed, or saves were still running. */
 export type DiscardReason = "failed" | "still-saving";
 
-export interface DiagnosticFrontendFields {
-  editorFocus?: EditorFocusMissed;
-  pageOpen?: {
-    stage: "route" | "probe";
-    readSource: import("./types").PageReadSource | null;
-    pathMismatch: boolean;
-    nameMismatch: boolean;
-    kindMismatch: boolean;
-  };
+type DiagnosticArgs = Commands["diagnostic_frontend_event"]["args"];
+export type DiagnosticFrontendFields = Omit<DiagnosticArgs, "kind" | "journalFeedReason" | "journalFeedCause" | "closeReason"> & {
   journalFeedReason?: JournalFeedReason;
   journalFeedCause?: JournalFeedCause;
-  line?: number;
-  column?: number;
-  delayMs?: number;
-  updaterStage?: string;
-  updaterCause?: string;
   closeReason?: DiscardReason;
-  pages?: number;
-}
+};
 
-/** Backend-visible rendering-environment facts (Linux-relevant; all false on
- *  macOS/Windows where the env vars don't exist). */
-export interface GpuEnv {
-  /** GPU compositing is off because an env var disabled it (TINE_GPU=0 or
-   *  WEBKIT_DISABLE_DMABUF_RENDERER / WEBKIT_DISABLE_COMPOSITING_MODE). */
-  software_forced: boolean;
-  /** Running from an AppImage (`$APPIMAGE` set) — its bundled GL stack is the
-   *  usual culprit for a silent CPU fallback; steer the user to the deb/rpm. */
-  appimage: boolean;
-  /** Running inside a Flatpak sandbox: it cannot update itself in place, so the
-   *  updater offers a manual download there. */
-  flatpak: boolean;
-  packaged: boolean | null;
-  /** A portable Windows instance (`tine-data` beside the exe, GH #719): the
-   *  updater's installer would add a second, installed copy, so it updates by
-   *  download. Absent from an older backend. */
-  portable: boolean;
-  /** The package manager that built this copy (compile-time `TINE_PACKAGED_BY`,
-   *  tine#187): it owns updates, so the updater never checks, notifies or
-   *  installs and About names it. Null/absent = not a package-manager build. */
-  packaged_by?: string | null;
-}
-
-export interface BackupInfo {
-  /** Present for an on-demand old-location snapshot; restore requires confirmation. */
-  old_root?: string;
-  /** What `restoreBackup` takes: `zip:<name>` or `dir:<name>` (a zip and a
-   *  legacy snapshot directory with the same name are distinct backups). */
-  id: string;
-  /** The snapshot name: `YYYY-MM-DD_HH-MM-SS` (UTC), optionally followed by a
-   *  suffix such as `-pre-restore` and a same-second counter. */
-  stamp: string;
-  files: number;
-  /** `damaged` and `unsupported` (made by a newer Tine) cannot be restored. */
-  status: "ok" | "damaged" | "unsupported";
-}
 
 export interface GraphChange {
   answers?: import("./backend").GraphAnswersChange | null;
@@ -132,67 +55,11 @@ export interface GraphConfigChange {
   meta: GraphMeta;
 }
 
-export type GraphFolderPickResult =
-  | { status: "picked"; path: string }
-  // Android could not resolve the selected provider folder to local files.
-  // A status survives the Rust bridge, which stringifies plugin rejections.
-  | { status: "local-folder-required"; path?: undefined }
-  | { status: "permission-requested" | "permission-needed" | "cancelled" | "refused"; path?: string };
 
 export type PreparedGraphFolder =
   | { status: "ready"; location: "local" | "icloud"; path?: string }
   | { status: "refused"; location?: undefined };
 
-export interface ClipboardAssetFile {
-  path: string;
-  name: string;
-  size: number;
-}
-
-export interface ClipboardFileList {
-  files: ClipboardAssetFile[];
-  skipped: number;
-  truncated: boolean;
-}
-
-/** Result of an Android media-capture command. Successful photos and voice
- *  memos return a bounded native cache-file `path` which Rust streams directly
- *  into the graph. */
-export interface MediaCaptureResult {
-  status: "ok" | "recording" | "cancelled";
-  path?: string | null;
-  ext?: string | null;
-}
-
-/** The desktop system tray's state after `tray_apply` (src-tauri/src/tray.rs).
- *  `supported` is false on mobile (and the mock): the tray settings are absent.
- *  `problem` is a fixed sentence when an icon was requested and the desktop has
- *  no tray to show it (the options are then off for this run). */
-export interface TrayStatus {
-  supported: boolean;
-  active: boolean;
-  problem: string | null;
-}
-
-export interface InstalledPluginRecord {
-  id: string;
-  version: string;
-  manifest_json: string;
-  sha256: string;
-  selected: boolean;
-  enabled: boolean;
-}
-
-export interface PluginRegistryCacheEnvelope {
-  schemaVersion: 1;
-  indexJson: string;
-  signature: string;
-}
-
-export type PluginRegistryCacheLoad =
-  | { kind: "absent" }
-  | { kind: "envelope"; envelope: PluginRegistryCacheEnvelope }
-  | { kind: "unsafe"; reason: string };
 
 
 /** Typed result of `trashAsset`: `referenced` = another reference remains, file kept. */

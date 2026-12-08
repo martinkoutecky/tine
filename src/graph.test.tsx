@@ -62,7 +62,7 @@ async function loadHarness(
     confirm: vi.fn(async () => confirm),
     loadGraph: vi.fn(async (): Promise<LoadGraphResult> => ({ kind: "loaded", meta: META, binding_generation: 1 })),
     pickFolder: vi.fn(async () => "/tmp"),
-    pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled" }),
+    pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled", path: null }),
     prepareGraphFolder: vi.fn(async (_path: string): Promise<PreparedGraphFolder> => ({ status: "ready", location: "local" })),
     defaultGraphParent: vi.fn(async () => "/tmp"),
     suggestGraphName: vi.fn(async () => "notes"),
@@ -322,7 +322,7 @@ describe("mobile graph folder picker", () => {
 
   it("shows a clear refusal when iOS returns an outside-container folder", async () => {
     const harness = await loadHarness(null, undefined, true, false, undefined, undefined,
-      { platform: "ios", pickerResult: { status: "refused" } });
+      { platform: "ios", pickerResult: { status: "refused", path: null } });
 
     await expect(harness.switchGraph()).resolves.toEqual({ kind: "aborted" });
     expect(harness.api.loadGraph).not.toHaveBeenCalled();
@@ -501,7 +501,7 @@ describe("GH #630 Android picker outcomes", () => {
   it("explains the local-folder requirement for an unresolved provider", async () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android" });
     // Native transport passes status through the existing Rust DTO unchanged.
-    h.api.pickGraphFolder.mockResolvedValue({ status: "local-folder-required" });
+    h.api.pickGraphFolder.mockResolvedValue({ status: "local-folder-required", path: null });
     await expect(h.switchGraph()).resolves.toEqual({ kind: "aborted" });
     const { toasts } = await import("./toasts");
     const toast = toasts().at(-1)!;
@@ -522,7 +522,7 @@ describe("GH #630 Android picker outcomes", () => {
 
   it.each(["permission-needed", "permission-requested"] as const)("keeps %s guidance distinct", async (status) => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined,
-      { platform: "android", pickerResult: { status } });
+      { platform: "android", pickerResult: { status, path: null } });
     await h.switchGraph();
     const { toasts } = await import("./toasts");
     expect(toasts().at(-1)).toMatchObject({ kind: "info", message: 'Grant "All files access" for Tine, then tap Open again.' });

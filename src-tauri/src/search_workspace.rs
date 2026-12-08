@@ -2,7 +2,7 @@
 //! graph-bound, O(1) operation never writes content; a stale binding is refused.
 use crate::state::{slot_for_context, GraphContext};
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn close_search_workspace(
     workspace: String,
     state: GraphContext<'_>,

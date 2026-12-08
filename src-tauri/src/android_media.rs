@@ -18,6 +18,7 @@ use tauri::{
 const PLUGIN_IDENTIFIER: &str = "page.tine.app";
 
 #[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct MediaCaptureResult {
     /// "ok" (path + ext set), "cancelled", or "recording" (start ack).
     status: String,
@@ -44,6 +45,18 @@ mod tests {
         );
         assert_eq!(result.ext.as_deref(), Some("m4a"));
     }
+
+    #[test]
+    fn unfinished_media_capture_serializes_null_file_fields() {
+        for status in ["recording", "cancelled"] {
+            let result: MediaCaptureResult =
+                serde_json::from_value(serde_json::json!({ "status": status })).unwrap();
+            assert_eq!(
+                serde_json::to_value(result).unwrap(),
+                serde_json::json!({ "status": status, "path": null, "ext": null })
+            );
+        }
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -61,7 +74,7 @@ impl<R: Runtime> AndroidMedia<R> {
 #[cfg(target_os = "android")]
 macro_rules! android_media_command {
     ($name:ident, $method:literal) => {
-        #[tauri::command]
+        #[tine_interface::command]
         pub(crate) async fn $name<R: Runtime>(
             _app: AppHandle<R>,
             media: State<'_, AndroidMedia<R>>,
@@ -71,10 +84,15 @@ macro_rules! android_media_command {
     };
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "ios"
+))]
 macro_rules! android_media_command {
     ($name:ident, $method:literal) => {
-        #[tauri::command]
+        #[tine_interface::command]
         pub(crate) async fn $name() -> Result<MediaCaptureResult, String> {
             Err("Media capture is only supported on Android".to_string())
         }

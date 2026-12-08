@@ -4,15 +4,11 @@
  * (ADR 0073, share_inbox.rs) rides on the same door: it exists only where the
  * native app does. The share inbox loop hands its items to the document
  * owner to append. */
-import type { TineLink } from "./deepLinks";
-import type { LinkTarget, LinkDelivery } from "./deepLinkNavigation";
+import type { TypedCall } from "./backend";
+import type { Commands, CurrentPage, LinkRequest, LinkTarget } from "./ipc.gen";
 import type { ShareInboxListing } from "./document";
-import type { ByHandCommand } from "./ipc.gen";
 import type { WriteOwner } from "./owned";
-/** A live route snapshot, not a graph read. Mirrors owner/window.rs. */
-export type CurrentPage =
-  | { kind: "current-page"; name: string; url: string; block_url: string | null }
-  | { kind: "no-current-page"; reason: "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals" };
+export type { CurrentPage } from "./ipc.gen";
 export interface CurrentPageRequest { id: number; binding_generation: number; graph_id: string }
 interface NativeShareInbox {
   list(owner: WriteOwner): Promise<ShareInboxListing>;
@@ -21,8 +17,8 @@ interface NativeShareInbox {
 }
 export interface NativeTineLinks {
   identity(path?: string): Promise<string>;
-  scanKnownGraphs(request: TineLink): Promise<LinkTarget[]>;
-  take(): Promise<LinkDelivery[]>;
+  scanKnownGraphs(request: LinkRequest): Promise<Commands["scan_known_graphs_for_link"]["result"]>;
+  take(): Promise<Commands["take_tine_links"]["result"]>;
   handoff(target: LinkTarget): Promise<boolean>;
   subscribe(cb: () => void): Promise<() => void>;
   onCurrentPageRequest?(cb: (request: CurrentPageRequest) => void): Promise<() => void>;
@@ -33,7 +29,7 @@ export interface NativeTineLinks {
   showKeyboard?(): Promise<void>;
 }
 export function nativeTineLinks(
-  call: <T>(command: ByHandCommand, args?: Record<string, unknown>) => Promise<T>,
+  call: TypedCall,
   subscribe: NativeTineLinks["subscribe"],
 ): NativeTineLinks {
   return {

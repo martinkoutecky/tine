@@ -59,12 +59,12 @@ fn encode_watch_mode(mode: WatchMode) -> &'static str {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_watch_mode(app: tauri::AppHandle) -> String {
     encode_watch_mode(watch_mode(&app)).into()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_watch_mode(
     mode: String,
     app: tauri::AppHandle,
@@ -190,6 +190,7 @@ pub(crate) fn concord_observe(slot: &GraphSlot, change: &Change) -> bool {
 
 /// One external-change batch, as the watcher experienced it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct WatcherLatencyReceipt {
     /// Process-wide receipt number.
     seq: u64,
@@ -264,7 +265,7 @@ fn record_latency_receipt(mut receipt: WatcherLatencyReceipt) {
 
 /// Debug command for bug reports: the last 64 external-change latency
 /// receipts, oldest first.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn watcher_latency_recent() -> Vec<WatcherLatencyReceipt> {
     LATENCY_RECEIPTS
         .lock()
@@ -342,7 +343,7 @@ impl RescanCursor {
 /// on the blocking pool and the command answers after it. A failed scan is
 /// returned as the command's error (I-9), so the caller shows it instead of
 /// recording a finished rescan; the watcher stays primary either way.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rescan_graph_now(
     state: crate::state::GraphContext<'_>,
     rebuild: Option<bool>,

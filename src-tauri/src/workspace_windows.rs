@@ -48,6 +48,8 @@ pub(crate) const DESTROYED_EVENT: &str = "workspace-window-destroyed";
 
 /// A saved window rectangle in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "WindowGeometry"))]
 pub(crate) struct Geometry {
     pub x: f64,
     pub y: f64,
@@ -215,7 +217,7 @@ fn monitor_areas<R: tauri::Runtime>(window: &tauri::Window<R>) -> (Vec<Area>, Ve
 /// native label its popup will get. Refuses past [`MAX_WORKSPACE_WINDOWS`]
 /// popups (I-22 resource bound; no storage effect). Re-arming replaces an
 /// unused arm. O(windows + monitors).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn workspace_window_prepare(
     window: tauri::Window,
     geometry: Option<Geometry>,
@@ -285,7 +287,7 @@ fn prepare_desktop(window: tauri::Window, geometry: Option<Geometry>) -> Result<
 
 /// Destroy one of the calling window's popups after its UI was disposed.
 /// Idempotent: an already-gone popup is success.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn workspace_window_destroy(window: tauri::Window, label: String) -> Result<(), String> {
     if !is_popup_of(&label, window.label()) {
         return Err("not a workspace window of this window".into());
