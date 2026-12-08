@@ -9,7 +9,7 @@ import { setDoc } from "../document/model";
 import { resolvePageTarget, tabRoute } from "./router";
 import { pageTarget, type Route } from "../routeTypes";
 import * as P from "./panes";
-import { rightSidebar, setRightSidebar } from "../ui";
+import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
 import { setRefClickZoom } from "../copySettings";
 import type { PageInventory, PageInventoryEntry } from "../types";
@@ -36,6 +36,7 @@ const PAGES: OpenTarget[] = [
   pageTarget({ name: "Dec 1st, 2026", pageKind: "journal" }),
 ];
 const LOADED = "k-b1"; // a loaded block's id, on "Notes" (pages/Notes.md)
+const DRAFT = "k-d1";
 const TARGETS: (OpenTarget | string)[] = [...PAGES, ...PAGES.map((p) => ({ ...p, block: "b1" })), LOADED];
 
 type Case = { where: Where; show?: "zoom" | "in-page" | "ref"; zoomSetting?: boolean; split: boolean; router: boolean; source: boolean };
@@ -103,8 +104,14 @@ beforeEach(() => {
   setNavReuseTabs(true);
   resetStore();
   setDoc({
-    byId: { [LOADED]: { id: LOADED, raw: "b1", collapsed: false, parent: null, page: "Notes", children: [] } },
-    pages: [{ name: "Notes", kind: "page", title: "Notes", preBlock: null, roots: [LOADED], format: "md", readOnly: false, guide: false, id: "pages/Notes.md" }],
+    byId: {
+      [LOADED]: { id: LOADED, raw: "b1", collapsed: false, parent: null, page: "Notes", children: [] },
+      [DRAFT]: { id: DRAFT, raw: "Draft text", collapsed: false, parent: null, page: "Draft", children: [] },
+    },
+    pages: [
+      { name: "Notes", kind: "page", title: "Notes", preBlock: null, roots: [LOADED], format: "md", readOnly: false, guide: false, id: "pages/Notes.md" },
+      { name: "Draft", kind: "page", title: "Draft", preBlock: null, roots: [DRAFT], format: "md", readOnly: false, guide: false },
+    ],
     feed: [],
     loaded: true,
   });
@@ -143,12 +150,48 @@ describe("open(target, where, opts)", () => {
     expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
   });
 
-  it("passes a block target's explicit absent path to the sidebar, unpinning the old file", () => {
-    reset(false);
-    setRightSidebar([{ kind: "block", uuid: "b9", page: "Notes", pageKind: "page", path: "pages/old.md", collapsed: true }]);
-    open(pageTarget({ name: "Notes", pageKind: "page", block: "b9", path: undefined }), "sidebar");
-    const item = rightSidebar()[0];
-    expect(item.kind === "block" && item.path).toBeUndefined();
+  it("a block opened in the sidebar takes the opener's address whole", () => {
+    const file = "pages/Notes.md";
+    const otherFile = "pages/Other.md";
+    const notes = { kind: "block", uuid: "b9", page: "Notes", pageKind: "page" } as const;
+    const target = { name: notes.page, pageKind: notes.pageKind, block: notes.uuid };
+    const openers = [
+      { label: "file", target: pageTarget({ ...target, path: file }), card: { ...notes, path: file } },
+      { label: "undefined", target: pageTarget({ ...target, path: undefined }), card: notes },
+      { label: "omitted", target: pageTarget(target), card: notes },
+      { label: "empty", target: pageTarget({ ...target, path: "" }), card: notes },
+      { label: "position", target: pageTarget({ ...target, blockPos: [2] }), card: { ...notes, blockPos: [2] } },
+      { label: "loaded", target: LOADED, card: { ...notes, uuid: LOADED, path: file } },
+      { label: "fileless loaded", target: DRAFT, card: { ...notes, uuid: DRAFT, page: "Draft" } },
+    ] satisfies { label: string; target: OpenTarget | string; card: SidebarBlock }[];
+    const heldCards = [
+      { label: "none", address: null },
+      { label: "same file", address: { path: file } },
+      { label: "other file", address: { path: otherFile } },
+      { label: "by name", address: {} },
+      { label: "old page", address: { page: "Old", path: "pages/Old.md" } },
+      { label: "saved position", address: { path: file, blockPos: [0, 1] } },
+      { label: "empty file", address: { path: "" } },
+    ];
+    for (const { label: held, address } of heldCards) {
+      for (const { label: opener, target, card } of openers) {
+        reset(false);
+        const sibling = { kind: "page", name: card.page, pageKind: "page" } as const;
+        const byName = { ...sibling };
+        const onFile = { ...sibling, path: file };
+        const elsewhere = { ...sibling, name: "Elsewhere" };
+        setRightSidebar([
+          ...(address ? [{ ...notes, page: card.page, uuid: card.uuid, ...address, collapsed: true }] : []),
+          byName, onFile, elsewhere,
+        ]);
+        open(target, "sidebar");
+        expect.soft(rightSidebar(), `${held} / ${opener}`).toStrictEqual([
+          address ? { ...card, collapsed: false } : card,
+          opener === "file" || opener === "loaded" ? onFile : byName,
+          elsewhere,
+        ]);
+      }
+    }
   });
 
   // The one gesture table (GH #283, #438, #207, #1050): rows are gestures, columns the options surfaces pass. A key
