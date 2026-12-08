@@ -20,7 +20,7 @@ import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open,
 } from "./navigation";
-import { pageTarget, selectedJournalDay, type PageFollower, type PageTarget, type RenameTarget } from "./routeTypes";
+import { pageTarget, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./routeTypes";
 import { localDayKey, setJournalFormats } from "./journal";
 import { setFileNameFormat } from "./render/pageRefs";
 import { applyTemplateVars, prepareTemplateVars } from "./editor/templateVars";
@@ -497,7 +497,7 @@ async function reportLegacyDrafts(): Promise<void> {
  *  `rename-page-aux` re-keys Recent for each moved child; its sidebar holds the
  *  page entity, which survives the move). `reopened`: the page the initiating
  *  dialog reopens under its new name itself, so its routes leave the panes. */
-export function refreshAfterRename(follow: PageFollower, reopened?: PageTarget): void {
+export function refreshAfterRename(follow: PageFollower, reopened?: PageLocation): void {
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);

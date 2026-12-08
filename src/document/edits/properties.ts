@@ -1,15 +1,13 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
-import { ordered_list_glyph, page_alias_spellings } from "../../render/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, hideKeys, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
+import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../render/wasm/lsdoc_wasm.js";
+import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
-import { bumpCollapseEpochs, doc, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
+import { bumpCollapseEpochs, doc, editPages, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
-import { propertyKeyNorm } from "../../render/block";
 import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
 import { markDirty, noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
-import { produce } from "solid-js/store";
 import { batch } from "solid-js";
 import { type Format } from "../../types";
 import { graphRewriteFrozen } from "../graphRewriteState";
@@ -99,29 +97,37 @@ export function setEmbedRootFold(id: string, collapsed: boolean): void {
   applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
-/** Edit the first authored line of the cell's property and report whether it changed. Cost is one `editBlock`. */
-export function setCellProperty(id: string, key: string, value: string | null, reportError: boolean): boolean {
-  return applyBlockProperty(id, { kind: "property", key, value, exact: true }, reportError);
+/** Edit the first authored line of the cell's property. True includes a valid
+ * no-op. On refusal, an edit error goes to the supplied reporter. Cost is one `editBlock`. */
+export function setCellProperty(id: string, key: string, value: string | null, onError?: (error: unknown) => void): boolean {
+  return applyBlockProperty(id, { kind: "property", key, value, exact: true }, onError);
 }
 
 type BlockPropertyEdit = { kind: "property"; key: string; value: string | null; exact: boolean }
   | { kind: "fold"; value: boolean };
 
-function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, reportError = true): boolean {
+function reportPropertyError(error: unknown): void {
+  pushToast(rawText(String(error)), "error");
+}
+
+function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, onError = reportPropertyError): boolean {
   const ids = typeof target === "string" ? [target] : target;
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
     for (const id of ids) {
       const node = doc.byId[id];
-      if (!node || !blockWritable(id)) continue;
+      if (!node || !blockWritable(id)) {
+        if (typeof target === "string") return false;
+        continue;
+      }
       const raw = editBlock(node.raw, formatForBlock(id), edit);
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
-    if (reportError) pushToast(rawText(String(e)), "error");
+    onError(e);
     return false;
   }
-  if (!changes.length) return false;
+  if (!changes.length) return true;
   const pages = [...new Set(changes.map(change => change.page))];
   const key = edit.kind === "property" ? edit.key : "collapsed";
   pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
@@ -255,7 +261,7 @@ export function pagePropertyEdit(pageName: string, key: string, value: string | 
       } else writeRaw(s, part.id, next[i]);
     });
   };
-  return () => change ? applyOutlineChange(change, update) : setDoc(produce(update));
+  return () => change ? applyOutlineChange(change, update) : editPages([pageName], update);
 }
 
 /** Where page `page`'s header ends, as the parser answered it (D-20261119-PG):
@@ -418,38 +424,20 @@ export function toggleBlockProperty(id: string, key: string, value: string) {
   setBlockProperty(id, key, blockProperty(id, key) === value ? null : value);
 }
 
-const ORDER_KEY = "logseq.order-list-type";
-const ORDER_KEY_HIDE = hideKeys([ORDER_KEY], true);
-export function isOrdered(id: string | null | undefined): boolean {
+/** The block's cached parser-owned own-numbered facet. */
+export function isOwnNumberedList(id: string | null | undefined): boolean {
   const node = id ? doc.byId[id] : undefined;
-  return !!node && orderedFromProperties(facetsOf(node.raw, formatForBlock(id!)).properties);
-}
-
-function orderedFromProperties(properties: readonly (readonly [string, string])[]): boolean {
-  // Same key fold as Rust `DocBlock::property` (the static export's `own_ordered`): I-12.
-  return properties.find(([key]) => propertyKeyNorm(key) === ORDER_KEY)?.[1].trim() === "number";
-}
-
-/** The one format-aware raw transform for the block-level list property.
- * `splitProps`/`joinProps` are the audited metadata path: they preserve visible
- * body bytes, ignore property lookalikes inside fences, and emit Org drawers.
- * OG writes both the in-memory property and serialized content at
- * `src/main/frontend/modules/outliner/core.cljs:420-433` (6e7afa8eb). */
-export function rawWithOrderListType(raw: string, value: string | null, format: Format): string {
-  const { visible } = splitProps(raw, ORDER_KEY_HIDE, format);
-  if (value === null) return visible;
-  const property = format === "org" ? `:${ORDER_KEY}: ${value}` : `${ORDER_KEY}:: ${value}`;
-  return joinProps(visible, property, format);
+  return !!node && facetsOf(node.raw, formatForBlock(node.id)).ownNumbered === true;
 }
 
 function setOwnNumberedList(id: string, enabled: boolean, visibleText?: string): boolean {
   const node = doc.byId[id];
-  if (!node || !blockWritable(id)) return false;
+  if (!node || !blockWritable(id) || !parserReady()) return false;
   const format = formatForBlock(id);
   const base = visibleText === undefined
     ? node.raw
     : joinProps(visibleText, splitProps(node.raw, BUILTIN_HIDE, format).hidden, format);
-  const next = rawWithOrderListType(base, enabled ? "number" : null, format);
+  const next = with_own_numbered(base, format === "org", enabled);
   if (next === node.raw) return false;
   pushUndo(`own-numbered:${id}`, [node.page]);
   setDoc("byId", id, "raw", next);
@@ -464,12 +452,12 @@ export function makeOwnNumberedList(id: string, visibleText?: string): boolean {
 }
 
 export function removeOwnNumberedList(id: string): boolean {
-  if (!isOrdered(id)) return false;
+  if (!isOwnNumberedList(id)) return false;
   return setOwnNumberedList(id, false);
 }
 
 export function toggleOwnNumberedList(id: string): boolean {
-  return setOwnNumberedList(id, !isOrdered(id));
+  return setOwnNumberedList(id, !isOwnNumberedList(id));
 }
 
 /** Empty Enter stops only a non-nested own list: an ordered parent keeps the
@@ -477,7 +465,7 @@ export function toggleOwnNumberedList(id: string): boolean {
  * `src/main/frontend/handler/editor.cljs:2498-2502` (6e7afa8eb). */
 export function stopOwnNumberedListOnEmptyEnter(id: string, visibleText: string): boolean {
   const node = doc.byId[id];
-  if (!node || visibleText.trim() !== "" || !isEditorEmpty(node.raw, BUILTIN_HIDE, formatForBlock(id)) || !isOrdered(id) || isOrdered(node.parent)) return false;
+  if (!node || visibleText.trim() !== "" || !isEditorEmpty(node.raw, BUILTIN_HIDE, formatForBlock(id)) || !isOwnNumberedList(id) || isOwnNumberedList(node.parent)) return false;
   return removeOwnNumberedList(id);
 }
 /** The ordered-list label for a block whose `logseq.order-list-type` is `number`
@@ -485,20 +473,20 @@ export function stopOwnNumberedListOnEmptyEnter(id: string, visibleText: string)
  *  plus the run of consecutive ordered siblings immediately before it; the glyph
  *  cycles number → letter → roman by the depth of consecutive ordered ancestors
  *  (mod 3), so nested ordered lists read 1. → a. → i. like OG. The optional
- *  ownProperties reading avoids reparsing the editor buffer; sibling and ancestor
+ *  cached own-numbered reading avoids reparsing the editor buffer; sibling and ancestor
  *  work remains O(consecutive ordered siblings + ordered ancestors). */
-export function orderedListMarker(id: string, ownProperties?: readonly (readonly [string, string])[]): string | null {
+export function orderedListMarker(id: string, ownNumbered = isOwnNumberedList(id)): string | null {
   const node = doc.byId[id];
-  if (!node || !(ownProperties ? orderedFromProperties(ownProperties) : isOrdered(id))) return null;
+  if (!node || !ownNumbered) return null;
   const siblings = node.parent
     ? doc.byId[node.parent]?.children
     : doc.pages.find((p) => p.name === node.page)?.roots;
   let idx = 1;
   if (siblings) {
-    for (let i = siblings.indexOf(id) - 1; i >= 0 && isOrdered(siblings[i]); i--) idx++;
+    for (let i = siblings.indexOf(id) - 1; i >= 0 && isOwnNumberedList(siblings[i]); i--) idx++;
   }
   let depth = 0;
-  for (let p = node.parent; isOrdered(p); p = doc.byId[p!]?.parent ?? null) depth++;
+  for (let p = node.parent; isOwnNumberedList(p); p = doc.byId[p!]?.parent ?? null) depth++;
   return ordered_list_glyph(idx, depth);
 }
 
@@ -697,12 +685,12 @@ export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean)
   if (!changes.length) return;
   const pages = [...new Set(changes.map(change => change.page))];
   pushUndo("collapse-all", pages);
-  setDoc(produce(state => {
+  editPages(pages, (state) => {
     for (const change of changes) {
       state.byId[change.id].collapsed = value;
       writeRaw(state, change.id, change.raw);
     }
-  }));
+  });
   bumpCollapseEpochs(changes.map(change => change.id));
   for (const page of pages) markDirty(page, "save-block");
 }
@@ -751,16 +739,14 @@ export function setCollapsedBlocks(ids: readonly string[], collapsed: boolean) {
     .filter((change): change is { id: string; raw: string } => change !== null);
   if (!changes.length) return;
   pushUndo("collapse-descendants", [page]);
-  setDoc(
-    produce((state) => {
-      for (const change of changes) {
-        const child = state.byId[change.id];
-        if (!child) continue;
-        child.collapsed = collapsed;
-        writeRaw(state, change.id, change.raw);
-      }
-    })
-  );
+  editPages([page], (state) => {
+    for (const change of changes) {
+      const child = state.byId[change.id];
+      if (!child) continue;
+      child.collapsed = collapsed;
+      writeRaw(state, change.id, change.raw);
+    }
+  });
   bumpCollapseEpochs(changes.map((change) => change.id));
   markDirty(page, "save-block");
 }

@@ -13,7 +13,8 @@ import { nearestLink, type NearestLink } from "./editor/nearestLink";
 import { node as docNode, pageByName } from "./document";
 import { editingId } from "./editorController";
 import type { Format } from "./render/ast";
-import { pageTarget, open } from "./navigation";
+import { open } from "./navigation";
+import { blockPageTarget, pageTarget } from "./routeTypes";
 import { pushToast } from "./toasts";
 import { openOutboundLink } from "./render/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
@@ -94,7 +95,7 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
       if (g === undefined) return;
       if (!g) { pushToast(msg("follow-link-couldn-t-find-the-referenced-block"), "error"); return; }
       const ref = blockRefTarget(uuid, g);
-      open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, path: ref.path }), where, { show: "in-page" });
+      open(blockPageTarget(ref, ref.uuid), where, { show: "in-page" });
     });
     return true;
   }

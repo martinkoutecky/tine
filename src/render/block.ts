@@ -125,15 +125,20 @@ export function visibleBody(raw: string, format: Format): readonly string[] {
   return body;
 }
 
+/** Trimmed physical first line, retaining all authored syntax. */
+export const literalBlockLine = (raw: string): string => raw.split("\n", 1)[0].trim();
+
 /** First nonblank authored line after applying the supplied property policy. */
 export function firstBlockSourceLine(raw: string, format: Format, hide: HidePolicy): string {
-  return splitProps(raw, hide, format).visible.trimStart().split("\n", 1)[0].trimEnd();
+  return literalBlockLine(splitProps(raw, hide, format).visible.trimStart());
 }
 
 /** First visible body line, retaining inline markup. With no source format,
- * keep the supplied text. Formats one block body. */
-export function authoredBlockLine(raw: string, format: Format | null | undefined): string {
-  return format ? visibleBody(raw, format)[0] : raw;
+ * use the supplied text. A supplied blank fallback replaces whitespace-only text.
+ * Formats one block body. */
+export function authoredBlockLine(raw: string, format: Format | null | undefined, blank?: string): string {
+  const line = format ? visibleBody(raw, format)[0] : raw;
+  return blank === undefined || line.trim() ? line : blank;
 }
 
 /** Visible body joined for single-line displays, retaining inline markup.
@@ -145,4 +150,4 @@ export function authoredBlockExcerpt(raw: string, format: Format | null | undefi
 /** The line that labels a block as an ancestor in a breadcrumb: its first
  * visible body line, with inline markup kept, or `…` when that line is blank.
  * Formats one block body. */
-export function crumbLineLabel(raw: string, format: Format): string { const line = authoredBlockLine(raw, format); return line.trim() ? line : "…"; }
+export function crumbLineLabel(raw: string, format: Format): string { return authoredBlockLine(raw, format, "…"); }

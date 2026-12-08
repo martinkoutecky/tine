@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { ContextMenu } from "./ContextMenu";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
+import { clearSeededFacets } from "../render/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { resetStore, pageByName, undo, pasteClipboardPayload, setBlockProperty, blockProperty, loadFeed } from "../document";
@@ -177,5 +178,19 @@ describe("selection context menu (GH #591)", () => {
       if (action === "Numbered list") expect(blockProperty(id, "logseq.order-list-type")).toBe("number");
       else expect(doc.byId[id].collapsed).toBe(action === "Collapse all");
     }
+  });
+
+  it.each([
+    ["logseq.order_list_type", "Remove numbered list", "One"],
+    ["\u0085logseq.order-list-type", "Remove numbered list", "One"],
+    ["\uFEFFlogseq.order-list-type", "Numbered list", "One\n\uFEFFlogseq.order-list-type:: number\nlogseq.order-list-type:: number"],
+  ])("uses the same list type for the menu label and edit (%j)", (key, action, expected) => {
+    load();
+    loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null, blocks: [block(A, `One\n${key}:: number`)] });
+    clearSeededFacets();
+    selectBlock(A);
+    open();
+    click(action);
+    expect(doc.byId[A].raw).toBe(expected);
   });
 });

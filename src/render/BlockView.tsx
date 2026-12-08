@@ -266,7 +266,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   });
   // Ordered-list label for THIS block's own bullet (OG numbers the block itself,
   // not its children); null for a normal bullet.
-  const orderMarker = () => orderedListMarker(props.id, blockFacets().properties);
+  const orderMarker = () => orderedListMarker(props.id, blockFacets().ownNumbered === true);
   // An org page Tine can't round-trip is shown but NOT editable (Tine must never
   // rewrite it). Clicking a block doesn't enter the editor on such a page.
   const readOnly = () => blockPageReadOnly(props.id);

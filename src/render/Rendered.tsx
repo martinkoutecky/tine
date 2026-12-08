@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { Show, Switch, Match, useContext, type JSX } from "solid-js";
 import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode } from "../document";
-import { visibleBody } from "./block";
+import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets } from "./facets";
 import { blockDirAttr } from "./textDirection";
 import { AstBody } from "./body";
@@ -105,9 +105,6 @@ function RenderedContent(props: {
   // child blocks. The detection + rendering live in editor/annotation +
   // AnnotationBody.
   const annotation = () => annotationInfo(facets().properties);
-  // Use the parser-owned body so Org drawer boundaries stay hidden as well as
-  // property values (GH #869). The annotation label is its first visible line.
-  const annotationLine = () => visibleBody(node().raw, fmt()).find(l => l.trim() !== "") ?? "";
 
   // Click edits the block, placing the caret WHERE you clicked when lsdoc span
   // data can map the rendered leaf back through source bytes and hidden props.
@@ -151,7 +148,7 @@ function RenderedContent(props: {
         highlightId={blockExternalId(props.id) ?? props.id}
         color={annotation()!.color}
         hlPage={annotation()!.hlPage}
-        line={annotationLine()}
+        line={authoredBlockLine(node().raw, fmt(), "")}
         page={node().page}
         areaStamp={annotation()!.areaStamp}
       />

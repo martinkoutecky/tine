@@ -1,7 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot, getOwner } from "solid-js";
-import { produce } from "solid-js/store";
-import { onBlockRawChanged, pageByName, setDoc, someBlockInTrees, writeRaw, writeWholePages } from "./model";
+import { editPages, onBlockRawChanged, pageByName, setDoc, someBlockInTrees, writeRaw, writeWholePages } from "./model";
 import { ensurePageLoaded, loadFeed, resetStore, retireFeedPages } from "./workingSet";
 
 afterEach(resetStore);
@@ -17,7 +16,7 @@ it.each([8, 32])("GH #886: raw writes dispatch only to registered block owners, 
     setDoc("byId", "raw0", "raw", "edited");
     expect(calls).toBe(2);
     calls = 0;
-    setDoc(produce(s => { writeRaw(s, "raw1", "producer"); writeRaw(s, "raw1", "final"); }));
+    editPages(["P"], s => { writeRaw(s, "raw1", "producer"); writeRaw(s, "raw1", "final"); });
     expect(calls).toBe(4); // Preserve notification order and repeated writes.
     calls = 0;
     stops[0](); overlapping();
@@ -42,7 +41,7 @@ it.each([8, 32])("GH #886: a page tree follows its own replacement and ignores d
     expect(visits).toBe(0);
     // Whole-page publication can preserve roots (Solid reconciliation or a
     // producer); the page revision must still refresh its untracked tree read.
-    writeWholePages(["P0"], () => setDoc(produce(s => { s.byId.root0.raw = "comment"; })));
+    writeWholePages(["P0"], s => { writeRaw(s, "root0", "comment"); });
     expect(answers[0]).toBe(true);
     expect(answers.slice(1)).toEqual(Array(K - 1).fill(false));
     expect(visits).toBe(1);

@@ -25,6 +25,12 @@ inventories retain the parser's top-level declaration order and value
 spellings for query and ID lookup, with the existing recovery for a final
 quote's author. The first normalized key match supplies the declared value.
 
+A numbered block has `number` as its own first list-type declaration after
+property-key folding and editor whitespace trimming. The block DTO and draft
+parse bundle carry the positive `own_numbered` facet. The menu and glyph use
+the cached facet. The outline kernel, numbered-list edit and static export
+use the same text rule.
+
 A fold edit uses the same primary rows. Expanding clears the true contributors
 and retains other same-key source bytes. An explicit expansion for a query or
 an embed retains a primary false row or writes one. A collapse can fill

@@ -209,8 +209,6 @@ fn org_publish_renders_org_markup() {
     assert!(!html.contains(":PROPERTIES:"), "drawer is metadata: {html}");
 }
 
-// ---- render_facets.rs own_ordered vs properties.ts orderedFromProperties ----
-
 /// An own-numbered block is recognised under the property-key fold the whole
 /// system shares (`fold_property_key`): `logseq.order_list_type` and a mixed-case
 /// spelling number the run exactly like `logseq.order-list-type` (the app's
@@ -225,6 +223,19 @@ fn ordered_blocks_number_under_the_shared_property_key_fold() {
             "Steps.md",
             "- first\n  logseq.order_list_type:: number\n- second\n  Logseq.Order-List-Type:: number\n- plain\n",
         )],
+        "Steps",
+    );
+    assert_eq!(html.matches("class=\"ord-marker\"").count(), 2, "{html}");
+    assert!(html.contains(">1.<") && html.contains(">2.<"), "{html}");
+}
+
+#[test]
+fn export_uses_trimmed_org_list_values() {
+    let _integration_guard = crate::integration_lock();
+    let html = printed(
+        "ordered-org-values",
+        "{}\n",
+        &[("Steps.org", "* padded\n:PROPERTIES:\n:logseq.order-list-type:  number \n:END:\n* bom\n:PROPERTIES:\n:logseq.order-list-type: \u{feff}number\u{feff}\n:END:\n")],
         "Steps",
     );
     assert_eq!(html.matches("class=\"ord-marker\"").count(), 2, "{html}");

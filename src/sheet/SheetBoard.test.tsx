@@ -1245,6 +1245,47 @@ describe("SheetBoard", () => {
     dispose();
   });
 
+  it.each(["drag", "keyboard"] as const)("a refused query-board %s does not report a move after refresh", async (gesture) => {
+    const raw = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing";
+    loadBoardDoc(raw);
+    setDoc({ pages: [{ ...page(["board"]), format: "org" }] });
+    setDoc("byId", "doing", "raw", "Other\n:PROPERTIES:\n:day: Friday\n:END:");
+    let refresh!: () => void;
+    const Harness = () => {
+      const [groups, setGroups] = createSignal(queryGroups(["todo", "doing"]));
+      refresh = () => setGroups(queryGroups(["doing"]));
+      return <SheetBoard ownerId="board" rowSource="query" groupBy="prop:day" groups={groups()} />;
+    };
+    const { root, dispose } = mount(() => <Harness />);
+    try {
+      const card = root.querySelector<HTMLElement>('[data-block-id="todo"]')!;
+      const source = card.closest<HTMLElement>("[data-board-col]")!;
+      const target = root.querySelector('[data-block-id="doing"]')!.closest<HTMLElement>("[data-board-col]")!;
+      expect(source.dataset.boardCol).not.toBe(target.dataset.boardCol);
+      if (gesture === "drag") {
+        const elementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = () => target;
+        try {
+          card.dispatchEvent(pointer("pointerdown", 0, 0));
+          window.dispatchEvent(pointer("pointermove", 12, 0));
+          window.dispatchEvent(pointer("pointerup", 12, 0));
+        } finally { document.elementFromPoint = elementFromPoint; }
+      } else {
+        const col = Number(source.dataset.boardCol);
+        setCellSel({ gridId: "board", row: 0, col });
+        const key = Number(target.dataset.boardCol) < col ? "ArrowLeft" : "ArrowRight";
+        expect(handleCellSelectionKey(keydown(key, { ctrlKey: true }))).toBe(true);
+      }
+      expect(doc.byId.todo.raw).toBe(raw);
+      expect(saveFixture.markDirty).not.toHaveBeenCalled();
+      expect(toasts().map((toast) => toast.message)).toEqual(["Properties drawer has no parser-owned closer"]);
+      refresh();
+      await tick();
+      expect(toasts().map((toast) => [toast.message, toast.kind, toast.count ?? 1]))
+        .toEqual([["Properties drawer has no parser-owned closer", "error", 1]]);
+    } finally { dispose(); }
+  });
+
   it("does not toast when a query-board move remains in refreshed query rows", async () => {
     loadBoardDoc();
     let setGroups!: (groups: RefGroup[]) => void;

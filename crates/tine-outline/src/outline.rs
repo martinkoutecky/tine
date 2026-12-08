@@ -1110,7 +1110,7 @@ fn move_to(
         let raw = &tx.block(k).ok_or(Reason::Incomplete)?.raw;
         raws.push(match &inherited {
             Some(v) if own_list_type(raw, tx.base.format.is_org()).is_none() => {
-                Some(editor_text::with_list_type(raw, format.is_org(), v)?)
+                Some(editor_text::with_list_type(raw, format.is_org(), Some(v))?)
             }
             _ => None,
         });
@@ -1272,9 +1272,12 @@ fn move_up_down(cx: &mut Cx, keys: &[Key], up: bool, within_siblings: bool) -> R
     let at = index.min(list.len());
     list.insert(at, key.clone());
     let rewritten = match inherited {
-        Some(v) => {
-            Some(editor_text::with_list_type(&raw, format.is_org(), &v)?).filter(|r| *r != raw)
-        }
+        Some(v) => Some(editor_text::with_list_type(
+            &raw,
+            format.is_org(),
+            Some(&v),
+        )?)
+        .filter(|r| *r != raw),
         None => None,
     };
     let saved = rewritten.is_some();

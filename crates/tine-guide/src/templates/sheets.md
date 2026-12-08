@@ -75,6 +75,7 @@ icon:: ▦
 	- 4. Press **Tab** after editing a cell to commit its value and move to the next cell.
 	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell edits only the first matching property line and keeps its spelling. If the row has no matching property, the cell uses the column's spelling when it fits the row's format.
 	- 5. What you should see: each child bullet becomes a row, and properties become editable table columns.
+	- Use **Flatten** in the sheet menu to lift rows out of groups. If a row cannot take its group label as a field value, Tine shows an error and keeps the original groups and rows.
 	- 6. Under the hood: the block carries `tine.view:: table` (with optional `tine.fields::` to type columns and `tine.col-aggregates:: prop:estimate=sum` to total a numeric column in the footer). The ghost buttons write these for you.
 - ## Typed reading list
   tine.view:: table
