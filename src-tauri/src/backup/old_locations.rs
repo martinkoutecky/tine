@@ -65,7 +65,7 @@ pub(super) fn old_backup_selection<'a>(
     Ok((backups.join(key), old, snapshot))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn delete_old_backups(
     id: String,
     app: tauri::AppHandle,

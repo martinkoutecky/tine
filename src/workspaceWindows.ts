@@ -26,6 +26,7 @@ import {
   scheduleSessionSave, type PaneSnapshot,
 } from "./navigation";
 import type { Route } from "./routeTypes";
+import type { Commands } from "./ipc.gen";
 import type { ParsedWindow, WindowGeometry, WorkspaceWindowSession } from "./session";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./zoom";
@@ -47,8 +48,7 @@ async function nativeInvoke<T = unknown>(command: string, args: Record<string, u
   return invoke<T>(command, args);
 }
 
-type OpenStage = "prepare-done" | "open-called" | "open-returned" | "document-ready"
-  | "bootstrap-done" | "focus-called" | "focus-done" | "failed";
+type OpenStage = Commands["diagnostic_workspace_open"]["args"]["stage"];
 
 // A lost open-stage diagnostic is harmless: it only annotates the flight record,
 // and diagnostics must never stop a window from opening.
@@ -61,9 +61,9 @@ function recordOpenStage(label: string | null, stage: OpenStage, started: number
   const sequence = Number(label?.match(/-(\d+)$/)?.[1]);
   if (!Number.isSafeInteger(sequence) || sequence < 1) return;
   try {
-    void flightInvoke?.("diagnostic_workspace_open", {
+    void flightInvoke?.<Commands["diagnostic_workspace_open"]["result"]>("diagnostic_workspace_open", {
       sequence, stage, openElapsedMs: Math.max(0, Math.round(performance.now() - started)),
-    }).catch(ignoreOpenStageDiagnosticFailure);
+    } satisfies Commands["diagnostic_workspace_open"]["args"]).catch(ignoreOpenStageDiagnosticFailure);
   } catch { /* Diagnostics cannot prevent a window opening. */ }
 }
 

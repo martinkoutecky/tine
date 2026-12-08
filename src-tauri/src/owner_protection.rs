@@ -9,10 +9,19 @@ use crate::state::GraphSlot;
 use tine_owner::{namespace, OwnerError};
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnerProtectionIssue"))]
 pub(crate) struct ProtectionIssue {
+    #[cfg_attr(
+        test,
+        ts(type = "\"permissions\" | \"namespace\" | \"lock\" | \"handover\"")
+    )]
     reason: &'static str,
     details: String,
     repairable: bool,
+    #[cfg_attr(
+        test,
+        ts(type = "\"permissions\" | \"flatpak\" | \"access\" | \"windows-access\"")
+    )]
     instructions: String,
     command: String,
 }
@@ -98,7 +107,7 @@ fn current(slot: &GraphSlot) -> Option<ProtectionIssue> {
     slot.owner_failure.lock().unwrap().as_ref().map(issue)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn owner_protection_status(
     state: crate::state::GraphContext<'_>,
 ) -> Result<Option<ProtectionIssue>, String> {
@@ -188,7 +197,7 @@ fn retry(app: &tauri::AppHandle, slot: &Arc<GraphSlot>, repair: bool) {
     });
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn retry_owner_protection(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -248,6 +257,24 @@ mod tests {
     use super::*;
     use crate::state::PageHostSlot;
     use tine_owner::{lease::Claimed, lock::OwnerLock, namespace::Namespace};
+
+    #[test]
+    fn lease_issue_uses_recovery_tokens_on_the_wire() {
+        let (instructions, command) = recovery_instructions("test-owners", false);
+        let wire = serde_json::to_value(ProtectionIssue {
+            reason: "lock",
+            details: "test contention".into(),
+            repairable: false,
+            instructions,
+            command,
+        })
+        .unwrap();
+        assert_eq!(wire["reason"], "lock");
+        assert!(matches!(
+            wire["instructions"].as_str(),
+            Some("permissions" | "flatpak" | "access" | "windows-access")
+        ));
+    }
 
     #[test]
     fn retirement_between_cancellation_check_and_owner_lock_prevents_publication() {

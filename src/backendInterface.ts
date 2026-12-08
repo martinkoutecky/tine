@@ -44,13 +44,13 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
-import type { DisplayKnownGraph } from "./ipc.gen";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { BackupInfo, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GpuEnv, InstalledPluginRecord, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, RestoreReply, TrayStatus } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetInput, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
 import type { QuickShareCheckOutcome, QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareDeleteOutcome, QuickShareFound, QuickShareListing, QuickSharePrepared } from "./quickShare/commands";
-import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
@@ -72,9 +72,9 @@ export interface Backend {
   approveExternalAssets(graphRoot: string, assetsPath: string): Promise<void>;
   loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
   /** Native-only, background app-data census after open; never scans the graph. */
-  orphanDrafts?(): Promise<{ id: string; old_root: string | null }[]>;
+  orphanDrafts?(): Promise<Orphan[]>;
   /** Explicit recovery, with both desktop owner locks and a stopped clean host. */
-  recoverOrphanDrafts?(id: string, consumedLastId: number): Promise<{ error: string | null; reloaded: { session: number; nextId: number } | null }>;
+  recoverOrphanDrafts?(id: string, consumedLastId: number): Promise<RestoreReply>;
   openGraphWindow(path: string): Promise<LoadGraphResult>;
   startupGraphPath(): Promise<string | null>;
   tineLinks?: NativeTineLinks;
@@ -179,8 +179,8 @@ export interface Backend {
   /** Retry crash-draft storage after the host reported it unavailable. */
   pageDraftsRetry(): Promise<void>;
   /** Desktop semantic lease recovery; absent in browser/mobile backends. */
-  ownerProtectionStatus?(): Promise<import("./ownerProtection").OwnerProtectionIssue | null>;
-  retryOwnerProtection?(repair: boolean): Promise<import("./ownerProtection").OwnerProtectionIssue | null>;
+  ownerProtectionStatus?(): Promise<OwnerProtectionIssue | null>;
+  retryOwnerProtection?(repair: boolean): Promise<OwnerProtectionIssue | null>;
   onPageMail(cb: (mail: PageMail) => void): Promise<() => void>;
   /** The graph being opened overlaps one that is still saving its pages (F6). */
   onGraphOpenWaiting(cb: (saving: string) => void): Promise<() => void>;
@@ -736,8 +736,7 @@ export interface Backend {
    *  host relaunched after the restore, on success and on a partial failure
    *  alike (the window rebinds either way, S8); null when the stop refused (the
    *  host keeps running) or without a host. `error` says why it failed. */
-  restoreBackup(id: string, kind: "replace-page", consumedLastId: number):
-    Promise<{ error: string | null; reloaded: { session: number; nextId: number } | null }>;
+  restoreBackup(id: string, kind: "replace-page", consumedLastId: number): Promise<RestoreReply>;
   /** Load the persisted UI session JSON (open tabs / active tab / zoom), or null.
    *  Stored atomically in a backend file so structured session state is independent
    *  of a particular WebView/origin and can be shared across windows. */
@@ -752,10 +751,10 @@ export interface Backend {
   /** What the backend knows about the rendering path, for the CPU-rendering
    *  warning (see `gpu.ts`). A silent driver fallback is detected in the webview
    *  (WebGL renderer); this just supplies why/where context for the message. */
-  gpuEnv(): Promise<GpuEnv>;
+  gpuEnv(): Promise<Omit<GpuEnv, "packaged_by"> & Partial<Pick<GpuEnv, "packaged_by">>>;
   /** Once-per-launch app-data relocation and detected volatile-storage warning;
    *  relocation is Linux-only, classification covers all five native targets. */
-  takeDataHomeFallbackNotice(): Promise<{ relocated_to: string | null; volatile: boolean } | null>;
+  takeDataHomeFallbackNotice(): Promise<Commands["take_data_home_fallback_notice"]["result"]>;
   /** Experimental smooth-scrolling preference (Lenis), app-level, default off. */
   getSmoothScroll(): Promise<boolean>;
   setSmoothScroll(value: boolean): Promise<void>;

@@ -100,7 +100,6 @@ mod webview2_args;
 mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
-use backup::{delete_old_backups, get_backup_keep, list_backups, restore_backup, set_backup_keep};
 use capture_asset::{capture_import_asset, capture_save_asset};
 use commands::{
     apply_journal_filename_migrations, asset_trash_stats, block_referrers, capture_quick_switch,
@@ -127,23 +126,15 @@ use concord::{
     sync_conflict_diff, trash_sync_conflict, vcs_marker_conflict_diff,
 };
 use css_files::{edit_global_css, read_css_file, save_css_file};
-use debug::{
-    debug_header, debug_info, debug_init, debug_log, diag, diag_private, install_panic_logger,
-};
+use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::{
     app_platform, approve_external_assets, capture_graph_binding, capture_target, create_graph,
     default_graph_parent, inspect_graph_access, load_graph, local_clock, open_graph_window,
     startup_graph_path, suggest_graph_name,
 };
-use graph_verification::{
-    cancel_graph_verification, create_graph_verification, save_graph_verification_report,
-};
 use pdf_crop_rollback::rollback_pdf_area_image;
-use platform::{clipboard_files, copy_image_to_clipboard, gpu_env, open_external};
-use plugins::{
-    install_plugin, list_installed_plugins, load_plugin_registry_cache, read_plugin_entry,
-    set_plugin_enabled, store_plugin_registry_cache, uninstall_plugin, verify_plugin_registry,
-};
+use platform::{clipboard_files, copy_image_to_clipboard, open_external};
+use plugins::read_plugin_entry;
 use query_export::{publish_live, publish_query, publish_query_plan, sheet_export_inputs};
 use query_ir::{
     query_explain_empty, query_og_expressible, query_parse, query_print, query_registry, query_run,
@@ -625,16 +616,45 @@ tine_interface::commands! {
         settings::get_app_bool,
         settings::set_app_bool,
         settings::get_app_string,
-    ],
-    by_hand: [
         data_home::take_data_home_fallback_notice,
         migrate_identifier::take_identifier_migration_notice,
-        load_graph,
         root_identity::orphan_drafts,
         owner_protection::owner_protection_status,
         owner_protection::retry_owner_protection,
         root_identity::recover_orphan_drafts,
-        delete_old_backups,
+        backup::old_locations::delete_old_backups,
+        graph_verification::create_graph_verification,
+        graph_verification::cancel_graph_verification,
+        graph_verification::save_graph_verification_report,
+        backup::get_backup_keep,
+        backup::set_backup_keep,
+        backup::list_backups,
+        backup::restore::restore_backup,
+        drafts::legacy_drafts_file,
+        plugins::install_plugin,
+        plugins::uninstall_plugin,
+        plugins::list_installed_plugins,
+        plugins::set_plugin_enabled,
+        plugins::verify_plugin_registry,
+        plugins::load_plugin_registry_cache,
+        plugins::store_plugin_registry_cache,
+        platform::gpu_env,
+        debug::debug_info,
+        debug::debug_log,
+        flight::app_architecture,
+        flight::clear_diagnostics,
+        flight::diagnostic_frontend_event,
+        flight::diagnostic_ipc_event,
+        flight::diagnostic_report,
+        flight::diagnostic_session_active,
+        flight::diagnostic_timing_event,
+        flight::diagnostic_workspace_open,
+        flight::save_diagnostic_report,
+        tray::tray_apply,
+        tray::request_app_quit,
+    ],
+    by_hand: [
+        load_graph,
         inspect_graph_access,
         approve_external_assets,
         deep_links::graph_link_identity,
@@ -675,9 +695,6 @@ tine_interface::commands! {
         journal_feed_page,
         journal_day,
         get_page,
-        create_graph_verification,
-        cancel_graph_verification,
-        save_graph_verification_report,
         resolve_page,
         page_alias_group,
         guide_pages,
@@ -803,14 +820,10 @@ tine_interface::commands! {
         save_pdf_area_image,
         rollback_pdf_area_image,
         external_pdf::read_external_pdf,
-        get_backup_keep,
-        set_backup_keep,
         get_watch_mode,
         set_watch_mode,
         rescan_graph_now,
         watcher_latency_recent,
-        list_backups,
-        restore_backup,
         page_commands::page_window_reloaded,
         page_commands::page_open,
         page_commands::owner_flush_answer,
@@ -827,41 +840,19 @@ tine_interface::commands! {
         page_commands::page_drafts_retry,
         page_commands::bench_event,
         load_session,
-        drafts::legacy_drafts_file,
         save_session,
         load_workspaces,
         save_workspaces,
-        install_plugin,
-        uninstall_plugin,
-        list_installed_plugins,
         read_plugin_entry,
-        set_plugin_enabled,
-        verify_plugin_registry,
-        load_plugin_registry_cache,
-        store_plugin_registry_cache,
-        gpu_env,
         set_app_string,
         i18n_shell::set_ui_locale,
         apply_spellcheck,
         list_spellcheck_dictionaries,
-        debug_info,
-        debug_log,
-        flight::app_architecture,
-        flight::clear_diagnostics,
-        flight::diagnostic_frontend_event,
-        flight::diagnostic_ipc_event,
-        flight::diagnostic_report,
-        flight::diagnostic_session_active,
-        flight::diagnostic_timing_event,
-        flight::diagnostic_workspace_open,
-        flight::save_diagnostic_report,
         defender::defender_hint,
         defender::dismiss_defender_hint,
         defender::add_defender_exclusion,
         close_graph_window,
         tine_open_devtools,
-        tray::tray_apply,
-        tray::request_app_quit,
         git_settings::git_autocommit_status,
         git_setup::git_clone_graph,
         git_setup::git_init_graph,

@@ -853,6 +853,7 @@ mod image_copy_tests {
 /// instead (see `in_flatpak`). Env reads are cross-platform (these vars are
 /// simply absent on macOS/Windows ⇒ all false).
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct GpuEnv {
     software_forced: bool,
     appimage: bool,
@@ -912,7 +913,7 @@ pub(crate) fn in_flatpak(flatpak_id_set: bool, flatpak_info_present: bool) -> bo
     flatpak_id_set || flatpak_info_present
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn gpu_env() -> GpuEnv {
     gpu_env_for(option_env!("TINE_PACKAGED_BY"))
 }

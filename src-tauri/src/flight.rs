@@ -196,6 +196,7 @@ pub(crate) fn workspace_display_fields(
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum WorkspaceFrontendStage {
     PrepareDone,
@@ -225,7 +226,7 @@ impl WorkspaceFrontendStage {
 
 /// Async so logging can reach the recorder even while the native loop is
 /// blocked constructing a webview. No frontend string enters the recorder.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn diagnostic_workspace_open(
     sequence: u64,
     stage: WorkspaceFrontendStage,
@@ -440,7 +441,7 @@ pub(crate) fn mark_clean_shutdown() {
 /// and restarts when the user returns. Desktop ignores this — a minimised
 /// window is still a live session whose crash the recorder must report, and
 /// `RunEvent::Exit` is its orderly end.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn diagnostic_session_active(active: bool) {
     if !cfg!(mobile) {
         return;
@@ -538,7 +539,7 @@ const SELF_COMMANDS: [&str; 10] = [
 /// being slow, or failed (`ipc.command`). The name must be a registered
 /// command ([`crate::command_surface::is_known_command`]) and the phase one of
 /// `slow`/`completed`/`failed`; anything else is dropped unrecorded.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn diagnostic_ipc_event(command: String, phase: String, elapsed_ms: u64) {
     if !crate::command_surface::is_known_command(&command)
         || SELF_COMMANDS.contains(&command.as_str())
@@ -599,7 +600,7 @@ pub(crate) fn record_timing(name: &str, elapsed: Duration) {
 
 /// Count one frontend-measured duration (`diagnostic_timing_event`). The name
 /// must be one of [`TIMING_NAMES`]; anything else is dropped unrecorded.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn diagnostic_timing_event(name: String, elapsed_ms: u64) {
     record_timing(&name, Duration::from_millis(elapsed_ms));
 }
@@ -638,7 +639,7 @@ mod page_open;
 
 /// Record closed frontend health, updater, close, toast, journal-feed,
 /// page-refusal and editor-focus facts. Free text never enters these event fields.
-#[tauri::command]
+#[tine_interface::command]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn diagnostic_frontend_event(
     kind: String,
@@ -798,7 +799,7 @@ fn frontend_event_fields(
 /// The CPU architecture this binary was built for (`x86`, `x86_64`,
 /// `aarch64`, …). The updater uses it to keep the experimental 32-bit Windows
 /// build on manual updates. O(1); never fails.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn app_architecture() -> &'static str {
     std::env::consts::ARCH
 }
@@ -818,6 +819,7 @@ fn safe_build_time(value: String) -> Option<String> {
 
 /// A diagnostic report the user reviews before sharing it.
 #[derive(Clone, Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DiagnosticReport {
     pub(crate) text: String,
@@ -946,6 +948,7 @@ async fn probe_defender() -> crate::defender::Realtime {
 
 /// Memory-only renderer samples supplied at export, never persisted as events.
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RendererStalls {
     threshold_ms: u32,
@@ -955,6 +958,7 @@ pub(crate) struct RendererStalls {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 enum RendererObserver {
     LongAnimationFrame,
@@ -962,6 +966,7 @@ enum RendererObserver {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 enum RendererStallKind {
     Frame,
@@ -971,6 +976,7 @@ enum RendererStallKind {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 struct RendererStall {
     kind: RendererStallKind,
@@ -981,6 +987,7 @@ struct RendererStall {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 struct RendererScript {
     source: Option<String>,
     position: Option<u64>,
@@ -1026,7 +1033,7 @@ fn with_renderer(
 /// Build the report: validated build metadata, graph statistics, retained
 /// events, and the bounded renderer snapshot. An unreadable graph registry is
 /// reported as a flag.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn diagnostic_report(
     app: tauri::AppHandle,
     build_commit: String,
@@ -1043,7 +1050,7 @@ pub(crate) async fn diagnostic_report(
 
 /// Save a freshly built report where the user chooses (desktop save dialog).
 /// `false` when the user cancelled. Mobile has no save dialog: Copy report.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_diagnostic_report(
     app: tauri::AppHandle,
     build_commit: String,
@@ -1090,7 +1097,7 @@ pub(crate) async fn save_diagnostic_report(
 
 /// Drop every retained event of this run and the previous one, record
 /// `diagnostics.cleared` and republish the history. O(1) plus one flush.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn clear_diagnostics() {
     if let Ok(mut ring) = FLIGHT.lock() {
         *ring = FlightRing::new();
@@ -1230,6 +1237,23 @@ mod tests {
             assert_eq!(fields["hresult"], Value::Null, "{error}");
             assert!(!serde_json::to_string(&fields).unwrap().contains("Private"));
         }
+    }
+
+    #[test]
+    fn renderer_ipc_accepts_omitted_attribution() {
+        let minimal = json!({
+            "kind": "loaf", "startTime": 1, "duration": 200,
+            "scripts": [{ "duration": 100 }]
+        });
+        let sample: RendererStall = serde_json::from_value(minimal).unwrap();
+        assert_eq!(
+            serde_json::to_value(sample).unwrap(),
+            json!({
+                "kind": "loaf", "startTime": 1.0, "duration": 200.0,
+                "blockingDuration": null,
+                "scripts": [{ "source": null, "position": null, "duration": 100.0 }]
+            })
+        );
     }
 
     #[test]

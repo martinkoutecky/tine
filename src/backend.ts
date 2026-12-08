@@ -9,7 +9,7 @@ import { renderStallSnapshot, clearRenderStalls } from "./renderStalls";
 import { orderedLane } from "./orderedWrites";
 import { REFRESH_READ_COMMANDS, trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
-import type { GraphVerificationProgress, GraphVerificationReport } from "./graphVerification";
+import type { GraphVerificationProgress } from "./graphVerification";
 import type {
   ExecutionContext,
   ExplainEmptyResult,
@@ -52,7 +52,7 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
 import type { ByHandCommand, Commands } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
@@ -85,8 +85,9 @@ export type { Backend } from "./backendInterface";
 import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
-export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus, GitRemote } from "./backendTypes";
-import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
+export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
+export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus, GitRemote } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
 export function isTauri(): boolean {
@@ -125,7 +126,10 @@ type Args<K extends keyof Commands> = OneName<K> extends true
   : [never];
 
 class TauriBackend implements Backend {
-  private invoke!: <T, K extends CommandName = ByHandCommand>(cmd: K, args?: Record<string, unknown>) => Promise<T>;
+  private invoke!: {
+    <K extends keyof Commands>(cmd: K, args: Payload<K>): Promise<Commands[K]["result"]>;
+    <T, K extends CommandName = ByHandCommand>(cmd: K, args?: Record<string, unknown>): Promise<T>;
+  };
   private convertFileSrc!: (path: string, protocol?: string) => string;
   private ready: Promise<void>;
   private bindingGeneration = 0;
@@ -207,7 +211,7 @@ class TauriBackend implements Backend {
   private reportIpcPhase(command: string, phase: "slow" | "completed" | "failed", started: number) {
     if (this.ipcDiagnosticsUnavailable) return;
     const elapsedMs = Math.max(0, Math.round(performance.now() - started));
-    void this.invoke<void>("diagnostic_ipc_event", { command, phase, elapsedMs }).catch(() => {
+    void this.invoke("diagnostic_ipc_event", { command, phase, elapsedMs }).catch(() => {
       this.ipcDiagnosticsUnavailable = true;
     });
   }
@@ -222,7 +226,7 @@ class TauriBackend implements Backend {
 
   diagnosticTimingEvent(name: string, elapsedMs: number): Promise<void> {
     if (this.ipcDiagnosticsUnavailable) return Promise.resolve();
-    return this.invoke<void>("diagnostic_timing_event", { name, elapsedMs: Math.max(0, Math.round(elapsedMs)) }).catch(() => {
+    return this.invoke("diagnostic_timing_event", { name, elapsedMs: Math.max(0, Math.round(elapsedMs)) }).catch(() => {
       this.ipcDiagnosticsUnavailable = true;
     });
   }
@@ -238,13 +242,13 @@ class TauriBackend implements Backend {
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
-  ownerProtectionStatus() { return this.call<import("./ownerProtection").OwnerProtectionIssue | null>("owner_protection_status"); }
-  retryOwnerProtection(repair: boolean) { return this.call<import("./ownerProtection").OwnerProtectionIssue | null>("retry_owner_protection", { repair }); }
+  ownerProtectionStatus() { return this.call("owner_protection_status"); }
+  retryOwnerProtection(repair: boolean) { return this.call("retry_owner_protection", { repair }); }
   orphanDrafts() {
-    return this.call<{ id: string; old_root: string | null }[]>("orphan_drafts");
+    return this.call("orphan_drafts");
   }
   recoverOrphanDrafts(id: string, consumedLastId: number) {
-    return this.call<{ error: string | null; reloaded: { session: number; nextId: number } | null }>("recover_orphan_drafts", { id, consumedLastId });
+    return this.call("recover_orphan_drafts", { id, consumedLastId });
   }
   inspectGraphAccess(path: string) {
     return this.call<GraphAccessInspection>("inspect_graph_access", { path });
@@ -283,35 +287,35 @@ class TauriBackend implements Backend {
     return this.call<"android" | "ios" | "desktop">("app_platform");
   }
   listInstalledPlugins() {
-    return this.call<InstalledPluginRecord[]>("list_installed_plugins");
+    return this.call("list_installed_plugins");
   }
   installPlugin(manifestJson: string, wasm: Uint8Array) {
-    return this.call<InstalledPluginRecord>("install_plugin", {
+    return this.call("install_plugin", {
       manifestJson,
       wasmB64: bytesToBase64(wasm),
     });
   }
   uninstallPlugin(id: string, version: string) {
-    return this.call<void>("uninstall_plugin", { id, version });
+    return this.call("uninstall_plugin", { id, version });
   }
   async readPluginEntry(id: string, version: string) {
     const buffer = await this.call<ArrayBuffer>("read_plugin_entry", { id, version });
     return new Uint8Array(buffer);
   }
   setPluginEnabled(id: string, version: string, enabled: boolean) {
-    return this.call<void>("set_plugin_enabled", { id, version, enabled });
+    return this.call("set_plugin_enabled", { id, version, enabled });
   }
   verifyPluginRegistry(indexJson: string, signatureB64: string) {
-    return this.call<void>("verify_plugin_registry", { indexJson, signatureB64 });
+    return this.call("verify_plugin_registry", { indexJson, signatureB64 });
   }
   loadPluginRegistryCache() {
-    return this.call<PluginRegistryCacheLoad>("load_plugin_registry_cache");
+    return this.call("load_plugin_registry_cache");
   }
   storePluginRegistryCache(
     indexJson: string,
     signature: string
   ) {
-    return this.call<void>("store_plugin_registry_cache", {
+    return this.call("store_plugin_registry_cache", {
       indexJson,
       signature,
     });
@@ -323,7 +327,7 @@ class TauriBackend implements Backend {
     return this.call<void>("close_graph_window");
   }
   trayApply() {
-    return this.call<TrayStatus>("tray_apply");
+    return this.call("tray_apply");
   }
   openDevtools() {
     return this.call<void>("tine_open_devtools");
@@ -428,7 +432,7 @@ class TauriBackend implements Backend {
   onGraphOpenWaiting(cb: (saving: string) => void) { return this.on("graph-open-waiting", cb); }
   onGraphOpenOwnerWaiting(cb: (progress: string) => void) { return this.on("graph-open-owner-waiting", cb); }
   legacyDraftsFile() {
-    return this.call<string | null>("legacy_drafts_file");
+    return this.call("legacy_drafts_file");
   }
   guidePages() {
     return this.call<GuidePage[]>("guide_pages");
@@ -995,10 +999,10 @@ class TauriBackend implements Backend {
     return this.call<void>("git_app_lifecycle", { foreground });
   }
   getBackupKeep() {
-    return this.call<number>("get_backup_keep");
+    return this.call("get_backup_keep");
   }
   setBackupKeep(keep: number) {
-    return this.call<void>("set_backup_keep", { keep });
+    return this.call("set_backup_keep", { keep });
   }
   getCaptureEnterFiles() {
     return this.call("get_capture_enter_files");
@@ -1016,13 +1020,13 @@ class TauriBackend implements Backend {
     return this.call<void>("set_watch_mode", { mode });
   }
   listBackups() {
-    return this.call<BackupInfo[]>("list_backups");
+    return this.call("list_backups");
   }
   deleteOldBackups(id: string) {
-    return this.call<void>("delete_old_backups", { id });
+    return this.call("delete_old_backups", { id });
   }
   restoreBackup(id: string, _kind: "replace-page", consumedLastId: number) {
-    return this.call<{ error: string | null; reloaded: { session: number; nextId: number } | null }>(
+    return this.call(
       "restore_backup", { id, consumedLastId });
   }
   loadSession() {
@@ -1038,42 +1042,42 @@ class TauriBackend implements Backend {
     return this.call<"durable" | "published-unsynced">("save_workspaces", { data });
   }
   gpuEnv() {
-    return this.call<GpuEnv>("gpu_env");
+    return this.call("gpu_env");
   }
   takeDataHomeFallbackNotice() {
-    return this.call<{ relocated_to: string | null; volatile: boolean } | null>("take_data_home_fallback_notice");
+    return this.call("take_data_home_fallback_notice");
   }
   debugInfo() {
-    return this.call<DebugInfo>("debug_info");
+    return this.call("debug_info");
   }
   debugLog(line: string) {
-    return this.call<void>("debug_log", { line });
+    return this.call("debug_log", { line });
   }
   diagnosticReport(buildCommit: string, buildTime: string) {
-    return this.call<DiagnosticReport>("diagnostic_report", { buildCommit, buildTime, renderer: renderStallSnapshot() });
+    return this.call("diagnostic_report", { buildCommit, buildTime, renderer: renderStallSnapshot() });
   }
   saveDiagnosticReport(buildCommit: string, buildTime: string) {
-    return this.call<boolean>("save_diagnostic_report", { buildCommit, buildTime, renderer: renderStallSnapshot() });
+    return this.call("save_diagnostic_report", { buildCommit, buildTime, renderer: renderStallSnapshot() });
   }
   clearDiagnostics() {
     clearRenderStalls();
-    return this.call<void>("clear_diagnostics");
+    return this.call("clear_diagnostics");
   }
-  createGraphVerification(operationId: string) { return this.call<GraphVerificationReport>("create_graph_verification", { operationId }); }
-  cancelGraphVerification(operationId: string) { return this.call<void>("cancel_graph_verification", { operationId }); }
-  saveGraphVerificationReport(text: string) { return this.call<boolean>("save_graph_verification_report", { text }); }
+  createGraphVerification(operationId: string) { return this.call("create_graph_verification", { operationId }); }
+  cancelGraphVerification(operationId: string) { return this.call("cancel_graph_verification", { operationId }); }
+  saveGraphVerificationReport(text: string) { return this.call("save_graph_verification_report", { text }); }
   onGraphVerificationProgress(cb: (progress: GraphVerificationProgress) => void) { return this.on("graph-verification-progress", cb); }
   diagnosticSessionActive(active: boolean) {
-    return this.call<void>("diagnostic_session_active", { active });
+    return this.call("diagnostic_session_active", { active });
   }
   diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields: DiagnosticFrontendFields = {}) {
-    return this.call<void>("diagnostic_frontend_event", { kind, ...fields });
+    return this.call("diagnostic_frontend_event", { kind, ...fields });
   }
   localClock() {
     return this.call<{ offset_minutes: number; unix_ms: number }>("local_clock");
   }
   appArchitecture() {
-    return this.call<string>("app_architecture");
+    return this.call("app_architecture");
   }
   watcherLatencyRecent() {
     return this.call<unknown[]>("watcher_latency_recent");

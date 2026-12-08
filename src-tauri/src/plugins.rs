@@ -17,14 +17,17 @@ const REGISTRY_PUBLIC_KEY: [u8; 32] = [
 ];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct PluginRegistryCacheEnvelope {
+    #[cfg_attr(test, ts(type = "1"))]
     schema_version: u8,
     index_json: String,
     signature: String,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum PluginRegistryCacheLoad {
     Absent,
@@ -109,7 +112,7 @@ fn store_plugin_registry_cache_at(
     })
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn load_plugin_registry_cache(app: tauri::AppHandle) -> PluginRegistryCacheLoad {
     crate::settings::settings_path(&app).map_or_else(
         || unsafe_cache("no app-data dir"),
@@ -117,7 +120,7 @@ pub(crate) fn load_plugin_registry_cache(app: tauri::AppHandle) -> PluginRegistr
     )
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn store_plugin_registry_cache(
     index_json: String,
     signature: String,
@@ -128,6 +131,7 @@ pub(crate) async fn store_plugin_registry_cache(
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstalledPluginRecord"))]
 pub(crate) struct InstalledPlugin {
     id: String,
     version: String,
@@ -628,7 +632,7 @@ fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn verify_plugin_registry(
     index_json: String,
     signature_b64: String,
@@ -688,7 +692,7 @@ fn plugin_states_at(path: &Path) -> Result<std::collections::HashMap<String, Plu
 /// Persist an immutable plugin version. Installation never executes the guest and
 /// leaves it disabled; enabling is a separate explicit action after the frontend
 /// has validated the complete manifest and WebAssembly ABI.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn install_plugin(
     manifest_json: String,
     wasm_b64: String,
@@ -725,7 +729,7 @@ fn install_plugin_blocking(
 /// version before deleting bytes so a crash cannot leave startup pointing at a
 /// half-removed plugin. Per-plugin settings are retained while another version
 /// remains and removed with the last version. Graph files are never in scope.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn uninstall_plugin(
     id: String,
     version: String,
@@ -748,7 +752,7 @@ pub(crate) async fn uninstall_plugin(
 /// malformed, missing or oversized packages are omitted. Storage/recovery
 /// failures propagate; an unreadable or unparseable device
 /// settings file is an error, never silently "all disabled". Cost O(installed wasm bytes).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn list_installed_plugins(
     app: tauri::AppHandle,
 ) -> Result<Vec<InstalledPlugin>, String> {
@@ -847,7 +851,7 @@ pub(crate) fn read_plugin_entry(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_plugin_enabled(
     id: String,
     version: String,
@@ -1073,6 +1077,14 @@ mod tests {
             load_plugin_registry_cache_at(&path),
             PluginRegistryCacheLoad::Envelope { .. }
         ));
+        let wire = serde_json::to_value(load_plugin_registry_cache_at(&path)).unwrap();
+        assert_eq!(
+            wire,
+            serde_json::json!({
+                "kind": "envelope",
+                "envelope": envelope(SIGNED_CONTROL_INDEX, SIGNED_CONTROL_SIGNATURE),
+            })
+        );
     }
 
     #[test]

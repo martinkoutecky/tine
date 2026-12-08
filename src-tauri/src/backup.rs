@@ -11,13 +11,11 @@ use tine_store::{is_asset_sidecar, is_graph_text, Area, RestoreFile, Store};
 
 mod archive;
 mod naming;
-mod old_locations;
-pub(crate) use old_locations::delete_old_backups;
+pub(crate) mod old_locations;
 #[cfg(test)]
 use old_locations::delete_old_snapshots;
 use old_locations::{old_backup_roots, old_backup_selection};
-mod restore;
-pub(crate) use restore::restore_backup;
+pub(crate) mod restore;
 pub(crate) use restore::restore_hosted;
 pub(crate) use restore::RestoreReply;
 
@@ -1335,21 +1333,24 @@ fn retention_keep_at(settings: &std::path::Path) -> Option<usize> {
 /// name are distinct entries. `status`: `ok`, `damaged` (not restorable) or
 /// `unsupported` (written by a Tine this build does not understand).
 #[derive(Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct BackupInfo {
     id: String,
     stamp: String,
     files: usize,
+    #[cfg_attr(test, ts(type = "\"ok\" | \"damaged\" | \"unsupported\""))]
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     old_root: Option<String>,
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn get_backup_keep(app: tauri::AppHandle) -> usize {
     backup_keep(&app)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_backup_keep(
     keep: usize,
     app: tauri::AppHandle,
@@ -1384,7 +1385,7 @@ fn backup_base_for_root(app: &tauri::AppHandle, root: &std::path::Path) -> Optio
     Some(data_dir.join("backups").join(root_backup_id(root)))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_backups(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
