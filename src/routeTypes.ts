@@ -23,7 +23,7 @@ export type DayDestination = {
   readonly proposed: boolean;
 };
 
-type PageLocation = NamedPageLocation | DayDestination;
+export type PageLocation = NamedPageLocation | DayDestination;
 
 /** The page address supplied to a route, including any file or day the caller holds. */
 export type PageTarget = (NamedPageLocation & PageTargetBrand) | DayDestination;
@@ -31,6 +31,19 @@ export type PageTarget = (NamedPageLocation & PageTargetBrand) | DayDestination;
 /** Carry the caller's address as given, with no lookup or copy. */
 export function pageTarget<T extends PageLocation & { kind?: "page"; block?: string; blockPos?: number[] }>(location: T): T & PageTargetBrand {
   return location as T & PageTargetBrand;
+}
+
+export function file<P extends string>(path: P extends "" ? never : P, name: string, pageKind: PageKind, block?: string) {
+  const location = { path: path as string, name, pageKind, ...(block === undefined ? {} : { block }) };
+  return location as typeof location & PageTargetBrand;
+}
+
+export function stored<T extends Extract<Route, { kind: "page" }>>(route: T): T & PageTargetBrand {
+  return route as T & PageTargetBrand;
+}
+
+export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: string }, block?: string) {
+  return ref.path ? file(ref.path, ref.page, ref.pageKind, block) : pageTarget({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block });
 }
 
 function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
@@ -73,7 +86,7 @@ export type RenameTarget = PageLocation & { expectedPath?: string };
 
 /** Where a page now lives, for a view that showed `page`; null when it is not
  *  the page that moved. A rename's one answer for views of a moved page. */
-export type PageFollower = (page: PageLocation) => PageTarget | null;
+export type PageFollower = (page: PageLocation) => PageLocation | null;
 
 export type QueryPresentation = ViewKind;
 

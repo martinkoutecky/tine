@@ -4,7 +4,8 @@ import { t, msg, render } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { For, Match, Show, Switch, createMemo, type JSX } from "solid-js";
 import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type QueryStatistics, type ViewKind, querySummary } from "./index";
-import { pageTarget, open, whereOf } from "../navigation";
+import { open, whereOf } from "../navigation";
+import { file, pageTarget } from "../routeTypes";
 import { fieldLabel, isFieldId } from "../sheet";
 import { openPagePropertiesFromRow } from "../queryPageProps";
 
@@ -22,17 +23,19 @@ export function QueryResultsRegion(props: { children: JSX.Element }): JSX.Elemen
 
 export type QueryView = ViewKind;
 
+/** A reference-only page row has no file. */
+export function queryPageTarget(row: Pick<PageRow, "path" | "name" | "kind">, emptyPath?: "") {
+  return row.path ? file(row.path, row.name, row.kind) : pageTarget({ name: row.name, pageKind: row.kind, path: emptyPath });
+}
+
 /** A page-anchored answer (K16): pages, not degenerate empty block groups.
  *  Table columns come off the rows' own page properties via `query_run`, never
  *  a name-only row. Search/List show titles, the page's properties as text and a pencil editor;
  *  columns only affect Table. Cost O(returned rows and displayed cells). */
 export function QueryPageRows(props: { rows: PageRow[]; view: QueryView; groupBy?: string; columns?: string[] }): JSX.Element {
-  // A reference-only page row has no file (path `""`, D-20261102-CM4 A15):
-  // it opens by name.
-  const target = (row: PageRow) => pageTarget({ name: row.name, pageKind: row.kind, path: row.path || undefined });
   const openRow = (row: PageRow, event: MouseEvent) => {
     event.stopPropagation();
-    open(target(row), whereOf(event));
+    open(queryPageTarget(row), whereOf(event));
   };
   const fieldName = (field: string) => field.replace(/^prop:/, "");
   const value = (row: PageRow, field: string): string => pageRowFieldValue(row, row, field);

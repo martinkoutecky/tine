@@ -38,7 +38,7 @@ import {
   queryScopedDisplayPropertyPatch,
 } from "./index";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
-import { pageTarget, type QueryPresentation, type QueryRoute } from "../routeTypes";
+import { blockPageTarget, type QueryPresentation, type QueryRoute } from "../routeTypes";
 import type {
   MatchSpan,
   PageDto,
@@ -82,7 +82,7 @@ import { readLatestOr, readOr } from "../resourceRead";
 import { documentOf } from "../windowRealm";
 import { focusableElements } from "../components/focusableElements";
 import type { QueryTextDialect } from "./index";
-import { QueryOgHint } from "./QueryResultParts";
+import { QueryOgHint, queryPageTarget } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";
 import { DialogActions } from "../components/DialogActions";
 import { createGraphResource } from "../graphResource";
@@ -1005,8 +1005,8 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     queueMicrotask(() => advancedButton?.focus());
   };
   const hitTarget = (hit: QueryHit): OpenTarget => hit.entity === "page"
-    ? pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path || undefined })
-    : pageTarget({ name: hit.page, pageKind: hit.kind, path: hit.path || undefined, block: blockDtoExternalId(hit.block) });
+    ? queryPageTarget(hit.page)
+    : blockPageTarget({ page: hit.page, pageKind: hit.kind, path: hit.path || undefined }, blockDtoExternalId(hit.block));
   const openHit = (hit: QueryHit, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey">) => {
     const where = event ? whereOf(event) : "here";
     // GH #796 (Settings > Search results open in > This tab): the plain gesture

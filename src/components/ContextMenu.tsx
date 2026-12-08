@@ -20,7 +20,7 @@ import { isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly } from
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { isGuidePageName } from "../guide";
 import { pageTargetMatchesLoaded, current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { loadedDayDestination, pageTarget, type PageTarget } from "../routeTypes";
+import { blockPageTarget, file, loadedDayDestination, pageTarget, type PageTarget } from "../routeTypes";
 import "../graph"; // installs the document rename's navigation refresh handler
 import { backend } from "../backend";
 import { setPageProperty } from "../document";
@@ -656,7 +656,7 @@ function BlockRefMenu(props: {
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
-  const block = () => pageTarget({ name: props.page, pageKind: props.pageKind, block: props.uuid, path: props.path });
+  const block = () => blockPageTarget(props, props.uuid);
   const items = [
     { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(block(), "sidebar") },
     { label: msg("context-menu-ui-go-to-block"), run: () => open(block(), "here", { show: "in-page" }) },
@@ -786,7 +786,7 @@ function PageMenu(props: {
   const openedInstance = pageInstanceGeneration(props.name);
   const openedPath = openedPage?.id;
   const path = props.path;
-  const target = (): PageTarget => pageTarget({ name: props.name, pageKind: props.pageKind, ...(path ? { path } : {}) });
+  const target = (): PageTarget => path ? file(path, props.name, props.pageKind) : pageTarget({ name: props.name, pageKind: props.pageKind });
   const named = createNamedResolution(() => path ? undefined : target());
   const namedPath = () => {
     const answer = named();
@@ -1101,7 +1101,7 @@ function RenamePage(props: {
       const renamed = await renameOrMergePage(from, next, target, (refreshed) => { current = ownedWhen(refreshed, live); }, (done) => finished(done === "merged"));
       if (renamed === "cancelled") return;
       if (typeof renamed === "object" && "moved" in renamed) {
-        if (current()) open(pageTarget({ name: renamed.moved, pageKind: renamed.kind, path: renamed.path }), "here", { router });
+        if (current()) open(file(renamed.path, renamed.moved, renamed.kind), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(renamed, from, next);

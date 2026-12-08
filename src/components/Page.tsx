@@ -12,7 +12,7 @@ import {
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
 } from "../navigation";
-import { loadedDayDestination, pageTarget as routePageTarget, type PageTarget } from "../routeTypes";
+import { file, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -77,7 +77,7 @@ installPageIdentityNavigation((from, to) => {
   // The document working set publishes the new logical name afterward.
   renamePageInNavigation(from, to);
   rewritePageTargetAcrossPanes(from, to);
-  rewritePageTargetAcrossPanes(routePageTarget({ name: from.name, pageKind: from.pageKind }), to);
+  rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
   followChangedIdentity(from, to);
 });
 
@@ -563,8 +563,8 @@ export function PageView(): JSX.Element {
             // is a journal day is the store's answer for its path). Adopt the file's
             // spelling and kind in tabs, Recent, and the route before loading it.
             if (r.path && dto?.id && routeAdoptsRead(r, dto)) {
-              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
-              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
+              const from = file(r.path, r.name, r.pageKind);
+              const to = file(dto.id, dto.name, dto.kind);
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               router.rewritePageTarget(from, to);
@@ -576,8 +576,8 @@ export function PageView(): JSX.Element {
                   && loadedPage(r.name)?.id === dto.id) {
                 throw new Error("The selected physical page has an active edit or conflicting identity.");
               }
-              const from = routePageTarget({ name: r.name, pageKind: r.pageKind, path: r.path });
-              const to = routePageTarget({ name: dto.name, pageKind: dto.kind, path: dto.id });
+              const from = file(r.path, r.name, r.pageKind);
+              const to = file(dto.id, dto.name, dto.kind);
               renamePageInNavigation(from, to);
               followChangedIdentity(from, to);
               rewritePageTargetAcrossPanes(from, to);
@@ -588,9 +588,9 @@ export function PageView(): JSX.Element {
               throw new Error("The selected physical page is no longer available at that path.");
             }
             if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
-              const to = routePageTarget({ name: dto.name, pageKind: dto.kind });
+              const to = { name: dto.name, pageKind: dto.kind };
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
-              rewritePageTargetAcrossPanes(routePageTarget(r), to);
+              rewritePageTargetAcrossPanes(stored(r), to);
               return;
             }
             // Core page identity is Unicode-case-insensitive while display names
@@ -604,7 +604,7 @@ export function PageView(): JSX.Element {
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
             }
-            const page = dto ?? pageForMissingTarget(routePageTarget(r));
+            const page = dto ?? pageForMissingTarget(stored(r));
             if (!page) return;
             const refusal = loadRoutedPage(page);
             if (refusal) {
@@ -616,7 +616,7 @@ export function PageView(): JSX.Element {
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
-          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(routePageTarget(r), loadedPage(r.name))) return;
+          if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(stored(r), loadedPage(r.name))) return;
         }
         if (!owned()) return;
         setLoadedRoute(r);
@@ -934,10 +934,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   // GH #845: zooming into a comment (a link, a search result) shows a hidden margin.
   createEffect(() => revealCommentMarginFor(props.id));
   const pageKind = () => loadedPage(pageName())?.kind ?? "page";
-  const pageTarget = () => {
-    const owner = pageByName(pageName());
-    return owner ? pageTargetFromFeedPage(owner) : routePageTarget({ name: pageName(), pageKind: pageKind() });
-  };
+  const pageTarget = () => pageTargetFromFeedPage(pageByName(pageName()) ?? { name: pageName(), kind: pageKind() });
   const editSurface = () => paneSurface(pane.paneId);
   const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
   const owner = createOutlineOwner({ surface: editSurface(), scope });
@@ -1112,7 +1109,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       });
       if (outcome === "cancelled") return;
       if (typeof outcome === "object" && "moved" in outcome) {
-        if (stillOnRenameTab()) open(routePageTarget({ name: outcome.moved, pageKind: outcome.kind, path: outcome.path }), "here", { router });
+        if (stillOnRenameTab()) open(file(outcome.path, outcome.moved, outcome.kind), "here", { router });
         return;
       }
       const message = renameOutcomeMessage(outcome, from, next);

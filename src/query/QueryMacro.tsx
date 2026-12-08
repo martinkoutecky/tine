@@ -52,7 +52,7 @@ import { visibleBlockExcerpt } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
-import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, type QueryView } from "./QueryResultParts";
+import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";
 import type { Format, QueryHit, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "../queryResultCache";
 import { bothFamilies } from "../queryTwin";
@@ -64,7 +64,8 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { pageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { blockPageTarget } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
   boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
@@ -1324,9 +1325,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 type="button"
                                 class="query-search-page"
                                 onMouseDown={linkMouseDown}
-                                onClick={(e) => open(pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }), whereOf(e))}
+                                onClick={(e) => open(queryPageTarget(hit.page, ""), whereOf(e))}
                                 onAuxClick={(e) => linkAuxClick(e, () =>
-                                  open(pageTarget({ name: hit.page.name, pageKind: hit.page.kind, path: hit.page.path }), "background"))}
+                                  open(queryPageTarget(hit.page, ""), "background"))}
                               >
                                 <span class="switcher-kind">{hit.page.kind}</span>
                                 <span>{hit.display_text}</span>
@@ -1345,7 +1346,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
-                                  open(pageTarget({ name: bh.page, pageKind: bh.kind, path: bh.path, ...(bh.block.page_preamble ? {} : { block: blockDtoExternalId(bh.block) }) }), "background");
+                                  open(blockPageTarget({ page: bh.page, pageKind: bh.kind, path: bh.path }, bh.block.page_preamble ? undefined : blockDtoExternalId(bh.block)), "background");
                                 })}
                               >
                                 <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,

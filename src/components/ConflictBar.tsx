@@ -3,7 +3,8 @@ import { t, msg } from "../i18n";
 import { For, Show, type JSX } from "solid-js";
 import { conflictReason, conflicts, pageByName, resolveConflict } from "../document";
 import { liveConflictForPage, requestConflictReview } from "../liveConflicts";
-import { pageTarget, open } from "../navigation";
+import { open } from "../navigation";
+import { file } from "../routeTypes";
 import { DiskOrMineChoice } from "./DiskOrMineChoice";
 
 // Global save-conflict surface. The page host refuses to overwrite a file that
@@ -33,7 +34,7 @@ export function ConflictBar(): JSX.Element {
                   if (!c) return;
                   // Opens the page when it is not the current one (a no-op when it
                   // is), then brings its resolver into view (GH #858).
-                  open(pageTarget({ name: c.page_name, pageKind: c.kind, path: c.page_path }));
+                  open(file(c.page_path, c.page_name, c.kind));
                   requestConflictReview(c.page_path);
                 }}>{t("conflict-bar-review")}</button>
                 </span>
