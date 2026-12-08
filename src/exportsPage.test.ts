@@ -47,6 +47,35 @@ describe("the exports page (contract: export-definitions.md)", () => {
     expect(created.calls).toEqual([]);
   });
 
+  it("chooses the same marked destination in every locale", async () => {
+    const fixtures = [
+      { names: ["Shared things"], expected: "Shared things" },
+      { names: ["ALPHA", "alpha"], expected: "ALPHA" },
+      { names: ["alpha", "ALPHA"], expected: "ALPHA" },
+      { names: ["Åland", "Äland"], expected: "Äland" },
+      { names: ["Älmhult", "Zebra"], expected: "Zebra" },
+      { names: ["Chata", "Hrad"], expected: "Chata" },
+      { names: ["Page 2", "Page 10"], expected: "Page 10" },
+      { names: ["日本", "中文"], expected: "中文" },
+      { names: ["🍎Start", "Notes"], expected: "Notes" },
+      { names: ["!Notes", "Notes"], expected: "!Notes" },
+      { names: ["🍎Start", "!Notes"], expected: "!Notes" },
+      { names: ["Işık", "İpek"], expected: "Işık" },
+    ];
+    const nativeLocaleCompare = String.prototype.localeCompare;
+    const localeCompare = vi.spyOn(String.prototype, "localeCompare");
+    for (const locale of ["en-US", "cs-CZ", "sv-SE", "tr-TR", "en-US-u-va-posix"]) {
+      localeCompare.mockImplementation(function (this: string, other, locales, options) {
+        return nativeLocaleCompare.call(this, other, locales ?? locale, options);
+      });
+      for (const { names, expected } of fixtures) {
+        engine(names, () => { throw new Error("must not look for a free name"); });
+        expect.soft(await ensureExportsPage(), `${locale}: ${names.join(", ")}`).toBe(expected);
+      }
+    }
+    expect(created.calls).toEqual([]);
+  });
+
   it("never overwrites a user's page of the default name", async () => {
     engine([], (name) => name === "Exports" ? { name: "Exports", blocks: [] } : absent);
     expect(await ensureExportsPage()).toBe("Exports 2");

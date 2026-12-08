@@ -40,7 +40,7 @@ export async function locateExportsPages(): Promise<string[]> {
   return result.kind === "current" && result.value.answer.anchor === "page" ? result.value.answer.pages.map((page) => page.name) : [];
 }
 
-/** The exports page's name: the one the marker locates (first by name when several carry it), else a new
+/** The exports page's name: the smallest marked name by UTF-16 code units, else a new
  *  page "Exports" (or "Exports 2", ...: a page of that name the user already has is never overwritten, because
  *  createPage refuses an existing file without a base revision). Throws with a reason a toast can show. */
 export async function ensureExportsPage(): Promise<string> {
@@ -48,7 +48,7 @@ export async function ensureExportsPage(): Promise<string> {
   const owner = graphOwner();
   const located = await locateExportsPages();
   if (!bindingCurrent(binding)) throw new Error("graph-changed");
-  if (located.length) return [...located].sort((a, b) => a.localeCompare(b))[0];
+  if (located.length) return located.reduce((first, name) => name < first ? name : first);
   // The graph's preferred format spells the marker, as Today's sections do (createPage writes by it).
   const format: Format = graphConfig().preferred_format;
   for (let n = 1; n < 100; n += 1) {
