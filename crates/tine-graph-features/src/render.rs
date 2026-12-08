@@ -1950,13 +1950,12 @@ const APP_JS: &str = r#"(function () {
     }).join('');
     return '<div class="sec"><h3>' + esc(title) + '</h3><ul>' + lis + '</ul></div>';
   }
-  function byTitleAsc(a, b) { return a.title < b.title ? -1 : a.title > b.title ? 1 : 0; }
-  function byTitleDesc(a, b) { return a.title < b.title ? 1 : a.title > b.title ? -1 : 0; }
+  function compareSidebarTitles(a, b) { return comparePageListNames(a.title, b.title); }
   function renderPages() {
     if (!nav) return;
     var favs = pages.filter(function (p) { return p.favorite; });
-    var journals = pages.filter(function (p) { return p.journal; }).slice().sort(byTitleDesc);
-    var plain = pages.filter(function (p) { return !p.journal; }).slice().sort(byTitleAsc);
+    var journals = pages.filter(function (p) { return p.journal; }).sort(function (a, b) { return compareSidebarTitles(b, a); });
+    var plain = pages.filter(function (p) { return !p.journal; }).sort(compareSidebarTitles);
     nav.innerHTML = section('Favorites', favs) + section('Journals', journals) + section('Pages', plain);
   }
 
@@ -2170,7 +2169,8 @@ pub(crate) fn publish_graph(
         "fuse.min.js",
         include_str!("../assets/fuse.min.js").as_bytes(),
     )?;
-    emit("app.js", APP_JS.as_bytes())?;
+    let order = include_str!("../assets/page-list-names.mjs").trim_start_matches("export ");
+    emit("app.js", ["{\n", order, APP_JS, "}\n"].concat().as_bytes())?;
     emit("enhance.js", ENHANCE_JS.as_bytes())?;
     let favorites: HashSet<&str> = favorites.iter().map(|s| s.as_str()).collect();
 
@@ -2340,10 +2340,10 @@ pub(crate) fn publish_graph(
     );
     emit("search-index.js", data.as_bytes())?;
 
-    // Keep the alphabetical page list separately discoverable. When the public
-    // set contains Welcome to Tine, index.html is that actual rendered page and
-    // every persistent Home link targets its slug. Without it, retain the old
-    // page-list index as a safe fallback.
+    // Keep the byte-ordered directory discoverable as the script-free fallback.
+    // When the public set contains Welcome to Tine, index.html is that rendered
+    // page and every persistent Home link targets its slug. Without it, use the
+    // page-list index.
     let main = format!(
         "<h1 class=\"page\">Pages</h1><ul class=\"outline index-list\">{}</ul>\
 <footer>Published with Tine</footer>",

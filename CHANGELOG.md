@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- The standalone HTML sidebar lists Page 2 before Page 10 and ignores case, as the app's page lists do.
 - Tables, boards, formulas and the property panel treat `Status` and `status`, or `due_date` and `due-date`, as one field. A cell edit keeps the spelling in the row's property line.
 - Trash placement recognizes a single trailing slash in a configured pages or journals folder.
 - Tagged pages, alias groups, namespace lists and the Linked References filter chips sort names without regard to case and put Page 2 before Page 10, as All pages does.
