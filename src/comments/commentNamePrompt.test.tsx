@@ -4,6 +4,7 @@
 // written either way; nothing is asked without git, with a name, after a
 // decline, or before the facts are known.
 import { openCommentThread } from "../tests/commentEntry";
+import { gitStatus } from "../tests/gitStatus";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -183,7 +184,7 @@ describe("no prompt", () => {
   });
 
   it("while the git answer has not arrived: the comment is written at once and the question is sent", async () => {
-    const status = vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue({ available: true, repository: true, interval_minutes: 45 });
+    const status = vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue(gitStatus({ interval_minutes: 45 }));
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: undefined });
     commentOnRenderedSelection(HELD);

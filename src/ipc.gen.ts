@@ -2,12 +2,70 @@
 
 export type ClipboardAssetFile = { path: string, name: string, size: number, };
 export type ClipboardFileList = { files: Array<ClipboardAssetFile>, skipped: number, truncated: boolean, };
+export type CloneResult = { "kind": "cloned", root: string, } | { "kind": "auth-required" };
 export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
 export type DefenderHint = { show: boolean, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type ExclusionOutcome = { "outcome": "added" } | { "outcome": "declined" } | { "outcome": "failed", code: number | null, message: string, };
+export type GitStatus = { 
+/**
+ * Git features exist here: always in the app (all five targets, slice 3);
+ * the browser mock and a published graph send `false`.
+ */
+available: true, 
+/**
+ * The graph is inside a git work tree.
+ */
+repository: boolean, branch: string | null, 
+/**
+ * Why autocommit cannot run, when it cannot (`code`, message).
+ */
+unusable: [string, string] | null, policy: Policy, interval_minutes: number, last: LastAttempt, 
+/**
+ * The tracked remote (read from the repository config), when sync can
+ * run here.
+ */
+remote: Remote | null, 
+/**
+ * Why the sync options are refused (`code`, message), when they are.
+ */
+sync_unusable: [string, string] | null, line_endings: LineEndingsProbe | null, 
+/**
+ * The username this device signed in with for the remote's host.
+ */
+signed_in: string | null, setup_pending: boolean, };
 export type GraphFolderPickResult = { status: string, path: string | null, };
+export type LastAttempt = { 
+/**
+ * One `.gitignore` setup event, retained for this worker's lifetime so
+ * Settings can disclose the changed file even when opened after the
+ * initial bind: the file, the lines added (or attempted, on failure).
+ */
+gitignore_added: string | null, gitignore_lines: Array<string>, gitignore_failed: boolean, 
+/**
+ * Maintenance waits for retry; this is separate from a commit refusal.
+ */
+repack_deferred: boolean, 
+/**
+ * Unix seconds of the last autocommit this process made.
+ */
+committed_at: number | null, commit: string | null, 
+/**
+ * The last refusal (`Unusable::code`) and its message.
+ */
+refused: [string, string] | null, 
+/**
+ * A lock stayed held through several cycles: probably
+ * left by a crash. Settings names it.
+ */
+stale_lock: string | null, 
+/**
+ * The held `index.lock` looks stale ([`super::git_stale_lock`]): Settings
+ * and the app's notice offer to remove it. Tine never removes it unasked.
+ */
+stale_lock_offer: StaleLock | null, sync: SyncStatus, };
+export type LineEndingsProbe = { safe: boolean, differing: number, sample: string | null, reason: string | null, };
 export type LinkDelivery = { "kind": "url", url: string, } | { "kind": "target", target: LinkTarget, };
 export type LinkRequest = { graph?: string | null, page?: string | null, block?: string | null, };
 export type LinkTarget = { root: string, displayRoot: string, graphId: string | null, name: string | null, pageKind: "journal" | "page" | null, path: string | null, block: string | null, error: string | null, };
@@ -25,6 +83,12 @@ path: string | null,
  */
 ext: string | null, };
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
+export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
+export type Remote = { name: string, url: string, 
+/**
+ * `https://host[:port]` for an HTTPS remote: what a token is kept for.
+ */
+https_origin: string | null, };
 export type ShareContent = { source: "android" | "ios", created: number | null, text: string | null, title: string | null, url: string | null, resources: Array<ShareResource>, };
 export type ShareInboxItem = { intake: ShareIntakeItem, recovery: ShareRecovery | null, };
 export type ShareInboxWireListing = { items: Array<ShareInboxItem>, 
@@ -80,6 +144,49 @@ export type ShareResource = {
  * Absolute path of the resource file, for `import_asset`.
  */
 path: string, name: string | null, type: string | null, };
+export type StaleLock = { path: string, 
+/**
+ * Unix seconds of the lock's last modification.
+ */
+modified: number, 
+/**
+ * What the click must still find: the lock's size and times.
+ */
+token: string, };
+export type SyncStatus = { 
+/**
+ * A cycle is running now.
+ */
+running: boolean, 
+/**
+ * Unix seconds when the last cycle finished.
+ */
+at: number | null, 
+/**
+ * Its row ([`Cycle::code`]) and message, and the path it names.
+ */
+code: string | null, message: string | null, path: string | null, 
+/**
+ * Unix seconds of the last cycle that succeeded.
+ */
+ok_at: number | null, 
+/**
+ * Failed cycles in a row.
+ */
+failures: number, 
+/**
+ * The problem should show outside Settings too.
+ */
+persistent: boolean, 
+/**
+ * Raw-byte precondition for the repository-local autocrlf repair.
+ */
+line_endings: LineEndingsProbe | null, 
+/**
+ * Only on the app's notice (row `stale-lock`): the stale `index.lock`
+ * it offers to remove ([`crate::git_stale_lock`]).
+ */
+stale_lock?: StaleLock, };
 export type WatcherLatencyReceipt = { 
 /**
  * Process-wide receipt number.
@@ -139,6 +246,18 @@ export interface Commands {
   get_link_first_match: { args: Record<string, never>; result: boolean };
   get_smooth_scroll: { args: Record<string, never>; result: boolean };
   get_watch_mode: { args: Record<string, never>; result: string };
+  git_app_lifecycle: { args: { foreground: boolean }; result: void };
+  git_autocommit_status: { args: Record<string, never>; result: GitStatus };
+  git_clone_graph: { args: { dir: string; url: string }; result: CloneResult };
+  git_disable_line_endings: { args: Record<string, never>; result: GitStatus };
+  git_finish_setup: { args: { remoteUrl: string }; result: GitStatus };
+  git_init_graph: { args: { remoteUrl?: string | null }; result: GitStatus };
+  git_remove_stale_lock: { args: { token: string }; result: GitStatus };
+  git_setup_sign_in: { args: { url: string; username: string; token: string }; result: void };
+  git_sign_in: { args: { username: string; token: string }; result: GitStatus };
+  git_sign_out: { args: Record<string, never>; result: GitStatus };
+  git_sync_notice: { args: Record<string, never>; result: SyncStatus | null };
+  git_sync_now: { args: Record<string, never>; result: GitStatus };
   graph_link_identity: { args: { path?: string | null }; result: string };
   handoff_tine_link: { args: { target: LinkTarget }; result: boolean };
   list_known_graphs: { args: Record<string, never>; result: Array<DisplayKnownGraph> };
@@ -158,6 +277,7 @@ export interface Commands {
   set_app_bool: { args: { key: string; value: boolean }; result: void };
   set_app_string: { args: { key: string; value?: string | null }; result: void };
   set_capture_enter_files: { args: { value: boolean }; result: void };
+  set_git_autocommit: { args: { policy: Policy; intervalMinutes: number }; result: GitStatus };
   set_smooth_scroll: { args: { value: boolean }; result: void };
   set_system_bar_appearance: { args: { dark: boolean; background?: string | null }; result: void };
   set_ui_locale: { args: { locale: string }; result: void };
@@ -223,18 +343,6 @@ export type ByHandCommand =
   | "get_page_changes"
   | "get_page_last_changed"
   | "get_unlinked_refs"
-  | "git_app_lifecycle"
-  | "git_autocommit_status"
-  | "git_clone_graph"
-  | "git_disable_line_endings"
-  | "git_finish_setup"
-  | "git_init_graph"
-  | "git_remove_stale_lock"
-  | "git_setup_sign_in"
-  | "git_sign_in"
-  | "git_sign_out"
-  | "git_sync_notice"
-  | "git_sync_now"
   | "gpu_env"
   | "guide_pages"
   | "import_asset"
@@ -355,7 +463,6 @@ export type ByHandCommand =
   | "set_doc_mode_enter_for_new_block"
   | "set_enable_tooltip"
   | "set_favorites"
-  | "set_git_autocommit"
   | "set_guide_announced"
   | "set_journal_title_format"
   | "set_logical_outdenting"

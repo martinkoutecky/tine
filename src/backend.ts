@@ -52,8 +52,8 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
-import type { ByHandCommand, Commands } from "./ipc.gen";
+import type { PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus } from "./backendTypes";
+import type { ByHandCommand, Commands, Policy } from "./ipc.gen";
 export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
@@ -82,11 +82,11 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export type { Backend } from "./backendInterface";
+export type { Backend, GitAutocommitStatus } from "./backendInterface";
 import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
-export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus, GitRemote } from "./backendTypes";
+export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
 import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
@@ -338,10 +338,10 @@ class TauriBackend implements Backend {
   createGraph(dir: string, name: string) {
     return this.call<{ root: string; display_root: string }>("create_graph", { dir, name });
   }
-  gitCloneGraph(dir: string, url: string) { return this.call<import("./backendTypes").GitCloneResult>("git_clone_graph", { dir, url }); }
-  gitSetupSignIn(url: string, username: string, token: string) { return this.call<void>("git_setup_sign_in", { url, username, token }); }
-  gitInitGraph(remoteUrl?: string) { return this.call<GitAutocommitStatus>("git_init_graph", { remoteUrl: remoteUrl || null }); }
-  gitFinishSetup(remoteUrl: string) { return this.call<GitAutocommitStatus>("git_finish_setup", { remoteUrl }); }
+  gitCloneGraph(dir: string, url: string) { return this.call("git_clone_graph", { dir, url }); }
+  gitSetupSignIn(url: string, username: string, token: string) { return this.call("git_setup_sign_in", { url, username, token }); }
+  gitInitGraph(remoteUrl?: string) { return this.call("git_init_graph", { remoteUrl: remoteUrl || null }); }
+  gitFinishSetup(remoteUrl: string) { return this.call("git_finish_setup", { remoteUrl }); }
   suggestGraphName(dir: string) { return this.call<string>("suggest_graph_name", { dir }); }
   pageInventory() {
     return this.call<Served<import("./types").PageInventory>>("page_inventory");
@@ -957,7 +957,7 @@ class TauriBackend implements Backend {
   editCustomCss() { return this.call("edit_custom_css"); }
   editGlobalCss() { return this.call("edit_global_css"); }
   gitAutocommitStatus() {
-    return this.call<GitAutocommitStatus>("git_autocommit_status");
+    return this.call("git_autocommit_status");
   }
   getPageChanges(pageKey: string, path: string, currentText: string) {
     return this.call<import("./backendTypes").SeenPageChanges>("get_page_changes", { pageKey, path, currentText });
@@ -974,29 +974,29 @@ class TauriBackend implements Backend {
   forgetSeenState() {
     return this.call<void>("forget_seen_state");
   }
-  setGitAutocommit(policy: GitPolicy, intervalMinutes: number) {
-    return this.call<GitAutocommitStatus>("set_git_autocommit", { policy, intervalMinutes });
+  setGitAutocommit(policy: Policy, intervalMinutes: number) {
+    return this.call("set_git_autocommit", { policy, intervalMinutes });
   }
   gitSyncNow() {
-    return this.call<GitAutocommitStatus>("git_sync_now");
+    return this.call("git_sync_now");
   }
   gitDisableLineEndings() {
-    return this.call<GitAutocommitStatus>("git_disable_line_endings");
+    return this.call("git_disable_line_endings");
   }
   gitRemoveStaleLock(token: string) {
-    return this.call<GitAutocommitStatus>("git_remove_stale_lock", { token });
+    return this.call("git_remove_stale_lock", { token });
   }
   gitSyncNotice() {
-    return this.call<GitSyncStatus | null>("git_sync_notice");
+    return this.call("git_sync_notice");
   }
   gitSignIn(username: string, token: string) {
-    return this.call<GitAutocommitStatus>("git_sign_in", { username, token });
+    return this.call("git_sign_in", { username, token });
   }
   gitSignOut() {
-    return this.call<GitAutocommitStatus>("git_sign_out");
+    return this.call("git_sign_out");
   }
   gitAppLifecycle(foreground: boolean) {
-    return this.call<void>("git_app_lifecycle", { foreground });
+    return this.call("git_app_lifecycle", { foreground });
   }
   getBackupKeep() {
     return this.call<number>("get_backup_keep");

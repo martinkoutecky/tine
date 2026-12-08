@@ -93,48 +93,6 @@ export interface GpuEnv {
   packaged_by?: string | null;
 }
 
-/** Settings → Graph → Git (ADR 0078): the bound graph's autocommit and sync state. On a
- *  platform without git only `available: false` is sent. */
-export type GitPolicy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
-/** The last sync cycle (ADR 0078 §4): `code` is its refusal-table row. */
-export interface GitSyncStatus {
-  /** A cycle is running now. */
-  running: boolean;
-  /** Unix seconds when the last cycle finished. */
-  at: number | null;
-  code: string | null;
-  message: string | null;
-  /** The file a held or refused pull names. */
-  path: string | null;
-  /** Unix seconds of the last cycle that succeeded. */
-  ok_at: number | null;
-  failures: number;
-  /** Shown outside Settings too. */
-  persistent: boolean;
-  line_endings?: GitLineEndingsProbe | null;
-  /** Only on the notice's `stale-lock` row: the lock Tine offers to remove. */
-  stale_lock?: GitStaleLock | null;
-}
-/** An `index.lock` that looks left behind (empty, unchanged for 10 minutes, no Tine git operation running):
- *  Tine offers to remove it, and the click passes `token` back so the backend can recheck it is the same file. */
-export interface GitStaleLock {
-  path: string;
-  /** Unix seconds of its last change. */
-  modified: number;
-  token: string;
-}
-export interface GitLineEndingsProbe {
-  safe: boolean;
-  differing: number;
-  sample: string | null;
-  reason: string | null;
-}
-export interface GitRemote {
-  name: string;
-  url: string;
-  /** `https://host[:port]` when the remote takes a sign-in. */
-  https_origin: string | null;
-}
 /** Paths index roots, then each child list, in the exact currentText snapshot.
  * They are structural addresses, not runtime document ids or persisted id::. */
 export type SeenBlockPath = number[];
@@ -175,46 +133,6 @@ export interface SeenPageChanges {
     previous_sibling_path: SeenBlockPath | null;
   }[];
 }
-export type GitCloneResult = { kind: "cloned"; root: string } | { kind: "auth-required" };
-
-export type GitAutocommitStatus = (
-  | { available: true; interval_minutes: number }
-  | { available: false; interval_minutes?: never }
-) & {
-  /** The graph is inside a git work tree. */
-  repository?: boolean;
-  branch?: string | null;
-  /** Why Tine cannot commit here: [code, message]. */
-  unusable?: [string, string] | null;
-  policy?: GitPolicy;
-  last?: {
-    /** One `.gitignore` setup event, retained until the graph worker ends:
-     *  the file, and the lines added (or attempted, when it failed). */
-    gitignore_added?: string | null;
-    gitignore_lines?: string[];
-    gitignore_failed?: boolean;
-    repack_deferred?: boolean;
-    /** Unix seconds of this process's last autocommit. */
-    committed_at: number | null;
-    commit: string | null;
-    refused: [string, string] | null;
-    /** An `index.lock` held through several cycles over 30 minutes. */
-    stale_lock: string | null;
-    /** The held `index.lock` looks stale: Tine offers to remove it (GS-LOCK). */
-    stale_lock_offer?: GitStaleLock | null;
-    sync?: GitSyncStatus;
-  };
-  /** The tracked remote, when sync can run here. */
-  remote?: GitRemote | null;
-  /** Why the sync options are refused: [code, message]. */
-  sync_unusable?: [string, string] | null;
-  line_endings?: GitLineEndingsProbe | null;
-  /** The username signed in for the remote's host on this device. */
-  signed_in?: string | null;
-  /** Explicit setup still needs to publish its first commit to the empty remote. */
-  setup_pending?: boolean;
-};
-
 export interface BackupInfo {
   /** Present for an on-demand old-location snapshot; restore requires confirmation. */
   old_root?: string;
