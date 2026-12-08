@@ -2,16 +2,19 @@ import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { editingId, endEdit } from "../editorController";
+import { editingId, endEdit, startEditing } from "../editorController";
 import { initParser } from "../render/parse";
-import { blockRef, blockPositionRef, ensureBlockId, isDirty, pageByName, resetStore } from "../document";
+import { blockRef, blockPositionRef, ensureBlockId, flushAll, isDirty, pageByName, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
+import { refreshPageIndex, resetPageIndex } from "../pageIndex";
+import { pageTarget } from "../routeTypes";
 import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, openBlockInSidebar, rightSidebar, setRightSidebar, type SidebarItem } from "../ui";
 import { RightSidebar } from "./RightSidebar";
-import { current } from "../navigation";
+import { current, open } from "../navigation";
+import { openAsLoaded } from "./hostConflict.test.support";
 
 const page: PageDto = {
   name: "Sidebar test",
@@ -57,6 +60,146 @@ function mount(items: SidebarItem[] = [
   const dispose = render(() => <RightSidebar />, root);
   return { root, dispose };
 }
+
+describe("reopening a sidebar block", () => {
+  const uuid = "reopened-block";
+  const fileWithBlock = (name: string, id: string, raw: string): PageRead => ({
+    ...page, name, title: name, id,
+    blocks: [{ id: uuid, raw, collapsed: false, children: [] }],
+  });
+  const indexTwins = async (name: string, winner: string, other: string) => {
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "0", answer: { entries: [
+      { key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: winner, others: [other] } },
+    ] } });
+    await refreshPageIndex();
+  };
+
+  it.each([
+    { scenario: "a same-title copy", heldPage: "Shared title", openedPage: "Shared title", heldFile: "pages/copy.md", heldExists: true },
+    { scenario: "a move to another page", heldPage: "Old page", openedPage: "New page", heldFile: "pages/old.md", heldExists: true },
+    { scenario: "an external file rename", heldPage: "Renamed file", openedPage: "Renamed file", heldFile: "pages/old.md", heldExists: false },
+    { scenario: "restoring an empty file path", heldPage: "Restored", openedPage: "Restored", heldFile: "", heldExists: false },
+  ])("a card reopened without a file shows and edits what the name opens after $scenario", async ({ heldPage, openedPage, heldFile, heldExists }) => {
+    const openedFile = "pages/current-location.md";
+    const openedText = "Text from the file opened by name";
+    const editedText = "Edit on the reopened block";
+    const opened = fileWithBlock(openedPage, openedFile, openedText);
+    const held = fileWithBlock(heldPage, heldFile, "Text from the held file");
+    openAsLoaded(await bindTestHost());
+    const getPage = vi.spyOn(backend(), "getPage").mockImplementation(async (name) => name === openedPage ? opened : null);
+    const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => heldExists && path === heldFile ? held : null);
+    const save = vi.spyOn(backend(), "pageSubmit");
+    const { root, dispose } = mount([
+      { kind: "block", uuid, page: heldPage, pageKind: "page", path: heldFile, collapsed: true },
+    ]);
+
+    try {
+      open(pageTarget({ name: openedPage, pageKind: "page", block: uuid }), "sidebar");
+      const content = await vi.waitFor(() => {
+        const found = root.querySelector<HTMLElement>(".rs-item-body .block-content-wrapper");
+        expect(found?.textContent).toBe(openedText);
+        return found!;
+      });
+      expect(getPage.mock.calls).toEqual([[openedPage, "page"]]);
+      expect(getPageByPath).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+
+      content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      content.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      content.click();
+      const editor = await vi.waitFor(() => {
+        const found = maybeEditorIn(root.querySelector(".rs-item-body")!);
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      editor.input(editedText, undefined, { inputType: "insertText", data: null });
+      endEdit("blur");
+      await expect(flushAll()).resolves.toBe(true);
+      expect(save.mock.calls.map(([, , path, dto]) => [path, dto.blocks[0].raw]))
+        .toEqual([[openedFile, editedText]]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("uses the opener's file when given and the indexed owner on a fileless open", async () => {
+    const name = "Twin pages";
+    const held = fileWithBlock(name, "pages/extra/twin.md", "Text from the exact twin");
+    const owner = fileWithBlock(name, "pages/twin.md", "Text from the indexed twin");
+    const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(owner);
+    const { root, dispose } = mount([], held);
+    const target = { name, pageKind: "page", block: uuid } as const;
+    const body = () => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent;
+    try {
+      await indexTwins(name, owner.id, held.id);
+      open(pageTarget({ ...target, path: held.id }), "sidebar");
+      await expect.poll(body).toBe(held.blocks[0].raw);
+      expect(getPage).not.toHaveBeenCalled();
+
+      open(pageTarget({ ...target, path: undefined }), "sidebar");
+      await expect.poll(body).toBe(owner.blocks[0].raw);
+
+      expect(loadSingle(held)).toBeNull();
+      await expect.poll(body).toBe(held.blocks[0].raw);
+      expect(getPage.mock.calls).toEqual([[name, "page"]]);
+    } finally {
+      dispose();
+      resetPageIndex();
+    }
+  });
+
+  it("leaves a same-title file in place when a fileless read would replace an active edit", async () => {
+    const name = "Busy twin";
+    const winner = fileWithBlock(name, "pages/busy-twin.md", "Opened block");
+    const other = { ...fileWithBlock(name, "pages/extra/busy-twin.md", ""), blocks: [page.blocks[0]] };
+    const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(winner);
+    const { root, dispose } = mount([], other);
+    try {
+      await indexTwins(name, winner.id, other.id);
+      startEditing(other.blocks[0].id, 0);
+      open(pageTarget({ name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
+      await expect.poll(() => getPage.mock.calls).toEqual([[name, "page"]]);
+      await expect.poll(() => root.textContent).toContain("This block is no longer available.");
+      expect(root.textContent).not.toContain(winner.blocks[0].raw);
+      expect(pageByName(name)?.id).toBe(other.id);
+      expect(editingId()).toBe(other.blocks[0].id);
+    } finally {
+      dispose();
+      resetPageIndex();
+    }
+  });
+
+  it("uses the loaded page on a fileless open before the index arrives", async () => {
+    const held = fileWithBlock("Before inventory", "pages/twin.md", "Already loaded text");
+    resetPageIndex();
+    const getPage = vi.spyOn(backend(), "getPage");
+    const { root, dispose } = mount([], held);
+    try {
+      open(pageTarget({ name: held.name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
+      await expect.poll(() => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent).toBe(held.blocks[0].raw);
+      expect(getPage).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it("an opened block replaces a card held by position", async () => {
+    const file = "pages/Sidebar test.md";
+    const restored = { ...page, id: file };
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(restored);
+    const { root, dispose } = mount([
+      { kind: "block", uuid: "sidebar-second", page: page.name, pageKind: "page", path: file, blockPos: [0], collapsed: true },
+    ], { ...page, name: "Other page", title: "Other page", blocks: [] });
+    try {
+      expect(rightSidebar()[0]).toMatchObject({ blockPos: [0] });
+      open(pageTarget({ name: page.name, pageKind: "page", block: "sidebar-second", path: file }), "sidebar");
+      await expect.poll(() => root.querySelector(".rs-item-body .block-content-wrapper")?.textContent).toBe("Second block");
+      expect(rightSidebar()).toHaveLength(1);
+    } finally {
+      dispose();
+    }
+  });
+});
 
 describe("right sidebar collection disclosures", () => {
   it("names the source page above an opened block (GH #640)", async () => {

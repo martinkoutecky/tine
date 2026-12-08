@@ -122,7 +122,7 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   const pos = blockPos ? { blockPos } : {};
   const block = { ...page, block: locator };
   const inPage = () => (opts.show === "ref" ? !refClickZoom() : opts.show === "in-page");
-  if (where === "sidebar") openBlockInSidebar({ uuid: locator, page: page.name, pageKind: page.pageKind, ...("path" in page ? { path: page.path } : {}), ...pos });
+  if (where === "sidebar") openBlockInSidebar({ uuid: locator, page: page.name, pageKind: page.pageKind, path: page.path, blockPos });
   else if (where === "here" && inPage()) router().openPageAtBlock(block);
   else if (where === "here") router().zoomToBlock(block);
   else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);
