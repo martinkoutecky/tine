@@ -43,7 +43,7 @@ export function stored<T extends Extract<Route, { kind: "page" }>>(route: T): T 
 }
 
 export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: string }, block?: string) {
-  return ref.path ? file(ref.path, ref.page, ref.pageKind, block) : pageTarget({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block });
+  return ref.path ? file(ref.path, ref.page, ref.pageKind, block) : pageTarget({ name: ref.page, pageKind: ref.pageKind, ...(block === undefined ? {} : { block }) });
 }
 
 function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {

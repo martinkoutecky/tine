@@ -3,7 +3,7 @@ import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
   resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
-import { pageTarget, stored, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
+import { blockPageTarget, pageTarget, stored, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { registerPaneFocusSetter } from "../ui";
@@ -726,9 +726,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
     const existing = reusableTab(router.tabs(), { notesPage });
     if (existing) {
       router.setActiveTab(existing.id);
-      const route = tabRoute(existing);
-      if (block && route.kind === "page")
-        router.openPageAtBlock(stored({ kind: route.kind, name: route.name, pageKind: route.pageKind, block }));
+      if (block) router.openPageAtBlock({ ...blockPageTarget({ page: notesPage, pageKind: "page" }), block });
       focusPane(sourcePaneId);
       return targetPaneId;
     }

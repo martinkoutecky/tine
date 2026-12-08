@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { file, stored, type Route } from "./routeTypes";
+import { blockPageTarget, file, stored, type Route } from "./routeTypes";
 
 if (false) {
   // @ts-expect-error A fresh name and kind do not constitute a stored route.
@@ -22,4 +22,10 @@ describe("page route inputs", () => {
     expect(file("journals/2026_12_08.md", "Dec 8th, 2026", "journal", "block-id"))
       .toEqual({ path: "journals/2026_12_08.md", name: "Dec 8th, 2026", pageKind: "journal", block: "block-id" });
   });
+});
+
+it("a block target without a file carries no path key, so merging it over a held address keeps that file", () => {
+  const held = { name: "Notes", pageKind: "page" as const, path: "pages/Notes.md" };
+  expect({ ...held, ...blockPageTarget({ page: "Notes", pageKind: "page" }, "b1") }.path).toBe("pages/Notes.md");
+  expect("block" in blockPageTarget({ page: "Notes", pageKind: "page" })).toBe(false);
 });
