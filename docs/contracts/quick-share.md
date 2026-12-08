@@ -172,17 +172,15 @@ P        = gzip (RFC 1952) of the UTF-8 share document
   `publish_query::snapshot_at`). Its `exported_at` equals `created_at`.
 - **One page shared:** `home` and `title` are that page's name. **Several:**
   `home` and `title` are the share's name, and the home page is a synthetic
-  page (`path` "") whose blocks are one `[[page]]` link per shared page. Its
-  name never equals, under page identity, a name the build graph answers: a
-  shared page or journal, an alias of one or of several shared pages, or a
-  spelling whose link opens one (`published_answers::home_name_taken`; only a
-  reference-only name may be taken). The writer refuses such a share name
-  (threat: malformed input, a share name colliding with a shared name, whose
-  links would open the list; recovery: name the share otherwise); the static
-  query export renames its home with ` (export)`, then ` 2`; the viewer
-  refuses a document whose home is named like a shared page or an alias its
-  `aliases` lists. The
-  selecting query is never shipped (`include_query_text` is forced off).
+  page (`path` "") whose blocks are one `[[page]]` link per shared page.
+  `HomePage::new` asks the private build graph what the written name opens.
+  It refuses a name that reads as a journal day or opens a shared page,
+  a shared journal or the owner of an alias. It also refuses a proposed home
+  path already used by a shared page. Choose another share name to keep links
+  to shared pages opening their destinations. The static query export tries
+  ` (export)`, then ` 2`. For generation-1 documents, the viewer refuses a
+  home named like a shared page or a listed alias (`validate_legacy_document`).
+  The selecting query is never shipped (`include_query_text` is forced off).
 - Query records (`queries`) are looked up by host page, argument, dialect and
   `tine.*` block properties. Two identical macros in one page produce two
   identical records; a viewer may use either.

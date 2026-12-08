@@ -1740,6 +1740,7 @@ mod rename_guide_tests {
             "**A query starting at this page**",
             "a page marked `public:: false` and the Exports page are never shared",
             "**Include the query text** is off",
+            "`/2026-11-06/` reads as a date even with the slashes.",
             "`published-queries/<folder>/`",
             "`tine.export:: <folder>`",
             "marked `tine.exports:: true` and `public:: false`",
