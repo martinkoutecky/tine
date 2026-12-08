@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
+use tine_outline::block_text::text_format;
 
 /// The stem of an Org `file:` link's path, the part that names a page through
 /// the file-name codec ([`tine_names::decode_page_name`]): its range in `link`, the link's
@@ -143,11 +144,7 @@ struct TitleLine {
 fn preamble_end(content: &str, format: Format) -> usize {
     // Same length as `content` (a lone `\r` becomes `\n`), so offsets carry over.
     let text = crate::org::lone_cr_to_lf(content);
-    let outline = match format {
-        Format::Md => tine_text::Format::Markdown,
-        Format::Org => tine_text::Format::Org,
-    };
-    crate::outline::first_header_start(&text, outline).unwrap_or(text.len())
+    crate::outline::first_header_start(&text, text_format(format.is_org())).unwrap_or(text.len())
 }
 
 fn page_title_line(content: &str, format: Format) -> Option<TitleLine> {

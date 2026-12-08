@@ -11,6 +11,7 @@ icon:: 🔗
 	- Choose **This page** to share just that page, or **A query starting at this page** to pick the pages with the visual query builder (edit the query and the live preview shows which pages it selects). **This page and its neighbours** is listed as coming with graph queries.
 	- The review lists the pages that will be shared and, separately, the selected pages that are left out: a page marked `public:: false` and the Exports page are never shared, and the review says which and why. It also says when the selection includes the page a query is written on. **Include the query text** is off, so readers see the pages and not the query.
 	- Under **Where to share**, choose **Folder** or **Link**.
+	- If several pages are marked `tine.exports:: true`, Tine uses the first by exact name, for example `Page 10` before `Page 2`, regardless of device locale. Existing definitions stay where they were saved. **Update all** finds definitions across the graph.
 - ## Share into a folder
 	- **Folder** exports a static site and read-only app into `published-queries/<folder>/` in your graph, the same export as a query's **Export…**. You name the folder on the next step.
 	- The folder review shows the query's result count in your graph and the pages the export will share. With **Include the query text** on, the query runs live on the export's home page. Relative dates use the day the reader opens it, and “this page” means that home.

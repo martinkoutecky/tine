@@ -8,7 +8,7 @@ use lsdoc::ast::{Block, Span};
 use tine_text::property_keys::folded_property_key_bytes;
 use tine_text::{BlockText, Format, Positions};
 
-/// The text format of a block given as Org or not.
+/// The grammar for reading page outlines and block text, given whether the file is Org.
 pub fn text_format(is_org: bool) -> Format {
     [Format::Markdown, Format::Org][usize::from(is_org)]
 }
@@ -185,6 +185,12 @@ mod tests {
     use super::*;
     use tine_text::bound::block_content_start;
     use tine_text::BlockText;
+
+    #[test]
+    fn file_format_selects_the_text_grammar() {
+        assert_eq!(text_format(false), Format::Markdown);
+        assert_eq!(text_format(true), Format::Org);
+    }
 
     /// The content start a caller without the read computes is the read's.
     #[test]

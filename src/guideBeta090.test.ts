@@ -102,6 +102,12 @@ it("the Beta Guide makes quick-share links discoverable on phones", () => {
   for (const stale of ["Coming soon", "compatible reader must be available", "shown when sharing is available"]) expect(share).not.toContain(stale);
 });
 
+it("the Guide explains where new and existing definitions are found with several marked exports pages", () => {
+  const share = guide("share-pages");
+  expect(share).toContain("Tine uses the first by exact name");
+  expect(share).toContain("**Update all** finds definitions across the graph.");
+});
+
 it("the Beta Guide explains theme typography independently of colors and style", () => {
   const extend = guide("extend-tine");
   for (const detail of ["**Use typography**", "**Use colors**", "**Use style**", "**Typography**", "fonts already installed on your device", "fallback fonts"]) expect(extend).toContain(detail);
