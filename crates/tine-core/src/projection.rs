@@ -309,6 +309,7 @@ pub fn block_to_shallow_dto(b: &DocBlock) -> BlockDto {
     BlockDto {
         id: block_runtime_id(b),
         has_id: Some(b.projection().regions.id.is_some()),
+        own_numbered: b.own_numbered(),
         raw: b.raw.to_string(),
         collapsed: b.collapsed(),
         children: Vec::new(),

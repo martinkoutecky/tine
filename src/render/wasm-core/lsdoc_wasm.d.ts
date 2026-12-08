@@ -377,6 +377,11 @@ export function outline_max_depth(): number;
 export function outline_reads_json(verb: string): string;
 
 /**
+ * Own numbered-list state of one block's ordered property pairs.
+ */
+export function own_numbered(properties: string): boolean;
+
+/**
  * The alias spellings a page declares (census Q7): the store's own answer,
  * `tine_core::page_header::page_alias_spellings` (the pre-block, else a
  * properties-only first root; keys `alias`/`aliases`; quoted values skipped;
@@ -568,6 +573,11 @@ export function task_checkbox_state(marker: string): boolean | undefined;
  */
 export function tine_key_aliases(): string;
 
+/**
+ * Set or clear a block's own numbered-list property.
+ */
+export function with_own_numbered(raw: string, is_org: boolean, enabled: boolean): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -655,6 +665,7 @@ export interface InitOutput {
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_max_depth: () => number;
     readonly outline_reads_json: (a: number, b: number) => [number, number, number, number];
+    readonly own_numbered: (a: number, b: number) => [number, number, number];
     readonly page_alias_spellings: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly page_file_format: (a: number, b: number) => [number, number];
     readonly page_header_json: (a: number, b: number) => [number, number];
@@ -685,6 +696,7 @@ export interface InitOutput {
     readonly split_linkable_property: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
     readonly tine_key_aliases: () => [number, number];
+    readonly with_own_numbered: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

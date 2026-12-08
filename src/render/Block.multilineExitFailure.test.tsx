@@ -16,7 +16,9 @@ const writes = vi.hoisted(() => ({ document: 0 }));
 // Every store write the gesture makes, counted at the one setter all document edits go through.
 vi.mock("../document/model", async (importOriginal) => {
   const real = await importOriginal<typeof import("../document/model")>();
-  return { ...real, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
+  const editPages: typeof real.editPages = (...args) => { writes.document++; return real.editPages(...args); };
+  const writeWholePages: typeof real.writeWholePages = (...args) => { writes.document++; return real.writeWholePages(...args); };
+  return { ...real, editPages, writeWholePages, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
 });
 vi.mock("./wasm/lsdoc_wasm.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("./wasm/lsdoc_wasm.js")>();

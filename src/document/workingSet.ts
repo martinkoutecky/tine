@@ -1,10 +1,9 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
-import { journalFeedDestination, loadedDayDestination, pageTarget, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
+import { file, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
-import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
+import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
-import { produce } from "solid-js/store";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
 import { invalidateUndoForPage, clearUndoHistory } from "./history";
@@ -49,19 +48,19 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
   const oldName = old.name;
   if (doc.pages.some((page) => page.name === newName && page.id !== id)) return false;
   if (isConflicted(old.name) || (!ownSaved && reloadDisposition(old.name) !== "reload")) return false;
-  const from: PageTarget = pageTarget({ name: oldName, pageKind: old.kind, path: id });
-  const to: PageTarget = pageTarget({ name: newName, pageKind: old.kind, path: id });
+  const from: PageTarget = file(id, oldName, old.kind);
+  const to: PageTarget = file(id, newName, old.kind);
   if (!publishIdentityNavigation) return false;
   publishIdentityNavigation(from, to);
   invalidatePageRead(oldName);
   invalidatePageRead(newName);
   rekeyPage(oldName, newName);
-  setDoc(produce((state) => {
+  editPages([oldName, newName], (state) => {
     const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
     if (page) { page.name = newName; page.title = newName; }
     state.feed = state.feed.map((name) => name === oldName ? newName : name);
     for (const node of Object.values(state.byId)) if (node.page === oldName) node.page = newName;
-  }));
+  });
   invalidateUndoForPage(oldName);
   return true;
 }
@@ -121,16 +120,14 @@ function upsertPage(dto: WorkingPage) {
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
     if (editorChanges) endEdit("external-reload");
-    const write = () => writeWholePages([dto.name], () => setDoc(
-      produce((s) => {
-        if (sameFile) { reconcileLoadedPage(dto, s); return; }
-        purgePageNodes(s, dto.name);
-        const fp = toFeedPage(dto, s.byId);
-        const i = s.pages.findIndex((p) => p.name === dto.name);
-        if (i >= 0) s.pages[i] = fp;
-        else s.pages.push(fp);
-      })
-    ));
+    const write = () => writeWholePages([dto.name], (s) => {
+      if (sameFile) { reconcileLoadedPage(dto, s); return; }
+      purgePageNodes(s, dto.name);
+      const fp = toFeedPage(dto, s.byId);
+      const i = s.pages.findIndex((p) => p.name === dto.name);
+      if (i >= 0) s.pages[i] = fp;
+      else s.pages.push(fp);
+    });
     if (replacing) write(); else hydrateWorkingSet(write);
     if (editorChanges) reopenEditor(dto, carried);
   });
@@ -449,15 +446,13 @@ export function forgetPage(name: string) {
   // The page is leaving the working set; a stale undo snapshot must not be able to
   // re-add it (and, with baseRev gone, recreate an externally-deleted file).
   invalidateUndoForPage(name);
-  writeWholePages([name], () => setDoc(
-    produce((s) => {
-      purgePageNodes(s, name);
-      const pi = s.pages.findIndex((p) => p.name === name);
-      if (pi >= 0) s.pages.splice(pi, 1);
-      const fi = s.feed.indexOf(name);
-      if (fi >= 0) s.feed.splice(fi, 1);
-    })
-  ));
+  writeWholePages([name], (s) => {
+    purgePageNodes(s, name);
+    const pi = s.pages.findIndex((p) => p.name === name);
+    if (pi >= 0) s.pages.splice(pi, 1);
+    const fi = s.feed.indexOf(name);
+    if (fi >= 0) s.feed.splice(fi, 1);
+  });
   retirePageInstance(name);
   invalidateMatrixDimensionsForRows(matrixRows);
 }
@@ -516,7 +511,7 @@ export async function deletePage(
     dbg(`route retirement after deleting ${name} failed: ${String(error)}`);
   }
   forgetPage(name); // success — now drop it from the working set + feed
-  const target = pageTarget({ name, pageKind: kind, ...(path ? { path } : {}) });
+  const target = { name, pageKind: kind, ...(path ? { path } : {}) };
   if (file) removeDeletedFileFromNavigation(target);
   else removeDeletedPageFromNavigation(target);
   // The delete's publication carries a precise change summary (its page, its
@@ -608,7 +603,7 @@ export function retireFeedPages(offscreen: readonly string[]): string[] {
   const pins = pinnedPages(false);
   const retired: string[] = [];
   const matrixRows: string[] = [];
-  hydrateWorkingSet(() => writeWholePages(retired, () => setDoc(produce(state => {
+  hydrateWorkingSet(() => writeWholePages(retired, state => {
     for (const name of offscreen) {
       if (count <= 12) break;
       if (!feed.has(name) || pins.has(name) || pageFrozen(name) || reloadDisposition(name) !== "reload") continue;
@@ -620,7 +615,7 @@ export function retireFeedPages(offscreen: readonly string[]): string[] {
       retired.push(name);
       count--;
     }
-  }))));
+  }));
   for (const name of retired) {
     forgetSaveState(name);
     invalidateUndoForPage(name);
@@ -650,22 +645,20 @@ export function evictIfNeeded() {
   const pin = pinnedPages();
   const evicted: string[] = [];
   const matrixRows: string[] = [];
-  hydrateWorkingSet(() => writeWholePages(evicted, () => setDoc(
-    produce((s) => {
-      // Oldest first (insertion order); stop once at the cap or only pinned left.
-      for (let i = 0; i < s.pages.length && s.pages.length > WORKING_SET_CAP; ) {
-        const name = s.pages[i].name;
-        if (pin.has(name)) {
-          i++;
-          continue;
-        }
-        for (const id of matrixRowsForPage(name)) matrixRows.push(id);
-        purgePageNodes(s, name);
-        s.pages.splice(i, 1);
-        evicted.push(name);
+  hydrateWorkingSet(() => writeWholePages(evicted, (s) => {
+    // Oldest first (insertion order); stop once at the cap or only pinned left.
+    for (let i = 0; i < s.pages.length && s.pages.length > WORKING_SET_CAP; ) {
+      const name = s.pages[i].name;
+      if (pin.has(name)) {
+        i++;
+        continue;
       }
-    })
-  )));
+      for (const id of matrixRowsForPage(name)) matrixRows.push(id);
+      purgePageNodes(s, name);
+      s.pages.splice(i, 1);
+      evicted.push(name);
+    }
+  }));
   for (const name of evicted) retirePageInstance(name);
   invalidateMatrixDimensionsForRows(matrixRows);
 }

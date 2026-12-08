@@ -241,7 +241,7 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
 use tine_outline::block_regions;
 use tine_outline::editor_text;
 
-use tine_outline::block_text::text_format;
+use tine_outline::block_text::{self, text_format};
 use tine_outline::logbook;
 use tine_outline::outline;
 use tine_text::{bound, BlockText};
@@ -442,6 +442,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         BlockText::titled(raw, format)
     };
     let (regions, render_planning) = block_regions::from_blocks_with_planning(raw, is_org, &text);
+    let own_numbered = block_text::own_numbered(block_text::declared_properties(&text));
     if !is_org {
         block_regions::strip_swallowed_rows(raw, &mut text);
     }
@@ -468,6 +469,9 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         serde_json::to_string(&render_planning).unwrap(),
         serde_json::to_string(&sole_macro).unwrap(),
     );
+    if own_numbered {
+        bundle.push_str(",\"own_numbered\":true");
+    }
     // Hash tags and Org headline tags are the two ways to get a tag in these runs.
     if !untitled
         && raw
@@ -497,6 +501,25 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     bundle.push('}');
     bundle
+}
+
+/// Own numbered-list state of one block's ordered property pairs.
+#[wasm_bindgen]
+pub fn own_numbered(properties: &str) -> Result<bool, JsValue> {
+    let pairs: Vec<(String, String)> =
+        serde_json::from_str(properties).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    Ok(block_text::own_numbered(
+        pairs
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    ))
+}
+
+/// Set or clear a block's own numbered-list property.
+#[wasm_bindgen]
+pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<String, JsValue> {
+    editor_text::with_own_numbered(raw, is_org, enabled)
+        .map_err(|_| JsValue::from_str("Structural edit refused: block cannot be parsed"))
 }
 /// The window's cached regions for exactly `raw`, as the structural editors take them.
 fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockRegions, JsValue> {

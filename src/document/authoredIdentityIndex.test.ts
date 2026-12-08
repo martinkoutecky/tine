@@ -1,7 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot } from "solid-js";
-import { produce } from "solid-js/store";
-import { doc, setDoc } from "./model";
+import { doc, editPages, setDoc, writeRaw } from "./model";
 import { ensurePageLoaded, forgetPage, loadSingle, reloadPage, resetStore } from "./workingSet";
 import { resolveBlockRef } from "./edits/identity";
 
@@ -53,7 +52,7 @@ it.each(["md", "org"] as const)("keeps %s zoom/reference identities live across 
     setDoc("byId", "one", "raw", "Body");
     expect(observed.at(-1)).toBe("two");
     // Undo and structural edits use producers rather than raw-only writes.
-    setDoc(produce(state => { state.byId.two.raw = "Body"; state.byId.one.raw = raw("claimed"); }));
+    editPages([page.name], state => { writeRaw(state, "two", "Body"); writeRaw(state, "one", raw("claimed")); });
     expect(observed.at(-1)).toBe("one");
     setDoc("pages", 0, "roots", ["two"]);
     expect(observed.at(-1)).toBeNull(); // an orphan is not a claimant

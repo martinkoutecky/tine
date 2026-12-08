@@ -5,7 +5,7 @@ import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
-import { pageTarget, type PageTarget } from "../routeTypes";
+import { file, pageTarget, type PageTarget } from "../routeTypes";
 import { openJournalsFromClick } from "../journalsNavigation";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
@@ -43,6 +43,8 @@ export const graphNavigationActions: GraphNavigationActions = {
   openPicked: switchGraph,
   createNew: createNewGraph,
 };
+
+const favoriteTarget = (name: string, pageKind: PageTarget["pageKind"]) => pageTarget({ name, pageKind });
 
 export function Sidebar(props: {
   onActiveNavigationComplete?: () => void;
@@ -140,14 +142,14 @@ export function Sidebar(props: {
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
                 isActive={(name) => isActive(name)}
-                targetName={(name, kind) => resolvePageTarget(pageTarget({ name, pageKind: kind })).name}
+                targetName={(name, kind) => resolvePageTarget(favoriteTarget(name, kind)).name}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const target = resolvePageTarget(pageTarget({ name, pageKind: kind }));
+                    const target = resolvePageTarget(favoriteTarget(name, kind));
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
-                  open(pageTarget({ name, pageKind: kind }), where);
+                  open(favoriteTarget(name, kind), where);
                   if (where === "here") props.onActiveNavigationComplete?.();
                 }}
               />
@@ -171,7 +173,7 @@ export function Sidebar(props: {
               <div id="sidebar-recent-list">
                 <For each={recentPages()}>
                   {(r) => {
-                    const target = (): PageTarget => (pageTarget({ name: r.name, pageKind: r.kind, ...(r.path ? { path: r.path } : {}) }));
+                    const target = (): PageTarget => r.path ? file(r.path, r.name, r.kind) : pageTarget({ name: r.name, pageKind: r.kind });
                     return (
                       <div
                         class="nav-page"

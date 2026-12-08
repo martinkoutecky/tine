@@ -3,14 +3,13 @@ import { prepareReferenceChangeNotice } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, scopedVisibleOrder } from "../tree";
-import { doc, setDoc, bumpCollapseEpochs, writeRaw } from "../model";
+import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { endEdit, editingId } from "../../editorController";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
 import { formatForBlock } from "../model";
 import { pushUndo } from "../history";
-import { produce } from "solid-js/store";
 import { cycleMarkerSmart } from "../../text";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
 import { markDirty } from "../host/wiring";
@@ -29,20 +28,18 @@ export function cycleTasks(selected: readonly string[]): boolean {
 
   const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
   pushUndo("cycle-task-sel", pages);
-  setDoc(
-    produce((state) => {
-      for (const id of ids) {
-        const node = state.byId[id];
-        if (!node) continue;
-        // OG cycle-todos! saves through with-timetracking. Reuse the shared
-        // old/new-raw transition without adding per-block undo or save work.
-        const format = formatForBlock(id);
-        writeRaw(state, id, cycleMarkerSmart(node.raw, workflow(), format, {
-          format, enabled: timetrackingEnabled(), withSeconds: logbookWithSecondSupport(),
-        }).raw);
-      }
-    })
-  );
+  editPages(pages, (state) => {
+    for (const id of ids) {
+      const node = state.byId[id];
+      if (!node) continue;
+      // OG cycle-todos! saves through with-timetracking. Reuse the shared
+      // old/new-raw transition without adding per-block undo or save work.
+      const format = formatForBlock(id);
+      writeRaw(state, id, cycleMarkerSmart(node.raw, workflow(), format, {
+        format, enabled: timetrackingEnabled(), withSeconds: logbookWithSecondSupport(),
+      }).raw);
+    }
+  });
   // No block changes page: one independent edit per page (STEP3 §8).
   for (const page of pages) markDirty(page, "save-block");
   return true;
@@ -171,9 +168,9 @@ export function setHeadings(ids: readonly string[], state: HeadingState): boolea
   if (!changes.length) return true;
   const pages = [...new Set(changes.map((change) => change.page))];
   pushUndo("heading-selection", pages);
-  setDoc(produce((stateDoc) => {
+  editPages(pages, (stateDoc) => {
     for (const change of changes) writeRaw(stateDoc, change.id, change.raw);
-  }));
+  });
   // No block changes page: one independent edit per page (STEP3 §8).
   for (const page of pages) markDirty(page, "save-block");
   return true;

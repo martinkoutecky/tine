@@ -1,5 +1,4 @@
-import { produce } from "solid-js/store";
-import { doc, setDoc } from "./document/model";
+import { doc, editPages, setDoc } from "./document/model";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as historyStoreModule from "./document";
 import { pageToDto } from "./document/convert";
@@ -107,7 +106,7 @@ describe("history parity", () => {
   // with og's page identity field `id` for master's `path`.
   it("scoped snapshots retain the mounted page while restoring all optional metadata", () => {
     store.loadFeed([page("A", [block("a", "original")])]);
-    setDoc(produce((state) => { delete state.pages[0].id; }));
+    editPages([doc.pages[0].name], state => { delete state.pages[0].id; });
     setRoute("A");
     const mountedPage = store.pageByName("A")!;
     expect(Object.hasOwn(mountedPage, "id")).toBe(false);

@@ -1,7 +1,7 @@
 import { msg, type Msg } from "../../i18n";
 import { blockWritable, pageWritable, writeCollapsed } from "./properties";
 import { queryOptionFolds, storedFold } from "./queryFoldOption";
-import { doc, docHasBlockIdentity, formatForBlock, setDoc, freshId, pageByName } from "../model";
+import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, pageByName } from "../model";
 
 /** Reveal a search result without creating an edit, undo entry, or save. */
 export function revealNode(id: string): void {
@@ -11,7 +11,6 @@ import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { produce } from "solid-js/store";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, isEditorEmpty, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
@@ -62,15 +61,15 @@ export function prepareReferenceChangeNotice(roots: readonly string[], subtree: 
 /** Supply graph identity context; insertion and duplicate handling live in Rust. `edited` names a block
  *  whose text a same-gesture edit is about to write (see `PendingEdit`): the kernel reads that text. */
 function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: OutlinePlace, reuse?: string, edited?: { id: string; raw: string }) {
-  const liveIds: string[] = [];
+  const ids: string[] = [];
   const format = formatForBlock(anchor);
   const visit = (node: OutlineNode) => {
     const id = existingBlockId(node.raw, format)?.toLowerCase();
-    if (id && docHasBlockIdentity(id)) liveIds.push(id);
+    if (id) ids.push(id);
     node.children.forEach(visit);
   };
   nodes.forEach(visit);
-  return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids: liveIds, reuse }, [doc.byId[anchor].page], edited);
+  return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids: [...loadedHolders(ids)], reuse }, [doc.byId[anchor].page], edited);
 }
 
 type SetRawOptions = { timetracking?: boolean; markerBaseline?: string };
@@ -493,12 +492,10 @@ export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boo
     isPropertiesOnly(doc.byId[page.roots[0]]?.raw ?? "");
   if (page.roots.length && !onlyPropertyRoot) return null;
   const id = freshId();
-  setDoc(
-    produce((s) => {
-      s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
-      s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
-    })
-  );
+  editPages([pageName], (s) => {
+    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
+    s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
+  });
   return id;
 }
 

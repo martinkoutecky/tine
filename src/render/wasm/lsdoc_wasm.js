@@ -828,6 +828,21 @@ function __tine_raw_outline_reads_json(verb) {
 }
 
 /**
+ * Own numbered-list state of one block's ordered property pairs.
+ * @param {string} properties
+ * @returns {boolean}
+ */
+function __tine_raw_own_numbered(properties) {
+    const ptr0 = passStringToWasm0(properties, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.own_numbered(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
  * The alias spellings a page declares (census Q7): the store's own answer,
  * `tine_core::page_header::page_alias_spellings` (the pre-block, else a
  * properties-only first root; keys `alias`/`aliases`; quoted values skipped;
@@ -1498,6 +1513,34 @@ function __tine_raw_tine_key_aliases() {
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
 }
+
+/**
+ * Set or clear a block's own numbered-list property.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {boolean} enabled
+ * @returns {string}
+ */
+function __tine_raw_with_own_numbered(raw, is_org, enabled) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.with_own_numbered(ptr0, len0, is_org, enabled);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -1976,6 +2019,7 @@ export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_o
 export const outline_apply_json = __tineGuard("outline_apply_json", __tine_raw_outline_apply_json);
 export const outline_max_depth = __tineGuard("outline_max_depth", __tine_raw_outline_max_depth);
 export const outline_reads_json = __tineGuard("outline_reads_json", __tine_raw_outline_reads_json);
+export const own_numbered = __tineGuard("own_numbered", __tine_raw_own_numbered);
 export const page_alias_spellings = __tineGuard("page_alias_spellings", __tine_raw_page_alias_spellings);
 export const page_file_format = __tineGuard("page_file_format", __tine_raw_page_file_format);
 export const page_header_json = __tineGuard("page_header_json", __tine_raw_page_header_json);
@@ -2006,6 +2050,7 @@ export const search_substring_spans_json = __tineGuard("search_substring_spans_j
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
 export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
+export const with_own_numbered = __tineGuard("with_own_numbered", __tine_raw_with_own_numbered);
 export class NameIndex extends __tine_raw_NameIndex {
   constructor(...args) {
     __tineCalls++;
