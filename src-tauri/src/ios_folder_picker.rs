@@ -1,3 +1,4 @@
+use crate::android_folder_picker::GraphFolderPickResult;
 use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::{Builder, PluginApi, PluginHandle, TauriPlugin},
@@ -22,12 +23,6 @@ use tauri::{
 extern crate tine_ios_folder_picker_native;
 
 tauri::ios_plugin_binding!(init_plugin_tine_ios_folder_picker);
-
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct GraphFolderPickResult {
-    status: String,
-    path: Option<String>,
-}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,7 +56,7 @@ impl<R: Runtime> IosFolderPicker<R> {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn pick_graph_folder<R: Runtime>(
     _app: AppHandle<R>,
     picker: State<'_, IosFolderPicker<R>>,

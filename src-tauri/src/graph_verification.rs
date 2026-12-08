@@ -42,6 +42,7 @@ struct Progress {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GraphVerificationReport {
     text: String,
@@ -70,7 +71,7 @@ fn registry_error() -> String {
 
 /// Hash graph text off-thread. Typed cancellation produces no report or toast;
 /// other failures are reported by the frontend. Cost O(total graph bytes).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn create_graph_verification(
     state: GraphContext<'_>,
     operation_id: String,
@@ -140,7 +141,7 @@ pub(crate) async fn create_graph_verification(
 }
 
 /// Ask a running verification to stop. Unknown ids are ignored.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn cancel_graph_verification(operation_id: String) -> Result<(), String> {
     if let Some(flag) = active()
         .lock()
@@ -155,7 +156,7 @@ pub(crate) fn cancel_graph_verification(operation_id: String) -> Result<(), Stri
 /// Save a verification report where the user chooses (desktop save dialog);
 /// `false` when the user cancelled. The text must parse as a `tine-graph-bytes`
 /// manifest. Mobile has no save dialog: Copy graph report.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_graph_verification_report(
     app: tauri::AppHandle,
     text: String,

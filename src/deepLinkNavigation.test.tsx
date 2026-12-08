@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./backend";
 import { openTineLink } from "./deepLinkNavigation";
+import type { LinkTarget } from "./ipc.gen";
 import { copyTineLink } from "./components/blockLinkCopy";
 import { pageLink, blockLink } from "./deepLinks";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
@@ -23,6 +24,9 @@ import { openMockGraph } from "./mockGraph";
 import { graphReads } from "./graphForwards";
 const id = "11111111-1111-4111-8111-111111111111";
 const root = "/fixture";
+const linkTarget = (fields: Partial<LinkTarget> = {}): LinkTarget => ({
+  root, displayRoot: "", graphId: null, name: null, pageKind: null, path: null, block: null, error: null, ...fields,
+});
 const dto = { id: "pages/日本.md", name: "日本", kind: "page" as const, title: "日本", pre_block: null,
   blocks: [{ id, raw: `Linked\nid:: ${id}`, collapsed: false, children: [] }] };
 let dispose = () => {};
@@ -36,7 +40,7 @@ async function setup() {
   setGraphMeta({ root, pages_dir: "pages", journals_dir: "journals", assets_dir: "assets" } as any);
   loadSingle(dto);
   const api = backend();
-  api.tineLinks = { identity: vi.fn(async () => id), scanKnownGraphs: vi.fn(async () => [{ root, name: dto.name, pageKind: dto.kind, path: dto.id }]),
+  api.tineLinks = { identity: vi.fn(async () => id), scanKnownGraphs: vi.fn(async () => [linkTarget({ name: dto.name, pageKind: dto.kind, path: dto.id })]),
     take: vi.fn(async () => []), subscribe: vi.fn(async () => () => {}), handoff: vi.fn(async () => false) };
   vi.spyOn(api, "getPageByPath").mockResolvedValue(dto);
   vi.spyOn(api, "resolveBlocks").mockResolvedValue([{ page: dto.name, kind: dto.kind, blocks: dto.blocks }]);
@@ -68,7 +72,7 @@ describe("GH #181 literal menu and navigation boundaries", () => {
   });
   it("opens a block by UUID with a zoom route, never changing collapsed content", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
-    vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([{ root, name: dto.name, pageKind: dto.kind, path: dto.id, block: id }]);
+    vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([linkTarget({ name: dto.name, pageKind: dto.kind, path: dto.id, block: id })]);
     await openTineLink({ kind: "url", url: blockLink(id) });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: dto.name, block: id });
     expect(save).not.toHaveBeenCalled(); expect(isDirty(dto.name)).toBe(false);
@@ -93,7 +97,7 @@ describe("GH #181 literal menu and navigation boundaries", () => {
   });
   it("asks which graph copy to use once, then remembers the explicit selection", async () => {
     const api = await setup();
-    vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([{ root: "/copy", graphId: id }, { root, graphId: id }]);
+    vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([linkTarget({ root: "/copy", graphId: id }), linkTarget({ graphId: id })]);
     let remembered = "";
     vi.spyOn(api, "getAppString").mockImplementation(async () => remembered);
     const remember = vi.spyOn(api, "setAppString").mockImplementation(async (_key, value) => { remembered = value ?? ""; });
@@ -121,8 +125,8 @@ describe("GH #181 literal menu and navigation boundaries", () => {
     const api = await setup();
     const before = currentRouter().route();
     vi.mocked(api.tineLinks!.scanKnownGraphs).mockResolvedValue([
-      { root: "/another-copy", graphId: id, name: dto.name, path: dto.id },
-      { root, graphId: id, name: dto.name, path: null, error },
+      linkTarget({ root: "/another-copy", graphId: id, name: dto.name, path: dto.id }),
+      linkTarget({ graphId: id, name: dto.name, error }),
     ]);
     vi.spyOn(api, "getAppString").mockResolvedValue(root);
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) });
@@ -138,7 +142,7 @@ describe("GH #181 literal menu and navigation boundaries", () => {
     vi.mocked(api.tineLinks!.identity).mockImplementation(async () => { switchGraph(); return id; });
     await copyTineLink({ page: dto.name }); expect(write).not.toHaveBeenCalled();
     const before = currentRouter().route();
-    vi.mocked(api.tineLinks!.scanKnownGraphs).mockImplementation(async () => { switchGraph(); return [{ root }]; });
+    vi.mocked(api.tineLinks!.scanKnownGraphs).mockImplementation(async () => { switchGraph(); return [linkTarget()]; });
     await openTineLink({ kind: "url", url: pageLink(dto.name, id) }); expect(currentRouter().route()).toEqual(before);
   });
   it("finishes a link copy across a display-only repaint of the same graph (R4)", async () => {

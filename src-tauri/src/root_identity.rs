@@ -277,6 +277,7 @@ pub(crate) fn relocate_if_idle(
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct Orphan {
     pub(crate) id: String,
     pub(crate) old_root: Option<String>,
@@ -439,7 +440,7 @@ fn with_current_recovery_lease<T>(
     recover()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn orphan_drafts(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -459,7 +460,7 @@ pub(crate) async fn orphan_drafts(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn recover_orphan_drafts(
     id: String,
     consumed_last_id: u64,

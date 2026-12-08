@@ -227,7 +227,7 @@ pub(crate) fn run_early() {}
 /// Command: return true ONCE if this launch migrated a legacy app-data dir, then
 /// clear the flag so a later reload doesn't re-toast. The frontend calls this on
 /// boot can show an explanatory toast when it returns true.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn take_identifier_migration_notice() -> bool {
     MIGRATED.swap(false, Ordering::SeqCst)
 }

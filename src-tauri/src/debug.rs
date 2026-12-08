@@ -265,7 +265,7 @@ mod tests {
 
 /// Frontend → backend bridge so the webview's own milestones / errors land in the
 /// same file (e.g. "frontend booted", a window.onerror). No-op unless debugging.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn debug_log(line: String) {
     if debug_enabled() {
         diag_private("ui-debug", line);
@@ -273,6 +273,7 @@ pub(crate) fn debug_log(line: String) {
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DebugInfo {
     enabled: bool,
@@ -284,7 +285,7 @@ pub(crate) struct DebugInfo {
 /// Lets the frontend learn whether debug mode is on (so it can wire up its error
 /// forwarding), where the log lives (to surface the path to the user), and
 /// whether the persisted flight recorder saw the previous run end uncleanly.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn debug_info() -> DebugInfo {
     let (recorder_active, previous_exit_unclean) = crate::flight::persisted_state();
     DebugInfo {

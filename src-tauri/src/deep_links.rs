@@ -13,12 +13,20 @@ use tine_store::link_identity::LinkProbe;
 use tine_store::Store;
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct LinkRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional = nullable))]
     graph: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional = nullable))]
     page: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional = nullable))]
     block: Option<String>,
 }
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct LinkTarget {
     pub(crate) root: String,
     #[serde(default, rename = "displayRoot")]
@@ -27,12 +35,15 @@ pub(crate) struct LinkTarget {
     graph_id: Option<String>,
     name: Option<String>,
     #[serde(rename = "pageKind")]
+    #[cfg_attr(test, ts(type = "\"journal\" | \"page\" | null"))]
     page_kind: Option<PageKind>,
     path: Option<String>,
     block: Option<String>,
     error: Option<String>,
 }
 #[derive(Clone, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "LinkDelivery"))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub(crate) enum Delivery {
     Url { url: String },
@@ -70,7 +81,7 @@ pub(crate) fn receive_url(app: &tauri::AppHandle, url: String) {
         let _ = window.set_focus();
     }
 }
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn take_tine_links(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -82,7 +93,7 @@ pub(crate) fn take_tine_links(
         .remove(window.label())
         .unwrap_or_default()
 }
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn graph_link_identity(
     path: Option<String>,
     context: GraphContext<'_>,
@@ -419,7 +430,7 @@ fn resolve_link_candidates(
     Ok(candidates)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn scan_known_graphs_for_link(
     request: LinkRequest,
     app: tauri::AppHandle,
@@ -465,7 +476,7 @@ pub(crate) async fn scan_known_graphs_for_link(
     .await
     .map_err(|e| e.to_string())?
 }
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn handoff_tine_link(
     target: LinkTarget,
     app: tauri::AppHandle,
@@ -490,6 +501,35 @@ pub(crate) fn handoff_tine_link(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_command_payloads_follow_serde_wire_shapes() {
+        let request: LinkRequest =
+            serde_json::from_value(serde_json::json!({ "page": "Home", "block": null })).unwrap();
+        assert_eq!(
+            serde_json::to_value(request).unwrap(),
+            serde_json::json!({ "page": "Home" })
+        );
+        for (page_kind, serialized) in [
+            (Some(PageKind::Journal), serde_json::json!("journal")),
+            (Some(PageKind::Page), serde_json::json!("page")),
+            (None, serde_json::Value::Null),
+        ] {
+            let mut target: LinkTarget =
+                serde_json::from_value(serde_json::json!({ "root": "/graph" })).unwrap();
+            target.page_kind = page_kind;
+            assert_eq!(
+                serde_json::to_value(Delivery::Target { target }).unwrap(),
+                serde_json::json!({
+                    "kind": "target",
+                    "target": {
+                        "root": "/graph", "displayRoot": "", "graphId": null, "name": null,
+                        "pageKind": serialized, "path": null, "block": null, "error": null
+                    }
+                })
+            );
+        }
+    }
 
     /// The pre-rescue answer of one closed graph: ruled out reads as absent.
     fn closed_lookup(

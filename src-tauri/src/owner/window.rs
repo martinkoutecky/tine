@@ -34,6 +34,7 @@ static NEXT_REQUEST: AtomicU64 = AtomicU64::new(1);
 
 /// The frontend's focused route, read once without consulting the Store.
 #[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub(crate) enum CurrentPage {
     CurrentPage {
@@ -47,6 +48,7 @@ pub(crate) enum CurrentPage {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum NoCurrentPage {
     NoOwnerEndpoint,
