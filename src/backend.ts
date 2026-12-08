@@ -25,9 +25,6 @@ import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
   AssetInfo,
-  GuideCopyResult,
-  GuidePage,
-  Highlight,
   PageDto,
   PageKind,
   PageEntry,
@@ -36,13 +33,11 @@ import type {
   TemplateDto,
   TrashStats,
   JournalConflict,
-  JournalTitleSetting,
   SyncConflictDiff,
   MergeDecision,
   ConflictInventory,
   MarkerConflictDiff,
   PrintOpts,
-  PdfState,
   QueryExecution,
   QueryPageScope,
   QueryExportBatch,
@@ -52,8 +47,8 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection, TrayStatus } from "./backendTypes";
-import type { ByHandCommand, Commands, Policy } from "./ipc.gen";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheLoad, TrayStatus } from "./backendTypes";
+import type { ByHandCommand, Commands, Highlight, JournalFilenameMigration, Policy } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
@@ -85,7 +80,7 @@ export type { Backend, GitAutocommitStatus } from "./backendInterface";
 import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
-export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
+export type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./backendTypes";
 import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
@@ -149,10 +144,13 @@ class TauriBackend implements Backend {
 
   private call<K extends keyof Commands>(cmd: K, ...args: Args<K>): Promise<Commands[K]["result"]>;
   private call<T>(cmd: ByHandCommand, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T>;
+  private call<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T> {
+    return this.dispatch<T>(cmd, args, bindingGeneration);
+  }
 
   /** R3: write commands keep their call order (src/orderedWrites.ts). A
    *  refresh read is counted until it settles (src/refreshReads.ts). */
-  private call<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration = this.bindingGeneration): Promise<T> {
+  private dispatch<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration = this.bindingGeneration): Promise<T> {
     const issued = this.ordered(cmd, () => this.issue<T>(cmd, args, bindingGeneration));
     return REFRESH_READ_COMMANDS.has(cmd) ? trackRefreshRead(issued) : issued;
   }
@@ -227,14 +225,16 @@ class TauriBackend implements Backend {
     });
   }
 
-  private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
+  private assetCall<K extends keyof Commands>(cmd: K, args: OneName<K> extends true ? Payload<K> : never, bindingGeneration: number): Promise<Commands[K]["result"]>;
+  private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T>;
+  private assetCall<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
     if (!Number.isSafeInteger(bindingGeneration) || bindingGeneration <= 0)
       return Promise.reject(new Error("missing-graph-binding"));
-    return this.call<T>(cmd, args, bindingGeneration);
+    return this.dispatch<T>(cmd, args, bindingGeneration);
   }
 
   async loadGraph(path: string, options?: { relocatedFrom: string }) {
-    const result = await this.call<LoadGraphResult>("load_graph", { path, relocatedFrom: options?.relocatedFrom }).catch(graphOpenFailure);
+    const result = await this.call("load_graph", { path, relocatedFrom: options?.relocatedFrom }).catch(graphOpenFailure);
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
@@ -247,26 +247,26 @@ class TauriBackend implements Backend {
     return this.call<{ error: string | null; reloaded: { session: number; nextId: number } | null }>("recover_orphan_drafts", { id, consumedLastId });
   }
   inspectGraphAccess(path: string) {
-    return this.call<GraphAccessInspection>("inspect_graph_access", { path });
+    return this.call("inspect_graph_access", { path });
   }
   approveExternalAssets(graphRoot: string, assetsPath: string) {
-    return this.call<void>("approve_external_assets", { graphRoot, assetsPath });
+    return this.call("approve_external_assets", { graphRoot, assetsPath });
   }
   openGraphWindow(path: string) {
-    return this.call<LoadGraphResult>("open_graph_window", { path }).catch(graphOpenFailure);
+    return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }
   readonly tineLinks = nativeTineLinks((cmd, args) => this.call(cmd, args), (cb) => this.on<void>("tine-link-pending", cb));
   startupGraphPath() {
-    return this.call<string | null>("startup_graph_path");
+    return this.call("startup_graph_path");
   }
   captureTarget() {
-    return this.call<string>("capture_target");
+    return this.call("capture_target");
   }
-  captureReceipt(id: string, action: "claim" | "saved" | "release" | "forget" | "status", receiptGeneration: number) {
-    return this.call<"new" | "pending" | "saved" | "missing">("capture_receipt", { id, action, receiptGeneration });
+  captureReceipt(id: string, action: Payload<"capture_receipt">["action"], receiptGeneration: number) {
+    return this.call("capture_receipt", { id, action, receiptGeneration });
   }
   async bindCaptureGraph() {
-    const result = await this.call<CaptureGraphBindingResult>("capture_graph_binding");
+    const result = await this.call("capture_graph_binding");
     this.bindingGeneration = result.binding_generation;
     return result.meta;
   }
@@ -320,7 +320,7 @@ class TauriBackend implements Backend {
     return this.call<void>("set_system_bar_appearance", { dark, background });
   }
   closeGraphWindow() {
-    return this.call<void>("close_graph_window");
+    return this.call("close_graph_window");
   }
   trayApply() {
     return this.call<TrayStatus>("tray_apply");
@@ -329,16 +329,16 @@ class TauriBackend implements Backend {
     return this.call<void>("tine_open_devtools");
   }
   defaultGraphParent() {
-    return this.call<string>("default_graph_parent");
+    return this.call("default_graph_parent");
   }
   createGraph(dir: string, name: string) {
-    return this.call<{ root: string; display_root: string }>("create_graph", { dir, name });
+    return this.call("create_graph", { dir, name });
   }
   gitCloneGraph(dir: string, url: string) { return this.call("git_clone_graph", { dir, url }); }
   gitSetupSignIn(url: string, username: string, token: string) { return this.call("git_setup_sign_in", { url, username, token }); }
   gitInitGraph(remoteUrl?: string) { return this.call("git_init_graph", { remoteUrl: remoteUrl || null }); }
   gitFinishSetup(remoteUrl: string) { return this.call("git_finish_setup", { remoteUrl }); }
-  suggestGraphName(dir: string) { return this.call<string>("suggest_graph_name", { dir }); }
+  suggestGraphName(dir: string) { return this.call("suggest_graph_name", { dir }); }
   pageInventory() {
     return this.call<Served<import("./types").PageInventory>>("page_inventory");
   }
@@ -431,13 +431,13 @@ class TauriBackend implements Backend {
     return this.call<string | null>("legacy_drafts_file");
   }
   guidePages() {
-    return this.call<GuidePage[]>("guide_pages");
+    return this.call("guide_pages");
   }
   copyGuideIntoGraph(title: string) {
-    return this.call<GuideCopyResult>("copy_guide_into_graph", { title });
+    return this.call("copy_guide_into_graph", { title });
   }
   setGuideAnnounced(announced: boolean) {
-    return this.call<void>("set_guide_announced", { announced });
+    return this.call("set_guide_announced", { announced });
   }
   getBacklinks(name: string) {
     return this.call<Served<RefGroup[]>>("get_backlinks", { name });
@@ -568,40 +568,40 @@ class TauriBackend implements Backend {
     return this.call<Record<string, string>>("page_icons", { names });
   }
   setFavorites(names: string[], page: string | null = null) {
-    return this.call<void>("set_favorites", { names, page });
+    return this.call("set_favorites", { names, page });
   }
   setDefaultHome(name: string | null) {
-    return this.call<void>("set_default_home", { name });
+    return this.call("set_default_home", { name });
   }
   setPreferredWorkflow(workflow: "now" | "todo") {
-    return this.call<void>("set_preferred_workflow", { workflow });
+    return this.call("set_preferred_workflow", { workflow });
   }
   setTimetrackingEnabled(enabled: boolean) {
-    return this.call<void>("set_timetracking_enabled", { enabled });
+    return this.call("set_timetracking_enabled", { enabled });
   }
   setShowBrackets(enabled: boolean) {
-    return this.call<void>("set_show_brackets", { enabled });
+    return this.call("set_show_brackets", { enabled });
   }
   setEnableTooltip(enabled: boolean) {
-    return this.call<void>("set_enable_tooltip", { enabled });
+    return this.call("set_enable_tooltip", { enabled });
   }
   setDocModeEnterForNewBlock(enabled: boolean) {
-    return this.call<void>("set_doc_mode_enter_for_new_block", { enabled });
+    return this.call("set_doc_mode_enter_for_new_block", { enabled });
   }
   setLogicalOutdenting(enabled: boolean) {
-    return this.call<void>("set_logical_outdenting", { enabled });
+    return this.call("set_logical_outdenting", { enabled });
   }
   setPreferredFormat(format: "md" | "org") {
-    return this.call<void>("set_preferred_format", { format });
+    return this.call("set_preferred_format", { format });
   }
   setJournalTitleFormat(format: string) {
-    return this.call<JournalTitleSetting>("set_journal_title_format", { format });
+    return this.call("set_journal_title_format", { format });
   }
   setDefaultJournalTemplate(name: string | null) {
-    return this.call<void>("set_default_journal_template", { name });
+    return this.call("set_default_journal_template", { name });
   }
   setStartOfWeek(n: number) {
-    return this.call<void>("set_start_of_week", { n });
+    return this.call("set_start_of_week", { n });
   }
   readCustomCss() {
     return this.call<string>("read_custom_css");
@@ -644,7 +644,7 @@ class TauriBackend implements Backend {
     return this.call<PageEntry[]>("quick_switch", { query, limit, editorPageName: editor?.pageName, editorBlockId: editor?.blockId, editorOriginalRaw: editor?.originalRaw, editorSession: editor?.session, transliteration });
   }
   captureQuickSwitch(query: string, limit: number, transliteration = false) {
-    return this.call<PageEntry[]>("capture_quick_switch", { query, limit, transliteration });
+    return this.call("capture_quick_switch", { query, limit, transliteration });
   }
   listTemplates(name?: string) {
     return this.call<TemplateDto[]>("list_templates", name === undefined ? undefined : { name });
@@ -709,10 +709,10 @@ class TauriBackend implements Backend {
     return this.call<JournalConflict[]>("list_journal_conflicts");
   }
   listJournalFilenameMigrations() {
-    return this.call<import("./types").JournalFilenameMigration[]>("list_journal_filename_migrations");
+    return this.call("list_journal_filename_migrations");
   }
-  applyJournalFilenameMigrations(migrations: import("./types").JournalFilenameMigration[]) {
-    return this.call<import("./types").JournalMigrationResult>("apply_journal_filename_migrations", { migrations });
+  applyJournalFilenameMigrations(migrations: JournalFilenameMigration[]) {
+    return this.call("apply_journal_filename_migrations", { migrations });
   }
   trashJournalFile(name: string) {
     return this.call<void>("trash_journal_file", { name });
@@ -811,11 +811,11 @@ class TauriBackend implements Backend {
     return this.assetCall<string>("import_asset", { path, name }, bindingGeneration);
   }
   captureImportAsset(path: string, name: string | undefined, bindingGeneration: number) {
-    return this.assetCall<string>("capture_import_asset", { path, name }, bindingGeneration);
+    return this.assetCall("capture_import_asset", { path, name }, bindingGeneration);
   }
   captureSaveAsset(name: string, bytes: Uint8Array, bindingGeneration: number) {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("asset exceeds 64 MiB ingress limit"));
-    return this.assetCall<string>("capture_save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
+    return this.assetCall("capture_save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
   importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string) {
     return this.assetCall<string>("import_native_capture", { path, name, graphRoot }, bindingGeneration);
@@ -912,17 +912,17 @@ class TauriBackend implements Backend {
     return invoke<void>("copy_image_to_clipboard", bytes);
   }
   readHighlights(pdf: string) {
-    return this.call<Highlight[]>("read_highlights", { pdf });
+    return this.call("read_highlights", { pdf });
   }
   openPdf(pdf: string, label: string, bindingGeneration: number) {
-    return this.assetCall<PdfState>("open_pdf", { pdf, label }, bindingGeneration);
+    return this.assetCall("open_pdf", { pdf, label }, bindingGeneration);
   }
   writeHighlights(pdf: string, label: string, highlights: Highlight[], baseHighlights: Highlight[], _kind: "replace-page", bindingGeneration: number) {
-    return this.assetCall<Highlight[]>("write_highlights", { pdf, label, highlights, baseHighlights }, bindingGeneration);
+    return this.assetCall("write_highlights", { pdf, label, highlights, baseHighlights }, bindingGeneration);
   }
   savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, bytes: Uint8Array, bindingGeneration: number) {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("PDF area image exceeds 64 MiB ingress limit"));
-    return this.assetCall<string>("save_pdf_area_image", {
+    return this.assetCall("save_pdf_area_image", {
       pdf,
       page,
       id,
@@ -931,7 +931,7 @@ class TauriBackend implements Backend {
     }, bindingGeneration);
   }
   rollbackPdfAreaImage(pdf: string, page: number, id: string, stamp: number, bindingGeneration: number) {
-    return this.assetCall<void>("rollback_pdf_area_image", { pdf, page, id, stamp }, bindingGeneration);
+    return this.assetCall("rollback_pdf_area_image", { pdf, page, id, stamp }, bindingGeneration);
   }
   private async on<T>(event: string, cb: (payload: T) => void): Promise<() => void> {
     return (await import("@tauri-apps/api/event")).listen<T>(event, (e) => cb(e.payload));
@@ -956,19 +956,19 @@ class TauriBackend implements Backend {
     return this.call("git_autocommit_status");
   }
   getPageChanges(pageKey: string, path: string, currentText: string) {
-    return this.call<import("./backendTypes").SeenPageChanges>("get_page_changes", { pageKey, path, currentText });
+    return this.call("get_page_changes", { pageKey, path, currentText });
   }
   getPageLastChanged(path: string, currentText: string) {
-    return this.call<import("./backendTypes").PageBlockLastChanged[]>("get_page_last_changed", { path, currentText });
+    return this.call("get_page_last_changed", { path, currentText });
   }
   markPageSeen(pageKey: string, path: string) {
-    return this.call<void>("mark_page_seen", { pageKey, path });
+    return this.call("mark_page_seen", { pageKey, path });
   }
   markGraphSeen() {
-    return this.call<void>("mark_graph_seen");
+    return this.call("mark_graph_seen");
   }
   forgetSeenState() {
-    return this.call<void>("forget_seen_state");
+    return this.call("forget_seen_state");
   }
   setGitAutocommit(policy: Policy, intervalMinutes: number) {
     return this.call("set_git_autocommit", { policy, intervalMinutes });

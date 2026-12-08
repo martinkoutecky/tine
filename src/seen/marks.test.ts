@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SeenPageChanges } from "../backendTypes";
+import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { changeCount, emptyMarks, marksFromChanges, nodeAtPath, SEEN_PAGE_ROOT, type SnapshotNode } from "./marks";
 
 // A (A1, A2 (A2a)), B

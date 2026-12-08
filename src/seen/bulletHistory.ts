@@ -8,7 +8,7 @@ import { graphOwner, readOwned } from "../owned";
 import { dbg } from "../debug";
 import { reportUiFailure } from "../uiFailure";
 import { nodeAtPath } from "./marks";
-import type { BlockLastChanged } from "../backendTypes";
+import type { Changed as BlockLastChanged } from "../ipc.gen";
 import "../styles/bulletHistory.css";
 
 let reportedBinding: string | null = null;

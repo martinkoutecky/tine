@@ -15,6 +15,7 @@ publish = false
 doctest = false
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config", optional = true }
 tine-core = { path = "../tine-core" }
@@ -31,6 +32,7 @@ sha2 = { version = "0.10", optional = true }
 uuid = { workspace = true }
 
 [features]
+ts = ["dep:ts-rs", "tine-config?/ts"]
 default = ["store"]
 store = ["dep:tine-store", "dep:sha2", "dep:tine-names", "dep:tine-config", "dep:tine-guide"]
 # Test-support helpers for downstream crates' tests; a shipped build never

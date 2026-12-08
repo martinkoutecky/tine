@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import { clearOnBindingInvalidated } from "./binding";
 import { dismissToast } from "./toasts";
 import { reportUiFailure } from "./uiFailure";
-import type { ConfigProblem } from "./backendTypes";
+import type { ConfigProblem } from "./ipc.gen";
 
 /** Whether the current binding's config is unreadable, supplied by Rust.
  * O(1), no I/O; the cause is logged, never retained as graph-bearing UI state. */

@@ -1324,7 +1324,7 @@ mod tests {
 
 /// Favorites membership (`:favorites`) and, once the graph has one, the
 /// arrangement page (`:tine/favorites-page`), in one guarded config write.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_favorites(
     names: Vec<String>,
     page: Option<String>,
@@ -1340,7 +1340,7 @@ pub(crate) async fn set_favorites(
 
 /// Persist or clear the graph home page through the guarded config transaction.
 /// Cost follows config.edn bytes; malformed map and I/O errors are returned.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_default_home(
     name: Option<String>,
     state: GraphContext<'_>,

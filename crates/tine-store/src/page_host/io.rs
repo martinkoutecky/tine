@@ -133,6 +133,7 @@ pub(super) struct MoveResult {
 /// the pages the host holds whose text is not on disk yet.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DraftStatus {
     pub(crate) unavailable: Option<String>,
     pub(crate) unreadable: Vec<String>,
@@ -142,6 +143,7 @@ pub struct DraftStatus {
 /// A page whose text is not on disk yet, and why (STEP3 §9, B-QA).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct UnsavedPage {
     /// Its file, relative to the graph root.
     pub(crate) path: String,

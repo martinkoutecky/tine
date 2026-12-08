@@ -101,25 +101,18 @@ mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
 use backup::{delete_old_backups, get_backup_keep, list_backups, restore_backup, set_backup_keep};
-use capture_asset::{capture_import_asset, capture_save_asset};
 use commands::{
-    apply_journal_filename_migrations, asset_trash_stats, block_referrers, capture_quick_switch,
-    close_graph_window, copy_guide_into_graph, detect_media_editor, edit_asset_external,
-    edit_custom_css, empty_asset_trash, export_query_subtrees, get_backlink_filter_context,
-    get_backlinks, get_page, get_page_by_path, get_unlinked_refs, guide_pages, import_asset,
-    import_native_capture, journal_content_days, journal_day, journal_feed_page,
-    list_journal_conflicts, list_journal_filename_migrations, list_orphan_assets,
+    asset_trash_stats, block_referrers, detect_media_editor, edit_asset_external, edit_custom_css,
+    empty_asset_trash, export_query_subtrees, get_backlink_filter_context, get_backlinks, get_page,
+    get_page_by_path, get_unlinked_refs, import_asset, import_native_capture, journal_content_days,
+    journal_day, journal_feed_page, list_journal_conflicts, list_orphan_assets,
     list_template_names, list_templates, load_workspaces, merge_duplicate_journal_day, merge_pages,
-    open_asset, open_graph_file, open_page_file, open_pdf, page_alias_group, page_icons,
-    page_inventory, page_modified, page_print_html, preview_block, query_facets, quick_switch,
-    read_asset, read_asset_range, read_custom_css, read_highlights, read_journal_file,
-    read_local_image, read_text_file, register_unlinked_reference, rename_file_to_page,
-    rename_offer, rename_page, resolve_block, resolve_blocks, resolve_page, run_graph_search,
-    save_asset, save_pdf_area_image, save_workspaces, search, set_default_journal_template,
-    set_doc_mode_enter_for_new_block, set_enable_tooltip, set_guide_announced,
-    set_journal_title_format, set_logical_outdenting, set_preferred_format, set_preferred_workflow,
-    set_show_brackets, set_start_of_week, set_timetracking_enabled, stat_asset, stream_asset_path,
-    tine_open_devtools, trash_asset, trash_journal_file, write_highlights,
+    open_asset, open_graph_file, open_page_file, page_alias_group, page_icons, page_inventory,
+    page_modified, page_print_html, preview_block, query_facets, quick_switch, read_asset,
+    read_asset_range, read_custom_css, read_journal_file, read_local_image, read_text_file,
+    register_unlinked_reference, rename_file_to_page, rename_offer, rename_page, resolve_block,
+    resolve_blocks, resolve_page, run_graph_search, save_asset, save_workspaces, search,
+    stat_asset, stream_asset_path, tine_open_devtools, trash_asset, trash_journal_file,
 };
 use concord::{
     conflict_inventory, duplicate_journal_diff, live_conflict_diff, merge_live_conflict,
@@ -130,15 +123,10 @@ use css_files::{edit_global_css, read_css_file, save_css_file};
 use debug::{
     debug_header, debug_info, debug_init, debug_log, diag, diag_private, install_panic_logger,
 };
-use graph::{
-    app_platform, approve_external_assets, capture_graph_binding, capture_target, create_graph,
-    default_graph_parent, inspect_graph_access, load_graph, local_clock, open_graph_window,
-    startup_graph_path, suggest_graph_name,
-};
+use graph::{app_platform, local_clock, open_graph_window};
 use graph_verification::{
     cancel_graph_verification, create_graph_verification, save_graph_verification_report,
 };
-use pdf_crop_rollback::rollback_pdf_area_image;
 use platform::{clipboard_files, copy_image_to_clipboard, gpu_env, open_external};
 use plugins::{
     install_plugin, list_installed_plugins, load_plugin_registry_cache, read_plugin_entry,
@@ -149,7 +137,7 @@ use query_ir::{
     query_explain_empty, query_og_expressible, query_parse, query_print, query_registry, query_run,
     register_query_subscription, tag_table_available, tagged_pages,
 };
-use settings::{load_session, save_session, set_app_string, set_default_home, set_favorites};
+use settings::{load_session, save_session, set_app_string};
 use spellcheck::{
     apply_spellcheck, apply_spellcheck_all, list_spellcheck_dictionaries, parse_spellcheck_langs,
 };
@@ -492,7 +480,7 @@ fn activate_capture_window(app: &tauri::AppHandle, show_generation: u64) {
     });
 }
 
-#[tauri::command]
+#[tine_interface::command]
 fn capture_frontend_ready(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
@@ -638,18 +626,58 @@ tine_interface::commands! {
         git_settings::git_sign_in,
         git_settings::git_sign_out,
         git_settings::git_app_lifecycle,
+        graph::load_graph,
+        graph::inspect_graph_access,
+        graph::approve_external_assets,
+        graph::open_graph_window,
+        graph::startup_graph_path,
+        graph::capture_target,
+        capture_receipts::capture_receipt,
+        graph::capture_graph_binding,
+        capture_frontend_ready,
+        graph::create_graph,
+        graph::suggest_graph_name,
+        graph::default_graph_parent,
+        commands::guide_pages,
+        commands::copy_guide_into_graph,
+        settings::set_favorites,
+        settings::set_default_home,
+        commands::set_preferred_workflow,
+        commands::set_timetracking_enabled,
+        commands::set_show_brackets,
+        commands::set_enable_tooltip,
+        commands::set_doc_mode_enter_for_new_block,
+        commands::set_logical_outdenting,
+        commands::set_guide_announced,
+        commands::set_preferred_format,
+        commands::set_journal_title_format,
+        commands::set_default_journal_template,
+        commands::set_start_of_week,
+        commands::list_journal_filename_migrations,
+        commands::apply_journal_filename_migrations,
+        commands::capture_quick_switch,
+        capture_asset::capture_import_asset,
+        capture_asset::capture_save_asset,
+        commands::read_highlights,
+        commands::open_pdf,
+        commands::write_highlights,
+        commands::save_pdf_area_image,
+        pdf_crop_rollback::rollback_pdf_area_image,
+        commands::close_graph_window,
+        seen::get_page_changes,
+        seen::get_page_last_changed,
+        seen::mark_page_seen,
+        seen::mark_graph_seen,
+        seen::forget_seen_state,
     ],
     by_hand: [
         data_home::take_data_home_fallback_notice,
         migrate_identifier::take_identifier_migration_notice,
-        load_graph,
         root_identity::orphan_drafts,
         owner_protection::owner_protection_status,
         owner_protection::retry_owner_protection,
         root_identity::recover_orphan_drafts,
         delete_old_backups,
-        inspect_graph_access,
-        approve_external_assets,
         deep_links::graph_link_identity,
         deep_links::scan_known_graphs_for_link,
         deep_links::take_tine_links,
@@ -657,19 +685,10 @@ tine_interface::commands! {
         share_inbox::share_inbox_list,
         share_inbox::share_inbox_prepare,
         share_inbox::share_inbox_commit,
-        open_graph_window,
         workspace_windows::workspace_window_prepare,
         workspace_windows::workspace_window_destroy,
-        startup_graph_path,
-        capture_target,
-        capture_receipts::capture_receipt,
-        capture_graph_binding,
-        capture_frontend_ready,
-        create_graph,
-        suggest_graph_name,
         app_platform,
         local_clock,
-        default_graph_parent,
         #[cfg(not(target_os = "ios"))]
         android_folder_picker::pick_graph_folder,
         #[cfg(target_os = "ios")]
@@ -693,8 +712,6 @@ tine_interface::commands! {
         save_graph_verification_report,
         resolve_page,
         page_alias_group,
-        guide_pages,
-        copy_guide_into_graph,
         get_backlink_filter_context,
         get_backlinks,
         get_unlinked_refs,
@@ -738,19 +755,6 @@ tine_interface::commands! {
         tagged_pages,
         tag_table_available,
         page_icons,
-        set_favorites,
-        set_default_home,
-        set_preferred_workflow,
-        set_timetracking_enabled,
-        set_show_brackets,
-        set_enable_tooltip,
-        set_doc_mode_enter_for_new_block,
-        set_logical_outdenting,
-        set_guide_announced,
-        set_preferred_format,
-        set_journal_title_format,
-        set_default_journal_template,
-        set_start_of_week,
         read_custom_css,
         read_css_file,
         edit_global_css,
@@ -772,8 +776,6 @@ tine_interface::commands! {
         asset_trash_stats,
         empty_asset_trash,
         list_journal_conflicts,
-        list_journal_filename_migrations,
-        apply_journal_filename_migrations,
         sync_conflict_diff,
         resolve_sync_conflict,
         duplicate_journal_diff,
@@ -792,9 +794,6 @@ tine_interface::commands! {
         rename_file_to_page,
         search,
         quick_switch,
-        capture_quick_switch,
-        capture_import_asset,
-        capture_save_asset,
         list_templates,
         list_template_names,
         journal_content_days,
@@ -810,11 +809,6 @@ tine_interface::commands! {
         import_asset,
         import_native_capture,
         save_asset,
-        read_highlights,
-        open_pdf,
-        write_highlights,
-        save_pdf_area_image,
-        rollback_pdf_area_image,
         external_pdf::read_external_pdf,
         get_backup_keep,
         set_backup_keep,
@@ -871,15 +865,9 @@ tine_interface::commands! {
         defender::defender_hint,
         defender::dismiss_defender_hint,
         defender::add_defender_exclusion,
-        close_graph_window,
         tine_open_devtools,
         tray::tray_apply,
         tray::request_app_quit,
-        seen::get_page_changes,
-        seen::get_page_last_changed,
-        seen::mark_page_seen,
-        seen::mark_graph_seen,
-        seen::forget_seen_state,
     ],
 }
 

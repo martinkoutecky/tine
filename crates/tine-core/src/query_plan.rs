@@ -46,6 +46,7 @@ pub enum TextMatchMode {
 /// ranking; `rank()` below is the single ordering contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ObjectiveMatchClass {
     /// Exact entity name.
     Exact,

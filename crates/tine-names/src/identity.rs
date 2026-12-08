@@ -37,6 +37,7 @@ pub fn decode_page_name(stem: &str, fmt: tine_config::FileNameFormat) -> String 
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PageKind {
     /// Date-based journal page.
     Journal,
@@ -159,6 +160,7 @@ impl PageId {
 /// `rel_path` is `None` and `path` is empty. Physical twins have separate entries.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageEntry {
     /// Decoded page name or journal title.
     pub name: String,
@@ -169,6 +171,7 @@ pub struct PageEntry {
     /// Graph-root-relative slash-separated identity for opening a physical
     /// claimant; `None` for a virtual reference-only name.
     #[serde(rename = "path", default, with = "optional_page_path")]
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub rel_path: Option<PageId>,
     #[serde(skip)]
     /// Local filesystem path from the listing, omitted from serialized values.

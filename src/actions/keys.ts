@@ -3,7 +3,8 @@
  * handlers resolve keys through this one table, so every listed command is remappable from config.edn. The
  * dispatcher's ladder (which handler a key goes to) is src/actions/dispatch.ts. */
 import { shortcutKey } from "../shortcutKey";
-import { bindingAlternatives, type ShortcutBinding } from "../shortcutBindings";
+import { bindingAlternatives } from "../shortcutBindings";
+import type { ShortcutBinding } from "../ipc.gen";
 import { browserPlatform } from "../browserPlatform";
 import { isElementNode } from "../windowRealm";
 

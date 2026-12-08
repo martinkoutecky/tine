@@ -15,7 +15,7 @@ import { pushToast } from "../../toasts";
 import { trackAssetWrite } from "../../document";
 import { areaHighlightPosition, hlsPageName, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
 import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../zoom";
-import type { Highlight, Rect } from "../../types";
+import type { Highlight, Rect } from "../../ipc.gen";
 import { isMac } from "../../nativeChrome";
 import { touchCapable } from "../../inputCapability";
 import { pdfTakesOverPane } from "../../viewportClass";

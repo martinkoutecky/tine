@@ -7,7 +7,7 @@ import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { pushToast } from "../toasts";
 import { graphEpoch } from "../graphSession";
 import { journalMigrationSkipMessage, refreshJournalConflicts } from "../ui";
-import type { JournalFilenameMigration } from "../types";
+import type { JournalFilenameMigration } from "../ipc.gen";
 
 /** Journal files named by title (left by a date-format change or another tool)
  *  can't be placed on their day, so the day looks empty. Renaming them is a real

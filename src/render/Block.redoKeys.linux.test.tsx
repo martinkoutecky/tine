@@ -12,7 +12,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import type { ShortcutBinding } from "../shortcutBindings";
+import type { ShortcutBinding } from "../ipc.gen";
 import { Block } from "./BlockView";
 
 // GH #1044 off macOS: Ctrl+Y stays Redo's second key (GH #491), unchanged by

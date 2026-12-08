@@ -17,7 +17,7 @@ import { mockQuickShareCommands } from "./mockQuickShare";
 import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
-import type { Highlight, PdfState } from "./types";
+import type { Highlight } from "./ipc.gen";
 import { SAMPLE_PDF_B64 } from "./sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
@@ -88,7 +88,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async listKnownGraphs() {
       return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
     },
-    async inspectGraphAccess(path: string) {
+    async inspectGraphAccess(path) {
       return { graph_root: path || "/mock/graph", external_assets_path: null, approved: true };
     },
     async approveExternalAssets() {},
@@ -171,12 +171,12 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockPluginRegistryCache = { schemaVersion: 1, indexJson, signature: signature.trim() };
     },
     async setSystemBarAppearance(): Promise<void> {},
-    async closeGraphWindow(): Promise<void> {},
+    async closeGraphWindow() {},
     async trayApply() {
       return { supported: false, active: false, problem: null };
     },
     async openDevtools(): Promise<void> {},
-    async defaultGraphParent(): Promise<string> {
+    async defaultGraphParent() {
       return "/mock";
     },
     graphBindingGeneration: () => 1,
@@ -184,31 +184,31 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async guidePages() {
       return [];
     },
-    async setGuideAnnounced(announced: boolean): Promise<void> {
+    async setGuideAnnounced(announced) {
       mockGuideAnnounced = announced;
     },
-    async suggestGraphName(_dir: string): Promise<string> { return "notes"; },
-    async createGraph(dir: string, name: string): Promise<string> {
+    async suggestGraphName(_dir) { return "notes"; },
+    async createGraph(dir, name) {
       return `${dir.replace(/[\\/]$/, "")}/${name.trim()}`; // no real scaffolding in the browser mock
     },
     async readCustomCss(): Promise<string> {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
-    async setFavorites(): Promise<void> {},
-    async setDefaultHome(): Promise<void> {},
-    async setPreferredWorkflow(): Promise<void> {},
-    async setTimetrackingEnabled(): Promise<void> {},
-    async setShowBrackets(): Promise<void> {},
-    async setEnableTooltip(): Promise<void> {},
-    async setDocModeEnterForNewBlock(): Promise<void> {},
-    async setLogicalOutdenting(): Promise<void> {},
-    async setPreferredFormat(): Promise<void> {},
+    async setFavorites() {},
+    async setDefaultHome() {},
+    async setPreferredWorkflow() {},
+    async setTimetrackingEnabled() {},
+    async setShowBrackets() {},
+    async setEnableTooltip() {},
+    async setDocModeEnterForNewBlock() {},
+    async setLogicalOutdenting() {},
+    async setPreferredFormat() {},
     async setJournalTitleFormat(format) {
       return { journal_page_title_format: format, journal_title_format_refusal: null, journal_config_diagnostics: [] };
     },
-    async setDefaultJournalTemplate(): Promise<void> {},
-    async setStartOfWeek(): Promise<void> {},
+    async setDefaultJournalTemplate() {},
+    async setStartOfWeek() {},
     async openExternal(url: string, confirmedScheme?: string): Promise<void> {
       checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       try {
@@ -253,10 +253,10 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async importAsset(path: string, name?: string): Promise<string> {
       return name ?? path.split("/").pop() ?? path;
     },
-    async captureImportAsset(path: string, name?: string): Promise<string> {
+    async captureImportAsset(path, name) {
       return name ?? path.split("/").pop() ?? path;
     },
-    async captureSaveAsset(name: string, bytes: Uint8Array): Promise<string> {
+    async captureSaveAsset(name, bytes) {
       mockAssets[name] = bytes;
       return name;
     },
@@ -463,10 +463,10 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async appArchitecture(): Promise<string> { return "x86_64"; },
     async watcherLatencyRecent(): Promise<unknown[]> { return []; },
     // PDF highlight records are host state; the `hls__` page is graph text the desktop writes.
-    async readHighlights(pdf: string): Promise<Highlight[]> {
+    async readHighlights(pdf) {
       return mockHighlights[pdf]?.highlights ?? [];
     },
-    async openPdf(pdf: string, label: string): Promise<PdfState> {
+    async openPdf(pdf, label) {
       const current = mockHighlights[pdf] ?? { label, highlights: [] };
       return {
         highlights: current.highlights,
@@ -474,13 +474,13 @@ export function mockBackend(options: MockOptions = {}): Backend {
         scale: current.scale ?? null,
       };
     },
-    async writeHighlights(pdf: string, label: string, highlights: Highlight[], _baseHighlights: Highlight[]): Promise<Highlight[]> {
+    async writeHighlights(pdf, label, highlights, _baseHighlights) {
       return (mockHighlights[pdf] = { ...mockHighlights[pdf], label, highlights }).highlights;
     },
-    async savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, _bytes: Uint8Array): Promise<string> {
+    async savePdfAreaImage(pdf, page, id, stamp, _bytes) {
       return `${pdf.replace(/\.pdf$/i, "")}/${page}_${id}_${stamp}.png`;
     },
-    async rollbackPdfAreaImage(): Promise<void> {},
+    async rollbackPdfAreaImage() {},
   };
 
   // Anything else is a store write path or a native answer (rename, merge,
