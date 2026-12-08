@@ -73,7 +73,7 @@ import { registerModalLayer } from "../transientLayers";
 import { bumpPageInventoryRev } from "../graphSession";
 import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage, sourceFormatForPage } from "../document";
-import { visibleBlockExcerpt } from "../render/block";
+import { authoredBlockExcerpt } from "../render/block";
 import { searchResultsOpenInThisTab } from "../navSettings";
 import { steppedResultIndex } from "../resultNavigation";
 import { openPageContextMenu } from "../ui";
@@ -351,7 +351,7 @@ function irToExecution(result: QueryResult, explanation?: ExplainEmptyResult, tw
       kind: group.kind,
       path: group.path,
       block,
-      display_text: visibleBlockExcerpt(block.raw, format),
+      display_text: authoredBlockExcerpt(block.raw, format),
       evidence: [],
     }));
   });

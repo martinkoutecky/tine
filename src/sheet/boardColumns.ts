@@ -1,12 +1,9 @@
-import { visibleBlockLine } from "../render/block";
 import { t } from "../i18n";
 import { MARKERS } from "../markers";
 import { fieldIdentity, schemaByIdentity, type FieldSpec } from "./config";
-import type { Format } from "../types";
 import type { FormulaClock } from "./formula";
 import { groupKeysForBlock, isFieldId, isFormulaField, type FieldId } from "./fields";
 import { liveFormulaRowNode, readFormulaRowField, type FormulaEvalRow } from "./formulaEval";
-import { rowRaw } from "./tableFields";
 
 /** One board column: its group key (null = "(none)"), label and member rows. */
 export interface BoardColumn<R extends FormulaEvalRow = FormulaEvalRow> {
@@ -112,11 +109,6 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
     get label() { return key === null ? t("sheet-board-empty-column") : groupBy === "priority" ? `[#${key}]` : key; },
     rows: rowsByKey.get(key) ?? [],
   }));
-}
-
-/** A board card's first visible body line. */
-export function boardRowTitle(row: FormulaEvalRow, format: Format | null): string {
-  return visibleBlockLine(rowRaw(row), format);
 }
 
 /** The chips under a card's title; the field the board groups by is never repeated. */

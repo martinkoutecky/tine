@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { sourceFormatForPage } from "../../document";
-import { visibleBlockLine } from "../../render/block";
+import { authoredBlockLine } from "../../render/block";
 import { EmojiText } from "../../render/emoji";
 import { openReferenceResultsCopy } from "../../components/queryResultsCopy";
 import type { BlockDto, RefGroup } from "../../types";
@@ -72,7 +72,7 @@ export function ReferenceExportChooser(props: {
                 return <label class="ref-export-row">
                   <input type="checkbox" checked={selected().has(key)} disabled={opening()}
                     onChange={(event) => toggle(key, event.currentTarget.checked)} />
-                  <span class="ref-export-text"><EmojiText text={visibleBlockLine(block.raw, format())} /></span>
+                  <span class="ref-export-text"><EmojiText text={authoredBlockLine(block.raw, format())} /></span>
                 </label>;
               }}</For>
             </div>

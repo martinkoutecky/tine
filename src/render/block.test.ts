@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { crumbLineLabel, firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
 import { HIDE_ALL } from "../text";
 import { page_alias_spellings } from "./wasm/lsdoc_wasm.js";
+import * as wasm from "./wasm/lsdoc_wasm.js";
+import { blockRegions } from "./parse";
 import type { Format } from "../types";
 
 // The page header's alias list is the store's answer (census Q7): the wasm
@@ -19,6 +21,21 @@ describe("block-ref picker label", () => {
 });
 
 describe("visibleBody (body text for labels / reference render)", () => {
+  it("reuses the parsed task header when reading authored body lines", () => {
+    const raw = "TODO [#A] **Draft** [[Report]]\nowner:: Ada\nFollow up";
+    expect(blockRegions(raw, "md").header.marker).toBe("TODO");
+    const readHeader = vi.spyOn(wasm, "header_tokens_json");
+    const parse = vi.spyOn(wasm, "parse_block_bundle_json");
+    try {
+      expect(visibleBody(raw, "md")).toEqual(["**Draft** [[Report]]", "Follow up"]);
+      expect(crumbLineLabel(raw, "md")).toBe("**Draft** [[Report]]");
+      expect(parse).not.toHaveBeenCalled();
+      expect(readHeader).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+      readHeader.mockRestore();
+    }
+  });
   it("uses whole-block task recognition before extracting the first visible line", () => {
     expect(visibleBody("\n\nTODO buy milk", "md")).toEqual(["buy milk"]);
     expect(visibleBody("TODO\nmore detail", "md")).toEqual(["TODO", "more detail"]);

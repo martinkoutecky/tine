@@ -1,5 +1,5 @@
 import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders, setRaw, withUndoUnit, blockPageReadOnly, node as docNode } from "../document";
-import { visibleBody } from "../render/block";
+import { authoredBlockLine } from "../render/block";
 import { MARKERS } from "../markers";
 import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeField, type FieldId } from "./fields";
 import { fieldIdentity, firstFieldsByIdentity, sheetConfigFromRaw } from "./config";
@@ -39,7 +39,7 @@ function firstVisibleLine(id: string): string {
   if (raw === state) return state;
   const priority = readField(id, "priority")?.text;
   if (priority && raw === `[#${priority}]`) return raw;
-  return (visibleBody(raw, formatForBlock(id))[0] ?? "").trim();
+  return authoredBlockLine(raw, formatForBlock(id)).trim();
 }
 
 function parseLabel(field: WritableGroupField, label: string): string | null | undefined {
