@@ -4,8 +4,62 @@ use super::*;
 
 /// `key` is the page's header and its first root.
 pub(super) fn is_first_root_header(tx: &PageTx, key: &str) -> bool {
-    tx.base.header_root.as_deref() == Some(key)
-        && tx.base.roots.first().map(String::as_str) == Some(key)
+    first_root_header(tx.base).map(String::as_str) == Some(key)
+}
+
+fn first_root_header(page: &OutlinePage) -> Option<&Key> {
+    page.header_root
+        .as_ref()
+        .filter(|id| page.roots.first() == Some(id))
+}
+
+pub(super) fn insert_page_start(
+    cx: &mut Cx,
+    page: &str,
+    key: &str,
+    raw: &str,
+    header: bool,
+) -> Result<(), Reason> {
+    let t = cx.tx_of_page(page)?;
+    cx.writable(t)?;
+    let tx = &mut cx.txs[t];
+    let previous = first_root_header(tx.base);
+    if tx.parent.contains_key(key) {
+        return Err(Reason::Incomplete);
+    }
+    let index = usize::from(!header && previous.is_some());
+    if header {
+        tx.header = Some((previous.cloned(), key.into()));
+    }
+    tx.siblings_mut(None)?.insert(index, key.into());
+    tx.insert(key.into(), Block::new(raw.into(), vec![]));
+    tx.kind(&[EditKind::InsertBlocks]);
+    Ok(())
+}
+
+pub(super) fn remove_page_header(
+    cx: &mut Cx,
+    key: &str,
+    successor: Option<&str>,
+) -> Result<(), Reason> {
+    let t = cx.tx_of(key)?;
+    cx.writable(t)?;
+    let tx = &mut cx.txs[t];
+    if !is_first_root_header(tx, key)
+        || !tx.block(key).ok_or(Reason::Incomplete)?.children.is_empty()
+    {
+        return Err(Reason::HeaderRoot);
+    }
+    if let Some(next) = successor {
+        if tx.base.roots.get(1).map(String::as_str) != Some(next) {
+            return Err(Reason::HeaderRoot);
+        }
+        tx.header = Some((None, next.into()));
+    }
+    tx.siblings_mut(None)?.remove(0);
+    tx.blocks.insert(key.into(), None);
+    tx.kind(&[EditKind::DeleteBlocks]);
+    Ok(())
 }
 
 /// Enter in the page header (`split`): the header is one text field, as OG's
@@ -50,20 +104,159 @@ pub(super) fn newline_in_header(
 /// whatever first block carries properties. O(touched pages).
 pub(super) fn header_root_kept(cx: &Cx, verb: &Verb) -> Result<(), Reason> {
     for tx in &cx.txs {
-        let Some(header) = tx.base.header_root.as_deref() else {
+        let next = tx.header.as_ref().map(|(_, next)| next);
+        let Some(header) = next.or_else(|| first_root_header(tx.base)) else {
             continue;
         };
-        if tx.base.roots.first().map(String::as_str) != Some(header) {
-            continue;
-        }
         let roots = tx.roots.as_deref().unwrap_or(&tx.base.roots);
         let deleted = matches!(tx.blocks.get(header), Some(None));
-        if deleted && matches!(verb, Verb::Delete { .. }) {
+        if deleted && matches!(verb, Verb::Delete { .. } | Verb::RemovePageHeader { .. }) {
             continue;
         }
-        if deleted || roots.first().map(String::as_str) != Some(header) {
+        if deleted || roots.first() != Some(header) {
             return Err(Reason::HeaderRoot);
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_start_placement_and_header_replay() {
+        let insert = |key: &str, raw: &str, header| Verb::InsertPageStart {
+            page: "page".into(),
+            key: key.into(),
+            raw: raw.into(),
+            header,
+        };
+        let remove = |key: &str, successor: Option<&str>| Verb::RemovePageHeader {
+            key: key.into(),
+            successor: successor.map(String::from),
+        };
+        let cases = [
+            (
+                "empty",
+                Format::Md,
+                vec![],
+                None,
+                insert("a", "tags:: old", true),
+                vec!["a"],
+                Some((None, "a")),
+            ),
+            (
+                "body only",
+                Format::Md,
+                vec!["body"],
+                None,
+                insert("a", "tags:: old", true),
+                vec!["a", "body"],
+                Some((None, "a")),
+            ),
+            (
+                "header only",
+                Format::Md,
+                vec!["a"],
+                Some("a"),
+                remove("a", None),
+                vec![],
+                None,
+            ),
+            (
+                "remove the last property",
+                Format::Md,
+                vec!["a", "b", "body"],
+                Some("a"),
+                remove("a", None),
+                vec!["b", "body"],
+                None,
+            ),
+            (
+                "Undo after save adopted b",
+                Format::Md,
+                vec!["b", "body"],
+                Some("b"),
+                insert("a", "tags:: edited", true),
+                vec!["a", "b", "body"],
+                Some((Some("b"), "a")),
+            ),
+            (
+                "Redo reinstates b",
+                Format::Md,
+                vec!["a", "b", "body"],
+                Some("a"),
+                remove("a", Some("b")),
+                vec!["b", "body"],
+                Some((None, "b")),
+            ),
+            (
+                "opening without a header",
+                Format::Md,
+                vec!["body"],
+                None,
+                insert("opening", "Opening.", false),
+                vec!["opening", "body"],
+                None,
+            ),
+            (
+                "opening with a header",
+                Format::Md,
+                vec!["a", "body"],
+                Some("a"),
+                insert("opening", "Opening.", false),
+                vec!["a", "opening", "body"],
+                None,
+            ),
+            (
+                "Org opening",
+                Format::Org,
+                vec!["body"],
+                None,
+                insert("opening", "Opening.", false),
+                vec!["opening", "body"],
+                None,
+            ),
+        ];
+        for (case, format, roots, header_root, verb, expected_roots, marks) in cases {
+            let page = OutlinePage {
+                name: "page".into(),
+                format,
+                pre_block: None,
+                blocks: roots
+                    .iter()
+                    .map(|&id| (id.into(), Block::new(id.into(), vec![])))
+                    .collect(),
+                roots: roots.into_iter().map(String::from).collect(),
+                header_root: header_root.map(String::from),
+                read_only: false,
+                frozen: false,
+            };
+            let change = apply(&[page], &verb, &KeySource::default()).unwrap();
+            let patch = &change.pages[0];
+            assert_eq!(patch.roots.as_ref().unwrap(), &expected_roots, "{case}");
+            assert_eq!(
+                patch.header,
+                marks.map(|(old, new)| (old.map(String::from), new.into())),
+                "{case}"
+            );
+            match verb {
+                Verb::InsertPageStart { key, raw, .. } => {
+                    assert_eq!(patch.upserts.len(), 1, "{case}");
+                    assert_eq!(
+                        (&patch.upserts[0].key, &patch.upserts[0].raw),
+                        (&key, &raw),
+                        "{case}"
+                    );
+                    assert!(patch.deleted.is_empty(), "{case}");
+                }
+                Verb::RemovePageHeader { key, .. } => {
+                    assert_eq!(patch.deleted, [key], "{case}");
+                    assert!(patch.upserts.is_empty(), "{case}");
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
 }

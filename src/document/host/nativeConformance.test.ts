@@ -12,6 +12,9 @@ import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe,
 import { bindHost, markDirty } from "./wiring";
 import { HostClient } from "./client";
 import { settle } from "./settle";
+import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
+import { setRaw } from "../edits/blocks";
+import { redo, undo } from "../history";
 import { runSequence } from "./planner";
 import { createMemo, createRoot } from "solid-js";
 import type { PageDto } from "../../types";
@@ -116,6 +119,47 @@ it("releasing the last acquisition after rebind closes the native page", async (
   release(); await pump(1);
   expect(client.isOpen("Alpha"), "the final release must close the rebound native page").toBe(false);
 });
+
+it("a header's removal, Undo and Redo write the exact outline through the native host", async () => {
+  resetStore(); queued = []; holdCounts = false;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await peer.rpc({ op: "reset" });
+  const path = "pages/Alpha.md";
+  const original = "tags:: edited\n- status:: body\n- Body\n";
+  const removed = "status:: body\n- Body\n";
+  await peer.rpc({ op: "external", path, bytes: original });
+  const page = (await peer.image()).pages.find(p => p.path === path)!;
+  const { name } = page.dto;
+  bumpGraphEpoch();
+  expect(ensurePageLoaded({ ...page.dto, id: path })).toBeNull();
+  await bindHost();
+  const release = client.acquire(name);
+  try {
+    await pump(1);
+    const header = beginPageHeaderEdit(name)!;
+    const marks = () => pageByName(name)!.roots.filter(id => doc.byId[id].originatedFromPageHeader);
+    const expectFile = async (text: string) => {
+      await settled([name], 1);
+      expect(await peer.rpc({ op: "file_text", path })).toBe(text);
+    };
+
+    setRaw(header, "", { timetracking: false });
+    finishPageHeaderEdit(header);
+    await expectFile(removed);
+    const successor = pageByName(name)!.roots[0];
+    expect(marks()).toEqual([successor]);
+
+    expect(undo()).toBe(true);
+    expect(marks()).toEqual([header]);
+    await expectFile(original);
+    redo();
+    expect(marks()).toEqual([successor]);
+    await expectFile(removed);
+  } finally {
+    release();
+    vi.useRealTimers();
+  }
+}, 60_000);
 
 afterAll(async () => {
   holdWaits = false;

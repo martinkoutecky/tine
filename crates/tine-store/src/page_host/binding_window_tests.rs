@@ -261,6 +261,9 @@ fn command(
             assert!(run.store.watcher_drained_for_tests(Duration::from_secs(10)));
             Value::Null
         }
+        "file_text" => {
+            json!(fs::read_to_string(run.root.join(arg["path"].as_str().unwrap())).unwrap())
+        }
         "remove" => {
             fs::remove_file(run.root.join(arg["path"].as_str().unwrap())).unwrap();
             assert!(run.store.watcher_drained_for_tests(Duration::from_secs(10)));

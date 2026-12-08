@@ -11,7 +11,7 @@ import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
-import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw } from "./model";
+import { doc, keySource, keysUsed, pageByName, pageReadOnly, setDoc, writeRaw, type DocState } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
 import { editorHidePolicy } from "../text";
@@ -24,6 +24,8 @@ export type OutlineRefusal =
 
 /** One kernel verb (`outline::Verb`). Offsets are raw UTF-8 bytes. */
 export type OutlineVerb =
+  | { verb: "insert_page_start"; page: string; key: string; raw: string; header: boolean }
+  | { verb: "remove_page_header"; key: string; successor?: string | null }
   | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string }
   | { verb: "split"; key: string; raw_offset: number; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean }
   | { verb: "merge"; survivor: string; absorbed: string; absorbed_referenced: boolean }
@@ -44,7 +46,7 @@ export type OutlinePlace =
   | { at: "slot"; parent: string | null; page: string; index: number };
 
 interface Upsert { key: string; raw: string; children: string[]; collapsed?: boolean }
-interface PagePatch { name: string; roots?: string[]; upserts: Upsert[]; deleted: string[]; kinds: EditKind[] }
+interface PagePatch { name: string; roots?: string[]; header?: [string | null, string]; upserts: Upsert[]; deleted: string[]; kinds: EditKind[] }
 export type OutlineNotice = { kind: "id_transferred"; from: string; to: string };
 
 /** A computed, not yet applied, outline change. `editorOffset` is the focus
@@ -222,8 +224,9 @@ const transferBefore = new WeakMap<OutlineChange, Map<string, PageDto>>();
  *  follows from the children lists and roots it was patched with, its `page`
  *  from the patch that lists it (a moved block is deleted from its source
  *  page's patch and upserted in its destination's); `collapsed` changes only
- *  where the kernel decided it (the cache rule, DESIGN §3). */
-export function applyOutlineChange(change: OutlineChange): void {
+ *  where the kernel decided it (the cache rule, DESIGN §3). An optional
+ *  `update` applies the caller's text metadata in the same store mutation. */
+export function applyOutlineChange(change: OutlineChange, update?: (s: DocState) => void): void {
   if (change.transfers.length) transferBefore.set(change, capturePages(outlineChangePages(change)));
   keysUsed(change.keysUsed);
   const upserted = new Set(change.pages.flatMap((p) => p.upserts.map((u) => u.key)));
@@ -251,7 +254,13 @@ export function applyOutlineChange(change: OutlineChange): void {
         page.roots = patch.roots;
         for (const root of patch.roots) s.byId[root].parent = null;
       }
+      if (patch.header) {
+        const [previous, next] = patch.header;
+        if (previous !== null) delete s.byId[previous].originatedFromPageHeader;
+        s.byId[next].originatedFromPageHeader = true;
+      }
     }
+    update?.(s);
   }));
 }
 

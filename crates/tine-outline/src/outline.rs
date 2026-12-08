@@ -168,6 +168,8 @@ pub struct PagePatch {
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     roots: Option<Vec<Key>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    header: Option<(Option<Key>, Key)>,
     upserts: Vec<Upsert>,
     deleted: Vec<Key>,
     kinds: Vec<EditKind>,
@@ -260,6 +262,15 @@ impl OutlineNode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "verb", rename_all = "snake_case")]
 pub enum Verb {
+    /// Insert a header first, or an opening paragraph under the header and above the body.
+    InsertPageStart {
+        page: String,
+        key: Key,
+        raw: String,
+        header: bool,
+    },
+    /// Remove the first header leaf. History can restore the next root's header role.
+    RemovePageHeader { key: Key, successor: Option<Key> },
     InsertOutline {
         place: Place,
         blocks: Vec<OutlineNode>,
@@ -376,6 +387,8 @@ impl Verb {
         // Blocks that change depth or page, or are deleted, are read whole.
         let whole = |keys: &[Key]| keys.iter().map(|k| read(k, true)).collect::<Vec<_>>();
         match self {
+            Verb::InsertPageStart { .. } => vec![],
+            Verb::RemovePageHeader { key, .. } => vec![read(key, false)],
             Verb::InsertOutline { place, reuse, .. } => {
                 let mut reads = match place {
                     Place::Before { key } | Place::After { key } | Place::LastChild { key } => {
@@ -475,6 +488,7 @@ struct PageTx<'a> {
     /// Touched blocks; `None` = deleted.
     blocks: BTreeMap<Key, Option<Block>>,
     roots: Option<Vec<Key>>,
+    header: Option<(Option<Key>, Key)>,
     collapsed: HashMap<Key, bool>,
     kinds: Vec<EditKind>,
     /// A key listed twice (as a root or a child), or a block without its
@@ -507,6 +521,7 @@ impl<'a> PageTx<'a> {
             parent,
             blocks: BTreeMap::new(),
             roots: None,
+            header: None,
             collapsed: HashMap::new(),
             kinds: Vec::new(),
             malformed,
@@ -672,6 +687,7 @@ impl<'a> PageTx<'a> {
         PagePatch {
             name: self.base.name.clone(),
             roots: self.roots,
+            header: self.header,
             upserts,
             deleted,
             kinds: self.kinds,

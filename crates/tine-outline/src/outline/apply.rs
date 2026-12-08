@@ -19,6 +19,15 @@ pub fn apply_with_policy(
         transfers: Vec::new(),
     };
     match verb {
+        Verb::InsertPageStart {
+            page,
+            key,
+            raw,
+            header,
+        } => header::insert_page_start(&mut cx, page, key, raw, *header)?,
+        Verb::RemovePageHeader { key, successor } => {
+            header::remove_page_header(&mut cx, key, successor.as_deref())?
+        }
         Verb::InsertOutline {
             place,
             blocks,

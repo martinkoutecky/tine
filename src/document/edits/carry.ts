@@ -1,11 +1,10 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
-import { doc, pageByName, setDoc } from "../model";
+import { doc, pageByName } from "../model";
 import { holdsDayDestination, type DayDestination } from "../../routeTypes";
 import { msg } from "../../i18n";
 import { pushToast } from "../../toasts";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
 import { pushUndo } from "../history";
-import { produce } from "solid-js/store";
 import { refuseConflictedMove, type TransferResult } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 import { foldMarkedPageHeader, lonePlaceholder } from "../convert";
@@ -142,8 +141,7 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
   }
   pushUndo("move-day", [day, page]);
   const holds = putBack && (readPageProperty(day, putBack.key) ?? "").trim() === (putBack.after ?? "").trim();
-  const restore = holds ? pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null) : null;
   applyOutlineChange(change);
-  if (restore) setDoc(produce(restore));
+  if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
   return { moved: ids.length, persisted: markOutlineDirty(change) };
 }

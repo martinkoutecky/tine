@@ -30,6 +30,14 @@ it("I-12: imported outline construction and deletion use the outline kernel. mov
   expect(moves).not.toMatch(/\.page\s*=(?!=)/);
   expect(read("src/document/edits/carry.ts")).not.toMatch(/\.page\s*=(?!=)/);
 });
+it("I-12: page properties and raw history use the outline kernel to place or remove a header", () => {
+  for (const path of ["src/document/edits/properties.ts", "src/document/history.ts"]) {
+    const source = read(path);
+    expect(source).toContain('verb: "insert_page_start"');
+    expect(source).toContain('verb: "remove_page_header"');
+    expect(source).not.toMatch(/\.roots(?:\s*=(?!=)|\.(?:shift|unshift|splice)\()/);
+  }
+});
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
   for (const name of ["AboutTab", "HelpShortcuts"]) {
     const source = read(`src/components/${name}.tsx`);
