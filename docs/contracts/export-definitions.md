@@ -24,6 +24,11 @@ A page whose page properties carry `tine.exports:: true` (Org
 marker, so a rename keeps it working. It holds the definitions the share dialog
 writes and an overview query, `definitions_query()`.
 
+When several pages carry the marker, new definitions that need an exports page
+go to the marked page with the smallest stored name in UTF-16 code-unit
+order. The overview query and **Update all** read definitions across
+the graph, including those on other marked pages.
+
 A quick share marks its block `tine.share:: pending/<record id>` before the
 upload, writes `<login>/<gist_id>` in its place once the gist exists, and removes
 it when the share fails, is deleted or forgotten (`docs/contracts/quick-share.md`,
