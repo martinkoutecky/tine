@@ -1,7 +1,8 @@
+import type { LinkRequest } from "./ipc.gen";
+
 /** External addresses are open-only: the parser admits exactly graph, page or
  * block navigation. Cost O(URL bytes); malformed/unrecognised inputs throw.
  * The graph UUID is authority; folder names never participate in resolution. */
-export type TineLink = { graph?: string; page?: string; block?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Whether an existing identity is linkable. O(ID bytes), no I/O or mutation. */
 export const isTineLinkId = (text: string) => UUID.test(text);
@@ -38,7 +39,7 @@ export function parseAppRoute(text: string): AppRoute | null {
   if ((route === "today" || route === "capture") && query === undefined) return { route };
   return null;
 }
-export function parseTineLink(text: string): TineLink {
+export function parseTineLink(text: string): LinkRequest {
   const match = /^tine:\/\/(graph|page|block)\/([^?#]*)(?:\?([^#]*))?$/.exec(text);
   if (!match || text.length > 8192 || /[\s\u0000-\u001f]/.test(text)) throw new Error("Unsupported Tine link");
   // Read the raw encoded path: URL.pathname normalises dot-only page names.

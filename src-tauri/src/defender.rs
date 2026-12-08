@@ -137,6 +137,7 @@ pub(crate) fn encode_command(script: &str) -> String {
 
 /// How the user's click on "Add an exclusion" ended.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "outcome")]
 pub(crate) enum ExclusionOutcome {
     /// Defender accepted the exclusion.
@@ -254,6 +255,7 @@ pub(crate) fn add_exclusion(root: &std::path::Path) -> ExclusionOutcome {
 
 /// What the frontend needs to decide whether to show the hint.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DefenderHint {
     pub(crate) show: bool,
@@ -283,7 +285,7 @@ fn graph_context(
 /// platform but Windows (a constant); on Windows the PowerShell probe runs once
 /// per process, and the diagnostics snapshot is read only when protection is on
 /// and the hint has not been dismissed.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn defender_hint(
     app: tauri::AppHandle,
     ctx: crate::state::GraphContext<'_>,
@@ -305,7 +307,7 @@ pub(crate) async fn defender_hint(
 }
 
 /// "Dismiss", or "not now": one per graph, never shown again for it.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn dismiss_defender_hint(
     app: tauri::AppHandle,
     ctx: crate::state::GraphContext<'_>,
@@ -319,7 +321,7 @@ pub(crate) async fn dismiss_defender_hint(
 
 /// The click on "Add an exclusion for this graph folder". Never called without
 /// one. On success the hint is dismissed for this graph as well.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn add_defender_exclusion(
     app: tauri::AppHandle,
     ctx: crate::state::GraphContext<'_>,

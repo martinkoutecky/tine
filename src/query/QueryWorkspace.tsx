@@ -15,6 +15,7 @@ import {
   type JSX,
 } from "solid-js";
 import { backend, isTauri } from "../backend";
+import type { Commands } from "../ipc.gen";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, advanceRevision, currentRevision, graphOwner, latestOwner, ownedWhen, readOwned, revisionOwner, writeOwned } from "../owned";
@@ -322,7 +323,8 @@ function defaultDependencies(): QueryWorkspaceDependencies {
       const owner = graphOwner();
       const imported = await readOwned(owner, import("@tauri-apps/api/core"));
       if (imported.kind === "stale" || !owner()) return;
-      await imported.value.invoke<void>("close_search_workspace", { workspace, bindingGeneration });
+      await imported.value.invoke<Commands["close_search_workspace"]["result"]>("close_search_workspace",
+        { workspace, bindingGeneration } satisfies Commands["close_search_workspace"]["args"] & { bindingGeneration: number });
     },
     resolvePage: (name, kind) => api.resolvePage(name, kind),
     createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,

@@ -170,12 +170,12 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async storePluginRegistryCache(indexJson, signature) {
       mockPluginRegistryCache = { schemaVersion: 1, indexJson, signature: signature.trim() };
     },
-    async setSystemBarAppearance(): Promise<void> {},
-    async closeGraphWindow(): Promise<void> {},
+    async setSystemBarAppearance() {},
+    async closeGraphWindow() {},
     async trayApply() {
       return { supported: false, active: false, problem: null };
     },
-    async openDevtools(): Promise<void> {},
+    async openDevtools() {},
     async defaultGraphParent(): Promise<string> {
       return "/mock";
     },
@@ -191,7 +191,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async createGraph(dir: string, name: string): Promise<string> {
       return `${dir.replace(/[\\/]$/, "")}/${name.trim()}`; // no real scaffolding in the browser mock
     },
-    async readCustomCss(): Promise<string> {
+    async readCustomCss() {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
@@ -309,8 +309,8 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return typeof c === "function" ? c(message) : true;
     },
     async revealExport(_path: string) {},
-    async readCssFile(_global: boolean) { return { text: "", revision: null }; },
-    async saveCssFile(_global: boolean, text: string, _revision: string | null) { return text; },
+    async readCssFile(_global) { return { text: "", revision: null }; },
+    async saveCssFile(_global, text, _revision) { return text; },
     async pickFolder(_title?: string, _defaultPath?: string): Promise<string | null> {
       return null; // no native dialog in the browser mock
     },
@@ -357,8 +357,8 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async onAssetChanged(): Promise<() => void> { return () => {}; },
     async onGraphConfigChanged(): Promise<() => void> { return () => {}; },
     async onCustomCssChanged(): Promise<() => void> { return () => {}; },
-    async editGlobalCss(): Promise<void> {},
-    async editCustomCss(): Promise<void> {},
+    async editGlobalCss() {},
+    async editCustomCss() {},
     async getBackupKeep(): Promise<number> {
       return filePref("backup_keep").defaultValue;
     },
@@ -370,26 +370,26 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async getLinkFirstMatch(): Promise<boolean> {
       return filePref("link_first_match").defaultValue;
     },
-    async getWatchMode(): Promise<string> {
+    async getWatchMode() {
       return filePref("watch_mode").defaultValue;
     },
-    async setWatchMode(): Promise<void> {},
+    async setWatchMode() {},
     async listBackups() {
       return [];
     },
     async restoreBackup() {
       return { error: null, reloaded: null }; // no-op in the browser mock
     },
-    async loadSession(): Promise<string | null> {
+    async loadSession() {
       return mockSession;
     },
-    async saveSession(data: string): Promise<void> {
+    async saveSession(data) {
       mockSession = data;
     },
     async legacyDraftsFile() {
       return null;
     },
-    async loadWorkspaces(): Promise<string> {
+    async loadWorkspaces() {
       if (!mockWorkspaces) {
         const blob = mockSession ? JSON.parse(mockSession) : {
           tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }],
@@ -403,7 +403,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       }
       return mockWorkspaces;
     },
-    async saveWorkspaces(data: string): Promise<"durable"> {
+    async saveWorkspaces(data) {
       mockWorkspaces = data; return "durable";
     },
     async gpuEnv(): Promise<GpuEnv> {
@@ -426,7 +426,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async defenderHint() {
       return { show: false };
     },
-    async dismissDefenderHint(): Promise<void> {},
+    async dismissDefenderHint() {},
     async addDefenderExclusion() {
       return { outcome: "declined" as const };
     },
@@ -434,13 +434,13 @@ export function mockBackend(options: MockOptions = {}): Backend {
       const v = mockAppStrings[key];
       return v === undefined ? fallback : v;
     },
-    async setAppString(key: string, value: string | null): Promise<void> {
+    async setAppString(key, value) {
       if (value === null) delete mockAppStrings[key]; else mockAppStrings[key] = value;
     },
-    async setUiLocale(): Promise<void> { /* no native shell in the mock */ },
-    async applySpellcheck(): Promise<void> { /* no native webview in the mock */ },
+    async setUiLocale() { /* no native shell in the mock */ },
+    async applySpellcheck() { /* no native webview in the mock */ },
     // A representative set so the picker renders in the browser mock / harness.
-    async listSpellcheckDictionaries(): Promise<string[]> { return ["cs_CZ", "de_DE", "en_GB", "en_US", "fr_FR", "sk_SK"]; },
+    async listSpellcheckDictionaries() { return ["cs_CZ", "de_DE", "en_GB", "en_US", "fr_FR", "sk_SK"]; },
     async debugInfo(): Promise<DebugInfo> { return { enabled: false, path: "", recorderActive: false, previousExitUnclean: false }; },
     async debugLog(_line: string): Promise<void> { /* no-op in the browser mock */ },
     async diagnosticReport(): Promise<DiagnosticReport> { return { text: JSON.stringify({ schemaVersion: 1, sessions: { current: mockDiagnostics.map((kind) => ({ event: "frontend", kind })) } }, null, 2), suggestedFileName: "tine-diagnostics.json" }; },
@@ -461,7 +461,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return { offset_minutes: -new Date(now).getTimezoneOffset(), unix_ms: now };
     },
     async appArchitecture(): Promise<string> { return "x86_64"; },
-    async watcherLatencyRecent(): Promise<unknown[]> { return []; },
+    async watcherLatencyRecent() { return []; },
     // PDF highlight records are host state; the `hls__` page is graph text the desktop writes.
     async readHighlights(pdf: string): Promise<Highlight[]> {
       return mockHighlights[pdf]?.highlights ?? [];

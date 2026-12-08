@@ -31,7 +31,7 @@ impl<R: Runtime> AndroidSystemBars<R> {
 }
 
 #[cfg(target_os = "android")]
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_system_bar_appearance<R: Runtime>(
     _app: AppHandle<R>,
     bars: State<'_, AndroidSystemBars<R>>,
@@ -41,8 +41,13 @@ pub(crate) async fn set_system_bar_appearance<R: Runtime>(
     bars.set_appearance(dark, background)
 }
 
-#[cfg(not(target_os = "android"))]
-#[tauri::command]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "ios"
+))]
+#[tine_interface::command]
 pub(crate) async fn set_system_bar_appearance(
     dark: bool,
     background: Option<String>,
