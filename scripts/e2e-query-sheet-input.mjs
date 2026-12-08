@@ -221,7 +221,8 @@ try {
   const propInput = await browser.$(".sheet-table input.sheet-prop-input");
   await propInput.waitForExist({ timeout: 10_000, timeoutMsg: "a double press on the Ready cell opened no input" });
   if (await propInput.getValue() !== "false") throw new Error("the Ready cell did not display ready:: false");
-  await propInput.setValue("");
+  // Typing replaces the selected text (the driver refuses an empty setValue).
+  await browser.execute((el) => { el.focus(); el.select(); }, propInput);
   await browser.keys(["y", "e", "s", "Enter"]);
   const readyTyped = READY.replace("ready:: false", "ready:: yes");
   if (await waitForFileText(READY_FILE, (body) => body.includes("ready:: yes")) !== readyTyped) throw new Error("the Ready edit changed bytes outside its value");
