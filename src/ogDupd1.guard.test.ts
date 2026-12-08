@@ -25,8 +25,8 @@ describe("OG-DUPD1 parser ownership", () => {
     const model = read("src/document/model.ts");
     expect(regexes(model), "I-12: loaded identities must use existingBlockId, never raw ID patterns").toEqual([]);
     expect(callsImported("src/document/model.ts", "acceptedBlockIdentityClaims", "src/blockIdentity"), "I-12: loaded identity claims come from blockIdentity").toBe(true);
-    expect(model, "I-12: loaded identity claims belong to each live node, even after AST eviction").toContain("identityClaimsByNode = new WeakMap");
-    expect(model).toContain("claims.raw !== node.raw || claims.format !== format");
+    expect(callsImported("src/document/edits/blocks.ts", "loadedHolders", "src/document/model"), "I-12: outline import asks the loaded holder index").toBe(true);
+    expect(callsImported("src/document/edits/paste.ts", "loadedHolders", "src/document/model"), "I-12: paste asks the same loaded holder index").toBe(true);
     const blocks = read("src/document/edits/blocks.ts");
     expect(blocks).not.toMatch(/const idPresent|const idLine/);
     expect(callsImported("src/blockIdentity.ts", "blockRegions", "src/render/parse"), "I-12: accepted ids come from the parser's blockRegions").toBe(true);

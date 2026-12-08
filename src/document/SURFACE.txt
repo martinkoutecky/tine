@@ -115,6 +115,7 @@ isCommentId  # why: GH #891: one parsed comment discriminator for document struc
 isConflicted
 isDirty
 isLoaded
+isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
 isSaving
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections

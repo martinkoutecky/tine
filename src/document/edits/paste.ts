@@ -2,13 +2,13 @@ import { msg } from "../../i18n";
 import { type Format } from "../../types";
 import { splitProps, HIDE_ALL, HIDE_ID, joinProps, BUILTIN_HIDE, splitLogbook, isEditorEmpty, offsetInLiteral } from "../../text";
 import { type ClipboardBlock, type ClipboardPayloadSlot, consumeClipboardCutGrant } from "../../clipboard";
-import { doc, Node, formatForPage, freshId, setDoc, hasLoadedIdentityCollision, loadedIdentityCollisions } from "../model";
+import { doc, Node, editPages, formatForPage, freshId, hasLoadedIdentityCollision, loadedHolders } from "../model";
 import { graphTransitioning } from "../../ui";
 import { pageInstanceGeneration } from "../instance";
 import { cutSourcePagesRetired, flushCutSourcePages, markDirty } from "../host/wiring";
 import { graphEpoch, graphMeta } from "../../graphSession";
 import { ownedWhen, readOwned } from "../../owned";
-import { unwrap, produce } from "solid-js/store";
+import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
 import { existingBlockId, UUID_RE } from "./identity";
@@ -87,7 +87,7 @@ export function sanitizeOutlineIdsForPaste(
       unique.forEach((id) => collisions.add(id));
     }
     if (!owner()) return null;
-    loadedIdentityCollisions(unique).forEach((id) => collisions.add(id));
+    loadedHolders(unique).forEach((id) => collisions.add(id));
     const clean = (node: OutlineNode): OutlineNode => {
       const blockIds = clipboardIdsForBlock({ raw: node.raw, sourceFormat: format, children: [] });
       return {
@@ -213,7 +213,7 @@ function insertClipboardBlocksSync(
   let lastId: string | null = null;
 
   pushUndo("clipboard-paste", [pageName], preserveIds ? preservedIds : []);
-  setDoc(produce((state) => {
+  editPages([pageName], (state) => {
     const create = (block: typeof prepared[number], blockParent: string | null): string => {
       const children = block.children.map((child) => create(child, block.id));
       state.byId[block.id] = {
@@ -238,7 +238,7 @@ function insertClipboardBlocksSync(
       siblings.splice(at + 1, 0, ...created);
     }
     lastId = created[created.length - 1] ?? null;
-  }));
+  });
   markDirty(pageName, replaceHost
     ? [preserveIds ? "move-blocks" : "insert-blocks", "delete-blocks"]
     : preserveIds ? "move-blocks" : "insert-blocks");

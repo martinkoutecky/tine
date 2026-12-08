@@ -113,7 +113,7 @@ it("clearing the first editor keeps its flashcard metadata on an outline block",
 });
 
 it("Org typing reattaches the ID to the accepted mixed drawer after CLOSED", () => {
-  const raw = "DONE Résumé\nCLOSED: [2026-09-30 Wed 09:00]\n:PROPERTIES:\n:owner: Jane\n:id: own-id\n:END:\nbody\n:PROPERTIES:\n:id: body-id\n:END:";
+  const raw = "DONE Résumé\nCLOSED: [2026-09-30 Wed 09:00]\n:PROPERTIES:\n:owner: Jane\n:id: own-id\n:logseq.order-list-type: number\n:END:\nbody\n:PROPERTIES:\n:id: body-id\n:END:";
   loadSingle({ name: "Reattach", title: "Reattach", kind: "page", format: "org", pre_block: null,
     blocks: [{ id: "target", raw, collapsed: false, children: [] }] });
   startEditing("target", 0);
@@ -125,13 +125,16 @@ it("Org typing reattaches the ID to the accepted mixed drawer after CLOSED", () 
     expect(doc.byId.target.raw).toBe(raw + "!");
     expect(ta.value()).not.toContain(":id: own-id");
     expect(ta.value()).toContain(":id: body-id");
+    expect(root.querySelector(".bullet-order")?.textContent).toBe("1.");
     expect(root.querySelector(".ls-block")?.getAttribute("data-block-ref")).toBe("own-id");
     expect(existingBlockId(doc.byId.target.raw, "org")).toBe("own-id");
     withUndoUnit("outside-edit", ["Reattach"], () => setRaw("target", "Other\n:PROPERTIES:\n:owner: Alex\n:id: external-id\n:END:", { timetracking: false }));
     expect(ta.value()).toBe("Other\n:PROPERTIES:\n:owner: Alex\n:END:");
+    expect(root.querySelector(".bullet-order")).toBeNull();
     expect(root.querySelector(".ls-block")?.getAttribute("data-block-ref")).toBe("external-id");
     undo();
     expect(doc.byId.target.raw).toBe(raw + "!");
+    expect(root.querySelector(".bullet-order")?.textContent).toBe("1.");
     expect(root.querySelector(".ls-block")?.getAttribute("data-block-ref")).toBe("own-id");
   } finally { dispose(); }
 });

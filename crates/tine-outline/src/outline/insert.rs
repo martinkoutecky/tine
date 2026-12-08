@@ -191,7 +191,7 @@ pub(super) fn insert_outline(
         }
         if let Some(value) = inherited {
             if own_list_type(&raw, format.is_org()).is_none() {
-                raw = editor_text::with_list_type(&raw, format.is_org(), value)?;
+                raw = editor_text::with_list_type(&raw, format.is_org(), Some(value))?;
             }
         }
         let collapsed = block_regions::is_collapsed(&raw, format.is_org());

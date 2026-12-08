@@ -7,10 +7,12 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 const wasm = vi.hoisted(() => ({ failNextApply: false, garbleNextApply: false, calls: {} as Record<string, number> }));
 const writes = vi.hoisted(() => ({ document: 0 }));
-// Every store write, counted at the one setter all document edits go through.
+// Count field writes and scoped edits at the document's write boundary.
 vi.mock("./model", async (importOriginal) => {
   const real = await importOriginal<typeof import("./model")>();
-  return { ...real, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
+  const editPages: typeof real.editPages = (...args) => { writes.document++; return real.editPages(...args); };
+  const writeWholePages: typeof real.writeWholePages = (...args) => { writes.document++; return real.writeWholePages(...args); };
+  return { ...real, editPages, writeWholePages, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
 });
 vi.mock("../render/wasm/lsdoc_wasm.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../render/wasm/lsdoc_wasm.js")>();

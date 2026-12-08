@@ -1,10 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { produce } from "solid-js/store";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetStore } from "./workingSet";
-import { setDoc, structureRevision, writeRaw, type Node } from "./model";
+import { editPages, setDoc, structureRevision, writeRaw, type Node } from "./model";
 
 // BIGLOAD-090b: outline windows learn about raw edits from the one notification
 // in model.ts (`onBlockRawChanged`) instead of one tracked computation per row.
@@ -44,15 +43,15 @@ function check(file: string, source: string): { rawAssignments: number; violatio
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "setDoc") {
       const [first, , field] = node.arguments;
-      const whole = first && (ts.isObjectLiteralExpression(first) || (ts.isCallExpression(first) && ts.isIdentifier(first.expression) && first.expression.text === "produce"));
+      const whole = first && ts.isObjectLiteralExpression(first);
       const path = first && ts.isStringLiteral(first);
-      if (whole ? node.arguments.length !== 1 : !path) violations.push(`${at(node)} setDoc must take one produce()/state object or a literal path`);
+      if (whole ? node.arguments.length !== 1 : !path) violations.push(`${at(node)} setDoc must take one state object or a literal path`);
       else if (path && first.text === "byId" && (node.arguments.length < 4 || !field || !ts.isStringLiteral(field)))
         violations.push(`${at(node)} setDoc("byId", ...) must name a literal field (a merge can rewrite raw unnotified)`);
     }
     const parent = node.parent;
     if (ts.isIdentifier(node) && node.text === "setDoc" && !(ts.isCallExpression(parent) && parent.expression === node) &&
-      !ts.isImportSpecifier(parent) && !ts.isExportSpecifier(parent) && !(ts.isVariableDeclaration(parent) && parent.name === node))
+      !ts.isImportSpecifier(parent) && !ts.isExportSpecifier(parent) && !(ts.isFunctionDeclaration(parent) && parent.name === node))
       violations.push(`${at(node)} setDoc may only be called directly`);
     if (ts.isCallExpression(node) && node.expression.getText(sf) === "Object.assign" &&
       node.arguments.some((arg) => ts.isObjectLiteralExpression(arg) && arg.properties.some((p) => p.name && isRawName(p.name))))
@@ -79,19 +78,20 @@ describe("block raw writes go through the raw-change funnel (BIGLOAD-090b)", () 
   it("catches planted bypasses", () => {
     const planted = [
       "setDoc(produce((s) => { s.byId[id].raw = next; }));",
+      "editPages([page], s => { s.byId[id].raw = next; });",
       "setDoc(produce((s) => { s.byId[id][\"raw\"] = next; }));",
       "setDoc(\"byId\", id, { raw: next });",
       "setDoc(\"byId\", { [id]: node });",
       "setDoc(path, value);",
       "const write = setDoc; write(\"byId\", id, \"raw\", next);",
       "batch(setDoc);",
-      "setDoc(produce((s) => { Object.assign(s.byId[id], { raw: next }); }));",
+      "editPages([page], s => { Object.assign(s.byId[id], { raw: next }); });",
     ];
     for (const line of planted) {
       const result = check("src/planted.ts", line);
       expect(result.rawAssignments + result.violations.length, line).toBeGreaterThan(0);
     }
-    expect(check("src/planted.ts", "setDoc(\"byId\", id, \"raw\", next); setDoc(produce((s) => writeRaw(s, id, next)));"))
+    expect(check("src/planted.ts", "setDoc(\"byId\", id, \"raw\", next); editPages([page], s => writeRaw(s, id, next));"))
       .toEqual({ rawAssignments: 0, violations: [] });
   });
 });
@@ -108,10 +108,10 @@ describe("structureRevision follows every structural write (BIGLOAD-090b)", () =
     const moved = (write: () => void) => { const before = structureRevision(); write(); return structureRevision() !== before; };
     expect(moved(() => setDoc("byId", "a", "children", []))).toBe(true);
     expect(moved(() => setDoc("byId", "b", "parent", "a"))).toBe(true);
-    expect(moved(() => setDoc(produce((s) => { s.byId.a.children.push("b"); })))).toBe(true);
+    expect(moved(() => editPages(["P"], (s) => { s.byId.a.children.push("b"); }))).toBe(true);
     expect(moved(() => setDoc("byId", { c: row("c") }))).toBe(true);
     expect(moved(() => setDoc("byId", "a", "raw", "edited"))).toBe(false);
     expect(moved(() => setDoc("byId", "a", "collapsed", true))).toBe(false);
-    expect(moved(() => setDoc(produce((s) => writeRaw(s, "b", "edited"))))).toBe(true);
+    expect(moved(() => editPages(["P"], (s) => writeRaw(s, "b", "edited")))).toBe(true);
   });
 });
