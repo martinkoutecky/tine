@@ -17,7 +17,7 @@ import { graphOwner, latestOwner, readOwned } from "../owned";
 import { sharedQueryResult } from "../queryResultCache";
 import { readLatestOr } from "../resourceRead";
 import { createAnswerDay } from "../journal";
-import { visibleBody } from "../render/block";
+import { authoredBlockExcerpt } from "../render/block";
 import { sourceFormatForPage } from "../document";
 import { bothFamilies } from "../queryTwin";
 import { SearchResultRow } from "../references";
@@ -68,7 +68,7 @@ const previewBlocks = (groups: RefGroup[]): PreviewBlock[] => groups.flatMap((gr
   return group.blocks.map((block) => ({
     page: group.page,
     breadcrumb: block.breadcrumb ?? [],
-    text: format ? [block.marker, ...visibleBody(block.raw, format)].filter(Boolean).join(" ") : block.raw,
+    text: format ? [block.marker, authoredBlockExcerpt(block.raw, format)].filter(Boolean).join(" ") : block.raw,
   }));
 });
 
