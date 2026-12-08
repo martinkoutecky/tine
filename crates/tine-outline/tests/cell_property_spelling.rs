@@ -23,7 +23,9 @@ const NEWLINES: [&str; 2] = ["\n", "\r\n"];
 #[test]
 fn a_new_property_must_read_back_in_its_block_format() {
     let unreadable = [
-        "Due Date",
+        "bad : key",
+        "bad [key]",
+        " ",
         " rank",
         "rank ",
         "two\twords",
@@ -63,7 +65,7 @@ fn a_new_property_must_read_back_in_its_block_format() {
 }
 
 #[test]
-fn a_key_that_cannot_be_added_still_refills_the_existing_field() {
+fn a_space_named_column_keeps_the_existing_field_spelling() {
     for (org, raw) in [
         (false, "Row\ndue-date:: original\nkept:: untouched"),
         (
@@ -75,6 +77,36 @@ fn a_key_that_cannot_be_added_still_refills_the_existing_field() {
             edit(raw, org, cell("Due Date", Some("new"))),
             Ok(raw.replacen("original", "new", 1))
         );
+    }
+}
+
+#[test]
+fn a_space_named_cell_adds_its_folded_key_without_changing_other_bytes() {
+    for (org, raw, expected) in [
+        (
+            false,
+            "Row\nkept:: original",
+            "Row\nkept:: original\ndue-date:: Friday",
+        ),
+        (
+            false,
+            "Row\n> due-date:: quoted text",
+            "Row\ndue-date:: Friday\n> due-date:: quoted text",
+        ),
+        (
+            true,
+            "Row\n:PROPERTIES:\n:kept: original\n:END:",
+            "Row\n:PROPERTIES:\n:kept: original\n:due-date: Friday\n:END:",
+        ),
+    ] {
+        for nl in NEWLINES {
+            let raw = raw.replace('\n', nl);
+            assert_eq!(
+                edit(&raw, org, cell("Due Date", Some("Friday"))),
+                Ok(expected.replace('\n', nl))
+            );
+            assert!(edit(&raw, org, plain("Due Date", Some("Friday"))).is_err());
+        }
     }
 }
 

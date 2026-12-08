@@ -17,14 +17,14 @@ function propertyKeyFacts<K extends keyof PropertyKey>(keys: readonly string[], 
   const missing = [...new Set(keys.filter((_, index) => cached[index] === undefined))];
   const identities = fold_property_keys(missing);
   const formats = identities.pop()!;
-  identities.forEach((identity, index) => factsBySpelling.set(missing[index], { identity, formats: Number(formats[index]) }));
+  identities.forEach((identity, index) => factsBySpelling.set(missing[index], { identity, formats: formats.charCodeAt(index) - 48 }));
   return keys.map((key) => factsBySpelling.get(key)![fact]);
 }
 
-/** Whether the spelling can start a property line of this block format. */
-export function propertyKeyCanCreate(key: string, format: "md" | "org"): boolean {
+/** Whether the spelling, or its core-approved fallback for a sheet write, can start a property line. */
+export function propertyKeyCanCreate(key: string, format: "md" | "org", allowFolded = false): boolean {
   const formats = factsBySpelling.get(key)?.formats ?? propertyKeyFacts([key], "formats")[0];
-  return (formats & (format === "org" ? 2 : 1)) !== 0;
+  return ((formats | (allowFolded ? formats >> 2 : 0)) & (format === "org" ? 2 : 1)) !== 0;
 }
 
 type Property = readonly [key: string, value: string];

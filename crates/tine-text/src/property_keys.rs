@@ -173,6 +173,15 @@ pub fn block_property_key_formats(key: &str) -> u8 {
     }
 }
 
+/// Formats accepting `identity` in place of a space-named sheet column's `key`.
+/// The caller supplies the shared fold. O(key bytes), with no allocation or parse.
+pub fn sheet_property_key_fallback_formats(key: &str, identity: &str) -> u8 {
+    if !key.contains(' ') || key.trim() != key {
+        return 0;
+    }
+    block_property_key_formats(identity)
+}
+
 fn fold_key_byte(byte: u8) -> u8 {
     match byte {
         b' ' | b'_' => b'-',
@@ -229,6 +238,40 @@ mod tests {
                     block_property_key_formats(key) & (if org { 2 } else { 1 }) != 0,
                     readable,
                     "{key:?} {org}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn new_sheet_property_keys_use_the_fold_only_for_writable_space_names() {
+        for (key, expected) in [
+            ("Due Date", Some("due-date")),
+            ("Mixed Name_Key", Some("mixed-name-key")),
+            ("Révision élève", Some("révision-élève")),
+            ("Two  Words", Some("two--words")),
+            ("Ready", None),
+            ("due_date", None),
+            ("due-date", None),
+            ("", None),
+            ("  ", None),
+            (" rank ", None),
+            ("bad:key", None),
+            ("bad : key", None),
+            ("bad [key]", None),
+            ("bad| key", None),
+            ("# summary", None),
+            ("two\t words", None),
+            ("two\u{a0} words", None),
+            ("END", None),
+        ] {
+            let identity = fold_property_key(key);
+            let formats = sheet_property_key_fallback_formats(key, &identity);
+            for format in [1, 2] {
+                assert_eq!(
+                    (formats & format != 0).then_some(identity.as_str()),
+                    expected,
+                    "{key:?}"
                 );
             }
         }

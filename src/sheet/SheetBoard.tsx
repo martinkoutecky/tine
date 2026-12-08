@@ -40,7 +40,7 @@ import {
 } from "./fields";
 import { fieldIdentity, parseFields, schemaByIdentity, sheetConfig, type FieldSpec } from "./config";
 import { formulasOf, mergeFormulas } from "./formulaFields";
-import { formulaReferenceNames, boardCardChips, boardGroupField, boardRowTitle, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
+import { formulaReferenceNames, boardCardChips, boardGroupField, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
 import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw, tableFieldOrder } from "./tableFields";
 import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import { setBoardGroupBy } from "./mutations";
@@ -50,6 +50,7 @@ import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
 import { Editor, SurfaceContext } from "../render";
+import { authoredBlockLine } from "../render/block";
 import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 import { registerTransientLayer } from "../transientLayers";
@@ -617,6 +618,7 @@ function BoardCard(props: {
   });
   const editing = () => editingId() === props.row.id && editingOwner() === cellOwner(cell());
   const sourceFormat = createMemo(() => sourceFormatForPage(props.row.page, props.row.kind, props.row.path, props.row.format) ?? null);
+  const title = () => authoredBlockLine(rowRaw(props.row), sourceFormat());
   const [near, setNear] = createSignal(renderedBoardCards.has(props.row.id));
   const observeCard = (el: Element) => {
     if (near()) {
@@ -872,11 +874,11 @@ function BoardCard(props: {
           <BlockRenderBoundary raw={rowRaw(props.row)}>
           <Show
             when={near()}
-            fallback={<div class="sheet-board-card-title sheet-cell-defer">{boardRowTitle(props.row, sourceFormat())}</div>}
+            fallback={<div class="sheet-board-card-title sheet-cell-defer">{title()}</div>}
           >
             <div class="sheet-board-card-title">
               <Show when={props.query}><QueryResultTask row={props.row} /></Show>
-              <InlineText text={boardRowTitle(props.row, sourceFormat())} format={sourceFormat()} />
+              <InlineText text={title()} format={sourceFormat()} />
             </div>
             <CardChips row={props.row} groupBy={props.groupBy} onFieldClick={onChipClick} />
           </Show>

@@ -762,7 +762,6 @@ pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identi
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
@@ -770,6 +769,7 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Requ
 pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
 pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot
@@ -2116,7 +2116,6 @@ pub fn tine_store::store::WholeGraph::submit_page(&mut self, &tine_names::identi
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::inventory(&self, tine_store::InventoryScope<'_>) -> alloc::sync::Arc<tine_store::Inventory>
 pub fn tine_store::store::WholeGraph::journal_file_id(&self, tine_store::store::Day) -> core::option::Option<&tine_names::identity::PageId>
-pub fn tine_store::store::WholeGraph::publication_home_name_taken(&self, &str) -> bool
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::journal_title(&self, tine_store::store::Day) -> alloc::string::String
 pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::NameOwners
@@ -2124,6 +2123,7 @@ pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Requ
 pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
+pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
 pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::name_snapshot(&self, u64) -> tine_names::name_publication::NameSnapshot

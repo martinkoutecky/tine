@@ -88,7 +88,9 @@ impl HomePage {
             .collect::<Vec<_>>()
             .join("/");
         let path = format!("{dir}/{leaf}");
-        if graph.publication_home_name_taken(&name)
+        let (answer, day) = graph.resolve_written(&name);
+        if day.is_some()
+            || answer.page_owner().is_some()
             || pages.iter().any(|page| page.id.as_str() == path)
         {
             return Err(name);
@@ -605,7 +607,12 @@ mod tests {
         )
         .unwrap();
         let corpus = graph.corpus(None, true);
+        let (written_requests, _) = tine_base::cost_counters::name_work();
         let home = HomePage::new(&graph, &corpus.pages, "Home").unwrap();
+        assert_eq!(
+            tine_base::cost_counters::name_work().0 - written_requests,
+            1
+        );
         let (_, source) = home.source(&corpus.pages, None).unwrap();
         let document = tine_core::doc::parse(std::str::from_utf8(&source).unwrap());
         let targets = document

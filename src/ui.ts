@@ -1004,37 +1004,26 @@ export function openBlockInSidebar(ref: {
   page: string;
   pageKind: "journal" | "page";
   path?: string;
+  blockPos?: readonly number[];
 }) {
   setRightSidebarOpen(true);
-  const existing = rightSidebar().findIndex((i) => i.kind === "block" && i.uuid === ref.uuid);
-  if (existing >= 0) {
-    const updated = rightSidebar().map((item, i) =>
-      i === existing ? { ...item, ...ref, collapsed: false } : item
-    );
-    const compatible = updated.filter((item, i) => {
-      if (i === existing) return true;
-      const sameOwnerName = item.kind === "page"
-        ? item.name === ref.page && item.pageKind === ref.pageKind
-        : item.page === ref.page && item.pageKind === ref.pageKind;
-      return !sameOwnerName || item.path === ref.path;
-    });
-    const promoted = updated[existing];
-    setRightSidebar([promoted, ...compatible.filter((item) => item !== promoted)]);
-    focusOpenedSidebarItem();
-    return;
-  }
-  // A pathful duplicate selection must evict incompatible same-name items. The
-  // shared store can retain one physical owner for a logical page name, so stale
-  // siblings would otherwise become misleading missing/wrong-file block views.
-  const compatible = rightSidebar().filter((item) => {
+  const items = rightSidebar();
+  const existing = items.findIndex((item) => item.kind === "block" && item.uuid === ref.uuid);
+  const card: SidebarBlock = {
+    kind: "block", uuid: ref.uuid, page: ref.page, pageKind: ref.pageKind,
+    ...(ref.path ? { path: ref.path } : {}),
+    ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}),
+    ...(existing >= 0 ? { collapsed: false } : {}),
+  };
+  // The working set holds one file per page name.
+  const compatible = items.filter((item, index) => {
+    if (index === existing) return false;
     const sameOwnerName = item.kind === "page"
-      ? item.name === ref.page && item.pageKind === ref.pageKind
-      : item.page === ref.page && item.pageKind === ref.pageKind;
-    if (!sameOwnerName) return true;
-    const itemPath = item.path;
-    return itemPath === ref.path;
+      ? item.name === card.page && item.pageKind === card.pageKind
+      : item.page === card.page && item.pageKind === card.pageKind;
+    return !sameOwnerName || item.path === card.path;
   });
-  setRightSidebar([{ kind: "block", ...ref }, ...compatible]);
+  setRightSidebar([card, ...compatible]);
   focusOpenedSidebarItem();
 }
 

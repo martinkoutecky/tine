@@ -48,7 +48,7 @@ import {
 } from "./index";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
-import { visibleBlockExcerpt } from "../render/block";
+import { authoredBlockExcerpt } from "../render/block";
 import { facetsOf } from "../render/facets";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
@@ -538,7 +538,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         page: group.page,
         kind: group.kind,
         block,
-        display_text: visibleBlockExcerpt(block.raw, format),
+        display_text: authoredBlockExcerpt(block.raw, format),
         evidence: [],
       }));
     });
@@ -948,7 +948,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
           props[k] = val;
           byKey[columnKey(k)] ??= val;
         }
-        return { page: g.page, kind: g.kind, path: g.path, format, text: visibleBlockExcerpt(b.raw, format), props, byKey };
+        return { page: g.page, kind: g.kind, path: g.path, format, text: authoredBlockExcerpt(b.raw, format), props, byKey };
       });
     })
   );

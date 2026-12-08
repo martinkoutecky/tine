@@ -235,7 +235,8 @@ export function editor_text_join(visible: string, hidden: string, is_org: boolea
 export function editor_text_json(raw: string, is_org: boolean, regions: any, policy: string): string;
 
 /**
- * Comparison identities, followed by one ASCII format-mask string in input order.
+ * Comparison identities, then an ASCII mask string in input order. Each
+ * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  */
 export function fold_property_keys(keys: string[]): string[];
 

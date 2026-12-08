@@ -397,9 +397,9 @@ describe("cells without another spelling write as before", () => {
 });
 
 it.each([
-  ["md", "Table\ntine.view:: table\ntine.fields:: Due Date=text", "Row\nkept:: original", "Row\ndue-date:: old"],
-  ["org", "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: Due Date=text\n:END:", "Row\n:PROPERTIES:\n:kept: original\n:END:", "Row\n:PROPERTIES:\n:due-date: old\n:END:"],
-] as const)("keeps a declared alias writable only where it has a row in %s", (format, owner, missing, existing) => {
+  ["md", "Table\ntine.view:: table\ntine.fields:: Due Date=text", "Row\nkept:: original", "Row\nDue_Date:: old", "Row\nkept:: original\ndue-date:: Friday"],
+  ["org", "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: Due Date=text\n:END:", "Row\n:PROPERTIES:\n:kept: original\n:END:", "Row\n:PROPERTIES:\n:Due_Date: old\n:END:", "Row\n:PROPERTIES:\n:kept: original\n:due-date: Friday\n:END:"],
+] as const)("writes the hyphen spelling for a new Due Date cell in %s", (format, owner, missing, existing, inserted) => {
   load({
     table: node("table", owner, null, ["r1", "r2"]),
     r1: node("r1", existing, "table"),
@@ -411,14 +411,71 @@ it.each([
     typeInto(root, cell(root, 0, "prop:Due Date"), "updated");
     expectWritten("r1", existing.replace("old", "updated"), undoBefore);
     const undoAfter = undoTopTag();
-    typeInto(root, cell(root, 1, "prop:Due Date"), "refused");
-    expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("refused");
+    typeInto(root, cell(root, 1, "prop:Due Date"), "");
+    expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("");
     expect(doc.byId.r2.raw).toBe(missing);
-    expect(doc.byId.table.raw).toBe(owner);
     expect(undoTopTag()).toBe(undoAfter);
     expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
     expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(1);
+    setToasts([]);
+    const editor = root.querySelector<HTMLInputElement>("input.sheet-prop-input")!;
+    editor.value = "Friday";
+    keydown(editor, "Enter");
+    expect(doc.byId.r2.raw).toBe(inserted);
+    expect(cell(root, 1, "prop:Due Date").textContent).toContain("Friday");
+    expect(root.querySelector("input.sheet-prop-input")).toBeNull();
+    expect(doc.byId.table.raw).toBe(owner);
+    expect(undoTopTag()).not.toBe(undoAfter);
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(2);
+    expect(toasts().filter((toast) => toast.kind === "error")).toEqual([]);
   } finally {
+    dispose();
+  }
+});
+
+it("creates space-named fields from the checkbox and date picker", () => {
+  load({
+    table: node("table", "Table\ntine.view:: table\ntine.fields:: Is Ready=checkbox;Due Date=date", null, ["r1"]),
+    r1: node("r1", "Row", "table"),
+  }, "table");
+  const { root, dispose } = mount(() => <><Block id="table" /><DatePicker /></>);
+  try {
+    const box = () => cell(root, 0, "prop:Is Ready").querySelector<HTMLInputElement>(".sheet-checkbox")!;
+    box().click();
+    const checkboxWrite = doc.byId.r1.raw;
+    const checked = box().checked;
+    cell(root, 0, "prop:Due Date").click();
+    document.querySelector<HTMLElement>('.date-picker [data-day="10"]')!.click();
+    expect(checkboxWrite).toBe("Row\nis-ready:: true");
+    expect(checked).toBe(true);
+    expect(doc.byId.r1.raw).toMatch(/^Row\nis-ready:: true\ndue-date:: \d{4}-\d{2}-10$/);
+    expect(cell(root, 0, "prop:Due Date").querySelector(".date-chip")).not.toBeNull();
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(2);
+    expect(toasts().filter((toast) => toast.kind === "error")).toEqual([]);
+  } finally {
+    dispose();
+  }
+});
+
+it("creates a space-named field when dragging an ungrouped board card", () => {
+  const owner = "Board\ntine.view:: board\ntine.group-by:: prop:Review State\ntine.fields:: Review State=enum:todo,doing";
+  load({ board: node("board", owner, null, ["card"]), card: node("card", "Card", "board") }, "board");
+  const { root, dispose } = mount(() => <Block id="board" />);
+  const elementFromPoint = document.elementFromPoint;
+  try {
+    const card = root.querySelector<HTMLElement>('[data-block-id="card"]')!;
+    const target = root.querySelector<HTMLElement>('[data-board-col="0"]')!;
+    document.elementFromPoint = () => target;
+    const at = (type: string, x: number) => new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x });
+    const undoBefore = undoTopTag();
+    card.dispatchEvent(at("pointerdown", 0));
+    window.dispatchEvent(at("pointermove", 12));
+    window.dispatchEvent(at("pointerup", 12));
+    expectWritten("card", "Card\nreview-state:: todo", undoBefore);
+    expect(root.querySelector('[data-board-col="0"] [data-block-id="card"]')).not.toBeNull();
+    expect(doc.byId.board.raw).toBe(owner);
+  } finally {
+    document.elementFromPoint = elementFromPoint;
     dispose();
   }
 });

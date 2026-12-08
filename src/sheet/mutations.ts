@@ -3,7 +3,7 @@ import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown
 import { clipboardWriteRevision, copyRich } from "../clipboard";
 import { captureBinding, bindingCurrent } from "../binding";
 import { SHEET_CELL_HIDE, FORM_MANAGED, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
-import { visibleBlockExcerpt } from "../render/block";
+import { authoredBlockExcerpt } from "../render/block";
 import { pushToast } from "../toasts";
 import { serializeColAggregates, serializeColWidths, sheetConfigFromRaw } from "./config";
 import type { AggregateFn } from "./aggregate";
@@ -103,7 +103,7 @@ function cellIdAt(gridId: string, row: number, col: number): string | null {
 }
 
 function cellText(blockId: string | null): string {
-  const text = blockId ? visibleBlockExcerpt(docNode(blockId)?.raw ?? "", formatForBlock(blockId)) : "";
+  const text = blockId ? authoredBlockExcerpt(docNode(blockId)?.raw ?? "", formatForBlock(blockId)) : "";
   // The external clipboard flavor is TSV: tabs/newlines are flattened to spaces
   // so a cell body cannot escape into extra external rows or columns.
   return text.replace(/[\t\r\n]+/g, " ");

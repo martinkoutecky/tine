@@ -62,8 +62,11 @@ it("gets the declared spelling's write formats on the identity crossing", () => 
   expect(fold.mock.calls.flat(2)).toEqual(["Review Date", "END"]);
   fold.mockClear();
   expect(propertyKeyCanCreate("Review Date", "md")).toBe(false);
+  expect(propertyKeyCanCreate("Review Date", "md", true)).toBe(true);
+  expect(propertyKeyCanCreate("Review Date", "org", true)).toBe(true);
   expect(propertyKeyCanCreate("END", "md")).toBe(true);
   expect(propertyKeyCanCreate("END", "org")).toBe(false);
+  expect(propertyKeyCanCreate("END", "org", true)).toBe(false);
   expect(fold).not.toHaveBeenCalled();
 });
 

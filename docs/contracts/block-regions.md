@@ -15,6 +15,9 @@ start of a line may have a glued body suffix; edits retain that suffix, detachin
 it onto a body line when replacing the timestamp. Mid-prose timestamps remain
 body content.
 
+Window labels read the authored body from these bundled header and metadata ranges.
+First-line labels keep the markup of the first visible authored line.
+
 Document loads, templates, outline import and clipboard paste fold a block when
 any primary `collapsed` row has the value `true`. A primary `false` overrides
 an embed's source fold when there is no primary `true`. Native property

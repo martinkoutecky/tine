@@ -880,8 +880,8 @@ describe("SheetTable", () => {
     dispose();
   });
 
-  it("preserves a declaration that cannot create a property across schema edits", async () => {
-    const raw = "Table\ntine.view:: table\ntine.fields:: first=text;Due Date=text;second=number\ntine.columns:: first;Due Date;second\ntine.col-aggregates:: prop:Due Date=count";
+  it.each(["Due Date", "bad:key"])("preserves the declaration for %s across schema edits", async (key) => {
+    const raw = `Table\ntine.view:: table\ntine.fields:: first=text;${key}=text;second=number\ntine.columns:: first;${key};second\ntine.col-aggregates:: prop:${key}=count`;
     setDoc({
       byId: { table: node("table", raw, null, ["r1"]), r1: node("r1", "Row", "table") },
       pages: [page(["table"])], feed: ["Sheet"], loaded: true,
@@ -893,7 +893,7 @@ describe("SheetTable", () => {
       expect(doc.byId.table.raw).toBe(raw.replace("first=text", "first=number"));
 
       dragFieldHeader(fieldHeader(root, "second"), fieldHeader(root, "first"));
-      const afterOrder = raw.replace("first=text;Due Date=text;second=number", "second=number;first=number;Due Date=text");
+      const afterOrder = raw.replace(`first=text;${key}=text;second=number`, `second=number;first=number;${key}=text`);
       expect(doc.byId.table.raw).toBe(afterOrder);
 
       contextMenu(fieldHeader(root, "first"));

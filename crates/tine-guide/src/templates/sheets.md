@@ -8,7 +8,7 @@ icon:: ▦
 	- Sheets never move your data: rows are child bullets, columns are their properties, cards are child bullets. Nothing is converted or copied.
 	- Right-click a parent bullet and choose **Show children as → Grid** or **Table** — or type `/Grid`, `/Table`, or `/Board` on that block.
 	- What Tine writes: plain block properties such as `tine.view:: table` on the view-owning block. Editing a sheet cell writes back into the underlying bullet, so the outline and the sheet always agree.
-	- A declared column can edit a matching property already on a row. If the row has no matching property and Logseq cannot read a new line with that spelling in the row's format, Tine shows a notice and leaves the row as it was.
+	- When a row has no matching property, a declared column with spaces in its name uses a hyphenated key. For example, `Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer. The column still reads `Due Date`. If the row's format cannot carry the key, Tine shows a notice and leaves the row unchanged.
 	- Formula columns derive values live (the *Typed reading list* below computes `effort` from `rating`); derived values are shown, never written onto the rows.
 - ## Positional grid
   tine.view:: grid
@@ -73,7 +73,7 @@ icon:: ▦
 	- Drag the narrow handle at a Table column's right edge to resize it. Double-click the handle to restore its automatic width. Tine stores widths by column identity in `tine.table-widths::`, so reordering columns keeps their sizes.
 	- The **+ Add row** label stays at the visible edge when a wide table scrolls sideways. **Copy / export…** can produce HTML from the same table content.
 	- 4. Press **Tab** after editing a cell to commit its value and move to the next cell.
-	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell edits only the first matching property line and keeps its spelling. If the row has no matching property, the cell adds it using the column's spelling.
+	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell edits only the first matching property line and keeps its spelling. If the row has no matching property, the cell uses the column's spelling when it fits the row's format.
 	- 5. What you should see: each child bullet becomes a row, and properties become editable table columns.
 	- 6. Under the hood: the block carries `tine.view:: table` (with optional `tine.fields::` to type columns and `tine.col-aggregates:: prop:estimate=sum` to total a numeric column in the footer). The ghost buttons write these for you.
 - ## Typed reading list

@@ -23,7 +23,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
 import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
-import { blockPageTarget, stored, type PageTarget } from "../routeTypes";
+import { blockPageTarget, pageTarget, stored, type PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "../render";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
@@ -401,7 +401,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
             </Show>
             <Show when={props.page}>
-              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(blockPageTarget({ page: p().name, pageKind: p().pageKind, path: p().path })))}>{t("right-sidebar-open-as-page")}</button>}
+              {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(pageTarget({ name: p().name, pageKind: p().pageKind, path: p().path })))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
           </div>
         </FloatingPortal>

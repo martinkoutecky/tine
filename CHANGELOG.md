@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Filling a `Due Date` cell on a row without that property writes `due-date` in Markdown and Org. The sheet shows the value under `Due Date`, and edits to an existing property keep its spelling.
 - The standalone HTML sidebar lists Page 2 before Page 10 and ignores case, as the app's page lists do.
 - Tables, boards, formulas and the property panel treat `Status` and `status`, or `due_date` and `due-date`, as one field. A cell edit keeps the spelling in the row's property line.
 - Trash placement recognizes a single trailing slash in a configured pages or journals folder.
@@ -34,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Reopening a block in the right sidebar after moving it or renaming its file outside Tine shows the block again.
+- Quick Share refuses a home page name such as `/2026-11-06/` that reads as a journal date.
 - Devices with the same marked exports pages now pick the same page for new folder export and Quick Share definitions, regardless of locale. Existing definitions stay where they were saved.
 - A table cell in a declared column named with a space, such as `Due Date`, no longer writes a line Logseq reads as text when the row lacks that property; Tine shows a notice.
 - When the same query is open in two panes, a relevant change refreshes both panes with one read.

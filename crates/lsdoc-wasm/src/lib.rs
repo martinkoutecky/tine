@@ -204,16 +204,20 @@ pub fn page_opening_groups_json(text: &str, is_org: bool) -> String {
     serde_json::to_string(&groups).unwrap()
 }
 
-/// Comparison identities, followed by one ASCII format-mask string in input order.
+/// Comparison identities, then an ASCII mask string in input order. Each
+/// character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
 #[wasm_bindgen]
 pub fn fold_property_keys(keys: Vec<String>) -> Vec<String> {
-    use tine_text::property_keys::{block_property_key_formats, fold_property_key};
+    use tine_text::property_keys as property;
     let mut formats = String::with_capacity(keys.len());
     let mut identities: Vec<_> = keys
         .iter()
         .map(|key| {
-            formats.push(char::from(b'0' + block_property_key_formats(key)));
-            fold_property_key(key)
+            let identity = property::fold_property_key(key);
+            let raw = property::block_property_key_formats(key);
+            let fallback = property::sheet_property_key_fallback_formats(key, &identity);
+            formats.push(char::from(b'0' + raw + (fallback << 2)));
+            identity
         })
         .collect();
     identities.push(formats);
