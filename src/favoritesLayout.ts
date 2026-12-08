@@ -56,7 +56,7 @@ export function linkOnlyTarget(raw: string, format: Format = "md"): string | nul
   const link = onlyLink(raw, format);
   if (!link) return null;
   const url = link.url;
-  return reference_target_name(url.type, "v" in url ? url.v : "", "", format === "org", false)?.trim() || null;
+  return reference_target_name(url.type, "v" in url ? url.v : "", "", format === "org", false, false)?.trim() || null;
 }
 export const blockFavoriteNode = (id: string): FavNode => ({ target: null, blockId: id, raw: `((${id}))`, children: [] });
 export const itemKind = (name: string): PageKind => linkTarget(name).kind;

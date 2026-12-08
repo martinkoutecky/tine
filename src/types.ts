@@ -779,7 +779,7 @@ export interface GraphMeta {
   root: string;
   /** Presentation only; root remains the canonical graph identity. */
   display_root: string;
-  preferred_workflow: string; // "now" | "todo"
+  preferred_workflow: "now" | "todo";
   shortcuts: Record<string, import("./shortcutBindings").ShortcutBinding>;
   start_of_week: number; // Logseq :start-of-week, 0=Monday … 6=Sunday
   block_hidden_properties: string[];

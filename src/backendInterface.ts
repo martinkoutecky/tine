@@ -44,8 +44,8 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, GraphAccessInspection, GitAutocommitStatus, GitPolicy, GitSyncStatus } from "./backendTypes";
-import type { BackupInfo, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GpuEnv, InstalledPluginRecord, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, RestoreReply, TrayStatus } from "./ipc.gen";
+import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, GraphAccessInspection } from "./backendTypes";
+import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, InstalledPluginRecord, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetInput, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
@@ -65,6 +65,9 @@ export interface ConfirmOptions {
 
 /** A property-completion facet request (see `queryFacets`). */
 export type FacetScope = { keys: true } | { key: string };
+
+/** Git status in native windows or the unavailable result from a browser backend. */
+export type GitAutocommitStatus = GitStatus | ({ available: false } & Partial<Record<Exclude<keyof GitStatus, "available">, never>>);
 
 export interface Backend {
   graphBindingGeneration(): number;
@@ -117,10 +120,10 @@ export interface Backend {
    *  the named child of `dir`, reusing only an empty directory. */
   createGraph(dir: string, name: string): Promise<string | { root: string; display_root: string }>;
   /** One-off setup; tokens use the same private device store as sync. */
-  gitCloneGraph(dir: string, url: string): Promise<import("./backendTypes").GitCloneResult>;
+  gitCloneGraph(dir: string, url: string): Promise<CloneResult>;
   gitSetupSignIn(url: string, username: string, token: string): Promise<void>;
-  gitInitGraph(remoteUrl?: string): Promise<GitAutocommitStatus>;
-  gitFinishSetup(remoteUrl: string): Promise<GitAutocommitStatus>;
+  gitInitGraph(remoteUrl?: string): Promise<GitStatus>;
+  gitFinishSetup(remoteUrl: string): Promise<GitStatus>;
   /** First unused notes, notes-2, … child name, supplied by Rust. */
   suggestGraphName(dir: string): Promise<string>;
   /** The whole name inventory (physical pages/journals, aliases, reference-only
@@ -698,18 +701,18 @@ export interface Backend {
   markGraphSeen(): Promise<void>;
   forgetSeenState(): Promise<void>;
   /** Set this device's autocommit policy for the bound graph; answers the new status. */
-  setGitAutocommit(policy: GitPolicy, intervalMinutes: number): Promise<GitAutocommitStatus>;
+  setGitAutocommit(policy: Policy, intervalMinutes: number): Promise<GitStatus>;
   /** "Sync now": commit pending changes, then one sync cycle on the graph's git thread. Answers at once. */
-  gitSyncNow(): Promise<GitAutocommitStatus>;
-  gitDisableLineEndings(): Promise<GitAutocommitStatus>;
+  gitSyncNow(): Promise<GitStatus>;
+  gitDisableLineEndings(): Promise<GitStatus>;
   /** "Remove the stale lock": remove the offered `index.lock` after rechecking it; refused (rejects) when it
    *  changed, or while Tine's own git operation runs. Then the worker commits (and syncs) at once. */
-  gitRemoveStaleLock(token: string): Promise<GitAutocommitStatus>;
+  gitRemoveStaleLock(token: string): Promise<GitStatus>;
   /** A sync problem that persists, for the notice outside Settings; `null` when there is none. */
-  gitSyncNotice(): Promise<GitSyncStatus | null>;
+  gitSyncNotice(): Promise<SyncStatus | null>;
   /** Keep a token for the remote's HTTPS host on this device (never in the graph or settings). */
-  gitSignIn(username: string, token: string): Promise<GitAutocommitStatus>;
-  gitSignOut(): Promise<GitAutocommitStatus>;
+  gitSignIn(username: string, token: string): Promise<GitStatus>;
+  gitSignOut(): Promise<GitStatus>;
   /** Android/iOS: the app went to the background (`false`; commit, and push when syncing
    *  automatically) or came back (`true`; commit and sync). Answers at once. */
   gitAppLifecycle(foreground: boolean): Promise<void>;

@@ -175,7 +175,7 @@ pub(crate) fn exiting() {
     autocommit::flush_all(std::time::Duration::from_secs(5));
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_autocommit_status(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -184,7 +184,7 @@ pub(crate) async fn git_autocommit_status(
     crate::state::off_ui(move || Ok(autocommit_status(&app, &slot))).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_git_autocommit(
     policy: Policy,
     interval_minutes: u32,
@@ -195,7 +195,7 @@ pub(crate) async fn set_git_autocommit(
     crate::state::off_ui(move || set_autocommit(&app, &slot, policy, interval_minutes)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_sync_now(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -204,7 +204,7 @@ pub(crate) async fn git_sync_now(
     crate::state::off_ui(move || sync_now(&app, &slot)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_disable_line_endings(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -213,7 +213,7 @@ pub(crate) async fn git_disable_line_endings(
     crate::state::off_ui(move || disable_line_endings(&app, &slot)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_remove_stale_lock(
     token: String,
     app: tauri::AppHandle,
@@ -223,7 +223,7 @@ pub(crate) async fn git_remove_stale_lock(
     crate::state::off_ui(move || remove_stale_lock(&app, &slot, &token)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_sync_notice(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -234,7 +234,7 @@ pub(crate) async fn git_sync_notice(
 
 /// Keep a token for the bound graph's HTTPS remote host. The token goes
 /// straight to the private credentials file; no answer or error carries it.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_sign_in(
     username: String,
     token: String,
@@ -250,7 +250,7 @@ pub(crate) async fn git_sign_in(
 /// own background flush, as the app's visibility changes (`gitLifecycle.ts`);
 /// desktop keeps committing on the cadence and at quit. Answers at once: the
 /// graphs' git threads do the work.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_app_lifecycle(foreground: bool) {
     if foreground {
         autocommit::foregrounded();
@@ -259,7 +259,7 @@ pub(crate) async fn git_app_lifecycle(foreground: bool) {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn git_sign_out(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,

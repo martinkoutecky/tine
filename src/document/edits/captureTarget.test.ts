@@ -20,6 +20,7 @@ import { admitJournalDay } from "../workingSet";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { captureDestination, QUICK_CAPTURE_PAGE } from "../../quickCaptureConfig";
+import { GRAPH_CONFIG_DEFAULTS } from "../../graphConfigDefaults.gen";
 import type { BlockDto, PageDto, PageRead } from "../../types";
 
 beforeAll(() => initParser());
@@ -82,7 +83,7 @@ it("a capture to another spelling of a page's name lands in that page's file", a
 // built-in page name, by the same route as a typed title.
 it("an untitled capture with journals off lands in the page a link to the built-in name opens", async () => {
   await graph({ "pages/Quick Capture.md": "- earlier\n" });
-  const destination = captureDestination("", { enableJournals: false });
+  const destination = captureDestination("", { ...GRAPH_CONFIG_DEFAULTS, enable_journals: false });
   expect(destination).toEqual({ kind: "page", name: QUICK_CAPTURE_PAGE });
   const names: string[] = [];
   expect(await captureToPage(QUICK_CAPTURE_PAGE, "- untitled", (name) => names.push(name))).toBe(true);

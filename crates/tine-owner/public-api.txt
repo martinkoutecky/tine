@@ -135,29 +135,6 @@ impl core::fmt::Debug for tine_owner::git_autocommit::GitSettings
 pub fn tine_owner::git_autocommit::GitSettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_owner::git_autocommit::GitSettings
 impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::GitSettings
-pub struct tine_owner::git_autocommit::LastAttempt
-pub tine_owner::git_autocommit::LastAttempt::commit: core::option::Option<alloc::string::String>
-pub tine_owner::git_autocommit::LastAttempt::committed_at: core::option::Option<i64>
-pub tine_owner::git_autocommit::LastAttempt::gitignore_added: core::option::Option<alloc::string::String>
-pub tine_owner::git_autocommit::LastAttempt::gitignore_failed: bool
-pub tine_owner::git_autocommit::LastAttempt::gitignore_lines: alloc::vec::Vec<alloc::string::String>
-pub tine_owner::git_autocommit::LastAttempt::refused: core::option::Option<(alloc::string::String, alloc::string::String)>
-pub tine_owner::git_autocommit::LastAttempt::repack_deferred: bool
-pub tine_owner::git_autocommit::LastAttempt::stale_lock: core::option::Option<alloc::string::String>
-pub tine_owner::git_autocommit::LastAttempt::stale_lock_offer: core::option::Option<tine_owner::git_stale_lock::StaleLock>
-pub tine_owner::git_autocommit::LastAttempt::sync: tine_owner::git_worker_sync::SyncStatus
-impl core::clone::Clone for tine_owner::git_autocommit::LastAttempt
-pub fn tine_owner::git_autocommit::LastAttempt::clone(&self) -> tine_owner::git_autocommit::LastAttempt
-impl core::cmp::Eq for tine_owner::git_autocommit::LastAttempt
-impl core::cmp::PartialEq for tine_owner::git_autocommit::LastAttempt
-pub fn tine_owner::git_autocommit::LastAttempt::eq(&self, &tine_owner::git_autocommit::LastAttempt) -> bool
-impl core::default::Default for tine_owner::git_autocommit::LastAttempt
-pub fn tine_owner::git_autocommit::LastAttempt::default() -> tine_owner::git_autocommit::LastAttempt
-impl core::fmt::Debug for tine_owner::git_autocommit::LastAttempt
-pub fn tine_owner::git_autocommit::LastAttempt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::LastAttempt
-impl serde_core::ser::Serialize for tine_owner::git_autocommit::LastAttempt
-pub fn tine_owner::git_autocommit::LastAttempt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub const tine_owner::git_autocommit::DEFAULT_INTERVAL_MINUTES: u32
 pub const tine_owner::git_autocommit::INITIAL_MESSAGE: &str
 pub const tine_owner::git_autocommit::MESSAGE: &str
@@ -179,7 +156,7 @@ pub fn tine_owner::git_autocommit::exiting() -> bool
 pub fn tine_owner::git_autocommit::flush_all(core::time::Duration)
 pub fn tine_owner::git_autocommit::foregrounded()
 pub fn tine_owner::git_autocommit::held_lock(&std::path::Path) -> core::option::Option<alloc::string::String>
-pub fn tine_owner::git_autocommit::last_attempt(&std::path::Path) -> tine_owner::git_autocommit::LastAttempt
+pub fn tine_owner::git_autocommit::last_attempt(&std::path::Path) -> tine_owner::git_status::LastAttempt
 pub fn tine_owner::git_autocommit::lock_removed(&std::path::Path, bool) -> bool
 pub fn tine_owner::git_autocommit::open_checked(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_run::Repo, tine_owner::git_autocommit::Unusable>
 pub fn tine_owner::git_autocommit::prefix_of(&tine_owner::git_run::Repo) -> alloc::string::String
@@ -384,7 +361,7 @@ pub struct tine_owner::git_status::GitStatus
 pub tine_owner::git_status::GitStatus::available: bool
 pub tine_owner::git_status::GitStatus::branch: core::option::Option<alloc::string::String>
 pub tine_owner::git_status::GitStatus::interval_minutes: u32
-pub tine_owner::git_status::GitStatus::last: tine_owner::git_autocommit::LastAttempt
+pub tine_owner::git_status::GitStatus::last: tine_owner::git_status::LastAttempt
 pub tine_owner::git_status::GitStatus::line_endings: core::option::Option<tine_owner::git_worker_sync::LineEndingsProbe>
 pub tine_owner::git_status::GitStatus::policy: tine_owner::git_autocommit::Policy
 pub tine_owner::git_status::GitStatus::remote: core::option::Option<tine_owner::git_sync::Remote>
@@ -403,6 +380,29 @@ pub fn tine_owner::git_status::GitStatus::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::StructuralPartialEq for tine_owner::git_status::GitStatus
 impl serde_core::ser::Serialize for tine_owner::git_status::GitStatus
 pub fn tine_owner::git_status::GitStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_owner::git_status::LastAttempt
+pub tine_owner::git_status::LastAttempt::commit: core::option::Option<alloc::string::String>
+pub tine_owner::git_status::LastAttempt::committed_at: core::option::Option<i64>
+pub tine_owner::git_status::LastAttempt::gitignore_added: core::option::Option<alloc::string::String>
+pub tine_owner::git_status::LastAttempt::gitignore_failed: bool
+pub tine_owner::git_status::LastAttempt::gitignore_lines: alloc::vec::Vec<alloc::string::String>
+pub tine_owner::git_status::LastAttempt::refused: core::option::Option<(alloc::string::String, alloc::string::String)>
+pub tine_owner::git_status::LastAttempt::repack_deferred: bool
+pub tine_owner::git_status::LastAttempt::stale_lock: core::option::Option<alloc::string::String>
+pub tine_owner::git_status::LastAttempt::stale_lock_offer: core::option::Option<tine_owner::git_stale_lock::StaleLock>
+pub tine_owner::git_status::LastAttempt::sync: tine_owner::git_worker_sync::SyncStatus
+impl core::clone::Clone for tine_owner::git_status::LastAttempt
+pub fn tine_owner::git_status::LastAttempt::clone(&self) -> tine_owner::git_status::LastAttempt
+impl core::cmp::Eq for tine_owner::git_status::LastAttempt
+impl core::cmp::PartialEq for tine_owner::git_status::LastAttempt
+pub fn tine_owner::git_status::LastAttempt::eq(&self, &tine_owner::git_status::LastAttempt) -> bool
+impl core::default::Default for tine_owner::git_status::LastAttempt
+pub fn tine_owner::git_status::LastAttempt::default() -> tine_owner::git_status::LastAttempt
+impl core::fmt::Debug for tine_owner::git_status::LastAttempt
+pub fn tine_owner::git_status::LastAttempt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_status::LastAttempt
+impl serde_core::ser::Serialize for tine_owner::git_status::LastAttempt
+pub fn tine_owner::git_status::LastAttempt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_owner::git_status::git_status(&std::path::Path, tine_owner::git_autocommit::GitSettings, &'static tine_owner::git_autocommit::GitEnvironment) -> tine_owner::git_status::GitStatus
 pub fn tine_owner::git_status::notice_for(tine_owner::git_autocommit::Policy, &std::path::Path) -> core::option::Option<tine_owner::git_worker_sync::SyncStatus>
 pub fn tine_owner::git_status::report_setup(&std::path::Path, tine_owner::git_sync::Outcome)
