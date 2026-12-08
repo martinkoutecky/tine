@@ -1446,20 +1446,6 @@ function __tine_raw_install_panic_hook() {
 }
 
 /**
- * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
- * `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
- * frontend's fallback when the graph's `linkable_property_keys` is absent.
- * @param {string} key
- * @returns {boolean}
- */
-function __tine_raw_is_editable_linkable_built_in(key) {
-    const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.is_editable_linkable_built_in(ptr0, len0);
-    return ret !== 0;
-}
-
-/**
  * OG built-ins excluded from default query-table property columns.
  * @param {string} key
  * @returns {boolean}
@@ -2264,14 +2250,13 @@ function __tine_raw_raw_byte_of_editor(raw, is_org, regions, policy, editor_utf1
 /**
  * Shared native target classification on an accepted AST link. O(target).
  * `legacy_file_names`: the graph's `:file/name-format` is legacy (GraphMeta
- * `file_name_format`); only read with `filename_candidates`, where omitting it
- * means legacy, the graph default (`Config::default`).
+ * `file_name_format`); only read with `filename_candidates`.
  * @param {string} kind
  * @param {string} value
  * @param {string} label
  * @param {boolean} org
  * @param {boolean} filename_candidates
- * @param {boolean | null} [legacy_file_names]
+ * @param {boolean} legacy_file_names
  * @returns {string | undefined}
  */
 function __tine_raw_reference_target_name(kind, value, label, org, filename_candidates, legacy_file_names) {
@@ -2281,7 +2266,7 @@ function __tine_raw_reference_target_name(kind, value, label, org, filename_cand
     const len1 = WASM_VECTOR_LEN;
     const ptr2 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.reference_target_name(ptr0, len0, ptr1, len1, ptr2, len2, org, filename_candidates, isLikeNone(legacy_file_names) ? 0xFFFFFF : legacy_file_names ? 1 : 0);
+    const ret = wasm.reference_target_name(ptr0, len0, ptr1, len1, ptr2, len2, org, filename_candidates, legacy_file_names);
     let v4;
     if (ret[0] !== 0) {
         v4 = getStringFromWasm0(ret[0], ret[1]).slice();
@@ -3033,7 +3018,6 @@ export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_h
 export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine_raw_hidden_from_all_pages);
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
-export const is_editable_linkable_built_in = __tineGuard("is_editable_linkable_built_in", __tine_raw_is_editable_linkable_built_in);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
 export const is_render_hidden_prop = __tineGuard("is_render_hidden_prop", __tine_raw_is_render_hidden_prop);

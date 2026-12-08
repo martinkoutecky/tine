@@ -519,13 +519,11 @@ impl Config {
             Ok(hidden) => cfg.hidden = hidden,
             Err(UnreadableExclusion) => cfg.hidden_parse_failed_closed = true,
         }
-        if let Some(v) = settings.keyword(":preferred-workflow") {
-            cfg.preferred_workflow = if v == "todo" {
-                Workflow::Todo
-            } else {
-                Workflow::Now
-            };
-        }
+        cfg.preferred_workflow = match settings.keyword(":preferred-workflow").as_deref() {
+            Some("todo") => Workflow::Todo,
+            Some("now") => Workflow::Now,
+            _ => cfg.preferred_workflow,
+        };
         cfg.shortcuts = parse_shortcuts(settings.get(":shortcuts"));
         cfg.all_pages_public = settings
             .boolean(":publishing/all-pages-public?")
@@ -619,7 +617,8 @@ impl Config {
         // ⇒ legacy, matching OG's `(or (:file/name-format config) :legacy)`.
         cfg.file_name_format = match settings.keyword(":file/name-format").as_deref() {
             Some("triple-lowbar") => FileNameFormat::TripleLowbar,
-            _ => FileNameFormat::Legacy,
+            Some("legacy") => FileNameFormat::Legacy,
+            _ => cfg.file_name_format,
         };
         cfg.macros = macro_entries(settings.get(":macros"));
         cfg.enable_timetracking = settings

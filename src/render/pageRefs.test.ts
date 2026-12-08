@@ -28,7 +28,7 @@ it("splits fullwidth-comma tags like OG sep-by-comma", () => {
 
 it("names an Org file link's page with the graph's file-name format (UI-CM-ORG-FILE-LINK-LEGACY-FORMAT)", () => {
   // Legacy, the default: the store names Ten___Child.org "Ten___Child" and a.b.org "a/b".
-  for (const legacy of [undefined, "legacy"]) {
+  for (const legacy of [undefined, "legacy"] as const) {
     setFileNameFormat(legacy);
     expect(linkTargetName("file", "./Ten___Child.org", "ten", true)).toBe("Ten___Child");
     expect(linkTargetName("file", "./a.b.org", "ab", true)).toBe("a/b");
