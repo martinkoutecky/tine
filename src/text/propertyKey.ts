@@ -1,6 +1,9 @@
 import { fold_property_keys } from "../render/wasm/lsdoc_wasm.js";
+import { clearOnBindingInvalidated } from "../binding";
 
+// The spellings one graph uses; let go with the graph.
 const identitiesBySpelling = new Map<string, string>();
+clearOnBindingInvalidated(() => identitiesBySpelling.clear());
 
 /** Prepare keys in input order. O(keys), plus one core fold of the unseen key bytes. */
 export function propertyKeyIdentities(keys: readonly string[]): string[] {
