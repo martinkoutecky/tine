@@ -2,7 +2,7 @@ import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders,
 import { visibleBody } from "../render/block";
 import { MARKERS } from "../markers";
 import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeField, type FieldId } from "./fields";
-import { fieldIdentity, sheetConfigFromRaw } from "./config";
+import { fieldIdentity, firstFieldsByIdentity, sheetConfigFromRaw } from "./config";
 
 const NONE_LABEL = "(none)";
 
@@ -57,13 +57,9 @@ function inferFlattenField(parentId: string, groups: readonly FlattenGroup[], ch
   const parent = docNode(parentId);
   const configured = parent && sheetConfigFromRaw(parent.raw, formatForBlock(parentId)).groupBy;
   const configuredId = configured && isFieldId(configured) ? fieldIdentity(configured) : null;
-  const fields = new Map<FieldId, WritableGroupField>();
-  for (const field of [configured, ...fieldIdsForBlocks([...childless, ...groups.flatMap((g) => g.rows)]), "state", "priority"]) {
-    if (!field || !isFieldId(field) || !writable(field)) continue;
-    const identity = fieldIdentity(field);
-    if (!fields.has(identity)) fields.set(identity, field);
-  }
-  for (const [identity, field] of fields) {
+  const candidates = [configured, ...fieldIdsForBlocks([...childless, ...groups.flatMap((g) => g.rows)]), "state", "priority"];
+  const fields = candidates.filter((field): field is WritableGroupField => !!field && isFieldId(field) && writable(field));
+  for (const [identity, field] of firstFieldsByIdentity(fields, (field) => field)) {
     let sawExisting = false;
     let sawValueLabel = false;
     let valid = true;

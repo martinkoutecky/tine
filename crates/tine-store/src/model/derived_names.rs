@@ -221,8 +221,7 @@ impl Graph {
         failures: Option<DiscoveryErrors>,
         install: impl FnOnce(&mut InstalledCache) -> T,
     ) -> Option<T> {
-        let journals = self.journals_path();
-        let journals = journals.strip_prefix(&self.root).unwrap_or(&journals);
+        let config = self.current_config();
         let mut cache = self.derived.cache.write().unwrap();
         if self.name_stamp() != stamp {
             return None;
@@ -231,7 +230,11 @@ impl Graph {
         if let Some(failures) = failures {
             if let Some(kind) = kind {
                 cache.discovery.retain(|(id, _)| {
-                    Path::new(id.as_str()).starts_with(journals) != (kind == PageKind::Journal)
+                    tine_config::layout::contains_at(
+                        &config.journals_dir,
+                        Path::new(""),
+                        Path::new(id.as_str()),
+                    ) != (kind == PageKind::Journal)
                 });
                 cache.discovery.extend(failures);
             } else {
@@ -336,8 +339,7 @@ impl Graph {
             built.entries = Arc::new(page_claimants(&journals_dir, &listed.0));
             built.mark_kind_loaded(kind);
             let key = claimant_key(&key);
-            let (format, journals) = (self.current_journal_format(), self.journals_path());
-            let name_format = self.current_config().file_name_format;
+            let (format, config) = (self.current_journal_format(), self.current_config());
             // The rows a listing of `kind` replaces: every row of that kind,
             // except a day only a `title::` names, which a journal-kind
             // listing does not read (`list_graph_pages_kind`) and which this
@@ -345,7 +347,8 @@ impl Graph {
             let replaced = |row: &PageEntry| {
                 kind == PageKind::Page
                     || page_identity::journal_listing_covers(
-                        (&format, &journals, name_format),
+                        (&format, &config),
+                        &self.root,
                         &row.path,
                     )
             };
@@ -422,7 +425,7 @@ impl Graph {
                 return;
             }
             let gen = stamp.0;
-            let unlisted = entry.path.starts_with(self.journals_path())
+            let unlisted = self.in_journals(&entry.path)
                 || (self.derived.page_list_cache.read().unwrap().as_ref())
                     .is_some_and(|(g, list)| *g == gen && list.get_path(&entry.path).is_none());
             let mut cache = self.derived.find_entry_cache.write().unwrap();

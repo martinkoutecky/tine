@@ -135,27 +135,18 @@ function formulaAstResolver(formulas: ReadonlyMap<string, string>): (name: strin
   };
 }
 
-const formulaFieldIdentities = new WeakMap<ReadonlyMap<string, string>, WeakMap<Ast, Map<FieldId, FieldId>>>();
-
 function evaluateAstForRow(
   row: FormulaEvalRow,
   ast: Ast,
   formulas: ReadonlyMap<string, string>,
   now: FormulaClock
 ): FormulaValue {
-  const astFor = formulaAstResolver(formulas);
-  let version = formulaFieldIdentities.get(formulas);
-  if (!version) formulaFieldIdentities.set(formulas, version = new WeakMap());
-  let identities = version.get(ast);
-  if (!identities) version.set(ast, identities = new Map());
   return evaluate(ast, {
     field: (name) => {
       const field = fieldIdForName(name);
-      let identity = identities.get(field);
-      if (identity === undefined) identities.set(field, identity = fieldIdentity(field));
-      return fieldValueToFormulaValue(field, readFormulaRowField(row, field, identity));
+      return fieldValueToFormulaValue(field, readFormulaRowField(row, field));
     },
-    formulaAst: astFor,
+    formulaAst: formulaAstResolver(formulas),
     now,
   });
 }

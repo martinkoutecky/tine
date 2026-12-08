@@ -206,10 +206,7 @@ pub fn compare_page_claimants(
     b: &PageEntry,
 ) -> std::cmp::Ordering {
     let rank = |entry: &PageEntry| {
-        let in_journals = entry
-            .rel_path_str()
-            .strip_prefix(journals_dir.trim_end_matches('/'))
-            .is_some_and(|tail| tail.starts_with('/'));
+        let in_journals = tine_config::layout::contains(journals_dir, entry.rel_path_str());
         (entry.date_key.is_some(), !in_journals)
     };
     rank(a)

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { fold_property_keys } from "../render/wasm/lsdoc_wasm.js";
+import { fold_property_keys, is_render_hidden_property_identity } from "../render/wasm/lsdoc_wasm.js";
 import { propertyKeyIdentities } from "../text";
 import { buildBoardColumns } from "./boardColumns";
 import { parseAuthoredFields, parseFields, serializeFields } from "./config";
@@ -9,7 +9,11 @@ import type { FieldId } from "./fields";
 
 vi.mock("../render/wasm/lsdoc_wasm.js", async (original) => {
   const wasm = await original<typeof import("../render/wasm/lsdoc_wasm.js")>();
-  return { ...wasm, fold_property_keys: vi.fn(wasm.fold_property_keys) };
+  return {
+    ...wasm,
+    fold_property_keys: vi.fn(wasm.fold_property_keys),
+    is_render_hidden_property_identity: vi.fn(wasm.is_render_hidden_property_identity),
+  };
 });
 
 it.each([
@@ -51,21 +55,29 @@ it("preserves authored schema aliases during an unrelated type change", () => {
   expect(serializeFields(authored)).toBe("Status=text;count=text");
 });
 
-it("prepares each column and each row snapshot once for a 1,000-row, 10-column read", () => {
+it("folds the distinct spellings once for a 1,000-row, 10-column read", () => {
   const keys = Array.from({ length: 10 }, (_, index) => `Column_${index}`);
   const rows = Array.from({ length: 1000 }, (_, index) => record(String(index), keys.map((key) => [key, String(index)])));
   const folds = vi.mocked(fold_property_keys);
+  const visibility = vi.mocked(is_render_hidden_property_identity);
   folds.mockClear();
+  visibility.mockClear();
   const columns = tableFieldOrder(fieldIdsForRecords(rows, false), [], [], []);
-  expect(folds).toHaveBeenCalledTimes(1010);
-  expect(folds.mock.calls.reduce((count, [batch]) => count + batch.length, 0)).toBe(10010);
+  expect(folds.mock.calls).toEqual([[keys]]);
+  expect(visibility).toHaveBeenCalledTimes(10);
   folds.mockClear();
+  visibility.mockClear();
   for (const [index, row] of rows.entries()) for (const [identity, column] of columns) {
     expect(readFormulaRowField(row, column, identity)?.raw).toBe(String(index));
   }
+  expect(fieldIdsForRecords(rows, false)).toEqual([...columns.values()]);
   expect(folds).not.toHaveBeenCalled();
-  rows[0].dto!.properties = [["column-0", "new"]];
+  expect(visibility).not.toHaveBeenCalled();
   const [identity, column] = columns.entries().next().value as [FieldId, FieldId];
+  rows[0].dto!.properties = [[keys[0], "known spelling"]];
+  expect(readFormulaRowField(rows[0], column, identity)?.raw).toBe("known spelling");
+  expect(folds).not.toHaveBeenCalled();
+  rows[0].dto!.properties = [["column-0", "new"], ["unseen_extra", "extra"], ["column-0", "shadow"]];
   expect(readFormulaRowField(rows[0], column, identity)?.raw).toBe("new");
-  expect(folds.mock.calls).toEqual([[["column-0"]]]);
+  expect(folds.mock.calls).toEqual([[["column-0", "unseen_extra"]]]);
 });

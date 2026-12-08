@@ -131,6 +131,7 @@ export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: 
 }
 
 const BUILTIN_ORDER: readonly FieldId[] = ["state", "priority", "scheduled", "deadline", "tags"];
+const hiddenByIdentity: Record<string, boolean | undefined> = Object.create(null);
 
 export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, FieldId> {
   const fields = new Map<FieldId, FieldId>();
@@ -141,7 +142,8 @@ export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, Fi
   if (f.deadline) fields.set("deadline", "deadline");
   if (f.tags.length) fields.set("tags", "tags");
   for (const [identity, [key]] of propertiesByIdentity(f.properties)) {
-    if (!isRenderHiddenPropertyIdentity(identity)) fields.set(`prop:${identity}`, `prop:${key}`);
+    const hidden = hiddenByIdentity[identity] ??= isRenderHiddenPropertyIdentity(identity);
+    if (!hidden) fields.set(`prop:${identity}`, `prop:${key}`);
   }
   return fields;
 }
@@ -358,14 +360,12 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
   const id = typeof input === "string" ? input : input.id;
   if (typeof input === "string" ? docNode(id) : liveFormulaRowNode(input, "mount")) return [groupKeyForBlock(id, field, identity)];
 
-  const f = facetsForInput(input);
-  if (!f) return [null];
-  if (field === "state") return [f.marker];
-  if (field === "priority") return [f.priority];
-  if (field === "scheduled") return [f.scheduled];
-  if (field === "deadline") return [f.deadline];
-  if (field === "page") return [typeof input === "string" ? null : input.page ?? null];
-  return [fieldValueFromFacets(f, field, "", identity)?.raw ?? null];
+  if (typeof input === "string" || !input.dto) return [null];
+  const facets = facetsFromDto(input.dto);
+  if (field === "state") return [facets.marker];
+  if (field === "priority" || field === "scheduled" || field === "deadline") return [facets[field]];
+  if (field === "page") return [input.page ?? null];
+  return [fieldValueFromFacets(facets, field, "", identity)?.raw ?? null];
 }
 
 function setPriorityRaw(raw: string, level: "A" | "B" | "C" | null): string {

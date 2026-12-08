@@ -9,6 +9,7 @@
 mod build_key;
 pub mod date;
 pub mod edit;
+pub mod layout;
 
 use std::collections::HashMap;
 use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};

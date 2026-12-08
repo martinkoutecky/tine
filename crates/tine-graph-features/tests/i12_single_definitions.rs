@@ -31,11 +31,14 @@ fn violations(file: &str, source: &str) -> Vec<String> {
             || (file.ends_with("tine-interface/src/journals.rs")
                 && source
                     .contains("tine_store::parsed_text::area_listing(store, Area::Journals)")));
+    let uses_configured_text_classifier =
+        file.ends_with("conflicts.rs") && source.contains("tine_ops::pages::text_file(");
     if ["journals.rs", "pages.rs", "conflicts.rs"]
         .iter()
         .any(|name| file.ends_with(name))
         && !source.contains("tine_store::is_graph_text(")
         && !uses_journal_classifier
+        && !uses_configured_text_classifier
     {
         found.push("feature client does not use FileId graph-text classifier".to_owned());
     }
@@ -162,6 +165,17 @@ fn shared_answers_have_one_definition() {
     assert!(
         owner.contains("pub(crate) fn is_graph_text_path(")
             && owner.contains("pub(crate) fn is_asset_sidecar_path(")
+    );
+    let configured_text = include_str!("../../tine-ops/src/pages.rs")
+        .split_once("pub fn text_file(")
+        .unwrap()
+        .1
+        .split_once("\n}")
+        .unwrap()
+        .0;
+    assert!(
+        configured_text.contains("tine_store::is_graph_text("),
+        "I-12: configured text file admission asks the file-kind owner"
     );
     let model = fs::read_to_string(root.join("crates/tine-store/src/model.rs")).unwrap();
     let page_file = model

@@ -63,6 +63,28 @@ fn claimed_ranks_an_ordinary_claim_then_the_journals_directory_then_the_path() {
 }
 
 #[test]
+fn claimed_uses_configured_journal_membership_for_the_winner() {
+    let other = "a/2026_11_02.md";
+    let day = Some(20261102);
+    for (directory, path, winner) in [
+        ("x", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("x/", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("x//", "x/2026_11_02.md", other),
+        ("x//", "x///2026_11_02.md", "x///2026_11_02.md"),
+        ("x/.", "x/2026_11_02.md", other),
+        ("x.md", "x.md", "x.md"),
+    ] {
+        let entries = [entry(Some(path), day), entry(Some(other), day)];
+        let found = Resolved::claimed(directory, &entries).unwrap();
+        assert_eq!(
+            found.page_owner().unwrap().as_str(),
+            winner,
+            "{directory:?}"
+        );
+    }
+}
+
+#[test]
 fn claimed_is_none_without_entries_or_when_the_least_has_no_path() {
     assert_eq!(Resolved::claimed("journals", &[]), None);
     let entries = [entry(None, None), entry(Some("pages/a.md"), None)];

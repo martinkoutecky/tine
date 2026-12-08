@@ -632,6 +632,7 @@ pub fn tine_ops::pages::rename_page_as(&tine_store::store::Store, &tine_store::p
 pub fn tine_ops::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_ops::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
 pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>
+pub fn tine_ops::pages::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String

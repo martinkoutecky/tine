@@ -1710,16 +1710,17 @@ impl Store {
         if area == Area::Meta && rel.starts_with(".tine-") {
             return Err(StoreError::InvalidTarget(rel.into()));
         }
+        let config = self.graph.current_config();
         let directory = match area {
-            Area::Pages => &self.graph.current_config().pages_dir,
-            Area::Journals => &self.graph.current_config().journals_dir,
+            Area::Pages => config.pages_dir.as_str(),
+            Area::Journals => config.journals_dir.as_str(),
             Area::Assets => "assets",
             Area::Meta => "logseq",
             Area::Trash => "logseq/.tine-trash",
             Area::Graph => return self.graph_text_file_id(rel),
         };
         let id = FileId::from(format!("{directory}/{rel}"));
-        self.validate_file(&id)?;
+        self.validate_file_with_config(&id, &config)?;
         Ok(id)
     }
 

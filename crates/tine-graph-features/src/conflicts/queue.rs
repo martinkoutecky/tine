@@ -28,7 +28,8 @@ use super::{
 fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<ConflictObject>> {
     let mut out = Vec::new();
     bad.journal_days.clear();
-    let journals = format!("{}/", store.config().config.journals_dir);
+    let config = store.config();
+    let journals = &config.journals_dir;
     let mut view = None;
     for (day_name, day) in crate::journals::journal_conflict_days(store)? {
         // A file outside the journals directory can claim this day too
@@ -49,7 +50,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         {
             if std::iter::once(&id)
                 .chain(&others)
-                .any(|id| !id.as_str().starts_with(&journals))
+                .any(|id| !tine_config::layout::contains(journals, id.as_str()))
             {
                 continue;
             }
@@ -266,7 +267,8 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
     let view = store
         .whole_graph()
         .map_err(|error| io::Error::other(format!("{error:?}")))?;
-    let journals = format!("{}/", store.config().config.journals_dir);
+    let config = store.config();
+    let journals = &config.journals_dir;
     let inventory = view.inventory(tine_store::InventoryScope::ConflictingFiles(names));
     let mut buckets = std::collections::BTreeMap::<String, Vec<_>>::new();
     for entry in &inventory.0 {
@@ -275,17 +277,19 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
             .or_default()
             .push(entry);
     }
-    let file = |entry: &tine_store::InventoryEntry| match &entry.target {
-        tine_names::Resolved::Existing { id, .. } => id.as_str().to_owned(),
-        _ => unreachable!("physical conflict inventory contains file targets"),
-    };
+    fn file(entry: &tine_store::InventoryEntry) -> &str {
+        match &entry.target {
+            tine_names::Resolved::Existing { id, .. } => id.as_str(),
+            _ => unreachable!("physical conflict inventory contains file targets"),
+        }
+    }
     Ok(buckets
         .into_values()
         .into_iter()
         .filter(|claims| {
-            !claims
-                .iter()
-                .all(|entry| entry.is_journal && file(entry).starts_with(&journals))
+            !claims.iter().all(|entry| {
+                entry.is_journal && tine_config::layout::contains(journals, file(entry))
+            })
         })
         .map(|claims| {
             let winner = &claims[0];
@@ -300,7 +304,7 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
                 id: format!("name:{}", tine_names::page_key(&winner.name)),
                 source: ConflictSource::DuplicateName,
                 page_name: winner.name.clone(),
-                page_path: file(winner),
+                page_path: file(winner).to_owned(),
                 kind: kind(winner),
                 sides: claims
                     .iter()
@@ -311,8 +315,8 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
                         } else {
                             SideRole::Theirs
                         },
-                        label: file(entry),
-                        path: Some(file(entry)),
+                        label: file(entry).to_owned(),
+                        path: Some(file(entry).to_owned()),
                         kind: Some(kind(entry)),
                     })
                     .collect(),

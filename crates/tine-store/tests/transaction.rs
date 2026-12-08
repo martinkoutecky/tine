@@ -122,6 +122,78 @@ fn refused(outcome: TxOutcome) -> (Why, crate::Rollback) {
     }
 }
 
+#[test]
+fn guarded_trash_recovers_bytes_from_the_configured_directory_bucket() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    let body = b"recover these bytes\r\n";
+    for (key, directory, source, bucket) in [
+        (
+            "journals",
+            "logseq/daily",
+            "logseq/daily/item.txt",
+            "journals",
+        ),
+        (
+            "journals",
+            "logseq/daily/",
+            "logseq/daily/item.txt",
+            "journals",
+        ),
+        (
+            "journals",
+            "logseq/daily//",
+            "logseq/daily/item.txt",
+            "other",
+        ),
+        (
+            "journals",
+            "logseq/daily/.",
+            "logseq/daily/item.txt",
+            "other",
+        ),
+        (
+            "journals",
+            "logseq/./daily",
+            "logseq/daily/item.txt",
+            "other",
+        ),
+        (
+            "journals",
+            "logseq//daily",
+            "logseq/daily/item.txt",
+            "other",
+        ),
+        ("journals", "assets", "assets/item.txt", "journals"),
+        ("journals", "assets/", "assets/item.txt", "journals"),
+        ("pages", "logseq/notes/", "logseq/notes/item.txt", "pages"),
+        ("pages", "logseq/item.txt", "logseq/item.txt", "pages"),
+    ] {
+        let config = format!("{{:{key}-directory {directory:?}}}");
+        let f = Fixture::with_watch(
+            WatchMode::Poll,
+            &[("logseq/config.edn", config.as_bytes()), (source, body)],
+        );
+        let file = FileId::from(source.to_owned());
+        let mut tx = f.store.transaction(None);
+        tx.trash(&file, f.rev(&file), crate::TrashIf::Any);
+        let steps = committed(tx.commit());
+        let [StepResult::Trashed { trashed, .. }] = steps.as_slice() else {
+            panic!("{directory:?}: {steps:?}");
+        };
+        assert_eq!(
+            trashed.as_str().rsplit_once('/').unwrap().0,
+            format!("logseq/.tine-trash/{bucket}"),
+            "{directory:?}"
+        );
+        assert!(f.bytes(source).is_none());
+        assert_eq!(
+            f.store.read(trashed, None).unwrap().0,
+            body,
+            "{directory:?}"
+        );
+    }
+}
+
 /// A rename map is also supported by the public non-page transaction. The
 /// rewritten-move tail is live even though these Markdown files are assets.
 #[test]
