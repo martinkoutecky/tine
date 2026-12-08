@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Cells in a declared sheet column can still edit an existing property. When the row has no matching property, Tine refuses to add a key that Logseq cannot read in that block's format.
 - When the same query is open in two panes, a relevant change refreshes both panes with one read.
 - Moving a journal's notes to a page, or carrying unfinished tasks to today, no longer deletes the word you are still composing with an input method in that page's empty bullet: the bullet stays, the moved notes go below it, and the word lands when you finish it (internal UI-IME-MOVE-INTO-BLANK-BULLET).
 - Creating a graph refuses Windows device names padded before an extension, such as `CON .notes`, on every platform.

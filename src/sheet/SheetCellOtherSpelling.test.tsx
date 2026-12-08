@@ -381,7 +381,7 @@ describe("cells without another spelling write as before", () => {
     dispose();
   });
 
-  it("a declared `bad:key` column still shows the core's error text", () => {
+  it("a declared `bad:key` column refuses the value visibly", () => {
     load({
       table: node("table", "Table\ntine.view:: table\ntine.fields:: bad:key=text", null, ["r1"]),
       r1: node("r1", "Row", "table"),
@@ -389,7 +389,36 @@ describe("cells without another spelling write as before", () => {
     const { root, dispose } = mount(() => <Block id="table" />);
     typeInto(root, cell(root, 0, "prop:bad:key"), "x");
     expect(doc.byId.r1.raw).toBe("Row");
-    expect(toasts().filter((t) => t.kind === "error").map((t) => t.message)).toEqual(["Invalid property edit"]);
+    expect(toasts().filter((t) => t.kind === "error").map((t) => t.message)).toEqual([
+      "Couldn't change that cell to “x”: the page is read-only, the row is gone, or the value doesn't fit the column.",
+    ]);
     dispose();
   });
+});
+
+it.each([
+  ["md", "Table\ntine.view:: table\ntine.fields:: Due Date=text", "Row\nkept:: original", "Row\ndue-date:: old"],
+  ["org", "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: Due Date=text\n:END:", "Row\n:PROPERTIES:\n:kept: original\n:END:", "Row\n:PROPERTIES:\n:due-date: old\n:END:"],
+] as const)("keeps a declared alias writable only where it has a row in %s", (format, owner, missing, existing) => {
+  load({
+    table: node("table", owner, null, ["r1", "r2"]),
+    r1: node("r1", existing, "table"),
+    r2: node("r2", missing, "table"),
+  }, "table", format);
+  const { root, dispose } = mount(() => <Block id="table" />);
+  try {
+    const undoBefore = undoTopTag();
+    typeInto(root, cell(root, 0, "prop:Due Date"), "updated");
+    expectWritten("r1", existing.replace("old", "updated"), undoBefore);
+    const undoAfter = undoTopTag();
+    typeInto(root, cell(root, 1, "prop:Due Date"), "refused");
+    expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("refused");
+    expect(doc.byId.r2.raw).toBe(missing);
+    expect(doc.byId.table.raw).toBe(owner);
+    expect(undoTopTag()).toBe(undoAfter);
+    expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
+    expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(1);
+  } finally {
+    dispose();
+  }
 });

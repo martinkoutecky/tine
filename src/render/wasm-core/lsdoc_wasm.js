@@ -1347,7 +1347,7 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
 }
 
 /**
- * Comparison identities for a batch of property names, in input order.
+ * Comparison identities, followed by one ASCII format-mask string in input order.
  * @param {string[]} keys
  * @returns {string[]}
  */

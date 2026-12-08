@@ -8,6 +8,7 @@ icon:: ▦
 	- Sheets never move your data: rows are child bullets, columns are their properties, cards are child bullets. Nothing is converted or copied.
 	- Right-click a parent bullet and choose **Show children as → Grid** or **Table** — or type `/Grid`, `/Table`, or `/Board` on that block.
 	- What Tine writes: plain block properties such as `tine.view:: table` on the view-owning block. Editing a sheet cell writes back into the underlying bullet, so the outline and the sheet always agree.
+	- A declared column can edit a matching property already on a row. If the row has no matching property and Logseq cannot read a new line with that spelling in the row's format, Tine shows a notice and leaves the row as it was.
 	- Formula columns derive values live (the *Typed reading list* below computes `effort` from `rating`); derived values are shown, never written onto the rows.
 - ## Positional grid
   tine.view:: grid

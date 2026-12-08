@@ -10,6 +10,7 @@ pub fn tine_text::bound::trim_block_start(&str) -> &str
 pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
+pub fn tine_text::property_keys::block_property_key_formats(&str) -> u8
 pub fn tine_text::property_keys::fold_property_key(&str) -> alloc::string::String
 pub fn tine_text::property_keys::folded_property_key_bytes(&str) -> impl core::iter::traits::exact_size::ExactSizeIterator<Item = u8> + core::clone::Clone + '_
 pub fn tine_text::property_keys::is_folded_og_built_in_property_key(&str) -> bool

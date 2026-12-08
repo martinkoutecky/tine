@@ -967,6 +967,7 @@ impl BlockRegions {
         let own = self.own_org_region(raw);
         let mut edits = Vec::new();
         let mut add = Vec::new();
+        let mut add_trailer = false;
         for (key, value) in values {
             if key.is_empty() || key.contains(['\n', '\r', ':']) || value.contains(['\n', '\r']) {
                 return Err("Invalid property edit".into());
@@ -999,31 +1000,22 @@ impl BlockRegions {
                 !org && !trailer && !self.in_head_chain(raw, org, first.region)
             });
             if matching.is_empty() || legacy {
-                add.push((key, value));
+                if tine_text::property_keys::block_property_key_formats(&key) & (1 << u8::from(org))
+                    == 0
+                {
+                    return Err("Invalid property edit".into());
+                }
+                add.push(if org {
+                    format!(":{key}: {value}")
+                } else {
+                    format!("{key}:: {value}")
+                });
+                add_trailer |= trailer;
             }
         }
         if !add.is_empty() {
-            let lines = add
-                .iter()
-                .map(|(key, value)| {
-                    if org {
-                        format!(":{key}: {value}")
-                    } else {
-                        format!("{key}:: {value}")
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join(newline(raw));
-            return self.add_properties(
-                raw,
-                org,
-                &lines,
-                add.iter().any(|(key, _)| {
-                    matches!(key.as_str(), "id" | "collapsed" | "logseq.order-list-type")
-                }),
-                newline(raw),
-                edits,
-            );
+            let nl = newline(raw);
+            return self.add_properties(raw, org, &add.join(nl), add_trailer, nl, edits);
         }
         Ok(splice(raw, edits))
     }

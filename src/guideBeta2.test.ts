@@ -75,6 +75,7 @@ it("the Guide explains editor shortcut priority and the sheet caret", () => {
   expect(tips).toContain("A custom shortcut on a delimiter takes precedence over wrapping a selection");
   expect(tips).toContain("**Ctrl+P** and **Ctrl+N** move up and down in an outline block unless you bind those chords directly");
   expect(guide("sheets")).toContain("Typing `::` in a cell leaves the caret after the colons");
+  expect(guide("sheets")).toContain("A declared column can edit a matching property already on a row.");
 });
 
 it("the Guide explains compatible plugin updates and the complete Chinese interface", () => {

@@ -3,7 +3,7 @@ import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly
 import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
 import { visibleTagsOf } from "../render/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
-import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity } from "../text";
+import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
@@ -245,7 +245,9 @@ export function writeField(id: string, field: FieldId, value: string): boolean {
   }
 
   if (field.startsWith("prop:")) {
-    setCellProperty(id, field.slice(5), trimmed || null);
+    const key = field.slice(5);
+    if (!propertyKeyCanCreate(key, formatForBlock(id)) && !readField(id, field)) return false;
+    setCellProperty(id, key, trimmed || null);
     return true;
   }
 

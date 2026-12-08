@@ -880,6 +880,40 @@ describe("SheetTable", () => {
     dispose();
   });
 
+  it("preserves a declaration that cannot create a property across schema edits", async () => {
+    const raw = "Table\ntine.view:: table\ntine.fields:: first=text;Due Date=text;second=number\ntine.columns:: first;Due Date;second\ntine.col-aggregates:: prop:Due Date=count";
+    setDoc({
+      byId: { table: node("table", raw, null, ["r1"]), r1: node("r1", "Row", "table") },
+      pages: [page(["table"])], feed: ["Sheet"], loaded: true,
+    });
+    const { root, dispose } = mount(() => <><Block id="table" /><ContextMenu /></>);
+    try {
+      contextMenu(fieldHeader(root, "first"));
+      clickMenuItem("number");
+      expect(doc.byId.table.raw).toBe(raw.replace("first=text", "first=number"));
+
+      dragFieldHeader(fieldHeader(root, "second"), fieldHeader(root, "first"));
+      const afterOrder = raw.replace("first=text;Due Date=text;second=number", "second=number;first=number;Due Date=text");
+      expect(doc.byId.table.raw).toBe(afterOrder);
+
+      contextMenu(fieldHeader(root, "first"));
+      clickMenuItem("Rename field…");
+      const rename = root.querySelector<HTMLInputElement>(".sheet-header-rename-input")!;
+      rename.value = "renamed";
+      input(rename);
+      keydown(rename, "Enter");
+      await tick();
+      const afterRename = afterOrder.replace("first=number", "renamed=number");
+      expect(doc.byId.table.raw).toBe(afterRename);
+
+      contextMenu(fieldHeader(root, "second"));
+      clickMenuItem("Remove from schema");
+      expect(doc.byId.table.raw).toBe(afterRename.replace("second=number;", ""));
+    } finally {
+      dispose();
+    }
+  });
+
   it("offers field rename for a declared children-backed property (GH #175)", () => {
     setDoc({
       byId: {

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { fold_property_keys, is_render_hidden_property_identity } from "../render/wasm/lsdoc_wasm.js";
-import { propertyKeyIdentities } from "../text";
+import { propertyKeyCanCreate, propertyKeyIdentities } from "../text";
 import { buildBoardColumns } from "./boardColumns";
 import { parseAuthoredFields, parseFields, serializeFields } from "./config";
 import { filterFormulaRows, readFormulaRowField, type FormulaEvalRow } from "./formulaEval";
@@ -53,6 +53,18 @@ it("preserves authored schema aliases during an unrelated type change", () => {
   const edited = authored.map(spec => spec.field === "prop:count" ? { ...spec, type: "number" as const } : spec);
   expect(serializeFields(edited, authored)).toBe("Status=text;status=enum:open,done;count=number");
   expect(serializeFields(authored)).toBe("Status=text;count=text");
+});
+
+it("gets the declared spelling's write formats on the identity crossing", () => {
+  const fold = vi.mocked(fold_property_keys);
+  fold.mockClear();
+  expect(parseFields("Review Date=text;END=text").map(spec => spec.field)).toEqual(["prop:Review Date", "prop:END"]);
+  expect(fold.mock.calls.flat(2)).toEqual(["Review Date", "END"]);
+  fold.mockClear();
+  expect(propertyKeyCanCreate("Review Date", "md")).toBe(false);
+  expect(propertyKeyCanCreate("END", "md")).toBe(true);
+  expect(propertyKeyCanCreate("END", "org")).toBe(false);
+  expect(fold).not.toHaveBeenCalled();
 });
 
 it("folds the distinct spellings once for a 1,000-row, 10-column read", () => {

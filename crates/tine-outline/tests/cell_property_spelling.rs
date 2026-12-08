@@ -21,6 +21,64 @@ fn plain(key: &str, value: Option<&str>) -> Edit {
 const NEWLINES: [&str; 2] = ["\n", "\r\n"];
 
 #[test]
+fn a_new_property_must_read_back_in_its_block_format() {
+    let unreadable = [
+        "Due Date",
+        " rank",
+        "rank ",
+        "two\twords",
+        "two\u{a0}words",
+        "bad[[key",
+        "#+name",
+        "bad;key",
+        "bad((key",
+        "bad{{key",
+        "bad`key",
+        "bad|key",
+        "bad\\key",
+        "a/b/c",
+        "a/2",
+        "a/",
+        "/a",
+    ];
+    for (org, nl) in [false, true]
+        .into_iter()
+        .flat_map(|org| NEWLINES.map(|nl| (org, nl)))
+    {
+        let raw = if org {
+            "Row\n:PROPERTIES:\n:kept: original\n:END:"
+        } else {
+            "Row\nkept:: original"
+        }
+        .replace('\n', nl);
+        for key in unreadable
+            .into_iter()
+            .chain(org.then_some(["end", "END"]).into_iter().flatten())
+        {
+            for attempt in [cell(key, Some("new")), plain(key, Some("new"))] {
+                assert!(edit(&raw, org, attempt).is_err(), "{org} {key:?} {nl:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_key_that_cannot_be_added_still_refills_the_existing_field() {
+    for (org, raw) in [
+        (false, "Row\ndue-date:: original\nkept:: untouched"),
+        (
+            true,
+            "Row\n:PROPERTIES:\n:due-date: original\n:kept: untouched\n:END:",
+        ),
+    ] {
+        assert_eq!(
+            edit(raw, org, cell("Due Date", Some("new"))),
+            Ok(raw.replacen("original", "new", 1))
+        );
+    }
+}
+
+#[test]
 fn a_cell_edits_only_the_first_line_when_a_row_holds_both_spellings() {
     // One Markdown node and one Org drawer holding both spellings, in both
     // source orders; both columns, Set and Clear.

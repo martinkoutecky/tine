@@ -141,6 +141,38 @@ pub fn normalized_property_key_eq(key: &str, folded: &str) -> bool {
             .all(|(byte, expected)| fold_key_byte(byte) == expected)
 }
 
+/// Formats that can carry a new row under this spelling. Bit 0 is Markdown and bit 1 is Org.
+/// O(key bytes), with no allocation or parse.
+#[inline(never)]
+pub fn block_property_key_formats(key: &str) -> u8 {
+    // Logseq's valid-property-name? checks an EDN keyword after mldoc's row grammar.
+    let bytes = key.as_bytes();
+    if bytes.is_empty()
+        || bytes[0] == b'#'
+        || key.contains(char::is_whitespace)
+        || bytes
+            .iter()
+            .any(|byte| b":\"|^()[]{}\\;,@`~".contains(byte))
+    {
+        return 0;
+    }
+    if let Some(slash) = bytes.iter().position(|&byte| byte == b'/') {
+        let name = &bytes[slash + 1..];
+        if bytes != b"/"
+            && (slash == 0
+                || name.is_empty()
+                || name != b"/" && (name[0].is_ascii_digit() || name.contains(&b'/')))
+        {
+            return 0;
+        }
+    }
+    if key.eq_ignore_ascii_case("end") {
+        1
+    } else {
+        3
+    }
+}
+
 fn fold_key_byte(byte: u8) -> u8 {
     match byte {
         b' ' | b'_' => b'-',
@@ -151,6 +183,56 @@ fn fold_key_byte(byte: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_block_property_rows_read_back_under_the_supplied_key() {
+        let long = "a".repeat(8192);
+        for (key, md, org) in [
+            ("rank", true, true),
+            ("Due Date", false, false),
+            ("due_date", true, true),
+            ("due-date", true, true),
+            ("a.b", true, true),
+            ("a/b", true, true),
+            ("a/b/c", false, false),
+            ("a/2", false, false),
+            ("a/", false, false),
+            ("/a", false, false),
+            ("RANK", true, true),
+            ("a:b", false, false),
+            (" rank", false, false),
+            ("rank ", false, false),
+            ("", false, false),
+            ("bad#key", true, true),
+            ("bad[[key", false, false),
+            ("équipe", true, true),
+            (&long, true, true),
+            ("id", true, true),
+            ("collapsed", true, true),
+            ("tine.view", true, true),
+            ("tine.fields", true, true),
+            ("---", true, true),
+            ("end", true, false),
+            ("END", true, false),
+            ("#+name", false, false),
+            ("bad=key", true, true),
+            ("bad;key", false, false),
+            ("two\twords", false, false),
+            ("two\u{a0}words", false, false),
+            ("bad((key", false, false),
+            ("bad{{key", false, false),
+            ("bad`key", false, false),
+            ("state", true, true),
+        ] {
+            for (org, readable) in [(false, md), (true, org)] {
+                assert_eq!(
+                    block_property_key_formats(key) & (if org { 2 } else { 1 }) != 0,
+                    readable,
+                    "{key:?} {org}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn owned_and_borrowed_folds_agree_on_property_spellings() {

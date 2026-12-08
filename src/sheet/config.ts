@@ -101,7 +101,7 @@ export function visitFieldSchema(value: string | readonly string[], visit: (segm
   }
 }
 
-function scalarSafe(value: string): boolean {
+function schemaScalar(value: string): boolean {
   return value.trim() !== "" && !/(\[\[|\(\(|\{\{|#|`|[=;\n\r])/.test(value);
 }
 
@@ -124,12 +124,13 @@ function parseColAggregates(value: string): ReadonlyMap<string, AggregateFn> {
   return out;
 }
 
-/** Read the individually authored declarations for schema edits and Rename. */
+/** Read the individually authored declarations for schema edits and Rename.
+ * The schema keeps its columns even when a spelling cannot start a new property line. */
 export function parseAuthoredFields(value: string): readonly FieldSpec[] {
   const out: FieldSpec[] = [];
   const seen = new Set<string>();
   visitFieldSchema(value, (segment, _index, name, _keyStart, valueStart) => {
-    if (!scalarSafe(name) || seen.has(name)) return;
+    if (seen.has(name) || !schemaScalar(name)) return;
     const token = segment.slice(valueStart).trim();
 
     if (isSheetBuiltinField(name)) {
@@ -148,7 +149,7 @@ export function parseAuthoredFields(value: string): readonly FieldSpec[] {
         .split(",")
         .map((v) => v.trim())
         .filter(Boolean);
-      if (values.length > 0 && values.every(scalarSafe)) type = { enum: values };
+      if (values.length > 0 && values.every(schemaScalar)) type = { enum: values };
     }
     if (!type) return;
     seen.add(name);
@@ -210,13 +211,13 @@ export function serializeFields(fields: readonly FieldSpec[], authored: readonly
     if (!spec.field.startsWith("prop:")) continue;
     const name = spec.field.slice(5).trim();
     const spelling: FieldId = `prop:${name}`;
-    if (!scalarSafe(name) || seen.has(spelling)) continue;
+    if (!schemaScalar(name) || seen.has(spelling)) continue;
     let token: string | null = null;
     if (typeof spec.type === "string") {
       if (spec.type !== "builtin" && isSchemaPropType(spec.type)) token = spec.type;
     } else {
       const values = spec.type.enum.map((v) => v.trim()).filter(Boolean);
-      if (values.length > 0 && values.every(scalarSafe)) token = `enum:${values.join(",")}`;
+      if (values.length > 0 && values.every(schemaScalar)) token = `enum:${values.join(",")}`;
     }
     if (!token) continue;
     const identity = fieldIdentity(spelling);
