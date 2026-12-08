@@ -74,8 +74,10 @@ it("the Guide explains editor shortcut priority and the sheet caret", () => {
   expect(tips).toContain("Backspace with Ctrl, Alt or Cmd uses your platform's deletion behavior");
   expect(tips).toContain("A custom shortcut on a delimiter takes precedence over wrapping a selection");
   expect(tips).toContain("**Ctrl+P** and **Ctrl+N** move up and down in an outline block unless you bind those chords directly");
-  expect(guide("sheets")).toContain("Typing `::` in a cell leaves the caret after the colons");
-  expect(guide("sheets")).toContain("A declared column can edit a matching property already on a row.");
+  const sheets = guide("sheets");
+  expect(sheets).toContain("Typing `::` in a cell leaves the caret after the colons");
+  expect(sheets).toContain("A cell edits only the first matching property line and keeps its spelling.");
+  expect(sheets).toContain("`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer.");
 });
 
 it("the Guide explains compatible plugin updates and the complete Chinese interface", () => {

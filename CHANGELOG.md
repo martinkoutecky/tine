@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Filling a `Due Date` cell on a row without that property writes `due-date` in Markdown and Org. The sheet shows the value under `Due Date`, and edits to an existing property keep its spelling.
 - Tables, boards, formulas and the property panel treat `Status` and `status`, or `due_date` and `due-date`, as one field. A cell edit keeps the spelling in the row's property line.
 - Trash placement recognizes a single trailing slash in a configured pages or journals folder.
 - Tagged pages, alias groups, namespace lists and the Linked References filter chips sort names without regard to case and put Page 2 before Page 10, as All pages does.

@@ -33,7 +33,8 @@ export const wasmArtifacts = [
   // Shared BMP and AVIF labels measured 1,695,007 parser bytes.
   // Shared visible tag names and source spans measured 1,697,049 parser bytes on the merge.
   // Page-header placement and replay in the outline kernel measured 1,704,928 parser bytes on the merge.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_706_928 },
+  // Sheet key identity batches carry the new-line fallback permission for space-named fields.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_709_106 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.

@@ -1127,24 +1127,29 @@ impl BlockRegions {
         if self.quarantined {
             return Err("Structural edit refused: block parsing is quarantined".into());
         }
-        let first = match &edit {
+        let (first, folded_insertion) = match &edit {
             Edit::Property {
                 key, exact: true, ..
             } => {
+                use tine_text::property_keys::sheet_property_key_fallback_formats as fallback_formats;
                 use tine_text::property_keys::{fold_property_key, normalized_property_key_eq};
                 let folded = fold_property_key(key);
-                self.properties.iter().find(|p| {
+                let first = self.properties.iter().find(|p| {
                     p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)
-                })
+                });
+                let fallback = fallback_formats(key, &folded) >> u8::from(org) & 1;
+                (first, (first.is_none() && fallback != 0).then_some(folded))
             }
-            _ => None,
+            _ => (None, None),
         };
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
             Edit::Property { key, .. } => (
                 vec![first
-                    .map_or(key.as_str(), |p| p.key.as_str())
+                    .map(|p| p.key.as_str())
+                    .or(folded_insertion.as_deref())
+                    .unwrap_or(key)
                     .to_ascii_lowercase()],
                 false,
                 None,
@@ -1205,6 +1210,7 @@ impl BlockRegions {
                         None => self.remove_properties(raw, org, &|p| p.line == first.line),
                     }
                 } else if let Some(value) = value {
+                    let key = folded_insertion.unwrap_or(key);
                     self.set_values(raw, org, vec![(key, value)], exact)?
                 } else if exact {
                     raw.to_string()

@@ -246,9 +246,10 @@ export function writeField(id: string, field: FieldId, value: string): boolean {
 
   if (field.startsWith("prop:")) {
     const key = field.slice(5);
-    if (!propertyKeyCanCreate(key, formatForBlock(id)) && !readField(id, field)) return false;
-    setCellProperty(id, key, trimmed || null);
-    return true;
+    const format = formatForBlock(id);
+    const fallback = !propertyKeyCanCreate(key, format) && !readField(id, field);
+    if (fallback && (!trimmed || !propertyKeyCanCreate(key, format, true))) return false;
+    return setCellProperty(id, key, trimmed || null, !fallback) || !fallback;
   }
 
   return false;

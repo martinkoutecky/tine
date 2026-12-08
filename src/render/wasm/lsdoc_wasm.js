@@ -349,7 +349,8 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
 }
 
 /**
- * Comparison identities, followed by one ASCII format-mask string in input order.
+ * Comparison identities, then an ASCII mask string in input order. Each
+ * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  * @param {string[]} keys
  * @returns {string[]}
  */

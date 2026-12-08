@@ -19,6 +19,7 @@ pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::normalized_property_key_eq(&str, &str) -> bool
+pub fn tine_text::property_keys::sheet_property_key_fallback_formats(&str, &str) -> u8
 pub enum tine_text::Format
 pub tine_text::Format::Markdown
 pub tine_text::Format::Org

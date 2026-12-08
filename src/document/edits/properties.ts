@@ -91,7 +91,7 @@ export function blockWritable(id: string): boolean {
  * guarded save O(affected page bytes): one snapshot and store publication per
  * batch, one save notification per page. */
 export function setBlockProperty(target: string | readonly string[], key: string, value: string | null) {
-  applyBlockProperty(target, propertyRowEdit(key, value, false));
+  applyBlockProperty(target, { kind: "property", key, value, exact: false });
 }
 
 /** Save an embed root's explicit override on its host, with one guarded page save if the raw changes. */
@@ -99,19 +99,15 @@ export function setEmbedRootFold(id: string, collapsed: boolean): void {
   applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
-/** Edit the first authored line of the cell's property. Cost is one `editBlock`. */
-export function setCellProperty(id: string, key: string, value: string | null) {
-  applyBlockProperty(id, propertyRowEdit(key, value, true));
+/** Edit the first authored line of the cell's property and report whether it changed. Cost is one `editBlock`. */
+export function setCellProperty(id: string, key: string, value: string | null, reportError: boolean): boolean {
+  return applyBlockProperty(id, { kind: "property", key, value, exact: true }, reportError);
 }
 
 type BlockPropertyEdit = { kind: "property"; key: string; value: string | null; exact: boolean }
   | { kind: "fold"; value: boolean };
 
-function propertyRowEdit(key: string, value: string | null, exact: boolean): BlockPropertyEdit {
-  return { kind: "property", key, value, exact };
-}
-
-function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit): void {
+function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, reportError = true): boolean {
   const ids = typeof target === "string" ? [target] : target;
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
@@ -122,10 +118,10 @@ function applyBlockProperty(target: string | readonly string[], edit: BlockPrope
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
-    pushToast(rawText(String(e)), "error");
-    return;
+    if (reportError) pushToast(rawText(String(e)), "error");
+    return false;
   }
-  if (!changes.length) return;
+  if (!changes.length) return false;
   const pages = [...new Set(changes.map(change => change.page))];
   const key = edit.kind === "property" ? edit.key : "collapsed";
   pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
@@ -134,6 +130,7 @@ function applyBlockProperty(target: string | readonly string[], edit: BlockPrope
   // rescan (merge review F1). One Solid batch keeps it one reactive publication.
   batch(() => { for (const change of changes) setDoc("byId", change.id, "raw", change.raw); });
   for (const page of pages) markDirty(page, "save-block");
+  return true;
 }
 
 /** The first root of a Markdown page when it is the page header (a transient
