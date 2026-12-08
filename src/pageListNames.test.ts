@@ -13,6 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 it.each([
   { locale: "en-US", expected: ["!Notes", "🍎Start", ...latin, "中文", "日本"], accents: ["Elan", "Élan"] },
   { locale: "zh-CN", expected: ["!Notes", "🍎Start", "日本", "中文", ...latin], accents: ["Élan", "Elan"] },
+  { locale: "en-US-u-va-posix", expected: ["🍎Start", "!Notes", ...latin, "中文", "日本"], accents: ["Elan", "Élan"] },
 ])("orders displayed names in $locale", async ({ locale, expected, accents }) => {
   vi.resetModules();
   vi.spyOn(Intl, "Collator").mockImplementation(function (locales, options) {
