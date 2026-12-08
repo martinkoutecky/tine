@@ -44,7 +44,7 @@ const invoke = async (command, args = {}) => {
   assert(result.ok, `${command}: ${result.error}`);
   return result.value;
 };
-const inventory = () => invoke("page_inventory");
+const inventory = async () => (await invoke("page_inventory")).answer;
 const icons = () => invoke("page_icons", { names: ["Delta"] });
 try {
   browser = await remote({ hostname: "127.0.0.1", port, path: "/", logLevel: "error", connectionRetryCount: 2,

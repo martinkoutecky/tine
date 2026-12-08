@@ -2594,42 +2594,6 @@ impl FindEntryIndex {
     }
 }
 
-/// Validate one config-controlled graph directory. Logseq permits nested relative
-/// directories, but an absolute path, traversal component, or symlinked existing
-/// ancestor outside the graph would turn ordinary save/delete/restore operations
-/// into writes against unrelated files.
-fn validate_managed_dir(root: &Path, raw: &str, label: &str) -> io::Result<()> {
-    managed_dir_spelling(raw, label)?;
-    let candidate = root.join(raw);
-    if !path_stays_within_root(root, &candidate) || path_uses_managed_alias(root, &candidate) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{label} directory escapes graph root: {raw:?}"),
-        ));
-    }
-    Ok(())
-}
-
-/// Whether `raw` is a plain graph-relative path: nonempty, no backslash or NUL,
-/// and only normal components (`a//b` and `a/./b` name `a/b`). The one spelling
-/// rule for configured directories and a memory graph's file paths.
-pub(crate) fn plain_relative(raw: &str) -> bool {
-    !raw.is_empty()
-        && !raw.contains(['\\', '\0'])
-        && (Path::new(raw).components()).all(|c| matches!(c, std::path::Component::Normal(_)))
-}
-
-/// The spelling half of [`validate_managed_dir`] ([`plain_relative`]).
-fn managed_dir_spelling(raw: &str, label: &str) -> io::Result<()> {
-    if !plain_relative(raw) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{label} directory must be a safe relative path: {raw:?}"),
-        ));
-    }
-    Ok(())
-}
-
 /// Containment check for existing and not-yet-created targets: resolve the deepest
 /// existing ancestor so a symlink cannot smuggle a later filename outside the graph.
 /// The root is canonical, or an absolute link-free spelling where volumes cannot say.
@@ -2688,60 +2652,41 @@ impl From<io::Error> for CheckedOpenError {
 }
 
 impl Graph {
-    /// The layout every open refuses, read through the graph's source (one
-    /// answer for the disk and memory opens): a configured directory not
-    /// spelled as a plain relative path, or that the source resolves as under
-    /// a file or as a name too long, and an `assets` that is a file. The disk
-    /// open then checks where links lead ([`validate_managed_dir`]); a memory
-    /// graph has none. One `lstat` per directory, read by Tine's names on
-    /// every platform ([`FileSource::lstat_spelled`]); a directory not found
-    /// adds the existing-prefix walk, ⌈log₂ depth⌉ + 1 `lstat`s at most.
-    pub(crate) fn check_layout(&self) -> io::Result<()> {
-        let dirs = [
-            (self.config.journals_dir.as_str(), "journals"),
-            (self.config.pages_dir.as_str(), "pages"),
-            ("logseq", "logseq"),
-            ("publish", "publish"),
-        ];
-        let is_file = |path: &Path| {
-            matches!(
-                self.source.lstat(path),
-                Ok(tine_files::atomic_file::EntryKind::File)
-            )
-        };
-        for (raw, label) in dirs {
-            managed_dir_spelling(raw, label)?;
-            // One resolution of the spelling as given (MEMORY-SOURCE-MODEL Q2),
-            // by its names as Tine splits them, on every platform.
-            let why = match self.source.lstat_spelled(&self.root, raw) {
-                Err(e) if e.kind() == io::ErrorKind::NotADirectory => {
-                    "is not a directory or is under a file"
-                }
-                Err(e) if e.kind() == io::ErrorKind::InvalidFilename => "has a name too long",
-                // Windows: a name with `:` ([`file_source::tine_names`]).
-                Err(e) if e.kind() == io::ErrorKind::InvalidInput => {
-                    "has a name with `:`, which Windows reads as a drive or a stream"
-                }
-                _ => continue,
-            };
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{label} directory {why}: {raw:?}"),
-            ));
+    fn directory_stays_managed(&self, raw: &str) -> bool {
+        if matches!(self.source, FileSource::Memory(_)) {
+            return true;
         }
+        let candidate = self.root.join(raw);
+        path_stays_within_root(&self.root, &candidate)
+            && !path_uses_managed_alias(&self.root, &candidate)
+    }
+
+    fn require_directories<const N: usize>(&self, dirs: [(&str, &str); N]) -> io::Result<()> {
+        tine_config::layout::validate_directories(
+            dirs,
+            |raw| self.source.lstat_spelled(&self.root, raw).map(drop),
+            |raw| self.directory_stays_managed(raw),
+        )
+    }
+
+    pub(crate) fn require_configured_layout(&self, config: &Config) -> io::Result<()> {
+        self.require_directories([
+            (&config.journals_dir, "journals"),
+            (&config.pages_dir, "pages"),
+        ])
+    }
+
+    pub(crate) fn require_open_layout(&self) -> io::Result<()> {
+        self.require_configured_layout(&self.config)?;
+        self.require_directories([("logseq", "logseq"), ("publish", "publish")])?;
         let assets = self.root.join("assets");
-        if is_file(&assets) {
+        if let Ok(tine_files::atomic_file::EntryKind::File) = self.source.lstat(&assets) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!("assets path is not a directory: {}", assets.display()),
             ));
         }
         Ok(())
-    }
-
-    pub(crate) fn validate_config_layout(&self, config: &Config) -> io::Result<()> {
-        validate_managed_dir(&self.root, &config.journals_dir, "journals")?;
-        validate_managed_dir(&self.root, &config.pages_dir, "pages")
     }
 
     #[cfg(test)]
@@ -2773,7 +2718,7 @@ impl Graph {
     }
 
     pub(crate) fn reload_config(&self, config: Config) -> io::Result<()> {
-        self.validate_config_layout(&config)?;
+        self.require_configured_layout(&config)?;
         self.install_config(config);
         Ok(())
     }
@@ -2839,11 +2784,7 @@ impl Graph {
         approved_assets: Option<&Path>,
     ) -> Result<Graph, CheckedOpenError> {
         let mut graph = Self::open_inner(root);
-        graph.check_layout()?;
-        validate_managed_dir(&graph.root, &graph.config.journals_dir, "journals")?;
-        validate_managed_dir(&graph.root, &graph.config.pages_dir, "pages")?;
-        validate_managed_dir(&graph.root, "logseq", "logseq")?;
-        validate_managed_dir(&graph.root, "publish", "publish")?;
+        graph.require_open_layout()?;
         if let Some(resolved) = Self::external_assets_target(&graph.root)? {
             let approved = approved_assets
                 .ok_or_else(|| CheckedOpenError::ExternalAssetsUnapproved(resolved.clone()))?;
@@ -2866,7 +2807,11 @@ impl Graph {
             }
             graph.assets_root = resolved;
         } else {
-            validate_managed_dir(&graph.root, "assets", "assets")?;
+            tine_config::layout::validate_directories(
+                [("assets", "assets")],
+                |_| Ok(()),
+                |raw| graph.directory_stays_managed(raw),
+            )?;
             graph.assets_root = graph.root.join("assets");
         }
         Ok(graph)

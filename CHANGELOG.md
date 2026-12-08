@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ### Changed
 - Tables, boards, formulas and the property panel treat `Status` and `status`, or `due_date` and `due-date`, as one field. A cell edit keeps the spelling in the row's property line.
 - Trash placement recognizes a single trailing slash in a configured pages or journals folder.
-- Tagged pages, alias groups, namespace lists and the Linked References filter chips put Page 2 before Page 10, as All pages does.
+- Tagged pages, alias groups, namespace lists and the Linked References filter chips sort names without regard to case and put Page 2 before Page 10, as All pages does.
 - Middle-clicking an ancestor in a block's breadcrumb in the right sidebar opens it in a new tab instead of replacing the sidebar item.
 - Advanced queries can use join wrappers that share the date with a comparison, exclude matches with `not-join`, and list rows only when a separate condition matches somewhere in the graph (GH #1017).
 - Git sync refuses a repository whose `core.autocrlf` is set to anything but `false` at every step, as pulling already did: `no`, `off`, `0` or an empty value no longer let fetch and push run and then stop at the pull. For those values and for an unrecognized one, Settings now offers **Turn off line-ending conversion for this repository** when it is safe.
