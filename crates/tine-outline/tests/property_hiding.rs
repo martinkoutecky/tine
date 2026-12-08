@@ -377,6 +377,7 @@ fn configured_projection_keeps_metadata_on_enter_and_drops_it_on_merge_per_f2() 
                 force_child: false,
                 children_visible: true,
                 keep_start_in_scope: false,
+                intent: Default::default(),
             },
             &KeySource::default(),
             &hide,

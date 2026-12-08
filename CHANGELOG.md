@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- In a grid cell, Enter inserts a line break inside display math. When Enter splits at an existing line break, the break becomes the boundary between the cell and its new child (GH #361).
 - Filling a `Due Date` cell on a row without that property writes `due-date` in Markdown and Org. The sheet shows the value under `Due Date`, and edits to an existing property keep its spelling.
 - The standalone HTML sidebar lists Page 2 before Page 10 and ignores case, as the app's page lists do.
 - Tables, boards, formulas and the property panel treat `Status` and `status`, or `due_date` and `due-date`, as one field. A cell edit keeps the spelling in the row's property line.

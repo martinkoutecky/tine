@@ -506,6 +506,24 @@ impl serde_core::ser::Serialize for tine_outline::outline::Reason
 pub fn tine_outline::outline::Reason::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::Reason
 pub fn tine_outline::outline::Reason::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::outline::SplitIntent
+pub tine_outline::outline::SplitIntent::Continue
+pub tine_outline::outline::SplitIntent::TailToFirstChild
+impl core::clone::Clone for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::clone(&self) -> tine_outline::outline::SplitIntent
+impl core::cmp::Eq for tine_outline::outline::SplitIntent
+impl core::cmp::PartialEq for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::eq(&self, &tine_outline::outline::SplitIntent) -> bool
+impl core::default::Default for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::default() -> tine_outline::outline::SplitIntent
+impl core::fmt::Debug for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::outline::SplitIntent
+impl core::marker::StructuralPartialEq for tine_outline::outline::SplitIntent
+impl serde_core::ser::Serialize for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_outline::outline::SplitIntent
+pub fn tine_outline::outline::SplitIntent::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_outline::outline::Verb
 pub tine_outline::outline::Verb::Delete
 pub tine_outline::outline::Verb::Delete::keys: alloc::vec::Vec<tine_outline::outline::Key>
@@ -558,6 +576,7 @@ pub tine_outline::outline::Verb::ReplaceChildOrders::orders: alloc::vec::Vec<(ti
 pub tine_outline::outline::Verb::Split
 pub tine_outline::outline::Verb::Split::children_visible: bool
 pub tine_outline::outline::Verb::Split::force_child: bool
+pub tine_outline::outline::Verb::Split::intent: tine_outline::outline::SplitIntent
 pub tine_outline::outline::Verb::Split::keep_start_in_scope: bool
 pub tine_outline::outline::Verb::Split::key: tine_outline::outline::Key
 pub tine_outline::outline::Verb::Split::raw_offset: usize

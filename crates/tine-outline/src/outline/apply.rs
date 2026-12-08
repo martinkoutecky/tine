@@ -40,6 +40,7 @@ pub fn apply_with_policy(
             force_child,
             children_visible,
             keep_start_in_scope,
+            intent,
         } => split(
             &mut cx,
             key,
@@ -47,6 +48,7 @@ pub fn apply_with_policy(
             *force_child,
             *children_visible,
             *keep_start_in_scope,
+            *intent,
         )?,
         Verb::Merge {
             survivor,

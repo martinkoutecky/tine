@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { readFileSync } from "node:fs";
+import { useEditorKind } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../components/ContextMenu";
@@ -155,6 +156,41 @@ function setup(): { root: HTMLDivElement; dispose: () => void } {
   disposeKeys = installKeybindings();
   return mount(() => <Block id="grid" />);
 }
+
+describe.each(["textarea", "cm6"] as const)("grid Enter in %s", kind => {
+  useEditorKind(kind);
+  it.each([
+    ["literal line", "Title\n$$\n1+1\n$$", 11, "Title\n$$\n1+\n1\n$$", null],
+    ["at a line boundary", "First\nSecond", 5, "First", "Second"],
+    ["after a line boundary", "First\nSecond", 6, "First", "Second"],
+  ] as const)("%s", async (_label, raw, caret, kept, tail) => {
+    loadSheetDoc();
+    setDoc("byId", "c1", "raw", raw);
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <Block id="grid" />);
+    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    keydown(window, "Enter");
+    await tick();
+    const editor = activeEditor(root);
+    expect(editor.kind).toBe(kind);
+    editor.select(caret);
+    keydown(editor, "Enter");
+    await tick();
+    expect(doc.byId.c1.raw).toBe(kept);
+    const child = doc.byId.c1.children[0];
+    if (tail === null) {
+      expect(child).toBeUndefined();
+      expect(editingId()).toBe("c1");
+    } else {
+      expect(doc.byId[child].raw).toBe(tail);
+      expect(editingId()).toBe(child);
+      expect(activeEditor(root).selection()).toEqual([0, 0]);
+    }
+    expect(undo()).toBe(true);
+    expect(doc.byId.c1.raw).toBe(raw);
+    expect(doc.byId.c1.children).toEqual([]);
+  });
+});
 
 function tick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));

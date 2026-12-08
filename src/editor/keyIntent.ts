@@ -2,7 +2,7 @@ import { cellOwner, isPermittedTabGesture } from "../actions";
 import { listLineAt } from "../render/blockParts";
 import {
   bodyNeighbor, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
+  node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, splitBlock, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
 import { startEditing, type EditorSelection } from "../editorController";
@@ -31,7 +31,7 @@ import { pairOnBackspace } from "./typingRules";
 export type KeySplice = { from: number; to: number; insert: string; caret: number };
 type SheetEdge = { move: "left" | "right" | "up" | "down"; col: number };
 type KeyBuffer = { raw: string; start: number; end: number };
-type KeyMode = {
+export type KeyMode = {
   format(): "md" | "org";
   code(): boolean;
   calc(): boolean;
@@ -85,6 +85,14 @@ export function deleteEmptyCodeKey(e: KeyboardEvent, raw: string, ctx: {
   return true;
 }
 
+function literalEnterKind(raw: string, start: number, format: "md" | "org", mode: KeyMode) {
+  if (mode.calc()) return "calc";
+  if (mode.code()) return "code";
+  if (caretInFence(raw, start, format)) return "fence";
+  if (caretInDisplayMath(raw, start, format)) return "math";
+  return caretOnOpeningFence(raw, start, format) ? "opening" : null;
+}
+
 function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean {
   const { id, scope, surface } = ctx;
   const collapsed = surface ? hostFolded(ctx.collapse, id) : undefined;
@@ -96,13 +104,11 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
     if (added) startEditing(added, 0, null, host ? null : surface);
     return true;
   }
-  const format = ctx.format(), calc = ctx.calc(), code = ctx.code();
-  const fence = !code && !calc && caretInFence(raw, start, format);
-  const math = !code && !calc && !fence && caretInDisplayMath(raw, start, format);
+  const format = ctx.format(), literal = literalEnterKind(raw, start, format, ctx);
   const current = node(id), page = pageByName(current.page);
   const properties = page?.format === "md" && page.roots[0] === id && (current.originatedFromPageHeader
     || (!page.preBlock && (isPropertiesOnly(raw) || (raw.endsWith("\n") && isPropertiesOnly(raw.slice(0, -1))))));
-  const kind = calc ? "calc" : code ? "code" : fence ? "fence" : math ? "math" : properties ? "properties" : null;
+  const kind = literal && literal !== "opening" ? literal : properties ? "properties" : null;
   if (kind && start === end) {
     const trimmed = kind === "code" ? codeBodyExitTrim(raw, start) : multilineExitTrim(raw, start, kind, format);
     if (trimmed !== null) {
@@ -113,8 +119,8 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
     }
   }
   if (properties && caretOnPropertyLine(raw, start)) return ctx.softNewline();
-  if (calc && ctx.nativeCalcNewline) return false;
-  if (calc || code || fence || math || caretOnOpeningFence(raw, start, format)) return ctx.softNewline();
+  if (literal === "calc" && ctx.nativeCalcNewline) return false;
+  if (literal) return ctx.softNewline();
   if (stopOwnNumberedListOnEmptyEnter(id, raw)) { ctx.caret(0); return true; }
   const line = ctx.checkCalcDraft && calcSource(raw) !== null ? null : listLineAt(raw, start, format);
   if (line) {
@@ -205,15 +211,18 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
 }
 
 /** Decide the cell verb from the editor's visual edge. Grid outlines keep their existing owner. */
-export function sheetKeyIntent(e: KeyboardEvent, ctx: KeyBuffer & {
+export function sheetKeyIntent(e: KeyboardEvent, ctx: KeyBuffer & KeyMode & {
   id: string; cell: SheetCellCtx; grid: boolean;
   commit(raw: string): void; softNewline(): void; cancel(): void;
+  hide(): HidePolicy; deleteSelection(start: number, end: number): PendingEdit;
   edge(): SheetEdge | null;
 }): boolean {
   const { id, cell, raw, start, end, commit } = ctx;
   if (ctx.grid) {
     const edge = ctx.edge();
     return gridEditKey(e, { id, cell, raw, start, end, commit, softNewline: ctx.softNewline,
+      literal: () => literalEnterKind(raw, start, ctx.format(), ctx) !== null,
+      splitTail: () => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child"),
       edge: edge?.move ?? null, col: edge?.col ?? 0 });
   }
   const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));

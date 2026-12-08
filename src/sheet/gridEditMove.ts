@@ -2,7 +2,7 @@
 // (CM6 and the textarea), so the two never drift. Table title cells and board cards keep
 // today's sheet keys; only cells of a `tine.view:: grid` edit like an outline.
 import { batch } from "solid-js";
-import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, insertEmptyChildBlock, mergeWithNext, mergeWithPrev, node, setRaw, withUndoUnit, type OutlineScope } from "../document";
+import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, mergeWithNext, mergeWithPrev, node, withUndoUnit, type OutlineScope } from "../document";
 import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../editorController";
 import { editorCommandFor, isPermittedTabGesture } from "../actions";
 import type { SheetCellCtx } from "./context";
@@ -142,6 +142,7 @@ function removeEmptyFirstChild(host: string, after?: () => void): void {
 export function gridEditKey(e: KeyboardEvent, ctx: {
   id: string; cell: SheetCellCtx; raw: string; start: number; end: number;
   commit(raw: string): void; softNewline(): void; edge: GridMove | null; col: number;
+  literal(): boolean; splitTail(): unknown;
 }): boolean {
   const { id, cell, raw, start, end, commit } = ctx;
   const host = cellBlockId(cell), nested = id !== host;
@@ -157,16 +158,12 @@ export function gridEditKey(e: KeyboardEvent, ctx: {
     return true;
   }
   if (!nested && e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-    if (e.shiftKey) { ctx.softNewline(); return true; }
+    if (e.shiftKey || ctx.literal()) { ctx.softNewline(); return true; }
     // Alt+Enter is an alias. The compact-grid wrapper keeps its rows intact;
     // the new text child precedes that hosted grid, as it does any other child.
     batch(() => withUndoUnit(`grid:enter:${id}`, [node(id).page], () => {
       if (blockIsGridView(id) && !wrapCompactGridCell(id)) return;
-      const child = insertEmptyChildBlock(id, 0);
-      if (!child) return;
-      commit(raw.slice(0, start));
-      setRaw(child, raw.slice(end));
-      startEditing(child, 0, cellOwner(cell));
+      ctx.splitTail();
     }));
     return true;
   }

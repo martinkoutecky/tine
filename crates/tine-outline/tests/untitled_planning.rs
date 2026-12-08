@@ -33,6 +33,7 @@ fn split(format: Format, raw: &str, raw_offset: usize) -> OutlinePage {
             force_child: false,
             children_visible: false,
             keep_start_in_scope: false,
+            intent: Default::default(),
         },
     )
 }

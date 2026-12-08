@@ -75,6 +75,7 @@ it("the Guide explains editor shortcut priority and the sheet caret", () => {
   expect(tips).toContain("A custom shortcut on a delimiter takes precedence over wrapping a selection");
   expect(tips).toContain("**Ctrl+P** and **Ctrl+N** move up and down in an outline block unless you bind those chords directly");
   const sheets = guide("sheets");
+  expect(sheets).toContain("Inside display math, Enter adds a line.");
   expect(sheets).toContain("Typing `::` in a cell leaves the caret after the colons");
   expect(sheets).toContain("A cell edits only the first matching property line and keeps its spelling.");
   expect(sheets).toContain("`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer.");

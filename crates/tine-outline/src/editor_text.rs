@@ -945,14 +945,20 @@ impl<'a> Cut<'a> {
         let visible = et.visible.as_bytes();
         let boundary_before = offset < visible.len() && visible[offset] == b'\n';
         let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
-        let split_before = if boundary_after { offset - 1 } else { offset };
-        let split_after = if !boundary_after && boundary_before {
-            offset + 1
-        } else {
-            offset
-        };
+        let advance = usize::from(boundary_before && !boundary_after);
+        let split_before = offset - usize::from(boundary_after);
+        let split_after = offset + advance;
         let head = js_blank(&et.visible[..split_before]) && !js_blank(&et.visible[split_after..]);
-        let keeps_title_line = head && regions.planning.iter().any(|p| p.line.0 == raw_offset);
+        let keeps_title_line = head
+            && regions
+                .planning
+                .iter()
+                .any(|p| p.line.0 == raw_offset + advance);
+        let (split_before, split_after) = if keeps_title_line {
+            (offset, offset)
+        } else {
+            (split_before, split_after)
+        };
         Cut {
             raw,
             is_org,
@@ -1005,8 +1011,11 @@ impl<'a> Cut<'a> {
     /// The new block's text: the text after the cut (nothing on a blank head),
     /// with the list type of a numbered item (OG inherits
     /// `:logseq.order-list-type`).
-    pub(crate) fn split_off(&self) -> Result<String, Refusal> {
+    pub(crate) fn split_off(&self, plain_child: bool) -> Result<String, Refusal> {
         let text = if self.head { "" } else { self.after() };
+        if plain_child {
+            return Ok(text.to_string());
+        }
         use crate::block_text::{declared_properties, own_numbered, text_format};
         let block = tine_text::BlockText::titled(self.raw, text_format(self.is_org));
         if own_numbered(declared_properties(&block)) {
@@ -1185,7 +1194,7 @@ mod tests {
                 } else {
                     "tem".into()
                 };
-                assert_eq!(cut.split_off().expect("editable block"), expected);
+                assert_eq!(cut.split_off(false).expect("editable block"), expected);
             }
         }
     }

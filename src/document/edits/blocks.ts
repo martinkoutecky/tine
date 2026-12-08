@@ -185,7 +185,8 @@ export function insertOutlineChildren(parentId: string, nodes: OutlineNode[]): s
  *  `compute-fst-snd-block-text`). The kernel splits the text `pending` leaves;
  *  `pending.write` runs once the kernel has answered, in the same undo unit as
  *  the patch. A refusal or a parser failure writes nothing.
- *  `occurrenceCollapsed` carries the active embed's fold. */
+ *  `occurrenceCollapsed` carries the active embed's fold. The grid moves the
+ *  tail to a plain first child through the same cut. */
 export function splitBlock(
   id: string,
   offset: number,
@@ -195,6 +196,7 @@ export function splitBlock(
   hiddenProperties: HidePolicy = BUILTIN_HIDE,
   pending?: PendingEdit,
   occurrenceCollapsed?: boolean,
+  intent?: "tail_to_first_child",
 ) {
   const node = doc.byId[id];
   if (!node || !blockWritable(id)) return;
@@ -204,8 +206,8 @@ export function splitBlock(
     raw_offset: visibleOffsetToRawByte(pending?.raw ?? node.raw, offset, hiddenProperties, formatForBlock(id)),
     force_child: forceChild,
     children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? node.collapsed),
-    keep_start_in_scope: keepStartInScope,
-  }, [node.page], pending && { id, raw: pending.raw });
+    keep_start_in_scope: keepStartInScope, intent,
+  }, [node.page], pending && { id, raw: pending.raw }, hiddenProperties);
   if ("refused" in change) {
     if (change.refused !== "depth_cap") return;
     pushToast(msg("blocks-outline-is-too-deep-to-insert-a-child"), "error");

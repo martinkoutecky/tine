@@ -293,6 +293,8 @@ pub enum Verb {
         children_visible: bool,
         #[serde(default)]
         keep_start_in_scope: bool,
+        #[serde(default)]
+        intent: SplitIntent,
     },
     /// Append `absorbed` to `survivor` (Backspace at start, Delete at end).
     /// `absorbed_referenced` comes from the host's existing reference index.
@@ -364,6 +366,18 @@ pub enum Verb {
     /// Set distinct parents' child lists together. The pooled children must
     /// match the old lists, fit at their new depth, and form no cycles.
     ReplaceChildOrders { orders: Vec<(Key, Vec<Key>)> },
+}
+
+/// Where Enter places the new block, whether the text before the caret stays
+/// on the original, and whether the new block inherits numbering.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SplitIntent {
+    /// Continue the block's outline.
+    #[default]
+    Continue,
+    /// Move the text after the caret into the block's first child.
+    TailToFirstChild,
 }
 
 /// A block a verb reads (DESIGN §5.3), and whether it reads its subtree.
@@ -795,8 +809,8 @@ impl<'a> Cx<'a> {
 /// `insert-new-block-aux!` / `insert-new-block-before-block-aux!`
 /// (`handler/editor.cljs:487`, `:464`). Hidden properties stay on the original
 /// block. A caret on either side of a line break splits at that break (GH #361).
-/// A blank head with content after it inserts a new empty block before the
-/// original, which keeps its identity, text and children.
+/// A blank head with content after it keeps its identity, text and children
+/// under the ordinary outline intent.
 fn split(
     cx: &mut Cx,
     key: &str,
@@ -804,12 +818,15 @@ fn split(
     force_child: bool,
     children_visible: bool,
     keep_start_in_scope: bool,
+    intent: SplitIntent,
 ) -> Result<(), Reason> {
     let t = cx.tx_of(key)?;
     cx.writable(t)?;
     let format = cx.txs[t].base.format;
     let node = cx.txs[t].block(key).ok_or(Reason::Incomplete)?.clone();
-    let cut = editor_text::Cut::at(&node.raw, format.is_org(), cx.hide, raw_offset);
+    let tail_to_first_child = intent == SplitIntent::TailToFirstChild;
+    let mut cut = editor_text::Cut::at(&node.raw, format.is_org(), cx.hide, raw_offset);
+    cut.head &= !tail_to_first_child;
     let head = cut.head;
     // The page header is one text field (GH #210 F1; `header::newline_in_header`).
     let is_header = header::is_first_root_header(&cx.txs[t], key);
@@ -821,7 +838,7 @@ fn split(
     let child_split = if head {
         keep_start_in_scope
     } else {
-        has_visible_children || force_child
+        tail_to_first_child || has_visible_children || force_child
     };
     if child_split && cx.txs[t].depth_of(key) + 2 > OUTLINE_MAX_DEPTH {
         return Err(Reason::DepthCap);
@@ -841,7 +858,7 @@ fn split(
         tx.insert(
             new_key.clone(),
             Block {
-                raw: cut.split_off()?,
+                raw: cut.split_off(tail_to_first_child)?,
                 children: Vec::new(),
             },
         );
@@ -868,7 +885,7 @@ fn split(
         tx.insert(
             new_key.clone(),
             Block {
-                raw: cut.split_off()?,
+                raw: cut.split_off(tail_to_first_child)?,
                 children: Vec::new(),
             },
         );
@@ -1432,6 +1449,7 @@ mod tests {
             force_child: true,
             children_visible: true,
             keep_start_in_scope: false,
+            intent: SplitIntent::Continue,
         };
         assert_eq!(run(&[p.clone()], split(&last)), Err(Reason::DepthCap));
         assert!(run(&[p.clone()], split(&below)).is_ok());
@@ -1900,6 +1918,54 @@ mod tests {
             force_child,
             children_visible: true,
             keep_start_in_scope: false,
+            intent: SplitIntent::Continue,
+        }
+    }
+
+    #[test]
+    fn grid_cut_keeps_numbering_and_inserts_a_plain_first_child() {
+        for format in [Format::Md, Format::Org] {
+            let org = format.is_org();
+            let raw = editor_text::with_own_numbered("First\nSecond", org, true).unwrap();
+            for (offset, prefix, tail) in [
+                (0, "", "First\nSecond"),
+                (5, "First", "Second"),
+                (6, "First", "Second"),
+            ] {
+                let mut p = page(
+                    "P",
+                    &[
+                        ("row", "", &["cell"]),
+                        ("cell", &raw, &["old"]),
+                        ("old", "Old", &[]),
+                    ],
+                    &["row"],
+                );
+                p.format = format;
+                let raw_offset =
+                    editor_text::visible_to_raw(&raw, org, &HidePolicy::Builtin, offset);
+                let verb = Verb::Split {
+                    key: "cell".into(),
+                    raw_offset,
+                    force_child: false,
+                    children_visible: false,
+                    keep_start_in_scope: false,
+                    intent: SplitIntent::TailToFirstChild,
+                };
+                let change = run(&[p.clone()], verb).unwrap();
+                change.apply_to(&mut p);
+                let cell = &p.blocks["cell"];
+                assert_eq!(cell.children(), &["n0", "old"]);
+                assert_eq!(
+                    editor_text::split(&cell.raw, org, &HidePolicy::Builtin).visible,
+                    prefix
+                );
+                assert_eq!(own_list_type(&cell.raw, org).as_deref(), Some("number"));
+                assert_eq!(p.blocks["n0"].raw, tail);
+                let focus = change.focus.unwrap();
+                assert_eq!(focus.key, "n0");
+                assert_eq!(focus.raw_offset, Some(0));
+            }
         }
     }
 

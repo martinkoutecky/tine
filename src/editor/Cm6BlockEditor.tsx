@@ -160,7 +160,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     collapse: useContext(CollapseSurfaceContext),
     ...marginNavigation(props.id, scope, props.surface, () => format),
   });
-  const sheet = cell ? cm6SheetKeys(props.id, cell, commit) : null;
+  const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection }) : null;
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
     insert: markup => {
       if (!view) return;
