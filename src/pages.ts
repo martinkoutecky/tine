@@ -1,17 +1,11 @@
 import type { PageEntry } from "./types";
 
-// All Pages and the namespace name list are views of the one page index
-// (`pageIndex.ts`); this module owns how those names are presented.
+// All Pages and the namespace name list are views of the one page index.
 export { allPages, allPageNames } from "./pageIndex";
-
-const compareInLocale = new Intl.Collator(undefined, { numeric: true, sensitivity: "accent" }).compare;
 
 /** Compare displayed page names in the process locale. Ignore case, distinguish
  * accents and compare runs of digits as numbers. Equal names keep their input order in a stable sort. */
-export const comparePageListNames = compareInLocale("a", "A") === 0
-  ? compareInLocale
-  // POSIX collation distinguishes case even with accent sensitivity.
-  : (a: string, b: string) => compareInLocale(a.toLowerCase(), b.toLowerCase());
+export { comparePageListNames } from "../crates/tine-graph-features/assets/page-list-names.mjs";
 
 function parentPathLabel(p: PageEntry): string {
   const root = p.kind === "journal" ? "journals/" : "pages/";
