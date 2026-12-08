@@ -733,13 +733,13 @@ impl FileSource {
 impl Graph {
     /// A graph of `files` held in memory under the config among them
     /// (`WholeGraph::from_files`), read and refused as a disk open reads and
-    /// refuses its own ([`Graph::check_layout`]; a memory graph has no links
+    /// refuses its own ([`Graph::require_open_layout`]; a memory graph has no links
     /// for the disk's containment check).
     pub(crate) fn in_memory_with_config(files: Vec<MemoryFile>) -> io::Result<Graph> {
         let root = PathBuf::from(MEMORY_ROOT);
         let files = Files::new(&root, files)?;
         let graph = Self::open_from(root, FileSource::Memory(Arc::new(files)));
-        graph.check_layout()?;
+        graph.require_open_layout()?;
         Ok(graph)
     }
 
@@ -789,7 +789,7 @@ impl Graph {
             .try_for_each(|(rel, bytes)| {
                 super::validate_parse_text(bytes, &self.root.join(rel)).map(drop)
             })
-            .and_then(|()| self.check_layout());
+            .and_then(|()| self.require_open_layout());
         if let Err(error) = checked {
             if let Some(before) = before {
                 self.set_config_read(before);

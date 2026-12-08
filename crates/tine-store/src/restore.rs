@@ -228,7 +228,7 @@ impl Store {
                     let text = std::str::from_utf8(bytes)
                         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
                     let config = tine_config::Config::parse(text);
-                    self.graph.validate_config_layout(&config)?;
+                    self.graph.require_configured_layout(&config)?;
                     let current = self.graph.current_config();
                     if config.pages_dir != current.pages_dir
                         || config.journals_dir != current.journals_dir

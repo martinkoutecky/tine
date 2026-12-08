@@ -1,4 +1,42 @@
-use std::path::Path;
+use std::io;
+use std::path::{Component, Path};
+
+/// Check authored directory spellings in caller order. The source supplies a
+/// spelling-aware kind lookup and whether the name stays at its own location
+/// inside the graph. A missing entry or bare exact file is allowed by the
+/// kind check. The cost is at most one lookup and one containment check per
+/// directory.
+pub fn validate_directories<const N: usize>(
+    directories: [(&str, &str); N],
+    lookup: impl Fn(&str) -> io::Result<()>,
+    stays_managed: impl Fn(&str) -> bool,
+) -> io::Result<()> {
+    for (raw, label) in directories {
+        let why = if raw.is_empty()
+            || raw.bytes().any(|byte| matches!(byte, b'\\' | 0))
+            || Path::new(raw)
+                .components()
+                .any(|c| !matches!(c, Component::Normal(_)))
+        {
+            "must be a safe relative path"
+        } else {
+            match lookup(raw).err().map(|error| error.kind()) {
+                Some(io::ErrorKind::NotADirectory) => "is not a directory or is under a file",
+                Some(io::ErrorKind::InvalidFilename) => "has a name too long",
+                Some(io::ErrorKind::InvalidInput) => {
+                    "has a name with `:`, which Windows reads as a drive or a stream"
+                }
+                _ if !stays_managed(raw) => "escapes graph root",
+                _ => continue,
+            }
+        };
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{label} directory {why}: {raw:?}"),
+        ));
+    }
+    Ok(())
+}
 
 fn graph_id_prefix(dir: &str) -> &str {
     dir.strip_suffix('/')
@@ -36,6 +74,69 @@ pub fn file_id_parts<'id>(pages: &str, journals: &str, id: &'id str) -> Option<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn configured_directory_validation_uses_spelling_kind_and_containment() {
+        let spelling = "must be a safe relative path";
+        let kind = "is not a directory or is under a file";
+        let under_file = Err(io::ErrorKind::NotADirectory);
+        let too_long = Err(io::ErrorKind::InvalidFilename);
+        let colon = Err(io::ErrorKind::InvalidInput);
+        let windows_colon = "has a name with `:`, which Windows reads as a drive or a stream";
+        for (pages, journals, lookup, managed, refusal) in [
+            ("pages", "journals", Ok(()), true, None),
+            ("notes", "diary", Ok(()), true, None),
+            ("a/b", "journals", Ok(()), true, None),
+            ("x/", "journals", Ok(()), true, None),
+            ("x//", "journals", Ok(()), true, None),
+            ("x/.", "journals", Ok(()), true, None),
+            ("./x", "journals", Ok(()), true, Some(spelling)),
+            ("..", "journals", Ok(()), true, Some(spelling)),
+            ("x/../y", "journals", Ok(()), true, Some(spelling)),
+            ("/x", "journals", Ok(()), true, Some(spelling)),
+            ("", "journals", Ok(()), true, Some(spelling)),
+            ("x", "x", Ok(()), true, None),
+            ("x", "x/y", Ok(()), true, None),
+            ("x", "journals", Ok(()), true, None), // An exact bare file.
+            ("x/", "journals", under_file, true, Some(kind)),
+            ("x//", "journals", under_file, true, Some(kind)),
+            ("x/.", "journals", under_file, true, Some(kind)),
+            ("x/y", "journals", under_file, true, Some(kind)),
+            ("assets", "logseq", Ok(()), true, None),
+            ("draws", "publish", Ok(()), true, None),
+            (".tine-trash", ".git", Ok(()), true, None),
+            ("Pages", "JOURNALS", Ok(()), true, None),
+            ("笔记", "日记", Ok(()), true, None),
+            ("x\\y", "journals", Ok(()), true, Some(spelling)),
+            ("child\0name", "journals", Ok(()), true, Some(spelling)),
+            ("x", "journals", Err(io::ErrorKind::NotFound), true, None),
+            ("x", "journals", Ok(()), false, Some("escapes graph root")),
+            ("x", "journals", too_long, true, Some("has a name too long")),
+            ("a/b:c", "journals", colon, true, Some(windows_colon)),
+        ] {
+            let result = validate_directories(
+                [(journals, "journals"), (pages, "pages")],
+                |raw| {
+                    if raw == pages {
+                        lookup.map_err(io::Error::from)
+                    } else {
+                        Ok(())
+                    }
+                },
+                |raw| raw != pages || managed,
+            );
+            if let Some(reason) = refusal {
+                let error = result.unwrap_err();
+                assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+                assert_eq!(
+                    error.to_string(),
+                    format!("pages directory {reason}: {pages:?}")
+                );
+            } else {
+                assert!(result.is_ok(), "{pages:?}, {journals:?}: {result:?}");
+            }
+        }
+    }
 
     #[test]
     fn configured_directory_membership_is_inclusive_and_component_wide() {

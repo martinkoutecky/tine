@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use tine_names::FileId;
 use tine_store::{
-    ChangeKind, Content, OpenOptions, Origin, Refusal, Store, Subscription, TxOutcome, WatchMode,
-    Why,
+    Area, ChangeKind, Content, Depth, EditKind, LoadError, OpenOptions, Origin, Refusal,
+    RestoreFile, Store, Subscription, TxOutcome, WatchMode, Why,
 };
 
 fn scratch(name: &str) -> PathBuf {
@@ -96,6 +96,53 @@ fn an_outside_config_edit_is_taken_in_by_the_notify_watcher() {
 fn an_outside_config_edit_is_taken_in_by_the_poll_watcher() {
     let _integration_guard = crate::integration_lock();
     live_reload_in(WatchMode::Poll);
+}
+
+#[test]
+fn configured_directory_under_a_file_gets_the_open_refusal_on_every_disk_config_path() {
+    let _integration_guard = crate::integration_lock();
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path();
+    std::fs::create_dir(path.join("logseq")).unwrap();
+    std::fs::write(path.join("logseq/config.edn"), "{}").unwrap();
+    std::fs::write(path.join("file"), b"keep me").unwrap();
+    let (store, _) = open(path, WatchMode::Poll);
+    let config_id = store.file_id(Area::Meta, "config.edn").unwrap();
+    let (original, rev) = store.read(&config_id, None).unwrap();
+    let proposed = br#"{:pages-directory "file/child"}"#;
+    let reason = r#"pages directory is not a directory or is under a file: "file/child""#;
+
+    let mut tx = store.transaction(Some(EditKind::ReplacePage));
+    tx.replace(&config_id, rev, proposed.to_vec());
+    assert!(matches!(
+        tx.commit(),
+        TxOutcome::NotCommitted { why: Why::Refused(Refusal::InvalidTarget(message)), .. }
+            if message == reason
+    ));
+    let restore = store.restore(
+        EditKind::ReplacePage,
+        vec![RestoreFile {
+            area: Area::Meta,
+            rel: "config.edn".into(),
+            bytes: proposed.to_vec(),
+        }],
+        None,
+    );
+    assert_eq!(restore.unwrap_err().cause.to_string(), reason);
+    assert_eq!(store.read(&config_id, None).unwrap().0, original);
+
+    deliver(
+        path,
+        "logseq/config.edn",
+        std::str::from_utf8(proposed).unwrap(),
+    );
+    assert!(matches!(
+        store.refresh(Depth::Stamps),
+        Err(LoadError::Failed { reason: message }) if message == reason
+    ));
+    assert_eq!(store.config().pages_dir, "pages");
+    assert_eq!(std::fs::read(path.join("file")).unwrap(), b"keep me");
+    store.close();
 }
 
 fn cost_fixture() -> (tempfile::TempDir, Store, Subscription) {

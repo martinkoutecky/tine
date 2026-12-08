@@ -218,7 +218,7 @@ pub(super) fn validate_config_bytes(store: &Store, bytes: &[u8]) -> Result<(), W
     let config = tine_config::Config::parse(text);
     store
         .graph
-        .validate_config_layout(&config)
+        .require_configured_layout(&config)
         .map_err(|error| Why::Refused(Refusal::InvalidTarget(error.to_string())))
 }
 

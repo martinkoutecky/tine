@@ -71,6 +71,7 @@ pub mod tine_config::layout
 pub fn tine_config::layout::contains(&str, &str) -> bool
 pub fn tine_config::layout::contains_at(&str, &std::path::Path, &std::path::Path) -> bool
 pub fn tine_config::layout::file_id_parts<'id>(&str, &str, &'id str) -> core::option::Option<(bool, &'id str)>
+pub fn tine_config::layout::validate_directories<const N: usize>([(&str, &str); N], impl core::ops::function::Fn(&str) -> std::io::error::Result<()>, impl core::ops::function::Fn(&str) -> bool) -> std::io::error::Result<()>
 pub enum tine_config::FileNameFormat
 pub tine_config::FileNameFormat::Legacy
 pub tine_config::FileNameFormat::TripleLowbar

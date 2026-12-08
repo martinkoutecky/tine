@@ -147,7 +147,7 @@ Session state remains outside the graph, with no additional persisted fields.
 
 | Situation | Behaviour | In-scope scenario |
 |---|---|---|
-| A delivered config is unsafe (a pages directory escaping the graph) | Watcher keeps serving the last good configuration and keeps observing pages | Sync delivery / external-editor race |
+| A delivered config names an unsafe pages or journals directory | The watcher applies the same configured-directory checks as graph open, keeps serving the last good configuration on refusal and keeps observing pages. A config transaction or restore reports the same reason before applying the supplied config | Sync delivery / external-editor race, including a file where a directory is required |
 | A settings write finds a config whose first form is not a balanced map (truncated, half-saved, not a map) | `InvalidData`; the bytes are left exactly as they are | Sync delivery / external-editor race |
 | An edit would produce a config without a balanced root map | `InvalidData`; nothing is written | Same: never make a malformed file out of a good one |
 | A key's value has a shape Tine does not edit (`(…)`, reader tags, a collection where a scalar belongs) | `InvalidData`; nothing is written | Hand-edited or newer-Logseq config |
