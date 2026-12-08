@@ -1,6 +1,7 @@
 import { msg } from "./i18n";
 import { blockRef, node as docNode, type OutlineScope } from "./document";
-import { pageTarget, open } from "./navigation";
+import { open } from "./navigation";
+import { blockPageTarget } from "./routeTypes";
 import { pushToastUnique } from "./toasts";
 
 /** GH #641: a keyboard Move Up/Down made inside a reference, query or embed
@@ -28,7 +29,7 @@ export function noticeMoveOutOfView(id: string, scope: OutlineScope | null | und
   pushToastUnique(msg("move-notice-moved-in", { page: String(ref.page) }), "info", {
     action: {
       label: msg("move-notice-show"),
-      run: () => open(pageTarget({ name: ref.page, pageKind: ref.pageKind, block: ref.uuid, ...(ref.path ? { path: ref.path } : {}) }), "here", { show: "in-page" }),
+      run: () => open(blockPageTarget(ref, ref.uuid), "here", { show: "in-page" }),
     },
   });
 }

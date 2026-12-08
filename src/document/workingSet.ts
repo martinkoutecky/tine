@@ -1,5 +1,5 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
-import { journalFeedDestination, loadedDayDestination, pageTarget, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
+import { file, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
@@ -48,8 +48,8 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
   const oldName = old.name;
   if (doc.pages.some((page) => page.name === newName && page.id !== id)) return false;
   if (isConflicted(old.name) || (!ownSaved && reloadDisposition(old.name) !== "reload")) return false;
-  const from: PageTarget = pageTarget({ name: oldName, pageKind: old.kind, path: id });
-  const to: PageTarget = pageTarget({ name: newName, pageKind: old.kind, path: id });
+  const from: PageTarget = file(id, oldName, old.kind);
+  const to: PageTarget = file(id, newName, old.kind);
   if (!publishIdentityNavigation) return false;
   publishIdentityNavigation(from, to);
   invalidatePageRead(oldName);
@@ -511,7 +511,7 @@ export async function deletePage(
     dbg(`route retirement after deleting ${name} failed: ${String(error)}`);
   }
   forgetPage(name); // success — now drop it from the working set + feed
-  const target = pageTarget({ name, pageKind: kind, ...(path ? { path } : {}) });
+  const target = { name, pageKind: kind, ...(path ? { path } : {}) };
   if (file) removeDeletedFileFromNavigation(target);
   else removeDeletedPageFromNavigation(target);
   // The delete's publication carries a precise change summary (its page, its

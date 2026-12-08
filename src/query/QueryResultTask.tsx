@@ -4,7 +4,8 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { recordFacets } from "../sheet";
 import type { FormulaEvalRow } from "../sheet";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
-import { pageTarget, open, whereOf } from "../navigation";
+import { open, whereOf } from "../navigation";
+import { blockPageTarget } from "../routeTypes";
 
 export function queryResultTarget(row: FormulaEvalRow) {
   return { uuid: row.dto ? blockDtoExternalId(row.dto) : blockExternalId(row.id) ?? row.id,
@@ -15,7 +16,7 @@ export function queryResultTarget(row: FormulaEvalRow) {
 export function openQueryResult(row: FormulaEvalRow, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "stopPropagation">): void {
   event.stopPropagation();
   const target = queryResultTarget(row);
-  open(pageTarget({ name: target.page, pageKind: target.pageKind, path: target.path, ...(row.dto?.page_preamble ? {} : { block: target.uuid }) }),
+  open(blockPageTarget(target, row.dto?.page_preamble ? undefined : target.uuid),
     whereOf(event), { show: "in-page" });
 }
 

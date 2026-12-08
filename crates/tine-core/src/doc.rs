@@ -333,6 +333,16 @@ impl DocBlock {
         self.projection().properties().to_vec()
     }
 
+    /// Numbered-list state from the cached declared properties of this block.
+    pub fn own_numbered(&self) -> bool {
+        tine_outline::block_text::own_numbered(
+            self.projection()
+                .properties()
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.as_str())),
+        )
+    }
+
     pub fn property(&self, key: &str) -> Option<String> {
         self.property_value(key).map(str::to_owned)
     }

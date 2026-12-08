@@ -139,6 +139,7 @@ pub(crate) fn headline_end(raw: &str, blocks: &[Block], positions: Positions) ->
 
 /// The block-level list property (OG `:logseq.order-list-type`).
 pub(crate) const ORDER_LIST_KEY: &str = "logseq.order-list-type";
+pub(crate) const NUMBERED_LIST_TYPE: &str = "number";
 
 /// Top-level property declarations in parser order, including duplicates.
 pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str)> {
@@ -165,19 +166,21 @@ pub fn declared_property_value<'a>(
     })
 }
 
+/// The first declared list type, with the editor's value trimming. The scan is
+/// confined to the supplied declarations, which may come from a cached parse.
+fn list_type<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) -> Option<&'a str> {
+    declared_property_value(properties, ORDER_LIST_KEY).map(js_trim)
+}
+
+/// Whether the first own list declaration is numbered, without parsing again.
+pub fn own_numbered<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) -> bool {
+    list_type(properties) == Some(NUMBERED_LIST_TYPE)
+}
+
 /// The block's own list type, trimmed.
 pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
     let text = BlockText::titled(raw, text_format(is_org));
-    declared_property_value(declared_properties(&text), ORDER_LIST_KEY)
-        .map(|v| js_trim(v).to_string())
-}
-
-/// The window's `isOrdered` (`edits/properties.ts`): the block's list type
-/// is `number`.
-pub(crate) fn is_ordered(raw: &str, is_org: bool) -> bool {
-    let text = BlockText::titled(raw, text_format(is_org));
-    declared_property_value(declared_properties(&text), ORDER_LIST_KEY)
-        .is_some_and(|v| v.trim() == "number")
+    list_type(declared_properties(&text)).map(str::to_owned)
 }
 
 #[cfg(test)]

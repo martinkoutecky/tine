@@ -11,7 +11,7 @@
 // parses. A miss happens only for a raw the backend hasn't seen yet (the block being
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
-import { blockRegions, parseBlock, renderPlanningOf, visibleTagsOf } from "./parse";
+import { blockRegions, parseBlock, parsedOwnNumbered, renderPlanningOf, visibleTagsOf } from "./parse";
 import { propertyKeyNorm } from "./block";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
@@ -19,6 +19,7 @@ import { facetKey as keyOf, seededFacetsOf } from "./seededFacets";
 export { seedFacets, clearSeededFacets, seededFacetCount } from "./seededFacets";
 
 export interface Facets {
+  ownNumbered?: boolean;
   hasId?: boolean;
   marker: string | null;
   done: boolean;
@@ -60,6 +61,7 @@ const DERIVED_MAX = 1024;
 /** Build a `Facets` from a backend BlockDto's shipped fields (no parse). */
 export function facetsFromDto(d: {
   has_id?: boolean;
+  own_numbered?: boolean;
   marker?: string;
   priority?: string;
   heading_level?: number;
@@ -74,6 +76,7 @@ export function facetsFromDto(d: {
   const headingProperty = headingPropertyState(properties);
   return {
     hasId: d.has_id,
+    ownNumbered: d.own_numbered,
     marker,
     done: marker != null && DONE_MARKERS.includes(marker),
     priority: p === "A" || p === "B" || p === "C" ? p : null,
@@ -172,6 +175,7 @@ function deriveFacets(raw: string, format: Format): Facets {
     else deadline ??= p.value;
   }
   return {
+    ownNumbered: parsedOwnNumbered(blocks),
     marker,
     done: marker != null && DONE_MARKERS.includes(marker),
     priority,

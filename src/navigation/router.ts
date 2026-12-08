@@ -20,7 +20,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
-import { pageTarget, type PageFollower, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
+import { file, pageTarget, stored, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
 import {
@@ -34,12 +34,12 @@ export type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;
-  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = route;
-  return pageTarget(target);
+  const { kind: _kind, block: _block, blockPos: _blockPos, ...target } = stored(route);
+  return target;
 }
 
 export function pageTargetFromFeedPage(page: { name: string; kind: PageKind; id?: string }): PageTarget {
-  return pageTarget({ name: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) });
+  return page.id ? file(page.id, page.name, page.kind) : pageTarget({ name: page.name, pageKind: page.kind });
 }
 
 export function pageTargetMatchesLoaded(
@@ -126,9 +126,9 @@ export interface PaneRouter {
   zoomToBlock(target: BlockTarget): void;
   openPageAtBlock(target: BlockTarget): void;
   openInNewTab(r: Route, foreground?: boolean): void;
-  rewritePageTarget(from: PageTarget, to: PageTarget): void;
+  rewritePageTarget(from: PageLocation, to: PageLocation): void;
   rewritePages(follow: PageFollower): void;
-  removePageTarget(target: PageTarget, deletedPath?: string): void;
+  removePageTarget(target: PageLocation, deletedPath?: string): void;
   canGoBack(): boolean;
   canGoForward(): boolean;
   goBack(): void;
@@ -305,7 +305,7 @@ export function resolvePageTarget(target: PageTarget): PageTarget {
 function promoteRecentRoute(r: Route): void {
   if (r.kind !== "page" || isGuideRouteName(r.name)) return;
   const { name, pageKind, path, proposed } = r;
-  pushRecent(pageTarget({ name, pageKind, ...(path && !proposed ? { path } : {}) }));
+  pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
 }
 
 let sessionPersistence = {
@@ -769,7 +769,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     persist();
   }
 
-  const targetIdentityMatches = (route: Route, target: PageTarget) =>
+  const targetIdentityMatches = (route: Route, target: PageLocation) =>
     route.kind === "page" && route.name === target.name && route.pageKind === target.pageKind
       && (target.path !== undefined ? route.path === target.path : route.path === undefined);
 
@@ -785,11 +785,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     persist();
   }
 
-  function rewritePageTarget(from: PageTarget, to: PageTarget) {
+  function rewritePageTarget(from: PageLocation, to: PageLocation) {
     rewritePages((page) => targetIdentityMatches({ kind: "page", ...page }, from) ? to : null);
   }
 
-  function removePageTarget(target: PageTarget, deletedPath?: string) {
+  function removePageTarget(target: PageLocation, deletedPath?: string) {
     const fallback: Route = { kind: "journals" };
     const removed = (route: Route) => targetIdentityMatches(route, target)
       || (deletedPath !== undefined && route.kind === "page" && route.path === deletedPath);

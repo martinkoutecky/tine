@@ -1,11 +1,10 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
-import { ordered_list_glyph, page_alias_spellings } from "../../render/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, hideKeys, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
+import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../render/wasm/lsdoc_wasm.js";
+import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
-import { propertyKeyNorm } from "../../render/block";
 import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
 import { markDirty, noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
@@ -417,38 +416,20 @@ export function toggleBlockProperty(id: string, key: string, value: string) {
   setBlockProperty(id, key, blockProperty(id, key) === value ? null : value);
 }
 
-const ORDER_KEY = "logseq.order-list-type";
-const ORDER_KEY_HIDE = hideKeys([ORDER_KEY], true);
-export function isOrdered(id: string | null | undefined): boolean {
+/** The block's cached parser-owned own-numbered facet. */
+export function isOwnNumberedList(id: string | null | undefined): boolean {
   const node = id ? doc.byId[id] : undefined;
-  return !!node && orderedFromProperties(facetsOf(node.raw, formatForBlock(id!)).properties);
-}
-
-function orderedFromProperties(properties: readonly (readonly [string, string])[]): boolean {
-  // Same key fold as Rust `DocBlock::property` (the static export's `own_ordered`): I-12.
-  return properties.find(([key]) => propertyKeyNorm(key) === ORDER_KEY)?.[1].trim() === "number";
-}
-
-/** The one format-aware raw transform for the block-level list property.
- * `splitProps`/`joinProps` are the audited metadata path: they preserve visible
- * body bytes, ignore property lookalikes inside fences, and emit Org drawers.
- * OG writes both the in-memory property and serialized content at
- * `src/main/frontend/modules/outliner/core.cljs:420-433` (6e7afa8eb). */
-export function rawWithOrderListType(raw: string, value: string | null, format: Format): string {
-  const { visible } = splitProps(raw, ORDER_KEY_HIDE, format);
-  if (value === null) return visible;
-  const property = format === "org" ? `:${ORDER_KEY}: ${value}` : `${ORDER_KEY}:: ${value}`;
-  return joinProps(visible, property, format);
+  return !!node && facetsOf(node.raw, formatForBlock(node.id)).ownNumbered === true;
 }
 
 function setOwnNumberedList(id: string, enabled: boolean, visibleText?: string): boolean {
   const node = doc.byId[id];
-  if (!node || !blockWritable(id)) return false;
+  if (!node || !blockWritable(id) || !parserReady()) return false;
   const format = formatForBlock(id);
   const base = visibleText === undefined
     ? node.raw
     : joinProps(visibleText, splitProps(node.raw, BUILTIN_HIDE, format).hidden, format);
-  const next = rawWithOrderListType(base, enabled ? "number" : null, format);
+  const next = with_own_numbered(base, format === "org", enabled);
   if (next === node.raw) return false;
   pushUndo(`own-numbered:${id}`, [node.page]);
   setDoc("byId", id, "raw", next);
@@ -463,12 +444,12 @@ export function makeOwnNumberedList(id: string, visibleText?: string): boolean {
 }
 
 export function removeOwnNumberedList(id: string): boolean {
-  if (!isOrdered(id)) return false;
+  if (!isOwnNumberedList(id)) return false;
   return setOwnNumberedList(id, false);
 }
 
 export function toggleOwnNumberedList(id: string): boolean {
-  return setOwnNumberedList(id, !isOrdered(id));
+  return setOwnNumberedList(id, !isOwnNumberedList(id));
 }
 
 /** Empty Enter stops only a non-nested own list: an ordered parent keeps the
@@ -476,7 +457,7 @@ export function toggleOwnNumberedList(id: string): boolean {
  * `src/main/frontend/handler/editor.cljs:2498-2502` (6e7afa8eb). */
 export function stopOwnNumberedListOnEmptyEnter(id: string, visibleText: string): boolean {
   const node = doc.byId[id];
-  if (!node || visibleText.trim() !== "" || !isEditorEmpty(node.raw, BUILTIN_HIDE, formatForBlock(id)) || !isOrdered(id) || isOrdered(node.parent)) return false;
+  if (!node || visibleText.trim() !== "" || !isEditorEmpty(node.raw, BUILTIN_HIDE, formatForBlock(id)) || !isOwnNumberedList(id) || isOwnNumberedList(node.parent)) return false;
   return removeOwnNumberedList(id);
 }
 /** The ordered-list label for a block whose `logseq.order-list-type` is `number`
@@ -484,20 +465,20 @@ export function stopOwnNumberedListOnEmptyEnter(id: string, visibleText: string)
  *  plus the run of consecutive ordered siblings immediately before it; the glyph
  *  cycles number → letter → roman by the depth of consecutive ordered ancestors
  *  (mod 3), so nested ordered lists read 1. → a. → i. like OG. The optional
- *  ownProperties reading avoids reparsing the editor buffer; sibling and ancestor
+ *  cached own-numbered reading avoids reparsing the editor buffer; sibling and ancestor
  *  work remains O(consecutive ordered siblings + ordered ancestors). */
-export function orderedListMarker(id: string, ownProperties?: readonly (readonly [string, string])[]): string | null {
+export function orderedListMarker(id: string, ownNumbered = isOwnNumberedList(id)): string | null {
   const node = doc.byId[id];
-  if (!node || !(ownProperties ? orderedFromProperties(ownProperties) : isOrdered(id))) return null;
+  if (!node || !ownNumbered) return null;
   const siblings = node.parent
     ? doc.byId[node.parent]?.children
     : doc.pages.find((p) => p.name === node.page)?.roots;
   let idx = 1;
   if (siblings) {
-    for (let i = siblings.indexOf(id) - 1; i >= 0 && isOrdered(siblings[i]); i--) idx++;
+    for (let i = siblings.indexOf(id) - 1; i >= 0 && isOwnNumberedList(siblings[i]); i--) idx++;
   }
   let depth = 0;
-  for (let p = node.parent; isOrdered(p); p = doc.byId[p!]?.parent ?? null) depth++;
+  for (let p = node.parent; isOwnNumberedList(p); p = doc.byId[p!]?.parent ?? null) depth++;
   return ordered_list_glyph(idx, depth);
 }
 

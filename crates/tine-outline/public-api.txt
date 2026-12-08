@@ -293,6 +293,7 @@ pub fn tine_outline::block_text::Coords::clone(&self) -> tine_outline::block_tex
 impl core::marker::Copy for tine_outline::block_text::Coords
 pub fn tine_outline::block_text::declared_properties(&tine_text::block::BlockText) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
 pub fn tine_outline::block_text::declared_property_value<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>, &str) -> core::option::Option<&'a str>
+pub fn tine_outline::block_text::own_numbered<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
 pub fn tine_outline::block_text::storable(&str) -> alloc::string::String
 pub fn tine_outline::block_text::text_format(bool) -> tine_text::Format
 pub mod tine_outline::edit_kind
@@ -348,6 +349,20 @@ impl serde_core::ser::Serialize for tine_outline::editor_text::HidePolicy
 pub fn tine_outline::editor_text::HidePolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_outline::editor_text::HidePolicy
 pub fn tine_outline::editor_text::HidePolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_outline::editor_text::Refusal
+pub tine_outline::editor_text::Refusal::ReferencedIdentity
+pub tine_outline::editor_text::Refusal::Unparseable
+impl core::clone::Clone for tine_outline::editor_text::Refusal
+pub fn tine_outline::editor_text::Refusal::clone(&self) -> tine_outline::editor_text::Refusal
+impl core::cmp::Eq for tine_outline::editor_text::Refusal
+impl core::cmp::PartialEq for tine_outline::editor_text::Refusal
+pub fn tine_outline::editor_text::Refusal::eq(&self, &tine_outline::editor_text::Refusal) -> bool
+impl core::convert::From<tine_outline::editor_text::Refusal> for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::from(tine_outline::editor_text::Refusal) -> Self
+impl core::fmt::Debug for tine_outline::editor_text::Refusal
+pub fn tine_outline::editor_text::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_outline::editor_text::Refusal
+impl core::marker::StructuralPartialEq for tine_outline::editor_text::Refusal
 pub struct tine_outline::editor_text::EditorText
 pub tine_outline::editor_text::EditorText::hidden: alloc::string::String
 pub tine_outline::editor_text::EditorText::visible: alloc::string::String
@@ -377,6 +392,7 @@ pub fn tine_outline::editor_text::split(&str, bool, &tine_outline::editor_text::
 pub fn tine_outline::editor_text::split_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy) -> tine_outline::editor_text::EditorText
 pub fn tine_outline::editor_text::utf16_to_byte(&str, usize) -> usize
 pub fn tine_outline::editor_text::visible_to_raw_with(&str, bool, &tine_outline::block_regions::BlockRegions, &tine_outline::editor_text::HidePolicy, usize) -> usize
+pub fn tine_outline::editor_text::with_own_numbered(&str, bool, bool) -> core::result::Result<alloc::string::String, tine_outline::editor_text::Refusal>
 pub mod tine_outline::logbook
 pub enum tine_outline::logbook::LogbookFormat
 pub tine_outline::logbook::LogbookFormat::Markdown
@@ -480,6 +496,8 @@ pub fn tine_outline::outline::Reason::clone(&self) -> tine_outline::outline::Rea
 impl core::cmp::Eq for tine_outline::outline::Reason
 impl core::cmp::PartialEq for tine_outline::outline::Reason
 pub fn tine_outline::outline::Reason::eq(&self, &tine_outline::outline::Reason) -> bool
+impl core::convert::From<tine_outline::editor_text::Refusal> for tine_outline::outline::Reason
+pub fn tine_outline::outline::Reason::from(tine_outline::editor_text::Refusal) -> Self
 impl core::fmt::Debug for tine_outline::outline::Reason
 pub fn tine_outline::outline::Reason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_outline::outline::Reason
