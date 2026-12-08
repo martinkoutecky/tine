@@ -1,13 +1,12 @@
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { facetsFromDto, facetsOf, parseBody, tagIdentityKey, type Facets } from "../render/facets";
-import { inlineLabel } from "../render/inlineLabel";
+import { visibleTagsOf } from "../render/parse";
 import { isRenderHiddenProp } from "../render/block";
 import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority } from "../text";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
-import type { Inline } from "../render/ast";
 import { utf8ByteLength, utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
 import { literalBlockOfLine } from "../editor/literalLines";
@@ -76,42 +75,16 @@ function tagSetHas(f: Facets, tag: string): boolean {
   return f.tags.some((t) => tagIdentityKey(t) === key);
 }
 
-function visitTagInlines(inlines: readonly Inline[], fn: (tag: Extract<Inline, { k: "tag" }>) => boolean): boolean {
-  for (const i of inlines) {
-    if (i.k === "tag") {
-      if (fn(i)) return true;
-      if (visitTagInlines(i.children, fn)) return true;
-    } else if (i.k === "emphasis" || i.k === "subscript" || i.k === "superscript") {
-      if (visitTagInlines(i.children, fn)) return true;
-    } else if (i.k === "link" && i.label) {
-      if (visitTagInlines(i.label, fn)) return true;
-    }
-  }
-  return false;
-}
-
-function firstLineByteLength(raw: string): number {
-  const nl = raw.indexOf("\n");
-  return utf8ByteLength(nl === -1 ? raw : raw.slice(0, nl));
-}
-
 function firstLineTagRange(raw: string, tag: string): [number, number] | null {
   const key = tagIdentityKey(tag);
-  const firstLineEnd = firstLineByteLength(raw);
-  let found: [number, number] | null = null;
-  for (const b of parseBody(raw, "md")) {
-    if (!("inline" in b) || !Array.isArray(b.inline)) continue;
-    if (visitTagInlines(b.inline, (i) => {
-      if (!i.span || tagIdentityKey(inlineLabel(i.children, "bare")) !== key) return false;
-      const [start, end] = i.span;
-      if (start < end && end <= firstLineEnd) {
-        found = [start, end];
-        return true;
-      }
-      return false;
-    })) break;
+  const newline = raw.indexOf("\n");
+  const lineEnd = utf8ByteLength(newline < 0 ? raw : raw.slice(0, newline));
+  for (const [name, range] of visibleTagsOf(parseBody(raw, "md"))) {
+    if (range && range[0] < range[1] && range[1] <= lineEnd && tagIdentityKey(name) === key) {
+      return range;
+    }
   }
-  return found;
+  return null;
 }
 
 function normalizeFirstLineCut(raw: string, cutAt: number): string {
