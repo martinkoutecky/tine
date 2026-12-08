@@ -48,6 +48,17 @@ impl WholeGraph {
         answer.expect("a named request").0
     }
 
+    /// What written text opens and the day it reads as, even if the day has
+    /// no file. Cost as [Self::resolve], with no document or disk read.
+    pub fn resolve_written(&self, text: &str) -> (Resolved, Option<Day>) {
+        let (answer, day) = self
+            .names()
+            .resolve(Request::Written(text))
+            .into_named()
+            .expect("a written request");
+        (answer, day.map(Day))
+    }
+
     /// The file a new page is created as ([`Self::resolve`]'s absent answer
     /// to the named `request`), whatever claims or declares the name now:
     /// for a name a helper frees first (a released alias). O(name bytes),

@@ -493,6 +493,75 @@ fn a_generated_home_never_shadows_an_answered_name() {
 }
 
 #[test]
+fn generated_share_home_uses_only_selected_journals_and_their_aliases() {
+    let _integration_guard = crate::integration_lock();
+    let root = tempfile::tempdir().unwrap();
+    let store = graph(
+        root.path(),
+        &[
+            ("pages/Alpha.md", "- alpha\n"),
+            ("pages/Beta.md", "- beta\n"),
+            (
+                "journals/2026_11_04.md",
+                "alias:: Journal Alias\n\n- journal\n",
+            ),
+            ("journals/Exports.md", "- unshared exports\n"),
+        ],
+    );
+    let mut request = clash_request("Journal Alias");
+    for name in ["Journal Alias", "Exports"] {
+        request.name = name.into();
+        let prepared = quick_share::prepare(&store, &request, "2026-11-04T00:00:00Z").unwrap();
+        let bytes = quick_share::gunzip_bounded(&prepared.payload, quick_share::MAX_DOCUMENT_BYTES)
+            .unwrap();
+        let document: Value = serde_json::from_slice(&bytes).unwrap();
+        let published = snapshot_graph(&document["snapshot"]);
+        assert_eq!(published.config().default_home.as_deref(), Some(name));
+        assert_eq!(prepared.preview.pages.len(), 2);
+    }
+
+    request.argument.push_str(" or name = 'Nov 4th, 2026'");
+    request.name = "Available".into();
+    let prepared = quick_share::prepare(&store, &request, "2026-11-04T00:00:00Z").unwrap();
+    assert_eq!(prepared.preview.pages.len(), 3);
+    request.name = "Journal Alias".into();
+    let error = quick_share::prepare(&store, &request, "2026-11-04T00:00:00Z")
+        .err()
+        .expect("a shared journal's alias must reserve the name");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(error.to_string().contains("give the share another name"));
+    store.close();
+}
+
+#[test]
+fn generated_share_home_refuses_days_under_written_name_rules() {
+    let _integration_guard = crate::integration_lock();
+    let root = tempfile::tempdir().unwrap();
+    let store = graph(
+        root.path(),
+        &[
+            ("pages/Alpha.md", "- alpha\n"),
+            ("pages/Beta.md", "- beta\n"),
+            ("pages/Unshared.md", "- unshared\n"),
+        ],
+    );
+    let names = ["/2026-11-06/", "/Nov 4th, 2026/"];
+    let answers = names.map(|name| {
+        quick_share::prepare(&store, &clash_request(name), "2026-11-04T00:00:00Z")
+            .err()
+            .map(|error| (error.kind(), error.to_string()))
+    });
+    store.close();
+    assert_eq!(
+        answers,
+        names.map(|name| Some((
+            std::io::ErrorKind::InvalidInput,
+            format!("the home name \"{name}\" is taken by a shared page, alias, or journal date; give the share another name"),
+        )))
+    );
+}
+
+#[test]
 fn the_query_home_keeps_its_authored_argument_and_presentation() {
     let _integration_guard = crate::integration_lock();
     let files = [

@@ -609,32 +609,6 @@ impl WholeGraph {
         )
     }
 
-    /// Whether a generated ordinary page would claim a journal day or shadow
-    /// a file or alias. Uses the same named and linked destinations
-    /// as navigation. Indexed lookups, with no corpus scan or I/O.
-    pub fn publication_home_name_taken(&self, name: &str) -> bool {
-        if self.journal_format.parse_stem(name).is_some() {
-            return true;
-        }
-        let target = link_target_in(
-            self._snapshot.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            name,
-            None,
-        );
-        !matches!(
-            self.resolve(Request::legacy(name, PageKind::Page)),
-            Resolved::Absent { .. }
-        ) || !matches!(
-            self.resolve(Request::legacy(
-                &target.name,
-                PageKind::from_journal(target.is_journal)
-            )),
-            Resolved::Absent { .. }
-        )
-    }
-
     fn full_inventory(&self) -> Arc<Inventory> {
         let mut entries = Vec::new();
         let mut visited = HashSet::new();

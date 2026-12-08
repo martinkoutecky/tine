@@ -561,11 +561,6 @@ field store::LinkTarget.name
 field store::LinkTarget.is_journal
 # test-oracle: the conformance harnesses (tine-store, and tine-graph-features sharing them) ask the link answer for names the inventory does not list; production reads InventoryEntry.link.
 fn store::WholeGraph::link_target
-# Browser core slice 4: resolve gives a file or alias and a link also gives a
-# proposed day. A publication must distinguish a referenced virtual day from
-# a proposed destination to leave existing links intact. This predicate uses
-# both answers and an indexed reference lookup, with no second inventory.
-fn store::WholeGraph::publication_home_name_taken
 # R13-C4 retires content-dependent owner routing in navigation and rename.
 fn store::WholeGraph::complete_page_names
 # GH #623: the rename planner asks for the page files under one key through
@@ -578,6 +573,9 @@ fn store::WholeGraph::inventory
 fn store::WholeGraph::corpus
 fn store::WholeGraph::journal_content_days
 fn store::WholeGraph::resolve
+# The generated home needs both the opening file and any day read from the
+# written name. One request supplies both from the selected build graph.
+fn store::WholeGraph::resolve_written
 # A single resolve answers one name. A window bind or gap needs all the held
 # inputs to the resolver, including hidden contenders and effective config.
 fn store::WholeGraph::name_snapshot

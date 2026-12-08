@@ -16,7 +16,7 @@ threads already removed. The build checks that its file set reads back as
 exactly the selected pages plus any generated home. The browser core loads
 these files and answers reads over that graph. Shared documents and their
 reading configuration determine every answer. An unshared page has no
-influence. Queries run in the viewer, so relative dates use the viewing day.
+influence on these answers. Queries run in the viewer, so relative dates use the viewing day.
 Assets, stored answers and baked query results are outside the document.
 
 `logseq/config.edn` writes fresh EDN from the config reader's effective values
@@ -172,17 +172,13 @@ P        = gzip (RFC 1952) of the UTF-8 share document
   `publish_query::snapshot_at`). Its `exported_at` equals `created_at`.
 - **One page shared:** `home` and `title` are that page's name. **Several:**
   `home` and `title` are the share's name, and the home page is a synthetic
-  page (`path` "") whose blocks are one `[[page]]` link per shared page. Its
-  name never equals, under page identity, a name the build graph answers: a
-  shared page or journal, an alias of one or of several shared pages, or a
-  spelling whose link opens one (`published_answers::home_name_taken`; only a
-  reference-only name may be taken). The writer refuses such a share name
-  (threat: malformed input, a share name colliding with a shared name, whose
-  links would open the list; recovery: name the share otherwise); the static
-  query export renames its home with ` (export)`, then ` 2`; the viewer
-  refuses a document whose home is named like a shared page or an alias its
-  `aliases` lists. The
-  selecting query is never shipped (`include_query_text` is forced off).
+  page (`path` "") whose blocks are one `[[page]]` link per shared page.
+  `HomePage::new` asks the private build graph what the written name opens.
+  It refuses a name that reads as a journal day or opens a shared page,
+  a shared journal or the owner of an alias. Choose another share name to keep links
+  to shared pages opening their destinations. The static query export tries
+  ` (export)`, then ` 2`.
+  The selecting query is never shipped (`include_query_text` is forced off).
 - Query records (`queries`) are looked up by host page, argument, dialect and
   `tine.*` block properties. Two identical macros in one page produce two
   identical records; a viewer may use either.
@@ -291,7 +287,7 @@ snapshot from a **private build graph** made of only those documents and the
 graph's `logseq/config.edn`. Backlinks, aliases, icons, block reference counts,
 baked queries and every `answers` table are answered by that graph, so no
 text of an unshared page reaches a share and nothing names, relates or reveals
-one: an unshared page has no influence at all (two graphs whose shared
+one: an unshared page has no influence on these answers (two graphs whose shared
 documents are identical write identical `answers`, whatever their other
 pages; `tests/published_answers.rs`). The answers are therefore the live
 answers *of the shared pages*, which can differ from the whole graph's by
