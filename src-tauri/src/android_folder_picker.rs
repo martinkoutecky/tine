@@ -11,6 +11,7 @@ use tauri::{
 const PLUGIN_IDENTIFIER: &str = "page.tine.app";
 
 #[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct GraphFolderPickResult {
     status: String,
     path: Option<String>,
@@ -29,7 +30,7 @@ impl<R: Runtime> AndroidFolderPicker<R> {
 }
 
 #[cfg(target_os = "android")]
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn pick_graph_folder<R: Runtime>(
     _app: AppHandle<R>,
     picker: State<'_, AndroidFolderPicker<R>>,
@@ -42,8 +43,8 @@ pub(crate) async fn pick_graph_folder<R: Runtime>(
 // macros at the point of DEFINITION, so an iOS-compiled stub here collides with
 // `ios_folder_picker::pick_graph_folder` (E0428) even though only one of them is
 // ever registered (master 963cd2fd0).
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-#[tauri::command]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+#[tine_interface::command]
 pub(crate) async fn pick_graph_folder() -> Result<GraphFolderPickResult, String> {
     Err("Android folder picker is unsupported on this platform".to_string())
 }
@@ -66,4 +67,29 @@ pub(crate) fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GraphFolderPickResult;
+
+    #[test]
+    fn native_folder_pick_serializes_the_path_key_even_on_cancellation() {
+        for (raw, expected_path) in [
+            (
+                serde_json::json!({ "status": "cancelled" }),
+                serde_json::Value::Null,
+            ),
+            (
+                serde_json::json!({ "status": "picked", "path": "/graph" }),
+                serde_json::json!("/graph"),
+            ),
+        ] {
+            let result: GraphFolderPickResult = serde_json::from_value(raw.clone()).unwrap();
+            assert_eq!(
+                serde_json::to_value(result).unwrap(),
+                serde_json::json!({ "status": raw["status"], "path": expected_path })
+            );
+        }
+    }
 }

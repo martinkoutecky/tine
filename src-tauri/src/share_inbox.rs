@@ -89,6 +89,7 @@ struct ItemFile {
 /// The ingest's durable record for one item (ADR 0073), written before any
 /// graph write it describes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareRecovery"))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Prepared {
     /// The bound graph (its root) the item is ingested into; another graph
@@ -98,9 +99,11 @@ pub(crate) struct Prepared {
     pub day: String,
     /// Physical day selected before importing assets or appending.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub ordinal: Option<i64>,
     /// The chosen file or vacant proposal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub destination: Option<PreparedDestination>,
     /// The shaped outline Markdown, asset links resolved; `None` while the
     /// item's files are being imported.
@@ -114,6 +117,7 @@ pub(crate) struct Prepared {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareRecoveryDestination"))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PreparedDestination {
     pub path: String,
@@ -122,6 +126,7 @@ pub(crate) struct PreparedDestination {
 
 /// The journal as the append found it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareRecoveryArm"))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Armed {
     /// The day file's revision (`None`: the day had no file).
@@ -129,6 +134,7 @@ pub(crate) struct Armed {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareResource"))]
 pub(crate) struct ResourceWire {
     /// Absolute path of the resource file, for `import_asset`.
     path: String,
@@ -138,6 +144,7 @@ pub(crate) struct ResourceWire {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareIntakeItem"))]
 struct Intake {
     id: String,
     ordinal: Option<i64>,
@@ -146,6 +153,7 @@ struct Intake {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareIntakeState"))]
 #[serde(rename_all = "kebab-case")]
 enum IntakeState {
     Fresh,
@@ -154,7 +162,9 @@ enum IntakeState {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct ShareContent {
+    #[cfg_attr(test, ts(type = "\"android\" | \"ios\""))]
     source: String,
     created: Option<i64>,
     text: Option<String>,
@@ -164,12 +174,14 @@ struct ShareContent {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareInboxItem"))]
 struct ItemWire {
     intake: Intake,
     recovery: Option<Prepared>,
 }
 
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareInboxWireListing"))]
 pub(crate) struct Listing {
     items: Vec<ItemWire>,
     /// Items moved aside to `.rejected-<id>` by this listing.
@@ -391,7 +403,7 @@ fn inbox_root(_app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
     Ok(None)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn share_inbox_list(app: tauri::AppHandle) -> Result<Listing, String> {
     crate::state::off_ui(move || match inbox_root(&app)? {
         Some(root) => list(&root),
@@ -400,7 +412,7 @@ pub(crate) async fn share_inbox_list(app: tauri::AppHandle) -> Result<Listing, S
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn share_inbox_prepare(
     app: tauri::AppHandle,
     id: String,
@@ -413,7 +425,7 @@ pub(crate) async fn share_inbox_prepare(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn share_inbox_commit(app: tauri::AppHandle, id: String) -> Result<(), String> {
     crate::state::off_ui(move || {
         let root = inbox_root(&app)?.ok_or("this platform has no share inbox")?;
@@ -516,6 +528,40 @@ mod tests {
         );
         assert_eq!(first.resources[0].mime.as_deref(), Some("image/png"));
         assert!(listing.items[0].recovery.is_none());
+    }
+
+    #[test]
+    fn share_listing_serializes_the_validated_source_and_optional_fields() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        for source in ["android", "ios"] {
+            let item = serde_json::json!({
+                "version": 1, "source": source, "resources": [{ "file": "photo.png" }]
+            });
+            let dir = publish(root, source, &item.to_string(), &[("photo.png", b"png")]);
+            let recovery = serde_json::json!({
+                "graph": "/graph", "day": "Today", "markdown": null, "assets": [],
+                "armed": null, "written": false
+            });
+            let prepared: Prepared = serde_json::from_value(recovery.clone()).unwrap();
+            prepare(root, source, &prepared).unwrap();
+            let wire = serde_json::to_value(read_item(&dir, source).unwrap()).unwrap();
+            assert_eq!(
+                wire,
+                serde_json::json!({
+                    "intake": {
+                        "id": source, "ordinal": null, "state": "pending",
+                        "content": {
+                            "source": source, "created": null, "text": null, "title": null, "url": null,
+                            "resources": [{
+                                "path": dir.join("photo.png").display().to_string(), "name": null, "type": null
+                            }]
+                        }
+                    },
+                    "recovery": recovery
+                })
+            );
+        }
     }
 
     #[test]

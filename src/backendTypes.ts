@@ -96,37 +96,11 @@ export interface GraphConfigChange {
   meta: GraphMeta;
 }
 
-export type GraphFolderPickResult =
-  | { status: "picked"; path: string }
-  // Android could not resolve the selected provider folder to local files.
-  // A status survives the Rust bridge, which stringifies plugin rejections.
-  | { status: "local-folder-required"; path?: undefined }
-  | { status: "permission-requested" | "permission-needed" | "cancelled" | "refused"; path?: string };
 
 export type PreparedGraphFolder =
   | { status: "ready"; location: "local" | "icloud"; path?: string }
   | { status: "refused"; location?: undefined };
 
-export interface ClipboardAssetFile {
-  path: string;
-  name: string;
-  size: number;
-}
-
-export interface ClipboardFileList {
-  files: ClipboardAssetFile[];
-  skipped: number;
-  truncated: boolean;
-}
-
-/** Result of an Android media-capture command. Successful photos and voice
- *  memos return a bounded native cache-file `path` which Rust streams directly
- *  into the graph. */
-export interface MediaCaptureResult {
-  status: "ok" | "recording" | "cancelled";
-  path?: string | null;
-  ext?: string | null;
-}
 
 export type LoadGraphResult =
   | { kind: "loaded" | "already_current"; meta: GraphMeta; binding_generation: number; config_problem?: ConfigProblem | null;

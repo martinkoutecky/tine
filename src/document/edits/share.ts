@@ -1,8 +1,8 @@
-import { backend } from "../../backend";
+import { backend, type TypedCall } from "../../backend";
 import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../routeTypes";
 import { graphMeta } from "../../graphSession";
-import type { ByHandCommand } from "../../ipc.gen";
+import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../ipc.gen";
 import { appNow, journalTitle, localDayKey } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
@@ -14,34 +14,6 @@ import { flushPage } from "../host/wiring";
 import { formatForPage, pageByName } from "../model";
 import { admitSelectedJournalDay } from "../workingSet";
 import { appendToJournalDay, appendToSelectedJournalDay } from "./capture";
-
-interface ShareContent {
-  source: "android" | "ios";
-  created: number | null;
-  text: string | null;
-  title: string | null;
-  url: string | null;
-  resources: { path: string; name?: string | null; type?: string | null }[];
-}
-
-interface ShareIntakeItem {
-  id: string;
-  ordinal: number | null;
-  state: "fresh" | "pending" | "written";
-  content: ShareContent;
-}
-
-/** The existing prepared.json record, private to the document owner. */
-interface ShareRecovery {
-  graph: string;
-  day: string;
-  ordinal?: number;
-  destination?: { path: string; proposed: boolean };
-  markdown: string | null;
-  assets: string[];
-  armed: { before: string | null } | null;
-  written: boolean;
-}
 
 interface ShareRecoveryStore {
   prepare(id: string, recovery: ShareRecovery): Promise<void>;
@@ -90,13 +62,10 @@ export interface ShareInboxListing {
  * by operation id. Each id can be taken once per pass. The next listing reads
  * its durable state again, through the same bounded inbox scan. */
 export async function listShareIntake(
-  call: <T>(command: ByHandCommand, args?: Record<string, unknown>) => Promise<T>,
+  call: TypedCall,
   owner: WriteOwner,
 ): Promise<ShareInboxListing> {
-  const { items, rejected } = await call<{
-    items: { intake: ShareIntakeItem; recovery: ShareRecovery | null }[];
-    rejected: number;
-  }>("share_inbox_list");
+  const { items, rejected } = await call("share_inbox_list");
   const operations = new Map(items.map(({ intake, recovery }) =>
     [intake.id, { ordinal: intake.ordinal, recovery }]));
   const inbox: ShareRecoveryStore = {

@@ -470,6 +470,7 @@ pub(crate) fn persisted_state() -> (bool, bool) {
 /// How one external batch fared in the watcher: milliseconds and counts, never
 /// a path. Carried by `watcher.batch` events and the watcher's devtools ring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct WatcherTiming {
     /// "inotify" or "poll" (a poll cycle, chosen or after a refused watch).
     pub(crate) mode: &'static str,

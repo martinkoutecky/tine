@@ -103,29 +103,27 @@ mod youtube_identity;
 use capture_asset::{capture_import_asset, capture_save_asset};
 use commands::{
     apply_journal_filename_migrations, asset_trash_stats, block_referrers, capture_quick_switch,
-    close_graph_window, copy_guide_into_graph, detect_media_editor, edit_asset_external,
-    edit_custom_css, empty_asset_trash, export_query_subtrees, get_backlink_filter_context,
-    get_backlinks, get_page, get_page_by_path, get_unlinked_refs, guide_pages, import_asset,
-    import_native_capture, journal_content_days, journal_day, journal_feed_page,
-    list_journal_conflicts, list_journal_filename_migrations, list_orphan_assets,
-    list_template_names, list_templates, load_workspaces, merge_duplicate_journal_day, merge_pages,
-    open_asset, open_graph_file, open_page_file, open_pdf, page_alias_group, page_icons,
-    page_inventory, page_modified, page_print_html, preview_block, query_facets, quick_switch,
-    read_asset, read_asset_range, read_custom_css, read_highlights, read_journal_file,
+    copy_guide_into_graph, detect_media_editor, edit_asset_external, empty_asset_trash,
+    export_query_subtrees, get_backlink_filter_context, get_backlinks, get_page, get_page_by_path,
+    get_unlinked_refs, guide_pages, import_asset, import_native_capture, journal_content_days,
+    journal_day, journal_feed_page, list_journal_conflicts, list_journal_filename_migrations,
+    list_orphan_assets, list_template_names, list_templates, merge_duplicate_journal_day,
+    merge_pages, open_asset, open_graph_file, open_page_file, open_pdf, page_alias_group,
+    page_icons, page_inventory, page_modified, page_print_html, preview_block, query_facets,
+    quick_switch, read_asset, read_asset_range, read_highlights, read_journal_file,
     read_local_image, read_text_file, register_unlinked_reference, rename_file_to_page,
     rename_offer, rename_page, resolve_block, resolve_blocks, resolve_page, run_graph_search,
-    save_asset, save_pdf_area_image, save_workspaces, search, set_default_journal_template,
+    save_asset, save_pdf_area_image, search, set_default_journal_template,
     set_doc_mode_enter_for_new_block, set_enable_tooltip, set_guide_announced,
     set_journal_title_format, set_logical_outdenting, set_preferred_format, set_preferred_workflow,
     set_show_brackets, set_start_of_week, set_timetracking_enabled, stat_asset, stream_asset_path,
-    tine_open_devtools, trash_asset, trash_journal_file, write_highlights,
+    trash_asset, trash_journal_file, write_highlights,
 };
 use concord::{
     conflict_inventory, duplicate_journal_diff, live_conflict_diff, merge_live_conflict,
     resolve_duplicate_journal_day, resolve_sync_conflict, resolve_vcs_marker_conflict,
     sync_conflict_diff, trash_sync_conflict, vcs_marker_conflict_diff,
 };
-use css_files::{edit_global_css, read_css_file, save_css_file};
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::{
     app_platform, approve_external_assets, capture_graph_binding, capture_target, create_graph,
@@ -133,17 +131,15 @@ use graph::{
     startup_graph_path, suggest_graph_name,
 };
 use pdf_crop_rollback::rollback_pdf_area_image;
-use platform::{clipboard_files, copy_image_to_clipboard, open_external};
+use platform::{copy_image_to_clipboard, open_external};
 use plugins::read_plugin_entry;
 use query_export::{publish_live, publish_query, publish_query_plan, sheet_export_inputs};
 use query_ir::{
     query_explain_empty, query_og_expressible, query_parse, query_print, query_registry, query_run,
     register_query_subscription, tag_table_available, tagged_pages,
 };
-use settings::{load_session, save_session, set_app_string, set_default_home, set_favorites};
-use spellcheck::{
-    apply_spellcheck, apply_spellcheck_all, list_spellcheck_dictionaries, parse_spellcheck_langs,
-};
+use settings::{set_default_home, set_favorites};
+use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
 use state::AppState;
 #[cfg(desktop)]
 use std::sync::atomic::AtomicU64;
@@ -151,7 +147,6 @@ use std::sync::{Mutex, RwLock};
 #[cfg(desktop)]
 use tauri::Emitter;
 use tauri::Manager;
-use watcher::{get_watch_mode, rescan_graph_now, set_watch_mode, watcher_latency_recent};
 
 #[cfg(desktop)]
 const MAIN_WINDOW_REVEAL_FALLBACK_MS: u64 = 3_000;
@@ -616,6 +611,49 @@ tine_interface::commands! {
         settings::get_app_bool,
         settings::set_app_bool,
         settings::get_app_string,
+        deep_links::graph_link_identity,
+        deep_links::scan_known_graphs_for_link,
+        deep_links::take_tine_links,
+        deep_links::handoff_tine_link,
+        share_inbox::share_inbox_list,
+        share_inbox::share_inbox_prepare,
+        share_inbox::share_inbox_commit,
+        workspace_windows::workspace_window_prepare,
+        workspace_windows::workspace_window_destroy,
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "android"))]
+        android_folder_picker::pick_graph_folder,
+        #[cfg(target_os = "ios")]
+        ios_folder_picker::pick_graph_folder,
+        android_media::capture_photo,
+        android_media::start_recording,
+        android_media::stop_recording,
+        android_media::cancel_recording,
+        android_system_bars::set_system_bar_appearance,
+        search_workspace::close_search_workspace,
+        commands::read_custom_css,
+        css_files::read_css_file,
+        css_files::edit_global_css,
+        css_files::save_css_file,
+        commands::edit_custom_css,
+        platform::clipboard_files,
+        watcher::get_watch_mode,
+        watcher::set_watch_mode,
+        watcher::rescan_graph_now,
+        watcher::watcher_latency_recent,
+        page_commands::owner_current_page_answer,
+        settings::load_session,
+        settings::save_session,
+        commands::load_workspaces,
+        commands::save_workspaces,
+        settings::set_app_string,
+        i18n_shell::set_ui_locale,
+        spellcheck::apply_spellcheck,
+        spellcheck::list_spellcheck_dictionaries,
+        defender::defender_hint,
+        defender::dismiss_defender_hint,
+        defender::add_defender_exclusion,
+        commands::close_graph_window,
+        commands::tine_open_devtools,
         git_settings::git_autocommit_status,
         git_setup::git_clone_graph,
         git_setup::git_init_graph,
@@ -670,16 +708,7 @@ tine_interface::commands! {
         load_graph,
         inspect_graph_access,
         approve_external_assets,
-        deep_links::graph_link_identity,
-        deep_links::scan_known_graphs_for_link,
-        deep_links::take_tine_links,
-        deep_links::handoff_tine_link,
-        share_inbox::share_inbox_list,
-        share_inbox::share_inbox_prepare,
-        share_inbox::share_inbox_commit,
         open_graph_window,
-        workspace_windows::workspace_window_prepare,
-        workspace_windows::workspace_window_destroy,
         startup_graph_path,
         capture_target,
         capture_receipts::capture_receipt,
@@ -690,17 +719,8 @@ tine_interface::commands! {
         app_platform,
         local_clock,
         default_graph_parent,
-        #[cfg(not(target_os = "ios"))]
-        android_folder_picker::pick_graph_folder,
-        #[cfg(target_os = "ios")]
-        ios_folder_picker::pick_graph_folder,
         #[cfg(target_os = "ios")]
         ios_folder_picker::prepare_graph_folder,
-        android_media::capture_photo,
-        android_media::start_recording,
-        android_media::stop_recording,
-        android_media::cancel_recording,
-        android_system_bars::set_system_bar_appearance,
         page_inventory,
         commands::discovery::name_snapshot,
         page_modified,
@@ -744,7 +764,6 @@ tine_interface::commands! {
         page_print_html,
         export_query_subtrees,
         run_graph_search,
-        search_workspace::close_search_workspace,
         query_facets,
         query_parse,
         query_print,
@@ -768,17 +787,11 @@ tine_interface::commands! {
         set_journal_title_format,
         set_default_journal_template,
         set_start_of_week,
-        read_custom_css,
-        read_css_file,
-        edit_global_css,
-        save_css_file,
         commands::reveal_export,
-        edit_custom_css,
         open_external,
         copy_image_to_clipboard,
         platform::copy_asset_file_to_clipboard,
         platform::read_android_clipboard_image,
-        clipboard_files,
         open_asset,
         open_graph_file,
         open_page_file,
@@ -833,14 +846,9 @@ tine_interface::commands! {
         save_pdf_area_image,
         rollback_pdf_area_image,
         external_pdf::read_external_pdf,
-        get_watch_mode,
-        set_watch_mode,
-        rescan_graph_now,
-        watcher_latency_recent,
         page_commands::page_window_reloaded,
         page_commands::page_open,
         page_commands::owner_flush_answer,
-        page_commands::owner_current_page_answer,
         page_commands::page_submit,
         page_commands::page_move,
         page_commands::page_discard,
@@ -852,20 +860,7 @@ tine_interface::commands! {
         page_commands::page_owed,
         page_commands::page_drafts_retry,
         page_commands::bench_event,
-        load_session,
-        save_session,
-        load_workspaces,
-        save_workspaces,
         read_plugin_entry,
-        set_app_string,
-        i18n_shell::set_ui_locale,
-        apply_spellcheck,
-        list_spellcheck_dictionaries,
-        defender::defender_hint,
-        defender::dismiss_defender_hint,
-        defender::add_defender_exclusion,
-        close_graph_window,
-        tine_open_devtools,
         seen::get_page_changes,
         seen::get_page_last_changed,
         seen::mark_page_seen,

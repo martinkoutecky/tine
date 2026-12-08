@@ -50,7 +50,7 @@ pub(crate) fn apply_spellcheck_all(app: &tauri::AppHandle, enabled: bool, langs:
 /// Live re-apply from the frontend (the Settings toggle / languages field). The
 /// frontend persists the values itself via set_app_bool/_string; this just pushes
 /// the current values onto the live webviews.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn apply_spellcheck(enabled: bool, languages: Vec<String>, app: tauri::AppHandle) {
     apply_spellcheck_all(&app, enabled, &languages);
 }
@@ -140,7 +140,7 @@ fn discover_dictionaries() -> Vec<String> {
 /// pool: on the UI thread it held every other synchronous command at launch
 /// for as long as the PATH search and the child took (5.4 s measured, GH #623;
 /// guard `load_wait_guard_tests::child_process_tauri_commands_leave_the_ui_thread`).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_spellcheck_dictionaries() -> Vec<String> {
     #[cfg(target_os = "linux")]
     {

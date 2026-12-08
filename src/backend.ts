@@ -52,8 +52,9 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
+import type { PreparedGraphFolder, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
 import type { ByHandCommand, Commands, Policy } from "./ipc.gen";
+export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
@@ -86,7 +87,7 @@ import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
-export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, GraphFolderPickResult, PreparedGraphFolder, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
+export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, PreparedGraphFolder, LoadGraphResult, CaptureGraphBindingResult, GraphAccessInspection } from "./backendTypes";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
@@ -124,6 +125,9 @@ type Payload<K extends keyof Commands> = Commands[K]["args"];
 type Args<K extends keyof Commands> = OneName<K> extends true
   ? ({} extends Payload<K> ? [args?: Payload<K>, bindingGeneration?: number] : [args: Payload<K>, bindingGeneration?: number])
   : [never];
+
+/** A generated native call passed to a module that owns its request flow. */
+export type TypedCall = <K extends keyof Commands>(cmd: K, ...args: Args<K>) => Promise<Commands[K]["result"]>;
 
 class TauriBackend implements Backend {
   private invoke!: {
@@ -259,7 +263,7 @@ class TauriBackend implements Backend {
   openGraphWindow(path: string) {
     return this.call<LoadGraphResult>("open_graph_window", { path }).catch(graphOpenFailure);
   }
-  readonly tineLinks = nativeTineLinks((cmd, args) => this.call(cmd, args), (cb) => this.on<void>("tine-link-pending", cb));
+  readonly tineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.on<void>("tine-link-pending", cb));
   startupGraphPath() {
     return this.call<string | null>("startup_graph_path");
   }
@@ -321,16 +325,16 @@ class TauriBackend implements Backend {
     });
   }
   setSystemBarAppearance(dark: boolean, background?: string) {
-    return this.call<void>("set_system_bar_appearance", { dark, background });
+    return this.call("set_system_bar_appearance", { dark, background });
   }
   closeGraphWindow() {
-    return this.call<void>("close_graph_window");
+    return this.call("close_graph_window");
   }
   trayApply() {
     return this.call("tray_apply");
   }
   openDevtools() {
-    return this.call<void>("tine_open_devtools");
+    return this.call("tine_open_devtools");
   }
   defaultGraphParent() {
     return this.call<string>("default_graph_parent");
@@ -608,7 +612,7 @@ class TauriBackend implements Backend {
     return this.call<void>("set_start_of_week", { n });
   }
   readCustomCss() {
-    return this.call<string>("read_custom_css");
+    return this.call("read_custom_css");
   }
   openExternal(url: string, confirmedScheme?: string, file?: FileLinkCall) {
     const args = { url, confirmedScheme: confirmedScheme ?? null, purpose: file?.purpose ?? null, show: file?.show ?? null };
@@ -825,7 +829,7 @@ class TauriBackend implements Backend {
     return this.assetCall<string>("import_native_capture", { path, name, graphRoot }, bindingGeneration);
   }
   clipboardFiles() {
-    return this.call<ClipboardFileList>("clipboard_files");
+    return this.call("clipboard_files");
   }
   readTextFile(path: string) {
     return this.call<string>("read_text_file", { path });
@@ -840,25 +844,25 @@ class TauriBackend implements Backend {
     return typeof res === "string" ? res : null;
   }
   revealExport(path: string) { return this.call<void>("reveal_export", { path }); }
-  readCssFile(global: boolean) { return this.call<{ text: string; revision: string | null }>("read_css_file", { global }); }
-  saveCssFile(global: boolean, text: string, revision: string | null) { return this.call<string>("save_css_file", { global, text, revision }); }
-  pickGraphFolder(): Promise<GraphFolderPickResult> {
-    return this.call<GraphFolderPickResult>("pick_graph_folder");
+  readCssFile(global: boolean) { return this.call("read_css_file", { global }); }
+  saveCssFile(global: boolean, text: string, revision: string | null) { return this.call("save_css_file", { global, text, revision }); }
+  pickGraphFolder() {
+    return this.call("pick_graph_folder");
   }
   prepareGraphFolder(path: string): Promise<PreparedGraphFolder> {
     return this.call<PreparedGraphFolder>("prepare_graph_folder", { path });
   }
-  capturePhoto(): Promise<MediaCaptureResult> {
-    return this.call<MediaCaptureResult>("capture_photo");
+  capturePhoto() {
+    return this.call("capture_photo");
   }
-  startRecording(): Promise<MediaCaptureResult> {
-    return this.call<MediaCaptureResult>("start_recording");
+  startRecording() {
+    return this.call("start_recording");
   }
-  stopRecording(): Promise<MediaCaptureResult> {
-    return this.call<MediaCaptureResult>("stop_recording");
+  stopRecording() {
+    return this.call("stop_recording");
   }
-  cancelRecording(): Promise<MediaCaptureResult> {
-    return this.call<MediaCaptureResult>("cancel_recording");
+  cancelRecording() {
+    return this.call("cancel_recording");
   }
   async pickFile(): Promise<string | null> {
     const { open } = await import("@tauri-apps/plugin-dialog");
@@ -950,12 +954,12 @@ class TauriBackend implements Backend {
     return () => { a(); b(); };
   }
   onGraphRescanComplete(cb: (sequence: number) => void) { return this.on("graph-rescan-complete", cb); }
-  rescanGraphNow(rebuild?: boolean) { return this.call<number>("rescan_graph_now", rebuild ? { rebuild: true } : undefined); }
+  rescanGraphNow(rebuild?: boolean) { return this.call("rescan_graph_now", rebuild ? { rebuild: true } : undefined); }
   onAssetChanged(cb: (batch: AssetChangedBatch) => void) { return this.on("asset-changed", cb); }
   onGraphConfigChanged(cb: (change: GraphConfigChange) => void) { return this.on("graph-config-changed", cb); }
   onCustomCssChanged(cb: (change: CustomCssChange) => void) { return this.on("graph-custom-css-changed", cb); }
-  editCustomCss() { return this.call<void>("edit_custom_css"); }
-  editGlobalCss() { return this.call<void>("edit_global_css"); }
+  editCustomCss() { return this.call("edit_custom_css"); }
+  editGlobalCss() { return this.call("edit_global_css"); }
   gitAutocommitStatus() {
     return this.call("git_autocommit_status");
   }
@@ -1014,10 +1018,10 @@ class TauriBackend implements Backend {
     return this.call("get_link_first_match");
   }
   getWatchMode() {
-    return this.call<string>("get_watch_mode");
+    return this.call("get_watch_mode");
   }
   setWatchMode(mode: string) {
-    return this.call<void>("set_watch_mode", { mode });
+    return this.call("set_watch_mode", { mode });
   }
   listBackups() {
     return this.call("list_backups");
@@ -1030,16 +1034,16 @@ class TauriBackend implements Backend {
       "restore_backup", { id, consumedLastId });
   }
   loadSession() {
-    return this.call<string | null>("load_session");
+    return this.call("load_session");
   }
   saveSession(data: string) {
-    return this.call<void>("save_session", { data });
+    return this.call("save_session", { data });
   }
   loadWorkspaces() {
-    return this.call<string>("load_workspaces");
+    return this.call("load_workspaces");
   }
   saveWorkspaces(data: string) {
-    return this.call<"durable" | "published-unsynced">("save_workspaces", { data });
+    return this.call("save_workspaces", { data });
   }
   gpuEnv() {
     return this.call("gpu_env");
@@ -1080,7 +1084,7 @@ class TauriBackend implements Backend {
     return this.call("app_architecture");
   }
   watcherLatencyRecent() {
-    return this.call<unknown[]>("watcher_latency_recent");
+    return this.call("watcher_latency_recent");
   }
   getSmoothScroll() {
     return this.call("get_smooth_scroll");
@@ -1092,28 +1096,28 @@ class TauriBackend implements Backend {
     return this.call("set_app_bool", { key, value });
   }
   defenderHint() {
-    return this.call<{ show: boolean }>("defender_hint");
+    return this.call("defender_hint");
   }
   dismissDefenderHint() {
-    return this.call<void>("dismiss_defender_hint");
+    return this.call("dismiss_defender_hint");
   }
   addDefenderExclusion() {
-    return this.call<Awaited<ReturnType<Backend["addDefenderExclusion"]>>>("add_defender_exclusion");
+    return this.call("add_defender_exclusion");
   }
   getAppString(key: string, fallback: string) {
     return this.call("get_app_string", { key, default: fallback });
   }
   setAppString(key: string, value: string | null) {
-    return this.call<void>("set_app_string", { key, value });
+    return this.call("set_app_string", { key, value });
   }
   setUiLocale(locale: string) {
-    return this.call<void>("set_ui_locale", { locale });
+    return this.call("set_ui_locale", { locale });
   }
   applySpellcheck(enabled: boolean, languages: string[]) {
-    return this.call<void>("apply_spellcheck", { enabled, languages });
+    return this.call("apply_spellcheck", { enabled, languages });
   }
   listSpellcheckDictionaries() {
-    return this.call<string[]>("list_spellcheck_dictionaries", {});
+    return this.call("list_spellcheck_dictionaries", {});
   }
   setSmoothScroll(value: boolean) {
     return this.call("set_smooth_scroll", { value });

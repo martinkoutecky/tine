@@ -44,8 +44,8 @@ import type {
   PublicationReceipt,
   Served,
 } from "./types";
-import type { GraphFolderPickResult, PreparedGraphFolder, ClipboardFileList, MediaCaptureResult, LoadGraphResult, GraphAccessInspection } from "./backendTypes";
-import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, InstalledPluginRecord, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
+import type { PreparedGraphFolder, LoadGraphResult, GraphAccessInspection } from "./backendTypes";
+import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, GraphFolderPickResult, InstalledPluginRecord, MediaCaptureResult, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetInput, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
@@ -65,6 +65,11 @@ export interface ConfirmOptions {
 
 /** A property-completion facet request (see `queryFacets`). */
 export type FacetScope = { keys: true } | { key: string };
+
+type CommandResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
+
+/** The browser mock reports cancellation without a native file response. */
+type MockPickerCancellation = { status: "cancelled"; path?: undefined; ext?: undefined };
 
 /** Git status in native windows or the unavailable result from a browser backend. */
 export type GitAutocommitStatus = GitStatus | ({ available: false } & Partial<Record<Exclude<keyof GitStatus, "available">, never>>);
@@ -107,14 +112,14 @@ export interface Backend {
   ): Promise<void>;
   /** Host-internal Android bar background (opaque #rrggbb) and icon contrast.
    * Missing/invalid background uses the mode fallback. Other platforms no-op. */
-  setSystemBarAppearance(dark: boolean, background?: string): Promise<void>;
+  setSystemBarAppearance(dark: boolean, background?: string): CommandResult<"set_system_bar_appearance">;
   defaultGraphParent(): Promise<string>;
-  closeGraphWindow(): Promise<void>;
+  closeGraphWindow(): CommandResult<"close_graph_window">;
   /** Desktop tray (GH #625, src/tray.ts): sync the icon to the `tray_*` device settings. */
   trayApply(): Promise<TrayStatus>;
   /** Toggle the WebView developer tools (WebKit Web Inspector) for theme/CSS
    *  debugging. No-op on a build without devtools compiled in. */
-  openDevtools(): Promise<void>;
+  openDevtools(): CommandResult<"tine_open_devtools">;
   /** Scaffold a brand-new demo graph (onboarding "create new graph"); returns
    *  the created graph's root path to then `loadGraph`. Creates the graph in
    *  the named child of `dir`, reusing only an empty directory. */
@@ -354,7 +359,7 @@ export interface Backend {
    *  convention: 0=Monday … 6=Sunday). */
   setStartOfWeek(n: number): Promise<void>;
   /** The graph's logseq/custom.css (empty string if none). */
-  readCustomCss(): Promise<string>;
+  readCustomCss(): CommandResult<"read_custom_css">;
   /** Open a web or mail URL, with native routes for file and Tine links.
    * Custom schemes need `confirmedScheme` from `openOutboundLink` (GH #503).
    * Refused URLs reject before browser or OS handoff (GH #984). A `file:`
@@ -573,7 +578,7 @@ export interface Backend {
   importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string): Promise<string>;
   /** Paths explicitly copied in the OS file manager. Empty when the clipboard
    *  has no native file-list flavor or the platform cannot expose one. */
-  clipboardFiles(): Promise<ClipboardFileList>;
+  clipboardFiles(): CommandResult<"clipboard_files">;
   /** Read a dropped UTF-8 text file by absolute path. Used only for explicit
    *  local file drops such as CSV/TSV import. */
   readTextFile(path: string): Promise<string>;
@@ -587,25 +592,25 @@ export interface Backend {
    *  `title` overrides the dialog title (e.g. for "create new graph"). */
   pickFolder(title?: string, defaultPath?: string): Promise<string | null>;
   revealExport(path: string): Promise<void>;
-  readCssFile(global: boolean): Promise<{ text: string; revision: string | null }>;
-  saveCssFile(global: boolean, text: string, revision: string | null): Promise<string>;
+  readCssFile(global: boolean): CommandResult<"read_css_file">;
+  saveCssFile(global: boolean, text: string, revision: string | null): CommandResult<"save_css_file">;
   /** Android native graph-folder picker. Returns a real filesystem path when
    *  picked; never a content URI. */
-  pickGraphFolder(): Promise<GraphFolderPickResult>;
+  pickGraphFolder(): Promise<GraphFolderPickResult | MockPickerCancellation>;
   /** iOS only: make an app-container (local/iCloud) graph readable before Rust enumerates it. */
   prepareGraphFolder(path: string): Promise<PreparedGraphFolder>;
   /** Native file picker (asset upload). Null if cancelled / unsupported. */
   pickFile(): Promise<string | null>;
   /** Android: take a photo with the camera (or pick an existing image) → base64
    *  bytes + ext. `status: "cancelled"` if dismissed. */
-  capturePhoto(): Promise<MediaCaptureResult>;
+  capturePhoto(): Promise<MediaCaptureResult | MockPickerCancellation>;
   /** Android: start a voice-memo recording (prompts for mic permission on first
    *  use). `status: "recording"` on success. */
-  startRecording(): Promise<MediaCaptureResult>;
+  startRecording(): Promise<MediaCaptureResult | MockPickerCancellation>;
   /** Android: stop the active recording → native cache-file path + ext. */
-  stopRecording(): Promise<MediaCaptureResult>;
+  stopRecording(): Promise<MediaCaptureResult | MockPickerCancellation>;
   /** Android: discard an in-progress recording without inserting anything. */
-  cancelRecording(): Promise<MediaCaptureResult>;
+  cancelRecording(): Promise<MediaCaptureResult | MockPickerCancellation>;
   writeText(text: string): Promise<void>;
   /** Copy with text/plain (markdown) + text/html flavors; degrades to text/plain. */
   writeRich(text: string, html: string): Promise<void>;
@@ -670,7 +675,7 @@ export interface Backend {
   onGraphWatchStatus?(cb: (status: { refused: boolean; message: string; binding_generation?: number }) => void): Promise<() => void>;
   onGraphRescanComplete?(cb: (sequence: number) => void): Promise<() => void>;
   /** `rebuild` (Settings only) ignores every stamp and re-parses every file. */
-  rescanGraphNow?(rebuild?: boolean): Promise<number>;
+  rescanGraphNow?(rebuild?: boolean): CommandResult<"rescan_graph_now">;
   /** Subscribe to graph assets changed by an outside actor (editor, Syncthing,
    *  another window): cache observation only, never page or config state. */
   onAssetChanged(cb: (batch: AssetChangedBatch) => void): Promise<() => void>;
@@ -684,8 +689,8 @@ export interface Backend {
   /** Settings › Theme "Edit custom.css" (desktop): create `logseq/custom.css`
    *  through the store's audited create when missing, never rewriting an
    *  existing one, then open it in the system editor. */
-  editCustomCss(): Promise<void>;
-  editGlobalCss(): Promise<void>;
+  editCustomCss(): CommandResult<"edit_custom_css">;
+  editGlobalCss(): CommandResult<"edit_global_css">;
   /** Settings → Graph → Git (ADR 0078): the bound graph's autocommit status. */
   gitAutocommitStatus(): Promise<GitAutocommitStatus>;
   /** Read only. pageKey is pageIdentityKey; path is graph-relative. currentText
@@ -727,8 +732,8 @@ export interface Backend {
   getLinkFirstMatch(): Promise<boolean>;
   /** How the file-watcher detects external edits: "inotify" (default, no idle
    *  wakeups) or "poll" (3s scan, for filesystems where inotify is flaky). */
-  getWatchMode(): Promise<string>;
-  setWatchMode(mode: string): Promise<void>;
+  getWatchMode(): CommandResult<"get_watch_mode">;
+  setWatchMode(mode: string): CommandResult<"set_watch_mode">;
   /** Available snapshots for the current graph, newest first. */
   listBackups(): Promise<BackupInfo[]>;
   /** Native only: delete snapshots at a revalidated old location under its lock. */
@@ -743,14 +748,14 @@ export interface Backend {
   /** Load the persisted UI session JSON (open tabs / active tab / zoom), or null.
    *  Stored atomically in a backend file so structured session state is independent
    *  of a particular WebView/origin and can be shared across windows. */
-  loadSession(): Promise<string | null>;
+  loadSession(): CommandResult<"load_session">;
   /** Persist the UI session JSON. */
-  saveSession(data: string): Promise<void>;
+  saveSession(data: string): CommandResult<"save_session">;
   /** Load the current graph's device-local named-workspace registry JSON. */
-  loadWorkspaces(): Promise<string>;
+  loadWorkspaces(): CommandResult<"load_workspaces">;
   /** Replace the registry atomically. A failed post-rename directory sync reports
    * a visible, unsynced publication. */
-  saveWorkspaces(data: string): Promise<"durable" | "published-unsynced">;
+  saveWorkspaces(data: string): CommandResult<"save_workspaces">;
   /** What the backend knows about the rendering path, for the CPU-rendering
    *  warning (see `gpu.ts`). A silent driver fallback is detected in the webview
    *  (WebGL renderer); this just supplies why/where context for the message. */
@@ -767,28 +772,26 @@ export interface Backend {
   setAppBool(key: string, value: boolean): Promise<void>;
   /** GH #623: should the Windows Defender hint show for the open graph? Always
    *  `{show:false}` off Windows. Per-graph dismissal lives in the backend. */
-  defenderHint(): Promise<{ show: boolean }>;
-  dismissDefenderHint(): Promise<void>;
+  defenderHint(): CommandResult<"defender_hint">;
+  dismissDefenderHint(): CommandResult<"dismiss_defender_hint">;
   /** Runs the UAC-elevated `Add-MpPreference` for the open graph's folder; only
    *  ever called from the user's click on the hint. */
-  addDefenderExclusion(): Promise<
-    { outcome: "added" } | { outcome: "declined" } | { outcome: "failed"; code: number | null; message: string }
-  >;
+  addDefenderExclusion(): CommandResult<"add_defender_exclusion">;
   /** Generic device-local STRING preference (tine-settings.json); caller supplies
    *  the key + default. Used by the asset-filename format template. */
   getAppString(key: string, fallback: string): Promise<string>;
   /** Null removes the device preference through the same guarded update. */
-  setAppString(key: string, value: string | null): Promise<void>;
+  setAppString(key: string, value: string | null): CommandResult<"set_app_string">;
   /** The UI locale the frontend resolved (tine#107): native shell text (the
    *  tray) follows it, since native code never negotiates or formats messages. */
-  setUiLocale(locale: string): Promise<void>;
+  setUiLocale(locale: string): CommandResult<"set_ui_locale">;
   /** Push the spellcheck prefs onto the native webview(s) live (no restart):
    *  `enabled` toggles WebKitGTK's checker; `languages` (locale codes, empty ⇒ OS
    *  locale) sets the dictionaries checked simultaneously. */
-  applySpellcheck(enabled: boolean, languages: string[]): Promise<void>;
+  applySpellcheck(enabled: boolean, languages: string[]): CommandResult<"apply_spellcheck">;
   /** Locale codes of the spell-check dictionaries installed on this machine, so
    *  the UI can offer them instead of asking the user to type codes. */
-  listSpellcheckDictionaries(): Promise<string[]>;
+  listSpellcheckDictionaries(): CommandResult<"list_spellcheck_dictionaries">;
   /** Startup debug logging (TINE_DEBUG=1 / --debug): whether it's on and where the
    *  log file is, so the UI can forward errors + show the path. */
   debugInfo(): Promise<DebugInfo>;
@@ -826,5 +829,5 @@ export interface Backend {
   /** The last 64 external-change latency receipts, oldest first: counts and
    *  milliseconds only, no path. O(64). Backs the devtools helper
    *  `window.__tineWatcherLatency()` (GH #337). */
-  watcherLatencyRecent(): Promise<unknown[]>;
+  watcherLatencyRecent(): CommandResult<"watcher_latency_recent">;
 }
