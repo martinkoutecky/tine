@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 const source = (path: string) => readFileSync(path, "utf8");
 describe("OG-DUPBL1 one answerer", () => {
+  it("keeps list-type key matching at the text owner", () => {
+    for (const path of ["src/document/edits/properties.ts", "src/components/ContextMenu.tsx", "crates/tine-graph-features/src/render_facets.rs"]) {
+      expect(source(path), path).not.toMatch(/["']logseq\.order[-_]list[-_]type["']/);
+    }
+  });
   it("I-12: ordered glyphs belong to tine-core ordinal, with a thin wasm adapter", () => {
     expect(source("src/document/edits/properties.ts")).toContain("ordered_list_glyph(idx, depth)");
     expect(source("src/document/edits/properties.ts")).not.toMatch(/function toLetters|function toRoman/);

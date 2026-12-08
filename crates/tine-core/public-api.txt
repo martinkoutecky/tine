@@ -517,6 +517,7 @@ pub fn tine_core::doc::DocBlock::heading_level(&self) -> core::option::Option<u8
 pub fn tine_core::doc::DocBlock::is_org(&self) -> bool
 pub fn tine_core::doc::DocBlock::marker(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn tine_core::doc::DocBlock::own_numbered(&self) -> bool
 pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
 pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -858,6 +859,7 @@ pub tine_core::model::BlockDto::has_id: core::option::Option<bool>
 pub tine_core::model::BlockDto::heading_level: core::option::Option<u8>
 pub tine_core::model::BlockDto::id: alloc::string::String
 pub tine_core::model::BlockDto::marker: core::option::Option<alloc::string::String>
+pub tine_core::model::BlockDto::own_numbered: bool
 pub tine_core::model::BlockDto::page_preamble: bool
 pub tine_core::model::BlockDto::page_property: bool
 pub tine_core::model::BlockDto::priority: core::option::Option<alloc::string::String>
@@ -2282,6 +2284,7 @@ pub tine_core::BlockDto::has_id: core::option::Option<bool>
 pub tine_core::BlockDto::heading_level: core::option::Option<u8>
 pub tine_core::BlockDto::id: alloc::string::String
 pub tine_core::BlockDto::marker: core::option::Option<alloc::string::String>
+pub tine_core::BlockDto::own_numbered: bool
 pub tine_core::BlockDto::page_preamble: bool
 pub tine_core::BlockDto::page_property: bool
 pub tine_core::BlockDto::priority: core::option::Option<alloc::string::String>
@@ -2382,6 +2385,7 @@ pub fn tine_core::doc::DocBlock::heading_level(&self) -> core::option::Option<u8
 pub fn tine_core::doc::DocBlock::is_org(&self) -> bool
 pub fn tine_core::doc::DocBlock::marker(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn tine_core::doc::DocBlock::own_numbered(&self) -> bool
 pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
 pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>

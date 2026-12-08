@@ -93,12 +93,6 @@ pub(super) struct Ordinal {
     index: Option<u32>,
 }
 
-/// A block's OWN `logseq.order-list-type:: number` makes its bullet an ordered
-/// marker (the app's `isOrdered`; there is no inheritance).
-fn own_ordered(b: &DocBlock) -> bool {
-    b.property("logseq.order-list-type").as_deref() == Some("number")
-}
-
 impl Ordinal {
     /// `"1."`, `"a."`, `"i."` … for an own-numbered block, else `None`. The
     /// glyph cycles number → letter → roman with the ancestor depth (mod 3).
@@ -112,7 +106,11 @@ impl Ordinal {
 
     /// The ordinals of `b`'s children, in order.
     pub(super) fn children(self, b: &DocBlock) -> Vec<Ordinal> {
-        let parents = if own_ordered(b) { self.parents + 1 } else { 0 };
+        let parents = if b.own_numbered() {
+            self.parents + 1
+        } else {
+            0
+        };
         siblings(&b.children, parents)
     }
 }
@@ -124,7 +122,7 @@ pub(super) fn siblings(blocks: &[DocBlock], parents: u8) -> Vec<Ordinal> {
     blocks
         .iter()
         .map(|b| {
-            run = if own_ordered(b) { run + 1 } else { 0 };
+            run = if b.own_numbered() { run + 1 } else { 0 };
             Ordinal {
                 parents,
                 index: (run > 0).then_some(run),

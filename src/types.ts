@@ -6,6 +6,8 @@ export interface BlockDto {
   id: string;
   /** Parser-owned identity presence; older/unprojected DTOs leave it unknown. */
   has_id?: boolean;
+  /** Derived own numbered-list facet, emitted when true. */
+  own_numbered?: boolean;
   raw: string;
   collapsed: boolean;
   children: BlockDto[];
