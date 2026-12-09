@@ -107,9 +107,23 @@ function repoSources(): Map<string, string> {
 // is judged by what it holds rather than by its name.
 function namedTypes(sources: Sources): Map<string, string> {
   const types = new Map<string, string>();
-  for (const text of sources.values()) {
+  const add = (name: string, value: string) => types.set(name, `${types.get(name) ?? ""} ${value}`);
+  for (const [file, text] of sources) {
     for (const pattern of [TYPE_ALIAS, INTERFACE]) {
-      for (const match of text.matchAll(pattern)) types.set(match[1], `${types.get(match[1]) ?? ""} ${match[2]}`);
+      for (const [, name, body] of text.matchAll(pattern)) add(name, body);
+    }
+    if (!file.endsWith("/ipc.gen.ts") && !text.includes("ipc.gen")) continue;
+    const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+    for (const node of tree.statements) {
+      // Generated aliases can have column-zero documentation inside their object types.
+      if (ts.isTypeAliasDeclaration(node)) add(node.name.text, node.type.getText(tree));
+      if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)
+          || !node.moduleSpecifier.text.endsWith("/ipc.gen")) continue;
+      const bindings = node.importClause?.namedBindings;
+      if (!(bindings && ts.isNamedImports(bindings))) continue;
+      for (const { name, propertyName } of bindings.elements) {
+        if (propertyName) add(name.text, propertyName.text);
+      }
     }
   }
   return types;

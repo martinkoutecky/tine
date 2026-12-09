@@ -1,21 +1,23 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import type { EditorView } from "@codemirror/view";
-import { node, setRaw } from "../document";
+import { node, setRaw, type PendingEdit } from "../document";
 import { editorCommandFor } from "../actions";
 import type { SheetCellCtx } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { editsLikeOutline, gridBlocksCommand } from "../sheet";
-import { sheetKeyIntent } from "./keyIntent";
+import { sheetKeyIntent, type KeyMode } from "./keyIntent";
+import type { HidePolicy } from "../text";
 
 /** Adapt CM's visual edge and original buffer to the shared sheet dispatcher. */
-export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: string) => void) {
+export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: string) => void, mode: KeyMode & { hide(): HidePolicy; deleteSelection(view: EditorView, from: number, to: number): PendingEdit }) {
   const initial = node(id).raw;
   const keydown = (e: EditorNavigationKey, v: EditorView): boolean => {
     const s = v.state.selection.main, raw = v.state.doc.toString();
     const grid = editsLikeOutline(cell);
     const handled = sheetKeyIntent(e, {
-      id, cell, grid, raw, start: s.from, end: s.to, commit,
+      id, cell, grid, raw, start: s.from, end: s.to, commit, ...mode,
+      deleteSelection: (from, to) => mode.deleteSelection(v, from, to),
       softNewline: () => v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }),
       cancel() { if (node(id).raw !== initial) setRaw(id, initial, { timetracking: false }); },
       edge() {

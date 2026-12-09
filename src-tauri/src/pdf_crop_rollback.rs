@@ -7,7 +7,7 @@ use crate::state::{slot_for_context, GraphContext};
 /// revision-guarded transaction.
 /// Cost O(sidecar + crop bytes) per attempt, up to four attempts; binding,
 /// missing/malformed sidecar, target, I/O and exhausted conflicts reject.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rollback_pdf_area_image(
     pdf: String,
     page: i64,

@@ -564,7 +564,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const text = ref.value.slice(0, from) + ref.value.slice(to);
     const staged = stage(text);
     return {
-      raw: staged.raw,
+      ...staged,
       write() {
         staged.write();
         queueMicrotask(() => {
@@ -1184,7 +1184,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (!sheetCell) return false;
     const grid = editsLikeOutline(sheetCell);
     const handled = sheetKeyIntent(e, {
-      id: props.id, cell: sheetCell, grid, raw, start, end, commit, softNewline: softNewlineCmd,
+      id: props.id, cell: sheetCell, grid, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
         if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });

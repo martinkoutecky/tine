@@ -6,7 +6,7 @@ import { pageTarget, open } from "./navigation";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
-import type { GuidePage } from "./types";
+import type { GuidePage } from "./ipc.gen";
 
 export const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
 export const GUIDE_COPY_PREFIX = "tine-guide/";

@@ -7,39 +7,51 @@ use tine_core::query::wire_parse::QueryTextDialect;
 /// A name chooses a portable query leaf in the graph; a current
 /// page binds current-page inputs when reviewing the source graph.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct QueryExportRequest {
     pub argument: String,
     pub dialect: QueryTextDialect,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub properties: Vec<(String, String)>,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub current_page: Option<String>,
     /// Focused route page for textual variables during source review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub textual_current_page: Option<String>,
     pub name: String,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub host_block_id: Option<String>,
     /// Explicit reviewed output name, otherwise derived from name.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub folder: Option<String>,
     /// Preserve and replace the current leaf rather than refusing a collision.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub replace: bool,
     /// Device-local cumulative asset budget; None uses 1 GiB.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub asset_budget_bytes: Option<u64>,
     /// "Include the query text" (PK3, off by default): only then does the
     /// published home carry the authored query macro; otherwise the home lists
     /// the exported pages.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub include_query_text: bool,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub include_comments: Option<bool>,
 }
+
 /// A page the query selected that the export leaves out, and why.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LeftOutPage {
     pub name: String,
@@ -49,6 +61,7 @@ pub struct LeftOutPage {
 
 /// One complete owner page in a reviewed query selection.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ExportPage {
     pub name: String,
@@ -59,6 +72,7 @@ pub struct ExportPage {
 /// Stateless plan shown before publication. `fingerprint` binds selected
 /// source documents, query input and result membership; no server-side session.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct QueryExportPlan {
     pub include_comments: bool,
@@ -82,6 +96,7 @@ pub struct QueryExportPlan {
 
 /// Published destination and number of selected source pages.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ExportReceipt {
     pub path: String,

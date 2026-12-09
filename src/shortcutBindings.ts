@@ -1,7 +1,6 @@
-/** OG :shortcuts values: one binding or a vector of alternatives. The legacy
- * local "false" sentinel still disables a command. */
-export type ShortcutBinding = string | string[];
+import type { ShortcutBinding } from "./ipc.gen";
 
+/** The legacy "false" binding still disables a command. */
 export function bindingAlternatives(value: ShortcutBinding): string[] {
   return (Array.isArray(value) ? value : [value])
     .filter((binding) => typeof binding === "string" && !!binding.trim() && binding !== "false")

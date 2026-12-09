@@ -10,7 +10,7 @@ pub(crate) fn bound(app: &tauri::AppHandle, slot: &crate::state::GraphSlot) {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_page_last_changed(
     path: String,
     current_text: String,
@@ -27,7 +27,7 @@ pub(crate) async fn get_page_last_changed(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_page_changes(
     page_key: String,
     path: String,
@@ -55,7 +55,7 @@ pub(crate) async fn get_page_changes(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn mark_page_seen(
     page_key: String,
     path: String,
@@ -71,7 +71,7 @@ pub(crate) async fn mark_page_seen(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn mark_graph_seen(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,
@@ -127,7 +127,7 @@ pub(crate) fn page_renamed(
     page_gone(app, slot, Some(old), &moved);
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn forget_seen_state(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,

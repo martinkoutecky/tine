@@ -12,6 +12,7 @@ doctest = false
 serde_json = { workspace = true }
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 # Page and file identity.
@@ -45,6 +46,7 @@ uuid = { workspace = true, features = ["js"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
 
 [features]
+ts = ["dep:ts-rs", "tine-names/ts", "tine-query/ts", "tine-config/ts"]
 # Exposes allocation counters to downstream crates' tests (tine-store).
 test-counters = []
 # Test-only fault hooks and test-support helpers (items only tests call, such

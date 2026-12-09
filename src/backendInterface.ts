@@ -16,10 +16,7 @@ import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
   AssetInfo,
-  GuideCopyResult,
-  GuidePage,
   GraphMeta,
-  Highlight,
   PageDto,
   PageKind,
   PageEntry,
@@ -28,29 +25,23 @@ import type {
   TemplateDto,
   TrashStats,
   JournalConflict,
-  JournalTitleSetting,
   SyncConflictDiff,
   MergeDecision,
   ConflictInventory,
   MarkerConflictDiff,
   PrintOpts,
-  PdfState,
   QueryExecution,
   QueryPageScope,
-  QueryExportBatch,
   QueryExportSpec,
   QueryPublicationRequest,
-  QueryPublicationPlan,
-  PublicationReceipt,
   Served,
 } from "./types";
-import type { PreparedGraphFolder, InstalledPluginRecord, PluginRegistryCacheLoad, LoadGraphResult, GraphAccessInspection, TrayStatus } from "./backendTypes";
-import type { CloneResult, Commands, DisplayKnownGraph, GitStatus, GraphFolderPickResult, MediaCaptureResult, Policy, SyncStatus } from "./ipc.gen";
+import type { PreparedGraphFolder } from "./backendTypes";
+import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, InstalledPluginRecord, JournalFilenameMigration, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
-import type { SheetExport, SheetInput, SheetScope } from "./sheet";
+import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
-import type { QuickShareCheckOutcome, QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareDeleteOutcome, QuickShareFound, QuickShareListing, QuickSharePrepared } from "./quickShare/commands";
-import type { DebugInfo, DiagnosticReport, DiagnosticFrontendKind, DiagnosticFrontendFields, GpuEnv, BackupInfo, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
@@ -74,20 +65,28 @@ type MockPickerCancellation = { status: "cancelled"; path?: undefined; ext?: und
 /** Git status in native windows or the unavailable result from a browser backend. */
 export type GitAutocommitStatus = GitStatus | ({ available: false } & Partial<Record<Exclude<keyof GitStatus, "available">, never>>);
 
+type WireResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
+type Loaded = Extract<NativeLoadGraphResult, { kind: "loaded" }>;
+type BrowserLoadGraph = Omit<Loaded, "meta" | "draft_status" | "published_rev" | "config_problem">
+  & { meta: GraphMeta } & Partial<Pick<Loaded, "draft_status" | "published_rev" | "config_problem">>;
+type BrowserGraphAccess = Pick<GraphAccessInspection, "graph_root" | "external_assets_path" | "approved">
+  & Partial<GraphAccessInspection>;
+export type LoadGraphResult = NativeLoadGraphResult | BrowserLoadGraph;
+
 export interface Backend {
   graphBindingGeneration(): number;
-  inspectGraphAccess(path: string): Promise<GraphAccessInspection>;
-  approveExternalAssets(graphRoot: string, assetsPath: string): Promise<void>;
+  inspectGraphAccess(path: string): Promise<BrowserGraphAccess>;
+  approveExternalAssets(graphRoot: string, assetsPath: string): WireResult<"approve_external_assets">;
   loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
   /** Native-only, background app-data census after open; never scans the graph. */
-  orphanDrafts?(): Promise<{ id: string; old_root: string | null }[]>;
+  orphanDrafts?(): Promise<Orphan[]>;
   /** Explicit recovery, with both desktop owner locks and a stopped clean host. */
-  recoverOrphanDrafts?(id: string, consumedLastId: number): Promise<{ error: string | null; reloaded: { session: number; nextId: number } | null }>;
-  openGraphWindow(path: string): Promise<LoadGraphResult>;
-  startupGraphPath(): Promise<string | null>;
+  recoverOrphanDrafts?(id: string, consumedLastId: number): Promise<RestoreReply>;
+  openGraphWindow(path: string): WireResult<"open_graph_window">;
+  startupGraphPath(): WireResult<"startup_graph_path">;
   tineLinks?: NativeTineLinks;
-  captureTarget(): Promise<string>;
-  captureReceipt(id: string, action: "claim" | "saved" | "release" | "forget" | "status", receiptGeneration: number): Promise<"new" | "pending" | "saved" | "missing">;
+  captureTarget(): WireResult<"capture_target">;
+  captureReceipt(id: string, action: "claim" | "saved" | "release" | "forget" | "status", receiptGeneration: number): WireResult<"capture_receipt">;
   /** Lease the graph selected for this Quick Capture show before issuing
    * graph-scoped reads from its independent WebView, returning its config. */
   bindCaptureGraph(): Promise<GraphMeta>;
@@ -113,7 +112,7 @@ export interface Backend {
   /** Host-internal Android bar background (opaque #rrggbb) and icon contrast.
    * Missing/invalid background uses the mode fallback. Other platforms no-op. */
   setSystemBarAppearance(dark: boolean, background?: string): CommandResult<"set_system_bar_appearance">;
-  defaultGraphParent(): Promise<string>;
+  defaultGraphParent(): WireResult<"default_graph_parent">;
   closeGraphWindow(): CommandResult<"close_graph_window">;
   /** Desktop tray (GH #625, src/tray.ts): sync the icon to the `tray_*` device settings. */
   trayApply(): Promise<TrayStatus>;
@@ -123,14 +122,14 @@ export interface Backend {
   /** Scaffold a brand-new demo graph (onboarding "create new graph"); returns
    *  the created graph's root path to then `loadGraph`. Creates the graph in
    *  the named child of `dir`, reusing only an empty directory. */
-  createGraph(dir: string, name: string): Promise<string | { root: string; display_root: string }>;
+  createGraph(dir: string, name: string): Promise<string | Commands["create_graph"]["result"]>;
   /** One-off setup; tokens use the same private device store as sync. */
   gitCloneGraph(dir: string, url: string): Promise<CloneResult>;
   gitSetupSignIn(url: string, username: string, token: string): Promise<void>;
   gitInitGraph(remoteUrl?: string): Promise<GitStatus>;
   gitFinishSetup(remoteUrl: string): Promise<GitStatus>;
   /** First unused notes, notes-2, … child name, supplied by Rust. */
-  suggestGraphName(dir: string): Promise<string>;
+  suggestGraphName(dir: string): WireResult<"suggest_graph_name">;
   /** The whole name inventory (physical pages/journals, aliases, reference-only
    *  names), each with the backend's resolved target. Cached only by
    *  `pageIndex.ts` holds the full inventory; `store.ts` separately indexes
@@ -187,8 +186,8 @@ export interface Backend {
   /** Retry crash-draft storage after the host reported it unavailable. */
   pageDraftsRetry(): Promise<void>;
   /** Desktop semantic lease recovery; absent in browser/mobile backends. */
-  ownerProtectionStatus?(): Promise<import("./ownerProtection").OwnerProtectionIssue | null>;
-  retryOwnerProtection?(repair: boolean): Promise<import("./ownerProtection").OwnerProtectionIssue | null>;
+  ownerProtectionStatus?(): Promise<OwnerProtectionIssue | null>;
+  retryOwnerProtection?(repair: boolean): Promise<OwnerProtectionIssue | null>;
   onPageMail(cb: (mail: PageMail) => void): Promise<() => void>;
   /** The graph being opened overlaps one that is still saving its pages (F6). */
   onGraphOpenWaiting(cb: (saving: string) => void): Promise<() => void>;
@@ -199,11 +198,11 @@ export interface Backend {
    * as a backup); read-only, never its content. */
   legacyDraftsFile(): Promise<string | null>;
   /** Bundled read-only Guide pages, compiled from the same templates as the demo graph. */
-  guidePages(): Promise<GuidePage[]>;
+  guidePages(): WireResult<"guide_pages">;
   /** Copy the bundled Guide into the real graph under `tine-guide/`. */
-  copyGuideIntoGraph(title: string, kind: "replace-page"): Promise<GuideCopyResult>;
+  copyGuideIntoGraph(title: string, kind: "replace-page"): WireResult<"copy_guide_into_graph">;
   /** Persist the graph-local one-time Guide announcement flag. */
-  setGuideAnnounced(announced: boolean): Promise<void>;
+  setGuideAnnounced(announced: boolean): WireResult<"set_guide_announced">;
   getBacklinks(name: string): Promise<Served<RefGroup[]>>;
   /** Parser-owned visible-subtree/facet index for only the roots in an open
    *  Linked References filter. Ordinary backlink DTOs stay shallow. */
@@ -236,54 +235,54 @@ export interface Backend {
   followPageIdentity(path: string, old: string): Promise<import("./types").IdentityFollow>;
   /** Resolve a query's complete owner pages without writing. O(graph query +
    * selected source bytes); the fingerprint binds the reviewed selection. */
-  publishQueryPlan(request: QueryPublicationRequest): Promise<QueryPublicationPlan>;
+  publishQueryPlan(request: QueryPublicationRequest): CommandResult<"publish_query_plan">;
   /** Recheck sources and commit a graph query leaf. Replace preserves/reports
    * prior output; create refuses collisions. Asset-budget refusal is typed as
    * {kind: "assetBudget", message}; missing assets are receipt warnings. */
-  publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): Promise<PublicationReceipt>;
+  publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): CommandResult<"publish_query">;
   /** Publish a whole-graph read-only app plus static fallback under a picked
    * folder. `allPages` explicitly includes private pages; default public only. */
-  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments?: boolean): Promise<PublicationReceipt>;
+  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments?: boolean): CommandResult<"publish_live">;
   /** Quick share (DESIGN §3.9; src-tauri/src/quick_share). Every GitHub call,
    * the token and each share's key stay native; failures reject with a
    * `QuickShareError`. Prepare builds the exact payload a later create uploads,
    * kept natively for 10 minutes under `prepareId`. */
-  quickSharePrepare(request: QueryPublicationRequest, shareId?: string): Promise<QuickSharePrepared>;
+  quickSharePrepare(request: QueryPublicationRequest, shareId?: string): CommandResult<"quick_share_prepare">;
   /** Upload the prepared payload once (never retried) and copy the link to the
    *  clipboard natively; the link is not returned. */
-  quickShareCreate(prepareId: string): Promise<QuickShareCreated>;
-  quickShareDiscard(prepareId: string): Promise<void>;
+  quickShareCreate(prepareId: string): CommandResult<"quick_share_create">;
+  quickShareDiscard(prepareId: string): CommandResult<"quick_share_discard">;
   /** This device's shares and the connected account. A backend without quick share (the browser preview) refuses it with `disabled`. */
-  quickShareList(): Promise<QuickShareListing>;
+  quickShareList(): CommandResult<"quick_share_list">;
   /** Development-only, unauthenticated HTTPS GET; returns only a fixed diagnostic code. */
-  quickShareTestConnection(): Promise<import("./quickShare/commands").QuickShareConnectionTest>;
+  quickShareTestConnection(): CommandResult<"quick_share_test_connection">;
   /** Look for a pending share on GitHub (connected account only); found → live. */
-  quickShareCheck(shareId: string): Promise<QuickShareCheckOutcome>;
+  quickShareCheck(shareId: string): CommandResult<"quick_share_check">;
   /** The account's Tine shares that no record on this device knows. */
-  quickShareFind(): Promise<QuickShareFound[]>;
+  quickShareFind(): CommandResult<"quick_share_find">;
   /** Delete a share's gist (by record, or a found gist by id); connected account only. */
-  quickShareDelete(target: { shareId: string } | { gistId: string }): Promise<QuickShareDeleteOutcome>;
+  quickShareDelete(target: { shareId: string } | { gistId: string }): CommandResult<"quick_share_delete">;
   /** Remove a record and its key; the link can no longer be recovered here. */
-  quickShareForget(shareId: string): Promise<void>;
+  quickShareForget(shareId: string): CommandResult<"quick_share_forget">;
   /** Copy a live share's link to the clipboard natively; true when copied. */
-  quickShareCopyLink(shareId: string): Promise<boolean>;
+  quickShareCopyLink(shareId: string): CommandResult<"quick_share_copy_link">;
   /** Start GitHub's device flow; the device code never leaves native code. */
-  quickShareConnectStart(): Promise<QuickShareConnectStart>;
-  quickShareConnectStatus(attemptId: string): Promise<QuickShareConnectStatus>;
-  quickShareConnectCancel(attemptId: string): Promise<void>;
+  quickShareConnectStart(): CommandResult<"quick_share_connect_start">;
+  quickShareConnectStatus(attemptId: string): CommandResult<"quick_share_connect_status">;
+  quickShareConnectCancel(attemptId: string): CommandResult<"quick_share_connect_cancel">;
   /** Delete the account file (the grant is revoked on GitHub's settings page). */
-  quickShareDisconnect(): Promise<void>;
+  quickShareDisconnect(): CommandResult<"quick_share_disconnect">;
   /** The `tine.view` sheet blocks of the named pages (every page when omitted)
    * with the data the sheet evaluator needs to compute each for a static export.
    * The `sheets` argument of publishLive/publishQuery/pagePrintHtml answers it
    * (see sheet/exportSheets.ts); without it a sheet exports as its plain outline. */
-  sheetExportInputs(pages?: string[], scope?: SheetScope): Promise<SheetInput[]>;
+  sheetExportInputs(pages?: string[], scope?: SheetScope): CommandResult<"sheet_export_inputs">;
   /** Render one page to a self-contained HTML document (assets inlined, no
    *  sidebar) for the print-to-PDF export, with the dialog's options. Rejects if
    *  the page doesn't exist. */
-  pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]): Promise<string>;
+  pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]): CommandResult<"page_print_html">;
   /** Resolve all Copy / Export query macros under one cumulative native budget. */
-  exportQuerySubtrees(specs: QueryExportSpec[]): Promise<QueryExportBatch>;
+  exportQuerySubtrees(specs: QueryExportSpec[]): CommandResult<"export_query_subtrees">;
   /** Parse text and host `tine.*` properties through the Rust query engine.
    *  Syntax errors resolve as raw nodes with diagnostics. Cost: waits for graph
    *  load; first registry use is O(pages + blocks), then O(text). Rejects an
@@ -315,7 +314,7 @@ export interface Backend {
   taggedPages(name: string): Promise<Served<QueryResult>>;
   /** Exact tag-query existence from maintained membership. One boolean IPC,
    *  O(alias component × log targets); no query parsing or block DTOs. */
-  tagTableAvailable(name: string): Promise<boolean>;
+  tagTableAvailable(name: string): CommandResult<"tag_table_available">;
   /** On-demand empty explanation: roughly two full evaluations per conjunct,
    *  O(conjuncts × (pages + blocks)), without result rows or memoization. Ignores
    *  view; no `result-too-large` refusal. Waits for graph load. */
@@ -325,39 +324,39 @@ export interface Backend {
    *  completion asks for less: `{ keys: true }` every key (values may be
    *  empty), `{ key }` that key's values only. A backend may ignore `scope`
    *  and answer every key with its values; callers read only what they asked. */
-  queryFacets(scope: FacetScope): Promise<[string, string[]][]>;
+  queryFacets(scope: FacetScope): CommandResult<"query_facets">;
   /** `icon::` property for each named page that has one (page-name → icon). */
-  pageIcons(names: string[]): Promise<Record<string, string>>;
+  pageIcons(names: string[]): CommandResult<"page_icons">;
   /** Persist favorited page names to config.edn `:favorites` and, when given,
    *  the arrangement page to `:tine/favorites-page`, in one config write. */
-  setFavorites(names: string[], page?: string | null): Promise<void>;
+  setFavorites(names: string[], page?: string | null): WireResult<"set_favorites">;
   /** Persist (or clear) `:default-home {:page "…"}` through the graph config writer. */
-  setDefaultHome(name: string | null): Promise<void>;
+  setDefaultHome(name: string | null): WireResult<"set_default_home">;
   /** Persist the task workflow to config.edn `:preferred-workflow`. */
-  setPreferredWorkflow(workflow: "now" | "todo"): Promise<void>;
+  setPreferredWorkflow(workflow: GraphMeta["preferred_workflow"]): WireResult<"set_preferred_workflow">;
   /** Persist `:feature/enable-timetracking?` (default on when absent). */
-  setTimetrackingEnabled(enabled: boolean): Promise<void>;
+  setTimetrackingEnabled(enabled: boolean): WireResult<"set_timetracking_enabled">;
   /** Persist `:ui/show-brackets?` (default on when absent). */
-  setShowBrackets(enabled: boolean): Promise<void>;
+  setShowBrackets(enabled: boolean): WireResult<"set_show_brackets">;
   /** Persist `:ui/enable-tooltip?` (previews on when absent). */
-  setEnableTooltip(enabled: boolean): Promise<void>;
+  setEnableTooltip(enabled: boolean): WireResult<"set_enable_tooltip">;
   /** Persist document-mode Enter's structural escape hatch to config.edn. */
-  setDocModeEnterForNewBlock(enabled: boolean): Promise<void>;
+  setDocModeEnterForNewBlock(enabled: boolean): WireResult<"set_doc_mode_enter_for_new_block">;
   /** Persist `:editor/logical-outdenting?` (default off when absent). */
-  setLogicalOutdenting(enabled: boolean): Promise<void>;
+  setLogicalOutdenting(enabled: boolean): WireResult<"set_logical_outdenting">;
   /** Persist the format new pages/journals are created in to config.edn
    *  `:preferred-format` ("md" | "org"). */
-  setPreferredFormat(format: "md" | "org"): Promise<void>;
+  setPreferredFormat(format: GraphMeta["preferred_format"]): WireResult<"set_preferred_format">;
   /** Persist the journal display-title format to config.edn
    *  `:journal/page-title-format` (e.g. "MMM do, yyyy"). Display-only — does not
    *  rename journal files (`:journal/file-name-format` is separate). */
-  setJournalTitleFormat(format: string, kinds: EditKinds): Promise<JournalTitleSetting>;
+  setJournalTitleFormat(format: string, kinds: EditKinds): WireResult<"set_journal_title_format">;
   /** Set (or clear, with null) the new-journal default template in config.edn
    *  `:default-templates {:journals "Name"}`. */
-  setDefaultJournalTemplate(name: string | null): Promise<void>;
+  setDefaultJournalTemplate(name: string | null): WireResult<"set_default_journal_template">;
   /** Persist the first day of week to config.edn `:start-of-week` (Logseq
    *  convention: 0=Monday … 6=Sunday). */
-  setStartOfWeek(n: number): Promise<void>;
+  setStartOfWeek(n: number): WireResult<"set_start_of_week">;
   /** The graph's logseq/custom.css (empty string if none). */
   readCustomCss(): CommandResult<"read_custom_css">;
   /** Open a web or mail URL, with native routes for file and Tine links.
@@ -417,10 +416,10 @@ export interface Backend {
    *  graph only proposes these renames (master e6f9b6e1ceae). Absent with
    *  its apply where no file is renamed (the browser preview, a publication):
    *  Settings then shows no migration panel. */
-  listJournalFilenameMigrations?(): Promise<import("./types").JournalFilenameMigration[]>;
+  listJournalFilenameMigrations?(): WireResult<"list_journal_filename_migrations">;
   /** Apply the proposed renames after a snapshot of the graph. */
   /** Renames only these confirmed proposals; stale ones come back as skipped. */
-  applyJournalFilenameMigrations?(migrations: import("./types").JournalFilenameMigration[]): Promise<import("./types").JournalMigrationResult>;
+  applyJournalFilenameMigrations?(migrations: JournalFilenameMigration[]): WireResult<"apply_journal_filename_migrations">;
   /** Raw contents of one journal file (by exact filename), for inspecting a
    *  duplicate day's files before reconciling. */
   readJournalFile(name: string): Promise<string>;
@@ -568,8 +567,8 @@ export interface Backend {
    * two narrow commands instead of `importAsset` / `saveAsset`. Same contracts as
    * those (return the chosen assets-relative name; reject on a bad name, a stale
    * binding or a failed write); the graph window never calls them. */
-  captureImportAsset(path: string, name: string | undefined, bindingGeneration: number): Promise<string>;
-  captureSaveAsset(name: string, bytes: Uint8Array, bindingGeneration: number): Promise<string>;
+  captureImportAsset(path: string, name: string | undefined, bindingGeneration: number): WireResult<"capture_import_asset">;
+  captureSaveAsset(name: string, bytes: Uint8Array, bindingGeneration: number): WireResult<"capture_save_asset">;
   /** Import an app-cache tine_photo_*.jpg (64 MiB max) or tine_memo_*.m4a
    * (32 MiB max) capability into a unique asset. Reject empty/invalid sources,
    * bad names, size limits, and writes. After commit, attempt temp removal;
@@ -591,7 +590,7 @@ export interface Backend {
   /** Native folder picker (graph open). Null if cancelled / unsupported.
    *  `title` overrides the dialog title (e.g. for "create new graph"). */
   pickFolder(title?: string, defaultPath?: string): Promise<string | null>;
-  revealExport(path: string): Promise<void>;
+  revealExport(path: string): CommandResult<"reveal_export">;
   readCssFile(global: boolean): CommandResult<"read_css_file">;
   saveCssFile(global: boolean, text: string, revision: string | null): CommandResult<"save_css_file">;
   /** Android native graph-folder picker. Returns a real filesystem path when
@@ -619,7 +618,7 @@ export interface Backend {
    *  actually populate the clipboard, so paste yielded nothing). */
   copyImageToClipboard(bytes: Uint8Array): Promise<void>;
   copyAssetFileToClipboard(name: string): Promise<boolean>;
-  readHighlights(pdf: string): Promise<Highlight[]>;
+  readHighlights(pdf: string): WireResult<"read_highlights">;
   /** Read PDF highlights and view state without creating, rewriting or moving
    * graph files. Prefer the OG-key sidecar; only when absent, consult legacy
    * unless another PDF owns its key. An unavailable asset listing permits legacy
@@ -628,7 +627,7 @@ export interface Backend {
    * this read.
    * Annotation pages are created by writeHighlights on annotation actions.
    * Cost O(asset entries + sidecar bytes), with no graph refresh. */
-  openPdf(pdf: string, label: string, bindingGeneration: number): Promise<PdfState>;
+  openPdf(pdf: string, label: string, bindingGeneration: number): WireResult<"open_pdf">;
   /** Native backend: merge caller changes by highlight ID against the current
    * sidecar. Changed color, text and image values win locally; unchanged values
    * follow disk. Page and position form one geometry value: changing either
@@ -647,19 +646,19 @@ export interface Backend {
    * deleted crop bytes + deleted crops × sidecar bytes) per retry, plus up to
    * O(P) refresh if the page is absent.
    * The mock stores caller values directly without merge, files, or these failures. */
-  writeHighlights(pdf: string, label: string, highlights: Highlight[], baseHighlights: Highlight[], kind: "replace-page", bindingGeneration: number): Promise<Highlight[]>;
+  writeHighlights(pdf: string, label: string, highlights: Highlight[], baseHighlights: Highlight[], kind: "replace-page", bindingGeneration: number): WireResult<"write_highlights">;
   /** Save a cropped area-highlight PNG to OG's layout `assets/<key>/<page>_<id>_<stamp>.png`
    *  (non-dedup — the filename links the `.edn` `:image <stamp>` to the file).
    *  Returns the assets-relative path; a repeated save replaces that crop.
    *  Rejects payloads over 64 MiB before IPC and Store failures. Each of up to
    *  four attempts reads the existing crop; cost O(existing + input bytes). */
-  savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, bytes: Uint8Array, bindingGeneration: number): Promise<string>;
+  savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, bytes: Uint8Array, bindingGeneration: number): WireResult<"save_pdf_area_image">;
   /** Trash a crop only when the current primary sidecar does not reference its
    * ID/stamp. A whitespace-only sidecar rewrite and crop trash share one
    * revision-guarded transaction.
    * Cost O(sidecar + crop bytes) per attempt, up to four attempts. Missing or
    * malformed sidecar, referenced/missing crop, I/O, and conflicts reject. */
-  rollbackPdfAreaImage(pdf: string, page: number, id: string, stamp: number, bindingGeneration: number): Promise<void>;
+  rollbackPdfAreaImage(pdf: string, page: number, id: string, stamp: number, bindingGeneration: number): WireResult<"rollback_pdf_area_image">;
   /** Subscribe to external file changes (file watcher). Returns an unsubscribe. */
   onGraphChanged(cb: (c: GraphChange) => void): Promise<() => void>;
   /** Native only: the graph owner asks the window to save the text typed on
@@ -696,15 +695,15 @@ export interface Backend {
   /** Read only. pageKey is pageIdentityKey; path is graph-relative. currentText
    * is the complete rendered page snapshot, including unsaved local edits.
    * Re-read on page focus/visibility and external page-file changes. */
-  getPageChanges(pageKey: string, path: string, currentText: string): Promise<import("./backendTypes").SeenPageChanges>;
+  getPageChanges(pageKey: string, path: string, currentText: string): WireResult<"get_page_changes">;
   /** Hover-only, read-only git attribution for the supplied unsaved-inclusive
    * page snapshot. One IPC; cached by page and HEAD, bounded to 500 commits.
    * Unknown outside git; failures reject. See block-last-changed contract. */
-  getPageLastChanged(path: string, currentText: string): Promise<import("./backendTypes").PageBlockLastChanged[]>;
+  getPageLastChanged(path: string, currentText: string): WireResult<"get_page_last_changed">;
   /** Call on leave, or explicitly from Mark page seen; never per edit. */
-  markPageSeen(pageKey: string, path: string): Promise<void>;
-  markGraphSeen(): Promise<void>;
-  forgetSeenState(): Promise<void>;
+  markPageSeen(pageKey: string, path: string): WireResult<"mark_page_seen">;
+  markGraphSeen(): WireResult<"mark_graph_seen">;
+  forgetSeenState(): WireResult<"forget_seen_state">;
   /** Set this device's autocommit policy for the bound graph; answers the new status. */
   setGitAutocommit(policy: Policy, intervalMinutes: number): Promise<GitStatus>;
   /** "Sync now": commit pending changes, then one sync cycle on the graph's git thread. Answers at once. */
@@ -744,8 +743,7 @@ export interface Backend {
    *  host relaunched after the restore, on success and on a partial failure
    *  alike (the window rebinds either way, S8); null when the stop refused (the
    *  host keeps running) or without a host. `error` says why it failed. */
-  restoreBackup(id: string, kind: "replace-page", consumedLastId: number):
-    Promise<{ error: string | null; reloaded: { session: number; nextId: number } | null }>;
+  restoreBackup(id: string, kind: "replace-page", consumedLastId: number): Promise<RestoreReply>;
   /** Load the persisted UI session JSON (open tabs / active tab / zoom), or null.
    *  Stored atomically in a backend file so structured session state is independent
    *  of a particular WebView/origin and can be shared across windows. */
@@ -760,10 +758,10 @@ export interface Backend {
   /** What the backend knows about the rendering path, for the CPU-rendering
    *  warning (see `gpu.ts`). A silent driver fallback is detected in the webview
    *  (WebGL renderer); this just supplies why/where context for the message. */
-  gpuEnv(): Promise<GpuEnv>;
+  gpuEnv(): Promise<Omit<GpuEnv, "packaged_by"> & Partial<Pick<GpuEnv, "packaged_by">>>;
   /** Once-per-launch app-data relocation and detected volatile-storage warning;
    *  relocation is Linux-only, classification covers all five native targets. */
-  takeDataHomeFallbackNotice(): Promise<{ relocated_to: string | null; volatile: boolean } | null>;
+  takeDataHomeFallbackNotice(): Promise<Commands["take_data_home_fallback_notice"]["result"]>;
   /** Experimental smooth-scrolling preference (Lenis), app-level, default off. */
   getSmoothScroll(): Promise<boolean>;
   setSmoothScroll(value: boolean): Promise<void>;

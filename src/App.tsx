@@ -1,5 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { ShortcutBinding } from "./shortcutBindings";
+import type { Commands, ShortcutBinding } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
@@ -792,7 +792,7 @@ export function App(): JSX.Element {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       if (!alive) return;
-      const result = await readOwned(ownedWhen(() => alive), invoke<boolean>("take_identifier_migration_notice"));
+      const result = await readOwned(ownedWhen(() => alive), invoke<Commands["take_identifier_migration_notice"]["result"]>("take_identifier_migration_notice"));
       if (result.kind === "stale" || !result.value) return;
       pushToast(
         msg("app-tine-was-renamed-under-the-hood-so"),

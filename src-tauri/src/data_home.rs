@@ -37,6 +37,7 @@ static RELOCATED_TO: Mutex<Option<String>> = Mutex::new(None);
 static VOLATILE: Mutex<bool> = Mutex::new(false);
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct DataHomeNotice {
     relocated_to: Option<String>,
     volatile: bool,
@@ -229,7 +230,7 @@ fn fatal_no_data_home_message(kind: std::io::ErrorKind) -> String {
 pub(crate) fn ensure_usable(_identifier: &str) {}
 
 /// Command: relocation and detected volatile storage ONCE per launch.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn take_data_home_fallback_notice() -> Option<DataHomeNotice> {
     let relocated_to = RELOCATED_TO
         .lock()

@@ -22,7 +22,7 @@ fn drafts_file_name(root: &Path) -> String {
 
 /// The absolute path of the window's graph's v1 draft file when it exists
 /// (D-1: the one-time notice names it); `None` otherwise. Read-only.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn legacy_drafts_file(
     app: tauri::AppHandle,
     state: crate::state::GraphContext<'_>,

@@ -5,9 +5,8 @@
 // the published export uses too. What it keeps is host state (assets, PDF
 // highlight records, plugins, session, settings, the conflict demo); the
 // store's write paths beyond one page's text are refused.
-import type { GraphVerificationReport } from "./graphVerification";
 import { filePref } from "./prefs";
-import type { Backend, GpuEnv, DebugInfo, DiagnosticFrontendKind, DiagnosticReport, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
+import type { Backend, DiagnosticFrontendKind, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
 import type { ConfirmOptions } from "./backendInterface";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
@@ -17,7 +16,7 @@ import { mockQuickShareCommands } from "./mockQuickShare";
 import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
-import type { Highlight, PdfState } from "./types";
+import type { Highlight } from "./ipc.gen";
 import { SAMPLE_PDF_B64 } from "./sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
@@ -88,7 +87,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async listKnownGraphs() {
       return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
     },
-    async inspectGraphAccess(path: string) {
+    async inspectGraphAccess(path) {
       return { graph_root: path || "/mock/graph", external_assets_path: null, approved: true };
     },
     async approveExternalAssets() {},
@@ -176,7 +175,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return { supported: false, active: false, problem: null };
     },
     async openDevtools() {},
-    async defaultGraphParent(): Promise<string> {
+    async defaultGraphParent() {
       return "/mock";
     },
     graphBindingGeneration: () => 1,
@@ -184,31 +183,31 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async guidePages() {
       return [];
     },
-    async setGuideAnnounced(announced: boolean): Promise<void> {
+    async setGuideAnnounced(announced) {
       mockGuideAnnounced = announced;
     },
-    async suggestGraphName(_dir: string): Promise<string> { return "notes"; },
-    async createGraph(dir: string, name: string): Promise<string> {
+    async suggestGraphName(_dir) { return "notes"; },
+    async createGraph(dir, name) {
       return `${dir.replace(/[\\/]$/, "")}/${name.trim()}`; // no real scaffolding in the browser mock
     },
     async readCustomCss() {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
-    async setFavorites(): Promise<void> {},
-    async setDefaultHome(): Promise<void> {},
-    async setPreferredWorkflow(): Promise<void> {},
-    async setTimetrackingEnabled(): Promise<void> {},
-    async setShowBrackets(): Promise<void> {},
-    async setEnableTooltip(): Promise<void> {},
-    async setDocModeEnterForNewBlock(): Promise<void> {},
-    async setLogicalOutdenting(): Promise<void> {},
-    async setPreferredFormat(): Promise<void> {},
+    async setFavorites() {},
+    async setDefaultHome() {},
+    async setPreferredWorkflow() {},
+    async setTimetrackingEnabled() {},
+    async setShowBrackets() {},
+    async setEnableTooltip() {},
+    async setDocModeEnterForNewBlock() {},
+    async setLogicalOutdenting() {},
+    async setPreferredFormat() {},
     async setJournalTitleFormat(format) {
       return { journal_page_title_format: format, journal_title_format_refusal: null, journal_config_diagnostics: [] };
     },
-    async setDefaultJournalTemplate(): Promise<void> {},
-    async setStartOfWeek(): Promise<void> {},
+    async setDefaultJournalTemplate() {},
+    async setStartOfWeek() {},
     async openExternal(url: string, confirmedScheme?: string): Promise<void> {
       checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       try {
@@ -253,10 +252,10 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async importAsset(path: string, name?: string): Promise<string> {
       return name ?? path.split("/").pop() ?? path;
     },
-    async captureImportAsset(path: string, name?: string): Promise<string> {
+    async captureImportAsset(path, name) {
       return name ?? path.split("/").pop() ?? path;
     },
-    async captureSaveAsset(name: string, bytes: Uint8Array): Promise<string> {
+    async captureSaveAsset(name, bytes) {
       mockAssets[name] = bytes;
       return name;
     },
@@ -359,10 +358,10 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async onCustomCssChanged(): Promise<() => void> { return () => {}; },
     async editGlobalCss() {},
     async editCustomCss() {},
-    async getBackupKeep(): Promise<number> {
+    async getBackupKeep() {
       return filePref("backup_keep").defaultValue;
     },
-    async setBackupKeep(): Promise<void> {},
+    async setBackupKeep() {},
     async getCaptureEnterFiles(): Promise<boolean> {
       return filePref("capture_enter_files").defaultValue;
     },
@@ -406,7 +405,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async saveWorkspaces(data) {
       mockWorkspaces = data; return "durable";
     },
-    async gpuEnv(): Promise<GpuEnv> {
+    async gpuEnv() {
       return { software_forced: false, appimage: false, flatpak: false, packaged: false, portable: false };
     },
     async takeDataHomeFallbackNotice() {
@@ -441,32 +440,32 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async applySpellcheck() { /* no native webview in the mock */ },
     // A representative set so the picker renders in the browser mock / harness.
     async listSpellcheckDictionaries() { return ["cs_CZ", "de_DE", "en_GB", "en_US", "fr_FR", "sk_SK"]; },
-    async debugInfo(): Promise<DebugInfo> { return { enabled: false, path: "", recorderActive: false, previousExitUnclean: false }; },
-    async debugLog(_line: string): Promise<void> { /* no-op in the browser mock */ },
-    async diagnosticReport(): Promise<DiagnosticReport> { return { text: JSON.stringify({ schemaVersion: 1, sessions: { current: mockDiagnostics.map((kind) => ({ event: "frontend", kind })) } }, null, 2), suggestedFileName: "tine-diagnostics.json" }; },
-    async saveDiagnosticReport(): Promise<boolean> { return false; },
-    async clearDiagnostics(): Promise<void> { mockDiagnostics.length = 0; },
-    async createGraphVerification(): Promise<GraphVerificationReport> {
+    async debugInfo() { return { enabled: false, path: "", recorderActive: false, previousExitUnclean: false }; },
+    async debugLog(_line) { /* no-op in the browser mock */ },
+    async diagnosticReport() { return { text: JSON.stringify({ schemaVersion: 1, sessions: { current: mockDiagnostics.map((kind) => ({ event: "frontend", kind })) } }, null, 2), suggestedFileName: "tine-diagnostics.json" }; },
+    async saveDiagnosticReport() { return false; },
+    async clearDiagnostics() { mockDiagnostics.length = 0; },
+    async createGraphVerification() {
       const aggregateDigest = "0".repeat(64);
       const text = JSON.stringify({ schemaVersion: 1, tool: "tine-graph-bytes", algorithm: "sha256", complete: true, generatedAtUnixMs: Date.now(), files: [], aggregateDigest, errors: [] }, null, 2);
       return { text, suggestedFileName: "tine-graph-verification-mock.json", totalFiles: 0, totalBytes: 0, aggregateDigest, complete: true };
     },
-    async cancelGraphVerification(): Promise<void> {},
-    async saveGraphVerificationReport(): Promise<boolean> { return false; },
+    async cancelGraphVerification() {},
+    async saveGraphVerificationReport() { return false; },
     async onGraphVerificationProgress(): Promise<() => void> { return () => {}; },
-    async diagnosticSessionActive(): Promise<void> { /* no session marker in the mock */ },
-    async diagnosticFrontendEvent(kind: DiagnosticFrontendKind): Promise<void> { mockDiagnostics.push(kind); },
+    async diagnosticSessionActive() { /* no session marker in the mock */ },
+    async diagnosticFrontendEvent(kind) { mockDiagnostics.push(kind); },
     async localClock() {
       const now = Date.now();
       return { offset_minutes: -new Date(now).getTimezoneOffset(), unix_ms: now };
     },
-    async appArchitecture(): Promise<string> { return "x86_64"; },
+    async appArchitecture() { return "x86_64"; },
     async watcherLatencyRecent() { return []; },
     // PDF highlight records are host state; the `hls__` page is graph text the desktop writes.
-    async readHighlights(pdf: string): Promise<Highlight[]> {
+    async readHighlights(pdf) {
       return mockHighlights[pdf]?.highlights ?? [];
     },
-    async openPdf(pdf: string, label: string): Promise<PdfState> {
+    async openPdf(pdf, label) {
       const current = mockHighlights[pdf] ?? { label, highlights: [] };
       return {
         highlights: current.highlights,
@@ -474,13 +473,13 @@ export function mockBackend(options: MockOptions = {}): Backend {
         scale: current.scale ?? null,
       };
     },
-    async writeHighlights(pdf: string, label: string, highlights: Highlight[], _baseHighlights: Highlight[]): Promise<Highlight[]> {
+    async writeHighlights(pdf, label, highlights, _baseHighlights) {
       return (mockHighlights[pdf] = { ...mockHighlights[pdf], label, highlights }).highlights;
     },
-    async savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, _bytes: Uint8Array): Promise<string> {
+    async savePdfAreaImage(pdf, page, id, stamp, _bytes) {
       return `${pdf.replace(/\.pdf$/i, "")}/${page}_${id}_${stamp}.png`;
     },
-    async rollbackPdfAreaImage(): Promise<void> {},
+    async rollbackPdfAreaImage() {},
   };
 
   // Anything else is a store write path or a native answer (rename, merge,

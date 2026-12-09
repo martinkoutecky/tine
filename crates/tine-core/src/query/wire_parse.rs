@@ -21,6 +21,7 @@ use tine_query::{FormFamily, QueryInput};
 /// splitter, in Rust, so the frontend's own splitters can be deleted in P0-ts
 /// (X4, W2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum QueryTextDialect {
     Og,

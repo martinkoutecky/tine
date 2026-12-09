@@ -18,7 +18,8 @@ import { setWorkflow } from "../ui";
 import type { BlockDto } from "../types";
 import type { CellView } from "./cellPresentation";
 import type { ViewSettings } from "../query";
-import { computeSheetExport, computeSheetExports, type QuerySource, type SheetExport, type SheetInput } from "./staticExport";
+import { computeSheetExport, computeSheetExports, type SheetExport, type SheetInput } from "./staticExport";
+import type { QuerySource } from "../ipc.gen";
 
 const NOW = new Date(2026, 8, 29, 12, 0, 0);
 
@@ -219,7 +220,7 @@ function queryInputOf(fx: QueryFixture): SheetInput {
     page: "Sheet", path: [0], fp: "fp", omitted: 0,
     owner: dto(fx.owner),
     rows: [],
-    query: { fp: "qfp", presentation: fx.presentation ?? null, view: fx.view ?? {}, pages: fx.rows.map((r) => r.page), rows },
+    query: { fp: "qfp", presentation: fx.presentation ?? null, view: { sort: [], columns: [], aggregates: [], ...fx.view }, pages: fx.rows.map((r) => r.page), rows },
   };
 }
 

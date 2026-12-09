@@ -13,11 +13,12 @@ let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 function prepared(id: string): QuickSharePrepared {
-  return { prepareId: id, shareId: id, preview: { title: id, pages: [], leftOut: [], payloadBytes: 1, envelopeBytes: 1 },
-    membership: { added: [`${id} new page`], removed: ["old page"] } };
+  return { prepareId: id, shareId: id, preview: { title: id, pages: [], leftOut: [], payloadBytes: 1, envelopeBytes: 1,
+    includeComments: true, configSettingsOmitted: false },
+    membership: { added: [`${id} new page`], removed: ["old page"], currentSnapshotAt: "2026-10-25T12:00:00Z" } };
 }
 function mount() {
-  vi.spyOn(backend(), "quickShareList").mockResolvedValue({ error: null, account: { login: "octo", accountId: 7 },
+  vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, error: null, account: { login: "octo", accountId: 7 },
     shares: ["first", "second", "bad"].map(id => ({ shareId: id, state: "live", login: "octo", gistId: id,
       title: id, pages: 1, createdAt: "today", accountMatches: true })) });
   vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query: {} } as never);

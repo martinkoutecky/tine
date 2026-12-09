@@ -1,6 +1,7 @@
 // TS mirrors of the Rust DTOs (crates/logseq-core/src/model.rs).
 
-export type PageKind = "journal" | "page";
+import type { CompletionPageEntry, GraphMeta as NativeGraphMeta, JournalTitleSetting, ObjectiveMatchClass, PageKind } from "./ipc.gen";
+export type { PageKind, Served } from "./ipc.gen";
 
 export interface BlockDto {
   id: string;
@@ -40,75 +41,12 @@ export interface BlockPreview {
   truncated: number;
 }
 
-/** One rendered query macro requested by a Copy / Export session. */
-export interface QueryExportSpec {
-  key: string;
-  query: string;
-  /** Dialect of `query`; the `tine-query` macro is TQL. Absent means OG. */
-  dialect?: "og" | "tql";
-}
-
-/** Native hierarchy projection for one query macro. */
-export interface QueryExportResult {
-  key: string;
-  groups: RefGroup[];
-  shown: number;
-  total: number;
-  omitted_nodes: number;
-}
-
-/** Every result in this batch shared one native root/node/byte budget. */
-export interface QueryExportBatch {
-  results: QueryExportResult[];
-  omitted_queries: number;
-}
-
-/** One reviewed query publication over the same text and host properties sent
- * to `parseQuery`. Publication writes a graph query leaf, preserves replaced
- * output in recovery and refuses a changed source fingerprint. */
-export interface QueryPublicationRequest {
-  includeComments?: boolean;
-  argument: string;
-  dialect: import("./query").QueryTextDialect;
-  properties: [string, string][];
-  currentPage?: string | null;
-  textualCurrentPage?: string;
-  hostBlockId?: string | null;
-  folder?: string | null;
-  replace?: boolean;
-  assetBudgetBytes?: number | null;
-  /** "Include the query text" (off by default): only then does the export carry the query itself. */
-  includeQueryText?: boolean;
-  name: string;
-}
-
-export interface QueryPublicationPlan {
-  includeComments?: boolean;
-  usesCurrentPage?: boolean;
-  anchor: "block" | "page";
-  rowCount: number;
-  pages: { name: string; path: string; journal: boolean }[];
-  /** Selected by the query but not exported: `public:: false` pages and the exports page. */
-  leftOut: { name: string; path: string; reason: "private" | "exportsPage" }[];
-  /** The query's own page is among the exported pages. */
-  selectsHostPage: boolean;
-  folder: string;
-  path: string;
-  exists: boolean;
-  suggestedFolder: string | null;
-  fingerprint: string;
-  /** Names in the existing leaf snapshot, excluding its synthetic home; absent when unavailable. */
-  previousPages?: string[] | null;
-}
-
-export interface PublicationReceipt {
-  path: string;
-  pages: number;
-  files: number;
-  retired: string | null;
-  warnings: string[];
-}
-
+export type {
+  QueryExportBatch, QueryExportResult, QueryExportSpec,
+  QueryExportRequest as QueryPublicationRequest,
+  QueryExportPlan as QueryPublicationPlan,
+  ExportReceipt as PublicationReceipt,
+} from "./ipc.gen";
 /** On-disk page format: markdown (default) or org. */
 export type Format = "md" | "org";
 
@@ -395,7 +333,6 @@ export interface PageInventoryDelta {
   entries: PageInventoryEntry[];
 }
 
-export interface Served<T> { rev: string; answer: T }
 
 /** `page_inventory` result. */
 export interface PageInventory {
@@ -435,19 +372,6 @@ export interface JournalFeedPage {
   unreadable?: string[];
 }
 
-export interface GuidePage {
-  title: string;
-  markdown: string;
-  page: PageDto;
-}
-
-export interface GuideCopyResult {
-  name: string;
-  created: boolean;
-  created_pages?: string[];
-  skipped_pages?: string[];
-  copied_assets?: string[];
-}
 
 export interface TemplateDto {
   name: string;
@@ -457,16 +381,7 @@ export interface TemplateDto {
   kind: PageKind;
 }
 
-export interface PageEntry {
-  /** Request-local completion evidence; absent on ordinary page inventories. */
-  match_class?: ObjectiveMatchClass;
-  name: string;
-  kind: PageKind;
-  date_key: number | null;
-  /** Graph-root-relative path of this specific file. Use it to open basename
-   *  collisions without re-resolving by display name. */
-  path: string;
-}
+export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<CompletionPageEntry, "match_class">>;
 
 /** An orphaned asset file (no block references it) — for the cleanup UI. */
 export interface AssetInfo {
@@ -707,7 +622,6 @@ export interface MatchEvidence {
   score?: number;
 }
 
-export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 
 export interface QueryDiagnostic {
   code: string;
@@ -770,119 +684,14 @@ export interface QueryPageScope {
   path?: string;
 }
 
-export interface GraphMeta {
-  default_journal_queries: { title: string | null; body: string; error: string | null; seed?: string | null }[];
-  disable_scheduled_and_deadline_query: boolean;
-  scheduled_future_days: number | null;
-  journal_config_diagnostics: string[];
-  journal_title_format_refusal?: "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day" | null;
-  root: string;
-  /** Presentation only; root remains the canonical graph identity. */
-  display_root: string;
-  preferred_workflow: "now" | "todo";
-  shortcuts: Record<string, import("./shortcutBindings").ShortcutBinding>;
-  start_of_week: number; // Logseq :start-of-week, 0=Monday … 6=Sunday
-  block_hidden_properties: string[];
-  /** `:property-pages/enabled?`. */
-  property_pages_enabled: boolean;
-  /** config.edn `:ref/linked-references-collapsed-threshold` (0 = always collapsed). */
-  linked_references_collapsed_threshold: number;
-  /** config.edn `:ref/default-open-blocks-level` (any integer): references and
-   *  query results fold a block at this level or deeper that has children; level 1 is the hit. */
-  ref_default_open_blocks_level: number;
-  default_journal_template: string | null;
-  /** `:feature/enable-journals?`. False swaps the sidebar's Journals entry for
-   *  the configured home page. */
-  enable_journals: boolean;
-  /** Normalized property keys whose comma items render as page links (OG
-   *  `separated-by-commas?`). */
-  linkable_property_keys: string[];
-  /** config.edn `:default-home {:page "..."}`; null = no home page. */
-  default_home: string | null;
-  favorites: string[];
-  /** `:tine/favorites-page`: the page holding the Favorites arrangement. */
-  favorites_page: string | null;
-  /** OG `:mobile {:gestures/disabled-in-block-with-tags [..]}`: tags that turn the
-   *  block swipe gestures off inside a block carrying them. */
-  mobile_gestures_disabled_in_block_with_tags: string[];
-  /** OG `:quick-capture-templates {:text "…"}`; null = OG default (shareShape.ts). */
-  quick_capture_template_text: string | null;
-  /** OG `:quick-capture-templates {:media "…"}`; null = OG default (shareShape.ts). */
-  quick_capture_template_media: string | null;
-  /** OG `:quick-capture-options {:default-page "…"}`: where a Quick Capture without a title goes. */
-  quick_capture_default_page: string | null;
-  /** OG `:quick-capture-options {:insert-today? true}`: untitled captures go to today's journal, ahead of the default page. */
-  quick_capture_insert_today: boolean;
-  /** OG `:quick-capture-options {:redirect-page? true}`: open the page a capture landed on. */
-  quick_capture_redirect_page: boolean;
-  journal_page_title_format: string; // :journal/page-title-format
-  journal_file_name_format: string; // :journal/file-name-format
-  /** Effective :file/name-format, resolved by Rust. */
-  file_name_format: "legacy" | "triple-lowbar";
-  preferred_format: Format; // :preferred-format — new pages/journals ("md" | "org")
-  macros: Record<string, string>; // :macros — user text-substitution macros ($1..$N)
-  enable_timetracking: boolean; // :feature/enable-timetracking?
-  enable_search_remove_accents: boolean; // :feature/enable-search-remove-accents?
-  show_brackets: boolean; // :ui/show-brackets?
-  /** Effective :ui/enable-tooltip? (page, tag and block-reference previews), resolved by Rust. */
-  enable_tooltip: boolean;
-  /** Effective :shortcut/doc-mode-enter-for-new-block?, resolved by Rust. */
-  doc_mode_enter_for_new_block: boolean;
-  /** Effective :editor/logical-outdenting?, resolved by Rust. */
-  logical_outdenting: boolean;
-  logbook_with_second_support: boolean; // :logbook/settings :with-second-support?
-  logbook_enabled_in_timestamped_blocks: boolean;
-  logbook_enabled_in_all_blocks: boolean;
-  guide_announced: boolean; // :tine/guide-announced?
-}
+
+/** Local metadata also holds the nullable refusal returned by the journal setting write. */
+export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
+  & Partial<Pick<JournalTitleSetting, "journal_title_format_refusal">>;
 
 /** The graph's config settings in `GraphMeta`, without its identity. Before a graph's meta arrives, `graphConfig()`
  *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */
 export type GraphConfig = Omit<GraphMeta, "root" | "display_root">;
 
-export type JournalTitleSetting = Required<Pick<GraphMeta, "journal_page_title_format" | "journal_title_format_refusal" | "journal_config_diagnostics">>;
 
-export interface Rect {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  /** Coordinate-space dimensions from a current Logseq PDF sidecar. Absent on
-   * rectangles written by older Tine versions, which already use page space. */
-  source_width?: number;
-  source_height?: number;
-}
-
-export interface Highlight {
-  id: string;
-  page: number;
-  position: { page: number; bounding: Rect; rects: Rect[] };
-  color: string;
-  text: string | null;
-  image: number | null;
-}
-
-export interface PdfState {
-  highlights: Highlight[];
-  page: number | null;
-  scale: number | null;
-}
-
-/** Options for the print-to-PDF export (chosen in the pre-export dialog). Field
- *  names are snake_case to match the Rust `PrintOpts` serde deserialization. */
-export interface PrintOpts {
-  include_comments?: boolean;
-  /** Expand `collapsed:: true` blocks (true = print the whole page). */
-  expand_collapsed: boolean;
-  /** Base body font size, px. */
-  font_px: number;
-  /** Page margin, mm (all four sides). */
-  margin_mm: number;
-}
-/** A title-named journal file and the date name it would get (proposed only). */
-export type JournalFilenameMigration = { from: string; to: string };
-
-export type JournalMigrationResult = {
-  migrated: number;
-  skipped: { file: string; reason: string }[];
-};
+export type { PrintOpts } from "./ipc.gen";

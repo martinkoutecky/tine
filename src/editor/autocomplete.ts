@@ -10,7 +10,7 @@ import { searchFold } from "../query";
 import { pageIdentityKey } from "../pageIdentity";
 import type { Format } from "../render/ast";
 import { referenceCompletion } from "./referenceCompletion";
-import type { ObjectiveMatchClass } from "../types";
+import type { ObjectiveMatchClass } from "../ipc.gen";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {

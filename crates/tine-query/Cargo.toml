@@ -7,7 +7,11 @@ license.workspace = true
 [lib]
 doctest = false
 
+[features]
+ts = ["dep:ts-rs"]
+
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-text = { path = "../tine-text" }

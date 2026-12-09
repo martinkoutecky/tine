@@ -10,6 +10,7 @@ use crate::render::{self, RenderGraph, SheetInput};
 /// sheet's rows on any other page are never handed to the app, so no cell, count
 /// or aggregate can carry them. Print has no page admission boundary.
 #[derive(Clone, Debug, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SheetScope {
     /// `publish_live`: the public pages, or every page when `all_pages`.
@@ -17,12 +18,14 @@ pub enum SheetScope {
     Live {
         all_pages: bool,
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
         include_comments: Option<bool>,
     },
     /// Single-page print, with the same content projection as its renderer.
     #[serde(rename_all = "camelCase")]
     Print {
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
         include_comments: Option<bool>,
     },
     /// `publish_query`: the pages the reviewed query selects.

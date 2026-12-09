@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { readFileSync } from "node:fs";
+import { useEditorKind } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../components/ContextMenu";
@@ -11,7 +12,8 @@ import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
 import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { editingId, endEdit } from "../editorController";
+import { setGraphMeta } from "../graphSession";
+import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
@@ -45,6 +47,7 @@ afterEach(() => {
   resetCellSelectionForTests();
   resetCommentAuthorNameForTests();
   resetCommentNamePromptForTests();
+  setGraphMeta(null);
   setFocusedPaneId("main");
   resetStore();
   document.body.innerHTML = "";
@@ -155,6 +158,93 @@ function setup(): { root: HTMLDivElement; dispose: () => void } {
   disposeKeys = installKeybindings();
   return mount(() => <Block id="grid" />);
 }
+
+describe.each(["textarea", "cm6"] as const)("grid Enter in %s", kind => {
+  useEditorKind(kind);
+  it.each([
+    ["literal line", "Title\n$$\n1+1\n$$", 11, "Title\n$$\n1+\n1\n$$", null],
+    ["at a line boundary", "First\nSecond", 5, "First", "Second"],
+    ["after a line boundary", "First\nSecond", 6, "First", "Second"],
+  ] as const)("%s", async (_label, raw, caret, kept, tail) => {
+    loadSheetDoc();
+    setDoc("byId", "c1", "raw", raw);
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <Block id="grid" />);
+    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    keydown(window, "Enter");
+    await tick();
+    const editor = activeEditor(root);
+    expect(editor.kind).toBe(kind);
+    editor.select(caret);
+    keydown(editor, "Enter");
+    await tick();
+    expect(doc.byId.c1.raw).toBe(kept);
+    const child = doc.byId.c1.children[0];
+    if (tail === null) {
+      expect(child).toBeUndefined();
+      expect(editingId()).toBe("c1");
+    } else {
+      expect(doc.byId[child].raw).toBe(tail);
+      expect(editingId()).toBe(child);
+      expect(activeEditor(root).selection()).toEqual([0, 0]);
+    }
+    expect(undo()).toBe(true);
+    expect(doc.byId.c1.raw).toBe(raw);
+    expect(doc.byId.c1.children).toEqual([]);
+  });
+
+  it.each([
+    ["regrouped property", "md", "Alpha\nid:: retained", "Alpha\nstatus:: open\nBody prefix\npriority:: high",
+      "Alpha\nstatus:: open\nid:: retained\nBody pref", "ix\npriority:: high", "grid"],
+    ["Markdown built-in", "md", "Alpha", "Alpha\nid:: authored-id\nBody prefix", "Alpha\nid:: authored-id\nBody pref", "ix", "grid"],
+    ["sheet property", "md", "Alpha", "Alpha\ntine.custom:: authored\nBody prefix", "Alpha\ntine.custom:: authored\nBody pref", "ix", "grid"],
+    ["configured property", "md", "Alpha", "Alpha\nsecret:: authored\nBody prefix", "Alpha\nsecret:: authored\nBody pref", "ix", "grid"],
+    ["Org drawer", "org", "Alpha",
+      "Alpha 🗺\n:PROPERTIES:\n:ID: authored-id\n:END:\nBody prefix\n:PROPERTIES:\n:priority: high\n:END:",
+      "Alpha 🗺\n:PROPERTIES:\n:ID: authored-id\n:END:\nBody pref", "ix\n:PROPERTIES:\n:priority: high\n:END:", "grid"],
+    ...(["md", "org"] as const).map(format => {
+      const drawer = "Alpha\n:LOGBOOK:\nCLOCK: [2026-12-08 Tue 12:00]\n:END:\nBody pref";
+      return ["LOGBOOK", format, "Alpha", drawer + "ix", drawer, "ix", "grid"] as const;
+    }),
+    ["regrouped property after selection", "md", "Alpha\nid:: retained",
+      "Alpha\nstatus:: open\nBody prefXXix\npriority:: high", "Alpha\nstatus:: open\nid:: retained\nBody pref", "ix\npriority:: high", "grid"],
+    ["hidden row formed by selection", "md", "Alpha", "Alpha\nBody prefix\nid:XX: authored-id",
+      "Alpha\nBody prefix\nid:: authored-id", "", "grid"],
+    ["regrouped property in the outline", "md", "Alpha\nid:: retained", "Alpha\nstatus:: open\nBody prefix\npriority:: high",
+      "Alpha\nstatus:: open\nid:: retained\nBody pref", "ix\npriority:: high", "outline"],
+    ["hidden comment context in the outline", "md", "Alpha\ntine.quote:: old", "Alpha\nBody prefix\ntine.quote-prefix:: new",
+      "Alpha\nBody pref\ntine.quote-prefix:: new\ntine.quote:: old", "ix", "outline"],
+  ] as const)("cuts the buffer on screen with %s (%s)", async (_label, format, initial, draft, kept, tail, surface) => {
+    loadSheetDoc();
+    setGraphMeta({ block_hidden_properties: ["secret"] } as Parameters<typeof setGraphMeta>[0]);
+    setDoc("pages", 0, "format", format);
+    if (format === "org") setDoc("byId", "grid", "raw", "Grid\n:PROPERTIES:\n:tine.view: grid\n:END:");
+    const id = surface === "grid" ? "c1" : "before";
+    setDoc("byId", id, "raw", initial);
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <Block id={surface === "grid" ? "grid" : id} />);
+    if (surface === "grid") {
+      setCellSel({ gridId: "grid", row: 0, col: 0 });
+      keydown(window, "Enter");
+    } else startEditing(id, 0);
+    await tick();
+    const editor = activeEditor(root);
+    editor.input(draft);
+    expect(editor.value()).toBe(draft);
+    const before = doc.byId[id].raw;
+    const selection = draft.indexOf("XX");
+    const caret = selection < 0 ? draft.indexOf("Body pref") + "Body pref".length : selection;
+    editor.select(caret, caret + (selection < 0 ? 0 : 2));
+    keydown(editor, "Enter");
+    await tick();
+    const child = surface === "grid" ? doc.byId[id].children[0] : doc.pages[0].roots[1];
+    expect([doc.byId[id].raw, doc.byId[child]?.raw]).toEqual([kept, tail]);
+    expect(editingId()).toBe(child);
+    expect(undo()).toBe(true);
+    expect(doc.byId[id].raw).toBe(before);
+    expect(doc.byId[child]).toBeUndefined();
+  });
+});
 
 function tick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
