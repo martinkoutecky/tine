@@ -53,12 +53,12 @@ pub(crate) fn usable_last_graph_path(path: Option<String>) -> Option<String> {
     path.filter(|root| Store::canonical_root(Path::new(root)).is_ok())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn startup_graph_path(app: tauri::AppHandle) -> Option<String> {
     resolve_root("").or_else(|| usable_last_graph_path(crate::settings::last_graph_path(&app)))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn capture_target(state: State<'_, AppState>) -> Result<String, String> {
     capture_target_for_state(&state)
 }
@@ -79,6 +79,7 @@ fn capture_target_for_state(state: &AppState) -> Result<String, String> {
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct CaptureGraphBindingResult {
     pub(crate) binding_generation: u64,
     pub(crate) meta: GraphMeta,
@@ -104,7 +105,7 @@ pub(crate) fn refresh_capture_graph_binding(
 /// never become a second owner/writer for the graph root. Do not choose again
 /// here: the frontend must receive the exact target/generation selected for
 /// this show, so an old asynchronous activation cannot retarget itself.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn capture_graph_binding(
     window: tauri::WebviewWindow,
     state: State<'_, AppState>,
@@ -256,6 +257,7 @@ pub(crate) fn forget_launch_checkpoint(app_data: Option<&Path>, root: &str) {
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct GraphAccessInspection {
     graph_root: String,
     display_graph_root: String,
@@ -268,7 +270,7 @@ pub(crate) struct GraphAccessInspection {
 /// Inspect graph access before binding it to a window. This is intentionally a
 /// separate, read-only command so the frontend can show the resolved external
 /// target and obtain informed consent before any graph/asset operation begins.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn inspect_graph_access(
     path: String,
     app: tauri::AppHandle,
@@ -298,7 +300,7 @@ pub(crate) fn inspect_graph_access(
 
 /// Persist consent only if the submitted target still exactly matches the
 /// graph's live canonical assets target (TOCTOU/retarget guard).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn approve_external_assets(
     graph_root: String,
     assets_path: String,
@@ -338,7 +340,7 @@ fn approve_external_assets_blocking(
 /// down (~200 ms for a Ready graph on a copy of the anonymized graph) besides
 /// opening the new one. If the window closed while the open ran, the binding
 /// this open created is released again and the open reports an error.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn load_graph(
     path: String,
     relocated_from: Option<String>,
@@ -787,7 +789,7 @@ fn load_graph_with_relocation(
     })
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_graph_window(
     path: String,
     app: tauri::AppHandle,
@@ -890,6 +892,7 @@ pub(crate) fn config_problem(store: &Store) -> Option<ConfigProblem> {
 
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) enum LoadGraphResult {
     Loaded {
         meta: GraphMeta,
@@ -937,7 +940,7 @@ impl LoadGraphResult {
 /// return its root path for the frontend to open. Creates the named child of
 /// `dir`, reusing only an empty directory. Does NOT load the graph — the frontend
 /// calls `load_graph` with the returned path (matching the "open existing" flow).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn create_graph(dir: String, name: String) -> Result<CreatedGraph, String> {
     // Writes and fsyncs every demo page (R3): off the main thread.
     crate::state::off_ui(move || {
@@ -950,12 +953,13 @@ pub(crate) async fn create_graph(dir: String, name: String) -> Result<CreatedGra
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct CreatedGraph {
     root: String,
     display_root: String,
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn suggest_graph_name(dir: String) -> Result<String, String> {
     crate::state::off_ui(move || {
         tine_store::Store::suggest_graph_name(Path::new(&dir)).map_err(graph_creation_error)
@@ -1009,7 +1013,7 @@ pub(crate) fn app_platform() -> &'static str {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn default_graph_parent(app: tauri::AppHandle) -> Result<String, String> {
     let dir = app
         .path()
@@ -1096,6 +1100,82 @@ fn settle_launch_warm(work: impl FnOnce(), cancelled: impl Fn() -> bool, finish:
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn graph_window_replies_keep_nullable_keys_and_decimal_publication_revisions() {
+        use super::*;
+        use serde_json::{json, to_value};
+
+        let meta = || {
+            GraphMeta::from_config(
+                "graph".into(),
+                &tine_config::Config::default(),
+                &tine_config::date::JournalFormat::default(),
+            )
+        };
+        let loaded = to_value(LoadGraphResult::Loaded {
+            meta: meta(),
+            binding_generation: 19,
+            config_problem: None,
+            draft_status: Some(tine_store::DraftStatus::default()),
+            published_rev: Some(GraphRev::try_from("9007199254740993".to_owned()).unwrap()),
+        })
+        .unwrap();
+        assert_eq!(loaded["kind"], "loaded");
+        assert_eq!(loaded["binding_generation"], 19);
+        assert_eq!(loaded["published_rev"], "9007199254740993");
+        assert_eq!(
+            loaded["draft_status"],
+            json!({"unavailable": null, "unreadable": [], "unsaved": []})
+        );
+        assert_eq!(
+            loaded.as_object().unwrap().get("config_problem"),
+            Some(&serde_json::Value::Null)
+        );
+
+        let current = to_value(LoadGraphResult::AlreadyCurrent {
+            meta: meta(),
+            binding_generation: 19,
+            config_problem: None,
+            draft_status: None,
+            published_rev: None,
+        })
+        .unwrap();
+        assert_eq!(current["kind"], "already_current");
+        for field in ["config_problem", "draft_status", "published_rev"] {
+            assert_eq!(
+                current.as_object().unwrap().get(field),
+                Some(&serde_json::Value::Null)
+            );
+        }
+        assert_eq!(
+            to_value(LoadGraphResult::FocusedExisting {
+                window_label: "main".into()
+            })
+            .unwrap(),
+            json!({"kind": "focused_existing", "window_label": "main"})
+        );
+        assert_eq!(
+            to_value(CaptureGraphBindingResult {
+                binding_generation: 19,
+                meta: meta()
+            })
+            .unwrap(),
+            json!({"binding_generation": 19, "meta": loaded["meta"]})
+        );
+        assert_eq!(
+            to_value(GraphAccessInspection {
+                graph_root: "graph".into(),
+                display_graph_root: "Graph".into(),
+                wsl_rootfs: false,
+                external_assets_path: None,
+                display_external_assets_path: None,
+                approved: true,
+            })
+            .unwrap(),
+            json!({"graph_root": "graph", "display_graph_root": "Graph", "wsl_rootfs": false,
+            "external_assets_path": null, "display_external_assets_path": null, "approved": true})
+        );
+    }
 
     #[test]
     fn background_startup_result_is_owned_once_and_open_errors_reach_load() {

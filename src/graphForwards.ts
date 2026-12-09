@@ -2,9 +2,9 @@
  * commands (ADR 0081). The published export and the browser mock both spread
  * it, so a question the core answers has exactly one browser adapter. */
 import type { Backend } from "./backendInterface";
-import type { ConfigProblem } from "./backendTypes";
+import type { ConfigProblem, GraphMeta } from "./ipc.gen";
 import type { GraphRead } from "./publishedGraphRpc";
-import type { GraphMeta, PageRead, PageReadSource, RefGroup } from "./types";
+import type { PageRead, PageReadSource, RefGroup } from "./types";
 
 /** The graph's effective metadata and config read problem, as the desktop `load_graph` answers them. */
 export async function graphIdentity(graphRead: GraphRead) {

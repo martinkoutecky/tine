@@ -19,6 +19,7 @@ use tine_store::{Area, Content, Input, OpenError, PageHost, Store, TxOutcome, Wh
 use tine_store::io_error::{load_error, store_error, tx_error, why_error};
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GuideCopyResult {
     pub name: String,
     pub created: bool,

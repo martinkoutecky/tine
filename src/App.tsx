@@ -1,6 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { Commands } from "./ipc.gen";
-import type { ShortcutBinding } from "./shortcutBindings";
+import type { Commands, ShortcutBinding } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";

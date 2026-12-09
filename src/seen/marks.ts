@@ -1,7 +1,7 @@
 // Mapping a backend `SeenPageChanges` reply onto the rendered page (ADR 0079).
 // Pure: the backend addresses blocks by zero-based structural paths into the
 // snapshot the page sent; the snapshot carries the runtime ids.
-import type { SeenBlockPath, SeenPageChanges } from "../backendTypes";
+import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 
 export interface SnapshotNode {
   id: string;
@@ -39,7 +39,7 @@ export const emptyMarks = (): SeenMarks => ({
 });
 
 /** The node at `path` ([rootIndex, childIndex, ...]), or null when it does not exist. */
-export function nodeAtPath(roots: readonly SnapshotNode[], path: SeenBlockPath): SnapshotNode | null {
+export function nodeAtPath(roots: readonly SnapshotNode[], path: readonly number[]): SnapshotNode | null {
   let level: readonly SnapshotNode[] = roots;
   let found: SnapshotNode | null = null;
   for (const index of path) {

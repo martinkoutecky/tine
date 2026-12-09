@@ -652,6 +652,7 @@ pub struct PageDto {
 /// Effective graph settings returned when opening a store.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GraphMeta {
     /// Ordered Logseq default journal queries.
     pub default_journal_queries: Vec<tine_config::JournalQuery>,
@@ -664,6 +665,7 @@ pub struct GraphMeta {
     pub journal_config_diagnostics: Vec<String>,
     /// The reason the authored title pattern was refused, if the default applies.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub journal_title_format_refusal: Option<tine_config::JournalTitleFormatRefusal>,
     /// Canonical graph root for identity, persistence and OS handoff.
     pub root: String,
@@ -671,6 +673,7 @@ pub struct GraphMeta {
     pub display_root: String,
     /// "now" (LATER/NOW) or "todo" (TODO/DOING) — display form of the
     /// graph configuration's `Workflow`, not an independent edit setting.
+    #[cfg_attr(feature = "ts", ts(type = "\"now\" | \"todo\""))]
     pub preferred_workflow: String,
     /// Configured keyboard shortcuts.
     pub shortcuts: std::collections::HashMap<String, tine_config::ShortcutBinding>,
@@ -724,11 +727,13 @@ pub struct GraphMeta {
     /// or `"triple-lowbar"`. The frontend hands it to the shared link policy
     /// (`block_regions::reference_target_name` via wasm) so an Org
     /// `[[file:…]]` link names the page the store names that file.
+    #[cfg_attr(feature = "ts", ts(type = "\"legacy\" | \"triple-lowbar\""))]
     pub file_name_format: String,
     /// Format new pages/journals are created in (`"md"` or `"org"`), from
     /// `:preferred-format`. The frontend uses it to label the toggle and pick the
     /// new-page extension. This string reflects the graph configuration's
     /// `Format`; a page DTO's `format` reflects its physical file extension.
+    #[cfg_attr(feature = "ts", ts(type = "\"md\" | \"org\""))]
     pub preferred_format: String,
     /// User-defined `:macros {"name" "template"}` — the frontend substitutes
     /// `$1..$N` args into the template and renders the result as markdown.
@@ -890,6 +895,51 @@ impl GraphMeta {
 mod property_key_meta_tests {
     use super::GraphMeta;
     use tine_config::{date::JournalFormat, Config};
+
+    #[test]
+    fn graph_meta_serializes_config_choices_and_omits_an_absent_refusal() {
+        use tine_base::format::Format;
+        use tine_config::{FileNameFormat, JournalTitleFormatRefusal, ShortcutBinding, Workflow};
+
+        let mut config = Config::default();
+        let serialize = |config: &Config| {
+            serde_json::to_value(GraphMeta::from_config(
+                "graph".into(),
+                config,
+                &JournalFormat::default(),
+            ))
+            .unwrap()
+        };
+        let defaults = serialize(&config);
+        assert_eq!(defaults["preferred_workflow"], "now");
+        assert_eq!(defaults["preferred_format"], "md");
+        assert_eq!(defaults["file_name_format"], "legacy");
+        assert!(!defaults
+            .as_object()
+            .unwrap()
+            .contains_key("journal_title_format_refusal"));
+
+        config.preferred_workflow = Workflow::Todo;
+        config.preferred_format = Format::Org;
+        config.file_name_format = FileNameFormat::TripleLowbar;
+        config.journal_title_format_refusal = Some(JournalTitleFormatRefusal::MissingYear);
+        config
+            .shortcuts
+            .insert("single".into(), ShortcutBinding::Single("x".into()));
+        config.shortcuts.insert(
+            "many".into(),
+            ShortcutBinding::Multiple(vec!["x".into(), "y".into()]),
+        );
+        let configured = serialize(&config);
+        assert_eq!(configured["preferred_workflow"], "todo");
+        assert_eq!(configured["preferred_format"], "org");
+        assert_eq!(configured["file_name_format"], "triple-lowbar");
+        assert_eq!(configured["journal_title_format_refusal"], "missing-year");
+        assert_eq!(
+            configured["shortcuts"],
+            serde_json::json!({"single": "x", "many": ["x", "y"]})
+        );
+    }
 
     #[test]
     fn journals_switch_and_comma_linked_keys_reach_the_frontend() {

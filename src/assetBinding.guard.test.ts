@@ -32,10 +32,14 @@ it("all asset writes and OS handoffs require an intent-time binding generation",
       // approve_external_assets runs before a graph is bound: it names its root explicitly.
       !/^(?:read_|stream_|list_|asset_trash_stats|detect_|approve_external_assets$)/.test(name));
   expect(assetCommands.sort()).toEqual([...commands, ...captureCommands].sort());
-  for (const name of captureCommands) {
+  const generated = source("src/ipc.gen.ts").split("export type ByHandCommand")[0];
+  for (const name of [...commands, ...captureCommands]) {
+    const typeArgument = new RegExp(`^  ${name}:`, "m").test(generated) ? "" : "<[^>]+>";
     expect(backend, `${name} must use the fail-closed assetCall boundary`).toMatch(
-      new RegExp(`this\\.assetCall<[^>]+>\\("${name}"`),
+      new RegExp(`this\\.assetCall${typeArgument}\\("${name}"`),
     );
+  }
+  for (const name of captureCommands) {
     const body = commandBodies.find((match) => match[1] === name)?.[0];
     expect(body, `${name} must resolve only the bound capture graph`).toMatch(
       /capture_asset_slot\(&state, window\.label\(\), binding_generation\)\?/,
@@ -43,9 +47,6 @@ it("all asset writes and OS handoffs require an intent-time binding generation",
     expect(body, `${name} must not take generic graph access`).not.toMatch(/GraphContext|slot_for_context/);
   }
   for (const name of commands) {
-    expect(backend, `${name} must use the fail-closed assetCall boundary`).toMatch(
-      new RegExp(`this\\.assetCall<[^>]+>\\("${name}"`),
-    );
     const body = commandBodies.find((match) => match[1] === name)?.[0];
     expect(body, `${name} must use GraphContext's stale-binding refusal`).toMatch(/state: GraphContext<'_>/);
     expect(body).toMatch(/slot_for_context\(&state\)\?/);

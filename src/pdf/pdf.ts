@@ -1,7 +1,7 @@
 import { pdf_asset_key } from "../render/wasm/lsdoc_wasm.js";
 // PDF geometry and presentation; resource identity comes from the Rust door.
 
-import type { Highlight, Rect } from "../types";
+import type { Highlight, Rect } from "../ipc.gen";
 
 export interface PdfPageDimensions {
   w: number;

@@ -18,12 +18,14 @@ static RECORD_LOCK: Mutex<()> = Mutex::new(());
 type BlockPath = Vec<usize>;
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenBlock {
     pub block_path: Vec<usize>,
     pub persisted_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenRemoved {
     pub text: String,
     pub baseline_block_path: Vec<usize>,
@@ -32,6 +34,7 @@ pub struct SeenRemoved {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenChanges {
     pub available: bool,
     pub reason: Option<String>,

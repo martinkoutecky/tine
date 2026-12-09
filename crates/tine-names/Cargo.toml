@@ -14,9 +14,11 @@ publish = false
 doctest = false
 
 [features]
+ts = ["dep:ts-rs"]
 test-faults = ["tine-base/test-faults"]
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-outline = { path = "../tine-outline" }

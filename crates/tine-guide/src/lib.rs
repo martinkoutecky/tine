@@ -10,9 +10,11 @@ use tine_core::model::PageDto;
 use tine_core::projection::markdown_page_dto;
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GuidePage {
     pub title: String,
     pub markdown: String,
+    #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").PageDto"))]
     pub page: PageDto,
 }
 
@@ -3084,3 +3086,18 @@ mod asset_manifest_tests {
 
 #[cfg(test)]
 mod rename_merge_guide_tests;
+
+#[cfg(test)]
+mod guide_wire_tests {
+    #[test]
+    fn bundled_guide_serializes_its_page_dto() {
+        let page = super::bundled_guide_pages().into_iter().next().unwrap();
+        let payload = serde_json::to_value(&page).unwrap();
+        assert_eq!(payload["title"], page.title);
+        assert_eq!(payload["markdown"], page.markdown);
+        assert_eq!(payload["page"], serde_json::to_value(&page.page).unwrap());
+        assert_eq!(payload["page"]["format"], "md");
+        assert_eq!(payload["page"]["guide"], true);
+        assert!(payload["page"]["blocks"].is_array());
+    }
+}

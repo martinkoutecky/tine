@@ -100,24 +100,18 @@ mod webview2_args;
 mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
-use capture_asset::{capture_import_asset, capture_save_asset};
 use commands::{
-    apply_journal_filename_migrations, asset_trash_stats, block_referrers, capture_quick_switch,
-    copy_guide_into_graph, detect_media_editor, edit_asset_external, empty_asset_trash,
-    export_query_subtrees, get_backlink_filter_context, get_backlinks, get_page, get_page_by_path,
-    get_unlinked_refs, guide_pages, import_asset, import_native_capture, journal_content_days,
-    journal_day, journal_feed_page, list_journal_conflicts, list_journal_filename_migrations,
-    list_orphan_assets, list_template_names, list_templates, merge_duplicate_journal_day,
-    merge_pages, open_asset, open_graph_file, open_page_file, open_pdf, page_alias_group,
-    page_icons, page_inventory, page_modified, page_print_html, preview_block, query_facets,
-    quick_switch, read_asset, read_asset_range, read_highlights, read_journal_file,
-    read_local_image, read_text_file, register_unlinked_reference, rename_file_to_page,
-    rename_offer, rename_page, resolve_block, resolve_blocks, resolve_page, run_graph_search,
-    save_asset, save_pdf_area_image, search, set_default_journal_template,
-    set_doc_mode_enter_for_new_block, set_enable_tooltip, set_guide_announced,
-    set_journal_title_format, set_logical_outdenting, set_preferred_format, set_preferred_workflow,
-    set_show_brackets, set_start_of_week, set_timetracking_enabled, stat_asset, stream_asset_path,
-    trash_asset, trash_journal_file, write_highlights,
+    asset_trash_stats, block_referrers, detect_media_editor, edit_asset_external,
+    empty_asset_trash, export_query_subtrees, get_backlink_filter_context, get_backlinks, get_page,
+    get_page_by_path, get_unlinked_refs, import_asset, import_native_capture, journal_content_days,
+    journal_day, journal_feed_page, list_journal_conflicts, list_orphan_assets,
+    list_template_names, list_templates, merge_duplicate_journal_day, merge_pages, open_asset,
+    open_graph_file, open_page_file, page_alias_group, page_icons, page_inventory, page_modified,
+    page_print_html, preview_block, query_facets, quick_switch, read_asset, read_asset_range,
+    read_journal_file, read_local_image, read_text_file, register_unlinked_reference,
+    rename_file_to_page, rename_offer, rename_page, resolve_block, resolve_blocks, resolve_page,
+    run_graph_search, save_asset, search, stat_asset, stream_asset_path, trash_asset,
+    trash_journal_file,
 };
 use concord::{
     conflict_inventory, duplicate_journal_diff, live_conflict_diff, merge_live_conflict,
@@ -125,12 +119,7 @@ use concord::{
     sync_conflict_diff, trash_sync_conflict, vcs_marker_conflict_diff,
 };
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
-use graph::{
-    app_platform, approve_external_assets, capture_graph_binding, capture_target, create_graph,
-    default_graph_parent, inspect_graph_access, load_graph, local_clock, open_graph_window,
-    startup_graph_path, suggest_graph_name,
-};
-use pdf_crop_rollback::rollback_pdf_area_image;
+use graph::{app_platform, local_clock, open_graph_window};
 use platform::{copy_image_to_clipboard, open_external};
 use plugins::read_plugin_entry;
 use query_export::{publish_live, publish_query, publish_query_plan, sheet_export_inputs};
@@ -138,7 +127,6 @@ use query_ir::{
     query_explain_empty, query_og_expressible, query_parse, query_print, query_registry, query_run,
     register_query_subscription, tag_table_available, tagged_pages,
 };
-use settings::{set_default_home, set_favorites};
 use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
 use state::AppState;
 #[cfg(desktop)]
@@ -478,7 +466,7 @@ fn activate_capture_window(app: &tauri::AppHandle, show_generation: u64) {
     });
 }
 
-#[tauri::command]
+#[tine_interface::command]
 fn capture_frontend_ready(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
@@ -703,22 +691,52 @@ tine_interface::commands! {
         flight::save_diagnostic_report,
         tray::tray_apply,
         tray::request_app_quit,
+        graph::load_graph,
+        graph::inspect_graph_access,
+        graph::approve_external_assets,
+        graph::open_graph_window,
+        graph::startup_graph_path,
+        graph::capture_target,
+        capture_receipts::capture_receipt,
+        graph::capture_graph_binding,
+        capture_frontend_ready,
+        graph::create_graph,
+        graph::suggest_graph_name,
+        graph::default_graph_parent,
+        commands::guide_pages,
+        commands::copy_guide_into_graph,
+        settings::set_favorites,
+        settings::set_default_home,
+        commands::set_preferred_workflow,
+        commands::set_timetracking_enabled,
+        commands::set_show_brackets,
+        commands::set_enable_tooltip,
+        commands::set_doc_mode_enter_for_new_block,
+        commands::set_logical_outdenting,
+        commands::set_guide_announced,
+        commands::set_preferred_format,
+        commands::set_journal_title_format,
+        commands::set_default_journal_template,
+        commands::set_start_of_week,
+        commands::list_journal_filename_migrations,
+        commands::apply_journal_filename_migrations,
+        commands::capture_quick_switch,
+        capture_asset::capture_import_asset,
+        capture_asset::capture_save_asset,
+        commands::read_highlights,
+        commands::open_pdf,
+        commands::write_highlights,
+        commands::save_pdf_area_image,
+        pdf_crop_rollback::rollback_pdf_area_image,
+        seen::get_page_changes,
+        seen::get_page_last_changed,
+        seen::mark_page_seen,
+        seen::mark_graph_seen,
+        seen::forget_seen_state,
     ],
     by_hand: [
-        load_graph,
-        inspect_graph_access,
-        approve_external_assets,
-        open_graph_window,
-        startup_graph_path,
-        capture_target,
-        capture_receipts::capture_receipt,
-        capture_graph_binding,
-        capture_frontend_ready,
-        create_graph,
-        suggest_graph_name,
         app_platform,
         local_clock,
-        default_graph_parent,
         #[cfg(target_os = "ios")]
         ios_folder_picker::prepare_graph_folder,
         page_inventory,
@@ -730,8 +748,6 @@ tine_interface::commands! {
         get_page,
         resolve_page,
         page_alias_group,
-        guide_pages,
-        copy_guide_into_graph,
         get_backlink_filter_context,
         get_backlinks,
         get_unlinked_refs,
@@ -774,19 +790,6 @@ tine_interface::commands! {
         tagged_pages,
         tag_table_available,
         page_icons,
-        set_favorites,
-        set_default_home,
-        set_preferred_workflow,
-        set_timetracking_enabled,
-        set_show_brackets,
-        set_enable_tooltip,
-        set_doc_mode_enter_for_new_block,
-        set_logical_outdenting,
-        set_guide_announced,
-        set_preferred_format,
-        set_journal_title_format,
-        set_default_journal_template,
-        set_start_of_week,
         commands::reveal_export,
         open_external,
         copy_image_to_clipboard,
@@ -802,8 +805,6 @@ tine_interface::commands! {
         asset_trash_stats,
         empty_asset_trash,
         list_journal_conflicts,
-        list_journal_filename_migrations,
-        apply_journal_filename_migrations,
         sync_conflict_diff,
         resolve_sync_conflict,
         duplicate_journal_diff,
@@ -822,9 +823,6 @@ tine_interface::commands! {
         rename_file_to_page,
         search,
         quick_switch,
-        capture_quick_switch,
-        capture_import_asset,
-        capture_save_asset,
         list_templates,
         list_template_names,
         journal_content_days,
@@ -840,11 +838,6 @@ tine_interface::commands! {
         import_asset,
         import_native_capture,
         save_asset,
-        read_highlights,
-        open_pdf,
-        write_highlights,
-        save_pdf_area_image,
-        rollback_pdf_area_image,
         external_pdf::read_external_pdf,
         page_commands::page_window_reloaded,
         page_commands::page_open,
@@ -861,11 +854,6 @@ tine_interface::commands! {
         page_commands::page_drafts_retry,
         page_commands::bench_event,
         read_plugin_entry,
-        seen::get_page_changes,
-        seen::get_page_last_changed,
-        seen::mark_page_seen,
-        seen::mark_graph_seen,
-        seen::forget_seen_state,
     ],
 }
 
