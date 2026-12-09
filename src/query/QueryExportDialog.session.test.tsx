@@ -18,7 +18,7 @@ it.each(["same-root reopen", "graph switch", "display epoch change"])(
   "closes the reviewed export on %s rather than showing an old plan (GH #543 R14-08)",
   async (change) => {
     const plan = vi.spyOn(backend(), "publishQueryPlan").mockResolvedValue({
-      anchor: "page", rowCount: 1,
+      anchor: "page", rowCount: 1, includeComments: true, usesCurrentPage: false, previousPages: null,
       pages: [{ name: "Public", path: "pages/Public.md", journal: false }],
       leftOut: [], selectsHostPage: false, folder: "tasks", fingerprint: "reviewed",
       path: "/graph/published-queries/tasks", exists: false, suggestedFolder: null,

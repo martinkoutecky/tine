@@ -32,19 +32,15 @@ import type {
   PrintOpts,
   QueryExecution,
   QueryPageScope,
-  QueryExportBatch,
   QueryExportSpec,
   QueryPublicationRequest,
-  QueryPublicationPlan,
-  PublicationReceipt,
   Served,
 } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
 import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, InstalledPluginRecord, JournalFilenameMigration, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
-import type { SheetExport, SheetInput, SheetScope } from "./sheet";
+import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
-import type { QuickShareCheckOutcome, QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareDeleteOutcome, QuickShareFound, QuickShareListing, QuickSharePrepared } from "./quickShare/commands";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
@@ -239,54 +235,54 @@ export interface Backend {
   followPageIdentity(path: string, old: string): Promise<import("./types").IdentityFollow>;
   /** Resolve a query's complete owner pages without writing. O(graph query +
    * selected source bytes); the fingerprint binds the reviewed selection. */
-  publishQueryPlan(request: QueryPublicationRequest): Promise<QueryPublicationPlan>;
+  publishQueryPlan(request: QueryPublicationRequest): CommandResult<"publish_query_plan">;
   /** Recheck sources and commit a graph query leaf. Replace preserves/reports
    * prior output; create refuses collisions. Asset-budget refusal is typed as
    * {kind: "assetBudget", message}; missing assets are receipt warnings. */
-  publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): Promise<PublicationReceipt>;
+  publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): CommandResult<"publish_query">;
   /** Publish a whole-graph read-only app plus static fallback under a picked
    * folder. `allPages` explicitly includes private pages; default public only. */
-  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments?: boolean): Promise<PublicationReceipt>;
+  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments?: boolean): CommandResult<"publish_live">;
   /** Quick share (DESIGN §3.9; src-tauri/src/quick_share). Every GitHub call,
    * the token and each share's key stay native; failures reject with a
    * `QuickShareError`. Prepare builds the exact payload a later create uploads,
    * kept natively for 10 minutes under `prepareId`. */
-  quickSharePrepare(request: QueryPublicationRequest, shareId?: string): Promise<QuickSharePrepared>;
+  quickSharePrepare(request: QueryPublicationRequest, shareId?: string): CommandResult<"quick_share_prepare">;
   /** Upload the prepared payload once (never retried) and copy the link to the
    *  clipboard natively; the link is not returned. */
-  quickShareCreate(prepareId: string): Promise<QuickShareCreated>;
-  quickShareDiscard(prepareId: string): Promise<void>;
+  quickShareCreate(prepareId: string): CommandResult<"quick_share_create">;
+  quickShareDiscard(prepareId: string): CommandResult<"quick_share_discard">;
   /** This device's shares and the connected account. A backend without quick share (the browser preview) refuses it with `disabled`. */
-  quickShareList(): Promise<QuickShareListing>;
+  quickShareList(): CommandResult<"quick_share_list">;
   /** Development-only, unauthenticated HTTPS GET; returns only a fixed diagnostic code. */
-  quickShareTestConnection(): Promise<import("./quickShare/commands").QuickShareConnectionTest>;
+  quickShareTestConnection(): CommandResult<"quick_share_test_connection">;
   /** Look for a pending share on GitHub (connected account only); found → live. */
-  quickShareCheck(shareId: string): Promise<QuickShareCheckOutcome>;
+  quickShareCheck(shareId: string): CommandResult<"quick_share_check">;
   /** The account's Tine shares that no record on this device knows. */
-  quickShareFind(): Promise<QuickShareFound[]>;
+  quickShareFind(): CommandResult<"quick_share_find">;
   /** Delete a share's gist (by record, or a found gist by id); connected account only. */
-  quickShareDelete(target: { shareId: string } | { gistId: string }): Promise<QuickShareDeleteOutcome>;
+  quickShareDelete(target: { shareId: string } | { gistId: string }): CommandResult<"quick_share_delete">;
   /** Remove a record and its key; the link can no longer be recovered here. */
-  quickShareForget(shareId: string): Promise<void>;
+  quickShareForget(shareId: string): CommandResult<"quick_share_forget">;
   /** Copy a live share's link to the clipboard natively; true when copied. */
-  quickShareCopyLink(shareId: string): Promise<boolean>;
+  quickShareCopyLink(shareId: string): CommandResult<"quick_share_copy_link">;
   /** Start GitHub's device flow; the device code never leaves native code. */
-  quickShareConnectStart(): Promise<QuickShareConnectStart>;
-  quickShareConnectStatus(attemptId: string): Promise<QuickShareConnectStatus>;
-  quickShareConnectCancel(attemptId: string): Promise<void>;
+  quickShareConnectStart(): CommandResult<"quick_share_connect_start">;
+  quickShareConnectStatus(attemptId: string): CommandResult<"quick_share_connect_status">;
+  quickShareConnectCancel(attemptId: string): CommandResult<"quick_share_connect_cancel">;
   /** Delete the account file (the grant is revoked on GitHub's settings page). */
-  quickShareDisconnect(): Promise<void>;
+  quickShareDisconnect(): CommandResult<"quick_share_disconnect">;
   /** The `tine.view` sheet blocks of the named pages (every page when omitted)
    * with the data the sheet evaluator needs to compute each for a static export.
    * The `sheets` argument of publishLive/publishQuery/pagePrintHtml answers it
    * (see sheet/exportSheets.ts); without it a sheet exports as its plain outline. */
-  sheetExportInputs(pages?: string[], scope?: SheetScope): Promise<SheetInput[]>;
+  sheetExportInputs(pages?: string[], scope?: SheetScope): CommandResult<"sheet_export_inputs">;
   /** Render one page to a self-contained HTML document (assets inlined, no
    *  sidebar) for the print-to-PDF export, with the dialog's options. Rejects if
    *  the page doesn't exist. */
-  pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]): Promise<string>;
+  pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]): CommandResult<"page_print_html">;
   /** Resolve all Copy / Export query macros under one cumulative native budget. */
-  exportQuerySubtrees(specs: QueryExportSpec[]): Promise<QueryExportBatch>;
+  exportQuerySubtrees(specs: QueryExportSpec[]): CommandResult<"export_query_subtrees">;
   /** Parse text and host `tine.*` properties through the Rust query engine.
    *  Syntax errors resolve as raw nodes with diagnostics. Cost: waits for graph
    *  load; first registry use is O(pages + blocks), then O(text). Rejects an
@@ -318,7 +314,7 @@ export interface Backend {
   taggedPages(name: string): Promise<Served<QueryResult>>;
   /** Exact tag-query existence from maintained membership. One boolean IPC,
    *  O(alias component × log targets); no query parsing or block DTOs. */
-  tagTableAvailable(name: string): Promise<boolean>;
+  tagTableAvailable(name: string): CommandResult<"tag_table_available">;
   /** On-demand empty explanation: roughly two full evaluations per conjunct,
    *  O(conjuncts × (pages + blocks)), without result rows or memoization. Ignores
    *  view; no `result-too-large` refusal. Waits for graph load. */
@@ -328,9 +324,9 @@ export interface Backend {
    *  completion asks for less: `{ keys: true }` every key (values may be
    *  empty), `{ key }` that key's values only. A backend may ignore `scope`
    *  and answer every key with its values; callers read only what they asked. */
-  queryFacets(scope: FacetScope): Promise<[string, string[]][]>;
+  queryFacets(scope: FacetScope): CommandResult<"query_facets">;
   /** `icon::` property for each named page that has one (page-name → icon). */
-  pageIcons(names: string[]): Promise<Record<string, string>>;
+  pageIcons(names: string[]): CommandResult<"page_icons">;
   /** Persist favorited page names to config.edn `:favorites` and, when given,
    *  the arrangement page to `:tine/favorites-page`, in one config write. */
   setFavorites(names: string[], page?: string | null): WireResult<"set_favorites">;
@@ -594,7 +590,7 @@ export interface Backend {
   /** Native folder picker (graph open). Null if cancelled / unsupported.
    *  `title` overrides the dialog title (e.g. for "create new graph"). */
   pickFolder(title?: string, defaultPath?: string): Promise<string | null>;
-  revealExport(path: string): Promise<void>;
+  revealExport(path: string): CommandResult<"reveal_export">;
   readCssFile(global: boolean): CommandResult<"read_css_file">;
   saveCssFile(global: boolean, text: string, revision: string | null): CommandResult<"save_css_file">;
   /** Android native graph-folder picker. Returns a real filesystem path when

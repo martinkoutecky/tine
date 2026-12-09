@@ -49,7 +49,7 @@ const raws = (path: string): string[] => {
   return out;
 };
 let shares: QuickShareListed[];
-const listing = (): QuickShareListing => ({ account: { login: "octo", accountId: 7 }, shares, error: null });
+const listing = (): QuickShareListing => ({ connectionTestAvailable: false, account: { login: "octo", accountId: 7 }, shares, error: null });
 const pendingRow = (state: "pending" | "live"): QuickShareListed => ({ shareId: RECORD, state, login: "octo",
   gistId: state === "live" ? GIST : null, createdAt: "2026-10-19T10:00:00Z", title: "Notes", pages: 1, accountMatches: true });
 
@@ -75,7 +75,8 @@ async function bindDisk(initial: PageRead[]) {
     }).filter((group) => group.blocks.length),
   } }) as never);
   vi.spyOn(b, "quickShareList").mockImplementation(async () => listing());
-  vi.spyOn(b, "quickSharePrepare").mockResolvedValue({ prepareId: "p1", shareId: RECORD, preview: { title: "Notes",
+  vi.spyOn(b, "quickSharePrepare").mockResolvedValue({ prepareId: "p1", shareId: RECORD, membership: null,
+    preview: { title: "Notes", includeComments: true, configSettingsOmitted: false,
     pages: [{ name: "Notes", path: "pages/Notes.md", journal: false }], leftOut: [], payloadBytes: 10, envelopeBytes: 20 } });
   vi.spyOn(b, "quickShareDiscard").mockResolvedValue();
   vi.spyOn(b, "confirm").mockResolvedValue(true);

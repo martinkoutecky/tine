@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 /// A source span, in UTF-16 code units into the ORIGINAL source text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Span {
     pub start: u32,
     pub end: u32,
@@ -866,6 +867,7 @@ impl Source {
 /// Why a query is (partly) not understood. Every kind names an in-scope
 /// scenario: unknown vocabulary, malformed input, or an I-22 refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum DiagnosticKind {
     UnknownHead,
@@ -965,8 +967,10 @@ pub(crate) fn decode_raw_hex(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Diagnostic {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub span: Option<Span>,
     pub message: String,
     #[serde(default)]
@@ -998,6 +1002,7 @@ impl Diagnostic {
 /// A sort/group/column/aggregate target: a property key or an OG-sortable field
 /// name, kept as the user wrote it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(transparent)]
 pub struct Field(pub String);
 
@@ -1011,6 +1016,7 @@ impl Field {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum SortDir {
     Asc,
@@ -1018,6 +1024,7 @@ pub enum SortDir {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ViewKind {
     /// The existing fourth view (`Macro.tsx:108-109`), which stays.
@@ -1028,6 +1035,7 @@ pub enum ViewKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum AggFn {
     Count,
@@ -1039,18 +1047,22 @@ pub enum AggFn {
 /// `aggregate` and `group-by` are lifted here on parse and re-emitted from here
 /// by the printers until P2 moves them to block properties.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ViewSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub view: Option<ViewKind>,
     #[serde(default)]
     pub sort: Vec<(Field, SortDir)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub group_by: Option<Field>,
     #[serde(default)]
     pub columns: Vec<Field>,
     #[serde(default)]
     pub aggregates: Vec<(Field, AggFn)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub sample: Option<u32>,
 }
 
@@ -1244,6 +1256,7 @@ impl Query {
 /// The advanced-query report, preserved verbatim from `AdvancedResult` (M5):
 /// OG/TQL sources report an empty `ignored` and `supported = true`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryReport {
     #[serde(default)]
     pub ran: Vec<String>,
@@ -1253,6 +1266,7 @@ pub struct QueryReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum QueryStatisticsMarker {
     NonFinite,
@@ -1262,6 +1276,7 @@ pub enum QueryStatisticsMarker {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum QueryStatisticsCell {
     Number {
@@ -1288,6 +1303,7 @@ fn serialize_finite_statistic<S: serde::Serializer>(
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum QueryStatisticsGroupingStatus {
     None,
@@ -1296,6 +1312,7 @@ pub enum QueryStatisticsGroupingStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryStatisticsGroup {
     pub key: Option<String>,
     pub count: usize,
@@ -1303,6 +1320,7 @@ pub struct QueryStatisticsGroup {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryStatistics {
     pub count: usize,
     pub aggregates: Vec<(Field, AggFn)>,
@@ -1364,6 +1382,7 @@ pub struct ExplainEmptyResult {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ObservedType {
     Text,
@@ -1374,6 +1393,7 @@ pub enum ObservedType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Cardinality {
     One,
@@ -1381,6 +1401,7 @@ pub enum Cardinality {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RegistryRow {
     pub normalized_name: String,
     pub cardinality: Cardinality,
@@ -1392,6 +1413,7 @@ pub struct RegistryRow {
     pub histogram: Vec<(ObservedType, u64)>,
     pub mismatch_count: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub declared: Option<(ObservedType, Cardinality)>,
     /// At most eight, by count.
     #[serde(default)]
@@ -1399,6 +1421,7 @@ pub struct RegistryRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RegistrySnapshot {
     pub rows: Vec<RegistryRow>,
     pub generation: u64,

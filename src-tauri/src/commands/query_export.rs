@@ -30,7 +30,7 @@ fn embedded_bundle(app: &tauri::AppHandle) -> Vec<(String, Vec<u8>)> {
 
 /// Resolve a query's owner pages without writing. Cost O(graph query plus
 /// selected source bytes); errors are surfaced as a refusal in the dialog.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn publish_query_plan(
     request: QueryExportRequest,
     state: GraphContext<'_>,
@@ -69,7 +69,7 @@ impl PublicationError {
 
 /// Publish a reviewed query into the graph's query-output leaf. Typed asset
 /// refusals let the dialog offer Settings; all heavy work runs off the UI thread.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn publish_query(
     request: QueryExportRequest,
     fingerprint: String,
@@ -94,7 +94,7 @@ pub(crate) async fn publish_query(
 
 /// Publish the public graph, or explicitly all pages, as a read-only browser
 /// app with static HTML fallback. Writes only to a user-selected destination.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn publish_live(
     destination: String,
     name: String,
@@ -125,7 +125,7 @@ pub(crate) async fn publish_live(
 /// data the frontend's sheet evaluator needs to compute each for a static export
 /// (print or publish). The frontend answers with one `SheetExport` per block;
 /// the Rust publisher lays them out and computes nothing itself (I-12).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn sheet_export_inputs(
     pages: Option<Vec<String>>,
     scope: Option<tine_graph_features::publish::SheetScope>,

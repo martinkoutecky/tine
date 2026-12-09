@@ -12,10 +12,10 @@ import { facetsFromDto } from "../render/facets";
 import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
 import { formatForPage } from "../document";
 import { blockBackgroundColor } from "../blockColors";
-import type { BlockDto, QueryPublicationRequest } from "../types";
+import type { BlockDto } from "../types";
 import { aggregate, AGGREGATE_LABELS, collectAggregateColumns } from "./aggregate";
 import { boardCardChips, boardGroupField, buildBoardColumns } from "./boardColumns";
-import { cellView, displayFieldValue, type CellView } from "./cellPresentation";
+import { cellView, displayFieldValue } from "./cellPresentation";
 import { childrenSheetConfig } from "./childrenSheet";
 import { schemaByIdentity, sheetConfig } from "./config";
 import { fieldLabel, isFormulaField, type FieldId } from "./fields";
@@ -30,70 +30,11 @@ import {
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
 import { fieldIdsForRecords, rowRaw, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { queryColumnFieldId } from "./tablePresentation";
-import type { ViewSettings } from "../query";
+import type { SheetExport, SheetInput } from "../ipc.gen";
+export type { SheetExport, SheetInput, SheetScope } from "../ipc.gen";
 
-/** What the Rust publisher sends per candidate sheet block. */
-/** Which pages the export consuming a sheet's inputs publishes; a query sheet's
- * rows on any other page never reach the evaluator. No scope (print) = no boundary. */
-export type SheetScope =
-  | { kind: "live"; allPages: boolean; includeComments?: boolean }
-  | { kind: "print"; includeComments?: boolean }
-  | { kind: "query"; request: QueryPublicationRequest };
-
-export interface SheetInput {
-  page: string;
-  /** Child-index path from the page root to the owner block. */
-  path: number[];
-  /** Fingerprint of the owner's subtree; echoed back so Rust can refuse stale data. */
-  fp: string;
-  owner: BlockDto;
-  /** The owner's children, each with shallow-DTO children (their count is the grid width). */
-  rows: BlockDto[];
-  /** Children Rust left out to bound the export. */
-  omitted: number;
-  /** Present when the block's whole body is one `{{query}}`: its result rows are the sheet's rows. */
-  query?: QuerySource;
-}
-
-/** The rows a query-backed sheet presents, as the live query block hands them to its sheet. */
-export interface QuerySource {
-  /** Echoed back so Rust can refuse a result that changed since. */
-  fp: string;
-  /** The query's own `as table|board`, which beats the block's `tine.view`. */
-  presentation: "list" | "table" | "board" | "search" | null;
-  view: ViewSettings;
-  /** The page of each row, parallel to `rows`. */
-  pages: string[];
-  rows: BlockDto[];
-}
-
-export interface Aggregated { label: string; text: string }
-export interface TableRowExport { ix: number; title: string; bg: string | null; cells: CellView[] }
-export interface BoardCardExport {
-  ix: number;
-  title: string;
-  bg: string | null;
-  chips: { priority: string; scheduled: string; deadline: string; tags: string[] };
-}
-export type SheetBody =
-  | {
-      view: "table";
-      columns: { label: string; formula: boolean }[];
-      rows: TableRowExport[];
-      footer: (Aggregated | null)[] | null;
-      filterError: string | null;
-      omitted: number;
-    }
-  | {
-      view: "board";
-      columns: { label: string; cards: BoardCardExport[] }[];
-      filterError: string | null;
-      omitted: number;
-    }
-  | { view: "grid"; cols: number; header: boolean; footer: (Aggregated | null)[] | null; omitted: number }
-  | { view: "error"; message: string };
-
-export type SheetExport = { page: string; path: number[]; fp: string; query?: boolean } & SheetBody;
+type SheetBody<T extends SheetExport = SheetExport> =
+  T extends SheetExport ? Omit<T, "page" | "path" | "fp" | "query"> : never;
 
 export interface ExportEnv {
   now: Date;

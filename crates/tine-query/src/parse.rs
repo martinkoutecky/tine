@@ -18,6 +18,7 @@ use tine_config::date::JournalDate;
 /// OG DSL, `{{tine-query …}}` is TQL. Both are the same IR afterwards — the
 /// dialect is a property of the TEXT, never of the query.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum QueryDialect {
     /// The legacy OG DSL carried by `{{query …}}`.

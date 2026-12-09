@@ -10,7 +10,6 @@ import type { GraphRead } from "./publishedGraphRpc";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "./publishedPermalink";
 import { readBounded } from "./publishedSnapshot";
-import type { QuickShareListing } from "./quickShare/commands";
 import { loadQuickShare } from "./quickShare/quickShare";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
 
@@ -423,7 +422,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return null;
     },
     // Quick share is a native feature (DESIGN §3.9): a published export refuses the listing, so links are not offered.
-    async quickShareList(): Promise<QuickShareListing> {
+    async quickShareList(): Promise<never> {
       throw { kind: "disabled" };
     },
   };

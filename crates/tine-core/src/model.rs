@@ -299,6 +299,11 @@ pub fn path_is_sync_conflict(path: &Path) -> bool {
 /// Editable block tree node and derived display facets.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(type = "import(\"./types\").BlockDto")
+)]
 pub struct BlockDto {
     /// Runtime block identity; a persisted `id::` remains in `raw`. Structural
     /// edits can change this identity across graph publications, so reacquire
@@ -380,6 +385,11 @@ pub struct BlockDto {
 /// (backlinks) and `{{query}}` results.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(type = "import(\"./types\").RefGroup")
+)]
 pub struct RefGroup {
     /// Source page name.
     pub page: String,
@@ -395,6 +405,37 @@ pub struct RefGroup {
     /// crosses the block write boundary.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evidence: Vec<ReferenceBlockEvidence>,
+}
+
+#[cfg(test)]
+mod query_ipc_block_tests {
+    use super::*;
+
+    #[test]
+    fn query_ipc_uses_the_window_reference_and_block_shapes() {
+        let group = RefGroup {
+            page: "Tasks".into(),
+            kind: PageKind::Page,
+            format: None,
+            blocks: vec![BlockDto {
+                id: "test-block".into(),
+                raw: "TODO a task".into(),
+                ..BlockDto::default()
+            }],
+            evidence: Vec::new(),
+        };
+        assert_eq!(
+            serde_json::to_value(group).unwrap(),
+            serde_json::json!({
+                "page": "Tasks",
+                "kind": "page",
+                "blocks": [{
+                    "id": "test-block", "raw": "TODO a task",
+                    "collapsed": false, "children": [], "breadcrumb": []
+                }]
+            })
+        );
+    }
 }
 
 /// One backlink root whose visible subtree and co-reference facets can be

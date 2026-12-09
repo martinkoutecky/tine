@@ -83,6 +83,7 @@ pub struct AdvancedResult {
 /// One query macro requested by Copy / Export. Its selected subtree is
 /// returned without requiring the caller to fetch the entire source page.
 #[deny(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct QueryExportSpec {
     /// Caller key returned with the corresponding result.
@@ -92,11 +93,13 @@ pub struct QueryExportSpec {
     /// Dialect of `query`: `{{query …}}` is OG text, `{{tine-query …}}` is TQL.
     /// Absent means OG (older callers).
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub dialect: QueryDialect,
 }
 
 /// A single query macro's bounded, hierarchy-preserving export projection.
 #[deny(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct QueryExportResult {
     /// Caller key from the request.
@@ -114,6 +117,7 @@ pub struct QueryExportResult {
 
 /// All query macros in one export session share the same construction budget.
 #[deny(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct QueryExportBatch {
     /// Results for evaluated query specs, in request order.
@@ -126,6 +130,7 @@ pub struct QueryExportBatch {
 
 /// One `@page` result row. Needs no document load (K16).
 #[allow(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageRow {
     /// Physical graph-relative owner path. Display names are not unique.
@@ -133,6 +138,7 @@ pub struct PageRow {
     pub name: String,
     pub kind: tine_names::PageKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub journal_day: Option<i64>,
     /// Authored page properties, in source order and original spelling.
     #[serde(default)]
@@ -141,6 +147,7 @@ pub struct PageRow {
 
 /// The anchor-specific result rows (SPEC §7.1, K16).
 #[allow(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "anchor", rename_all = "snake_case")]
 pub enum QueryRows {
@@ -149,6 +156,7 @@ pub enum QueryRows {
 }
 
 #[allow(missing_docs)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueryResult {
     #[serde(flatten)]
@@ -159,8 +167,10 @@ pub struct QueryResult {
     pub total: usize,
     /// Exact complete stored match count when the producer proved one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub matched_total: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub statistics: Option<QueryStatistics>,
     pub exceeded: bool,
     /// The local day (`yyyymmdd`) the answer's relative dates were resolved

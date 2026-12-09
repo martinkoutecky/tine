@@ -55,6 +55,7 @@ struct AccountFile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareState"))]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum ShareState {
     Pending,

@@ -2694,6 +2694,7 @@ pub struct WholeGraph {
 
 /// An answer and the publication revision of the view that served it.
 #[derive(Debug, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Served<T> {
     rev: String,
     answer: T,
@@ -2955,10 +2956,8 @@ impl WholeGraph {
 
     /// Stamp an answer computed from this view.
     pub fn served<T>(&self, answer: T) -> Served<T> {
-        Served {
-            rev: self.rev.into(),
-            answer,
-        }
+        let rev = self.rev.into();
+        Served { rev, answer }
     }
 
     /// Backlinks to a decoded page or journal title or alias, compared by

@@ -9,7 +9,7 @@ license.workspace = true
 doctest = false
 
 [features]
-ts = ["dep:ts-rs"]
+ts = ["dep:ts-rs", "tine-core/ts", "tine-query/ts"]
 # Test helpers over tine-store's test-faults surface; never enabled by a
 # production build.
 test-faults = ["tine-base/test-faults", "tine-interface/test-faults", "tine-store/test-faults"]

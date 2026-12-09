@@ -125,7 +125,7 @@ pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bo
 /// SPEC §7.1 `query_registry`: the observed property registry (§6.1), at most
 /// 8 top values per key. Waits for the initial graph load; `Err` only for a
 /// graph that is unbound, closed or failed to load.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_registry(
     state: GraphContext<'_>,
 ) -> Result<Served<RegistrySnapshot>, String> {
@@ -159,7 +159,7 @@ pub(crate) async fn query_run(
 /// tagged with any name in its alias group, itself included when it tags
 /// itself so (`IrRequest::TaggedPages`). `(page-tags …)` through `query_run` stays
 /// literal. Same bounds as `query_run`; waits for the initial graph load.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn tagged_pages(
     name: String,
     state: GraphContext<'_>,
@@ -172,7 +172,7 @@ pub(crate) async fn tagged_pages(
 
 /// Exact tag-table existence: one boolean, no parsing or block-row projection.
 /// Uses the same snapshot binding and cancellation boundary as query_run.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn tag_table_available(
     name: String,
     state: GraphContext<'_>,
