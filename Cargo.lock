@@ -5197,6 +5197,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tine-base",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5279,6 +5280,7 @@ dependencies = [
  "tine-core",
  "tine-names",
  "tine-query",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5355,6 +5357,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
  "uuid",
 ]
 

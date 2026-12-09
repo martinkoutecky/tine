@@ -3,16 +3,42 @@
 export type AggFn = "count" | "sum" | "avg";
 export type Aggregated = { label: string, text: string, };
 export type AutocompleteFacetScope = { keys?: boolean | null, key?: string | null, };
+export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
+export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = import("./types").BlockDto;
 export type BoardCardChips = { priority: string, scheduled: string, deadline: string, tags: Array<string>, };
 export type BoardCardExport = { ix: number, title: string, bg: string | null, chips: BoardCardChips, };
+export type CaptureGraphBindingResult = { binding_generation: number, meta: GraphMeta, };
 export type Cardinality = "one" | "many";
 export type CellView = { "k": "none" } | { "k": "marker", raw: string, text: string, } | { "k": "priority", raw: string, text: string, } | { "k": "date", cls: string, text: string, } | { "k": "chips", values: Array<string>, } | { "k": "check", checked: boolean, } | { "k": "inline", text: string, } | { "k": "error", message: string, } | { "k": "plain", text: string, };
+export type Changed = { "kind": "committed", "time": number } | { "kind": "uncommitted" } | { "kind": "history_limit" } | { "kind": "unknown" };
 export type ClipboardAssetFile = { path: string, name: string, size: number, };
 export type ClipboardFileList = { files: Array<ClipboardAssetFile>, skipped: number, truncated: boolean, };
 export type CloneResult = { "kind": "cloned", root: string, } | { "kind": "auth-required" };
+export type CompletionPageEntry = { match_class: ObjectiveMatchClass, 
+/**
+ * Decoded page name or journal title.
+ */
+name: string, 
+/**
+ * Journal or ordinary page.
+ */
+kind: PageKind, 
+/**
+ * Sort key `yyyymmdd` for journals; `None` for ordinary pages.
+ */
+date_key: number | null, 
+/**
+ * Graph-root-relative slash-separated identity for opening a physical
+ * claimant; `None` for a virtual reference-only name.
+ */
+path: string, };
+export type ConfigProblem = { kind: "config-read", message: string, };
+export type CreatedGraph = { root: string, display_root: string, };
 export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
+export type DataHomeNotice = { relocated_to: string | null, volatile: boolean, };
+export type DebugInfo = { enabled: boolean, path: string, recorderActive: boolean, previousExitUnclean: boolean, };
 export type DefenderHint = { show: boolean, };
 export type Diagnostic = { span?: Span, message: string, suggestions: Array<string>, 
 /**
@@ -21,7 +47,13 @@ export type Diagnostic = { span?: Span, message: string, suggestions: Array<stri
  */
 disabled: boolean, kind: DiagnosticKind, };
 export type DiagnosticKind = "unknown_head" | "syntax" | "unknown_ident" | "not_applicable" | "depth" | "size";
+export type DiagnosticReport = { text: string, suggestedFileName: string, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
+export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
+export type EditorFocusEntry = "enter-split" | "other";
+export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
+export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
+export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
 export type ExclusionOutcome = { "outcome": "added" } | { "outcome": "declined" } | { "outcome": "failed", code: number | null, message: string, };
 export type ExportPage = { name: string, path: string, journal: boolean, };
 export type ExportReceipt = { path: string, pages: number, files: number, retired: string | null, warnings: Array<string>, };
@@ -53,7 +85,252 @@ sync_unusable: [string, string] | null, line_endings: LineEndingsProbe | null,
  * The username this device signed in with for the remote's host.
  */
 signed_in: string | null, setup_pending: boolean, };
+export type GpuEnv = { software_forced: boolean, appimage: boolean, flatpak: boolean, packaged: boolean | null, 
+/**
+ * A portable Windows instance (GH #719): it updates by download, since the
+ * updater's installer would install a second, per-user copy.
+ */
+portable: boolean, 
+/**
+ * The distribution that built this copy, from the compile-time variable
+ * `TINE_PACKAGED_BY` (tine#187; README, "Packaging Tine for a distribution"). Set means a
+ * package manager owns updates: the updater never checks, notifies or
+ * installs, and About names this packager.
+ */
+packaged_by: string | null, };
+export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, };
 export type GraphFolderPickResult = { status: string, path: string | null, };
+export type GraphMeta = { 
+/**
+ * Ordered Logseq default journal queries.
+ */
+default_journal_queries: Array<JournalQuery>, 
+/**
+ * Hide the built-in scheduled/deadline agenda.
+ */
+disable_scheduled_and_deadline_query: boolean, 
+/**
+ * Signed future agenda horizon from config.edn; None = not set there, so
+ * the device's Settings value (default 7, OG's default) applies.
+ */
+scheduled_future_days: number | null, 
+/**
+ * Visible journal config parse diagnostics.
+ */
+journal_config_diagnostics: Array<string>, 
+/**
+ * The reason the authored title pattern was refused, if the default applies.
+ */
+journal_title_format_refusal?: JournalTitleFormatRefusal, 
+/**
+ * Canonical graph root for identity, persistence and OS handoff.
+ */
+root: string, 
+/**
+ * Presentable spelling, never used for graph identity or filesystem access.
+ */
+display_root: string, 
+/**
+ * "now" (LATER/NOW) or "todo" (TODO/DOING) — display form of the
+ * graph configuration's `Workflow`, not an independent edit setting.
+ */
+preferred_workflow: "now" | "todo", 
+/**
+ * Configured keyboard shortcuts.
+ */
+shortcuts: { [key in string]: ShortcutBinding }, 
+/**
+ * First day of week in Logseq numbering (0=Monday … 6=Sunday); the
+ * frontend converts it to the date picker's JavaScript weekday index.
+ */
+start_of_week: number, 
+/**
+ * Extra property keys to hide from the rendered properties area.
+ */
+block_hidden_properties: Array<string>, 
+/**
+ * OG property-key links; the excludelist affects membership only.
+ */
+property_pages_enabled: boolean, 
+/**
+ * Backlink count at which a page opens its Linked References collapsed
+ * (`:ref/linked-references-collapsed-threshold`, OG default 100).
+ */
+linked_references_collapsed_threshold: number, 
+/**
+ * Level to which references and query results open by default
+ * (`:ref/default-open-blocks-level`, OG default 2; GH #793). A block at
+ * this level or deeper that has children starts folded in those views;
+ * the file's `collapsed::` is never written for it.
+ */
+ref_default_open_blocks_level: number, 
+/**
+ * Template name for the caller to apply to a new, empty journal page (if
+ * configured); match it exactly against `TemplateDto.name`. The store
+ * does not insert its body on save.
+ */
+default_journal_template: string | null, 
+/**
+ * Graph home page name from config.edn `:default-home {:page "..."}`,
+ * untrimmed (blank is `None`); the frontend opens it for `g h` and on
+ * graph open when it resolves. A snapshot of config at open.
+ */
+default_home: string | null, 
+/**
+ * Favorited page names (read from config.edn `:favorites`).
+ */
+favorites: Array<string>, 
+/**
+ * The page holding the Favorites arrangement (`:tine/favorites-page`).
+ */
+favorites_page: string | null, 
+/**
+ * `:mobile {:gestures/disabled-in-block-with-tags [..]}` (OG): tags that
+ * switch the block swipe gestures off inside a block carrying them.
+ */
+mobile_gestures_disabled_in_block_with_tags: Array<string>, 
+/**
+ * OG `:quick-capture-templates {:text …}`; `None` = the OG default.
+ */
+quick_capture_template_text: string | null, 
+/**
+ * OG `:quick-capture-templates {:media …}`; `None` = the OG default.
+ */
+quick_capture_template_media: string | null, 
+/**
+ * OG `:quick-capture-options {:default-page …}`; `None` = none configured.
+ */
+quick_capture_default_page: string | null, 
+/**
+ * OG `:quick-capture-options {:insert-today? …}`; only a literal `true`.
+ */
+quick_capture_insert_today: boolean, 
+/**
+ * OG `:quick-capture-options {:redirect-page? …}`; only a literal `true`.
+ */
+quick_capture_redirect_page: boolean, 
+/**
+ * Effective journal title format (`:journal/page-title-format`, default
+ * `MMM do, yyyy`) — so the frontend formats "today" to match the backend.
+ */
+journal_page_title_format: string, 
+/**
+ * Effective journal filename format (`:journal/file-name-format`, default
+ * `yyyy_MM_dd`).
+ */
+journal_file_name_format: string, 
+/**
+ * Page file-name format (`:file/name-format`): `"legacy"` (the default)
+ * or `"triple-lowbar"`. The frontend hands it to the shared link policy
+ * (`block_regions::reference_target_name` via wasm) so an Org
+ * `[[file:…]]` link names the page the store names that file.
+ */
+file_name_format: "legacy" | "triple-lowbar", 
+/**
+ * Format new pages/journals are created in (`"md"` or `"org"`), from
+ * `:preferred-format`. The frontend uses it to label the toggle and pick the
+ * new-page extension. This string reflects the graph configuration's
+ * `Format`; a page DTO's `format` reflects its physical file extension.
+ */
+preferred_format: "md" | "org", 
+/**
+ * User-defined `:macros {"name" "template"}` — the frontend substitutes
+ * `$1..$N` args into the template and renders the result as markdown.
+ */
+macros: { [key in string]: string }, 
+/**
+ * `:feature/enable-timetracking?` effective value; default true.
+ */
+enable_timetracking: boolean, 
+/**
+ * `:feature/enable-search-remove-accents?` effective value; default true.
+ */
+enable_search_remove_accents: boolean, 
+/**
+ * `:ui/show-brackets?` effective value; default true.
+ */
+show_brackets: boolean, 
+/**
+ * `:ui/enable-tooltip?` effective value; default true. False turns the
+ * page, tag and block-reference previews off (GH #824).
+ */
+enable_tooltip: boolean, 
+/**
+ * `:feature/enable-journals?` effective value; default true. False turns
+ * the sidebar's Journals entry into the configured home page (OG
+ * `container.cljs` `home-nav`).
+ */
+enable_journals: boolean, 
+/**
+ * Normalized keys whose value renders each comma item as a page link: OG's
+ * `separated-by-commas?` (built-in `alias`/`aliases`/`tags` plus
+ * `:property/separated-by-commas`) minus the keys whose references are not
+ * parsed (`:ignored-page-references-keywords`, unparsed built-ins). One
+ * answerer with the index (`query::atom`), so a key the index counts as a
+ * reference is a link on screen (F12).
+ */
+linkable_property_keys: Array<string>, 
+/**
+ * `:shortcut/doc-mode-enter-for-new-block?` effective value; default false.
+ */
+doc_mode_enter_for_new_block: boolean, 
+/**
+ * `:editor/logical-outdenting?` effective value; default false.
+ */
+logical_outdenting: boolean, 
+/**
+ * `:logbook/settings :with-second-support?` effective value; default true.
+ */
+logbook_with_second_support: boolean, 
+/**
+ * `:logbook/settings :enabled-in-timestamped-blocks` effective value.
+ */
+logbook_enabled_in_timestamped_blocks: boolean, 
+/**
+ * `:logbook/settings :enabled-in-all-blocks` effective value.
+ */
+logbook_enabled_in_all_blocks: boolean, 
+/**
+ * Tine-owned graph-local flag: whether this graph has already seen the
+ * one-time in-app Guide announcement.
+ */
+guide_announced: boolean, };
+export type GraphRev = string;
+export type GraphVerificationReport = { text: string, suggestedFileName: string, totalFiles: number, totalBytes: number, aggregateDigest: string | null, complete: boolean, };
+export type GuideCopyResult = { name: string, created: boolean, created_pages: Array<string>, skipped_pages: Array<string>, copied_assets: Array<string>, };
+export type GuidePage = { title: string, markdown: string, page: import("./types").PageDto, };
+export type Highlight = { id: string, page: number, position: Position, color: string, 
+/**
+ * Selected text (text highlight) or None for area highlights.
+ */
+text: string | null, 
+/**
+ * Image stamp (area highlight) or None for text highlights.
+ */
+image: number | null, };
+export type InstalledPluginRecord = { id: string, version: string, manifest_json: string, sha256: string, selected: boolean, enabled: boolean, };
+export type JournalFilenameMigration = { from: string, to: string, };
+export type JournalQuery = { 
+/**
+ * Plain text from a string or static hiccup title; never executable code.
+ */
+title: string | null, 
+/**
+ * Macro body preserving the Logseq query and its inputs/options.
+ */
+body: string, 
+/**
+ * Invalid entry diagnostic, isolated from adjacent queries.
+ */
+error: string | null, 
+/**
+ * The entry as an OG `#+BEGIN_QUERY` block (its EDN map re-printed, title
+ * and options included), for seeding a today's-sections page. One-shot:
+ * Tine never writes `:default-queries` back. None for an invalid entry.
+ */
+seed: string | null, };
+export type JournalTitleFormatRefusal = "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day";
+export type JournalTitleSetting = { journal_page_title_format: string, journal_title_format_refusal: JournalTitleFormatRefusal | null, journal_config_diagnostics: Array<string>, };
 export type LastAttempt = { 
 /**
  * One `.gitignore` setup event, retained for this worker's lifetime so
@@ -89,6 +366,23 @@ export type LineEndingsProbe = { safe: boolean, differing: number, sample: strin
 export type LinkDelivery = { "kind": "url", url: string, } | { "kind": "target", target: LinkTarget, };
 export type LinkRequest = { graph?: string | null, page?: string | null, block?: string | null, };
 export type LinkTarget = { root: string, displayRoot: string, graphId: string | null, name: string | null, pageKind: "journal" | "page" | null, path: string | null, block: string | null, error: string | null, };
+export type LoadGraphResult = { "kind": "loaded", meta: GraphMeta, binding_generation: number, config_problem: ConfigProblem | null, 
+/**
+ * Crash-recovery availability (§4, B-Q1); None with no page host.
+ */
+draft_status: DraftStatus | null, 
+/**
+ * The last publication whose window events were already emitted
+ * when this answer was made (`RescanCursor::emitted`); every later
+ * publication's change summary follows on the event channel. The
+ * window's change-summary baseline (`changeSummary.ts`), so its
+ * first summary is read as the delta it is. None: no dispatch yet.
+ */
+published_rev: GraphRev | null, } | { "kind": "already_current", meta: GraphMeta, binding_generation: number, config_problem: ConfigProblem | null, draft_status: DraftStatus | null, 
+/**
+ * As for `Loaded`.
+ */
+published_rev: GraphRev | null, } | { "kind": "focused_existing", window_label: string, };
 export type MediaCaptureResult = { 
 /**
  * "ok" (path + ext set), "cancelled", or "recording" (start ack).
@@ -102,9 +396,32 @@ path: string | null,
  * File extension without the dot, e.g. "jpg" / "png" / "m4a".
  */
 ext: string | null, };
+export type MigrationResult = { 
+/**
+ * Number of files renamed.
+ */
+migrated: number, 
+/**
+ * Every eligible title-named file left in place, with its reason.
+ */
+skipped: Array<MigrationSkip>, };
+export type MigrationSkip = { 
+/**
+ * Existing journal filename.
+ */
+file: string, 
+/**
+ * Human-readable refusal or read failure.
+ */
+reason: string, };
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
+export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
+export type Orphan = { id: string, old_root: string | null, };
+export type OwnerProtectionIssue = { reason: "permissions" | "namespace" | "lock" | "handover", details: string, repairable: boolean, instructions: "permissions" | "flatpak" | "access" | "windows-access", command: string, };
 export type PageKind = "journal" | "page";
+export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
+export type PageOpenStage = "route" | "probe";
 export type PageRow = { 
 /**
  * Physical graph-relative owner path. Display names are not unique.
@@ -114,7 +431,11 @@ path: string, name: string, kind: PageKind, journal_day?: number,
  * Authored page properties, in source order and original spelling.
  */
 properties: Array<[string, string]>, };
+export type PdfState = { highlights: Array<Highlight>, page: number | null, scale: number | null, };
+export type PluginRegistryCacheEnvelope = { schemaVersion: 1, indexJson: string, signature: string, };
+export type PluginRegistryCacheLoad = { "kind": "absent" } | { "kind": "envelope", envelope: PluginRegistryCacheEnvelope, } | { "kind": "unsafe", reason: string, };
 export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
+export type Position = { page: number, bounding: Rect, rects: Array<Rect>, };
 export type PrintOpts = { include_comments?: boolean, expand_collapsed?: boolean, font_px?: number, margin_mm?: number, };
 export type QueryDialect = "og" | "tql";
 export type QueryExportBatch = { 
@@ -269,6 +590,13 @@ export type QuickSharePreview = { includeComments: boolean, title: string, pages
  */
 payloadBytes: number, envelopeBytes: number, };
 export type QuickShareState = "pending" | "live";
+export type Rect = { top: number, left: number, width: number, height: number, 
+/**
+ * Coordinate-space dimensions used by current Logseq sidecars. `None`
+ * means the rectangle already uses the PDF's scale-1 page coordinates
+ * (the shape written by older Tine versions).
+ */
+source_width?: number, source_height?: number, };
 export type RefGroup = import("./types").RefGroup;
 export type RegistryRow = { normalized_name: string, cardinality: Cardinality, observed_type: ObservedType, count_blocks: number, count_pages: number, 
 /**
@@ -285,6 +613,15 @@ export type Remote = { name: string, url: string,
  * `https://host[:port]` for an HTTPS remote: what a token is kept for.
  */
 https_origin: string | null, };
+export type RendererObserver = "long-animation-frame" | "event";
+export type RendererScript = { source?: string | null, position?: number | null, duration: number, };
+export type RendererStall = { kind: RendererStallKind, startTime: number, duration: number, blockingDuration?: number | null, scripts?: Array<RendererScript> | null, };
+export type RendererStallKind = "frame" | "key-frame" | "loaf" | "event";
+export type RendererStalls = { thresholdMs: number, capacity: number, supported: Array<RendererObserver>, stalls: Array<RendererStall>, };
+export type RestoreReply = { error: string | null, reloaded: { session: number; nextId: number } | null, };
+export type SeenBlock = { block_path: Array<number>, persisted_id: string | null, };
+export type SeenChanges = { available: boolean, reason: string | null, head_commit: string | null, baseline_commit: string | null, current_text_sha256: string, identity_known: boolean, unattributed: boolean, blocks: Array<SeenBlock>, removed: Array<SeenRemoved>, };
+export type SeenRemoved = { text: string, baseline_block_path: Array<number>, parent_path: Array<number> | null, previous_sibling_path: Array<number> | null, };
 export type Served<T> = { rev: string, answer: T, };
 export type ShareContent = { source: "android" | "ios", created: number | null, text: string | null, title: string | null, url: string | null, resources: Array<ShareResource>, };
 export type ShareInboxItem = { intake: ShareIntakeItem, recovery: ShareRecovery | null, };
@@ -355,6 +692,7 @@ export type SheetInput = { page: string, path: Array<number>, fp: string, owner:
  */
 query?: QuerySource, };
 export type SheetScope = { "kind": "live", allPages: boolean, includeComments?: boolean | null, } | { "kind": "print", includeComments?: boolean | null, } | { "kind": "query", request: QueryExportRequest, };
+export type ShortcutBinding = string | Array<string>;
 export type SortDir = "asc" | "desc";
 export type Span = { start: number, end: number, };
 export type StaleLock = { path: string, 
@@ -401,6 +739,37 @@ line_endings: LineEndingsProbe | null,
  */
 stale_lock?: StaleLock, };
 export type TableRowExport = { ix: number, title: string, bg: string | null, cells: Array<CellView>, };
+export type TrayStatus = { 
+/**
+ * This build can show a tray icon at all (desktop).
+ */
+supported: boolean, 
+/**
+ * An icon exists right now.
+ */
+active: boolean, 
+/**
+ * The icon was requested and could not be created (fixed wording).
+ */
+problem: string | null, };
+export type UnsavedPage = { 
+/**
+ * Its file, relative to the graph root.
+ */
+path: string, 
+/**
+ * Launch recovered it from a crash-recovery copy, and nothing changed
+ * it since: Tine is saving it.
+ */
+recovered: boolean, 
+/**
+ * Its file changed on disk; the user chooses.
+ */
+conflict: boolean, 
+/**
+ * Its saves keep failing (the save-error notice).
+ */
+failing: boolean, };
 export type ViewKind = "search" | "list" | "table" | "board";
 export type ViewSettings = { view?: ViewKind, sort: Array<[Field, SortDir]>, group_by?: Field, columns: Array<Field>, aggregates: Array<[Field, AggFn]>, sample?: number, };
 export type WatcherLatencyReceipt = { 
@@ -441,26 +810,56 @@ reconcile_ms: number,
  */
 event_to_emit_ms: number | null, };
 export type WindowGeometry = { x: number, y: number, width: number, height: number, };
+export type WorkspaceFrontendStage = "prepare-done" | "open-called" | "open-returned" | "document-ready" | "bootstrap-done" | "focus-called" | "focus-done" | "failed";
 export type WorkspaceSaveOutcome = "durable" | "published-unsynced";
 
 export interface Commands {
   add_defender_exclusion: { args: Record<string, never>; result: ExclusionOutcome };
+  app_architecture: { args: Record<string, never>; result: string };
+  apply_journal_filename_migrations: { args: { migrations: Array<JournalFilenameMigration> }; result: MigrationResult };
   apply_spellcheck: { args: { enabled: boolean; languages: Array<string> }; result: void };
+  approve_external_assets: { args: { graphRoot: string; assetsPath: string }; result: void };
+  cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
+  capture_frontend_ready: { args: Record<string, never>; result: void };
+  capture_graph_binding: { args: Record<string, never>; result: CaptureGraphBindingResult };
+  capture_import_asset: { args: { path: string; name?: string | null; bindingGeneration?: number | null }; result: string };
   capture_photo: { args: Record<string, never>; result: MediaCaptureResult };
+  capture_quick_switch: { args: { query: string; limit: number; transliteration?: boolean | null; bindingGeneration?: number | null }; result: Array<CompletionPageEntry> };
+  capture_receipt: { args: { id: string; action: string; receiptGeneration: number }; result: string };
+  capture_save_asset: { args: { name: string; bytesB64: string; bindingGeneration?: number | null }; result: string };
+  capture_target: { args: Record<string, never>; result: string };
+  clear_diagnostics: { args: Record<string, never>; result: void };
   clipboard_files: { args: Record<string, never>; result: ClipboardFileList };
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
+  copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
+  create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
+  create_graph_verification: { args: { operationId: string }; result: GraphVerificationReport };
+  debug_info: { args: Record<string, never>; result: DebugInfo };
+  debug_log: { args: { line: string }; result: void };
+  default_graph_parent: { args: Record<string, never>; result: string };
   defender_hint: { args: Record<string, never>; result: DefenderHint };
+  delete_old_backups: { args: { id: string }; result: void };
+  diagnostic_frontend_event: { args: { kind: string; line?: number | null; column?: number | null; delayMs?: number | null; updaterStage?: string | null; updaterCause?: string | null; closeReason?: string | null; pages?: number | null; journalFeedReason?: string | null; journalFeedCause?: string | null; pageOpen?: PageOpenRefusal | null; editorFocus?: EditorFocusMissed | null }; result: void };
+  diagnostic_ipc_event: { args: { command: string; phase: string; elapsedMs: number }; result: void };
+  diagnostic_report: { args: { buildCommit: string; buildTime: string; renderer?: RendererStalls | null }; result: DiagnosticReport };
+  diagnostic_session_active: { args: { active: boolean }; result: void };
+  diagnostic_timing_event: { args: { name: string; elapsedMs: number }; result: void };
+  diagnostic_workspace_open: { args: { sequence: number; stage: WorkspaceFrontendStage; openElapsedMs: number }; result: void };
   dismiss_defender_hint: { args: Record<string, never>; result: void };
   edit_custom_css: { args: Record<string, never>; result: void };
   edit_global_css: { args: Record<string, never>; result: void };
   export_query_subtrees: { args: { specs: Array<QueryExportSpec> }; result: QueryExportBatch };
   forget_known_graph: { args: { path: string }; result: void };
+  forget_seen_state: { args: Record<string, never>; result: void };
   get_app_bool: { args: { key: string; default: boolean }; result: boolean };
   get_app_string: { args: { key: string; default: string }; result: string };
+  get_backup_keep: { args: Record<string, never>; result: number };
   get_capture_enter_files: { args: Record<string, never>; result: boolean };
   get_link_first_match: { args: Record<string, never>; result: boolean };
+  get_page_changes: { args: { pageKey: string; path: string; currentText: string }; result: SeenChanges };
+  get_page_last_changed: { args: { path: string; currentText: string }; result: Array<BlockChanged> };
   get_smooth_scroll: { args: Record<string, never>; result: boolean };
   get_watch_mode: { args: Record<string, never>; result: string };
   git_app_lifecycle: { args: { foreground: boolean }; result: void };
@@ -475,13 +874,29 @@ export interface Commands {
   git_sign_out: { args: Record<string, never>; result: GitStatus };
   git_sync_notice: { args: Record<string, never>; result: SyncStatus | null };
   git_sync_now: { args: Record<string, never>; result: GitStatus };
+  gpu_env: { args: Record<string, never>; result: GpuEnv };
   graph_link_identity: { args: { path?: string | null }; result: string };
+  guide_pages: { args: Record<string, never>; result: Array<GuidePage> };
   handoff_tine_link: { args: { target: LinkTarget }; result: boolean };
+  inspect_graph_access: { args: { path: string }; result: GraphAccessInspection };
+  install_plugin: { args: { manifestJson: string; wasmB64: string }; result: InstalledPluginRecord };
+  legacy_drafts_file: { args: Record<string, never>; result: string | null };
+  list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
+  list_installed_plugins: { args: Record<string, never>; result: Array<InstalledPluginRecord> };
+  list_journal_filename_migrations: { args: Record<string, never>; result: Array<JournalFilenameMigration> };
   list_known_graphs: { args: Record<string, never>; result: Array<DisplayKnownGraph> };
   list_spellcheck_dictionaries: { args: Record<string, never>; result: Array<string> };
+  load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
+  load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
   load_workspaces: { args: Record<string, never>; result: string };
+  mark_graph_seen: { args: Record<string, never>; result: void };
+  mark_page_seen: { args: { pageKey: string; path: string }; result: void };
+  open_graph_window: { args: { path: string }; result: LoadGraphResult };
+  open_pdf: { args: { pdf: string; label: string }; result: PdfState };
+  orphan_drafts: { args: Record<string, never>; result: Array<Orphan> };
   owner_current_page_answer: { args: { id: number; page: CurrentPage; bindingGeneration: number }; result: void };
+  owner_protection_status: { args: Record<string, never>; result: OwnerProtectionIssue | null };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
@@ -506,19 +921,43 @@ export interface Commands {
   quick_share_test_connection: { args: Record<string, never>; result: QuickShareConnectionTest };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
+  read_highlights: { args: { pdf: string }; result: Array<Highlight> };
+  recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
+  request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
+  restore_backup: { args: { id: string; consumedLastId: number }; result: RestoreReply };
+  retry_owner_protection: { args: { repair: boolean }; result: OwnerProtectionIssue | null };
   reveal_export: { args: { path: string }; result: void };
   reveal_known_graph: { args: { path: string }; result: void };
+  rollback_pdf_area_image: { args: { pdf: string; page: number; id: string; stamp: number }; result: void };
   save_css_file: { args: { global: boolean; text: string; revision?: string | null }; result: string };
+  save_diagnostic_report: { args: { buildCommit: string; buildTime: string; renderer?: RendererStalls | null }; result: boolean };
+  save_graph_verification_report: { args: { text: string }; result: boolean };
+  save_pdf_area_image: { args: { pdf: string; page: number; id: string; stamp: number; bytesB64: string }; result: string };
   save_session: { args: { data: string }; result: void };
   save_workspaces: { args: { data: string }; result: WorkspaceSaveOutcome };
   scan_known_graphs_for_link: { args: { request: LinkRequest }; result: Array<LinkTarget> };
   set_app_bool: { args: { key: string; value: boolean }; result: void };
   set_app_string: { args: { key: string; value?: string | null }; result: void };
+  set_backup_keep: { args: { keep: number }; result: void };
   set_capture_enter_files: { args: { value: boolean }; result: void };
+  set_default_home: { args: { name?: string | null }; result: void };
+  set_default_journal_template: { args: { name?: string | null }; result: void };
+  set_doc_mode_enter_for_new_block: { args: { enabled: boolean }; result: void };
+  set_enable_tooltip: { args: { enabled: boolean }; result: void };
+  set_favorites: { args: { names: Array<string>; page?: string | null }; result: void };
   set_git_autocommit: { args: { policy: Policy; intervalMinutes: number }; result: GitStatus };
+  set_guide_announced: { args: { announced: boolean }; result: void };
+  set_journal_title_format: { args: { format: string }; result: JournalTitleSetting };
+  set_logical_outdenting: { args: { enabled: boolean }; result: void };
+  set_plugin_enabled: { args: { id: string; version: string; enabled: boolean }; result: void };
+  set_preferred_format: { args: { format: string }; result: void };
+  set_preferred_workflow: { args: { workflow: string }; result: void };
+  set_show_brackets: { args: { enabled: boolean }; result: void };
   set_smooth_scroll: { args: { value: boolean }; result: void };
+  set_start_of_week: { args: { n: number }; result: void };
   set_system_bar_appearance: { args: { dark: boolean; background?: string | null }; result: void };
+  set_timetracking_enabled: { args: { enabled: boolean }; result: void };
   set_ui_locale: { args: { locale: string }; result: void };
   set_watch_mode: { args: { mode: string }; result: void };
   share_inbox_commit: { args: { id: string }; result: void };
@@ -526,87 +965,55 @@ export interface Commands {
   share_inbox_prepare: { args: { id: string; prepared: ShareRecovery }; result: void };
   sheet_export_inputs: { args: { pages?: Array<string> | null; scope?: SheetScope | null }; result: Array<SheetInput> };
   start_recording: { args: Record<string, never>; result: MediaCaptureResult };
+  startup_graph_path: { args: Record<string, never>; result: string | null };
   stop_recording: { args: Record<string, never>; result: MediaCaptureResult };
+  store_plugin_registry_cache: { args: { indexJson: string; signature: string }; result: void };
+  suggest_graph_name: { args: { dir: string }; result: string };
   tag_table_available: { args: { name: string }; result: boolean };
   tagged_pages: { args: { name: string }; result: Served<QueryResult> };
+  take_data_home_fallback_notice: { args: Record<string, never>; result: DataHomeNotice | null };
+  take_identifier_migration_notice: { args: Record<string, never>; result: boolean };
   take_tine_links: { args: Record<string, never>; result: Array<LinkDelivery> };
   tine_open_devtools: { args: Record<string, never>; result: void };
+  tray_apply: { args: Record<string, never>; result: TrayStatus };
+  uninstall_plugin: { args: { id: string; version: string }; result: void };
+  verify_plugin_registry: { args: { indexJson: string; signatureB64: string }; result: void };
   watcher_latency_recent: { args: Record<string, never>; result: Array<WatcherLatencyReceipt> };
   workspace_window_destroy: { args: { label: string }; result: void };
   workspace_window_prepare: { args: { geometry?: WindowGeometry | null }; result: string };
+  write_highlights: { args: { pdf: string; label: string; highlights: Array<Highlight>; baseHighlights: Array<Highlight> }; result: Array<Highlight> };
 }
 
 export type ByHandCommand =
-  "app_architecture"
-  | "app_platform"
-  | "apply_journal_filename_migrations"
-  | "approve_external_assets"
+  "app_platform"
   | "asset_trash_stats"
   | "bench_event"
   | "block_ref_counts"
   | "block_referrers"
-  | "cancel_graph_verification"
-  | "capture_frontend_ready"
-  | "capture_graph_binding"
-  | "capture_import_asset"
-  | "capture_quick_switch"
-  | "capture_receipt"
-  | "capture_save_asset"
-  | "capture_target"
-  | "clear_diagnostics"
   | "conflict_inventory"
   | "copy_asset_file_to_clipboard"
-  | "copy_guide_into_graph"
   | "copy_image_to_clipboard"
-  | "create_graph"
-  | "create_graph_verification"
-  | "debug_info"
-  | "debug_log"
-  | "default_graph_parent"
-  | "delete_old_backups"
   | "detect_media_editor"
-  | "diagnostic_frontend_event"
-  | "diagnostic_ipc_event"
-  | "diagnostic_report"
-  | "diagnostic_session_active"
-  | "diagnostic_timing_event"
-  | "diagnostic_workspace_open"
   | "duplicate_journal_diff"
   | "edit_asset_external"
   | "empty_asset_trash"
   | "follow_page_identity"
-  | "forget_seen_state"
   | "get_backlink_filter_context"
   | "get_backlinks"
-  | "get_backup_keep"
   | "get_page"
   | "get_page_by_path"
-  | "get_page_changes"
-  | "get_page_last_changed"
   | "get_unlinked_refs"
-  | "gpu_env"
-  | "guide_pages"
   | "import_asset"
   | "import_native_capture"
-  | "inspect_graph_access"
-  | "install_plugin"
   | "journal_content_days"
   | "journal_day"
   | "journal_feed_page"
-  | "legacy_drafts_file"
-  | "list_backups"
-  | "list_installed_plugins"
   | "list_journal_conflicts"
-  | "list_journal_filename_migrations"
   | "list_orphan_assets"
   | "list_template_names"
   | "list_templates"
   | "live_conflict_diff"
-  | "load_graph"
-  | "load_plugin_registry_cache"
   | "local_clock"
-  | "mark_graph_seen"
-  | "mark_page_seen"
   | "merge_duplicate_journal_day"
   | "merge_live_conflict"
   | "merge_pages"
@@ -614,12 +1021,8 @@ export type ByHandCommand =
   | "open_asset"
   | "open_external"
   | "open_graph_file"
-  | "open_graph_window"
   | "open_page_file"
-  | "open_pdf"
-  | "orphan_drafts"
   | "owner_flush_answer"
-  | "owner_protection_status"
   | "page_alias_group"
   | "page_backlink_counts"
   | "page_close"
@@ -648,62 +1051,29 @@ export type ByHandCommand =
   | "read_asset"
   | "read_asset_range"
   | "read_external_pdf"
-  | "read_highlights"
   | "read_journal_file"
   | "read_local_image"
   | "read_plugin_entry"
   | "read_text_file"
-  | "recover_orphan_drafts"
   | "register_query_subscription"
   | "register_unlinked_reference"
   | "rename_file_to_page"
   | "rename_offer"
   | "rename_page"
   | "rename_would_change"
-  | "request_app_quit"
   | "resolve_block"
   | "resolve_blocks"
   | "resolve_duplicate_journal_day"
   | "resolve_page"
   | "resolve_sync_conflict"
   | "resolve_vcs_marker_conflict"
-  | "restore_backup"
-  | "retry_owner_protection"
-  | "rollback_pdf_area_image"
   | "run_graph_search"
   | "save_asset"
-  | "save_diagnostic_report"
-  | "save_graph_verification_report"
-  | "save_pdf_area_image"
   | "search"
-  | "set_backup_keep"
-  | "set_default_home"
-  | "set_default_journal_template"
-  | "set_doc_mode_enter_for_new_block"
-  | "set_enable_tooltip"
-  | "set_favorites"
-  | "set_guide_announced"
-  | "set_journal_title_format"
-  | "set_logical_outdenting"
-  | "set_plugin_enabled"
-  | "set_preferred_format"
-  | "set_preferred_workflow"
-  | "set_show_brackets"
-  | "set_start_of_week"
-  | "set_timetracking_enabled"
-  | "startup_graph_path"
   | "stat_asset"
-  | "store_plugin_registry_cache"
   | "stream_asset_path"
-  | "suggest_graph_name"
   | "sync_conflict_diff"
-  | "take_data_home_fallback_notice"
-  | "take_identifier_migration_notice"
   | "trash_asset"
   | "trash_journal_file"
   | "trash_sync_conflict"
-  | "tray_apply"
-  | "uninstall_plugin"
-  | "vcs_marker_conflict_diff"
-  | "verify_plugin_registry"
-  | "write_highlights";
+  | "vcs_marker_conflict_diff";

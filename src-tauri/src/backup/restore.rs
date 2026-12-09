@@ -14,7 +14,7 @@ use super::*;
 /// restore runs between its stop and a fresh host (`restore_hosted`);
 /// `consumed_last_id` is the last host answer the window consumed (0 with
 /// no host). Destructive — the frontend confirms.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn restore_backup(
     id: String,
     consumed_last_id: u64,
@@ -67,8 +67,10 @@ pub(crate) async fn restore_backup(
 /// partial failure alike (None with no host). The window rebinds to that
 /// session either way.
 #[derive(Debug, PartialEq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct RestoreReply {
     error: Option<String>,
+    #[cfg_attr(test, ts(type = "{ session: number; nextId: number } | null"))]
     reloaded: Option<tine_store::Reloaded>,
 }
 
@@ -576,6 +578,10 @@ mod tests {
         .unwrap();
         assert!(ran && matches!(*off.read().unwrap(), PageHostSlot::Off));
         assert_eq!(reply.reloaded, None, "no host: no session to rebind to");
+        assert_eq!(
+            serde_json::to_value(reply).unwrap(),
+            serde_json::json!({ "error": null, "reloaded": null })
+        );
         let host = tine_store::PageHost::start_for_tests(&store, &app_data).unwrap();
         let slot = RwLock::new(PageHostSlot::Running(host));
         let mut sessions = std::collections::BTreeSet::new();
@@ -586,6 +592,11 @@ mod tests {
             })
             .unwrap();
             assert_eq!(reply.error, outcome.err());
+            let wire = serde_json::to_value(&reply).unwrap();
+            let reloaded_wire = wire["reloaded"].as_object().unwrap();
+            assert_eq!(reloaded_wire.len(), 2);
+            assert!(reloaded_wire["session"].is_u64());
+            assert!(reloaded_wire["nextId"].is_u64());
             let reloaded = serde_json::to_value(reply.reloaded.unwrap()).unwrap();
             assert!(sessions.insert(reloaded["session"].as_u64().unwrap()));
             assert!(

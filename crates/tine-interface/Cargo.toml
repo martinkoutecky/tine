@@ -10,7 +10,7 @@ doctest = false
 
 [features]
 test-faults = []
-ts = ["dep:ts-rs"]
+ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts"]
 
 [dependencies]
 tine-interface-macros = { path = "../tine-interface-macros" }

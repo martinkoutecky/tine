@@ -2458,6 +2458,8 @@ pub enum QueryResult {
 /// values from separate Store instances. Serialized as a decimal string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(as = "String"))]
 pub struct GraphRev(pub(crate) u64);
 
 impl TryFrom<String> for GraphRev {

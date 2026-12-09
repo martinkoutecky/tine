@@ -72,7 +72,7 @@ impl CaptureReceipts {
 
 // Reviewed synchronous command: registry lookup and process-memory bookkeeping
 // only, amortized O(1); no store writer, file read, fsync or graph-size work.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn capture_receipt(
     id: String,
     action: String,

@@ -3,7 +3,7 @@
  * owns publication identity, session state, assets and handoff policy.
  */
 import { filePref } from "./prefs";
-import type { Backend, LoadGraphResult } from "./backend";
+import type { Backend, LoadGraphResult } from "./backendInterface";
 import type { ConfirmOptions } from "./backendInterface";
 import { graphIdentity, graphReads } from "./graphForwards";
 import type { GraphRead } from "./publishedGraphRpc";

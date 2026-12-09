@@ -37,7 +37,7 @@ pub(crate) fn save_asset_blocking(
         .map_err(|error| feature_asset_error(error, slot))
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn capture_import_asset(
     path: String,
     name: Option<String>,
@@ -49,7 +49,7 @@ pub(crate) async fn capture_import_asset(
     crate::state::off_ui(move || import_asset_blocking(&slot, &path, name.as_deref())).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn capture_save_asset(
     name: String,
     bytes_b64: String,

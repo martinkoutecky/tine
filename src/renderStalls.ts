@@ -1,13 +1,7 @@
 // GH #746: renderer work can block typing even when every IPC is fast.
 // Memory only; no input text, key, DOM target, URL or function name is retained.
 import { onEachWindow } from "./windowRealm";
-export type Stall = {
-  kind: "frame" | "key-frame" | "loaf" | "event";
-  startTime: number;
-  duration: number;
-  blockingDuration?: number;
-  scripts?: { source?: string; position?: number; duration: number }[];
-};
+import type { RendererObserver, RendererStall as Stall } from "./ipc.gen";
 export const STALL_LIMIT = 32;
 export const STALL_MS = 100;
 export function createStallBuffer(limit = STALL_LIMIT) {
@@ -38,7 +32,7 @@ export function safeScriptSource(source: string): string | undefined {
 }
 
 const ring = createStallBuffer();
-const supported: string[] = [];
+const supported: RendererObserver[] = [];
 export const renderStallSnapshot = () => ({ thresholdMs: STALL_MS, capacity: STALL_LIMIT, supported: [...supported], stalls: ring.snapshot() });
 export const clearRenderStalls = () => ring.clear();
 
@@ -57,7 +51,7 @@ const IDLE_MS = 2000;
 function installWindowMonitor(win: Window, isTextField: (target: EventTarget | null) => boolean): () => void {
   const doc = win.document;
   const Observer = (win as Window & { PerformanceObserver?: typeof PerformanceObserver }).PerformanceObserver;
-  const types: ("long-animation-frame" | "event")[] = [];
+  const types: RendererObserver[] = [];
   for (const type of ["long-animation-frame", "event"] as const) {
     try { if (Observer?.supportedEntryTypes.includes(type)) types.push(type); } catch { /* not supported */ }
   }

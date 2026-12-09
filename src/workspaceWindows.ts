@@ -51,8 +51,7 @@ async function nativeInvoke<K extends "workspace_window_prepare" | "workspace_wi
   return invoke<Commands[K]["result"]>(command, args);
 }
 
-type OpenStage = "prepare-done" | "open-called" | "open-returned" | "document-ready"
-  | "bootstrap-done" | "focus-called" | "focus-done" | "failed";
+type OpenStage = Commands["diagnostic_workspace_open"]["args"]["stage"];
 
 // A lost open-stage diagnostic is harmless: it only annotates the flight record,
 // and diagnostics must never stop a window from opening.
@@ -65,9 +64,9 @@ function recordOpenStage(label: string | null, stage: OpenStage, started: number
   const sequence = Number(label?.match(/-(\d+)$/)?.[1]);
   if (!Number.isSafeInteger(sequence) || sequence < 1) return;
   try {
-    void flightInvoke?.("diagnostic_workspace_open", {
+    void flightInvoke?.<Commands["diagnostic_workspace_open"]["result"]>("diagnostic_workspace_open", {
       sequence, stage, openElapsedMs: Math.max(0, Math.round(performance.now() - started)),
-    }).catch(ignoreOpenStageDiagnosticFailure);
+    } satisfies Commands["diagnostic_workspace_open"]["args"]).catch(ignoreOpenStageDiagnosticFailure);
   } catch { /* Diagnostics cannot prevent a window opening. */ }
 }
 

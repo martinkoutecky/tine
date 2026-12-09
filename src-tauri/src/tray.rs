@@ -145,6 +145,7 @@ pub(crate) fn left_click_action(visible: bool, minimized: bool, focused: bool) -
 
 /// What the Settings controls need to know after a change.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct TrayStatus {
     /// This build can show a tray icon at all (desktop).
     pub(crate) supported: bool,
@@ -171,7 +172,7 @@ pub(crate) fn read_prefs(app: &tauri::AppHandle) -> Prefs {
 /// windows whose guarded save refuses to close. No process exit lives here.
 /// Synchronous UI dispatch is deliberate: it only requests window closes and
 /// starts the existing prompt-surfacing timer; it performs no disk reads or flush.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn request_app_quit(app: tauri::AppHandle) {
     // Desktop: Linux, Windows, macOS. Mobile: Android, iOS.
     #[cfg(desktop)]
@@ -182,7 +183,7 @@ pub(crate) fn request_app_quit(app: tauri::AppHandle) {
 
 /// Create/remove the tray icon to match the stored preferences and report the
 /// outcome. Mobile has no tray.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn tray_apply(app: tauri::AppHandle) -> Result<TrayStatus, String> {
     #[cfg(desktop)]
     {

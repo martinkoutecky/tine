@@ -178,6 +178,7 @@ pub fn page_backlink_counts_wire(view: &WholeGraph) -> Served<PageBacklinkCounts
 
 /// A page completion with its match class.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct CompletionPageEntry {
     #[serde(flatten)]
     pub page: PageEntry,
@@ -198,4 +199,29 @@ pub fn capture_quick_switch(
     transliteration: bool,
 ) -> Vec<CompletionPageEntry> {
     completion_entries(view.complete_page_names(query, limit.min(8), None, transliteration, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completion_flattens_the_row_and_serializes_virtual_paths_as_empty_strings() {
+        for path in ["", "pages/Notes.md"] {
+            let page = PageEntry {
+                name: "Notes".into(),
+                kind: PageKind::Page,
+                date_key: None,
+                rel_path: (!path.is_empty()).then(|| PageId::from(path.to_owned())),
+                path: std::path::PathBuf::from("/graph/physical.md"),
+            };
+            let entries = completion_entries(vec![(page, ObjectiveMatchClass::Exact)]);
+            assert_eq!(
+                serde_json::to_value(entries).unwrap(),
+                serde_json::json!([{
+                    "name": "Notes", "kind": "page", "path": path, "date_key": null, "match_class": "exact"
+                }])
+            );
+        }
+    }
 }

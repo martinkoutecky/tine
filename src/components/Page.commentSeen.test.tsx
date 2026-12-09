@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import type { SeenPageChanges } from "../backendTypes";
+import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import type { BlockDto } from "../types";
 import { blockRegions, initParser } from "../render/parse";
 import { resetStore } from "../document";

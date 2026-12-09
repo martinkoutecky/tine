@@ -1,6 +1,5 @@
 CreatePageRefusal
 DiskToken  # why: backend wire type of the page host protocol; batch-og-s3b
-DraftStatus  # why: graph open reports crash-draft storage status; batch-og-s3b
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
 HistoryRouteContext

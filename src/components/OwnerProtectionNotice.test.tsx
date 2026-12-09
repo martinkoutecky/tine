@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { setGraphMeta, bumpGraphEpoch } from "../graphSession";
 import { invalidateBinding } from "../binding";
 import type { GraphMeta } from "../types";
-import type { OwnerProtectionIssue } from "../ownerProtection";
+import type { OwnerProtectionIssue } from "../ipc.gen";
 import { OwnerProtectionNotice } from "./OwnerProtectionNotice";
 
 const problem: OwnerProtectionIssue = { reason:"namespace", details:"owner-unsafe: directory permissions", repairable:true, instructions:"permissions", command:"chmod 700 -- '/account/.local/state/tine/owners'" };

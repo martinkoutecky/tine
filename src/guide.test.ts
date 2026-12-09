@@ -7,7 +7,7 @@ import * as navigation from "./navigation";
 import { dismissToast, setToasts, toasts } from "./toasts";
 import { graphMeta, pageInventoryRev, setGraphMeta } from "./graphSession";
 import { resetStore } from "./document";
-import type { GuidePage } from "./types";
+import type { GuideCopyResult, GuidePage } from "./ipc.gen";
 
 async function seedMeta(root: string) {
   const meta = await backend().loadGraph("");
@@ -108,7 +108,7 @@ describe("guide announcement", () => {
 
 describe("guide copy inventory", () => {
   it("does not navigate when a Guide copy from the old graph completes", async () => {
-    let finish!: (value: { name: string; created: boolean; created_pages: string[] }) => void;
+    let finish!: (value: GuideCopyResult) => void;
     vi.spyOn(backend(), "copyGuideIntoGraph").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     await seedMeta("/mock/guide-copy-old");
     const pending = copyGuideIntoGraph("Tine-guide/Tine Guide");
@@ -116,7 +116,7 @@ describe("guide copy inventory", () => {
     resetStore();
     setGraphMeta({ ...oldMeta, root: "/mock/guide-copy-new" });
     const before = pageInventoryRev();
-    finish({ name: "tine-guide/Tine Guide", created: true, created_pages: ["tine-guide/Tine Guide"] });
+    finish({ name: "tine-guide/Tine Guide", created: true, created_pages: ["tine-guide/Tine Guide"], skipped_pages: [], copied_assets: [] });
     await pending;
     expect(pageInventoryRev()).toBe(before);
   });
@@ -126,6 +126,8 @@ describe("guide copy inventory", () => {
       name: "tine-guide/Tine Guide",
       created: true,
       created_pages: ["tine-guide/Tine Guide"],
+      skipped_pages: [],
+      copied_assets: [],
     });
     const before = pageInventoryRev();
     await copyGuideIntoGraph("Tine-guide/Tine Guide");
@@ -138,6 +140,7 @@ describe("guide copy inventory", () => {
       name: "tine-guide/Tine Guide",
       created: true,
       created_pages: [],
+      skipped_pages: [],
       copied_assets: ["assets/guide-image.png"],
     });
     const before = pageInventoryRev();
@@ -166,7 +169,7 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
     expect(open).not.toHaveBeenCalled();
   });
   it("keeps the copy's bookkeeping and toast but does not navigate after the route moved", async () => {
-    let finish!: (value: { name: string; created: boolean; created_pages: string[] }) => void;
+    let finish!: (value: GuideCopyResult) => void;
     vi.spyOn(backend(), "copyGuideIntoGraph").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const nav = vi.spyOn(currentRouter(), "openPageTarget");
     await seedMeta("/mock/guide-copy-moved");
@@ -175,7 +178,7 @@ describe("I-20: Guide navigation belongs to the surface that asked", () => {
     nav.mockClear();
     nav.mockImplementation(() => {});
     const before = pageInventoryRev();
-    finish({ name: "tine-guide/Tine Guide", created: true, created_pages: ["tine-guide/Tine Guide"] });
+    finish({ name: "tine-guide/Tine Guide", created: true, created_pages: ["tine-guide/Tine Guide"], skipped_pages: [], copied_assets: [] });
     await pending;
     expect(pageInventoryRev()).toBeGreaterThan(before);
     expect(toasts().some((t) => t.kind === "success")).toBe(true);
