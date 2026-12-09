@@ -267,19 +267,21 @@ mod tests {
     }
 
     #[test]
-    fn completion_serializes_physical_and_virtual_paths_as_strings() {
-        let (view, _) = WholeGraph::from_files(
-            vec![("pages/Physical.md".into(), b"- [[Virtual]]\n".to_vec())],
-            vec![],
-            false,
-        )
-        .unwrap();
-        for (name, path) in [("Physical", "pages/Physical.md"), ("Virtual", "")] {
-            let rows = completion_entries(view.complete_page_names(name, 1, None, false, None));
+    fn completion_flattens_the_row_and_serializes_virtual_paths_as_empty_strings() {
+        for path in ["", "pages/Notes.md"] {
+            let page = PageEntry {
+                name: "Notes".into(),
+                kind: PageKind::Page,
+                date_key: None,
+                rel_path: (!path.is_empty()).then(|| PageId::from(path.to_owned())),
+                path: std::path::PathBuf::from("/graph/physical.md"),
+            };
+            let entries = completion_entries(vec![(page, ObjectiveMatchClass::Exact)]);
             assert_eq!(
-                to_value(rows).unwrap(),
-                json!([{"name": name, "kind": "page", "date_key": null,
-                        "path": path, "match_class": "exact"}])
+                serde_json::to_value(entries).unwrap(),
+                serde_json::json!([{
+                    "name": "Notes", "kind": "page", "path": path, "date_key": null, "match_class": "exact"
+                }])
             );
         }
     }

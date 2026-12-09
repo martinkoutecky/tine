@@ -45,8 +45,8 @@ pub enum TextMatchMode {
 /// Explainable objective relevance. Variant order is deliberately not used for
 /// ranking; `rank()` below is the single ordering contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ObjectiveMatchClass {
     /// Exact entity name.
     Exact,

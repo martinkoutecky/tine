@@ -1,5 +1,6 @@
 /** Window-side backend types for adapters and IPC shapes awaiting generation. */
 import type { GraphMeta, PageInventoryDelta } from "./types";
+import type { ConfigProblem } from "./ipc.gen";
 
 import type { Commands } from "./ipc.gen";
 export type { EditorFocusGuard, EditorFocusMissed } from "./ipc.gen";
@@ -29,46 +30,6 @@ export type DiagnosticFrontendFields = Omit<DiagnosticArgs, "kind" | "journalFee
   closeReason?: DiscardReason;
 };
 
-/** Paths index roots, then each child list, in the exact currentText snapshot.
- * They are structural addresses, not runtime document ids or persisted id::. */
-export type SeenBlockPath = number[];
-/** A git-derived body change, or an explicit reason that it has no date. */
-export type BlockLastChanged =
-  | { kind: "committed"; time: number }
-  | { kind: "uncommitted" | "history_limit" | "unknown" };
-/** One fact addressed into the unsaved-inclusive snapshot sent by the caller. */
-export interface PageBlockLastChanged {
-  block_path: number[];
-  changed: BlockLastChanged;
-}
-
-export interface SeenPageChanges {
-  available: boolean;
-  /** Why the page is unavailable; on an available result, a note on how the
-   * baseline was found (rewritten history, first-open fallback, walk bound). */
-  reason: string | null;
-  head_commit: string | null;
-  /** null means the empty-tree baseline when tracked; unavailable/absent also
-   * has null and no marks. The UI only needs the marks and availability. */
-  baseline_commit: string | null;
-  /** SHA-256 of the supplied UTF-8 currentText. Discard stale responses. */
-  current_text_sha256: string;
-  identity_known: boolean;
-  /** More than 200 touching commits, or a baseline past the 500-commit walk:
-   * the net diff counts every author. */
-  unattributed: boolean;
-  /** Only other-author committed changes still unchanged in currentText. */
-  blocks: { block_path: SeenBlockPath; persisted_id: string | null }[];
-  removed: {
-    /** One removed block body, properties included; descendants have own rows. */
-    text: string;
-    baseline_block_path: SeenBlockPath;
-    /** null = page roots. */
-    parent_path: SeenBlockPath | null;
-    /** null = before the first child/root of parent_path. */
-    previous_sibling_path: SeenBlockPath | null;
-  }[];
-}
 
 export interface GraphChange {
   answers?: import("./backend").GraphAnswersChange | null;
@@ -88,8 +49,6 @@ export interface AssetChangedBatch {
   binding_generation?: number;
 }
 
-export interface ConfigProblem { kind: "config-read"; message: string }
-
 export interface GraphConfigChange {
   config_problem?: ConfigProblem | null;
   binding_generation: number;
@@ -102,29 +61,6 @@ export type PreparedGraphFolder =
   | { status: "refused"; location?: undefined };
 
 
-export type LoadGraphResult =
-  | { kind: "loaded" | "already_current"; meta: GraphMeta; binding_generation: number; config_problem?: ConfigProblem | null;
-      /** Crash-draft storage status (STEP3 §4); null with no page host. */
-      draft_status?: import("./document").DraftStatus | null;
-      /** The last publication whose events the host had already sent this
-       *  window; every later change summary follows. The change-summary
-       *  baseline at open (`changeSummary.ts`). Absent: older or mock host. */
-      published_rev?: string | null }
-  | { kind: "focused_existing"; window_label: string };
-
-export interface CaptureGraphBindingResult {
-  binding_generation: number;
-  meta: GraphMeta;
-}
-
-export interface GraphAccessInspection {
-  graph_root: string;
-  display_graph_root?: string;
-  display_external_assets_path?: string | null;
-  wsl_rootfs?: boolean;
-  external_assets_path: string | null;
-  approved: boolean;
-}
 
 /** Typed result of `trashAsset`: `referenced` = another reference remains, file kept. */
 export type TrashAssetOutcome = "trashed" | "referenced";

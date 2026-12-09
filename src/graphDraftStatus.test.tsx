@@ -8,7 +8,7 @@ import { submittedPages } from "./document/host/wiring.test.support";
 import { setToasts, toasts } from "./toasts";
 import { renderEnglish, type UiText } from "./i18n";
 
-import type { DraftStatus } from "./document/host/protocol";
+import type { DraftStatus } from "./ipc.gen";
 import type { GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 
@@ -47,7 +47,7 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); setGraphMeta(null); setToa
 
 describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   it("unreadable crash-recovery files are named in a sticky error, and the graph still opens", async () => {
-    const result = await openGraph({ unreadable: ["P.draft", "Q.draft"] });
+    const result = await openGraph({ unavailable: null, unreadable: ["P.draft", "Q.draft"], unsaved: [] });
     expect(result.kind).toBe("loaded");
     const [toast] = said("unreadable crash-recovery file");
     expect(toast).toMatchObject({ kind: "error", sticky: true,
@@ -56,7 +56,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
 
   it("storage the host cannot use turns crash recovery off with a Retry; the graph opens and edits still save", async () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
-    const result = await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [] });
+    const result = await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [] });
     expect(result.kind).toBe("loaded");
     const [off] = said("Crash recovery is off");
     expect(off).toMatchObject({ kind: "error", sticky: true,
@@ -77,7 +77,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("a Retry that still fails stays a sticky error and offers a restart on desktop", async () => {
-    await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [] });
+    await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [] });
     vi.spyOn(backend(), "pageDraftsRetry").mockRejectedValue("still denied");
     said("Crash recovery is off")[0].action!.run();
     await vi.waitFor(() => expect(said("Crash recovery is still off")).toHaveLength(1));
@@ -87,7 +87,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("pages launch recovered from crash-recovery copies are named in a sticky notice (STEP3 §9)", async () => {
-    await openGraph({ unreadable: [], unsaved: [
+    await openGraph({ unavailable: null, unreadable: [], unsaved: [
       { path: "pages/P.md", recovered: true, conflict: false, failing: false },
       { path: "pages/Q.md", recovered: true, conflict: false, failing: false },
     ] });
@@ -97,7 +97,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("pages a kept host still holds are named with why, as an error when one needs the user (B-QA)", async () => {
-    await openGraph({ unreadable: [], unsaved: [
+    await openGraph({ unavailable: null, unreadable: [], unsaved: [
       { path: "pages/P.md", recovered: false, conflict: true, failing: false },
       { path: "pages/Q.md", recovered: false, conflict: false, failing: true },
       { path: "pages/R.md", recovered: false, conflict: false, failing: false },
@@ -108,7 +108,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("a usable draft store says nothing", async () => {
-    await openGraph({ unreadable: [] });
+    await openGraph({ unavailable: null, unreadable: [], unsaved: [] });
     expect(errors()).toEqual([]);
   });
 

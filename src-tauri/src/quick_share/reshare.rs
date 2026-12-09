@@ -9,6 +9,7 @@ pub(super) struct UpdateReview {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareMembership"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Membership {
     pub added: Vec<String>,

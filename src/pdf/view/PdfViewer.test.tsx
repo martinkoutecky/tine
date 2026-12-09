@@ -8,7 +8,7 @@ import { publishPdfNavigationIntent } from "../pdfNavigation";
 import { backend } from "../../backend";
 import { PUBLISHED_META_NAME } from "../../publishedBackend";
 import { setToasts, toasts } from "../../toasts";
-import type { Highlight } from "../../types";
+import type { Highlight } from "../../ipc.gen";
 import { loadFeed, resetStore } from "../../document";
 import {
   KeyedPdfViewer as OwnedKeyedPdfViewer,

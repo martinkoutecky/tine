@@ -309,6 +309,7 @@ pub fn set_journal_page_title_format(store: &Store, fmt: &str) -> io::Result<()>
 
 /// Effective settings returned after writing an authored journal title pattern.
 #[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalTitleSetting {
     journal_page_title_format: String,
     journal_title_format_refusal: Option<tine_config::JournalTitleFormatRefusal>,

@@ -71,6 +71,7 @@ fn migration_target(entry: &FileEntry, fmt: &JournalFormat) -> Option<String> {
 
 /// One title-named journal that could not be renamed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MigrationSkip {
     /// Existing journal filename.
     pub file: String,
@@ -80,6 +81,7 @@ pub struct MigrationSkip {
 
 /// Result of a best-effort journal filename migration.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MigrationResult {
     /// Number of files renamed.
     pub migrated: usize,
@@ -90,6 +92,7 @@ pub struct MigrationResult {
 /// A title-named journal file and the date name it would get. Both are file
 /// names inside the journals directory, extension included (never a `/`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalFilenameMigration {
     pub from: String,
     pub to: String,

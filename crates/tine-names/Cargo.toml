@@ -18,11 +18,11 @@ ts = ["dep:ts-rs"]
 test-faults = ["tine-base/test-faults"]
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-outline = { path = "../tine-outline" }
 serde = { workspace = true }
-ts-rs = { workspace = true, optional = true }
 unicode-normalization = "0.1"
 
 [[test]]

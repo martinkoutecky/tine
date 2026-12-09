@@ -20,9 +20,10 @@ const REQUEST: QueryPublicationRequest = { argument: "@page and name = 'Project'
   currentPage: "Project", hostBlockId: null, name: "Project", includeQueryText: false };
 const ACCOUNT = { login: "octo", accountId: 7 };
 const listing = (extra: Partial<QuickShareListing> = {}): QuickShareListing =>
-  ({ account: ACCOUNT, shares: [], error: null, ...extra });
+  ({ connectionTestAvailable: false, account: ACCOUNT, shares: [], error: null, ...extra });
 let prepared = 0;
-const preparedOf = (): QuickSharePrepared => ({ prepareId: `p${++prepared}`, shareId: `Rec0rd-id_0123456789x${prepared}`, preview: { title: "Project",
+const preparedOf = (includeComments = true): QuickSharePrepared => ({ prepareId: `p${++prepared}`, shareId: `Rec0rd-id_0123456789x${prepared}`, membership: null,
+  preview: { title: "Project", includeComments, configSettingsOmitted: false,
   pages: [{ name: "Project", path: "pages/Project.md", journal: false }], leftOut: [{ name: "Secret", path: "pages/Secret.md", reason: "private" }],
   payloadBytes: 900, envelopeBytes: 2048 } });
 
@@ -32,7 +33,7 @@ function spies() {
   const b = backend();
   return {
     list: vi.spyOn(b, "quickShareList").mockResolvedValue(listing()),
-    prepare: vi.spyOn(b, "quickSharePrepare").mockImplementation(async () => preparedOf()),
+    prepare: vi.spyOn(b, "quickSharePrepare").mockImplementation(async (request) => preparedOf(request.includeComments ?? true)),
     discard: vi.spyOn(b, "quickShareDiscard").mockResolvedValue(),
     create: vi.spyOn(b, "quickShareCreate").mockResolvedValue({ shareId: "s1", gistId: "g1", login: "octo", copied: true }),
     check: vi.spyOn(b, "quickShareCheck").mockResolvedValue("live"),

@@ -15,6 +15,7 @@ publish = false
 doctest = false
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config", optional = true }
 tine-core = { path = "../tine-core" }
@@ -27,13 +28,12 @@ tine-text = { path = "../tine-text" }
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-ts-rs = { workspace = true, optional = true }
 sha2 = { version = "0.10", optional = true }
 uuid = { workspace = true }
 
 [features]
+ts = ["dep:ts-rs", "tine-config?/ts", "tine-core/ts"]
 default = ["store"]
-ts = ["dep:ts-rs", "tine-core/ts"]
 store = ["dep:tine-store", "dep:sha2", "dep:tine-names", "dep:tine-config", "dep:tine-guide"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.

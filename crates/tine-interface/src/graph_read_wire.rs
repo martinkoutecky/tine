@@ -88,6 +88,7 @@ pub fn preview_block(
 
 /// Property completion asks for the keys, or one key's values.
 #[derive(Debug, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct AutocompleteFacetScope {
     keys: Option<bool>,
     key: Option<String>,

@@ -9,11 +9,16 @@ use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
 
 /// Options for the single-page print/PDF export.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(default)]
 pub struct PrintOpts {
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub include_comments: bool,
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub expand_collapsed: bool,
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub font_px: u32,
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub margin_mm: u32,
 }
 

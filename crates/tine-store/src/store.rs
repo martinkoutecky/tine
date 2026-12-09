@@ -2458,6 +2458,8 @@ pub enum QueryResult {
 /// values from separate Store instances. Serialized as a decimal string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(as = "String"))]
 pub struct GraphRev(pub(crate) u64);
 
 impl TryFrom<String> for GraphRev {
@@ -2954,10 +2956,8 @@ impl WholeGraph {
 
     /// Stamp an answer computed from this view.
     pub fn served<T>(&self, answer: T) -> Served<T> {
-        Served {
-            rev: self.rev.into(),
-            answer,
-        }
+        let rev = self.rev.into();
+        Served { rev, answer }
     }
 
     /// Backlinks to a decoded page or journal title or alias, compared by

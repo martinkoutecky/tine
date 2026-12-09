@@ -11,10 +11,10 @@ import type { HidePolicy } from "../text";
  * `occurrenceCollapsed` carries the active embed's fold. */
 export function splitBlockInView(id: string, offset: number, scope: OutlineScope | null,
   surface: string | null, hidden: HidePolicy, pending: PendingEdit | undefined, collapse: CollapseSurfaceApi | null,
-  occurrenceCollapsed: boolean | undefined): void {
+  occurrenceCollapsed: boolean | undefined, editorText: string): void {
   const zoom = scope?.forceExpandedRoot === id;
   const result = !!scope?.splitAsChild?.(id);
-  splitBlock(id, offset, zoom || result, zoom, surface, hidden, pending, occurrenceCollapsed);
+  splitBlock(id, offset, zoom || result, zoom, surface, hidden, pending, occurrenceCollapsed, undefined, editorText);
   // A result group folds descendants locally (default disclosure), so a split that
   // lands under any of its rows, root or descendant, must be revealed there.
   if (scope?.splitAsChild && node(editingId() ?? "")?.parent === id) collapse?.setMany([id], false);

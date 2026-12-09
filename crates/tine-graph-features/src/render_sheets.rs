@@ -52,6 +52,7 @@ const MAX_QUERY_SHEETS: usize = 64;
 /// One candidate sheet block, as sent to the app (`SheetInput` in
 /// `src/sheet/staticExport.ts`).
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SheetInput {
     pub page: String,
     pub path: Vec<u32>,
@@ -62,12 +63,14 @@ pub struct SheetInput {
     /// Present when the block's whole body is one `{{query}}` macro: its result
     /// rows, for the app to present as the table or board the block asks for.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub query: Option<QueryRowsInput>,
 }
 
 /// The rows a query-backed sheet presents (`QuerySource` in
 /// `src/sheet/staticExport.ts`): what the live query block hands its sheet.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "QuerySource"))]
 pub struct QueryRowsInput {
     /// Echoed back so a changed result is refused; covers the query and its rows.
     pub fp: String,
@@ -84,6 +87,7 @@ pub struct QueryRowsInput {
 
 /// How one cell value is shown (`CellView` in `src/sheet/cellPresentation.ts`).
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "CellView"))]
 #[serde(tag = "k", rename_all = "lowercase")]
 enum Cell {
     None,
@@ -98,18 +102,21 @@ enum Cell {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "Aggregated"))]
 struct Agg {
     label: String,
     text: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "SheetColumn"))]
 struct Column {
     label: String,
     formula: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "TableRowExport"))]
 struct TableRow {
     ix: usize,
     title: String,
@@ -118,6 +125,7 @@ struct TableRow {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "BoardCardChips"))]
 struct Chips {
     priority: String,
     scheduled: String,
@@ -126,6 +134,7 @@ struct Chips {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "BoardCardExport"))]
 struct Card {
     ix: usize,
     title: String,
@@ -134,12 +143,14 @@ struct Card {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "SheetBoardColumn"))]
 struct BoardColumn {
     label: String,
     cards: Vec<Card>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "SheetBody"))]
 #[serde(tag = "view", rename_all = "lowercase")]
 enum Body {
     Table {
@@ -169,12 +180,14 @@ enum Body {
 
 /// One computed sheet (`SheetExport` in `src/sheet/staticExport.ts`).
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SheetExport {
     page: String,
     path: Vec<u32>,
     fp: String,
     /// The answer was computed over a query's result rows, not the block's children.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     query: bool,
     #[serde(flatten)]
     body: Body,

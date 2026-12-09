@@ -1,23 +1,11 @@
 import type { PageKind } from "../types";
 import type { PageRow } from "./queryIr";
+import type { ViewKind, ViewSettings as WireViewSettings } from "../ipc.gen";
 
-type SortDir = "asc" | "desc";
-export type ViewKind = (typeof VIEW_KINDS)[number];
 /** The choices used by the route normalizer and the view pickers. */
-export const VIEW_KINDS = ["search", "list", "table", "board"] as const;
-export type AggFn = "count" | "sum" | "avg";
-
-/** A sort/group/column/aggregate target, kept as the user wrote it. */
-export type Field = string;
-
-export interface ViewSettings {
-  view?: ViewKind;
-  sort?: [Field, SortDir][];
-  group_by?: Field;
-  columns?: Field[];
-  aggregates?: [Field, AggFn][];
-  sample?: number;
-}
+export const VIEW_KINDS = ["search", "list", "table", "board"] as const satisfies readonly ViewKind[];
+export type { AggFn, Field, ViewKind } from "../ipc.gen";
+export type ViewSettings = Partial<WireViewSettings>;
 
 export type QueryDisplayDraft = Omit<ViewSettings, "view">;
 export type FriendlyPageMatchScope = "names" | "content" | "both";

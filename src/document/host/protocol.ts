@@ -96,25 +96,6 @@ export type PageRefusal =
  * before it published). */
 export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
 
-/** Crash-draft storage status at graph open (`io.rs` `DraftStatus`):
- * `unavailable` is why draft I/O is down; `unreadable` names draft files left in
- * place untouched; `unsaved` names the pages whose text is not on disk yet
- * (SPEC-s2 §4.11, STEP3 §9, B-QA). */
-export interface DraftStatus {
-  unavailable?: string | null;
-  unreadable: string[];
-  unsaved?: UnsavedPage[];
-}
-
-/** A page whose text is not on disk yet (`io.rs` `UnsavedPage`). `recovered`:
- * launch recovered it from a crash-recovery copy and Tine is saving it. */
-export interface UnsavedPage {
-  path: string;
-  recovered: boolean;
-  conflict: boolean;
-  failing: boolean;
-}
-
 /** Publication debt the host holds for a key (save or index), at a version. */
 export interface OwedPage {
   key: string;

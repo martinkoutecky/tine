@@ -31,7 +31,7 @@ spans; links, chips, media and other controls retain their own pointer actions.
   rows. Up/Down walk the cell outline and then the cell above/below in the same
   column. A hosted sub-grid follows the same rule on the outer grid's surface.
 - **Edit structure:** Enter on cell text creates its first child and transfers
-  the trailing text; Alt+Enter is an alias. Tab/Shift+Tab on cell text edit the
+  the trailing text. Inside display math, Enter adds a line. Alt+Enter is an alias. Tab/Shift+Tab on cell text edit the
   next/previous cell, stopping at the grid ends. Nested blocks use outline
   structure commands and multiline paste, bounded by the cell. The cell block
   cannot move, indent, split into a sibling or merge. Backspace in an empty

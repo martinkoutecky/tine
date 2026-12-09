@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import type { SeenPageChanges } from "../backendTypes";
+import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { initParser } from "../render/parse";
 import { resetStore, setRaw } from "../document";
 import { setGraphMeta } from "../graphSession";

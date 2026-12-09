@@ -10,7 +10,11 @@ doctest = false
 
 # The bundled Guide pages and assets, kept out of tine-core so a Guide-only
 # edit recompiles this crate and its consumers instead of the whole workspace.
+[features]
+ts = ["dep:ts-rs"]
+
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 # The page-name key (`page_key`).

@@ -2073,11 +2073,10 @@ impl PageSelection {
     }
 }
 
-/// Why a page selected by a query or a share is still left out of the
-/// published output (SHARE-DIALOG §1–2, D-20261017-SD1). Every export path
-/// asks here; the live site's `Marked`/`AllButOptedOut` selection applies the
-/// same two rules through `PageSelection::includes`.
+/// Why a query or share omits a selected page. The live site's selection
+/// applies the same two rules through `PageSelection::includes`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum LeftOut {
     /// `public:: false`: privacy settings apply on every export run (vision §4.3).
