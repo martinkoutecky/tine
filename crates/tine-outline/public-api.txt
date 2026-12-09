@@ -575,6 +575,7 @@ pub tine_outline::outline::Verb::ReplaceChildOrders
 pub tine_outline::outline::Verb::ReplaceChildOrders::orders: alloc::vec::Vec<(tine_outline::outline::Key, alloc::vec::Vec<tine_outline::outline::Key>)>
 pub tine_outline::outline::Verb::Split
 pub tine_outline::outline::Verb::Split::children_visible: bool
+pub tine_outline::outline::Verb::Split::editor_text: core::option::Option<alloc::string::String>
 pub tine_outline::outline::Verb::Split::force_child: bool
 pub tine_outline::outline::Verb::Split::intent: tine_outline::outline::SplitIntent
 pub tine_outline::outline::Verb::Split::keep_start_in_scope: bool

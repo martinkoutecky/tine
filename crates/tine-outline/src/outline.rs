@@ -283,10 +283,12 @@ pub enum Verb {
     },
     /// Enter at `raw_offset`. `children_visible`: the block's children are
     /// shown in this view; `keep_start_in_scope`: a split at the head of a
-    /// zoom root keeps the new block inside the zoom.
+    /// zoom root keeps the new block inside the zoom. When `editor_text` is
+    /// supplied, the offset belongs to that live layout.
     Split {
         key: Key,
         raw_offset: usize,
+        editor_text: Option<String>,
         #[serde(default)]
         force_child: bool,
         #[serde(default)]
@@ -814,7 +816,7 @@ impl<'a> Cx<'a> {
 fn split(
     cx: &mut Cx,
     key: &str,
-    raw_offset: usize,
+    (raw_offset, editor_text): (usize, Option<&str>),
     force_child: bool,
     children_visible: bool,
     keep_start_in_scope: bool,
@@ -822,10 +824,11 @@ fn split(
 ) -> Result<(), Reason> {
     let t = cx.tx_of(key)?;
     cx.writable(t)?;
-    let format = cx.txs[t].base.format;
+    let org = cx.txs[t].base.format.is_org();
     let node = cx.txs[t].block(key).ok_or(Reason::Incomplete)?.clone();
     let tail_to_first_child = intent == SplitIntent::TailToFirstChild;
-    let mut cut = editor_text::Cut::at(&node.raw, format.is_org(), cx.hide, raw_offset);
+    let raw = node.raw.as_str();
+    let mut cut = editor_text::Cut::at(raw, editor_text.unwrap_or(raw), org, cx.hide, raw_offset);
     cut.head &= !tail_to_first_child;
     let head = cut.head;
     // The page header is one text field (GH #210 F1; `header::newline_in_header`).
@@ -846,23 +849,20 @@ fn split(
     let new_key = cx.fresh_key();
     let tx = &mut cx.txs[t];
     let parent = tx.parent_of(key);
+    let kept = cut.kept()?;
+    let saved = kept.is_some();
+    if let Some(raw) = kept {
+        tx.block_mut(key)?.raw = raw;
+    }
+    tx.insert(
+        new_key.clone(),
+        Block {
+            raw: cut.split_off(tail_to_first_child)?,
+            children: Vec::new(),
+        },
+    );
+    tx.collapsed.insert(new_key.clone(), false);
     if head {
-        // The original keeps its key. At a later line boundary the blank prefix
-        // and its separator become the new block, so the original keeps only
-        // the text after the boundary.
-        let kept = cut.kept()?;
-        let saved = kept.is_some();
-        if let Some(raw) = kept {
-            tx.block_mut(key)?.raw = raw;
-        }
-        tx.insert(
-            new_key.clone(),
-            Block {
-                raw: cut.split_off(tail_to_first_child)?,
-                children: Vec::new(),
-            },
-        );
-        tx.collapsed.insert(new_key.clone(), false);
         if keep_start_in_scope {
             tx.block_mut(key)?.children.insert(0, new_key.clone());
         } else {
@@ -879,17 +879,6 @@ fn split(
             &[EditKind::InsertBlocks]
         });
     } else {
-        if let Some(raw) = cut.kept()? {
-            tx.block_mut(key)?.raw = raw;
-        }
-        tx.insert(
-            new_key.clone(),
-            Block {
-                raw: cut.split_off(tail_to_first_child)?,
-                children: Vec::new(),
-            },
-        );
-        tx.collapsed.insert(new_key.clone(), false);
         if child_split {
             tx.block_mut(key)?.children.insert(0, new_key.clone());
         } else {
@@ -1446,6 +1435,7 @@ mod tests {
         let split = |key: &str| Verb::Split {
             key: key.into(),
             raw_offset: 2,
+            editor_text: None,
             force_child: true,
             children_visible: true,
             keep_start_in_scope: false,
@@ -1915,6 +1905,7 @@ mod tests {
         Verb::Split {
             key: key.into(),
             raw_offset,
+            editor_text: None,
             force_child,
             children_visible: true,
             keep_start_in_scope: false,
@@ -1947,6 +1938,7 @@ mod tests {
                 let verb = Verb::Split {
                     key: "cell".into(),
                     raw_offset,
+                    editor_text: None,
                     force_child: false,
                     children_visible: false,
                     keep_start_in_scope: false,

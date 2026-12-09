@@ -564,7 +564,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const text = ref.value.slice(0, from) + ref.value.slice(to);
     const staged = stage(text);
     return {
-      raw: staged.raw,
+      ...staged,
       write() {
         staged.write();
         queueMicrotask(() => {

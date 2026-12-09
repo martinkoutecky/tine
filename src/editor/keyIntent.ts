@@ -131,7 +131,7 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
   }
   const replacement = start === end ? undefined : ctx.deleteSelection(start, end);
   if (!replacement) ctx.commit(raw);
-  splitBlockInView(id, start, scope, ctx.navigationSurface, ctx.hide(), replacement, ctx.collapse, collapsed);
+  splitBlockInView(id, start, scope, ctx.navigationSurface, ctx.hide(), replacement, ctx.collapse, collapsed, raw);
   return true;
 }
 

@@ -37,6 +37,7 @@ pub fn apply_with_policy(
         Verb::Split {
             key,
             raw_offset,
+            editor_text,
             force_child,
             children_visible,
             keep_start_in_scope,
@@ -44,7 +45,7 @@ pub fn apply_with_policy(
         } => split(
             &mut cx,
             key,
-            *raw_offset,
+            (*raw_offset, editor_text.as_deref()),
             *force_child,
             *children_visible,
             *keep_start_in_scope,

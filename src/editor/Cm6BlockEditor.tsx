@@ -125,7 +125,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
    *  the typing listener does not commit it a second time; `stage` publishes it once. */
   const deleteSelection = (v: EditorView, from: number, to: number): PendingEdit => {
     const staged = stage(v.state.doc.sliceString(0, from) + v.state.doc.sliceString(to));
-    return { raw: staged.raw, write() { v.dispatch({ changes: { from, to }, annotations: projection.of(true) }); staged.write(); } };
+    return { ...staged, write() { v.dispatch({ changes: { from, to }, annotations: projection.of(true) }); staged.write(); } };
   };
   // Projection transactions change the local coordinate space only. Never
   // publish those replacements as edits or run completion/typing transforms.

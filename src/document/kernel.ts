@@ -27,7 +27,7 @@ export type OutlineVerb =
   | { verb: "insert_page_start"; page: string; key: string; raw: string; header: boolean }
   | { verb: "remove_page_header"; key: string; successor?: string | null }
   | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string }
-  | { verb: "split"; key: string; raw_offset: number; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean; intent?: "tail_to_first_child" }
+  | { verb: "split"; key: string; raw_offset: number; editor_text?: string; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean; intent?: "tail_to_first_child" }
   | { verb: "merge"; survivor: string; absorbed: string; absorbed_referenced: boolean }
   | { verb: "merge_many"; survivor: string; absorbed: string[]; referenced: string[] }
   | { verb: "indent"; keys: string[] }

@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- When Enter splits a block, it uses the visible caret even if saving has moved property rows above the body (GH #874).
 - Reopening a block in the right sidebar after moving it or renaming its file outside Tine shows the block again.
 - **Flatten** keeps the original groups and rows if a row refuses the group label as a field value, and shows an error.
 - Quick Share refuses a home page name such as `/2026-11-06/` that reads as a journal date.
