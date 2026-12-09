@@ -68,7 +68,7 @@ describe("reopening a sidebar block", () => {
     blocks: [{ id: uuid, raw, collapsed: false, children: [] }],
   });
   const indexTwins = async (name: string, winner: string, other: string) => {
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "0", answer: { entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "0", answer: { unreadable: [], entries: [
       { key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: winner, others: [other] } },
     ] } });
     await refreshPageIndex();

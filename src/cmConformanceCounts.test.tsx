@@ -38,7 +38,8 @@ import { allPages } from "./pages";
 import { backlinkCountsByRow, countKey } from "./references/allPagesList";
 import { LinkedReferences } from "./references/view/LinkedReferences";
 import type { PaneRouter } from "./navigation/router";
-import type { PageInventoryEntry, RefGroup } from "./types";
+import type { RefGroup } from "./types";
+import type { PageInventoryEntryWire } from "./ipc.gen";
 
 vi.mock("./references/view/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
 
@@ -56,7 +57,7 @@ interface Case {
   journalTitleFormat: string | null;
   journalFileFormat: string | null;
   conflicts: string[];
-  inventory: PageInventoryEntry[];
+  inventory: PageInventoryEntryWire[];
   /** `page_backlink_counts`: [owner files by path, reference-only pages by name]. */
   counts: [[string, number][], [string, number][]];
   pages: ModelPage[];
@@ -163,7 +164,7 @@ async function headerCount(name: string, groups: RefGroup[]): Promise<string> {
 async function runCase(c: Case): Promise<string[]> {
   resetPageIndex();
   setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   bumpGraphEpoch();
   await refreshPageIndex();
   const diffs: string[] = [];

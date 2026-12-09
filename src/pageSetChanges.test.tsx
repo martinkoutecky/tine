@@ -6,7 +6,7 @@ import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document"
 import { bumpGraphEpoch } from "./graphSession";
 import { resetTabsToJournals } from "./navigation/router";
 import type { PaneRouter } from "./navigation/router";
-import type { PageInventoryEntry } from "./types";
+import type { PageInventoryEntryWire } from "./ipc.gen";
 import { AllPages } from "./references/view/AllPages";
 
 // GH #543 R15-10 (queue card g8baTc): the frontend page lists (All pages, the
@@ -20,7 +20,7 @@ import { AllPages } from "./references/view/AllPages";
 type Disk = { files: string[]; aliases: string[]; refs: string[]; unreadable: string[] };
 let disk: Disk;
 let rev = 0;
-const entry = (name: string, kind: "existing" | "alias" | "absent"): PageInventoryEntry => ({
+const entry = (name: string, kind: "existing" | "alias" | "absent"): PageInventoryEntryWire => ({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: kind === "existing" ? { kind, id: `pages/${name}.md`, others: [] }
     : kind === "alias" ? { kind, owners: ["pages/Home.md"] } : { kind, id: `pages/${name}.md` },
@@ -37,7 +37,7 @@ beforeEach(async () => {
   vi.spyOn(backend(), "pageInventory").mockImplementation(async () => ({ rev: String(++rev), answer: {
     entries: [...disk.files.map((n) => entry(n, "existing")), ...disk.aliases.map((n) => entry(n, "alias")),
       ...disk.refs.map((n) => entry(n, "absent"))],
-    unreadable: disk.unreadable.length ? [...disk.unreadable] : undefined,
+    unreadable: [...disk.unreadable],
   } }));
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", answer: [] });

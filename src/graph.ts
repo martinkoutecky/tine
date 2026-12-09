@@ -29,7 +29,8 @@ import { setChangeSummaryBaseline } from "./changeSummary";
 import { applyCustomCss, customCssVersion } from "./customCss";
 import { flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./cssEditor";
 import { isMobile, platformKind } from "./platform";
-import type { BlockDto, GraphMeta, RenameOffer, RenameRefusal, TagUnion } from "./types";
+import type { BlockDto, GraphMeta, RenameRefusal } from "./types";
+import type { RenameOffer, TagUnion } from "./ipc.gen";
 import type { DraftStatus, Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { endEdit } from "./editorController";
@@ -573,7 +574,7 @@ export async function renameOrMergePage(
   let into: string | undefined;
   let name = to;
   let edits: HelperEdit[] = [];
-  const tagEdits = (tags: TagUnion | null | undefined, survivor: string, journal: boolean): HelperEdit[] => tags ? [
+  const tagEdits = (tags: TagUnion | null, survivor: string, journal: boolean): HelperEdit[] => tags ? [
     { page: survivor, journal, key: "tags", before: tags.survivor, after: tags.united },
     { page: from, journal: target?.pageKind === "journal", key: "tags", before: tags.source, after: null },
   ] : [];

@@ -13,7 +13,7 @@ import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { closeDatePicker, datePicker } from "../ui";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { setGraphMeta } from "../graphSession";
-import type { PageEntry } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 import { isAnnotationBlock } from "../editor/annotation";
 
 let dispose: (() => void) | undefined;
@@ -101,7 +101,7 @@ it.each(["js", "calc"])("keeps the own-numbered trigger literal inside a %s body
   expect(node("completion").raw).toBe("```" + lang + "\n1. \n```");
 });
 it.each(["unmount", "read-only", "same-id replacement"])("retires page completion after %s even with identical text", async change => {
-  let finish!: (entries: PageEntry[]) => void;
+  let finish!: (entries: CompletionPageEntry[]) => void;
   vi.spyOn(backend(), "quickSwitch").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const editor = mount();
   editor.input("[[Target");
@@ -109,13 +109,13 @@ it.each(["unmount", "read-only", "same-id replacement"])("retires page completio
   if (change === "unmount") { dispose?.(); dispose = undefined; }
   else if (change === "read-only") setDoc("pages", p => p.name === "Completion", "readOnly", true);
   else { resetStore(); loadSingle(page("[[Target")); }
-  finish([{ name: "Target", kind: "page", date_key: null, path: "pages/Target.md" }]);
+  finish([{ name: "Target", kind: "page", date_key: null, match_class: "prefix", path: "pages/Target.md" }]);
   await Promise.resolve(); await Promise.resolve();
   expect(document.querySelector(".autocomplete")).toBeNull();
   expect(node("completion").raw).toBe("[[Target");
 });
 it("keeps composition keys out of popup acceptance and opens CJK completion after commit", async () => {
-  vi.spyOn(backend(), "quickSwitch").mockResolvedValue([{ name: "中文", kind: "page", date_key: null, path: "pages/CJK.md" }]);
+  vi.spyOn(backend(), "quickSwitch").mockResolvedValue([{ name: "中文", kind: "page", date_key: null, match_class: "prefix", path: "pages/CJK.md" }]);
   const editor = mount();
   editor.compositionStart(); editor.input("[[中", 3, { isComposing: true });
   editor.keydown({ key: "Enter" }, { isComposing: true });

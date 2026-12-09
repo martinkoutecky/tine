@@ -135,12 +135,12 @@ export interface Backend {
    *  names), each with the backend's resolved target. Cached only by
    *  `pageIndex.ts` holds the full inventory; `store.ts` separately indexes
    *  loaded pages in its working set. */
-  pageInventory(): Promise<Served<import("./types").PageInventory>>;
-  nameSnapshot?(): Promise<string>;
+  pageInventory(): CommandResult<"page_inventory">;
+  nameSnapshot?(): CommandResult<"name_snapshot">;
   /** Last-modified time of every page file, read once when the All pages view
    *  opens: times the store already holds (no stat, nothing persisted). */
-  pageModified(): Promise<Served<import("./types").PageModified>>;
-  pageBacklinkCounts(): Promise<Served<import("./types").PageBacklinkCounts>>;
+  pageModified(): CommandResult<"page_modified">;
+  pageBacklinkCounts(): CommandResult<"page_backlink_counts">;
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): Promise<import("./types").JournalFeedPage>;
   /** Journal date-keys (yyyymmdd) whose page has real content. */
   journalContentDays(): Promise<number[]>;
@@ -148,11 +148,11 @@ export interface Backend {
   getPage(name: string, kind?: "journal" | "page"): Promise<import("./types").PageRead | null>;
   /** One ordinal lookup and body read, with bounded path observation on a miss. */
   journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
-  resolvePage(name: string, kind: "journal" | "page"): Promise<import("./types").ResolvedPage>;
+  resolvePage(name: string, kind: Commands["resolve_page"]["args"]["kind"]): CommandResult<"resolve_page">;
   /** The page header's alias group of `name` (D-20261019-AL1/AL2): its other
    *  names with no file of their own, and the other names a file claims.
    *  O(group); waits for graph load. */
-  pageAliasGroup(name: string): Promise<import("./types").AliasGroup>;
+  pageAliasGroup(name: string): CommandResult<"page_alias_group">;
   /** The page host (STEP3-DESIGN §3; `src-tauri/src/page_commands.rs`): the only
    * page persistence of a window. Only `src/document/host/wiring.ts` calls these
    * (I-1). Mutating commands carry the window's session and a request id and go
@@ -222,18 +222,18 @@ export interface Backend {
    *  nothing was asked (model r6 O3). Without it, a `next` another page already has is refused.
    *  `unsavedPaths`: page files whose edits could not be saved; the rename
    *  refuses, writing nothing, if it would move or rewrite one (GH #535). */
-  renamePage(old: string, next: string, kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string): Promise<import("./types").RenameDone>;
+  renamePage(old: string, next: string, kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string): CommandResult<"rename_page">;
   /** What renaming `old` to `next` asks of the user: the backend rename's own
    *  answer (`pages::rename_offer`), read-only. */
-  renameOffer(old: string, next: string, expectedPath?: string): Promise<import("./types").RenameOffer>;
+  renameOffer(old: string, next: string, expectedPath?: string): CommandResult<"rename_offer">;
   /** Per text (an unsaved page's pre-block or block, as the window holds it):
    *  whether renaming `old` to `next` would rewrite it. The backend's own rename answer
    *  (`pages::rename_would_change`), so the stuck-page check cannot disagree
    *  with the rewrite. */
-  renameWouldChange(old: string, next: string, texts: import("./types").RenameProbeText[]): Promise<boolean[]>;
+  renameWouldChange(old: string, next: string, texts: Commands["rename_would_change"]["args"]["texts"]): CommandResult<"rename_would_change">;
   /** After a title:: change renamed the page at `path` (formerly `old`):
    *  the backend moves config.edn's home and favorites and returns them. */
-  followPageIdentity(path: string, old: string): Promise<import("./types").IdentityFollow>;
+  followPageIdentity(path: string, old: string): CommandResult<"follow_page_identity">;
   /** Resolve a query's complete owner pages without writing. O(graph query +
    * selected source bytes); the fingerprint binds the reviewed selection. */
   publishQueryPlan(request: QueryPublicationRequest): Promise<QueryPublicationPlan>;
@@ -327,7 +327,7 @@ export interface Backend {
    *  and answer every key with its values; callers read only what they asked. */
   queryFacets(scope: FacetScope): Promise<[string, string[]][]>;
   /** `icon::` property for each named page that has one (page-name → icon). */
-  pageIcons(names: string[]): Promise<Record<string, string>>;
+  pageIcons(names: string[]): CommandResult<"page_icons">;
   /** Persist favorited page names to config.edn `:favorites` and, when given,
    *  the arrangement page to `:tine/favorites-page`, in one config write. */
   setFavorites(names: string[], page?: string | null): Promise<void>;
@@ -432,14 +432,14 @@ export interface Backend {
   getPageByPath(path: string, source?: (value: import("./types").PageReadSource | null) => void): Promise<import("./types").PageRead | null>;
   /** Append the blocks of `src` (graph-root-relative path) onto `dst`, then trash
    *  `src`: the file merge of two claimants of one name. */
-  mergePages(src: string, dst: string, kinds: EditKinds, saveFirst?: string): Promise<void>;
+  mergePages(src: string, dst: string, kinds: EditKinds, saveFirst?: string): CommandResult<"merge_pages">;
   /** The file merge of a duplicate journal day's `stray` into its `canonical`
    *  file (#21); refused, nothing written, when `canonical` no longer keeps the
    *  day on disk. */
-  mergeDuplicateJournalDay(canonical: string, stray: string, kinds: EditKinds, saveFirst?: string): Promise<void>;
+  mergeDuplicateJournalDay(canonical: string, stray: string, kinds: EditKinds, saveFirst?: string): CommandResult<"merge_duplicate_journal_day">;
   /** Move a stray file (graph-root-relative path) to a uniquely-named page so it
    *  stops colliding and becomes normally navigable (#21). */
-  renameFileToPage(path: string, newName: string, kind: "rename-page"): Promise<void>;
+  renameFileToPage(path: string, newName: string, kind: "rename-page"): CommandResult<"rename_file_to_page">;
   /** Block-level diff of a conflict copy against its winner (graph-root-relative
    *  paths). Read-only; null if a path is invalid or the file is gone. */
   syncConflictDiff(winner: string, conflict: string): Promise<SyncConflictDiff | null>;
@@ -520,7 +520,7 @@ export interface Backend {
     views?: { page: ViewSettings; block: ViewSettings },
     transliteration?: boolean
   ): Promise<Served<QueryExecution>>;
-  quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration?: boolean): Promise<PageEntry[]>;
+  quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration?: boolean): CommandResult<"quick_switch">;
   /** Capture-only page/tag completion capability. It is intentionally not the
    * general graph command route used by the main WebView. */
   captureQuickSwitch(query: string, limit: number, transliteration?: boolean): Promise<PageEntry[]>;

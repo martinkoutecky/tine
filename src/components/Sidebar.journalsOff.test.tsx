@@ -6,13 +6,14 @@ import { Sidebar } from "./Sidebar";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";
 import { backend } from "../backend";
-import type { GraphMeta, PageInventory } from "../types";
+import type { GraphMeta } from "../types";
+import type { PageInventoryWire } from "../ipc.gen";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { pageIdentityKey } from "../pageIdentity";
 
-const inventory = (...names: string[]): PageInventory => ({ entries: names.map((name) => ({
+const inventory = (...names: string[]): PageInventoryWire => ({ entries: names.map((name) => ({
   key: pageIdentityKey(name), name, is_journal: false, day: null, target: { kind: "existing", id: `pages/${name}.md`, others: [] },
-})) } as unknown as PageInventory);
+})) } as unknown as PageInventoryWire);
 async function loadPages(...names: string[]) {
   resetPageIndex();
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: inventory(...names) });

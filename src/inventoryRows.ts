@@ -3,13 +3,13 @@
 // and cache nothing: `pageIndex.ts` applies them to the app's held inventory.
 import { pageIdentityKey } from "./pageIdentity";
 import { absentLinkIsJournal, journalTitle, parseJournalTitle } from "./journal";
-import type { PageInventoryEntry, PageKind, ResolvedPage } from "./types";
+import type { LinkWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
 
 /** Page-kind and journal-kind rows by `key` (the last row of a key wins, as
  *  the backend's list order leaves physical spelling twins equivalent). */
 export interface InventoryRowIndex {
-  readonly pages: Map<string, PageInventoryEntry>;
-  readonly journals: Map<string, PageInventoryEntry>;
+  readonly pages: Map<string, PageInventoryEntryWire>;
+  readonly journals: Map<string, PageInventoryEntryWire>;
 }
 
 /** The file a resolved name opens: the claimant order's owner for
@@ -19,7 +19,7 @@ export interface InventoryRowIndex {
  *  is the frontend's one reader of that answer (CM step 2, I-12; a guard test
  *  forbids reading `owners[0]` anywhere else). */
 export function ownerPath(
-  target: ResolvedPage | { readonly kind: "alias"; readonly owners: readonly string[] } | null | undefined,
+  target: ResolvedWire | null | undefined,
 ): string | undefined {
   if (target?.kind === "existing") return target.id;
   if (target?.kind === "alias") return target.owners[0];
@@ -27,11 +27,11 @@ export function ownerPath(
 }
 
 /** Where a link or a named route goes: a page name and its kind. */
-export interface LinkDestination { readonly name: string; readonly kind: PageKind }
+export type LinkDestination = Readonly<LinkWire>;
 
 /** Configured day lookup over the held typed rows; literal claims are checked first.
  *  `readKey` tracks the canonical bucket, including a currently missing row. */
-export function journalRowIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): PageInventoryEntry | undefined {
+export function journalRowIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): PageInventoryEntryWire | undefined {
   if (!/\d/.test(name)) return undefined;
   const day = parseJournalTitle(name);
   if (!day) return undefined;

@@ -74,14 +74,14 @@ it("a refused request is not offered: the dialog says why and shows the request 
 
 it("with neither request allowed, the dialog says why for both and asks for another name", async () => {
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(offer({
-    merges: [], mergesRefused: [{ name: "Machine Learning", path: "pages/Machine Learning.org", reason: { kind: "differentFormats", source: "pages/ML notes.md", target: "pages/Machine Learning.org" } }],
+    merges: [], mergesRefused: [{ name: "Machine Learning", path: "pages/Machine Learning.md", reason: { kind: "conflictMarkers", file: "pages/ML notes.md" } }],
     own: null, ownRefused: { kind: "aliasLine", page: "Machine Learning", path: "pages/Machine Learning.md" },
   }));
   const done = renameOrMergePage("ML notes", "ML");
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   expect(dialog()!.querySelectorAll("[data-choice]")).toHaveLength(0);
   const text = dialog()!.textContent!;
-  expect(text).toContain("Merging into “Machine Learning” is not possible: Cannot merge:");
+  expect(text).toContain("Merging into “Machine Learning” is not possible: Couldn't rename: pages/ML notes.md has unresolved conflict markers");
   expect(text).toContain("the alias line of “Machine Learning” holds more than the aliases, or repeats");
   expect(text).toContain("Pick another name instead.");
   (dialog()!.querySelector("[data-choice-cancel]") as HTMLButtonElement).click();
@@ -91,7 +91,7 @@ it("with neither request allowed, the dialog says why for both and asks for anot
 it("clicking a request is the decision: the merge runs with no second question", async () => {
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(offer({ merges: [{ ...offer().merges[0], tags: null }] }));
   const confirm = vi.spyOn(backend(), "confirm");
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   (dialog()!.querySelector('[data-choice="merge"]') as HTMLButtonElement).click();
@@ -105,14 +105,14 @@ it("offers the merge into every component page, and a refused one says why", asy
   vi.spyOn(backend(), "renameOffer").mockResolvedValue(offer({
     component: [...offer().component, second, { name: "Org Page", path: "pages/Org Page.org", journal: false, aliases: ["Stats"] }],
     merges: [offer().merges[0], { into: "pages/Stats.md", name: "Stats", journal: false, tags: null, effect: { pages: ["ML notes", "Stats"], pageCount: 2, retargeted: [] } }],
-    mergesRefused: [{ name: "Org Page", path: "pages/Org Page.org", reason: { kind: "differentFormats", source: "pages/ML notes.md", target: "pages/Org Page.org" } }],
+    mergesRefused: [{ name: "Org Page", path: "pages/Org Page.org", reason: { kind: "conflictMarkers", file: "pages/ML notes.md" } }],
   }));
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "ML notes", to: "Stats", path: "pages/ML notes.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "ML notes", to: "Stats", path: "pages/ML notes.md" }], touched: [] });
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   expect(dialog()!.querySelector('[data-component-page="Org Page"]')).not.toBeNull();
   expect(dialog()!.querySelectorAll('[data-choice="merge"]')).toHaveLength(2);
-  expect(dialog()!.textContent).toContain("Merging into “Org Page” is not possible: Cannot merge:");
+  expect(dialog()!.textContent).toContain("Merging into “Org Page” is not possible: Couldn't rename: pages/ML notes.md has unresolved conflict markers");
   (dialog()!.querySelector('[data-choice="merge"][data-merge-into="pages/Stats.md"]') as HTMLButtonElement).click();
   expect(await done).toBe("merged");
   expect(rename).toHaveBeenCalledWith("ML notes", "Stats", "rename-page", "pages/ML notes.md", "pages/Stats.md", []);

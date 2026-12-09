@@ -256,7 +256,7 @@ pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 /// frontend caches it in `pageIndex.ts` and keeps no other name map.
 ///
 /// Graph-wide off-thread; unreadable files are listed, never fail the inventory.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_inventory(
     state: GraphContext<'_>,
 ) -> Result<Served<PageInventoryWire>, String> {
@@ -266,7 +266,7 @@ pub(crate) async fn page_inventory(
 /// Last-modified time of every page file, for the All pages view's Updated
 /// column: a one-shot read of times the store already holds (no stat, no
 /// persisted record). Graph-wide off-thread.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifiedWire, String> {
     off_ui_graph_read(&state, |_, view| Ok(page_modified_wire(&view))).await
 }
@@ -293,7 +293,7 @@ pub(crate) async fn get_page(
 /// The page header's alias group of `name` (D-20261019-AL1/AL2): its other
 /// names with no file of their own and the other names a file claims.
 /// O(component log P); waits for the initial load on the blocking pool.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_alias_group(
     name: String,
     state: GraphContext<'_>,
@@ -302,7 +302,7 @@ pub(crate) async fn page_alias_group(
 }
 
 /// Waits for the initial load, so it runs on the blocking pool.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_page(
     name: String,
     kind: PageKind,
@@ -661,7 +661,7 @@ pub(crate) async fn query_facets(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_icons(
     names: Vec<String>,
     state: GraphContext<'_>,
@@ -878,7 +878,7 @@ pub(crate) async fn search(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_switch(
     query: String,
     limit: usize,
@@ -2138,7 +2138,7 @@ fn graph_write_wire_keeps_rollback_incomplete_family() {
 
 /// Rescue a duplicate-day stray by moving it to a uniquely-named page
 /// (`pages/<new_name>`), so it stops colliding and becomes normally navigable (#21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rename_file_to_page(
     path: String,
     new_name: String,

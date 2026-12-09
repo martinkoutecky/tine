@@ -2692,6 +2692,7 @@ pub struct WholeGraph {
 
 /// An answer and the publication revision of the view that served it.
 #[derive(Debug, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Served<T> {
     rev: String,
     answer: T,

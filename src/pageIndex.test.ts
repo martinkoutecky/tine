@@ -1,18 +1,19 @@
 import { pageTarget } from "./routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageEntry, PageInventory, PageInventoryEntry, ResolvedPage, Served } from "./types";
+import type { PageEntry, Served } from "./types";
+import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./backend", () => ({ backend: () => backendMock }));
 
-function entry(name: string, target: ResolvedPage, key = name.toLowerCase().normalize("NFC")): PageInventoryEntry {
+function entry(name: string, target: ResolvedWire, key = name.toLowerCase().normalize("NFC")): PageInventoryEntryWire {
   return { key, name, is_journal: false, day: null, target };
 }
 const file = (name: string, id = `pages/${name.replaceAll("/", "___")}.md`, others: string[] = []) =>
   entry(name, { kind: "existing", id, others });
 const alias = (name: string, ...owners: string[]) => entry(name, { kind: "alias", owners });
 const absent = (name: string) => entry(name, { kind: "absent", id: `pages/${name.replaceAll("/", "___")}.md` });
-const inventory = (rev: number, ...entries: PageInventoryEntry[]): Served<PageInventory> => ({ rev: String(rev), answer: { entries } });
+const inventory = (rev: number, ...entries: PageInventoryEntryWire[]): Served<PageInventoryWire> => ({ rev: String(rev), answer: { unreadable: [], entries } });
 const page = (name: string): PageEntry => ({
   name,
   kind: "page",
@@ -70,7 +71,7 @@ describe("page index: the one frontend name answerer", () => {
   // publication bumps the inventory signal. While one read is in flight the
   // rest coalesce into one trailing read, which sees the burst's last state.
   it("coalesces an inventory burst during an in-flight read into one trailing read", async () => {
-    let release: (value: Served<PageInventory>) => void = () => {};
+    let release: (value: Served<PageInventoryWire>) => void = () => {};
     backendMock.pageInventory.mockResolvedValueOnce(inventory(1, file("old")));
     const { installPageIndex, navigationName, bumpPageInventoryRev } = await load();
     installPageIndex();
@@ -142,14 +143,14 @@ describe("page index: the one frontend name answerer", () => {
 
   // Ported from graph.test "discards an older same-epoch page-inventory response".
   it("drops a response older than the one it holds", async () => {
-    let releaseStale!: (value: Served<PageInventory>) => void;
+    let releaseStale!: (value: Served<PageInventoryWire>) => void;
     backendMock.pageInventory.mockResolvedValueOnce(inventory(1, file("Base")));
     const { installPageIndex, refreshPageIndex, navigationName, allPages } = await load();
     installPageIndex();
     await vi.waitFor(() => expect(navigationName("base")).toBe("Base"));
 
     backendMock.pageInventory
-      .mockImplementationOnce(() => new Promise<Served<PageInventory>>((resolve) => { releaseStale = resolve; }))
+      .mockImplementationOnce(() => new Promise<Served<PageInventoryWire>>((resolve) => { releaseStale = resolve; }))
       .mockResolvedValueOnce(inventory(3, file("Newest")));
     const older = refreshPageIndex();
     const newer = refreshPageIndex();
@@ -163,9 +164,9 @@ describe("page index: the one frontend name answerer", () => {
   });
 
   it("drops a response from before a graph switch", async () => {
-    let releaseStale!: (value: Served<PageInventory>) => void;
+    let releaseStale!: (value: Served<PageInventoryWire>) => void;
     backendMock.pageInventory.mockImplementationOnce(
-      () => new Promise<Served<PageInventory>>((resolve) => { releaseStale = resolve; }),
+      () => new Promise<Served<PageInventoryWire>>((resolve) => { releaseStale = resolve; }),
     );
     const { installPageIndex, resetPageIndex, bumpGraphEpoch, navigationName, allPages } = await load();
     installPageIndex();
@@ -309,7 +310,7 @@ it("keeps readable names and reports unreadable files once when a file name can'
 describe("page index: name-only inventory deltas", () => {
   it("refreshes mounted alternate-date readers when their canonical journal row changes", async () => {
     const { createRoot, createComputed } = await import("solid-js");
-    const day = (owner: string): PageInventoryEntry => ({ ...alias("Oct 23rd, 2026", `pages/${owner}.md`),
+    const day = (owner: string): PageInventoryEntryWire => ({ ...alias("Oct 23rd, 2026", `pages/${owner}.md`),
       is_journal: true, day: 20261023, link: { name: owner, kind: "page" } });
     const index = await answers(inventory(1, file("Alpha"), file("Beta"), day("Alpha")));
     const links: string[] = [];
@@ -425,12 +426,12 @@ describe("page index: name-only inventory deltas", () => {
       expected.delete(name); check();
     }
   });
-  const sorted = (...entries: PageInventoryEntry[]) =>
+  const sorted = (...entries: PageInventoryEntryWire[]) =>
     [...entries].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const change = (rev: number, keys: string[], entries: PageInventoryEntry[]) =>
+  const change = (rev: number, keys: string[], entries: PageInventoryEntryWire[]) =>
     ({ rev: String(rev), inventoryChanged: true, blockRefCounts: {}, inventoryDelta: { keys, entries } });
 
-  async function answers(fresh: Served<PageInventory>) {
+  async function answers(fresh: Served<PageInventoryWire>) {
     const index = await load();
     const graphAnswers = await import("./graphAnswers");
     backendMock.pageInventory.mockResolvedValue(fresh);
@@ -490,7 +491,7 @@ describe("page index: name-only inventory deltas", () => {
     await vi.waitFor(() => expect(index.resolvedTarget("new")?.kind).toBe("existing"));
     expect(backendMock.pageInventory).toHaveBeenCalledTimes(1);
     // A delta while a read is in flight: the trailing read answers instead.
-    let release: (value: Served<PageInventory>) => void = () => {};
+    let release: (value: Served<PageInventoryWire>) => void = () => {};
     backendMock.pageInventory.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     index.applyGraphAnswers({ rev: "3", inventoryChanged: true, blockRefCounts: {} });
     await vi.waitFor(() => expect(backendMock.pageInventory).toHaveBeenCalledTimes(2));

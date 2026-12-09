@@ -30,14 +30,14 @@ import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followPageIdentity, followRename } from "./document/graphRewrite";
 import { seedFavorites, favorites } from "./favorites";
 import { allPages, installPageIndex, refreshPageIndex, resetPageIndex } from "./pageIndex";
-import type { PageInventoryEntry } from "./types";
+import type { PageInventoryEntryWire } from "./ipc.gen";
 
 interface Scenario {
   id: string;
   config: string;
   op: { kind: "rename" | "merge" | "retitle"; old: string; new: string; into?: string; path?: string };
   target: { favorites: string[]; favoritesPage: string | null };
-  frontendInventory?: PageInventoryEntry[];
+  frontendInventory?: PageInventoryEntryWire[];
 }
 
 const FIXTURES = path.resolve(__dirname, "../crates/tine-graph-features/tests/fixtures/cm-favorites");
@@ -75,7 +75,7 @@ async function runScenario(s: Scenario): Promise<string[]> {
   // The arrangement page's contents are not this check's question (the
   // backend rewrites its links); an unread page leaves the seeded flat list.
   vi.spyOn(api, "getPage").mockResolvedValue(null);
-  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: s.frontendInventory ?? [] } } as never);
+  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: s.frontendInventory ?? [] } } as never);
   installPageIndex();
   resetPageIndex();
   await refreshPageIndex();
@@ -87,7 +87,7 @@ async function runScenario(s: Scenario): Promise<string[]> {
   const moved = JSON.stringify(answer) !== JSON.stringify(config);
   const diffs: string[] = [];
   if (s.op.kind === "retitle") {
-    const follow = vi.spyOn(api, "followPageIdentity").mockResolvedValue({ name: s.op.new, ...(moved ? { favorites: answer } : {}) });
+    const follow = vi.spyOn(api, "followPageIdentity").mockResolvedValue({ name: s.op.new, home_page: null, ...(moved ? { favorites: answer } : {}) });
     await followPageIdentity(s.op.path!, s.op.old);
     const asked = follow.mock.calls.map((c) => c.join(" <- "));
     if (JSON.stringify(asked) !== JSON.stringify([`${s.op.path} <- ${s.op.old}`])) {

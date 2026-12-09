@@ -210,7 +210,7 @@ describe("the All pages sidebar navigation", () => {
   it("no longer enumerates pages or their icons in the sidebar (GH #335)", async () => {
     vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
     const existing = (n: string) => ({ kind: "existing" as const, id: `pages/${n}.md`, others: [] });
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
       { key: "iconall", name: "IconAll", is_journal: false, day: null, target: existing("IconAll") },
       { key: "plainall", name: "PlainAll", is_journal: false, day: null, target: existing("PlainAll") },
     ] } });

@@ -4,14 +4,15 @@ import { HomePageSetting } from "./HomePageSetting";
 import { backend } from "../backend";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 
 afterEach(() => { vi.restoreAllMocks(); setGraphMeta(null); document.body.innerHTML = ""; });
 
 it("chooses an existing page through Settings and writes default-home", async () => {
   setGraphMeta({ root: "/graph", default_home: null } as GraphMeta);
   vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-    { name: "Home", kind: "page", date_key: null, path: "pages/Home.md" },
-    { name: "Today", kind: "journal", date_key: 20260929, path: "journals/2026_09_29.md" },
+    { name: "Home", kind: "page", date_key: null, match_class: "prefix", path: "pages/Home.md" },
+    { name: "Today", kind: "journal", date_key: 20260929, match_class: "prefix", path: "journals/2026_09_29.md" },
   ]);
   const write = vi.spyOn(backend(), "setDefaultHome").mockResolvedValue();
   const root = document.createElement("div"); document.body.append(root);
@@ -26,7 +27,7 @@ it("chooses an existing page through Settings and writes default-home", async ()
 
 it("asks again when the graph epoch outruns an outstanding lookup", async () => {
   setGraphMeta({ root: "/graph", default_home: null } as GraphMeta);
-  const home = [{ name: "Home", kind: "page" as const, date_key: null, path: "pages/Home.md" }];
+  const home: CompletionPageEntry[] = [{ name: "Home", kind: "page", date_key: null, match_class: "prefix", path: "pages/Home.md" }];
   let reply!: (pages: typeof home) => void;
   const lookup = vi.spyOn(backend(), "quickSwitch")
     .mockImplementationOnce(() => new Promise((resolve) => { reply = resolve; }))

@@ -8,12 +8,12 @@ import { loadSingle } from "../document/workingSet";
 import { initParser } from "./parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { Block } from "./BlockView";
-import type { PageEntry } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 
 beforeAll(() => initParser());
 afterEach(() => { vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });
 const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
-const row: PageEntry = { name: "Topic", kind: "page", path: "pages/Topic.md", date_key: null };
+const row: CompletionPageEntry = { name: "Topic", kind: "page", path: "pages/Topic.md", date_key: null, match_class: "prefix" };
 
 function mount() {
   loadSingle({ name: "Completion input", title: "Completion input", kind: "page", pre_block: null,
@@ -36,7 +36,7 @@ function type(editor: EditorDriver, text: string, notificationFirst = false) {
 }
 
 it.each(["[[", "#"])("%s starts one read per input and paints the first reply", async trigger => {
-  let reply!: (rows: PageEntry[]) => void;
+  let reply!: (rows: CompletionPageEntry[]) => void;
   const read = vi.spyOn(backend(), "quickSwitch").mockImplementation((_q, limit) => limit === 0
     ? Promise.resolve([]) : new Promise(resolve => { reply = resolve; }));
   const positive = () => read.mock.calls.filter(([, limit]) => limit > 0);
