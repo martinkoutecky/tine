@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageEntry, PageInventory, PageInventoryEntry, Served } from "./types";
+import type { PageEntry, Served } from "./types";
+import type { PageInventoryWire, PageInventoryEntryWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({
   pageInventory: vi.fn(),
@@ -13,21 +14,21 @@ const page = (name: string): PageEntry => ({
   date_key: null,
   path: `pages/${name.replaceAll("/", "___")}.md`,
 });
-const physical = (name: string): PageInventoryEntry => ({
+const physical = (name: string): PageInventoryEntryWire => ({
   key: name.toLowerCase(),
   name,
   is_journal: false,
   day: null,
   target: { kind: "existing", id: page(name).path, others: [] },
 });
-const referenced = (name: string): PageInventoryEntry => ({
+const referenced = (name: string): PageInventoryEntryWire => ({
   key: name.toLowerCase(),
   name,
   is_journal: false,
   day: null,
   target: { kind: "absent", id: page(name).path },
 });
-const inventory = (rev: number, ...entries: PageInventoryEntry[]): Served<PageInventory> => ({ rev: String(rev), answer: { entries } });
+const inventory = (rev: number, ...entries: PageInventoryEntryWire[]): Served<PageInventoryWire> => ({ rev: String(rev), answer: { unreadable: [], entries } });
 
 async function loadInventory() {
   // `vi.resetModules` gives each test a fresh wasm module: initialize it as
@@ -115,8 +116,8 @@ describe("GH #229 complete page-name inventory", () => {
   });
 
   it("rejects physical and reference-name responses from a superseded graph", async () => {
-    const resolvers: Array<(value: Served<PageInventory>) => void> = [];
-    backendMock.pageInventory.mockImplementation(() => new Promise<Served<PageInventory>>((resolve) => {
+    const resolvers: Array<(value: Served<PageInventoryWire>) => void> = [];
+    backendMock.pageInventory.mockImplementation(() => new Promise<Served<PageInventoryWire>>((resolve) => {
       resolvers.push(resolve);
     }));
     const { allPageNames, bumpGraphEpoch } = await loadInventory();

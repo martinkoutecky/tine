@@ -7,7 +7,7 @@ import { resetTabsToJournals, tabRoute } from "../../navigation/router";
 import { current } from "../../navigation";
 import type { PaneRouter } from "../../navigation/router";
 import { contextMenu, resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
-import type { PageInventoryEntry } from "../../types";
+import type { PageInventoryEntryWire } from "../../ipc.gen";
 import { withOrdinaryParent } from "../../namespaceInventory.test.support";
 import { Namespaces, NAMESPACES_ROW_HEIGHT } from "./Namespaces";
 
@@ -18,13 +18,13 @@ import { Namespaces, NAMESPACES_ROW_HEIGHT } from "./Namespaces";
 // the backend beyond the shared page inventory (and the windowed icon batch).
 
 // Each row carries the tree parent the store answers.
-const existing = (name: string): PageInventoryEntry => withOrdinaryParent({
+const existing = (name: string): PageInventoryEntryWire => withOrdinaryParent({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "existing", id: `pages/${name.replaceAll("/", "___")}.md`, others: [] },
 });
 // A namespace parent as the backend lists it (CM step 2 batch 10, model rule 1):
 // an absent entry that opens itself, flagged `namespace_parent`.
-const parent = (name: string): PageInventoryEntry => withOrdinaryParent({
+const parent = (name: string): PageInventoryEntryWire => withOrdinaryParent({
   key: name.toLowerCase(), name, is_journal: false, day: null, namespace_parent: true,
   target: { kind: "absent", id: `pages/${name.replaceAll("/", "___")}.md` },
 });
@@ -72,8 +72,8 @@ function spyOnEverythingElse() {
   return () => spies.flatMap(({ name, spy }) => spy.mock.calls.map(() => name));
 }
 
-async function mountNamespaces(entries: PageInventoryEntry[], icons: Record<string, string> = {}) {
-  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
+async function mountNamespaces(entries: PageInventoryEntryWire[], icons: Record<string, string> = {}) {
+  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
   const otherCalls = spyOnEverythingElse();
   const iconRead = vi.spyOn(backend(), "pageIcons").mockImplementation(async (names: string[]) =>
     Object.fromEntries(names.filter((name) => name in icons).map((name) => [name, icons[name]])));
@@ -169,12 +169,12 @@ describe("the Namespaces view", () => {
   it("gives a journal row's menu (so its favorite) and opening the journal it is", async () => {
     // A slash day whose month is only an alias: no node for its candidate,
     // so it is a top row.
-    const day: PageInventoryEntry = {
+    const day: PageInventoryEntryWire = {
       key: "2026/11/02", name: "2026/11/02", is_journal: true, day: 20261102, namespace_day: true,
       parent: { name: "2026/11", kind: "page" },
       target: { kind: "existing", id: "journals/2026_11_02.md", others: [] },
     };
-    const alias: PageInventoryEntry = {
+    const alias: PageInventoryEntryWire = {
       key: "2026/11", name: "2026/11", is_journal: false, day: null, namespace_excluded: true,
       target: { kind: "alias", owners: ["pages/Plain.md"] },
     };
@@ -197,7 +197,7 @@ describe("the Namespaces view", () => {
 
   it("says so when the graph has no namespaced page", async () => {
     const { host, dispose } = await (async () => {
-      vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Plain")] } });
+      vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [existing("Plain")] } });
       bumpGraphEpoch();
       const host = document.createElement("div");
       document.body.append(host);

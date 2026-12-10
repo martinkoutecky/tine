@@ -10,7 +10,8 @@ import { setGraphMeta } from "./graphSession";
 import { renameHelperRequest } from "./renameHelperDialogs";
 import { aliasDialogRequest } from "./renameAliasDialog";
 import { setToasts } from "./toasts";
-import type { AliasDialogOffer, BlockDto, DayMoveOffer, GraphMeta, PageDto, PageRead, RenameOffer } from "./types";
+import type { AliasDialogOffer, BlockDto, DayMoveOffer, GraphMeta, PageDto, PageRead } from "./types";
+import type { RenameOffer } from "./ipc.gen";
 
 // Crash and reopen across the rename helpers and the day move (card KC2SE,
 // reviews 2171d5664 / d4f72086d follow-up 1; contract rename-merge-domain.md
@@ -124,7 +125,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     vi.spyOn(backend(), "renamePage").mockImplementation(async () => {
       mergeOnDisk("pages/Old.md", "pages/New.md");
-      return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
+      return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
     });
     expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
     expect(await flushAll()).toBe(true);
@@ -158,7 +159,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     vi.spyOn(backend(), "renamePage").mockImplementation(async () => {
       mergeOnDisk("pages/Old.md", "pages/New.md");
-      return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
+      return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
     });
     expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
     expect(await flushAll()).toBe(true);
@@ -211,7 +212,7 @@ describe("a crash at any write boundary of a rename helper loses nothing on reop
       const moved = files.get("pages/ML notes.md")!;
       files.delete("pages/ML notes.md");
       write("pages/ML.md", { ...moved, name: "ML", title: "ML" });
-      return { outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] };
+      return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] };
     });
     const done = renameOrMergePage("ML notes", "ML");
     await vi.waitFor(() => expect(aliasDialogRequest()).not.toBeNull());

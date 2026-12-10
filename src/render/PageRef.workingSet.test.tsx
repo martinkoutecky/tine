@@ -8,18 +8,18 @@ import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
 import { installPageIndex, linkTarget, patchPageIndex, resetPageIndex } from "../pageIndex";
 import { current } from "../navigation";
-import type { PageInventoryEntry } from "../types";
+import type { PageInventoryEntryWire } from "../ipc.gen";
 
 afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 it("updates a mounted alternate-date link after the canonical day's alias owner changes", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
   vi.spyOn(backend(), "pageIcons").mockResolvedValue({});
-  const day = (owner: string): PageInventoryEntry => ({ key: "oct 23rd, 2026", name: "Oct 23rd, 2026",
+  const day = (owner: string): PageInventoryEntryWire => ({ key: "oct 23rd, 2026", name: "Oct 23rd, 2026",
     is_journal: true, day: 20261023, target: { kind: "alias", owners: [`pages/${owner}.md`] },
     link: { name: owner, kind: "page" } });
   resetPageIndex();
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [day("Alpha"),
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [day("Alpha"),
     { key: "alpha", name: "Alpha", is_journal: false, day: null, target: { kind: "absent", id: "pages/Alpha.md" } },
     { key: "beta", name: "Beta", is_journal: false, day: null, target: { kind: "existing", id: "pages/Beta.md", others: [] } },
   ] } });

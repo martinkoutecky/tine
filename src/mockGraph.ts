@@ -7,7 +7,8 @@ import { loadBrowserCore } from "./browserCore";
 import type { GraphRead } from "./publishedGraphRpc";
 import type { BrowserGraph } from "./render/wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
-import type { PageDto, PageRead, ResolvedPage } from "./types";
+import type { PageDto, PageRead } from "./types";
+import type { ResolvedWire } from "./ipc.gen";
 import type { PageRefusal } from "./document";
 
 const BASE_DIR = "./mock/graph/";
@@ -91,7 +92,7 @@ function openSession(files: Map<string, string>, session: number) {
       version: Number(graph.version(path)) })),
     journalDay: (day: number) => use(graph => JSON.parse(graph.get_page_by_path_json("", BigInt(day))) as import("./types").JournalDayAnswer),
     resolve: (name: string, kind: "journal" | "page") =>
-      use(graph => JSON.parse(graph.resolve_page_json(name, kind === "journal")) as ResolvedPage),
+      use<ResolvedWire>(graph => JSON.parse(graph.resolve_page_json(name, kind === "journal"))),
     /** Submit at the file's current version: its new version, or the desktop host's refusal. */
     submit: (key: string, dto: PageDto, proposalDay?: number) => use((graph): { version: number } | { refused: PageRefusal } => {
       if (proposalDay !== undefined) {

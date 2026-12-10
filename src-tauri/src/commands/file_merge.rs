@@ -4,7 +4,7 @@ use super::*;
 /// Reconcile two graph-relative page files through the guarded merge path.
 /// `save_first` is the user's explicit unchanged-save recovery step; failure
 /// stops here, before the merge, while a successful save remains on disk.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn merge_pages(
     src: String,
     dst: String,
@@ -28,7 +28,7 @@ pub(crate) async fn merge_pages(
 /// the guarded merge path, refused (nothing written) when `canonical` does
 /// not keep the day on disk when the merge is planned. `save_first` as in
 /// [`merge_pages`].
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn merge_duplicate_journal_day(
     canonical: String,
     stray: String,

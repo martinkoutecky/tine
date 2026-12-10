@@ -94,6 +94,7 @@ pub(crate) struct ConfigAfterRename {
 
 /// The favorites list and arrangement page name after a rename.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FavoritesAfter {
     /// `:favorites`, in order.
     pub names: Vec<String>,

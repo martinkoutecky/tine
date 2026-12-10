@@ -6,19 +6,19 @@ import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { PageInventoryEntry, ResolvedPage } from "../types";
+import type { PageInventoryEntryWire, ResolvedWire } from "../ipc.gen";
 
 // Seed the one page index the way the backend would answer (ported from the
 // deleted frontend alias-map seeding: the same names, now as inventory rows).
-async function seedIndex(...rows: Array<[name: string, target: ResolvedPage]>) {
-  const entries: PageInventoryEntry[] = rows.map(([name, target]) => ({
+async function seedIndex(...rows: Array<[name: string, target: ResolvedWire]>) {
+  const entries: PageInventoryEntryWire[] = rows.map(([name, target]) => ({
     key: pageIdentityKey(name), name, is_journal: false, day: null, target,
   }));
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
   resetPageIndex();
   await refreshPageIndex();
 }
-const file = (id: string): ResolvedPage => ({ kind: "existing", id, others: [] });
+const file = (id: string): ResolvedWire => ({ kind: "existing", id, others: [] });
 
 describe("known graph open gesture", () => {
   it("uses an in-place switch for an ordinary click", async () => {

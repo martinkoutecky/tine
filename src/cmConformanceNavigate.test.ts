@@ -19,7 +19,8 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageInventoryEntry, PageKind } from "./types";
+import type { PageKind } from "./types";
+import type { PageInventoryEntryWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./backend", () => ({ backend: () => backendMock }));
@@ -29,7 +30,7 @@ interface Case {
   journalTitleFormat: string | null;
   journalFileFormat: string | null;
   conflicts: string[];
-  inventory: PageInventoryEntry[];
+  inventory: PageInventoryEntryWire[];
   spellings: Record<string, { day: [number, number, number] | null; model: Page; backend: Page }>;
   open: Record<string, Record<PageKind, Page>>;
   /** Per routable name and kind, the file `Store::page_named` opens (CM step 2,
@@ -66,7 +67,7 @@ function sorted(v: unknown): unknown {
 }
 
 async function runCase(c: Case): Promise<string[]> {
-  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
+  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   await (await import("./render/parse")).initParser();
   const journal = await import("./journal");
   // graph.ts: setJournalFormats(meta.journal_page_title_format, meta.journal_file_name_format).
