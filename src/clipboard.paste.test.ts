@@ -837,4 +837,20 @@ describe("OG-P11B literal outline insertion", () => {
     expect(inserted.map(id => doc.byId[id].raw)).toEqual([`parent\n${literal}`, "second"]);
     expect(inserted.map(id => doc.byId[id].children)).toEqual([[], []]);
   });
+
+  it.each([
+    ["md", "id:: \u0085"] as const,
+    ["org", ":PROPERTIES:\n:id: \u0085\n:END:"] as const,
+  ])("preserves a referenced empty host whose id row holds only U+0085 (%s)", async (format, hostRaw) => {
+    await seed([
+      page("Target", [block(HOST, hostRaw), block(ID2, `see ((${HOST}))`)], { format }),
+    ]);
+    await record("copy", "- copied", {
+      blocks: [{ raw: "copied", sourceFormat: "md", children: [] }],
+      sourcePages: [],
+    });
+    await paste(HOST);
+    expect(doc.byId[HOST]?.raw).toBe(hostRaw);
+    expect(roots("Target").length).toBe(3);
+  });
 });

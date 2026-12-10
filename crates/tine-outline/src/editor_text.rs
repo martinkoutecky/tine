@@ -1213,8 +1213,9 @@ impl<'a> Pasted<'a> {
                     .iter()
                     .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
                     .map(|d| {
-                        d.range
-                            .slice(&parts.hidden)
+                        let s = d.range.slice(&parts.hidden);
+                        s.strip_prefix('\u{feff}')
+                            .unwrap_or(s)
                             .trim_end_matches(['\r', '\n'])
                             .to_owned()
                     }),
@@ -1899,5 +1900,50 @@ mod tests {
         assert_eq!(byte_to_utf16(s, 5), 3);
         assert!(js_blank(" \u{FEFF}\n"));
         assert!(!js_blank("\u{85}"));
+    }
+
+    #[test]
+    fn translated_strips_one_leading_bom_from_logbook_drawers_across_formats() {
+        let md = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nstatus:: Open";
+        let to_org = Pasted::read(md, false)
+            .unwrap()
+            .translated(true, false)
+            .unwrap();
+        assert_eq!(
+            to_org,
+            ":PROPERTIES:\n:status: Open\n:END:\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let md_cr = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nstatus:: Open\r";
+        assert_eq!(
+            Pasted::read(md_cr, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            "status:: Open\r\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let md_body = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nBody\nstatus:: Open";
+        assert_eq!(
+            Pasted::read(md_body, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            "Body\n:PROPERTIES:\n:status: Open\n:END:\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let org_body = "\u{feff}:LOGBOOK:\r\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\r\n:END:\r\nBody";
+        assert_eq!(
+            Pasted::read(org_body, true)
+                .unwrap()
+                .translated(false, false)
+                .unwrap(),
+            "Body\n:LOGBOOK:\r\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\r\n:END:"
+        );
+        let lone = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:";
+        assert_eq!(
+            Pasted::read(lone, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
     }
 }

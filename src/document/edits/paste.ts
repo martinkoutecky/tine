@@ -11,7 +11,6 @@ import { ownedWhen, readOwned } from "../../owned";
 import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
-import { existingBlockId } from "../../blockIdentity";
 import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
@@ -157,7 +156,7 @@ export function pasteClipboardPayload(
       });
     const target = doc.byId[targetId], format = formatForPage(target.page);
     const host_referenced = !target.children.length && isEditorEmpty(target.raw, BUILTIN_HIDE, format)
-      && existingBlockId(target.raw, format) === null && liveDocReferences(targetId);
+      && liveDocReferences(targetId);
     const change = outlineChange({
       verb: "insert_outline", place: { at: "after", key: targetId }, blocks: nodes, host: "if_empty",
       source: move ? "move" : "copy", host_referenced, live_ids: move ? [...held, ...loadedHolders(ids)] : [],
