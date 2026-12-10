@@ -8,7 +8,7 @@ use crate::state::{slot_for_context, GraphContext};
 /// the rename's config step and answers the lists the window adopts
 /// (`pages::follow_page_identity`, CM step 2 FAV-RETITLE). `path` is the
 /// page's file, `old` the name the window knew it by.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn follow_page_identity(
     path: String,
     old: String,

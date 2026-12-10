@@ -190,7 +190,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
     const prefix = "project:: [[pr";
     setGraphMeta(META); bumpGraphEpoch();
     vi.spyOn(backend(), "quickSwitch").mockImplementation(async query => query === "pro"
-      ? [{ name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" }]
+      ? [{ name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" }]
       : []);
     const editor = mount(`${prefix}, Other, [[Existing]]`, prefix.length);
     editor.type("o");
@@ -205,7 +205,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const prefix = "project:: [[pr";
       setGraphMeta(META); bumpGraphEpoch();
       vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-        { name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" },
+        { name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" },
       ]);
       const editor = mount(prefix + following, prefix.length);
       editor.type("o");
@@ -224,7 +224,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
     setGraphMeta(META); bumpGraphEpoch();
     vi.spyOn(backend(), "queryFacets").mockResolvedValue([["project", [propertyValue]]]);
     vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-      { name: "Result", kind: "page", date_key: null, path: "pages/Result.md" },
+      { name: "Result", kind: "page", date_key: null, match_class: "prefix", path: "pages/Result.md" },
     ]);
     const editor = mount(prefix + following, prefix.length);
     editor.input(prefix + "`" + following, prefix.length + 1, { inputType: "insertFromPaste", data: null });
@@ -253,7 +253,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const following = ", [[Existing]]";
       setGraphMeta(META); bumpGraphEpoch();
       vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-        { name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" },
+        { name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" },
       ]);
       const editor = mount(`${prefix}${suffix}]]${following}`, prefix.length);
       editor.type("o");
@@ -271,7 +271,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const after = "ation)) tail]], [[Existing]]";
       setGraphMeta(META); bumpGraphEpoch();
       vi.spyOn(backend(), "quickSwitch").mockImplementation(async query => query === "Math ((not"
-        ? [{ name: "Mathematics", kind: "page", date_key: null, path: "pages/Mathematics.md" }]
+        ? [{ name: "Mathematics", kind: "page", date_key: null, match_class: "fuzzy", path: "pages/Mathematics.md" }]
         : []);
       const editor = mount(before + after, before.length, format);
       editor.type("t");
@@ -288,7 +288,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
     setGraphMeta(META); bumpGraphEpoch();
     vi.spyOn(backend(), "queryFacets").mockResolvedValue([["project", [propertyValue]]]);
     const pages = vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-      { name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" },
+      { name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" },
     ]);
     const editor = mount(before + after, before.length);
     editor.type("o");
@@ -302,7 +302,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const before = "project:: [[pr";
       setGraphMeta(META); bumpGraphEpoch();
       vi.spyOn(backend(), "quickSwitch").mockImplementation(async query => query === "pro"
-        ? [{ name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" }]
+        ? [{ name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" }]
         : []);
       const editor = mount(before + suffix, before.length, format);
       editor.type("o");
@@ -332,7 +332,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
     const prefix = `project:: ${opener}pr`;
     const name = label.startsWith("#") ? label.slice(1) : label;
     setGraphMeta(META); bumpGraphEpoch();
-    vi.spyOn(backend(), "quickSwitch").mockResolvedValue([{ name, kind: "page", date_key: null, path: `pages/${name}.md` }]);
+    vi.spyOn(backend(), "quickSwitch").mockResolvedValue([{ name, kind: "page", date_key: null, match_class: "prefix", path: `pages/${name}.md` }]);
     const editor = mount(`${prefix}, ${following}`, prefix.length);
     editor.type("o");
     await acceptSuggestion(editor, label);
@@ -427,7 +427,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
       const raw = "###\nevent:: #meeting\nproject::";
       const editor = await openTemplate("/meeting", [{ id: "tpl", raw, collapsed: false, children: [] }], "meeting");
       vi.spyOn(backend(), "quickSwitch").mockImplementation(async query => query === "pro"
-        ? [{ name: "Programming", kind: "page", date_key: null, path: "pages/Programming.md" }]
+        ? [{ name: "Programming", kind: "page", date_key: null, match_class: "prefix", path: "pages/Programming.md" }]
         : []);
       vi.spyOn(backend(), "queryFacets").mockResolvedValue([["project", []]]);
       enter(editor);

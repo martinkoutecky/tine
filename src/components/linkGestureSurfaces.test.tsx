@@ -28,7 +28,8 @@ import { NamespaceHierarchy, NamespaceMacro } from "../references/view/Namespace
 import { RightSidebar } from "./RightSidebar";
 import { PageView } from "./Page";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { PageInventoryEntry, QueryExecution } from "../types";
+import type { QueryExecution } from "../types";
+import type { PageInventoryEntryWire } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { LONG_PRESS_DELAY } from "../render/longPress";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
@@ -131,7 +132,7 @@ function node(id: string, raw: string, pageName: string, parent: string | null =
 }
 
 async function seedNamespaceInventory(names: string[]) {
-  const entries: PageInventoryEntry[] = names.map((name) => ({
+  const entries: PageInventoryEntryWire[] = names.map((name) => ({
     key: pageIdentityKey(name), name, is_journal: false, day: null,
     target: { kind: "existing", id: `pages/${name.replaceAll("/", "___")}.md`, others: [] },
   }));
@@ -148,7 +149,7 @@ async function seedNamespaceInventory(names: string[]) {
     }
   }
   // Each row carries the tree parent the store answers.
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: entries.map(withOrdinaryParent) } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: entries.map(withOrdinaryParent) } });
   resetPageIndex();
   await refreshPageIndex();
 }

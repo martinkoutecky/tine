@@ -12,7 +12,7 @@ import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
 import { showRewriteRefusal } from "../renameRefusal";
 import { pageIdentityKey } from "../pageIdentity";
-import type { RenameDone, RenamedPage, RenameProbeText, RenameTouchedPage } from "../types";
+import type { RenameReport, RenamedPage, RenameProbeText, TouchedPage } from "../ipc.gen";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { adoptRenamedFavorites } from "../favorites";
 import { activeElement, isHTMLElementNode } from "../windowRealm";
@@ -36,7 +36,7 @@ export function installRenameRefreshHandler(handler: RenameRefresh): void {
  *  first), all with nothing written; or
  *  `uncertain`: ownership retired after the backend call was made, so the
  *  rename may have committed and disk must be checked. */
-export type DiskRename = RenameDone["outcome"] | "busy" | { unsaved: string; mentions: boolean } | "stale" | "uncertain";
+export type DiskRename = RenameReport["outcome"] | "busy" | { unsaved: string; mentions: boolean } | "stale" | "uncertain";
 
 /** Freeze user edits, save every pending edit, then ask the backend to rename
  * a page and rewrite references across the graph (merging into `mergeInto`,
@@ -102,7 +102,7 @@ export async function applyOwnerPageRename(rename: import("../types").OwnerPageR
  *  `from` (`A/x` in a rename of `A`), so the message names the rename, never
  *  a name per site. The backend's report is the one answer; nothing is
  *  re-derived here. One sticky toast per disposition, naming each file once. */
-function reportSiteExceptions(from: string, report: RenameDone): void {
+function reportSiteExceptions(from: string, report: RenameReport): void {
   const sites = report.site_exceptions ?? [];
   for (const [disposition, id] of [["unspellable", "graph-rewrite-unspellable-sites"], ["normalizedKey", "graph-rewrite-respelled-keys"]] as const) {
     const these = sites.filter((site) => site.disposition === disposition);
@@ -116,7 +116,7 @@ function reportSiteExceptions(from: string, report: RenameDone): void {
  *  it moved `:default-home` and `:favorites` (OG `rename-page-aux`) in its
  *  own transaction after the page operation. An own write raises no config
  *  event, so the window adopts the backend's answer; it computes nothing. */
-function adoptConfigStep(page: string, step: Pick<RenameDone, "home_page" | "favorites" | "config_skipped">): void {
+function adoptConfigStep(page: string, step: Pick<RenameReport, "home_page" | "favorites" | "config_skipped">): void {
   if (step.config_skipped) pushToast(msg("graph-rewrite-config-skipped", { page, reason: step.config_skipped }), "warn", { sticky: true });
   const home = step.home_page;
   const meta = graphMeta();
@@ -140,7 +140,7 @@ export async function followPageIdentity(path: string, old: string): Promise<voi
 
 /** `target`: the page the initiating dialog reopens under its new name (a CLI
  *  rename has no such control: every view of it follows instead). */
-async function refreshAfterRename(from: string, target: PageLocation | undefined, report: RenameDone, onRefreshed?: (owner: Owner) => void): Promise<void> {
+async function refreshAfterRename(from: string, target: PageLocation | undefined, report: RenameReport, onRefreshed?: (owner: Owner) => void): Promise<void> {
     reportSiteExceptions(from, report);
     if (report.outcome === "unchanged") return;
     // og 21a (master a8fd4230d): files mid-merge keep their old references.
@@ -233,7 +233,7 @@ function pageTexts(name: string): RenameProbeText[] {
  * page leaves the working set under its old name; the caller opens the new
  * one. Rewritten pages are returned for reload. Their undo is dropped either
  * way: replaying it would restore the pre-rename text. */
-function forgetMovedPages(touched: readonly RenameTouchedPage[]): { name: string; path: string }[] {
+function forgetMovedPages(touched: readonly TouchedPage[]): { name: string; path: string }[] {
   const reloads: { name: string; path: string }[] = [];
   const loadedByPath = new Map<string, (typeof doc.pages)[number]>();
   for (const page of doc.pages) {

@@ -9,7 +9,8 @@ import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
 import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
-import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, PageKind, ResolvedPage, Served } from "./types";
+import type { PageEntry, PageInventoryDelta, PageKind, Served } from "./types";
+import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
 
 // The frontend's ONE name answerer: the latest `page_inventory` result, keyed by
 // the backend's `tine_names::page_key`. It answers a name by looking up
@@ -29,18 +30,18 @@ import type { PageEntry, PageInventory, PageInventoryDelta, PageInventoryEntry, 
 interface Held {
   generation: number;
   rev: bigint;
-  entries: Map<string, PageInventoryEntry[]>;
+  entries: Map<string, PageInventoryEntryWire[]>;
   order: InventoryOrder;
-  ordered?: PageInventoryEntry[];
+  ordered?: PageInventoryEntryWire[];
   names?: string[];
   refs?: PageEntry[];
   refsCurrent?: boolean;
   /** The `existing` entries: the file list, which a patch never changes, so
    *  views of the files (All pages) keep their answer across patches. */
-  files: PageInventoryEntry[];
+  files: PageInventoryEntryWire[];
   /** Page-kind and journal-kind entries by `key`. */
-  pages: Map<string, PageInventoryEntry>;
-  journals: Map<string, PageInventoryEntry>;
+  pages: Map<string, PageInventoryEntryWire>;
+  journals: Map<string, PageInventoryEntryWire>;
   /** Display name of every physical file id. */
   nameById: Map<string, string>;
 }
@@ -60,10 +61,10 @@ function nameAnswer(key: string): Held | null {
   return untrack(held);
 }
 
-function orderedEntries(current: Held): PageInventoryEntry[] {
+function orderedEntries(current: Held): PageInventoryEntryWire[] {
   orderedRevision();
   if (!current.ordered) {
-    const entries: PageInventoryEntry[] = [];
+    const entries: PageInventoryEntryWire[] = [];
     for (const key of current.order.keys()) entries.push(...current.entries.get(key)!);
     current.ordered = entries;
   }
@@ -77,10 +78,10 @@ let inFlight: string | null = null;
 let again = false;
 const refreshScope = {};
 
-function build(inventory: PageInventory, rev: bigint): Held {
-  const entries = new Map<string, PageInventoryEntry[]>();
-  const pages = new Map<string, PageInventoryEntry>();
-  const journals = new Map<string, PageInventoryEntry>();
+function build(inventory: PageInventoryWire, rev: bigint): Held {
+  const entries = new Map<string, PageInventoryEntryWire[]>();
+  const pages = new Map<string, PageInventoryEntryWire>();
+  const journals = new Map<string, PageInventoryEntryWire>();
   const nameById = new Map<string, string>();
   for (const entry of inventory.entries) {
     const bucket = entries.get(entry.key);
@@ -113,7 +114,7 @@ function compareCodePoints(left: string, right: string): number {
 }
 
 /** The backend's inventory order: by key, then by name. */
-function entryOrder(left: PageInventoryEntry, right: PageInventoryEntry): number {
+function entryOrder(left: PageInventoryEntryWire, right: PageInventoryEntryWire): number {
   return compareCodePoints(left.key, right.key) || compareCodePoints(left.name, right.name);
 }
 
@@ -176,7 +177,7 @@ export async function refreshPageIndex(): Promise<void> {
   if (isQuickCaptureWindow()) return;
   const requested = generation;
   const owner = latestOwner(refreshScope, "inventory", graphOwner(() => requested === generation));
-  let served: Served<PageInventory>;
+  let served: Served<PageInventoryWire>;
   try {
     const result = await readOwned(owner, backend().pageInventory());
     if (result.kind === "stale") return;
@@ -346,7 +347,7 @@ function ensureInstalled() {
 
 /** The backend's answer for `name`, or `undefined` before the first load and
  *  for a name the inventory does not list (neither is a file or an alias). */
-export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedPage | undefined {
+export function resolvedTarget(name: string, kind: PageKind = "page"): ResolvedWire | undefined {
   ensureInstalled();
   if (!inventoryAvailable()) return undefined;
   const key = pageIdentityKey(name);
@@ -377,7 +378,7 @@ export function namespaceTarget(name: string, kind?: PageKind): LinkDestination 
 /** The row `namespaceTarget` reads for `name` (with `kind`, that kind's row):
  *  the namespace tree reads the store's `parent` candidate and `namespace_day`
  *  from it and derives nothing from the name. O(1). */
-export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntry | undefined {
+export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntryWire | undefined {
   ensureInstalled();
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);

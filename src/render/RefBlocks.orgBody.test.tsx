@@ -34,7 +34,7 @@ it.each(["ref", "query"] as const)("renders both source formats on first display
     eager blocks={[{ id: page, raw, children: [], collapsed: false }]} />)}</>, host);
   try {
     expect([...host.querySelectorAll("em")].map(el => el.textContent)).toEqual(sources.map(source => source.label));
-    vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "1", answer: { entries: sources.map(({ page, file }) => ({
+    vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: sources.map(({ page, file }) => ({
       name: page, key: pageIdentityKey(page), is_journal: false, day: null,
       target: { kind: "existing", id: `pages/${file}`, others: [] },
     })) } });
@@ -52,12 +52,12 @@ it.each(["ref", "query"] as const)("keeps %s bodies and breadcrumbs mounted acro
   ];
   setGraphMeta({ root: "/synthetic", preferred_format: "md" } as NonNullable<Parameters<typeof setGraphMeta>[0]>);
   const byName = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
-  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: sources.map(({ page, kind, path }) => ({
+  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: sources.map(({ page, kind, path }) => ({
     name: page, key: pageIdentityKey(page), is_journal: kind === "journal", day: null,
     target: { kind: "existing", id: path, others: [] },
   })) } });
   await refreshPageIndex();
-  vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed",
+  vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed",
     renamed: [{ from: "Other", to: "Renamed", path: null }], touched: [] });
   const host = document.createElement("div");
   const dispose = render(() => <>{sources.flatMap(({ page, kind }) => (["org", undefined] as const).map((format, i) =>
@@ -79,7 +79,7 @@ it.each(["ref", "query"] as const)("keeps %s bodies and breadcrumbs mounted acro
     const refreshing = refreshPageIndex();
     expect(bodies.map(body => body.querySelector(".block-content")?.textContent?.trim())).toEqual(["Body", "/Body/", "Body", "/Body/"]);
     expect(crumbs.map(crumb => crumb.textContent)).toEqual(["Parent", "/Parent/", "Parent", "/Parent/"]);
-    finishRefresh({ rev: "2", answer: { entries: [] } });
+    finishRefresh({ rev: "2", answer: { unreadable: [], entries: [] } });
     await refreshing;
     const mounts = [...mutations, ...observer.takeRecords()].flatMap(record => [...record.addedNodes]);
     observer.disconnect();
@@ -144,7 +144,7 @@ it.each([false, true])("shows an Org block reference and exports its body (loade
       ...(loaded ? [{ name: "Org notes", title: "Org notes", kind: "page" as const, preBlock: null, roots: [id], format: "org" as const, readOnly: false, guide: false }] : []),
     ], feed: ["Host"], loaded: true,
   });
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [{
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [{
     name: "Org notes", key: pageIdentityKey("Org notes"), is_journal: false, day: null,
     target: { kind: "existing", id: "pages/Org notes.ORG", others: [] },
   }] } });

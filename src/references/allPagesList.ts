@@ -1,4 +1,5 @@
-import type { PageBacklinkCounts, PageEntry } from "../types";
+import type { Commands } from "../ipc.gen";
+import type { PageEntry } from "../types";
 import { comparePageListNames, pageListLabels } from "../pages";
 
 // The All Pages view's list logic (GH #335): which rows, in what order, and which
@@ -33,7 +34,7 @@ export function countKey(entry: PageEntry): string {
 
 /** The backend's counts by row key (`countKey`): files by path, reference-only
  *  pages by name. */
-export function backlinkCountsByRow([files, references]: PageBacklinkCounts): Map<string, number> {
+export function backlinkCountsByRow([files, references]: Commands["page_backlink_counts"]["result"]["answer"]): Map<string, number> {
   const counts = new Map(files);
   for (const [name, count] of references) counts.set(countKey({ name, kind: "page", date_key: null, path: "" }), count);
   return counts;

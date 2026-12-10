@@ -141,7 +141,7 @@ beforeEach(async () => {
   });
   await bindHost();
   mainPaneRouter.resetTabsToJournals();
-  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [{
+  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [{
     key: pageIdentityKey(day()), name: day(), is_journal: true, day: 20261016,
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] } });

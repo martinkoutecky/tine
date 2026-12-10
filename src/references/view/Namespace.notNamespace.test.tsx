@@ -25,7 +25,7 @@ const backendMock = vi.hoisted(() => {
     graphBindingGeneration: () => 0,
     pageInventory: vi.fn(async () => ({
       rev: "1",
-      answer: { entries: [
+      answer: { unreadable: [], entries: [
         row(".", true),
         row("./x", true, true),
         row("../x", false, true),

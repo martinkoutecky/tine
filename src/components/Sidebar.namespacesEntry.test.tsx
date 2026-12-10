@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals } from "../navigation/router";
-import type { PageInventoryEntry } from "../types";
+import type { PageInventoryEntryWire } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
 import { Sidebar } from "./Sidebar";
@@ -15,7 +15,7 @@ import { current } from "../navigation";
 // drawer closes after it, like every other successful destination.
 
 // Each row carries the tree parent the store answers.
-const existing = (name: string): PageInventoryEntry => withOrdinaryParent({
+const existing = (name: string): PageInventoryEntryWire => withOrdinaryParent({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "existing", id: `pages/${name.replaceAll("/", "___")}.md`, others: [] },
 });
@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe("the sidebar Namespaces section", () => {
   it("keeps its inline tree, offers the full view only when expanded, and completes navigation when it opens", async () => {
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
       ...["Project/Roadmap", "Project/Notes"].map(existing),
       // The namespace parent, as the backend lists it (CM step 2 batch 10).
       { key: "project", name: "Project", is_journal: false, day: null, namespace_parent: true, target: { kind: "absent", id: "pages/Project.md" } },

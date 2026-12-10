@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageInventoryEntry } from "../types";
-const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntry[] }));
+import type { PageInventoryEntryWire } from "../ipc.gen";
+const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntryWire[] }));
 vi.mock("../backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
-  pageInventory: async () => ({ rev: "1", answer: { entries: inventory.entries } }),
+  pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));
 import { buildNamespaceTree, namespaceTreeFor } from "./view/Namespace";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";

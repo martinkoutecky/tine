@@ -12,7 +12,8 @@ import { isPublishedExport } from "../../publishedBackend";
 import { EmojiText } from "../../render/emoji";
 import { PageReferenceLabel } from "../../render/PageReferenceLabel";
 import { SidebarTitle } from "../../components/SidebarTitle";
-import type { PageInventoryEntry, PageKind } from "../../types";
+import type { PageKind } from "../../types";
+import type { PageInventoryEntryWire } from "../../ipc.gen";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 
 // Namespace hierarchy for a page named `a/b/c`: a clickable breadcrumb of the
@@ -102,7 +103,7 @@ export function buildNamespaceTree(names: readonly string[]): NsNode[] {
   // Every namespace name is a node. A name without `/` can only be a first
   // segment, so only first-segment keys are wanted from plain names.
   const nodes = new Map<string, NsNode>();
-  const slashed: [NsNode, string[], PageInventoryEntry | undefined][] = [];
+  const slashed: [NsNode, string[], PageInventoryEntryWire | undefined][] = [];
   const wanted = new Set<string>();
   for (const name of names) {
     if (!name.includes("/")) continue;

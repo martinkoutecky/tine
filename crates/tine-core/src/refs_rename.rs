@@ -93,6 +93,7 @@ pub enum Unrealized {
 /// The kind of a reported name site (the model's `SiteKind`, the kinds a
 /// report can carry: task markers and priorities are fixed sites, O2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SiteKind {
     Link,

@@ -3,7 +3,8 @@ import { render, t } from "../i18n";
 import { refuseStaleWrite } from "../binding";
 import { aliasDialogRequest, type AliasDialogAnswer, type AliasDialogRequest } from "../renameAliasDialog";
 import { renameRefusalMessage } from "../renameRefusal";
-import type { AliasDialogOffer, AliasDialogPage, RenameEffect } from "../types";
+import type { AliasDialogOffer } from "../types";
+import type { DialogPage, Effect as RenameEffect } from "../ipc.gen";
 import { DialogActions } from "./DialogActions";
 import { RenameDialogFrame } from "./RenameDialogFrame";
 
@@ -34,7 +35,7 @@ function Effect(props: { effect: RenameEffect }) {
   );
 }
 
-function PageLine(props: { page: AliasDialogPage; to: string; opens: boolean; source: boolean }) {
+function PageLine(props: { page: DialogPage; to: string; opens: boolean; source: boolean }) {
   return (
     <li data-component-page={props.page.name}>
       <strong>{props.page.name}</strong>

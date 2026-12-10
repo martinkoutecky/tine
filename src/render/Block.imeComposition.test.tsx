@@ -22,7 +22,8 @@ import { initParser } from "./parse";
 import { isDirty, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import type { BlockDto, PageDto, PageEntry } from "../types";
+import type { BlockDto, PageDto } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 import { Block } from "./BlockView";
 import { autoPairing, setAutoPairing } from "../ui";
 
@@ -72,8 +73,8 @@ async function compositionEnd(textarea: EditorDriver) {
   await Promise.resolve();
 }
 
-function pageEntry(name: string): PageEntry {
-  return { name, kind: "page", date_key: null, path: `pages/${name}.md` };
+function pageEntry(name: string): CompletionPageEntry {
+  return { name, kind: "page", date_key: null, match_class: "prefix", path: `pages/${name}.md` };
 }
 
 function composingEnter(textarea: EditorDriver) {

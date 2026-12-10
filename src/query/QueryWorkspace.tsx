@@ -43,7 +43,6 @@ import { blockPageTarget, type QueryPresentation, type QueryRoute } from "../rou
 import type {
   MatchSpan,
   PageDto,
-  ResolvedPage,
   QueryDiagnostic,
   QueryExecution,
   QueryExplainNode,
@@ -111,7 +110,7 @@ export interface MaterializeQueryInput {
 export interface MaterializeQueryDependencies {
   serializeDsl(source: string): Promise<{ query: string; properties: Array<[string, string]> }>;
   /** The one name answerer: an existing file, an alias, or where a new page goes. */
-  resolvePage(name: string, kind: "page"): Promise<ResolvedPage>;
+  resolvePage(name: string, kind: "page"): Promise<Commands["resolve_page"]["result"]>;
   /** Write the new page through the page host (`createPage`); resolves its file revision when known. */
   createPage(page: PageDto, bindingGeneration: number): Promise<string | null>;
   /** Rust-authoritative friendly-search validation; required before every nonblank friendly save. */

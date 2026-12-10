@@ -2,6 +2,13 @@
 
 export type AggFn = "count" | "sum" | "avg";
 export type Aggregated = { label: string, text: string, };
+export type AliasDialog = { 
+/**
+ * The model's refusal of the typed request (O3), and its words.
+ */
+reason: RenameBlocked, message: string, opens: DialogPage, component: Array<DialogPage>, source: DialogPage, merges: Array<MergeChoice>, mergesRefused: Array<RefusedMerge>, own: OwnChoice | null, ownRefused: OwnRefusal | null, };
+export type AliasEdit = { page: string, path: string, journal: boolean, key: string, before: string, after: string | null, };
+export type AliasGroupWire = { aliases: Array<string>, pages: Array<string>, };
 export type AutocompleteFacetScope = { keys?: boolean | null, key?: string | null, };
 export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
@@ -38,6 +45,20 @@ export type CreatedGraph = { root: string, display_root: string, };
 export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
 export type DataHomeNotice = { relocated_to: string | null, volatile: boolean, };
+export type DayMove = { 
+/**
+ * The model's refusal (`Day`, O0/O2) the move is offered instead of.
+ */
+reason: RenameBlocked, message: string, day: DialogPage, name: string, 
+/**
+ * The destination is a journal day.
+ */
+journal: boolean, into: DialogPage | null, 
+/**
+ * The file the notes go to: `into`'s, or the file the new page is
+ * created as (the store's proposal, in the graph's preferred format).
+ */
+path: string, references: Array<string>, referenceCount: number, release: AliasEdit | null, retargeted: Retarget | null, };
 export type DebugInfo = { enabled: boolean, path: string, recorderActive: boolean, previousExitUnclean: boolean, };
 export type DefenderHint = { show: boolean, };
 export type Diagnostic = { span?: Span, message: string, suggestions: Array<string>, 
@@ -48,15 +69,27 @@ export type Diagnostic = { span?: Span, message: string, suggestions: Array<stri
 disabled: boolean, kind: DiagnosticKind, };
 export type DiagnosticKind = "unknown_head" | "syntax" | "unknown_ident" | "not_applicable" | "depth" | "size";
 export type DiagnosticReport = { text: string, suggestedFileName: string, };
+export type DialogPage = { name: string, path: string | null, journal: boolean, aliases: Array<string>, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
+export type Disposition = "unspellable" | "normalizedKey";
 export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
 export type EditorFocusEntry = "enter-split" | "other";
 export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
 export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
+export type Effect = { pages: Array<string>, pageCount: number, retargeted: Array<Retarget>, };
 export type ExclusionOutcome = { "outcome": "added" } | { "outcome": "declined" } | { "outcome": "failed", code: number | null, message: string, };
 export type ExportPage = { name: string, path: string, journal: boolean, };
 export type ExportReceipt = { path: string, pages: number, files: number, retired: string | null, warnings: Array<string>, };
+export type FavoritesAfter = { 
+/**
+ * `:favorites`, in order.
+ */
+names: Array<string>, 
+/**
+ * `:tine/favorites-page`, when the graph has one.
+ */
+page: string | null, };
 export type Field = string;
 export type GitStatus = { 
 /**
@@ -308,6 +341,25 @@ text: string | null,
  * Image stamp (area highlight) or None for text highlights.
  */
 image: number | null, };
+export type IdentityFollow = { 
+/**
+ * The page's name now, when it differs from the old one (by page key).
+ */
+name: string | null, 
+/**
+ * The new `:default-home` name, when it moved.
+ */
+home_page: string | null, 
+/**
+ * The favorites after the change, whenever the change is confirmed
+ * (also when another writer already moved them), so a window adopts
+ * the backend's list.
+ */
+favorites?: FavoritesAfter, 
+/**
+ * Why a move was not written (see [`RenameReport::config_skipped`]).
+ */
+config_skipped?: string, };
 export type InstalledPluginRecord = { id: string, version: string, manifest_json: string, sha256: string, selected: boolean, enabled: boolean, };
 export type JournalFilenameMigration = { from: string, to: string, };
 export type JournalQuery = { 
@@ -366,6 +418,7 @@ export type LineEndingsProbe = { safe: boolean, differing: number, sample: strin
 export type LinkDelivery = { "kind": "url", url: string, } | { "kind": "target", target: LinkTarget, };
 export type LinkRequest = { graph?: string | null, page?: string | null, block?: string | null, };
 export type LinkTarget = { root: string, displayRoot: string, graphId: string | null, name: string | null, pageKind: "journal" | "page" | null, path: string | null, block: string | null, error: string | null, };
+export type LinkWire = { name: string, kind: PageKind, };
 export type LoadGraphResult = { "kind": "loaded", meta: GraphMeta, binding_generation: number, config_problem: ConfigProblem | null, 
 /**
  * Crash-recovery availability (§4, B-Q1); None with no page host.
@@ -396,6 +449,7 @@ path: string | null,
  * File extension without the dot, e.g. "jpg" / "png" / "m4a".
  */
 ext: string | null, };
+export type MergeChoice = { into: string, name: string, journal: boolean, tags: TagUnion | null, effect: Effect, };
 export type MigrationResult = { 
 /**
  * Number of files renamed.
@@ -418,7 +472,61 @@ export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-pag
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
 export type Orphan = { id: string, old_root: string | null, };
+export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
+export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
 export type OwnerProtectionIssue = { reason: "permissions" | "namespace" | "lock" | "handover", details: string, repairable: boolean, instructions: "permissions" | "flatpak" | "access" | "windows-access", command: string, };
+export type PageInventoryEntryWire = { 
+/**
+ * `tine_names::page_key(name)`: the frontend looks names up by this key only.
+ */
+key: string, name: string, is_journal: boolean, day: number | null, target: ResolvedWire, 
+/**
+ * What a `[[name]]` link opens when that is not this entry itself
+ * (`WholeGraph::link_target`): sent only then, so most entries cost no
+ * bytes. `PageRef` routes by it; the frontend decides nothing itself.
+ */
+link?: LinkWire, 
+/**
+ * Listed only because a listed name lies under it (`n` for `n/y`):
+ * sent only when true. The namespace views read it; none re-derives
+ * prefixes.
+ */
+namespace_parent?: true, 
+/**
+ * The namespace tree parent candidate (`InventoryEntry::parent`): the
+ * tree attaches the row below it when that typed row is listed (no
+ * alias). Omitted means no candidate: the views derive none from the
+ * prefix.
+ */
+parent?: LinkWire, 
+/**
+ * A day shown at the top of the namespace tree when it has no parent,
+ * even with nothing below it (`InventoryEntry::namespace_day`). Sent
+ * only when true.
+ */
+namespace_day?: true, 
+/**
+ * Retired live flag (always false). Frozen published v1 rows retain
+ * their stored content-dependent opening answer.
+ */
+empty_alias?: true, 
+/**
+ * The name has a `/` but is no namespace name (`./x`, `../x/y`, a URL
+ * with an origin: `refs::is_namespace_name`), so no
+ * namespace view splits or nests it. Sent only when true; the views read
+ * it and test no spelling themselves.
+ */
+not_namespace?: true, 
+/**
+ * R10-Q2: this spelling is only an alias, outside the page universe.
+ * Keep it in completion/navigation, omit it from every namespace view.
+ */
+namespace_excluded?: true, };
+export type PageInventoryWire = { entries: Array<PageInventoryEntryWire>, 
+/**
+ * Graph-relative paths and read reasons, as on the journal feed wire.
+ */
+unreadable: Array<string>, };
 export type PageKind = "journal" | "page";
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
@@ -598,6 +706,7 @@ export type Rect = { top: number, left: number, width: number, height: number,
  */
 source_width?: number, source_height?: number, };
 export type RefGroup = import("./types").RefGroup;
+export type RefusedMerge = { name: string, path: string, reason: RenameBlocked, };
 export type RegistryRow = { normalized_name: string, cardinality: Cardinality, observed_type: ObservedType, count_blocks: number, count_pages: number, 
 /**
  * Atom counts per class, in the `ObservedType` order above.
@@ -613,12 +722,80 @@ export type Remote = { name: string, url: string,
  * `https://host[:port]` for an HTTPS remote: what a token is kept for.
  */
 https_origin: string | null, };
+export type RenameBlocked = { "kind": "taken", into: string, } | { "kind": "ownChild", old: string, new: string, } | { "kind": "fileTaken", file: string, page: string, } | { "kind": "notAPage", name: string, } | { "kind": "day", name: string, } | { "kind": "aliasHeld", alias: string, page: string, path: string, } | { "kind": "conflictMarkers", file: string, } | { "kind": "capture", name: string, image: string, page: string, } | { "kind": "contested", name: string, files: Array<string>, };
+export type RenameOffer = { "kind": "rename" } | { "kind": "merge", into: string, name: string, journal: boolean, tags: TagUnion | null, } | { "kind": "alias" } & AliasDialog | { "kind": "dayMove" } & DayMove | { "kind": "contested", reason: RenameBlocked, message: string, name: string, files: Array<string>, opens: string | null, } | { "kind": "refused", reason: RenameBlocked, message: string, };
+export type RenameOutcome = "renamed" | "merged" | "unchanged";
+export type RenameProbeText = { raw: string, org: boolean, 
+/**
+ * The page's pre-block (its page properties).
+ */
+preBlock: boolean, };
+export type RenameReport = { outcome: RenameOutcome, 
+/**
+ * Every page file moved, trashed or rewritten; empty when `Unchanged`.
+ */
+touched: Array<TouchedPage>, 
+/**
+ * Every page identity the rename moved, from its old name to the name it
+ * wrote: the renamed page (a reference-only one too), each file-backed
+ * namespace descendant, and each reference-only namespace member whose
+ * references it renamed (`path: None`). Empty when `Unchanged`. The
+ * window's navigation follows exactly this map; it never re-derives a
+ * moved name.
+ */
+renamed: Array<RenamedPage>, 
+/**
+ * Paths of referrers carrying VCS conflict markers whose references the
+ * rename left untouched (R-VCS-MARKERS); the UI says so. Reported once
+ * per file.
+ */
+skipped_conflicted_referrers: Array<string>, 
+/**
+ * O7: every site the rename left as it was because it cannot spell the
+ * new name there, and every property key it wrote in key spelling that
+ * differs from the new name, at its typed location; in file order.
+ */
+site_exceptions: Array<SiteException>, 
+/**
+ * The new `:default-home` page name when this rename moved the home page
+ * with it (in the rename's config.edn step, its own transaction after
+ * the page operation); `None` otherwise.
+ */
+home_page: string | null, 
+/**
+ * The favorites list and arrangement page name after the rename, when
+ * the same config.edn step changed them; the frontend adopts it.
+ */
+favorites?: FavoritesAfter, 
+/**
+ * Why the config.edn step skipped a move the rename called for
+ * (config.edn unreadable, or a value it cannot edit safely); the rename
+ * itself succeeded.
+ */
+config_skipped?: string, };
+export type RenamedPage = { 
+/**
+ * The page's name before the rename, in its own spelling.
+ */
+from: string, 
+/**
+ * The name the rename gave it (written to its file name or title, and to
+ * the references that followed it).
+ */
+to: string, 
+/**
+ * Graph-relative path of the page's file before the rename; `None` for a
+ * renamed page with no file and for a reference-only namespace member.
+ */
+path: string | null, };
 export type RendererObserver = "long-animation-frame" | "event";
 export type RendererScript = { source?: string | null, position?: number | null, duration: number, };
 export type RendererStall = { kind: RendererStallKind, startTime: number, duration: number, blockingDuration?: number | null, scripts?: Array<RendererScript> | null, };
 export type RendererStallKind = "frame" | "key-frame" | "loaf" | "event";
 export type RendererStalls = { thresholdMs: number, capacity: number, supported: Array<RendererObserver>, stalls: Array<RendererStall>, };
+export type ResolvedWire = { "kind": "existing", id: string, others: Array<string>, } | { "kind": "alias", owners: Array<string>, } | { "kind": "absent", id: string, };
 export type RestoreReply = { error: string | null, reloaded: { session: number; nextId: number } | null, };
+export type Retarget = { name: string, before: string, after: string, pages: Array<string>, pageCount: number, };
 export type SeenBlock = { block_path: Array<number>, persisted_id: string | null, };
 export type SeenChanges = { available: boolean, reason: string | null, head_commit: string | null, baseline_commit: string | null, current_text_sha256: string, identity_known: boolean, unattributed: boolean, blocks: Array<SeenBlock>, removed: Array<SeenRemoved>, };
 export type SeenRemoved = { text: string, baseline_block_path: Array<number>, parent_path: Array<number> | null, previous_sibling_path: Array<number> | null, };
@@ -693,6 +870,16 @@ export type SheetInput = { page: string, path: Array<number>, fp: string, owner:
 query?: QuerySource, };
 export type SheetScope = { "kind": "live", allPages: boolean, includeComments?: boolean | null, } | { "kind": "print", includeComments?: boolean | null, } | { "kind": "query", request: QueryExportRequest, };
 export type ShortcutBinding = string | Array<string>;
+export type SiteException = { 
+/**
+ * Graph-relative path of the file before the rename.
+ */
+path: string, 
+/**
+ * The site's byte span in that file's text before the rename.
+ */
+start: number, end: number, kind: SiteKind, disposition: Disposition, };
+export type SiteKind = "link" | "tag" | "embed" | "propertyKey" | "propertyValue" | "query" | "macroArg";
 export type SortDir = "asc" | "desc";
 export type Span = { start: number, end: number, };
 export type StaleLock = { path: string, 
@@ -739,6 +926,17 @@ line_endings: LineEndingsProbe | null,
  */
 stale_lock?: StaleLock, };
 export type TableRowExport = { ix: number, title: string, bg: string | null, cells: Array<CellView>, };
+export type TagUnion = { survivor: string, source: string, united: string, };
+export type TouchedPage = { 
+/**
+ * Graph-relative path before the operation (the frontend's page id).
+ */
+path: string, 
+/**
+ * The file left this path (moved, or trashed by a merge); otherwise it
+ * was rewritten in place.
+ */
+moved: boolean, };
 export type TrayStatus = { 
 /**
  * This build can show a tray icon at all (desktop).
@@ -851,6 +1049,7 @@ export interface Commands {
   edit_custom_css: { args: Record<string, never>; result: void };
   edit_global_css: { args: Record<string, never>; result: void };
   export_query_subtrees: { args: { specs: Array<QueryExportSpec> }; result: QueryExportBatch };
+  follow_page_identity: { args: { path: string; old: string }; result: IdentityFollow };
   forget_known_graph: { args: { path: string }; result: void };
   forget_seen_state: { args: Record<string, never>; result: void };
   get_app_bool: { args: { key: string; default: boolean }; result: boolean };
@@ -892,12 +1091,19 @@ export interface Commands {
   load_workspaces: { args: Record<string, never>; result: string };
   mark_graph_seen: { args: Record<string, never>; result: void };
   mark_page_seen: { args: { pageKey: string; path: string }; result: void };
+  merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
+  merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
+  name_snapshot: { args: Record<string, never>; result: string };
   open_graph_window: { args: { path: string }; result: LoadGraphResult };
   open_pdf: { args: { pdf: string; label: string }; result: PdfState };
   orphan_drafts: { args: Record<string, never>; result: Array<Orphan> };
   owner_current_page_answer: { args: { id: number; page: CurrentPage; bindingGeneration: number }; result: void };
   owner_protection_status: { args: Record<string, never>; result: OwnerProtectionIssue | null };
+  page_alias_group: { args: { name: string }; result: AliasGroupWire };
+  page_backlink_counts: { args: Record<string, never>; result: Served<[Array<[string, number]>, Array<[string, number]>]> };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
+  page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
+  page_modified: { args: Record<string, never>; result: Served<Array<[string, number]>> };
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
@@ -919,12 +1125,18 @@ export interface Commands {
   quick_share_list: { args: Record<string, never>; result: QuickShareListing };
   quick_share_prepare: { args: { request: QueryExportRequest; shareId?: string | null }; result: QuickSharePrepared };
   quick_share_test_connection: { args: Record<string, never>; result: QuickShareConnectionTest };
+  quick_switch: { args: { query: string; limit: number; editorBlockId?: string | null; editorOriginalRaw?: string | null; editorPageName?: string | null; editorSession?: string | null; transliteration?: boolean | null }; result: Array<CompletionPageEntry> };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
+  rename_file_to_page: { args: { path: string; newName: string }; result: void };
+  rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
+  rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null }; result: RenameReport };
+  rename_would_change: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
+  resolve_page: { args: { name: string; kind: PageKind }; result: ResolvedWire };
   restore_backup: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   retry_owner_protection: { args: { repair: boolean }; result: OwnerProtectionIssue | null };
   reveal_export: { args: { path: string }; result: void };
@@ -997,7 +1209,6 @@ export type ByHandCommand =
   | "duplicate_journal_diff"
   | "edit_asset_external"
   | "empty_asset_trash"
-  | "follow_page_identity"
   | "get_backlink_filter_context"
   | "get_backlinks"
   | "get_page"
@@ -1014,24 +1225,17 @@ export type ByHandCommand =
   | "list_templates"
   | "live_conflict_diff"
   | "local_clock"
-  | "merge_duplicate_journal_day"
   | "merge_live_conflict"
-  | "merge_pages"
-  | "name_snapshot"
   | "open_asset"
   | "open_external"
   | "open_graph_file"
   | "open_page_file"
   | "owner_flush_answer"
-  | "page_alias_group"
-  | "page_backlink_counts"
   | "page_close"
   | "page_delete"
   | "page_delete_file"
   | "page_discard"
   | "page_drafts_retry"
-  | "page_inventory"
-  | "page_modified"
   | "page_move"
   | "page_open"
   | "page_owed"
@@ -1046,7 +1250,6 @@ export type ByHandCommand =
   | "query_parse"
   | "query_print"
   | "query_run"
-  | "quick_switch"
   | "read_android_clipboard_image"
   | "read_asset"
   | "read_asset_range"
@@ -1057,14 +1260,9 @@ export type ByHandCommand =
   | "read_text_file"
   | "register_query_subscription"
   | "register_unlinked_reference"
-  | "rename_file_to_page"
-  | "rename_offer"
-  | "rename_page"
-  | "rename_would_change"
   | "resolve_block"
   | "resolve_blocks"
   | "resolve_duplicate_journal_day"
-  | "resolve_page"
   | "resolve_sync_conflict"
   | "resolve_vcs_marker_conflict"
   | "run_graph_search"

@@ -23,7 +23,8 @@ import { t } from "./i18n";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, FavoritesAfter, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, Format, PageDto, PageKind } from "./types";
+import type { FavoritesAfter } from "./ipc.gen";
 import {
   DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,

@@ -9,18 +9,18 @@ import { bumpGraphEpoch } from "../graphSession";
 import { initParser } from "./parse";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";
-import type { PageEntry } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 
 beforeAll(() => initParser());
 afterEach(() => { vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });
 const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
-const row: PageEntry = { name: "Topic", kind: "page", path: "pages/Topic.md", date_key: null };
+const row: CompletionPageEntry = { name: "Topic", kind: "page", path: "pages/Topic.md", date_key: null, match_class: "prefix" };
 
 // A page or tag read the display epoch outran (graph open, config or title-format
 // change while the read is outstanding) must not leave the open list empty
 // until the next keystroke.
 it.each(["[[", "#"])("%s list asks again when the epoch moves under its read", async trigger => {
-  const replies: Array<(rows: PageEntry[]) => void> = [];
+  const replies: Array<(rows: CompletionPageEntry[]) => void> = [];
   const read = vi.spyOn(backend(), "quickSwitch").mockImplementation((_q, limit) => limit === 0
     ? Promise.resolve([]) : new Promise(resolve => { replies.push(resolve); }));
   const positive = () => read.mock.calls.filter(([, limit]) => limit > 0);

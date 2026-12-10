@@ -8,14 +8,15 @@ import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { openSwitcher, closeSwitcher } from "./ui";
 import { invalidateBinding } from "./binding";
-import type { PageEntry, QueryExecution } from "./types";
+import type { QueryExecution } from "./types";
+import type { CompletionPageEntry } from "./ipc.gen";
 
 // Work/wait budgets, not host wall time. This provider represents the complete
 // 10k name pool; each positive-limit call counts one native rank of that pool.
 // Zero-limit calls release an editor lease without ranking. The real
 // release-app journey measures ranking and paint on the default realistic graph.
-const names: PageEntry[] = Array.from({ length: 10_000 }, (_, i) => ({
-  name: `Topic ${i}`, kind: "page", path: `pages/Topic ${i}.md`, date_key: null,
+const names: CompletionPageEntry[] = Array.from({ length: 10_000 }, (_, i) => ({
+  name: `Topic ${i}`, kind: "page", path: `pages/Topic ${i}.md`, date_key: null, match_class: "prefix",
 }));
 const result = (query: string) => names.filter(page => page.name.toLowerCase().includes(query.toLowerCase())).slice(0, 100);
 const flush = async () => { for (let turn = 0; turn < 30; turn++) await Promise.resolve(); };
@@ -64,7 +65,7 @@ describe("GH #899: completion responds during typing on the 10k name pool", () =
   });
 
   it("coalesces a busy rank to the newest query, drops stale rows and preserves the baseline", async () => {
-    let reply!: (rows: PageEntry[]) => void;
+    let reply!: (rows: CompletionPageEntry[]) => void;
     const read = vi.spyOn(backend(), "quickSwitch").mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }))
       .mockImplementation(async q => result(q));
     const mounted = editor();
@@ -73,7 +74,7 @@ describe("GH #899: completion responds during typing on the 10k name pool", () =
     for (const q of ["to", "top", "topi", "topic", "topic 9"]) mounted.input("[[" + q);
     await flush();
     expect(read).toHaveBeenCalledOnce();
-    reply([{ name: "stale", kind: "page", path: "", date_key: null }]); await flush();
+    reply([{ name: "stale", kind: "page", path: "", date_key: null, match_class: "prefix" }]); await flush();
     expect(read).toHaveBeenCalledTimes(2); // <= 20k candidate visits for the burst.
     expect(read.mock.calls.map(call => call[0])).toEqual(["t", "topic 9"]);
     expect(read.mock.calls[1][2]).toMatchObject({ originalRaw: "baseline [[Keep]]" });
@@ -82,7 +83,7 @@ describe("GH #899: completion responds during typing on the 10k name pool", () =
   });
 
   it.each(["close", "dispose", "graph", "composition"])("retires queued work on %s", async transition => {
-    let reply!: (rows: PageEntry[]) => void;
+    let reply!: (rows: CompletionPageEntry[]) => void;
     const read = vi.spyOn(backend(), "quickSwitch").mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }))
       .mockResolvedValue([]);
     const mounted = editor(); mounted.input("[[t"); await flush();
@@ -93,7 +94,7 @@ describe("GH #899: completion responds during typing on the 10k name pool", () =
     else if (transition === "composition") mounted.core.pause();
     else if (transition === "dispose") { mounted.retire(); disposals.pop()!(); }
     else invalidateBinding();
-    reply([{ name: "stale", kind: "page", path: "", date_key: null }]); await flush();
+    reply([{ name: "stale", kind: "page", path: "", date_key: null, match_class: "prefix" }]); await flush();
     expect(read.mock.calls.filter(([, limit]) => limit > 0)).toEqual([first]);
     const releases = read.mock.calls.filter(([, limit]) => limit === 0);
     if (transition === "close" || transition === "dispose") {
