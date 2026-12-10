@@ -1,0 +1,29 @@
+[package]
+autotests = false
+name = "tine-pagehost"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+test-faults = []
+
+[dependencies]
+tine-base = { path = "../tine-base" }
+tine-core = { path = "../tine-core" }
+tine-names = { path = "../tine-names" }
+tine-outline = { path = "../tine-outline" }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tine-config = { path = "../tine-config" }
+tine-pagehost = { path = ".", features = ["test-faults"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

@@ -209,8 +209,8 @@ fn shared_mime_table_and_fingerprint_fold_have_one_owner() {
     let hash = read("crates/tine-base/src/hash.rs").replace('_', "");
     assert_eq!(hash.matches("0x00000100000001b3").count(), 1);
     for file in [
-        "crates/tine-core/src/sync_diff.rs",
-        "crates/tine-core/src/sync_diff_trimmed.rs",
+        "crates/tine-pagehost/src/sync_diff.rs",
+        "crates/tine-pagehost/src/sync_diff_trimmed.rs",
         "crates/tine-graph-features/src/render.rs",
         "crates/tine-graph-features/src/render_sheets.rs",
         "crates/tine-owner/src/handles.rs",

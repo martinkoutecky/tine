@@ -4,7 +4,7 @@
 //! here is persisted: the queue is derived from disk once per open graph and
 //! refreshed per published change ([`ConflictQueue`]). A file that cannot be
 //! listed, read or diffed is skipped and reported in
-//! [`ConflictInventory::unreadable`](tine_core::concord_queue::ConflictInventory::unreadable);
+//! [`ConflictInventory::unreadable`](tine_pagehost::concord_queue::ConflictInventory::unreadable);
 //! it never withholds the healthy conflicts
 //! (I-22). Only a failure of the whole store or area scan fails the inventory.
 
@@ -15,13 +15,13 @@ use tine_store::io_error::{
 };
 
 use tine_base::format::Format;
-use tine_core::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use tine_core::doc::parse_page;
 use tine_core::doc::Document;
 use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
-use tine_core::sync_diff::{self, SyncConflictDiff};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
+use tine_pagehost::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
+use tine_pagehost::sync_diff::{self, SyncConflictDiff};
 use tine_store::parsed_text::area_listing;
 use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
 

@@ -16,7 +16,7 @@ case-insensitively whatever the name; the placeholder email matches only with
 the same name, so another unconfigured Tine with another "Your name" counts as
 someone else. `identity_known: false` means only the fixed fallback is known;
 then the writer's own fallback commits still count as mine.
-`tine_core::sync_diff` aligns page snapshots. More than 200 touching commits
+`tine_pagehost::sync_diff` aligns page snapshots. More than 200 touching commits
 falls back to an unattributed baseline-to-HEAD diff.
 
 History is first-parent (accepted for 0.9): the page snapshots are those the
