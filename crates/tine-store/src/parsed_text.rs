@@ -50,3 +50,18 @@ pub fn area_listing(store: &Store, area: Area) -> io::Result<(Vec<FileEntry>, Ve
         .collect();
     Ok((listing.files, unreadable))
 }
+
+/// Validate a graph text ID accepted by the configured pages or journals area.
+/// Cost O(path length), with no I/O.
+pub fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "invalid file path");
+    let config = store.config();
+    let (journal, tail) =
+        tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, rel)
+            .ok_or_else(invalid)?;
+    let area = if journal { Area::Journals } else { Area::Pages };
+    let file = store.file_id(area, tail).map_err(|_| invalid())?;
+    crate::is_graph_text(&file)
+        .then_some(file)
+        .ok_or_else(invalid)
+}

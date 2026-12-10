@@ -12,11 +12,11 @@
 use crate::state::{GraphSlot, PageHostSlot, NO_PAGE_HOST};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use tine_graph_features::conflicts;
 use tine_ops::guide;
 use tine_ops::journals;
 use tine_ops::pages;
 use tine_ops::pdf_graph as pdf;
+use tine_pagehost::conflicts;
 use tine_store::{OpenOptions, Store, WatchMode};
 
 const COPY: &str = "pages/Foo.sync-conflict-20260705-120000-ABCDEFG.md";
@@ -212,7 +212,7 @@ fn an_off_host_refuses_the_concord_resolves() {
         .map_err(|error| error.to_string())
     });
     refuses("duplicate-day merge", |slot| {
-        conflicts::merge_duplicate_journal_day(
+        tine_ops::pages::merge_duplicate_journal_day(
             &slot.store,
             slot.host_slot()?.running()?,
             KEEPER,

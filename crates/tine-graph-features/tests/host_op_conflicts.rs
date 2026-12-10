@@ -13,8 +13,8 @@ use std::process::Command;
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use tine_graph_features::conflicts;
 use tine_names::PageId;
+use tine_pagehost::conflicts;
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
 use tine_store::{FaultPoint, PageHost, Store};
 
@@ -458,7 +458,7 @@ fn assert_unsaved_duplicate_day(
         move |mail| tx.send(mail).unwrap(),
     )
     .unwrap();
-    let days = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let days = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     let [keeper, stray] = days[0].files.as_slice() else {
         panic!("both files must claim one day: {days:?}");
     };

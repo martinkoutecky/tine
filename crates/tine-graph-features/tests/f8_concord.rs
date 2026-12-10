@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 use crate::test_host_writer::{save_on, SaveRefused};
 use tine_base::format::Format;
 use tine_core::vcs_markers::vcs_conflict_markers;
-use tine_graph_features::conflicts;
 use tine_names::PageId;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
 use tine_pagehost::concord_queue::{ConflictSource, SideRole};
+use tine_pagehost::conflicts;
 use tine_pagehost::sync_diff::{DiffRow, MergedSource, RowKind};
 use tine_store::{EditKind, Refusal, SaveBase, Store, Why};
 

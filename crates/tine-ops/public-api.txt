@@ -629,6 +629,7 @@ pub fn tine_ops::pages::delete_page_expected(&tine_store::store::Store, &tine_st
 pub fn tine_ops::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
 pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
 pub fn tine_ops::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_ops::pages::IdentityFollow>
+pub fn tine_ops::pages::merge_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::merge_pages_checked(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, impl core::ops::function::Fn() -> std::io::error::Result<()>) -> std::io::error::Result<()>
 pub fn tine_ops::pages::named_rewrite_target(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
@@ -639,7 +640,6 @@ pub fn tine_ops::pages::rename_page_as(&tine_store::store::Store, &tine_store::p
 pub fn tine_ops::pages::rename_would_change(&tine_store::store::Store, &str, &str, &[tine_ops::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
 pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>
-pub fn tine_ops::pages::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
 pub fn tine_ops::pages::written_create_target(&tine_store::store::WholeGraph, &str) -> (tine_names::identity::PageId, core::option::Option<tine_ops::pages::WrittenProposal>)
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight

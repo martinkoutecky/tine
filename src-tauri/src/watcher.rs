@@ -1218,12 +1218,10 @@ mod tests {
             tine_names::Resolved::Existing { id, others, .. }
                 if id.as_str() == "pages/New.md" && others.is_empty()
         ));
-        assert!(
-            tine_graph_features::conflicts::list_sync_conflicts(&slot.store)
-                .unwrap()
-                .iter()
-                .any(|copy| copy.path == "pages/New.sync-conflict-20260705-120000-ABCDEFG.md")
-        );
+        assert!(tine_pagehost::conflicts::list_sync_conflicts(&slot.store)
+            .unwrap()
+            .iter()
+            .any(|copy| copy.path == "pages/New.sync-conflict-20260705-120000-ABCDEFG.md"));
         drop(slot);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -1455,7 +1453,7 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&queued).unwrap(),
             serde_json::to_string(
-                &tine_graph_features::conflicts::conflict_inventory(&slot.store).unwrap()
+                &tine_pagehost::conflicts::conflict_inventory(&slot.store).unwrap()
             )
             .unwrap(),
             "the incremental answer equals a full walk"

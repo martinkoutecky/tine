@@ -5,10 +5,10 @@ use std::fs;
 use std::sync::Arc;
 use tine_names::Request;
 
-use tine_graph_features::conflicts;
 use tine_names::{PageKind, Resolved};
 use tine_ops::pages;
 use tine_pagehost::concord_queue::ConflictSource;
+use tine_pagehost::conflicts;
 use tine_store::{FileRev, PageHost, PageOperation, Store};
 
 const WINNER: &str = "pages/XX1.md";

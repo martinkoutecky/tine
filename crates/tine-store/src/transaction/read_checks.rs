@@ -1,5 +1,8 @@
 //! Read-dependent safety checks at the Store writer boundary.
 use super::*;
+#[cfg(any(test, feature = "test-faults"))]
+use crate::store::faults::inject_external_delete;
+use crate::store::faults::{fault, FaultPoint};
 use crate::PlanView;
 
 /// The refusal of every page write while `config`'s read has a problem

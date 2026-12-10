@@ -262,8 +262,8 @@ const WRITER_OR_FSYNC: &[&str] = &[
     "tine_ops::journals::trash_journal_file(",
     "tine_ops::pdf_graph::write_pdf_area_image(",
     "tine_ops::pdf_graph::rollback_pdf_area_image(",
-    "tine_graph_features::conflicts::resolve_sync_conflict(",
-    "tine_graph_features::conflicts::trash_sync_conflict(",
+    "tine_pagehost::conflicts::resolve_sync_conflict(",
+    "tine_pagehost::conflicts::trash_sync_conflict(",
     "create_demo_graph(",
     // fsync (temp + fsync + rename + directory sync helpers)
     "update_settings(",

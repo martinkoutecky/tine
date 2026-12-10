@@ -13,6 +13,7 @@ pub mod edn;
 pub mod format;
 pub mod graph_paths;
 pub mod hash;
+pub mod io_error;
 pub mod latency;
 pub mod media_mime;
 pub mod persistent;

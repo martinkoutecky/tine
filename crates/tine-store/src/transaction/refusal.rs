@@ -1,5 +1,6 @@
 //! Transaction refusals, including the file context attached by preflight.
 use super::*;
+use tine_base::io_error::IoError;
 
 /// A transaction step rejected without authorization to overwrite user data.
 #[derive(Debug)]

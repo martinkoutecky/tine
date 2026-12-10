@@ -50,7 +50,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-pub(super) type DiscoveryErrors = Vec<(tine_names::FileId, crate::IoError)>;
+pub(super) type DiscoveryErrors = Vec<(tine_names::FileId, tine_base::io_error::IoError)>;
 
 /// The parsed rows and the observations needed to publish their inventory.
 #[derive(Default)]
