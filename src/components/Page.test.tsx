@@ -1435,7 +1435,7 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     let finish!: () => void;
-    const rename = vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ outcome: "renamed", renamed: [{ from: "Rename away", to: "Renamed away", path: "pages/Rename away.md" }], touched: [] }); }));
+    const rename = vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Rename away", to: "Renamed away", path: "pages/Rename away.md" }], touched: [] }); }));
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     const { root, dispose } = mount(() => <PageView />);
     try {
@@ -1469,7 +1469,7 @@ describe("page actions entry point", () => {
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([]));
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
-    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Reached rename", to: "Reached renamed", path: "pages/Reached rename.md" }], touched: [] });
+    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Reached rename", to: "Reached renamed", path: "pages/Reached rename.md" }], touched: [] });
     if (previous === "journals") resetTabsToJournals();
     else mainPaneRouter.openPageTarget(pageTarget({ name: previous, pageKind: "page" }), { inPlace: true });
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }));
@@ -1500,7 +1500,7 @@ describe("page actions entry point", () => {
     };
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     const resolve = vi.spyOn(backend(), "resolvePage");
-    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "unchanged", renamed: [], touched: [] });
+    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "unchanged", renamed: [], touched: [] });
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
     setToasts([]);
     const { root, dispose } = mount(() => <PageView />);
@@ -1568,8 +1568,8 @@ describe("page actions entry point", () => {
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     let finishFirstRename!: () => void;
     const rename = vi.spyOn(backend(), "renamePage")
-      .mockImplementationOnce((from, to) => new Promise((resolve) => { finishFirstRename = () => resolve({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }); }))
-      .mockImplementation(async (from, to) => ({ outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }));
+      .mockImplementationOnce((from, to) => new Promise((resolve) => { finishFirstRename = () => resolve({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }); }))
+      .mockImplementation(async (from, to) => ({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [], renamed: [{ from, to, path: dto.id }] }));
     mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page", path: dto.id }), { inPlace: true });
 
     const { root, dispose } = mount(() => <PageView />);
@@ -1701,7 +1701,7 @@ describe("page actions entry point", () => {
   });
 
   it.each(["Exports", "Renamed exports"])("opens sharing and Re-share all on the marked page %s, and hides the exports marker", async name => {
-    vi.spyOn(backend(), "quickShareList").mockResolvedValue({ error: null, account: null, shares: [] });
+    vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, error: null, account: null, shares: [] });
     const dto: PageDto = {
       name,
       kind: "page",

@@ -169,7 +169,7 @@ fn admitted(row: &Value) -> Result<(), String> {
         }
         let saved = tine_ops::pages::save_page_unchanged(&store, &host, path);
         if let Err(error) = saved {
-            if tine_core::concord_queue::vcs_conflict_markers(text, format(path)).is_empty() {
+            if tine_core::vcs_markers::vcs_conflict_markers(text, format(path)).is_empty() {
                 return Err(format!("{path}: unchanged save refused: {error}"));
             }
         }

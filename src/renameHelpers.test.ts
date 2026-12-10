@@ -12,7 +12,8 @@ import { setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { aliasDialogRequest, type AliasDialogAnswer } from "./renameAliasDialog";
 import { renderEnglish } from "./i18n";
-import type { AliasDialogOffer, GraphMeta, PageDto, RenameOffer } from "./types";
+import type { AliasDialogOffer, GraphMeta, PageDto } from "./types";
+import type { RenameOffer } from "./ipc.gen";
 
 // The rename helpers (D-20261115-HELP, D-20261116-TAGH): the window performs
 // the backend's offered edits as ordinary page edits through the page host's
@@ -73,7 +74,7 @@ it("a merge of two tagged pages names the united tags and writes them before the
     // The request sees the helper's edits already made.
     expect(header("New")).toBe("tags:: b, c, a");
     expect(header("Old")).toBeNull();
-    return { outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
+    return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] };
   });
   expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
   expect(confirm.mock.calls[0][0]).toContain("the remaining page's tags become: b, c, a");
@@ -148,7 +149,7 @@ it("use the name for this page removes the alias, then renames to the typed name
   const confirm = vi.spyOn(backend(), "confirm");
   const rename = vi.spyOn(backend(), "renamePage").mockImplementation(async () => {
     expect(header("Machine Learning")).toBe("alias:: AI");
-    return { outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] };
+    return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] };
   });
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
@@ -161,7 +162,7 @@ it("use the name for this page removes the alias, then renames to the typed name
 it("the dialog's merge is the ordinary merge into the page the name opens, with no second question", async () => {
   offer(dialog());
   const confirm = vi.spyOn(backend(), "confirm");
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "ML notes", to: "Machine Learning", path: "pages/ML notes.md" }], touched: [] });
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer({ merge: "pages/Machine Learning.md" });
   expect(await done).toBe("merged");
@@ -327,7 +328,7 @@ it.each([81, 82, 120])("%i declaring pages not loaded are all edited, then renam
   const edits = names.map((page) => ({ page, path: `pages/${page}.md`, journal: false, key: "alias", before: "AI, ML", after: "AI" }));
   offer(dialog({ own: { edits, effect: { pages: names, pageCount: count, retargeted: [] } } }));
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => ({ ...dto(name)!, id: `pages/${name}.md` }));
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "ML notes", to: "ML", path: "pages/ML notes.md" }], touched: [] });
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
   expect(await done).toBe("renamed");
@@ -337,7 +338,7 @@ it.each([81, 82, 120])("%i declaring pages not loaded are all edited, then renam
 });
 
 it.each([
-  ["a merge", () => vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] }), "merged"],
+  ["a merge", () => vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] }), "merged"],
   ["a refused request", () => vi.spyOn(backend(), "renamePage").mockRejectedValue(new Error("disk full")), "error"],
   ["a page changed since the plan", () => { files.set("New", { pre: "tags:: b, z", body: "- kept", rev: 2 }); ensurePageLoaded(dto("New")!); }, "cancelled"],
 ] as const)("after %s the helper's pages can be evicted again", async (_, arrange, expected) => {

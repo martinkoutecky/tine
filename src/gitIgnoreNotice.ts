@@ -14,10 +14,10 @@ import { backend } from "./backend";
 import { bindingOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { pushToast } from "./toasts";
-import type { GitAutocommitStatus } from "./backendTypes";
+import type { LastAttempt } from "./ipc.gen";
 
 /** Which lines one setup event names: the notice's `which` variant. */
-export function ignoreLines(last: GitAutocommitStatus["last"]): "syncthing" | "tine" | "both" {
+export function ignoreLines(last: LastAttempt | undefined): "syncthing" | "tine" | "both" {
   const lines = last?.gitignore_lines ?? [];
   const tine = lines.includes("logseq/.tine-*");
   return tine && lines.includes(".syncthing.*") ? "both" : tine ? "tine" : "syncthing";

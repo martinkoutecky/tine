@@ -62,7 +62,7 @@ pub(crate) fn guarded_save<B: AsRef<[u8]>, T>(
     // this (ordinary, forced, merged and PDF-highlight page saves, and the
     // page host's submits). Only a resolving save passes.
     let found = text
-        .map(|text| tine_core::concord_queue::vcs_conflict_markers(text, Format::from_path(path)))
+        .map(|text| tine_core::vcs_markers::vcs_conflict_markers(text, Format::from_path(path)))
         .unwrap_or_default();
     if !found.is_empty() && !resolving {
         return Err(Guard::Markers(format!(

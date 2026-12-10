@@ -3,17 +3,13 @@
 // vocabulary. Evaluators retain their row/context and Off policies, and omission
 // and normalization remain distinct transforms, not generic Boolean folds.
 
-import type { PageKind, RefGroup } from "../types";
+import type { Diagnostic as WireDiagnostic, DiagnosticKind, QueryReport as WireQueryReport, QueryResult as WireQueryResult, QueryTextDialect, RegistryRow as WireRegistryRow, RegistrySnapshot as WireRegistrySnapshot, Span } from "../ipc.gen";
 import { formFamilyForMacroName } from "../text";
-import type { AggFn, Field, ScopedDisplaySettings, ViewSettings } from "./queryView";
+import type { ScopedDisplaySettings, ViewSettings } from "./queryView";
 
 // Scalars
 
-/** A source span, in UTF-16 code units into the original source text. */
-export interface Span {
-  start: number;
-  end: number;
-}
+export type { Span } from "../ipc.gen";
 
 /** The row type a query selects. Required in the IR and enforced by Tine (Q4). */
 export type Anchor = "block" | "page";
@@ -47,9 +43,7 @@ export type CmpOp =
   | "regex"
   | "is_set" | "is_not_set" | "is_blank";
 
-/** Why a query is (partly) not understood. */
-export type DiagnosticKind =
-  | "unknown_head" | "syntax" | "unknown_ident" | "not_applicable" | "depth" | "size";
+export type { DiagnosticKind } from "../ipc.gen";
 
 // Values, leaves, the boolean tree
 
@@ -85,15 +79,8 @@ export type Filter =
   | { kind: "true" }
   | { kind: "false" };
 
-export interface Diagnostic {
-  span?: Span;
-  message: string;
-  suggestions?: string[];
-  /** Set for a diagnostic inside an `off` subtree: the row renders greyed with
-  *  its message but does NOT invalidate the query (§3.5). */
-  disabled?: boolean;
-  kind: DiagnosticKind;
-}
+type DiagnosticDefaults = "suggestions" | "disabled";
+export type Diagnostic = Omit<WireDiagnostic, DiagnosticDefaults> & Partial<Pick<WireDiagnostic, DiagnosticDefaults>>;
 
 /** Where the query's text came from, and the bytes to preserve. */
 export type Source =
@@ -154,49 +141,14 @@ export interface OgQueryHint {
 
 // Results
 
-/** One `@page` result row. Needs no document load (K16). */
-export interface PageRow {
-  path: string;
-  name: string;
-  kind: PageKind;
-  journal_day?: number;
-  properties: [string, string][];
-}
+export type { PageRow, QueryStatistics, QueryStatisticsCell, QueryStatisticsGroup, QueryStatisticsMarker } from "../ipc.gen";
 
-/** The advanced-query report (M5): OG/TQL sources report an empty `ignored` and `supported: true`. */
-export interface QueryReport {
-  ran?: string[];
-  ignored?: string[];
-  supported: boolean;
-}
+export type QueryReport = Pick<WireQueryReport, "supported"> & Partial<Omit<WireQueryReport, "supported">>;
 
-/** The anchor-specific result rows (§7.1, K16), flattened onto the result. */
-export type QueryStatisticsMarker = "non_finite" | "division_by_zero" | "empty_group" | "non_numeric";
-export type QueryStatisticsCell =
-  | { kind: "number"; value: number; skipped: number }
-  | { kind: "marker"; reason: QueryStatisticsMarker; skipped: number };
-export type QueryStatisticsGroup = { key: string | null; count: number; cells: QueryStatisticsCell[] };
-export type QueryStatistics = {
-  count: number; aggregates: [Field, AggFn][]; group_by: Field | null;
-  overall: QueryStatisticsCell[]; groups: QueryStatisticsGroup[] | null;
-  grouping_status: "none" | "exact" | "unsupported_formula";
-};
-
-export type QueryResult = {
-  statistics?: QueryStatistics;
-  diagnostics?: Diagnostic[];
-  report: QueryReport;
-  total: number;
-  /** Exact complete count when the backend proved one for this row kind. */
-  matched_total?: number;
-  exceeded: boolean;
-  /** The local day (yyyymmdd) a day-relative query was resolved for; absent
-   *  when the answer does not depend on the date (card hB3Lv8). */
-  as_of_day?: number;
-} & (
-  | { anchor: "block"; groups: RefGroup[] }
-  | { anchor: "page"; pages: PageRow[] }
-);
+type QueryAnswer<T extends WireQueryResult = WireQueryResult> = T extends WireQueryResult
+  ? Omit<T, "diagnostics" | "report"> & { diagnostics?: Diagnostic[]; report: QueryReport; as_of_day?: number }
+  : never;
+export type QueryResult = QueryAnswer;
 
 /** The runtime inputs an execution binds against (§4.4, §7.1, R5). */
 export interface ExecutionContext {
@@ -221,27 +173,11 @@ export interface ExplainEmptyResult {
 
 // The property registry (§6.1)
 
-export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
-export type Cardinality = "one" | "many";
+export type { Cardinality, ObservedType } from "../ipc.gen";
 
-export interface RegistryRow {
-  normalized_name: string;
-  cardinality: Cardinality;
-  observed_type: ObservedType;
-  count_blocks: number;
-  count_pages: number;
-  /** Atom counts per class. */
-  histogram?: [ObservedType, number][];
-  mismatch_count: number;
-  declared?: [ObservedType, Cardinality];
-  /** At most eight, by count. */
-  top_values?: [string, number][];
-}
-
-export interface RegistrySnapshot {
-  rows: RegistryRow[];
-  generation: number;
-}
+type RegistryDefaults = "histogram" | "top_values";
+export type RegistryRow = Omit<WireRegistryRow, RegistryDefaults> & Partial<Pick<WireRegistryRow, RegistryDefaults>>;
+export type RegistrySnapshot = Omit<WireRegistrySnapshot, "rows"> & { rows: RegistryRow[] };
 
 /** Whether a node is a single condition rather than a group — the unit that
 *  renders as ONE row, and the unit a `not`/`off` wrapper can decorate without
@@ -257,8 +193,7 @@ export function isLeafLike(filter: Filter): boolean {
 
 // Command dialects (SPEC §7.1, §4.3)
 
-/** What `query_parse` is being handed. */
-export type QueryTextDialect = "og" | "tql" | "advanced" | "macro_query" | "macro_tql";
+export type { QueryTextDialect } from "../ipc.gen";
 
 /** The printed form a `query_print` caller wants (§4.3). */
 export type QueryPrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";

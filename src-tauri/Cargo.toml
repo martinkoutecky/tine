@@ -58,6 +58,7 @@ tine-base = { path = "../crates/tine-base" }
 tine-files = { path = "../crates/tine-files" }
 tine-config = { path = "../crates/tine-config" }
 tine-core = { path = "../crates/tine-core" }
+tine-pagehost = { path = "../crates/tine-pagehost" }
 tine-query = { path = "../crates/tine-query" }
 tine-text = { path = "../crates/tine-text" }
 tine-guide = { path = "../crates/tine-guide" }
@@ -83,6 +84,8 @@ git2 = { version = "0.21", default-features = false, features = ["vendored-libgi
 libgit2-sys = "0.18"
 
 [dev-dependencies]
+tine-core = { path = "../crates/tine-core", features = ["ts"] }
+tine-guide = { path = "../crates/tine-guide", features = ["ts"] }
 tine-interface = { path = "../crates/tine-interface", features = ["ts"] }
 ts-rs = { workspace = true }
 clap_mangen = "0.2"
@@ -92,12 +95,12 @@ tauri = { version = "2", features = ["test"] }
 unicode-normalization = "0.1"
 tine-base = { path = "../crates/tine-base", features = ["test-faults"] }
 tine-files = { path = "../crates/tine-files", features = ["test-faults"] }
-tine-store = { path = "../crates/tine-store", features = ["test-faults"] }
+tine-store = { path = "../crates/tine-store", features = ["test-faults", "ts"] }
 # The quick-share tests call graph-features test-support helpers.
-tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults"] }
-tine-ops = { path = "../crates/tine-ops", features = ["test-faults"] }
+tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults", "ts"] }
+tine-ops = { path = "../crates/tine-ops", features = ["test-faults", "ts"] }
 tine-outline = { path = "../crates/tine-outline" }
-tine-owner = { path = "../crates/tine-owner", features = ["test-hooks"] }
+tine-owner = { path = "../crates/tine-owner", features = ["test-hooks", "ts"] }
 
 # Mobile + Windows: open http/mailto URLs via the OS — an ACTION_VIEW Intent on
 # Android (GH #49), ShellExecute on Windows (GH #215; `explorer <url>` opens a

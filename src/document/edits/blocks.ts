@@ -12,7 +12,7 @@ import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, remov
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, isPropertiesOnly, readPropertyValue, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -91,7 +91,7 @@ export function rawToWrite(id: string, raw: string, opts?: SetRawOptions): strin
  *  trim of a trailing blank line) computes the kernel's answer from `raw` and
  *  calls `write` only when the kernel answers, so a refused gesture leaves the
  *  editor and the document as they were. */
-export interface PendingEdit { raw: string; write(): void }
+export interface PendingEdit { raw: string; editorText?: string; write(): void }
 
 export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   if (!blockWritable(id)) return;
@@ -170,7 +170,7 @@ export function insertOutlineChildren(parentId: string, nodes: OutlineNode[]): s
 }
 
 /** Enter: split the block at `offset`, a caret in the editor's visible text
- *  (built-in properties hidden). The kernel's `split` owns the rule
+ *  (under the editor's hide policy). The kernel's `split` owns the rule
  *  (outline::split): hidden props stay with the original block, a split at the
  *  head inserts an empty block before it, and GH #361's line boundary becomes the
  *  block separator. Returns false when the outline cap refuses a child.
@@ -179,8 +179,10 @@ export function insertOutlineChildren(parentId: string, nodes: OutlineNode[]): s
  *  (the selection Enter deletes, in both editors: OG 6e7afa8eb editor.cljs
  *  `compute-fst-snd-block-text`). The kernel splits the text `pending` leaves;
  *  `pending.write` runs once the kernel has answered, in the same undo unit as
- *  the patch. A refusal or a parser failure writes nothing.
- *  `occurrenceCollapsed` carries the active embed's fold. */
+ *  the patch. A refusal or a parser failure writes nothing. The live text can
+ *  still show hidden rows or display properties in their authored order.
+ *  `occurrenceCollapsed` carries the active embed's fold. The grid moves the
+ *  tail to a plain first child through the same cut. */
 export function splitBlock(
   id: string,
   offset: number,
@@ -190,17 +192,22 @@ export function splitBlock(
   hiddenProperties: HidePolicy = BUILTIN_HIDE,
   pending?: PendingEdit,
   occurrenceCollapsed?: boolean,
+  intent?: "tail_to_first_child",
+  editorText?: string,
 ) {
   const node = doc.byId[id];
   if (!node || !blockWritable(id)) return;
+  const raw = pending?.raw ?? node.raw, format = formatForBlock(id);
+  const draft = pending?.editorText ?? editorText;
+  const live = draft !== undefined && draft !== splitProps(raw, hiddenProperties, format).visible ? draft : undefined;
   const change = outlineChange({
     verb: "split",
     key: id,
-    raw_offset: visibleOffsetToRawByte(pending?.raw ?? node.raw, offset, hiddenProperties, formatForBlock(id)),
+    raw_offset: visibleOffsetToRawByte(live ?? raw, offset, live === undefined ? hiddenProperties : hideKeys([]), format),
     force_child: forceChild,
     children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? node.collapsed),
-    keep_start_in_scope: keepStartInScope,
-  }, [node.page], pending && { id, raw: pending.raw });
+    keep_start_in_scope: keepStartInScope, intent, editor_text: live,
+  }, [node.page], pending && { id, raw: pending.raw }, hiddenProperties);
   if ("refused" in change) {
     if (change.refused !== "depth_cap") return;
     pushToast(msg("blocks-outline-is-too-deep-to-insert-a-child"), "error");

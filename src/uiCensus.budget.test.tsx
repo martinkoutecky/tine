@@ -53,7 +53,7 @@ async function measureSettings() {
     counts["settings.tabs"] = nav;
     // Keep the ordinary navigation budget, then expose gated tab bodies too.
     resetQuickShareGateForTest();
-    vi.spyOn(backend(), "quickShareList").mockResolvedValue({ account: null, shares: [], error: null });
+    vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, account: null, shares: [], error: null });
     await primeQuickShareGate();
     await settled(() => root.querySelectorAll(".settings-nav-item").length);
     const tabs = [...root.querySelectorAll<HTMLElement>(".settings-nav-item")].map(item => item.dataset.settingsTab as SettingsTabId);
@@ -132,7 +132,7 @@ const leftSidebarControls = (scope: ParentNode) => leftSidebarControlSet(scope).
 async function measureChrome() {
   setLeftSidebarOpen(true);
   // An empty graph: no favorites, no recent pages, no namespaced pages.
-  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [] } });
+  const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [] } });
   const app = mount(() => <App />);
   try {
     await refreshPageIndex();
@@ -155,7 +155,7 @@ async function measureChrome() {
     // Every conditional left-sidebar header: Favorites, Recent, Namespaces.
     seedFavorites(["Alpha"]);
     setRecentPages([{ name: "Alpha", kind: "page" }]);
-    inventory.mockResolvedValue({ rev: "2", answer: { entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] } });
+    inventory.mockResolvedValue({ rev: "2", answer: { unreadable: [], entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] } });
     await refreshPageIndex();
     counts["sidebar.left.full"] = await settled(() => leftSidebarControls(app.root));
     labels["sidebar.left.full"] = [...leftSidebarControlSet(app.root)].map(describeControl);

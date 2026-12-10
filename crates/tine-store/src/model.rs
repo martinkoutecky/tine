@@ -2366,7 +2366,7 @@ impl DiskObs {
     pub(crate) fn of(content: &str) -> Self {
         Self {
             rev: content_rev(content),
-            anchored: tine_core::concord_queue::has_vcs_anchor(content.as_bytes()),
+            anchored: tine_core::vcs_markers::has_vcs_anchor(content.as_bytes()),
         }
     }
 }
@@ -4122,7 +4122,7 @@ impl Graph {
             Some(_) => {}
         }
         newdoc.roots.shrink_to_fit();
-        let anchored = tine_core::concord_queue::has_vcs_anchor(content.as_bytes());
+        let anchored = tine_core::vcs_markers::has_vcs_anchor(content.as_bytes());
         self.cache_upsert(
             entry.clone(),
             newdoc,

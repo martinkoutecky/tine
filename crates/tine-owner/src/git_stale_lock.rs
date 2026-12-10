@@ -56,6 +56,7 @@ const CLICK_WAIT: Duration = Duration::from_secs(5);
 const ASIDE_PREFIX: &str = "tine-stale-index-";
 
 /// A stale `index.lock` Tine offers to remove.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct StaleLock {
     pub path: String,

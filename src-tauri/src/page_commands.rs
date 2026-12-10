@@ -385,7 +385,7 @@ pub(crate) fn owner_flush_answer(
 }
 
 /// Answer the owner's one route question using the existing graph binding.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn owner_current_page_answer(
     id: u64,
     page: crate::owner::window::CurrentPage,

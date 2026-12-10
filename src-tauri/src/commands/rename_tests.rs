@@ -1,6 +1,90 @@
 use super::*;
 
 #[test]
+fn names_rewrite_replies_keep_their_serde_shapes() {
+    use serde_json::{json, to_value};
+    use tine_ops::pages;
+
+    let graph = tempfile::tempdir().unwrap();
+    for (path, body) in [
+        (
+            "logseq/config.edn",
+            "{:journal/page-title-format \"EEEE, dd-MM-yyyy\"}\n",
+        ),
+        ("pages/Old.md", "- old\n"),
+        ("pages/Target.md", "- target\n"),
+        ("pages/Source.md", "- source\n"),
+        ("pages/Loose.md", "- loose\n"),
+        ("journals/2026_06_26.md", "- keeper\n"),
+        ("journals/Friday, 26-06-2026.md", "- stray\n"),
+    ] {
+        let path = graph.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+    let store = std::sync::Arc::new(
+        tine_store::Store::open(graph.path(), Default::default())
+            .unwrap()
+            .0,
+    );
+    let data = tempfile::tempdir().unwrap();
+    let host = tine_store::PageHost::start_for_tests(&store, data.path()).unwrap();
+    assert_eq!(
+        to_value(window_offer(&store, "Old", "Target", None).unwrap()).unwrap(),
+        json!({"kind": "merge", "into": "pages/Target.md", "name": "Target",
+               "journal": false, "tags": null})
+    );
+    let texts: Vec<pages::RenameProbeText> =
+        serde_json::from_value(json!([{"raw": "[[Old]]", "org": false, "preBlock": false}]))
+            .unwrap();
+    assert_eq!(
+        to_value(pages::rename_would_change(&store, "Old", "New", &texts).unwrap()).unwrap(),
+        json!([true])
+    );
+    assert_eq!(
+        to_value(pages::follow_page_identity(&store, "pages/Old.md", "Old").unwrap()).unwrap(),
+        json!({"name": null, "home_page": null})
+    );
+    let renamed = window_answer(pages::rename_or_merge_page(
+        &store,
+        &host,
+        "Old",
+        "New",
+        None,
+        None,
+        &[],
+    ))
+    .unwrap();
+    let report = to_value(renamed).unwrap();
+    assert_eq!(report["outcome"], "renamed");
+    assert_eq!(
+        report["renamed"],
+        json!([{"from": "Old", "to": "New", "path": "pages/Old.md"}])
+    );
+    assert_eq!(report["skipped_conflicted_referrers"], json!([]));
+    assert_eq!(report["site_exceptions"], json!([]));
+    assert_eq!(report.get("home_page"), Some(&serde_json::Value::Null));
+    for omitted in ["favorites", "config_skipped", "source_name"] {
+        assert!(report.get(omitted).is_none());
+    }
+    for result in [
+        pages::merge_pages(&store, &host, "pages/Source.md", "pages/Target.md"),
+        tine_graph_features::conflicts::merge_duplicate_journal_day(
+            &store,
+            &host,
+            "journals/2026_06_26.md",
+            "journals/Friday, 26-06-2026.md",
+        ),
+        pages::rename_file_to_page(&store, &host, "pages/Loose.md", "Freed"),
+    ] {
+        assert_eq!(
+            result.map(to_value).unwrap().unwrap(),
+            serde_json::Value::Null
+        );
+    }
+}
+
+#[test]
 fn rename_question_preserves_duplicate_stale_and_unindexed_refusal_data() {
     for (files, old, new, selected, kind) in [
         (

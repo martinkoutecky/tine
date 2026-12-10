@@ -21,11 +21,12 @@ use super::rename_plan::{name_of, RenamePlan};
 const LISTED: usize = 8;
 
 /// The tag union a merge's helper performs before the merge
-/// (D-20261116-TAGH): `united` replaces the kept page's `tags::` value
+/// `united` replaces the kept page's `tags::` value
 /// `survivor`, and the source's `tags::` line (value `source`) is removed.
 /// The values are the files' own text, so the window checks the loaded pages
 /// still read them before editing (a cheap comparison, no re-read).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TagUnion {
     pub survivor: String,
     pub source: String,
@@ -36,6 +37,7 @@ pub struct TagUnion {
 /// `key` line of `page` drops the alias, reading `after` (None: the line
 /// goes). `before` is the line's value as the file has it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AliasEdit {
     pub page: String,
     pub path: String,
@@ -49,6 +51,7 @@ pub struct AliasEdit {
 /// (the moved or merged files and the pages whose links are rewritten), and
 /// the links that open another page with their text unchanged.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Effect {
     pub pages: Vec<String>,
@@ -59,6 +62,7 @@ pub struct Effect {
 /// Links to `name` in `pages` open `after` instead of `before`; their text
 /// stays.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Retarget {
     pub name: String,

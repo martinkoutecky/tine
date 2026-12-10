@@ -5161,6 +5161,7 @@ dependencies = [
  "tine-ops",
  "tine-outline",
  "tine-owner",
+ "tine-pagehost",
  "tine-query",
  "tine-store",
  "tine-text",
@@ -5197,6 +5198,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tine-base",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5221,6 +5223,7 @@ dependencies = [
  "tine-query",
  "tine-search",
  "tine-text",
+ "ts-rs",
  "unicode-normalization",
  "unicode-segmentation",
  "url",
@@ -5262,9 +5265,11 @@ dependencies = [
  "tine-names",
  "tine-ops",
  "tine-outline",
+ "tine-pagehost",
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5277,6 +5282,7 @@ dependencies = [
  "tine-core",
  "tine-names",
  "tine-query",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5329,6 +5335,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-outline",
+ "ts-rs",
  "unicode-normalization",
 ]
 
@@ -5352,6 +5359,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
  "uuid",
 ]
 
@@ -5391,11 +5399,27 @@ dependencies = [
  "tine-names",
  "tine-ops",
  "tine-outline",
+ "tine-pagehost",
  "tine-query",
  "tine-store",
  "tokio",
+ "ts-rs",
  "uuid",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tine-pagehost"
+version = "0.10.0-beta.3"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tine-base",
+ "tine-config",
+ "tine-core",
+ "tine-names",
+ "tine-outline",
+ "tine-pagehost",
 ]
 
 [[package]]
@@ -5417,6 +5441,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5462,6 +5487,7 @@ dependencies = [
  "tine-query",
  "tine-store",
  "tine-text",
+ "ts-rs",
  "unicode-casefold",
  "unicode-normalization",
  "unicode-segmentation",

@@ -189,7 +189,7 @@ pub(crate) mod query_error_wire;
 use query_error_wire::reference_error;
 use tine_interface::query_error_wire::query_error;
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn load_workspaces(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -197,7 +197,7 @@ pub(crate) fn load_workspaces(
     crate::settings::load_workspaces(app, state)
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_workspaces(
     data: String,
     app: tauri::AppHandle,
@@ -256,7 +256,7 @@ pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 /// frontend caches it in `pageIndex.ts` and keeps no other name map.
 ///
 /// Graph-wide off-thread; unreadable files are listed, never fail the inventory.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_inventory(
     state: GraphContext<'_>,
 ) -> Result<Served<PageInventoryWire>, String> {
@@ -266,7 +266,7 @@ pub(crate) async fn page_inventory(
 /// Last-modified time of every page file, for the All pages view's Updated
 /// column: a one-shot read of times the store already holds (no stat, no
 /// persisted record). Graph-wide off-thread.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifiedWire, String> {
     off_ui_graph_read(&state, |_, view| Ok(page_modified_wire(&view))).await
 }
@@ -293,7 +293,7 @@ pub(crate) async fn get_page(
 /// The page header's alias group of `name` (D-20261019-AL1/AL2): its other
 /// names with no file of their own and the other names a file claims.
 /// O(component log P); waits for the initial load on the blocking pool.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_alias_group(
     name: String,
     state: GraphContext<'_>,
@@ -302,7 +302,7 @@ pub(crate) async fn page_alias_group(
 }
 
 /// Waits for the initial load, so it runs on the blocking pool.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_page(
     name: String,
     kind: PageKind,
@@ -376,12 +376,12 @@ mod wire_family_tests {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn guide_pages() -> Vec<tine_guide::GuidePage> {
     tine_guide::bundled_guide_pages()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn copy_guide_into_graph(
     title: String,
     state: GraphContext<'_>,
@@ -556,7 +556,7 @@ mod graph_wide_command_boundary_tests {
 }
 
 /// Reveal an exported site using the shared desktop file-manager helper.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn reveal_export(path: String) -> Result<(), String> {
     #[cfg(desktop)]
     {
@@ -580,7 +580,7 @@ pub(crate) async fn reveal_export(path: String) -> Result<(), String> {
 /// Render one page to a self-contained HTML document (assets inlined, no sidebar)
 /// for the print-to-PDF export, with the dialog's options. `Err("no-page")` if the
 /// page doesn't exist.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_print_html(
     name: String,
     opts: tine_graph_features::print::PrintOpts,
@@ -600,7 +600,7 @@ pub(crate) async fn page_print_html(
 /// Resolve every query macro in one Copy / Export session under one cumulative
 /// construction budget. Unlike `get_page`, this returns only selected subtrees;
 /// unrelated page content is never cloned across IPC or retained by the WebView.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn export_query_subtrees(
     specs: Vec<tine_core::query::QueryExportSpec>,
     state: GraphContext<'_>,
@@ -649,7 +649,7 @@ pub(crate) async fn run_graph_search(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_facets(
     state: GraphContext<'_>,
     scope: AutocompleteFacetScope,
@@ -661,7 +661,7 @@ pub(crate) async fn query_facets(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_icons(
     names: Vec<String>,
     state: GraphContext<'_>,
@@ -682,7 +682,7 @@ async fn with_config_store<T: Send + 'static>(
     crate::state::off_ui(move || f(&slot.store)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_preferred_workflow(
     workflow: String,
     state: GraphContext<'_>,
@@ -693,7 +693,7 @@ pub(crate) async fn set_preferred_workflow(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_timetracking_enabled(
     enabled: bool,
     state: GraphContext<'_>,
@@ -705,7 +705,7 @@ pub(crate) async fn set_timetracking_enabled(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_show_brackets(
     enabled: bool,
     state: GraphContext<'_>,
@@ -717,7 +717,7 @@ pub(crate) async fn set_show_brackets(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_enable_tooltip(
     enabled: bool,
     state: GraphContext<'_>,
@@ -729,7 +729,7 @@ pub(crate) async fn set_enable_tooltip(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_doc_mode_enter_for_new_block(
     enabled: bool,
     state: GraphContext<'_>,
@@ -742,7 +742,7 @@ pub(crate) async fn set_doc_mode_enter_for_new_block(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_logical_outdenting(
     enabled: bool,
     state: GraphContext<'_>,
@@ -754,7 +754,7 @@ pub(crate) async fn set_logical_outdenting(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_guide_announced(
     announced: bool,
     state: GraphContext<'_>,
@@ -766,7 +766,7 @@ pub(crate) async fn set_guide_announced(
     Ok(())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_default_journal_template(
     name: Option<String>,
     state: GraphContext<'_>,
@@ -778,7 +778,7 @@ pub(crate) async fn set_default_journal_template(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_start_of_week(n: u32, state: GraphContext<'_>) -> Result<(), String> {
     with_config_store(&state, move |store| {
         tine_ops::config::set_start_of_week(store, n).map_err(|e| e.to_string())
@@ -787,7 +787,7 @@ pub(crate) async fn set_start_of_week(n: u32, state: GraphContext<'_>) -> Result
 }
 
 /// Set the graph's `:preferred-format` for new pages/journals ("md" or "org").
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_preferred_format(
     format: String,
     state: GraphContext<'_>,
@@ -806,7 +806,7 @@ pub(crate) async fn set_preferred_format(
 
 /// Write the authored title pattern through the config transaction and return
 /// the effective setting. Journal filenames are left in place.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_journal_title_format(
     format: String,
     state: GraphContext<'_>,
@@ -818,7 +818,7 @@ pub(crate) async fn set_journal_title_format(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, String> {
     with_config_store(&state, move |store| {
         tine_ops::custom_css::read_graph_stylesheet(store)
@@ -832,7 +832,7 @@ pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, S
 /// and open it in the OS default editor. Desktop only: the mobile builds have no
 /// editor hand-off, so they refuse before touching the graph. Rust owns the path;
 /// the WebView supplies none. Cost: O(path components) plus one small create.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn edit_custom_css(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -878,7 +878,7 @@ pub(crate) async fn search(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn quick_switch(
     query: String,
     limit: usize,
@@ -929,7 +929,7 @@ fn capture_quick_switch_for(
 /// The sole graph-backed capability exposed to Quick Capture. It is deliberately
 /// not a `GraphContext` command: capture may ask for bounded page/tag candidates
 /// but cannot save, delete, trash, or invoke any other graph command.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn capture_quick_switch(
     query: String,
     limit: usize,
@@ -1254,7 +1254,7 @@ pub(crate) fn stream_asset_path(name: String, state: GraphContext<'_>) -> Result
 /// the exit to `exit_after_retirement` once the retirement is idle (G6: an
 /// exit never skips a host's saves). It stays until the exit, so WebKit's
 /// helpers are killed before its graceful teardown (GH #28, ADR 0029).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn close_graph_window(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
@@ -1278,7 +1278,7 @@ pub(crate) fn close_graph_window(
 /// debugging (GH #31). `open_devtools`/`close_devtools` are compiled in because
 /// we enable tauri's `devtools` feature unconditionally (see Cargo.toml) — so
 /// this works in shipped release builds, not just debug.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn tine_open_devtools(window: tauri::WebviewWindow) {
     if window.is_devtools_open() {
         window.close_devtools();
@@ -2028,7 +2028,7 @@ pub(crate) async fn list_journal_conflicts(
 }
 
 /// Proposed journal date-name renames; opening a graph never performs them.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_journal_filename_migrations(
     state: GraphContext<'_>,
 ) -> Result<Vec<JournalFilenameMigration>, String> {
@@ -2041,7 +2041,7 @@ pub(crate) async fn list_journal_filename_migrations(
 }
 
 /// Snapshot (O(graph bytes)), then rename only still-valid confirmed proposals, one file each.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn apply_journal_filename_migrations(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -2138,7 +2138,7 @@ fn graph_write_wire_keeps_rollback_incomplete_family() {
 
 /// Rescue a duplicate-day stray by moving it to a uniquely-named page
 /// (`pages/<new_name>`), so it stops colliding and becomes normally navigable (#21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rename_file_to_page(
     path: String,
     new_name: String,
@@ -2177,7 +2177,7 @@ pub(crate) async fn save_asset(
 }
 
 mod read_highlights_worker;
-#[tauri::command]
+#[tine_interface::command]
 /// Bound-graph read; missing sidecar is empty, malformed EDN/I/O/join errors refuse.
 pub(crate) async fn read_highlights(
     pdf: String,
@@ -2187,7 +2187,7 @@ pub(crate) async fn read_highlights(
     read_highlights_worker::read(slot, pdf).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_pdf(
     pdf: String,
     label: String,
@@ -2204,7 +2204,7 @@ pub(crate) async fn open_pdf(
 /// Require a current graph binding; run the guarded merge on a blocking worker.
 /// Dropping the caller does not cancel a started write. WouldBlock returns the
 /// fixed `conflict` token; other I/O and join errors stringify. Retain edits.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn write_highlights(
     pdf: String,
     label: String,
@@ -2228,7 +2228,7 @@ pub(crate) async fn write_highlights(
     .map_err(|error| error.to_string())?
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_pdf_area_image(
     pdf: String,
     page: i64,

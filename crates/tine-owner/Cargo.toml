@@ -13,11 +13,13 @@ doctest = false
 # Test-only hooks (lifecycle boundaries, accept and close pauses, a private
 # namespace) for downstream crates' tests; a shipped build never enables it.
 test-hooks = []
+ts = ["dep:ts-rs"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-pagehost = { path = "../tine-pagehost" }
 tine-files = { path = "../tine-files" }
 tine-graph-features = { path = "../tine-graph-features" }
 tine-interface = { path = "../tine-interface" }
@@ -28,6 +30,7 @@ tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+ts-rs = { workspace = true, optional = true }
 same-file = "1.0.6"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { workspace = true }

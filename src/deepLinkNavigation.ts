@@ -24,17 +24,8 @@ import { activeElement, nextFrame } from "./windowRealm";
 import { focusPageTrailing } from "./components/pageTrailing";
 import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
 
-export interface LinkTarget {
-  root: string;
-  displayRoot?: string;
-  graphId?: string | null;
-  name?: string | null;
-  pageKind?: "page" | "journal" | null;
-  path?: string | null;
-  block?: string | null;
-  error?: string | null;
-}
-export type LinkDelivery = { kind: "url"; url: string } | { kind: "target"; target: LinkTarget };
+import type { LinkDelivery, LinkTarget } from "./ipc.gen";
+export type { LinkDelivery, LinkTarget } from "./ipc.gen";
 
 /** Resolve one URL and open its existing destination in the focused pane.
  * O(known graph paths/pages/blocks), native scans off the UI thread. A copy

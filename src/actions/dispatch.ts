@@ -6,7 +6,7 @@
  * of the layers above this module (the shell's drawer, focus mode, pane select and router, the sheet's keys and paste,
  * the editor's handoff) are handed in by the shell as a `DispatchShell`. */
 import { imeOwnsKey, shortcutKey } from "../shortcutKey";
-import type { ShortcutBinding } from "../shortcutBindings";
+import type { ShortcutBinding } from "../ipc.gen";
 import { isTauri } from "../backend";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";

@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
-import type { ShortcutBinding } from "./shortcutBindings";
+import type { ShortcutBinding } from "./ipc.gen";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
@@ -160,7 +160,7 @@ export function changePreferredFormat(fmt: "md" | "org") {
   changeGraphSetting("preferred_format", fmt, (next) => backend().setPreferredFormat(next), msg("toast-save-page-format-failed"));
 }
 
-export function journalMigrationSkipMessage(result: import("./types").JournalMigrationResult): string | null {
+export function journalMigrationSkipMessage(result: import("./ipc.gen").MigrationResult): string | null {
   const count = result.skipped.length;
   if (!count) return null;
   // A graph read-only for an unreadable config.edn skips every file for that one reason.

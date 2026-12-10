@@ -50,7 +50,7 @@ pub(crate) async fn sync_conflict_diff(
     winner: String,
     conflict: String,
     state: GraphContext<'_>,
-) -> Result<Option<tine_core::sync_diff::SyncConflictDiff>, String> {
+) -> Result<Option<tine_pagehost::sync_diff::SyncConflictDiff>, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
         let bases = ledger_bases(&slot, &winner, &conflict);
@@ -134,7 +134,7 @@ pub(crate) async fn duplicate_journal_diff(
     canonical: String,
     stray: String,
     state: GraphContext<'_>,
-) -> Result<Option<tine_core::sync_diff::SyncConflictDiff>, String> {
+) -> Result<Option<tine_pagehost::sync_diff::SyncConflictDiff>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_graph_features::conflicts::duplicate_journal_diff(&slot.store, &canonical, &stray)
@@ -185,7 +185,7 @@ pub(crate) async fn resolve_duplicate_journal_day(
 #[tauri::command]
 pub(crate) async fn conflict_inventory(
     state: GraphContext<'_>,
-) -> Result<tine_core::concord_queue::ConflictInventory, String> {
+) -> Result<tine_pagehost::concord_queue::ConflictInventory, String> {
     let slot = slot_for_context(&state)?;
     let (app, label) = (
         state.window.app_handle().clone(),
@@ -236,7 +236,7 @@ pub(crate) fn trash_identical_copies(
 pub(crate) async fn vcs_marker_conflict_diff(
     path: String,
     state: GraphContext<'_>,
-) -> Result<Option<tine_core::concord_queue::MarkerConflictDiff>, String> {
+) -> Result<Option<tine_pagehost::concord_queue::MarkerConflictDiff>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_graph_features::conflicts::vcs_marker_conflict_diff(&slot.store, &path)
@@ -296,7 +296,7 @@ pub(crate) async fn live_conflict_diff(
     page: tine_core::model::PageDto,
     base_rev: Option<String>,
     state: GraphContext<'_>,
-) -> Result<tine_core::sync_diff::SyncConflictDiff, String> {
+) -> Result<tine_pagehost::sync_diff::SyncConflictDiff, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bases = page_bases(&slot, &path);

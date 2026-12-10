@@ -144,6 +144,7 @@ pub(crate) struct GitHub {
 /// A fixed, secret-free diagnostic. No remote body, URL or transport error text
 /// reaches the WebView. Disabled is returned by release builds without I/O.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "QuickShareConnectionTest"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ConnectionTestResult {
     Connected,

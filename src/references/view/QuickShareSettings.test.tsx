@@ -18,7 +18,7 @@ const row = (extra: Partial<QuickShareListed>): QuickShareListed => ({ shareId: 
   createdAt: "2026-10-17T10:00:00Z", title: "Project", pages: 3, accountMatches: true, ...extra });
 let shares: QuickShareListed[];
 const listing = (extra: Partial<QuickShareListing> = {}): QuickShareListing =>
-  ({ account: { login: "octo", accountId: 7 }, shares, error: null, ...extra });
+  ({ connectionTestAvailable: false, account: { login: "octo", accountId: 7 }, shares, error: null, ...extra });
 
 let dispose: (() => void) | undefined;
 let api: ReturnType<typeof spies>;

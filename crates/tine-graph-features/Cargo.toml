@@ -9,14 +9,17 @@ license.workspace = true
 doctest = false
 
 [features]
+ts = ["dep:ts-rs", "tine-core/ts", "tine-query/ts"]
 # Test helpers over tine-store's test-faults surface; never enabled by a
 # production build.
 test-faults = ["tine-base/test-faults", "tine-interface/test-faults", "tine-store/test-faults"]
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-pagehost = { path = "../tine-pagehost" }
 tine-interface = { path = "../tine-interface" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }

@@ -4,7 +4,7 @@ import { graphMeta, graphEpoch } from "../graphSession";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { writeClipboardText } from "../clipboard";
 import { t } from "../i18n";
-import type { OwnerProtectionIssue } from "../ownerProtection";
+import type { OwnerProtectionIssue } from "../ipc.gen";
 import { bindingIdentity } from "../binding";
 
 /** Same persistent surface as graph recovery. No dismissal or saved preference:

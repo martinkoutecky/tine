@@ -17,6 +17,7 @@ use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, Unre
 /// Why the authored journal title pattern falls back to the default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum JournalTitleFormatRefusal {
     /// There is no year field.
     MissingYear,
@@ -31,6 +32,7 @@ pub enum JournalTitleFormatRefusal {
 /// OG shortcut values retain a single string or all vector alternatives over IPC.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ShortcutBinding {
     /// One binding, including the legacy "false" disabled sentinel.
     Single(String),
@@ -208,6 +210,7 @@ pub struct Config {
 
 /// A read-only configured query, sent through the ordinary macro renderer.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalQuery {
     /// Plain text from a string or static hiccup title; never executable code.
     pub title: Option<String>,
@@ -519,13 +522,11 @@ impl Config {
             Ok(hidden) => cfg.hidden = hidden,
             Err(UnreadableExclusion) => cfg.hidden_parse_failed_closed = true,
         }
-        if let Some(v) = settings.keyword(":preferred-workflow") {
-            cfg.preferred_workflow = if v == "todo" {
-                Workflow::Todo
-            } else {
-                Workflow::Now
-            };
-        }
+        cfg.preferred_workflow = match settings.keyword(":preferred-workflow").as_deref() {
+            Some("todo") => Workflow::Todo,
+            Some("now") => Workflow::Now,
+            _ => cfg.preferred_workflow,
+        };
         cfg.shortcuts = parse_shortcuts(settings.get(":shortcuts"));
         cfg.all_pages_public = settings
             .boolean(":publishing/all-pages-public?")
@@ -619,7 +620,8 @@ impl Config {
         // ⇒ legacy, matching OG's `(or (:file/name-format config) :legacy)`.
         cfg.file_name_format = match settings.keyword(":file/name-format").as_deref() {
             Some("triple-lowbar") => FileNameFormat::TripleLowbar,
-            _ => FileNameFormat::Legacy,
+            Some("legacy") => FileNameFormat::Legacy,
+            _ => cfg.file_name_format,
         };
         cfg.macros = macro_entries(settings.get(":macros"));
         cfg.enable_timetracking = settings

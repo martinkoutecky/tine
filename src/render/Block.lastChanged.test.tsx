@@ -5,7 +5,7 @@ import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { Block } from "./BlockView";
 import { backend } from "../backend";
-import type { BlockLastChanged } from "../backendTypes";
+import type { Changed as BlockLastChanged } from "../ipc.gen";
 import { node, setRaw, insertSiblingAfterSubtree } from "../document";
 import { RefBlocks } from "./RefBlocks";
 

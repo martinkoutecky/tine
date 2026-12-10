@@ -583,7 +583,7 @@ pub(crate) fn device_string(
         .unwrap_or_else(|| pref.default.into())
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_app_string(
     key: String,
     value: Option<String>,
@@ -690,6 +690,7 @@ static WORKSPACES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Publication is visible after rename even when the following directory sync fails.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum WorkspaceSaveOutcome {
     Durable,
@@ -812,7 +813,7 @@ fn session_present(path: &std::path::Path) -> Result<bool, String> {
 
 static SESSION_MIGRATION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn load_session(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
@@ -846,7 +847,7 @@ pub(crate) fn load_session(
 /// Windows disk, which as a synchronous command froze the main thread (GH #623,
 /// I-21). The durability contract is unchanged: the promise resolves only
 /// after both syncs (or reports the failure).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_session(
     data: String,
     app: tauri::AppHandle,
@@ -1324,7 +1325,7 @@ mod tests {
 
 /// Favorites membership (`:favorites`) and, once the graph has one, the
 /// arrangement page (`:tine/favorites-page`), in one guarded config write.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_favorites(
     names: Vec<String>,
     page: Option<String>,
@@ -1340,7 +1341,7 @@ pub(crate) async fn set_favorites(
 
 /// Persist or clear the graph home page through the guarded config transaction.
 /// Cost follows config.edn bytes; malformed map and I/O errors are returned.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn set_default_home(
     name: Option<String>,
     state: GraphContext<'_>,

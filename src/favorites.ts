@@ -15,6 +15,7 @@ import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js
 import { backend } from "./backend";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
 import { graphConfig } from "./graphSession";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./graphPreferences";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
@@ -22,7 +23,8 @@ import { t } from "./i18n";
 import { navigationName } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, FavoritesAfter, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, Format, PageDto, PageKind } from "./types";
+import type { FavoritesAfter } from "./ipc.gen";
 import {
   DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
@@ -67,7 +69,7 @@ export async function favoriteBlock(id: string): Promise<void> {
 }
 
 /** The page named by `:tine/favorites-page`, once this graph has one. */
-let arrangementPage: string | null = null;
+let arrangementPage = GRAPH_CONFIG_DEFAULTS.favorites_page;
 const [arrangementRevision, setArrangementRevision] = createSignal(0);
 function setArrangementPage(name: string | null): void {
   arrangementPage = name;
@@ -75,7 +77,7 @@ function setArrangementPage(name: string | null): void {
 }
 /** config.edn's `:favorites` as this window last saw or wrote (or showed, when
  *  the page appeared): the list shown when the page goes away. */
-let configNames: string[] = [];
+let configNames = GRAPH_CONFIG_DEFAULTS.favorites;
 /** The Favorites page exists and decides the list (its last read found it). */
 let onPage = false;
 /** The page text Tine last read or wrote: a read that finds it again (the echo
@@ -188,7 +190,7 @@ export function adoptRenamedFavorites(next: FavoritesAfter): void {
 
 /** Adopt a freshly opened graph's favorites: config.edn's list until the page
  *  `page` names is read; if it exists, it decides. Nothing is written. */
-export function seedFavorites(names: string[], page: string | null = null): void {
+export function seedFavorites(names: string[], page = GRAPH_CONFIG_DEFAULTS.favorites_page): void {
   generation += 1;
   configNames = names;
   onPage = false;

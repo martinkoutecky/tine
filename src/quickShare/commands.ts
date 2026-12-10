@@ -23,53 +23,15 @@ export type QuickShareError =
   | { kind: "refused"; message: string }
   | { kind: "records"; message: string };
 
-export type QuickShareConnectStatus =
-  | { state: "pending" }
-  | { state: "connected"; login: string }
-  | { state: "expired" }
-  | { state: "denied" }
-  | { state: "failed"; reason: "superseded" | "scope" | "refused" | "records" | string };
-
-export interface QuickShareConnectStart { attemptId: string; userCode: string; verificationUri: string; expiresIn: number }
-export interface QuickSharePreview {
-  configSettingsOmitted?: boolean;
-  includeComments?: boolean;
-  title: string;
-  pages: { name: string; path: string; journal: boolean }[];
-  leftOut: { name: string; path: string; reason: "private" | "exportsPage" }[];
-  payloadBytes: number;
-  envelopeBytes: number;
-}
-/** `shareId`: the record id the create will use; the share dialog marks the query block `tine.share:: pending/<shareId>`
- *  with it before the upload (D-20261018-QS3). Not secret (it is in the envelope header). */
-export interface QuickSharePrepared { prepareId: string; shareId: string; preview: QuickSharePreview; membership?: { added: string[]; removed: string[]; currentSnapshotAt?: string } | null }
-export interface QuickShareCreated { shareId: string; gistId: string; login: string; copied: boolean }
-export interface QuickShareListed {
-  shareId: string;
-  state: "pending" | "live";
-  login: string;
-  gistId: string | null;
-  createdAt: string;
-  title: string;
-  pages: number;
-  /** The connected account owns it: Check and Delete are possible. */
-  accountMatches: boolean;
-}
-export interface QuickShareListing {
-  /** Native debug builds only; never initiates a request by itself. */
-  connectionTestAvailable?: boolean;
-  account: { login: string; accountId: number } | null;
-  shares: QuickShareListed[];
-  /** The shares file could not be read; `shares` is then empty. */
-  error: string | null;
-}
-export type QuickShareConnectionTest = "connected" | "tls" | "network" | "refused" | "badAnswer" | "disabled";
-export type QuickShareCheckOutcome = "live" | "notFoundYet" | { current: { title: string; createdAt: string; pages: string[] } };
-export type QuickShareDeleteOutcome = "deleted" | "gone";
-export interface QuickShareFound { gistId: string; createdAt: string }
+import type { QuickShareConnectStatus, QuickShareListing } from "../ipc.gen";
+export type {
+  QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareFound,
+  QuickShareConnectionTest, QuickShareListed, QuickShareListing, QuickSharePrepared,
+} from "../ipc.gen";
 
 /** The empty listing: the fallback while the listing is unread or failed. */
-export const QUICK_SHARE_OFF: QuickShareListing = Object.freeze({ account: null, shares: [], error: null });
+export const QUICK_SHARE_OFF: Omit<QuickShareListing, "connectionTestAvailable"> =
+  Object.freeze({ account: null, shares: [], error: null });
 
 /** GitHub's page for revoking Tine's grant (DESIGN §3.9; OAUTH-APP.md client id). */
 export const GITHUB_APPLICATION_SETTINGS = "https://github.com/settings/connections/applications/Ov23liMHqsgTkxqKqFG6";

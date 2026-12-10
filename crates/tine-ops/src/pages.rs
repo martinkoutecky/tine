@@ -238,6 +238,7 @@ fn rewrite_target_pages(
 /// One text an unsaved page holds, as the window asks about it
 /// ([`rename_would_change`]): its pre-block, or one block's raw body.
 #[derive(Debug, Clone, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RenameProbeText {
     pub raw: String,
@@ -434,6 +435,7 @@ pub fn rename_or_merge_page(
 
 /// What [`follow_page_identity`] did to `config.edn`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct IdentityFollow {
     /// The page's name now, when it differs from the old one (by page key).
     pub name: Option<String>,
@@ -443,9 +445,11 @@ pub struct IdentityFollow {
     /// (also when another writer already moved them), so a window adopts
     /// the backend's list.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub favorites: Option<crate::config::FavoritesAfter>,
     /// Why a move was not written (see [`RenameReport::config_skipped`]).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub config_skipped: Option<String>,
 }
 
@@ -810,7 +814,7 @@ fn rename_transaction<'s>(
         let org = syntax == Format::Org;
         let moved = moves.contains_key(&id);
         let rebind = moved_titles_to_rebind.contains(&id);
-        let marked = !tine_core::concord_queue::vcs_conflict_markers(&content, syntax).is_empty();
+        let marked = !tine_core::vcs_markers::vcs_conflict_markers(&content, syntax).is_empty();
         // Whether the move respells the file's title (the store's title check).
         let own_title = moved
             && (org || marked)
@@ -1308,8 +1312,8 @@ fn merged_survivor(
     let (dst_text, dst_rev) = read_text(store, &dst.file())?;
     let format = Format::from_path(src.as_str().as_ref());
     for (id, text) in [(src, &src_text), (dst, &dst_text)] {
-        if tine_core::concord_queue::has_vcs_anchor(text.as_bytes())
-            && !tine_core::concord_queue::vcs_conflict_markers(text, format).is_empty()
+        if tine_core::vcs_markers::has_vcs_anchor(text.as_bytes())
+            && !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty()
         {
             return Err(RewriteBlocked::MergeConflictMarkers {
                 file: id.as_str().into(),

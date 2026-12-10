@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tine_base::format::Format;
 use tine_core::doc::{DocBlock, Document};
-use tine_core::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
+use tine_pagehost::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 
 pub mod last_changed;
 
@@ -18,12 +18,14 @@ static RECORD_LOCK: Mutex<()> = Mutex::new(());
 type BlockPath = Vec<usize>;
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenBlock {
     pub block_path: Vec<usize>,
     pub persisted_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenRemoved {
     pub text: String,
     pub baseline_block_path: Vec<usize>,
@@ -32,6 +34,7 @@ pub struct SeenRemoved {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SeenChanges {
     pub available: bool,
     pub reason: Option<String>,
@@ -424,7 +427,7 @@ fn equal(old: &DocBlock, a: BlockPath, b: BlockPath, out: &mut Alignment) {
     out.pairs.insert(a, b);
 }
 
-/// `tine_core::sync_diff` alignment of two page snapshots, mapped to block
+/// `tine_pagehost::sync_diff` alignment of two page snapshots, mapped to block
 /// paths. Leading and trailing root blocks that are content-equal on both
 /// sides are paired directly and only the window between them is diffed
 /// (`diff_blocks_trimmed`, the usual diff trim where it provably pairs as the

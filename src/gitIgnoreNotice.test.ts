@@ -3,11 +3,13 @@ import { backend } from "./backend";
 import { msg, renderEnglish } from "./i18n";
 import { setToasts, toasts } from "./toasts";
 import { maybeShowGitIgnoreNotice, resetGitIgnoreNoticeForTests } from "./gitIgnoreNotice";
-import type { GitAutocommitStatus } from "./backendTypes";
+import type { GitAutocommitStatus } from "./backend";
+import type { LastAttempt } from "./ipc.gen";
+import { gitStatus, lastGitAttempt } from "./tests/gitStatus";
 
 const now = () => Promise.resolve();
-const status = (last: Partial<NonNullable<GitAutocommitStatus["last"]>> | undefined) =>
-  ({ last: last && { committed_at: null, commit: null, ...last } }) as unknown as GitAutocommitStatus;
+const status = (last: Partial<LastAttempt> | undefined): GitAutocommitStatus =>
+  last ? gitStatus({ last: lastGitAttempt(last) }) : { available: false };
 
 beforeEach(() => { setToasts([]); resetGitIgnoreNoticeForTests(); });
 afterEach(() => { vi.restoreAllMocks(); setToasts([]); });

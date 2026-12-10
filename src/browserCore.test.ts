@@ -142,7 +142,7 @@ it("the browser core's read wires match the pinned desktop answers", () => {
     run_graph_search: () => graph.run_graph_search_json("alpha", 5, 5, '{"explain":true}'),
   };
   function orderedCounts(wire: string) {
-    const { rev, answer: [files, references] }: import("./types").Served<import("./types").PageBacklinkCounts> = JSON.parse(wire);
+    const { rev, answer: [files, references] }: import("./ipc.gen").Commands["page_backlink_counts"]["result"] = JSON.parse(wire);
     const byKey = ([left]: [string, number], [right]: [string, number]) => left.localeCompare(right);
     return [files.sort(byKey), references.sort(byKey), rev];
   }

@@ -26,23 +26,13 @@
  *   (as for shares, shareShape.ts). */
 import type { OutlineNode } from "./text";
 import { quickCaptureContent } from "./shareShape";
-import type { Format } from "./types";
+import type { Format, GraphConfig } from "./types";
 
 /** OG's page when journals are disabled (`quick-capture`'s `:else`). */
 export const QUICK_CAPTURE_PAGE = "quick capture";
 
-export interface QuickCaptureOptions {
-  /** `:quick-capture-options {:default-page …}`. */
-  defaultPage?: string | null;
-  /** `:quick-capture-options {:insert-today? …}`. */
-  insertToday?: boolean;
-  /** `:quick-capture-options {:redirect-page? …}`. */
-  redirectPage?: boolean;
-  /** `:quick-capture-templates {:text …}`. */
-  textTemplate?: string | null;
-  /** `:feature/enable-journals?`; absent means enabled, as in OG. */
-  enableJournals?: boolean;
-}
+type QuickCaptureOptions = Pick<GraphConfig, "quick_capture_default_page" | "quick_capture_insert_today"
+  | "quick_capture_redirect_page" | "quick_capture_template_text" | "enable_journals">;
 
 /** Where a capture lands. `journal` is today's journal; `page` a named page
  *  (created when missing). */
@@ -54,9 +44,9 @@ export type CaptureDestination = { kind: "journal" } | { kind: "page"; name: str
 export function captureDestination(typedTitle: string | null | undefined, options: QuickCaptureOptions): CaptureDestination {
   const typed = typedTitle?.trim();
   if (typed) return { kind: "page", name: typed };
-  const journals = options.enableJournals !== false;
-  if (journals && options.insertToday === true) return { kind: "journal" };
-  const configured = options.defaultPage?.trim();
+  const journals = options.enable_journals;
+  if (journals && options.quick_capture_insert_today) return { kind: "journal" };
+  const configured = options.quick_capture_default_page?.trim();
   if (configured) return { kind: "page", name: configured };
   return journals ? { kind: "journal" } : { kind: "page", name: QUICK_CAPTURE_PAGE };
 }
@@ -64,7 +54,7 @@ export function captureDestination(typedTitle: string | null | undefined, option
 /** OG redirects (`page-handler/create!` `:redirect?`) only when the capture goes
  * to a file other than the one open. Both paths are read from their file handles. */
 export function shouldRedirect(options: QuickCaptureOptions, path: string, current: string | null | undefined): boolean {
-  return options.redirectPage === true && path !== current;
+  return options.quick_capture_redirect_page && path !== current;
 }
 
 export interface TemplateContext {
@@ -79,7 +69,7 @@ export interface TemplateContext {
  * untouched: no template (absent, empty or not a string), nothing captured, or a
  * template that comes out blank all keep today's behaviour. */
 export function templateOutline(nodes: OutlineNode[], options: QuickCaptureOptions, context: TemplateContext): OutlineNode[] {
-  const template = options.textTemplate;
+  const template = options.quick_capture_template_text;
   if (typeof template !== "string" || !template || !nodes.length) return nodes;
   const [first, ...rest] = nodes;
   const shaped = quickCaptureContent({ content: first.raw }, { ...context, textTemplate: template }).replace(/\s+$/, "");

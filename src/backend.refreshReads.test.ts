@@ -45,7 +45,7 @@ it("counts a refresh read until it answers or fails, and not a page load", async
 
 it("every counted command is one the native backend issues", () => {
   const source = readFileSync(new URL("./backend.ts", import.meta.url), "utf8");
-  for (const cmd of REFRESH_READ_COMMANDS) expect(source).toMatch(new RegExp(`this\\.call<.*?>\\("${cmd}"`));
+  for (const cmd of REFRESH_READ_COMMANDS) expect(source).toMatch(new RegExp(`this\\.call(?:<.*?>)?\\("${cmd}"`));
 });
 
 it("counts the reads the block-referrer panel, the reference filter and All pages refetch after a save", async () => {

@@ -6,12 +6,13 @@ use std::io;
 use tine_names::Request;
 use tine_store::io_error::store_error;
 
-use tine_core::concord_queue::{
-    decidable_row_count, vcs_conflict_markers, ConflictInventory, ConflictObject, ConflictSide,
-    ConflictSource, MarkerConflictDiff, SideRole, VcsMarkerConflict,
-};
 use tine_core::model::{sync_conflict_base, SyncConflict};
+use tine_core::vcs_markers::vcs_conflict_markers;
 use tine_names::{FileId, PageId, PageKind};
+use tine_pagehost::concord_queue::{
+    decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
+    MarkerConflictDiff, SideRole, VcsMarkerConflict,
+};
 use tine_store::{Area, Store};
 
 use super::{
@@ -128,7 +129,7 @@ fn marker_entry(store: &Store, file: &FileId) -> io::Result<Option<VcsMarkerConf
         Err(tine_store::StoreError::NotFound(_)) => return Ok(None),
         Err(error) => return Err(store_error(error)),
     };
-    if !tine_core::concord_queue::has_vcs_anchor(&bytes) {
+    if !tine_core::vcs_markers::has_vcs_anchor(&bytes) {
         return Ok(None);
     }
     let text = std::str::from_utf8(&bytes).map_err(|_| tine_store::not_utf8())?;

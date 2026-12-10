@@ -18,7 +18,7 @@ export const mockGitCommands = {
   },
   async markPageSeen(): Promise<never> { throw new Error("Git is not available in the browser mock."); },
   async markGraphSeen(): Promise<never> { throw new Error("Git is not available in the browser mock."); },
-  async forgetSeenState(): Promise<void> {},
+  async forgetSeenState() {},
   async setGitAutocommit(): Promise<never> {
     throw new Error("git is not available in the browser mock");
   },
@@ -32,5 +32,5 @@ export const mockGitCommands = {
   gitSignIn: () => Promise.reject(new Error("git is not available in the browser mock")),
   gitSignOut: () => Promise.reject(new Error("git is not available in the browser mock")),
   // No repository, so no git thread to tell.
-  async gitAppLifecycle(): Promise<void> {},
+  async gitAppLifecycle() {},
 } satisfies Partial<Backend>;

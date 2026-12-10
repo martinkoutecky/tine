@@ -12,19 +12,19 @@ import * as P from "./panes";
 import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";
 import { setNavReuseTabs } from "../navSettings";
 import { setRefClickZoom } from "../copySettings";
-import type { PageInventory, PageInventoryEntry } from "../types";
+import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
 import { open, whereOf, type OpenTarget, type Where } from ".";
 
-const entry = (name: string, target: PageInventoryEntry["target"]): PageInventoryEntry =>
+const entry = (name: string, target: PageInventoryEntryWire["target"]): PageInventoryEntryWire =>
   ({ key: name.toLowerCase().normalize("NFC"), name, is_journal: false, day: null, target });
-const inventory = { rev: "1", entries: [
+const inventory: PageInventoryWire = { unreadable: [], entries: [
   entry("Real", { kind: "existing", id: "pages/Real.md", others: [] }),
   entry("Short", { kind: "alias", owners: ["pages/Real.md"] }),
   entry("Tine-guide/X", { kind: "alias", owners: ["pages/Real.md"] }),
   // Two files titled Twin/twin; the alias's declarer is the losing spelling, the lookup's winner is "Twin".
   entry("Twin", { kind: "existing", id: "pages/Twin.md", others: ["pages/twin2.md"] }),
   { ...entry("Nick", { kind: "alias", owners: ["pages/twin2.md"] }), link: { name: "twin", kind: "page" } },
-] } as PageInventory;
+] };
 
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
 const RESOLVED: Record<string, string> = { Short: "Real" };

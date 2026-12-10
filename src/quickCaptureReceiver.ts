@@ -10,7 +10,6 @@ import type { PageTarget } from "./routeTypes";
 import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,
-  type QuickCaptureOptions,
 } from "./quickCaptureConfig";
 import type { QuickCaptureAbandon, QuickCaptureAck, QuickCaptureRequest } from "./quickCaptureAck";
 
@@ -117,20 +116,13 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     // GH #832/#833: OG's `:quick-capture-options` / `:quick-capture-templates`
     // (quickCaptureConfig.ts). A typed title still wins; unset keys change nothing.
     const config = graphConfig();
-    const options: QuickCaptureOptions = {
-      defaultPage: config.quick_capture_default_page,
-      insertToday: config.quick_capture_insert_today,
-      redirectPage: config.quick_capture_redirect_page,
-      textTemplate: config.quick_capture_template_text,
-      enableJournals: config.enable_journals,
-    };
     const selected = id ? selectedDays.get(id) : undefined;
-    const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, options);
+    const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, config);
     const now = selected?.at ?? appNow();
     const today = selected?.day ?? localDayKey(now);
     if (id && destination.kind === "journal" && !selected) selectedDays.set(id, { day: today, at: now });
     const title = destination.kind === "page" ? destination.name : "";
-    const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, options, {
+    const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, config, {
       time: captureTime(now), date: journalTitle(now), format: config.preferred_format,
     });
     const save = async () => {
@@ -214,7 +206,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         if (ok) {
           const shown = currentRouter().route();
           const shownPath = shown.kind === "page" ? shown.path ?? pageByName(shown.name)?.id : undefined;
-          if (written?.path && shouldRedirect(options, written.path, shownPath)) {
+          if (written?.path && shouldRedirect(config, written.path, shownPath)) {
             open(written);
           }
         }

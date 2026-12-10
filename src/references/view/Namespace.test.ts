@@ -1,11 +1,11 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import type { PageInventoryEntry } from "../../types";
+import type { PageInventoryEntryWire } from "../../ipc.gen";
 const mode = vi.hoisted(() => ({ published: false }));
-const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntry[] }));
+const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntryWire[] }));
 vi.mock("../../publishedBackend", () => ({ isPublishedExport: () => mode.published }));
 vi.mock("../../backend", () => ({ backend: () => ({
   graphBindingGeneration: () => 0,
-  pageInventory: async () => ({ rev: "1", answer: { entries: inventory.entries } }),
+  pageInventory: async () => ({ rev: "1", answer: { unreadable: [], entries: inventory.entries } }),
 }) }));
 import { buildNamespaceTree, namespaceHierarchyRows, namespaceNode, namespaceRows } from "./Namespace";
 import { refreshPageIndex, resetPageIndex } from "../../pageIndex";

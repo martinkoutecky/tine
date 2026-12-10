@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { backend } from "../../backend";
 import { activatePdfOwnership, drainPdfWork, resetPdfOwnershipForTest } from "../pdfOwnership";
-import type { Highlight } from "../../types";
+import type { Highlight } from "../../ipc.gen";
 import {
   acquirePdfHighlightState, createPdfHighlightState, pdfHighlightSessionCount, rebasePdfHighlights, unusedPdfCrops,
 } from "./pdfHighlightState";

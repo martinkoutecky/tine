@@ -1,17 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { GitAutocommitSetting } from "./GitAutocommitSetting";
-import { backend, type GitAutocommitStatus } from "../backend";
+import { backend } from "../backend";
+import type { GitStatus, LastAttempt, SyncStatus } from "../ipc.gen";
+import { gitStatus, lastGitAttempt } from "../tests/gitStatus";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 
 afterEach(() => { vi.restoreAllMocks(); setGraphMeta(null); document.body.innerHTML = ""; });
 
-type NativeStatus = Extract<GitAutocommitStatus, { available: true }>;
-const repo = (over: Partial<NativeStatus> = {}): NativeStatus => ({
-  available: true, repository: true, branch: "main", unusable: null, policy: "off", interval_minutes: 10,
-  last: { committed_at: null, commit: null, refused: null, stale_lock: null }, ...over,
-});
+const repo = ({ last, ...overrides }: Partial<Omit<GitStatus, "last">> & { last?: Partial<LastAttempt> } = {}) =>
+  gitStatus({ ...overrides, last: lastGitAttempt(last) });
 function mount() {
   setGraphMeta({ root: "/graph" } as GraphMeta);
   const root = document.createElement("div"); document.body.append(root);
@@ -37,7 +36,7 @@ it("separates three general rules from this device's git status", async () => {
 
 it("makes the bound graph a repository and exposes its controls with automatic commits off", async () => {
   vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue(repo({ repository: false, branch: null }));
-  let finish!: (s: GitAutocommitStatus) => void;
+  let finish!: (s: GitStatus) => void;
   const init = vi.spyOn(backend(), "gitInitGraph").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const { root, dispose } = mount();
   await vi.waitFor(() => expect(root.querySelector("[data-git-init]")).not.toBeNull());
@@ -63,7 +62,7 @@ it("shows init refusal and permits retry without changing the policy", async () 
 
 it("passes the optional remote, offers existing sign-in on auth failure and finishes setup without another init", async () => {
   const remote = { name: "origin", url: "https://example.org/me/graph.git", https_origin: "https://example.org" };
-  const pending = repo({ remote, setup_pending: true, last: { committed_at: null, commit: null, refused: null, stale_lock: null, sync: { running: false, code: "auth-required", message: null, path: null, at: 1, ok_at: null, failures: 1, persistent: true } } });
+  const pending = repo({ remote, setup_pending: true, last: { sync: sync({ code: "auth-required", at: 1, ok_at: null, failures: 1, persistent: true }) } });
   vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue(repo({ repository: false, branch: null }));
   const init = vi.spyOn(backend(), "gitInitGraph").mockResolvedValue(pending);
   vi.spyOn(backend(), "gitSignIn").mockResolvedValue({ ...pending, signed_in: "me" });
@@ -237,8 +236,9 @@ it("names the Tine line, alone or with the Syncthing line, in the same status li
   view.dispose();
 });
 
-const sync = (over: Partial<NonNullable<NonNullable<GitAutocommitStatus["last"]>["sync"]>> = {}) => ({
-  running: false, at: 1_700_000_000, code: "pushed", message: null, path: null, ok_at: 1_700_000_000, failures: 0, persistent: false, ...over,
+const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
+  running: false, at: 1_700_000_000, code: "pushed", message: null, path: null, ok_at: 1_700_000_000,
+  failures: 0, persistent: false, line_endings: null, ...over,
 });
 const remote = { name: "origin", url: "https://example.org/me/notes.git", https_origin: "https://example.org" };
 
@@ -360,7 +360,7 @@ async function poll(root: HTMLElement, commit: string) {
   await vi.advanceTimersByTimeAsync(15_000);
   await vi.waitFor(() => expect(root.querySelector(`[data-git-last-commit="${commit}"]`)).not.toBeNull());
 }
-const committed = (commit: string) => ({ committed_at: 1_700_000_000, commit, refused: null, stale_lock: null });
+const committed = (commit: string) => lastGitAttempt({ committed_at: 1_700_000_000, commit });
 
 it("#1035: a status refresh never overwrites what the person is typing in a git field", async () => {
   vi.useFakeTimers();

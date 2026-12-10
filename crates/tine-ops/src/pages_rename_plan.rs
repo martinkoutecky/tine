@@ -108,7 +108,7 @@ impl RenamePlan {
             })
             .map_err(|_| unwritable(store, id))?
                 != text;
-            let marked = !tine_core::concord_queue::vcs_conflict_markers(text, format).is_empty();
+            let marked = !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty();
             if changed && !marked && !clean {
                 return Err(unsaved_error(&self.graph, id.as_str()));
             }
@@ -192,7 +192,7 @@ impl RenamePlan {
     /// such a file is not respelled in either.
     pub(super) fn skips(&self, id: &PageId, content: &str) -> bool {
         !(self.moves.contains_key(id) || self.moved_titles_to_rebind.contains(id))
-            && !tine_core::concord_queue::vcs_conflict_markers(
+            && !tine_core::vcs_markers::vcs_conflict_markers(
                 content,
                 Format::from_path(id.as_str().as_ref()),
             )
@@ -503,6 +503,7 @@ pub(super) fn name_of(graph: &tine_store::WholeGraph, id: &PageId) -> Option<Str
 /// question ([`super::rename_offer`]) reads it, and its message is what the
 /// rename's caller shows. Carried inside the `io::Error` the plan returns.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RenameBlocked {
     /// The new name is one other page's or journal day's (`into`, its file):
@@ -617,6 +618,7 @@ pub enum RenameChoice<'a> {
 
 /// One page identity a rename or merge moved ([`RenameReport::renamed`]).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RenamedPage {
     /// The page's name before the rename, in its own spelling.
     pub from: String,

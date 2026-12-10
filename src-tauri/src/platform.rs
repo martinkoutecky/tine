@@ -149,6 +149,7 @@ pub(crate) async fn read_android_clipboard_image(
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ClipboardAssetFile {
     path: String,
@@ -157,6 +158,7 @@ pub(crate) struct ClipboardAssetFile {
 }
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ClipboardFileList {
     files: Vec<ClipboardAssetFile>,
@@ -364,7 +366,7 @@ fn clipboard_file_list(paths: Vec<String>) -> ClipboardFileList {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn clipboard_files() -> Result<ClipboardFileList, String> {
     #[cfg(desktop)]
     return tauri::async_runtime::spawn_blocking(read_clipboard_files)
@@ -853,6 +855,7 @@ mod image_copy_tests {
 /// instead (see `in_flatpak`). Env reads are cross-platform (these vars are
 /// simply absent on macOS/Windows ⇒ all false).
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct GpuEnv {
     software_forced: bool,
     appimage: bool,
@@ -912,7 +915,7 @@ pub(crate) fn in_flatpak(flatpak_id_set: bool, flatpak_info_present: bool) -> bo
     flatpak_id_set || flatpak_info_present
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn gpu_env() -> GpuEnv {
     gpu_env_for(option_env!("TINE_PACKAGED_BY"))
 }

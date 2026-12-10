@@ -509,7 +509,10 @@ export function wrapCompactGridCell(cellId: string): string | null {
   // joinProps wraps the config in a :PROPERTIES: drawer for org; md passes through.
   const config = hidden || (fmt === "org" ? ":tine.view: grid" : "tine.view:: grid");
   setRaw(hostId, joinProps("", config, fmt), { timetracking: false });
-  if (!replaceChildOrders({ [cellId]: [hostId], [hostId]: rowIds })) return null;
+  if (!replaceChildOrders({ [cellId]: [hostId], [hostId]: rowIds })) {
+    deleteBlock(hostId);
+    return null;
+  }
   setRaw(cellId, visible, { timetracking: false });
   return hostId;
 }

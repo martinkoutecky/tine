@@ -17,7 +17,8 @@ const clickSave = () => (document.querySelector(".toast-action:not(.toast-copy)"
 const text = () => document.body.textContent ?? "";
 
 const refusal = (guarantee: "P2" | "P3", file = "pages/referrer.md") => ({ refused: { kind: "checkRefused", guarantee, file } });
-const done = { outcome: "renamed" as const, renamed: [], touched: [] };
+const done = { outcome: "renamed" as const, renamed: [], touched: [],
+  home_page: null, skipped_conflicted_referrers: [], site_exceptions: [] };
 
 it("explains a first-save refusal and waits for a click before saving and repeating the same rename", async () => {
   vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
@@ -35,7 +36,7 @@ it("explains a first-save refusal and waits for a click before saving and repeat
 });
 
 it("another refused file needs another click, with the original merge choice retained", async () => {
-  vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "merge", into: "pages/New.md", name: "New", journal: false, tags: null });
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   const rename = vi.spyOn(backend(), "renamePage").mockRejectedValueOnce(refusal("P3")).mockRejectedValueOnce(refusal("P3", "pages/second.md")).mockResolvedValueOnce(done);
   await renameOrMergePage("Old", "New");

@@ -6,7 +6,7 @@ use serde::Serialize;
 use tine_interface::inventory_wire::{entry_wire, PageInventoryEntryWire};
 
 /// The current claims publication for a bind or a gap recovery.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn name_snapshot(state: super::GraphContext<'_>) -> Result<String, String> {
     super::off_ui_slot_read(
         super::slot_for_context(&state)?,
@@ -83,6 +83,21 @@ mod inventory_adapter_tests {
             .iter()
             .map(|entry| serde_json::to_string(entry).unwrap())
             .collect()
+    }
+
+    #[test]
+    fn name_snapshot_is_a_json_string_at_the_command_boundary() {
+        let (view, _) = WholeGraph::from_files(
+            vec![("pages/Alpha.md".into(), b"- alpha\n".to_vec())],
+            vec![],
+            false,
+        )
+        .unwrap();
+        let snapshot = serde_json::to_string(&view.name_snapshot(19)).unwrap();
+        let wire = serde_json::to_value(snapshot).unwrap();
+        let decoded: serde_json::Value = serde_json::from_str(wire.as_str().unwrap()).unwrap();
+        assert_eq!(decoded["binding"], 19);
+        assert_eq!(decoded["claims"].as_array().unwrap().len(), 1);
     }
 
     /// The one inventory wire carries effective page names from Markdown and
