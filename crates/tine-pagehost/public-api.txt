@@ -153,6 +153,19 @@ pub fn tine_pagehost::conflicts::trash_sync_conflict(&tine_store::store::Store, 
 pub fn tine_pagehost::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::concord_queue::MarkerConflictDiff>>
 pub mod tine_pagehost::journals
 pub fn tine_pagehost::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
+pub mod tine_pagehost::ledger
+pub struct tine_pagehost::ledger::ConcordLedger
+impl tine_pagehost::ledger::ConcordLedger
+pub fn tine_pagehost::ledger::ConcordLedger::conflict_bases(&self, &str, &str) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_pagehost::ledger::ConcordLedger::drain_for_exit(&self, std::time::Instant) -> bool
+pub fn tine_pagehost::ledger::ConcordLedger::new(std::path::PathBuf, tine_pagehost::ledger::WithStore, tine_pagehost::ledger::Report) -> Self
+pub fn tine_pagehost::ledger::ConcordLedger::observe(&self, &tine_store::store::Change)
+pub fn tine_pagehost::ledger::ConcordLedger::page_bases(&self, &str) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_pagehost::ledger::ConcordLedger::queue_prune(&self)
+pub const tine_pagehost::ledger::EXIT_DRAIN_BUDGET: core::time::Duration
+pub const tine_pagehost::ledger::LEDGER_DIR: &str
+pub type tine_pagehost::ledger::Report = fn(&'static str, alloc::string::String)
+pub type tine_pagehost::ledger::WithStore = alloc::sync::Arc<(dyn core::ops::function::Fn(&mut dyn core::ops::function::FnMut(&tine_store::store::Store)) + core::marker::Send + core::marker::Sync)>
 pub mod tine_pagehost::live_conflict
 pub const tine_pagehost::live_conflict::ABSENT: &str
 pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>

@@ -54,7 +54,7 @@ pub(crate) struct GraphSlot {
     pub(crate) conflict_queue: tine_pagehost::conflicts::ConflictQueue,
     /// Concord base ledger, attached at graph open (`concord_ledger::attach`);
     /// empty when app data is unavailable, which only means 2-way reviews.
-    pub(crate) concord_ledger: std::sync::OnceLock<crate::concord_ledger::ConcordLedger>,
+    pub(crate) concord_ledger: std::sync::OnceLock<tine_pagehost::ledger::ConcordLedger>,
     /// Focus rescans waiting for this binding's dispatch thread (family 10).
     pub(crate) rescan: crate::watcher::RescanCursor,
     /// The binding's page host (STEP3 §6–7). Page writers hand it their

@@ -1384,7 +1384,7 @@ note = "Imported capture thumbnail/cache cleanup outside graph data."
 mutations = ".remove_file=1"
 
 [[site]]
-file = "src-tauri/src/concord_ledger.rs"
+file = "crates/tine-pagehost/src/concord_ledger.rs"
 fn = "LedgerFiles::drop_pin"
 domain = "app"
 guard = ""
@@ -1394,7 +1394,7 @@ note = "Private app-data concord history/pins; atomic metadata publication and b
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/concord_ledger.rs"
+file = "crates/tine-pagehost/src/concord_ledger.rs"
 fn = "LedgerFiles::prune"
 domain = "app"
 guard = ""
@@ -1404,7 +1404,7 @@ note = "Private app-data concord history/pins; atomic metadata publication and b
 mutations = "fs::remove_dir_all=1, fs::remove_file=2"
 
 [[site]]
-file = "src-tauri/src/concord_ledger.rs"
+file = "crates/tine-pagehost/src/concord_ledger.rs"
 fn = "LedgerFiles::record"
 domain = "app"
 guard = ""
@@ -1414,14 +1414,14 @@ note = "Private app-data concord history/pins; atomic metadata publication and b
 mutations = "fs::remove_file=1"
 
 [[site]]
-file = "src-tauri/src/concord_ledger.rs"
+file = "crates/tine-pagehost/src/concord_ledger.rs"
 fn = "LedgerFiles::write"
 domain = "app"
 guard = ""
 test = ""
 oracle = false
 note = "Private app-data concord history/pins; atomic metadata publication and best-effort retired-record cleanup."
-mutations = "device_io::atomic_write=1, fs::create_dir_all=1"
+mutations = "atomic_file::atomic_write=1, fs::create_dir_all=1"
 
 [[site]]
 file = "crates/tine-owner/src/seen.rs"

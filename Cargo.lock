@@ -5419,6 +5419,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-core",
+ "tine-files",
  "tine-names",
  "tine-outline",
  "tine-pagehost",
