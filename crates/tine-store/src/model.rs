@@ -4265,9 +4265,9 @@ fn newly_reclassified_page_property_line(
             return Vec::new();
         }
         let regions = if document {
-            tine_outline::block_regions::parse_document(raw, is_org)
+            tine_text::block_regions::parse_document(raw, is_org)
         } else {
-            tine_outline::block_regions::parse(raw, is_org)
+            tine_text::block_regions::parse(raw, is_org)
         };
         regions
             .page_properties()
@@ -8427,7 +8427,7 @@ mod tests {
         // An indented property line is a page property to OG (mldoc 1.5.9).
         for valid in ["alias:: book\ne\u{301}/plugin.key:: value", " alias:: x"] {
             assert!(
-                tine_outline::block_regions::page_header_only(valid).is_some(),
+                tine_text::block_regions::page_header_only(valid).is_some(),
                 "refused {valid:?}"
             );
         }
@@ -8445,7 +8445,7 @@ mod tests {
             "klic::value",
         ] {
             assert!(
-                tine_outline::block_regions::page_header_only(invalid).is_none(),
+                tine_text::block_regions::page_header_only(invalid).is_none(),
                 "accepted {invalid:?}"
             );
         }
@@ -8568,11 +8568,11 @@ mod tests {
                 Format::Md,
                 vec![BlockDto {
                     id: "cleared".into(),
-                    raw: tine_outline::editor_text::set_text_with_policy(
+                    raw: tine_text::editor_text::set_text_with_policy(
                         "Question\ncard-repeats:: 2\nsecret:: opaque",
                         false,
                         "",
-                        &tine_outline::editor_text::HidePolicy::Configured {
+                        &tine_text::editor_text::HidePolicy::Configured {
                             keys: vec!["secret".into()],
                             sheet_cell: false,
                         },

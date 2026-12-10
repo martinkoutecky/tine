@@ -1,11 +1,8 @@
 use crate::support::{answer, upsert, upsert_raw};
 use serde_json::json;
 use tine_base::format::Format;
-use tine_outline::{
-    block_regions,
-    editor_text::HidePolicy,
-    outline::{self, KeySource, OutlinePage, Verb},
-};
+use tine_outline::outline::{self, KeySource, OutlinePage, Verb};
+use tine_text::{block_regions, editor_text::HidePolicy};
 
 const ID: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER: &str = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -101,7 +98,7 @@ fn f2_merge_transfers_referenced_identity_and_drops_unreferenced_identity() {
                 for source in [format!("(({ID}))"), format!("{{{{embed (({ID}))}}}}")] {
                     let refs = tine_text::BlockText::projected(
                         &source,
-                        tine_outline::block_text::text_format(format.is_org()),
+                        tine_text::block_text::text_format(format.is_org()),
                     )
                     .1
                     .block;

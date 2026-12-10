@@ -48,14 +48,14 @@ use tine_base::format::Format;
 use crate::doc::DocBlock;
 use crate::outline;
 use crate::reference_evidence::RewriteTarget;
-use crate::refs::is_linkable_property_separator;
 use crate::text_trace::{TextTrace, TraceError};
 use tine_config::FileNameFormat;
 use tine_names::page_key;
-use tine_outline::block_text::text_format;
 use tine_query::macro_text::check_macro_argument;
 use tine_query::print::respell_page_operand;
 use tine_query::query_macro_extents;
+use tine_text::block_regions::is_linkable_property_separator;
+use tine_text::block_text::text_format;
 use tine_text::property_keys::fold_property_key;
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
@@ -751,7 +751,7 @@ fn property_edits(
     if raw.is_empty() {
         return Vec::new();
     }
-    let regions = tine_outline::block_regions::parse_document(pre, is_org);
+    let regions = tine_text::block_regions::parse_document(pre, is_org);
     // (synthesized start, synthesized end, pre start) for each key and value.
     let mut pieces: Vec<(usize, usize, usize)> = Vec::new();
     let mut line_start = if is_org { ":PROPERTIES:\n".len() } else { 0 };
@@ -1063,7 +1063,7 @@ thread_local! {
 /// literal text (code, in the text or in a property's value) is no macro.
 fn query_edits(
     raw: &str,
-    regions: &tine_outline::block_regions::BlockRegions,
+    regions: &tine_text::block_regions::BlockRegions,
     is_org: bool,
     renames: &Renames<'_>,
 ) -> Vec<Edit> {

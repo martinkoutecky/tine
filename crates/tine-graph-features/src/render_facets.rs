@@ -56,7 +56,7 @@ pub(super) fn emit_trailer_facets(
             esc(d)
         ));
     }
-    let clocked = tine_core::logbook::clock_summary_seconds(raw, block.is_org());
+    let clocked = tine_text::logbook::clock_summary_seconds(raw, block.is_org());
     if clocked > 0 {
         out.push_str(&format!(
             "<div class=\"planning logbook\"><span class=\"pk\">CLOCK:</span> {:02}:{:02}:{:02}</div>",

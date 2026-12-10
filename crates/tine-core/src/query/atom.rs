@@ -24,7 +24,7 @@
 //! 4. else: keep the trimmed value as one `Plain` atom (Martin D2, 2026-10-04).
 //!
 //! The refs and segments are the value's members from the one owner,
-//! `tine_outline::property_refs::members` — the transcription of OG parsing
+//! `tine_text::property_refs::members` — the transcription of OG parsing
 //! the value with mldoc in `extract-refs-by-commas` /
 //! `extract-refs-from-mldoc-ast`. They are **not** read off
 //! `BlockProjection.refs_page`, which aggregates the whole block's refs without
@@ -141,7 +141,7 @@ fn wrapped_by_quotes(value: &str) -> bool {
 
 /// The value's members: OG `parse-property-refs` (`text.cljs:100-163`), from
 /// the one owner. OG returns a set; Tine keeps text order (K19).
-use tine_outline::property_refs::{members, Grammar, Kind};
+use tine_text::property_refs::{members, Grammar, Kind};
 
 /// The ONE atomizer (SPEC §6.2), as Tine runs it. `key` is the raw source key;
 /// it is normalized with the existing [`fold_property_key`] before every rule

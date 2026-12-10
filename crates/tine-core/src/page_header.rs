@@ -1,6 +1,6 @@
 //! The page header: which text holds a page's own properties, its property
 //! lines, and the aliases they declare. Pure text functions over
-//! `tine-outline`'s parser, with no `Document`, I/O or cache, so the store and
+//! `tine-text`'s parser, with no `Document`, I/O or cache, so the store and
 //! the frontend's wasm build (`lsdoc-wasm`, which depends on this crate) ask
 //! the same code (I-12, census Q7). `tine-store` `query::document_alias_spellings` and
 //! the merge (`tine-graph-features` `pages/merge_payload.rs`) call these;
@@ -46,7 +46,7 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
 /// promoted/read as the header in one place and kept an outline block in
 /// another. O(raw bytes).
 pub fn is_page_header_candidate(raw: &str) -> bool {
-    tine_outline::block_regions::page_header_only(raw).is_some_and(|header| {
+    tine_text::block_regions::page_header_only(raw).is_some_and(|header| {
         !header.entries.iter().any(|entry| {
             BLOCK_SCOPED_PROPERTY_KEYS
                 .iter()
@@ -78,7 +78,7 @@ pub fn page_header_text<'a>(
 /// O(input bytes + AST nodes), without I/O; literal/prose entries are excluded.
 pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
     page_property_lines_in(
-        &tine_outline::block_regions::parse_document(text, is_org),
+        &tine_text::block_regions::parse_document(text, is_org),
         is_org,
     )
 }
@@ -87,7 +87,7 @@ pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
 /// also needs the pre-block's prose (`page_properties::pre_block_parts`)
 /// parses once. O(page-property entries).
 pub fn page_property_lines_in(
-    regions: &tine_outline::block_regions::BlockRegions,
+    regions: &tine_text::block_regions::BlockRegions,
     is_org: bool,
 ) -> Vec<(String, String)> {
     regions

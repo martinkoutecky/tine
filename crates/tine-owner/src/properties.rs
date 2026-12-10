@@ -34,7 +34,7 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
         .ok_or_else(|| ErrorBody::new("bad-args", "block.prop needs a handle", false))?;
     let handle = parse_handle(text)?;
     let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
-    let value = if args.key.eq_ignore_ascii_case(tine_core::tine_keys::AUTHOR) {
+    let value = if args.key.eq_ignore_ascii_case(tine_text::tine_keys::AUTHOR) {
         args.value
             .as_deref()
             .map(|name| crate::write::author_name(Some(name)))
@@ -52,10 +52,10 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
             let path = resolve_on(doc, page, &handle, text, args.rev.is_some())?;
             let mut next = doc.clone();
             let block = block_at_mut(&mut next.blocks, &path).expect("resolved path");
-            block.raw = tine_outline::block_regions::edit(
+            block.raw = tine_text::block_regions::edit(
                 &block.raw,
                 doc.format == Format::Org,
-                tine_outline::block_regions::Edit::Property {
+                tine_text::block_regions::Edit::Property {
                     key: args.key.clone(),
                     value: value.clone(),
                     exact: false,
@@ -106,7 +106,7 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             {
                 next.pre_block = Some(next.blocks.remove(0).raw);
             }
-            let parts = tine_core::page_property_edit::set(
+            let parts = tine_text::page_property_edit::set(
                 &[next.pre_block.clone().unwrap_or_default()],
                 doc.format == Format::Org,
                 &args.key,

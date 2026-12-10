@@ -20,7 +20,7 @@ describe("OG-P11 parser ownership", () => {
     expect(structuralRegexes(readFileSync(path, "utf8"))).toEqual([]);
     expect(callsImported(path, "pasteIds", "src/render/parse")).toBe(true);
     expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("editor_text::Pasted::read(&node.raw, from_org)");
-    expect(readFileSync("crates/tine-outline/src/editor_text.rs", "utf8")).toContain("let regions = block_regions::parse(raw, org);");
+    expect(readFileSync("crates/tine-text/src/editor_text.rs", "utf8")).toContain("let regions = block_regions::parse(raw, org);");
   });
   it("detects an ASCII property scanner planted back in the client", () => {
     expect(structuralRegexes("const key = /^([A-Za-z0-9_]+)::/.exec(raw);")).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(readFileSync("src/components/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
     expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_core::reference_evidence::project_with_config(");
     const native = readFileSync("crates/tine-core/src/reference_evidence/walk.rs", "utf8");
-    expect(native).toContain("use tine_outline::{block_regions, property_refs};");
+    expect(native).toContain("use tine_text::{block_regions, property_refs};");
     expect(native).toContain("block_regions::reference_target_name(");
     expect(native).not.toMatch(/fn nested_names|fn local_asset/);
     const model = readFileSync("crates/tine-store/src/model.rs", "utf8");
@@ -203,7 +203,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     // the wasm build serves the same code; model.rs (save-time promotion) and query.rs
     // (the alias answer) ask it, never a parallel header check (GH #210).
     const header = readFileSync("crates/tine-core/src/page_header.rs", "utf8");
-    expect(header, "I-12: the Rust page-header answer is block_regions::page_header_only").toMatch(/fn is_page_header_candidate[\s\S]{0,200}tine_outline::block_regions::page_header_only\(/);
+    expect(header, "I-12: the Rust page-header answer is block_regions::page_header_only").toMatch(/fn is_page_header_candidate[\s\S]{0,200}tine_text::block_regions::page_header_only\(/);
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
     expect(store).toContain("use tine_core::page_header::is_page_header_candidate;");
     expect(store).not.toMatch(/fn page_header_property_line|fn page_header_properties_only/);
@@ -212,7 +212,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(query).not.toMatch(/page_header_only\(|fn is_properties_only/);
     const conflicts = readFileSync("crates/tine-graph-features/src/conflicts.rs", "utf8")
       + readFileSync("crates/tine-graph-features/src/conflicts/queue.rs", "utf8");
-    expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_outline::block_regions::parse_document(");
+    expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_text::block_regions::parse_document(");
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
   it("I-12: code fences come from the parser's literal_blocks (src/text/fences.ts); imitate editor/codeFence.ts", () => {
@@ -223,7 +223,7 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     const fences = readFileSync("src/text/fences.ts", "utf8");
     expect(fences).toContain("literal_blocks");
     expect(fences).toContain("open_fence");
-    const rust = readFileSync("crates/tine-outline/src/block_regions.rs", "utf8");
+    const rust = readFileSync("crates/tine-text/src/block_regions.rs", "utf8");
     expect(rust, "the unclosed-fence editor policy has exactly one home").toMatch(/fn open_fence\(/);
   });
   it("I-12: marker and priority spans come from markers.ts headerTokens (the parser's header)", () => {

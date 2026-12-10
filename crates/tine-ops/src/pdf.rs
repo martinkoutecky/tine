@@ -540,7 +540,7 @@ pub fn merge_hls_page_for_format(
     let pre = if let Some(prev) = existing.and_then(|doc| doc.pre_block.as_deref()) {
         // The parser owns which preamble lines are the page's `file`/`file-path`
         // properties: an example inside a code fence is text and survives.
-        let regions = tine_outline::block_regions::parse_document(prev, format == Format::Org);
+        let regions = tine_text::block_regions::parse_document(prev, format == Format::Org);
         if regions.quarantined {
             prev.to_string()
         } else {
@@ -669,9 +669,9 @@ fn refresh_annotation(
     mut block: DocBlock,
     h: &Highlight,
     format: Format,
-    regions: &tine_outline::block_regions::BlockRegions,
+    regions: &tine_text::block_regions::BlockRegions,
 ) -> DocBlock {
-    use tine_outline::block_regions::Edit;
+    use tine_text::block_regions::Edit;
     // Keep Markdown annotation metadata in one trailing group. The ordinary
     // property editor hoists user properties after the headline; on multiline
     // highlights that splits the group containing the Logseq block identity.
@@ -704,7 +704,7 @@ fn refresh_annotation(
     };
     let metadata_regions = metadata
         .as_ref()
-        .map(|raw| tine_outline::block_regions::parse(raw, false));
+        .map(|raw| tine_text::block_regions::parse(raw, false));
     let raw = metadata_regions
         .as_ref()
         .unwrap_or(regions)
@@ -930,7 +930,7 @@ mod tests {
                     Format::Md => tine_core::doc::parse(&serialized),
                     Format::Org => tine_core::org::parse_org(&serialized),
                 };
-                let regions = tine_outline::block_regions::parse_document(
+                let regions = tine_text::block_regions::parse_document(
                     parsed.pre_block.as_deref().unwrap(),
                     format == Format::Org,
                 );

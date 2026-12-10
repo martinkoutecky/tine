@@ -345,7 +345,7 @@ pub fn alias_key(s: &str) -> bool {
 pub fn alias_syntax(s: &str) -> bool {
     s.chars().all(|c| {
         c.is_whitespace()
-            || crate::refs::is_linkable_property_separator(c)
+            || tine_text::block_regions::is_linkable_property_separator(c)
             || matches!(c, '#' | '[' | ']')
     })
 }
@@ -396,8 +396,8 @@ pub fn layout(s: &str) -> bool {
         || t == "-"
         || t == "+"
         || t.bytes().all(|b| b == b'*')
-        || tine_outline::block_regions::is_property_drawer_marker(body, true)
-        || tine_outline::block_regions::is_property_drawer_marker(body, false)
+        || tine_text::block_regions::is_property_drawer_marker(body, true)
+        || tine_text::block_regions::is_property_drawer_marker(body, false)
 }
 
 /// Process-global counts of rename text work, for downstream cost tests of a

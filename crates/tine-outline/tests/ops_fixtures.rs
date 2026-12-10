@@ -7,8 +7,8 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use tine_outline::editor_text::HidePolicy;
 use tine_outline::outline::{self, Block, KeySource, OutlinePage, Verb};
+use tine_text::editor_text::HidePolicy;
 
 #[derive(Deserialize)]
 struct Fixture {

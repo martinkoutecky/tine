@@ -25,9 +25,9 @@ tine-graph-features = { path = "../tine-graph-features" }
 tine-interface = { path = "../tine-interface" }
 tine-names = { path = "../tine-names" }
 tine-ops = { path = "../tine-ops" }
-tine-outline = { path = "../tine-outline" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }
+tine-text = { path = "../tine-text" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true, optional = true }

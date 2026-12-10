@@ -493,7 +493,7 @@ mod drawer_cost_tests {
                 .unwrap()
         };
         let parse = best(&mut || {
-            std::hint::black_box(tine_outline::block_regions::parse_document(&target, true));
+            std::hint::black_box(tine_text::block_regions::parse_document(&target, true));
         });
         let classify = best(&mut || {
             let header = Header::read(&target, true);

@@ -5,6 +5,12 @@
 //! others fail when a parser offset is turned into a stored byte outside the
 //! read: subtracting the two-byte head and adding a lead taken by trimming.
 
+mod cell_property_spelling;
+mod drawer_delimiters;
+mod property_hiding;
+mod property_rows;
+mod property_values;
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

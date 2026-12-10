@@ -29,7 +29,7 @@ pub(super) fn path_in_comment_thread(ancestors: &[&DocBlock], block: &DocBlock) 
 }
 
 fn quotes(block: &DocBlock) -> bool {
-    tine_outline::editor_text::comment_quote(
+    tine_text::editor_text::comment_quote(
         block
             .projection()
             .properties()

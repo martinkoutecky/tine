@@ -73,7 +73,7 @@ pub(super) fn link(
     let node = &raw[range.clone()];
     let label_name = matches!(url, Url::File { .. });
     let local = if !label_name {
-        tine_outline::property_refs::page_link_run(node, org)
+        tine_text::property_refs::page_link_run(node, org)
     } else if org {
         node.find("][").map(|at| at + 2..node.len() - 2)
     } else if node.starts_with("[[") {

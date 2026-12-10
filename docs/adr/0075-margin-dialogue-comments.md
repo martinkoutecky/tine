@@ -176,5 +176,5 @@ with a `tine.quote::` property; the author chip replaces only a `tine.author`
 row (comments, replies and blocks the command line added), so a user's own
 `author::` stays an ordinary property row everywhere. `tine.*` block keys are
 render-hidden like other Tine keys. The key names live in
-`crates/tine-outline/src/tine_keys.rs`; `src/tinePropertyKeys.ratchet.test.ts`
+`crates/tine-text/src/tine_keys.rs`; `src/tinePropertyKeys.ratchet.test.ts`
 fails if Tine writes a key that is neither `tine.*` nor OG-owned.

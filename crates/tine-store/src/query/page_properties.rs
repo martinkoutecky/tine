@@ -11,7 +11,7 @@ pub(crate) fn page_facets(doc: &Document) -> (Vec<(String, String)>, Vec<String>
     if let Some(pre) = doc.pre_block.as_deref() {
         for (k, v) in page_property_lines(pre, doc.org) {
             if fold_property_key(&k) == "tags" {
-                tags = tine_core::property_refs::linkable_names(&v, doc.org);
+                tags = tine_text::property_refs::linkable_names(&v, doc.org);
             }
             props.push((k, v));
         }

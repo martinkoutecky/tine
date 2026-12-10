@@ -1,7 +1,7 @@
 //! Read-only acceptance probe. Reports counts, never graph content.
 use std::path::Path;
 use tine_core::doc;
-use tine_outline::{
+use tine_text::{
     block_regions,
     editor_text::{self, HidePolicy},
 };

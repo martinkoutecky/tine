@@ -5159,7 +5159,6 @@ dependencies = [
  "tine-ios-native-integrations",
  "tine-names",
  "tine-ops",
- "tine-outline",
  "tine-owner",
  "tine-pagehost",
  "tine-query",
@@ -5367,7 +5366,6 @@ dependencies = [
 name = "tine-outline"
 version = "0.10.0-beta.3"
 dependencies = [
- "lsdoc",
  "serde",
  "serde_json",
  "tine-base",
@@ -5398,10 +5396,10 @@ dependencies = [
  "tine-interface",
  "tine-names",
  "tine-ops",
- "tine-outline",
  "tine-pagehost",
  "tine-query",
  "tine-store",
+ "tine-text",
  "tokio",
  "ts-rs",
  "uuid",
@@ -5418,8 +5416,8 @@ dependencies = [
  "tine-config",
  "tine-core",
  "tine-names",
- "tine-outline",
  "tine-pagehost",
+ "tine-text",
 ]
 
 [[package]]
@@ -5502,6 +5500,9 @@ version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
  "memchr",
+ "serde",
+ "serde_json",
+ "tine-base",
 ]
 
 [[package]]

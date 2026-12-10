@@ -1,7 +1,7 @@
 //! Outline insertion, shared by the window and command line.
 use super::*;
-use crate::block_regions;
 use std::collections::HashSet;
+use tine_text::block_regions;
 
 /// Whether the incoming text is an import, private copy or eligible cut.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

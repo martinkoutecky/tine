@@ -15,7 +15,7 @@ pub(crate) fn is_comment(block: &DocBlock, has_parent: bool) -> bool {
 
 pub(crate) fn is_comment_properties(properties: &[(String, String)], has_parent: bool) -> bool {
     has_parent
-        && tine_outline::editor_text::comment_quote(
+        && tine_text::editor_text::comment_quote(
             properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
         )
         .is_some()

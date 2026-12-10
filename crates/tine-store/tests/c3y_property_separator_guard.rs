@@ -2,11 +2,11 @@
 //! values (`alias::`, `tags::`, references) on `,` and the full-width `，`.
 //! Five readers each spelled that set by hand and one (`page_facets` tags)
 //! forgot `，`, so `tags:: A，B` became one tag there and two everywhere else.
-//! The set has one native/wasm definition, re-exported by `tine_core::refs`.
+//! Native and wasm readers share the definition in `tine_text::block_regions`.
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const EXEMPLAR: &str = "crates/tine-outline/src/block_regions.rs";
+const EXEMPLAR: &str = "crates/tine-text/src/block_regions.rs";
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap().flatten() {

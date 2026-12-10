@@ -1,12 +1,12 @@
 //! How this crate's scanners place a parse's nodes in the text it read: a
-//! block's read ([`tine_text::BlockText`]) through its [`Positions`], a whole
+//! block's read ([`crate::BlockText`]) through its [`Positions`], a whole
 //! document's parse at its own offsets; and where a block's title line ends.
 
 use crate::block_regions::Range;
 use crate::editor_text::js_trim;
+use crate::property_keys::folded_property_key_bytes;
+use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Span};
-use tine_text::property_keys::folded_property_key_bytes;
-use tine_text::{BlockText, Format, Positions};
 
 /// The grammar for reading page outlines and block text, given whether the file is Org.
 pub fn text_format(is_org: bool) -> Format {
@@ -178,7 +178,7 @@ pub fn own_numbered<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) ->
 }
 
 /// The block's own list type, trimmed.
-pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
+pub fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
     let text = BlockText::titled(raw, text_format(is_org));
     list_type(declared_properties(&text)).map(str::to_owned)
 }
@@ -186,8 +186,8 @@ pub(crate) fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_text::bound::block_content_start;
-    use tine_text::BlockText;
+    use crate::bound::block_content_start;
+    use crate::BlockText;
 
     #[test]
     fn file_format_selects_the_text_grammar() {

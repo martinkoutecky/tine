@@ -395,7 +395,7 @@ pub(crate) struct PreRegions {
 
 pub(crate) fn pre_regions(text: &str, fmt: Format) -> PreRegions {
     let org = fmt == Format::Org;
-    let regions = tine_outline::block_regions::parse_document(text, org);
+    let regions = tine_text::block_regions::parse_document(text, org);
     let mut found = PreRegions {
         props: HashMap::new(),
         containers: Vec::new(),
@@ -527,7 +527,7 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                     if tine_text::property_keys::is_og_linkable_property_key(key) =>
                 {
                     let split = |v: &str| -> Vec<String> {
-                        v.split(tine_core::refs::is_linkable_property_separator)
+                        v.split(tine_text::block_regions::is_linkable_property_separator)
                             .map(|m| m.trim().to_owned())
                             .filter(|m| !m.is_empty())
                             .collect()

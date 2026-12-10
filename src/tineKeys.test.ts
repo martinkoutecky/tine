@@ -6,7 +6,7 @@ import {
 
 // D-20261102-PNS (Discussion #825): Tine writes `tine.<name>`; the page markers
 // stable wrote as `tine/<name>` are still read, through the one alias table in
-// tine_outline::tine_keys (served to the window by the wasm parser).
+// tine_text::tine_keys (served to the window by the wasm parser).
 describe("tine.* keys and the stable marker spellings", () => {
   it("reads a stable page's slash marker as the dot key", () => {
     expect(canonicalPropertyKey("tine/favorites")).toBe(FAVORITES_MARKER);

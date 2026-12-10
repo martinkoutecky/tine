@@ -144,7 +144,7 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
 /// Where a page's opening text (the prose [`preamble_content_range`] finds)
 /// has property groups: every top-level `key:: value` group or `#+key:
 /// value` line of the text read as untitled body text
-/// ([`BlockText::untitled`](tine_text::BlockText::untitled),
+/// ([`BlockText::untitled`](crate::BlockText::untitled),
 /// the parse the window renders it with: no block header, so a task word or
 /// priority is text), as whole source lines in source order
 /// (D-20261119-PG: groups after the header are opening text, shown exactly as
@@ -153,7 +153,7 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
 /// O(bytes).
 pub fn opening_groups(text: &str, is_org: bool) -> Vec<Range> {
     use crate::block_text::{text_format, Coords};
-    let read = || tine_text::BlockText::untitled(text, text_format(is_org));
+    let read = || crate::BlockText::untitled(text, text_format(is_org));
     #[cfg(not(target_arch = "wasm32"))]
     let Ok(read) = std::panic::catch_unwind(read) else {
         return Vec::new();
@@ -244,8 +244,7 @@ mod tests {
     fn opening_groups_and_pieces_share_one_untitled_parse() {
         use lsdoc::ast::Block;
         let parse_untitled_block = |text: &str, is_org| {
-            let mut read =
-                tine_text::BlockText::untitled(text, crate::block_text::text_format(is_org));
+            let mut read = crate::BlockText::untitled(text, crate::block_text::text_format(is_org));
             std::mem::take(read.tree_mut())
         };
         fn kinds(blocks: &[Block]) -> Vec<String> {
@@ -599,8 +598,7 @@ mod tests {
                 "TODO \n:LOGBOOK:\nCLOCK: x\n:END:\nNext",
                 "DONE [#B]\n:custom:\nv\n:END:\nNext",
             ] {
-                let read =
-                    tine_text::BlockText::untitled(text, crate::block_text::text_format(is_org));
+                let read = crate::BlockText::untitled(text, crate::block_text::text_format(is_org));
                 let blocks = read.tree();
                 assert!(
                     blocks.iter().all(|b| !matches!(

@@ -14,8 +14,8 @@
 use crate::block_regions::{self, BlockRegions};
 use serde::{Deserialize, Serialize};
 
+use crate::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 use crate::tine_keys::{AUTHOR, COMMENT_QUOTE, COMMENT_QUOTE_PREFIX, COMMENT_QUOTE_SUFFIX};
-use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 const COMMENT_HIDDEN: [&str; 4] = [
     COMMENT_QUOTE,
     COMMENT_QUOTE_PREFIX,
@@ -919,14 +919,14 @@ fn join_or_refuse(visible: &str, hidden: &str, is_org: bool) -> Result<String, R
 }
 
 /// The raw offset in `raw` of the editor offset `visible`, under `hide`.
-pub(crate) fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize) -> usize {
+pub fn visible_to_raw(raw: &str, is_org: bool, hide: &HidePolicy, visible: usize) -> usize {
     let regions = block_regions::parse(raw, is_org);
     visible_to_raw_with(raw, is_org, &regions, hide, visible)
 }
 
 /// The editor caret, in UTF-16 units, of raw offset `raw_offset` under `hide`.
 /// One block parse.
-pub(crate) fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
+pub fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offset: usize) -> usize {
     let r = block_regions::parse(raw, is_org);
     let at = raw_to_visible_with(raw, is_org, &r, hide, raw_offset);
     byte_to_utf16(&split_with(raw, is_org, &r, hide).visible, at)
@@ -935,7 +935,7 @@ pub(crate) fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offse
 /// Where Enter at a raw offset cuts a block's editor text, and the texts the
 /// two sides get. The caret counts bytes of the live layout; the settled raw
 /// owns the retained metadata. A caret on either side of a break cuts at it.
-pub(crate) struct Cut<'a> {
+pub struct Cut<'a> {
     raw: &'a str,
     is_org: bool,
     hide: &'a HidePolicy,
@@ -945,7 +945,7 @@ pub(crate) struct Cut<'a> {
     split_before: usize,
     split_after: usize,
     /// Only blank text before the cut, and some text after it.
-    pub(crate) head: bool,
+    pub head: bool,
     /// Enter at the start of a planning line under an empty first line keeps
     /// that line: a block's first line is its title, and Logseq reads no date
     /// there (planning is written below an empty title for that reason).
@@ -953,7 +953,7 @@ pub(crate) struct Cut<'a> {
 }
 
 impl<'a> Cut<'a> {
-    pub(crate) fn at(raw: &'a str, live: &str, org: bool, hide: &'a HidePolicy, at: usize) -> Self {
+    pub fn at(raw: &'a str, live: &str, org: bool, hide: &'a HidePolicy, at: usize) -> Self {
         let regions = block_regions::parse(live, org);
         let saved = (!std::ptr::eq(live, raw)).then(|| block_regions::parse(raw, org));
         let comment = has_comment_quote(saved.as_ref().unwrap_or(&regions));
@@ -995,12 +995,12 @@ impl<'a> Cut<'a> {
 
     /// Enter in the page header inserts a newline there, unless it is at the
     /// end of a non-blank header.
-    pub(crate) fn stays_in_header(&self) -> bool {
+    pub fn stays_in_header(&self) -> bool {
         self.head || !js_blank(self.after())
     }
 
     /// The text with a newline at the caret, and the raw caret after it.
-    pub(crate) fn newline(&self) -> Result<(String, usize), Refusal> {
+    pub fn newline(&self) -> Result<(String, usize), Refusal> {
         let (et, offset) = (&self.et, self.offset);
         let text = format!("{}\n{}", &et.visible[..offset], &et.visible[offset..]);
         let raw = join_or_refuse(&text, &et.hidden, self.is_org)?;
@@ -1012,7 +1012,7 @@ impl<'a> Cut<'a> {
     /// text before the cut; on a blank head, the text after the boundary, or
     /// `None` where the original stays as it is (a cut at its start, or one
     /// that keeps its title line).
-    pub(crate) fn kept(&self) -> Result<Option<String>, Refusal> {
+    pub fn kept(&self) -> Result<Option<String>, Refusal> {
         let visible = if !self.head {
             &self.et.visible[..self.split_before]
         } else if self.offset > 0 && !self.keeps_title_line {
@@ -1028,13 +1028,13 @@ impl<'a> Cut<'a> {
     /// The new block's text: the text after the cut (nothing on a blank head),
     /// with the list type of a numbered item (OG inherits
     /// `:logseq.order-list-type`).
-    pub(crate) fn split_off(&self, plain_child: bool) -> Result<String, Refusal> {
+    pub fn split_off(&self, plain_child: bool) -> Result<String, Refusal> {
         let text = if self.head { "" } else { self.after() };
         if plain_child {
             return Ok(text.to_string());
         }
         use crate::block_text::{declared_properties, own_numbered, text_format};
-        let block = tine_text::BlockText::titled(self.raw, text_format(self.is_org));
+        let block = crate::BlockText::titled(self.raw, text_format(self.is_org));
         if own_numbered(declared_properties(&block)) {
             with_own_numbered(text, self.is_org, true)
         } else {
@@ -1044,14 +1044,14 @@ impl<'a> Cut<'a> {
 }
 
 /// The survivor's text after absorbing one block.
-pub(crate) struct Absorbed {
-    pub(crate) raw: String,
+pub struct Absorbed {
+    pub raw: String,
     /// The editor offset where the two texts meet.
-    pub(crate) join: usize,
+    pub join: usize,
     /// The editor offset at the end of the joined text.
-    pub(crate) end: usize,
+    pub end: usize,
     /// The absorbed block's `id::` row moved to the survivor.
-    pub(crate) id_moved: bool,
+    pub id_moved: bool,
 }
 
 /// The survivor's editor text followed by the absorbed block's (with a line
@@ -1060,7 +1060,7 @@ pub(crate) struct Absorbed {
 /// absorbed block's other hidden rows and clocks are dropped. Refuses when
 /// either text has an opaque region, or the absorbed `id::` is referenced and
 /// the survivor has one too.
-pub(crate) fn absorb(
+pub fn absorb(
     survivor: &str,
     absorbed: &str,
     is_org: bool,
@@ -1127,7 +1127,7 @@ fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> String {
 
 /// One clipboard block, read once for the insertion kernel: its IDs, fold and
 /// text in the destination format. The parse stays here. O(block bytes) per reading.
-pub(crate) struct Pasted<'a> {
+pub struct Pasted<'a> {
     raw: std::borrow::Cow<'a, str>,
     org: bool,
     regions: BlockRegions,
@@ -1135,42 +1135,42 @@ pub(crate) struct Pasted<'a> {
 
 impl<'a> Pasted<'a> {
     /// Reads the block, returning `None` if the parser quarantines its text.
-    pub(crate) fn read(raw: &'a str, org: bool) -> Option<Self> {
+    pub fn read(raw: &'a str, org: bool) -> Option<Self> {
         let regions = block_regions::parse(raw, org);
         let raw = raw.into();
         (!regions.quarantined).then_some(Self { raw, org, regions })
     }
 
     /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
-    pub(crate) fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
+    pub fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
         self.regions.id_values(false)
     }
 
     /// Whether the first primary ID row has a value, and distinct nonempty primary IDs in source order.
-    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
+    pub fn primary_ids(&self) -> (bool, Vec<String>) {
         self.regions.primary_ids()
     }
 
     /// Removes the removable ID rows and reads the resulting text for its remaining primary IDs.
-    pub(crate) fn remove_ids(&mut self) -> Vec<String> {
+    pub fn remove_ids(&mut self) -> Vec<String> {
         self.raw = without_id(&self.raw, self.org, &self.regions).into();
         self.regions = block_regions::parse(&self.raw, self.org);
         self.regions.primary_ids().1
     }
 
     /// Whether a primary collapsed row says `true`.
-    pub(crate) fn collapsed(&self) -> bool {
+    pub fn collapsed(&self) -> bool {
         self.regions.collapsed()
     }
 
     /// The text as it stands.
-    pub(crate) fn into_raw(self) -> String {
+    pub fn into_raw(self) -> String {
         self.raw.into_owned()
     }
 
     /// Reattaches properties and LOGBOOK in the destination format, using the
     /// source reading to decide which rows can travel.
-    pub(crate) fn translated(&self, to_org: bool, keep_ids: bool) -> Result<String, Refusal> {
+    pub fn translated(&self, to_org: bool, keep_ids: bool) -> Result<String, Refusal> {
         let (raw, from_org, regions) = (self.raw.as_ref(), self.org, &self.regions);
         if regions.quarantined {
             return Err(Refusal::Unparseable);
@@ -1239,11 +1239,7 @@ impl<'a> Pasted<'a> {
 
 /// Set or clear the block's own list type using parser-owned metadata placement.
 /// O(block bytes). OG writes the property at `outliner/core.cljs:420-433` (6e7afa8eb).
-pub(crate) fn with_list_type(
-    raw: &str,
-    is_org: bool,
-    value: Option<&str>,
-) -> Result<String, Refusal> {
+pub fn with_list_type(raw: &str, is_org: bool, value: Option<&str>) -> Result<String, Refusal> {
     use crate::block_text::ORDER_LIST_KEY;
     let hide = HidePolicy::Keys {
         keys: vec![ORDER_LIST_KEY.to_string()],
@@ -1271,14 +1267,14 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
 }
 
 /// Clear the source fold when an outline operation reveals the new parent.
-pub(crate) fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
+pub fn raw_expanded(raw: &str, is_org: bool) -> Result<String, Refusal> {
     block_regions::edit(raw, is_org, block_regions::Edit::Fold { value: None })
         .map_err(|_| Refusal::Unparseable)
 }
 
 /// The hidden text of an empty block a pasted forest may replace: its editor
 /// text is blank and it has no LOGBOOK; `None` otherwise.
-pub(crate) fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
+pub fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
     let text = split(raw, is_org, &HidePolicy::Structural);
     (js_blank(&text.visible) && logbook_hidden(raw, is_org).is_empty()).then_some(text.hidden)
 }
@@ -1653,7 +1649,7 @@ mod tests {
         }
     }
     fn tine_outline_facet_collapsed(raw: &str) -> bool {
-        tine_text::BlockText::titled(raw, tine_text::Format::Markdown)
+        crate::BlockText::titled(raw, crate::Format::Markdown)
             .tree()
             .iter()
             .any(|b| {
@@ -1712,7 +1708,7 @@ mod tests {
                 join_with(&visible, &t.hidden, false, &BlockRegions::default()).unwrap(),
                 out
             );
-            let groups = tine_text::BlockText::titled(&out, tine_text::Format::Markdown)
+            let groups = crate::BlockText::titled(&out, crate::Format::Markdown)
                 .tree()
                 .iter()
                 .filter(|b| matches!(b, lsdoc::ast::Block::Properties { .. }))

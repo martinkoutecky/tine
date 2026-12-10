@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::BlockDto;
 use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
-use tine_outline::block_regions::{self, Edit};
 use tine_store::EditKind;
+use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::journal_write_page;
 use crate::handles::{block_at, block_at_mut, parse_handle, resolve_on};
@@ -186,7 +186,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                                 &block.raw,
                                 org,
                                 Edit::Property {
-                                    key: tine_core::tine_keys::AUTHOR.into(),
+                                    key: tine_text::tine_keys::AUTHOR.into(),
                                     value: Some(author.into()),
                                     exact: false,
                                 },
@@ -242,7 +242,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     (2..=path.len()).any(|depth| {
                         block_at(&doc.blocks, &path[..depth]).is_some_and(|block| {
                             let regions = block_regions::parse(&block.raw, org);
-                            tine_outline::editor_text::comment_quote(
+                            tine_text::editor_text::comment_quote(
                                 regions
                                     .properties
                                     .iter()

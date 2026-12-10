@@ -169,7 +169,7 @@ pub fn document_page_property_block(doc: &Document) -> Option<DocBlock> {
 /// the page properties as the header block ([`document_page_property_block`])
 /// and reads this prose as the page's first block, which is also what the
 /// page shows (`Page.tsx`) and what editing it promotes it to (GH #85). The
-/// one answer (I-12) is `tine_outline::page_preamble::preamble_content_range`,
+/// one answer (I-12) is `tine_text::page_preamble::preamble_content_range`,
 /// for both formats and the window (through wasm): the text from the first
 /// non-blank byte that is no page-property line to the last (Org: a drawer
 /// counts whole). Every non-blank byte is a page-property line or prose,
@@ -180,7 +180,7 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
     preamble_range_in(
         pre,
         is_org,
-        &tine_outline::block_regions::parse_document(pre, is_org),
+        &tine_text::block_regions::parse_document(pre, is_org),
     )
 }
 
@@ -190,7 +190,7 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
 /// candidate signatures, reference questions), so the prose costs no second
 /// parse of the pre-block.
 pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Range<usize>>) {
-    let regions = tine_outline::block_regions::parse_document(pre, is_org);
+    let regions = tine_text::block_regions::parse_document(pre, is_org);
     let mut raw = raw_from_lines(
         &crate::page_header::page_property_lines_in(&regions, is_org),
         is_org,
@@ -206,9 +206,9 @@ pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Ran
 pub fn preamble_range_in(
     pre: &str,
     is_org: bool,
-    regions: &tine_outline::block_regions::BlockRegions,
+    regions: &tine_text::block_regions::BlockRegions,
 ) -> Option<std::ops::Range<usize>> {
-    tine_outline::page_preamble::preamble_content_range_in(pre, is_org, regions).map(|r| r.0..r.1)
+    tine_text::page_preamble::preamble_content_range_in(pre, is_org, regions).map(|r| r.0..r.1)
 }
 
 /// The pre-block's prose as a block (see [`preamble_content_range`]): the

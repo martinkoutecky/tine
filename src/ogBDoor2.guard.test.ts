@@ -17,8 +17,8 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     for (const source of [coreProps, props, icons]) expect(source).not.toMatch(/\.lines\(|parse_property_line|strip_prefix\(/);
     expect(read("crates/tine-store/src/query.rs")).not.toContain("fn org_property_line");
     expect(read("crates/tine-core/src/reference_evidence.rs")).not.toContain("fn property_values");
-    const regions = read("crates/tine-outline/src/block_regions.rs");
-    const scan = read("crates/tine-outline/src/block_regions/scan.rs");
+    const regions = read("crates/tine-text/src/block_regions.rs");
+    const scan = read("crates/tine-text/src/block_regions/scan.rs");
     expect(regions + scan, "I-15: imitate the accepted-key map; do not search a folded property list per entry").not.toContain("props.iter().find");
     expect(regions, "I-15: whole-file literal exclusion uses exclude_literals' monotone cursor").toContain("exclude_literals(&mut result.properties");
   });
@@ -45,7 +45,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
   it("uses Rust property separators and one grapheme-safe plain matcher (I-4/I-12)", () => {
     // The one property-member owner splits comma members at the Rust
     // separator; the reference walk asks it and splits nothing itself.
-    expect(read("crates/tine-outline/src/property_refs.rs")).toContain("block_regions::is_linkable_property_separator");
+    expect(read("crates/tine-text/src/property_refs.rs")).toContain("block_regions::is_linkable_property_separator");
     expect(read("crates/tine-core/src/reference_evidence/walk.rs")).toContain("property_refs::read(");
     expect(read("crates/tine-core/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
     expect(read("src/render/block.ts")).not.toContain(".split(/[,，]/)");

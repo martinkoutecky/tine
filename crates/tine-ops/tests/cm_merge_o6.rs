@@ -120,7 +120,7 @@ fn aliases(doc: &PageDto, org: bool) -> Vec<String> {
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
-    .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
+    .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()
 }
 

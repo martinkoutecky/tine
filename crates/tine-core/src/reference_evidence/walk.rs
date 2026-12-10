@@ -6,8 +6,8 @@
 
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 use std::ops::Range;
-use tine_outline::{block_regions, property_refs};
 use tine_text::bound::parse_inline_bounded;
+use tine_text::{block_regions, property_refs};
 use tine_text::{BlockText, Positions};
 
 mod slots;
@@ -213,7 +213,7 @@ fn link_page_name(url: &Url, label: &[Inline], is_org: bool) -> Option<String> {
     };
     // Evidence names a file link by its label, never its file name, so the
     // file-name format is not consulted.
-    block_regions::reference_target_name(kind, value, &text, is_org, false, false)
+    block_regions::reference_target_name(kind, value, &text, is_org)
 }
 
 fn tag_name(children: &[Inline]) -> String {
@@ -523,14 +523,14 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     }
     // The bytes before the prose (an Org drawer's `:END:` included), so the
     // block parse's offsets are the document's.
-    let prose = tine_outline::page_preamble::preamble_content_range_in(raw, is_org, &page);
+    let prose = tine_text::page_preamble::preamble_content_range_in(raw, is_org, &page);
     // An Org page property after the prose (REG-CM-ORG-TEXT-BETWEEN-DIRECTIVES)
     // is read from the header without the prose, as the model observation reads it.
     if let Some(p) = prose.filter(|p| !raw[p.1..].trim().is_empty()) {
         return header_alias_members(&format!("{}{}", &raw[..p.0], &raw[p.1..]), is_org);
     }
     let raw = &raw[..prose.map_or(raw.len(), |p| p.0)];
-    let text = BlockText::titled(raw, tine_outline::block_text::text_format(is_org));
+    let text = BlockText::titled(raw, tine_text::block_text::text_format(is_org));
     let regions = block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection::default();
     let mut slots = Vec::new();
@@ -654,7 +654,7 @@ pub(crate) fn markdown_directives(
     is_org: bool,
     text: &BlockText,
 ) -> Vec<block_regions::Property> {
-    let at = tine_outline::block_text::Coords::Block(text.positions());
+    let at = tine_text::block_text::Coords::Block(text.positions());
     let blocks = text.tree().iter().filter(|_| !is_org);
     (blocks.filter_map(|b| match b {
         Block::Directive {

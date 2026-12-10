@@ -1,9 +1,7 @@
 use std::collections::HashMap;
 use tine_config::FileNameFormat;
-use tine_core::{
-    logbook::{self, LogbookFormat, TimestampParts},
-    refs,
-};
+use tine_core::refs;
+use tine_text::logbook::{self, LogbookFormat, TimestampParts};
 
 #[test]
 fn clock_out_keeps_literal_drawer() {
@@ -46,12 +44,12 @@ fn clock_out_keeps_literal_drawer() {
 fn published_identity_requires_the_block_format() {
     let raw = "Target\n:PROPERTIES:\n:id: published-id\n:END:";
     assert_eq!(
-        tine_core::refs::block_id(raw, true).as_deref(),
+        tine_text::block_regions::block_id(raw, true).as_deref(),
         Some("published-id")
     );
-    assert_eq!(tine_core::refs::block_id(raw, false), None);
+    assert_eq!(tine_text::block_regions::block_id(raw, false), None);
     let literal = "Target\n#+BEGIN_SRC text\n:PROPERTIES:\n:id: literal\n:END:\n#+END_SRC";
-    assert_eq!(tine_core::refs::block_id(literal, true), None);
+    assert_eq!(tine_text::block_regions::block_id(literal, true), None);
 }
 
 #[test]
@@ -89,7 +87,7 @@ fn clock_out_splices_only_the_accepted_row_with_its_line_endings() {
                 300
             );
             assert!(
-                tine_outline::block_regions::parse(&out, format == LogbookFormat::Org)
+                tine_text::block_regions::parse(&out, format == LogbookFormat::Org)
                     .drawers
                     .iter()
                     .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))

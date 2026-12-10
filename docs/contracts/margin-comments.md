@@ -14,7 +14,7 @@ Output follows D-20261113-CO/CO2 (H9TvA).
 Comments require a parent block and the parser-recognized `tine.quote`
 property. All descendants of that comment belong to its thread. A root block
 carrying that property is ordinary body content, not a page discussion thread.
-The discriminator is Rust's `tine_outline::editor_text::comment_quote`, exposed
+The discriminator is Rust's `tine_text::editor_text::comment_quote`, exposed
 through wasm to `isCommentBlock`; `threadRootOf` supplies document ancestry.
 The surface comment index supplies root membership and resolution counts.
 
@@ -363,7 +363,7 @@ its matching comment also remains a labelled block hit. In-page Find and referen
 counts retain their existing inclusion of comments (V3).
 
 The result-only `QueryHit::Block.is_comment` fact comes from
-`tine_outline::editor_text::comment_quote` over parsed own properties, with a
+`tine_text::editor_text::comment_quote` over parsed own properties, with a
 parent required for a thread root. The search walk carries membership to all
 descendants. Projection and rendering read that boolean in O(1) per hit, with
 zero additional file reads, writes, stats or IPC calls. Navigation uses the

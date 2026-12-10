@@ -412,7 +412,7 @@ try {
   const originalHeader = await editorText(browser, ".page-blocks");
   // A Markdown page's properties are Logseq's: the first run of property
   // lines, up to the first blank line (d62e4203e, REG-CM-HEADER-BOUNDARY; mldoc
-  // oracle row `a:: x\n\nb:: y` in crates/tine-outline/src/page_preamble/og_page_header.json).
+  // oracle row `a:: x\n\nb:: y` in crates/tine-text/src/page_preamble/og_page_header.json).
   // The reporter's later groups are the page's opening text: shown in their own
   // row below the header, never folded into the header editor or dropped.
   const firstGroup = "alias:: Test Record, Alternate\nai-prompt:: [[Prompt-Test]]\nusage-frequency:: [[Frequency-High]]";
