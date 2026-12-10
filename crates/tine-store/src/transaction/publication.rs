@@ -1,7 +1,9 @@
 //! Final disk observation and cache publication after apply/undo.
 //! Plan and undo records are indexed once; each file inspects only its records.
 use super::*;
+use crate::store::faults::{fault, FaultPoint};
 use std::collections::HashMap;
+use tine_base::io_error::IoError;
 
 pub(super) struct FilePublication {
     pub(super) changed_any: bool,
