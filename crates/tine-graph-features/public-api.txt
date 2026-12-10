@@ -15,30 +15,30 @@ impl core::fmt::Display for tine_graph_features::conflicts::ConflictCopyGone
 pub fn tine_graph_features::conflicts::ConflictCopyGone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_graph_features::conflicts::ConflictQueue
 impl tine_graph_features::conflicts::ConflictQueue
-pub fn tine_graph_features::conflicts::ConflictQueue::inventory(&self, &tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
+pub fn tine_graph_features::conflicts::ConflictQueue::inventory(&self, &tine_store::store::Store) -> std::io::error::Result<tine_pagehost::concord_queue::ConflictInventory>
 pub fn tine_graph_features::conflicts::ConflictQueue::refresh_change(&self, &tine_store::store::Store, &tine_store::store::Change) -> std::io::error::Result<bool>
 pub fn tine_graph_features::conflicts::ConflictQueue::refresh_files(&self, &tine_store::store::Store, &[tine_names::identity::FileId]) -> std::io::error::Result<bool>
 pub fn tine_graph_features::conflicts::ConflictQueue::undecided_copies(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 impl core::default::Default for tine_graph_features::conflicts::ConflictQueue
 pub fn tine_graph_features::conflicts::ConflictQueue::default() -> tine_graph_features::conflicts::ConflictQueue
-pub fn tine_graph_features::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_core::concord_queue::ConflictInventory>
-pub fn tine_graph_features::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
+pub fn tine_graph_features::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_pagehost::concord_queue::ConflictInventory>
+pub fn tine_graph_features::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
 pub fn tine_graph_features::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::SyncConflict>>
 pub fn tine_graph_features::conflicts::merge_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
 pub fn tine_graph_features::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
-pub fn tine_graph_features::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_core::sync_diff::SyncConflictDiff>>
+pub fn tine_graph_features::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
 pub fn tine_graph_features::conflicts::sync_copy_of(&tine_store::store::Store, &tine_names::identity::FileId) -> core::option::Option<alloc::string::String>
 pub fn tine_graph_features::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_graph_features::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_graph_features::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_graph_features::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_store::page_host::binding::PageHost>, &str) -> std::io::error::Result<()>
-pub fn tine_graph_features::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_core::concord_queue::MarkerConflictDiff>>
+pub fn tine_graph_features::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::concord_queue::MarkerConflictDiff>>
 pub mod tine_graph_features::journals
 pub fn tine_graph_features::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
 pub mod tine_graph_features::live_conflict
 pub const tine_graph_features::live_conflict::ABSENT: &str
-pub fn tine_graph_features::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_core::sync_diff::SyncConflictDiff>
+pub fn tine_graph_features::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
 pub fn tine_graph_features::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_core::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_core::model::PageDto>
 pub mod tine_graph_features::print
 pub struct tine_graph_features::print::PrintOpts
@@ -264,7 +264,7 @@ pub struct tine_graph_features::run_revert::RevertedPage
 pub tine_graph_features::run_revert::RevertedPage::changed: bool
 pub tine_graph_features::run_revert::RevertedPage::doc: tine_core::model::PageDto
 pub tine_graph_features::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_graph_features::run_revert::KeptBlock>
-pub fn tine_graph_features::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_graph_features::run_revert::RevertStep<'_>]) -> core::result::Result<tine_graph_features::run_revert::RevertedPage, tine_core::sync_diff::MergeRefused>
+pub fn tine_graph_features::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_graph_features::run_revert::RevertStep<'_>]) -> core::result::Result<tine_graph_features::run_revert::RevertedPage, tine_pagehost::sync_diff::MergeRefused>
 pub mod tine_graph_features::search
 pub struct tine_graph_features::search::Scope
 pub tine_graph_features::search::Scope::kind: tine_names::identity::PageKind

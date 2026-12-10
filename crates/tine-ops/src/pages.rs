@@ -810,7 +810,7 @@ fn rename_transaction<'s>(
         let org = syntax == Format::Org;
         let moved = moves.contains_key(&id);
         let rebind = moved_titles_to_rebind.contains(&id);
-        let marked = !tine_core::concord_queue::vcs_conflict_markers(&content, syntax).is_empty();
+        let marked = !tine_core::vcs_markers::vcs_conflict_markers(&content, syntax).is_empty();
         // Whether the move respells the file's title (the store's title check).
         let own_title = moved
             && (org || marked)
@@ -1308,8 +1308,8 @@ fn merged_survivor(
     let (dst_text, dst_rev) = read_text(store, &dst.file())?;
     let format = Format::from_path(src.as_str().as_ref());
     for (id, text) in [(src, &src_text), (dst, &dst_text)] {
-        if tine_core::concord_queue::has_vcs_anchor(text.as_bytes())
-            && !tine_core::concord_queue::vcs_conflict_markers(text, format).is_empty()
+        if tine_core::vcs_markers::has_vcs_anchor(text.as_bytes())
+            && !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty()
         {
             return Err(RewriteBlocked::MergeConflictMarkers {
                 file: id.as_str().into(),

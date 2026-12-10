@@ -20,12 +20,12 @@ impl PersistedIds {
         Self::default()
     }
     pub(super) fn of(&mut self, block: &DocBlock) -> Option<String> {
-        let memo = &mut self.by_body[usize::from(block.is_org)];
-        if let Some(id) = memo.get(&*block.raw) {
+        let memo = &mut self.by_body[usize::from(block.is_org())];
+        if let Some(id) = memo.get(block.raw()) {
             return id.clone();
         }
         let id = persisted_id(block);
-        memo.insert(block.raw.to_string(), id.clone());
+        memo.insert(block.raw().to_string(), id.clone());
         id
     }
     /// Exactly [`anchor_fingerprint`], through the memo.
@@ -35,7 +35,7 @@ impl PersistedIds {
         if let Some(id) = self.of(block) {
             return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
         }
-        let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw.as_bytes());
+        let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw().as_bytes());
         for child in &block.children {
             hash = fnv1a64_extend(hash, &self.fingerprint(child).to_le_bytes());
         }

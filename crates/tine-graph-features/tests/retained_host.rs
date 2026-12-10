@@ -345,7 +345,7 @@ fn other_census_writers_with_a_host_write_their_changes() {
         let diff = conflicts::vcs_marker_conflict_diff(store, "pages/Marked.md")
             .unwrap()
             .expect("markers");
-        fn mine(rows: &[tine_core::sync_diff::DiffRow], out: &mut HashMap<String, String>) {
+        fn mine(rows: &[tine_pagehost::sync_diff::DiffRow], out: &mut HashMap<String, String>) {
             for row in rows {
                 out.insert(row.id.clone(), "mine".to_owned());
                 mine(&row.children, out);

@@ -6,7 +6,6 @@
 pub mod asset_refs;
 pub mod block_id;
 pub mod cm_check;
-pub mod concord_queue;
 #[cfg(test)]
 mod config_tests;
 pub mod corpus;
@@ -34,10 +33,9 @@ pub mod refs;
 pub mod render;
 pub mod render_facets;
 pub mod search_query;
-pub mod sync_diff;
 pub mod template;
-pub mod text_merge;
 pub mod text_trace;
+pub mod vcs_markers;
 
 /// Re-export the lsdoc parser so the Tauri shell can name its AST types
 /// (`tine_core::lsdoc::ast::Block`) without depending on lsdoc directly.

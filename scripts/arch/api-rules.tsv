@@ -1,4 +1,5 @@
 # owner crate	regex over a public-api.txt line (types print at their defining path)	why
+tine-pagehost	^pub use .* -> tine_pagehost\b	another crate re-exporting the page host's items gives its answer a second path
 tine-store	^pub use .* -> tine_store::io_error\b	another crate re-exporting the write-outcome owner's items gives its answer a second path
 tine-text	lsdoc::(ast|projection)::Projection\b	the parsed lsdoc tree is raw material of the text owner: other crates export answers, not the tree
 tine-text	 -> lsdoc(::(ast|projection))?$	re-exporting the lsdoc crate, or the module that holds its tree, hands the raw tree on

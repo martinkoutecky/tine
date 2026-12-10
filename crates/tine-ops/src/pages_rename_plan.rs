@@ -108,7 +108,7 @@ impl RenamePlan {
             })
             .map_err(|_| unwritable(store, id))?
                 != text;
-            let marked = !tine_core::concord_queue::vcs_conflict_markers(text, format).is_empty();
+            let marked = !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty();
             if changed && !marked && !clean {
                 return Err(unsaved_error(&self.graph, id.as_str()));
             }
@@ -192,7 +192,7 @@ impl RenamePlan {
     /// such a file is not respelled in either.
     pub(super) fn skips(&self, id: &PageId, content: &str) -> bool {
         !(self.moves.contains_key(id) || self.moved_titles_to_rebind.contains(id))
-            && !tine_core::concord_queue::vcs_conflict_markers(
+            && !tine_core::vcs_markers::vcs_conflict_markers(
                 content,
                 Format::from_path(id.as_str().as_ref()),
             )
