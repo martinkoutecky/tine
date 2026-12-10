@@ -13,7 +13,7 @@ pub(super) use rewrite_error::RewriteError;
 /// three-way choice when `new` is only an alias, or a refusal with its reason.
 /// The rename's own planner answers (`pages::rename_offer`); the window never
 /// re-derives it. Read-only.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rename_offer(
     old: String,
     new: String,
@@ -41,7 +41,7 @@ fn window_offer(
 /// page file (model r6 O3: confirm or cancel are the only answers).
 /// `save_first`: explicitly save this exact page normally before the request;
 /// failure stops the sequence. Cost: that one save, then the existing rename.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rename_page(
     old: String,
     new: String,

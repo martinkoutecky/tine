@@ -8,7 +8,7 @@ import { resetTabsToJournals, tabRoute } from "../../navigation/router";
 import { current as currentRouter } from "../../navigation";
 import type { PaneRouter } from "../../navigation/router";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
-import type { PageInventoryEntry } from "../../types";
+import type { Commands, PageInventoryEntryWire } from "../../ipc.gen";
 import { noteQueryInput, QUERY_QUIET_MS } from "../../query/querySubscription";
 import { AllPages, ALL_PAGES_ROW_HEIGHT } from "./AllPages";
 import { Sidebar } from "../../components/Sidebar";
@@ -20,15 +20,15 @@ import { applyGraphAnswers } from "../../graphAnswers";
 // page by the ordinary link gestures.
 
 const TOTAL = 5000;
-const existing = (name: string, extra: Partial<PageInventoryEntry> = {}): PageInventoryEntry => ({
+const existing = (name: string, extra: Partial<PageInventoryEntryWire> = {}): PageInventoryEntryWire => ({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "existing", id: `pages/${name}.md`, others: [] }, ...extra,
 });
-const journalEntry = (day: number): PageInventoryEntry => ({
+const journalEntry = (day: number): PageInventoryEntryWire => ({
   key: String(day), name: `Journal ${day}`, is_journal: true, day,
   target: { kind: "existing", id: `journals/${day}.md`, others: [] },
 });
-const inventory = (): PageInventoryEntry[] => [
+const inventory = (): PageInventoryEntryWire[] => [
   ...Array.from({ length: TOTAL }, (_, i) => existing(`Page ${String(i).padStart(5, "0")}`)),
   journalEntry(20260101), journalEntry(20260301),
 ];
@@ -64,7 +64,7 @@ function spyOnEverythingElse() {
 }
 
 async function mountAllPages(entries = inventory(), modified: [string, number][] | "fail" = [], backlinks: [string, number][] = [], references: [string, number][] = []) {
-  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
+  const read = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
   const readModified = vi.spyOn(backend(), "pageModified");
   if (modified === "fail") readModified.mockRejectedValue(new Error("no times"));
   else readModified.mockResolvedValue({ rev: "1", answer: modified });
@@ -153,9 +153,9 @@ describe("the All Pages view", () => {
     } finally { dispose(); }
   });
   it("rejects previous-graph late metrics and replays rows newer than a seed", async () => {
-    let finishTimes!: (value: import("../../types").Served<import("../../types").PageModified>) => void;
-    let finishCounts!: (value: import("../../types").Served<import("../../types").PageBacklinkCounts>) => void;
-    const inventoryRead = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Old")] } });
+    let finishTimes!: (value: Commands["page_modified"]["result"]) => void;
+    let finishCounts!: (value: Commands["page_backlink_counts"]["result"]) => void;
+    const inventoryRead = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [existing("Old")] } });
     vi.spyOn(backend(), "pageIcons").mockResolvedValue({});
     const times = vi.spyOn(backend(), "pageModified").mockImplementationOnce(() => new Promise(resolve => { finishTimes = resolve; }));
     const counts = vi.spyOn(backend(), "pageBacklinkCounts").mockImplementationOnce(() => new Promise(resolve => { finishCounts = resolve; }));
@@ -164,9 +164,9 @@ describe("the All Pages view", () => {
     const dispose = render(() => <AllPages router={stubRouter()} />, host);
     try {
       await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(1));
-      inventoryRead.mockResolvedValue({ rev: "1", answer: { entries: [existing("New"), existing("Other")] } });
+      inventoryRead.mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [existing("New"), existing("Other")] } });
       times.mockResolvedValue({ rev: "1", answer: [["pages/New.md", 1]] });
-      let finishNew!: (value: import("../../types").Served<import("../../types").PageBacklinkCounts>) => void;
+      let finishNew!: (value: Commands["page_backlink_counts"]["result"]) => void;
       counts.mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
       bumpGraphEpoch();
       await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
@@ -475,7 +475,7 @@ describe("the sidebar entry", () => {
   it("opens the full view directly from the All pages entry", async () => {
     const times = vi.spyOn(backend(), "pageModified").mockResolvedValue({ rev: "1", answer: [] });
     const counts = vi.spyOn(backend(), "pageBacklinkCounts").mockResolvedValue({ rev: "1", answer: [[], []] });
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [existing("Alpha")] } });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [existing("Alpha")] } });
     bumpGraphEpoch();
     const host = document.createElement("div");
     document.body.append(host);

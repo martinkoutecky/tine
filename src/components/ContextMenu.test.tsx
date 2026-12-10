@@ -8,7 +8,7 @@ import { blockProperty, pageByName, readPageProperty, resetStore, setPagePropert
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { editingId, endEdit } from "../editorController";
 import { type Node as StoreNode } from "../document/model";
-import type { RenameDone } from "../types";
+import type { RenameReport } from "../ipc.gen";
 import { doc, setDoc } from "../document/model";
 import { closeContextMenu, closeExportModal, closePageProps, exportModal, openContextMenu, openPageContextMenu, pagePropsPanel } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
@@ -816,7 +816,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     // The browser mock refuses the rename probe (ADR 0081): fake the plain-rename offer.
     vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
-    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome, touched: [{ path: "pages/P.md", moved: true }], renamed: [{ from: "P", to: "Q", path: "pages/P.md" }] });
+    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome, touched: [{ path: "pages/P.md", moved: true }], renamed: [{ from: "P", to: "Q", path: "pages/P.md" }] });
     document.querySelector<HTMLButtonElement>('[data-page-action-id="rename-page"]')!.click();
     await Promise.resolve();
     const input = document.querySelector<HTMLInputElement>(".ctx-rename-name")!;
@@ -837,7 +837,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Q.md" });
     // The browser mock refuses the rename probe (ADR 0081): fake the plain-rename offer.
     vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" });
-    let finish!: (value: RenameDone) => void;
+    let finish!: (value: RenameReport) => void;
     vi.spyOn(backend(), "renamePage").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     document.querySelector<HTMLButtonElement>('[data-page-action-id="rename-page"]')!.click();
     await Promise.resolve();
@@ -847,7 +847,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(finish).toBeDefined());
     currentRouter().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
-    finish({ outcome: "renamed", touched: [], renamed: [{ from: "P", to: "Q", path: null }] });
+    finish({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [], renamed: [{ from: "P", to: "Q", path: null }] });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Elsewhere" });
     expect(toasts().map((toast) => toast.message)).not.toContain("Renamed to “Q”");

@@ -14,7 +14,7 @@ import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bumpPageInventoryRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { AliasGroup, PageInventoryEntry } from "../types";
+import type { AliasGroupWire, PageInventoryEntryWire } from "../ipc.gen";
 import { current } from "../navigation";
 
 vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
@@ -30,11 +30,11 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const existing = (name: string): PageInventoryEntry => ({
+const existing = (name: string): PageInventoryEntryWire => ({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "existing", id: `pages/${name}.md`, others: [] },
 });
-const alias = (name: string, owners: string[]): PageInventoryEntry => ({
+const alias = (name: string, owners: string[]): PageInventoryEntryWire => ({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "alias", owners: owners.map((owner) => `pages/${owner}.md`) },
 });
@@ -43,7 +43,7 @@ const alias = (name: string, owners: string[]): PageInventoryEntry => ({
  *  and `be` (Beta's), and an unrelated page. */
 async function chainGraph() {
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: {
-    entries: [existing("Alpha"), existing("Beta"), existing("Gamma"), existing("Lonely"), alias("al", ["Alpha"]), alias("be", ["Beta"])],
+    unreadable: [], entries: [existing("Alpha"), existing("Beta"), existing("Gamma"), existing("Lonely"), alias("al", ["Alpha"]), alias("be", ["Beta"])],
   } });
   await refreshPageIndex();
   const page = (name: string, pre_block: string | null) => ({ id: `pages/${name}.md`, name, title: name, kind: "page" as const, pre_block, blocks: [] });
@@ -51,7 +51,7 @@ async function chainGraph() {
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => pages[name as keyof typeof pages] ?? null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => Object.values(pages).find((dto) => dto.id === path) ?? null);
   for (const dto of Object.values(pages)) loadSingle(dto);
-  const groups: Record<string, AliasGroup> = {
+  const groups: Record<string, AliasGroupWire> = {
     Alpha: { aliases: ["al", "be"], pages: ["Beta", "Gamma"] },
     Beta: { aliases: ["al", "be"], pages: ["Alpha", "Gamma"] },
     Gamma: { aliases: ["al", "be"], pages: ["Alpha", "Beta"] },

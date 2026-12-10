@@ -17,7 +17,6 @@ import type {
   AssetInfo,
   PageDto,
   PageKind,
-  PageEntry,
   RefGroup,
   BlockPreview,
   TemplateDto,
@@ -332,16 +331,16 @@ class TauriBackend implements Backend {
   gitFinishSetup(remoteUrl: string) { return this.call("git_finish_setup", { remoteUrl }); }
   suggestGraphName(dir: string) { return this.call("suggest_graph_name", { dir }); }
   pageInventory() {
-    return this.call<Served<import("./types").PageInventory>>("page_inventory");
+    return this.call("page_inventory");
   }
   nameSnapshot() {
-    return this.call<string>("name_snapshot");
+    return this.call("name_snapshot");
   }
   pageModified() {
-    return this.call<Served<import("./types").PageModified>>("page_modified");
+    return this.call("page_modified");
   }
   pageBacklinkCounts() {
-    return this.call<Served<import("./types").PageBacklinkCounts>>("page_backlink_counts");
+    return this.call("page_backlink_counts");
   }
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences = false, throughDay: number | null = null) {
     return this.call<import("./types").JournalFeedPage>("journal_feed_page", { limit, beforeDay, waitForReferences, throughDay });
@@ -355,11 +354,11 @@ class TauriBackend implements Backend {
   journalDay(day: number) {
     return this.call<import("./types").JournalDayAnswer>("journal_day", { day });
   }
-  resolvePage(name: string, kind: "journal" | "page") {
-    return this.call<import("./types").ResolvedPage>("resolve_page", { name, kind });
+  resolvePage(name: string, kind: Commands["resolve_page"]["args"]["kind"]) {
+    return this.call("resolve_page", { name, kind });
   }
   pageAliasGroup(name: string) {
-    return this.call<import("./types").AliasGroup>("page_alias_group", { name });
+    return this.call("page_alias_group", { name });
   }
   pageWindowReloaded() {
     return this.call<{ session: number; nextId: number }>("page_window_reloaded");
@@ -372,7 +371,7 @@ class TauriBackend implements Backend {
     return this.ordered.joined(`page_open:${session}:${generation}`, { id, page }, async (items): Promise<Reply[]> => {
       const paths = await Promise.all(items.map(async ({ page }): Promise<string | PageRefusal> => {
         if (page.path !== null) return page.path;
-        const resolved = await this.issue<import("./types").ResolvedPage>("resolve_page", { name: page.name, kind: page.kind }, generation);
+        const resolved = await this.issue<Commands["resolve_page"]["result"]>("resolve_page", { name: page.name, kind: page.kind } satisfies Payload<"resolve_page">, generation);
         return resolved.kind === "alias" ? { reason: "alias", owners: resolved.owners } : resolved.id;
       }));
       const sent = items.flatMap(({ id, page }, i) => {
@@ -455,16 +454,16 @@ class TauriBackend implements Backend {
   renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string) {
     dropDisplayedFor({ name: old });
     if (mergeInto) dropDisplayedFor({ name: mergeInto });
-    return this.call<import("./types").RenameDone>("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst });
+    return this.call("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst });
   }
   renameOffer(old: string, next: string, expectedPath?: string) {
-    return this.call<import("./types").RenameOffer>("rename_offer", { old, new: next, expectedPath });
+    return this.call("rename_offer", { old, new: next, expectedPath });
   }
-  renameWouldChange(old: string, next: string, texts: import("./types").RenameProbeText[]) {
-    return this.call<boolean[]>("rename_would_change", { old, new: next, texts });
+  renameWouldChange(old: string, next: string, texts: Commands["rename_would_change"]["args"]["texts"]) {
+    return this.call("rename_would_change", { old, new: next, texts });
   }
   followPageIdentity(path: string, old: string) {
-    return this.call<import("./types").IdentityFollow>("follow_page_identity", { path, old });
+    return this.call("follow_page_identity", { path, old });
   }
   publishQueryPlan(request: QueryPublicationRequest) {
     return this.call("publish_query_plan", { request });
@@ -633,7 +632,7 @@ class TauriBackend implements Backend {
     };
   }
   quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration = false) {
-    return this.call<PageEntry[]>("quick_switch", { query, limit, editorPageName: editor?.pageName, editorBlockId: editor?.blockId, editorOriginalRaw: editor?.originalRaw, editorSession: editor?.session, transliteration });
+    return this.call("quick_switch", { query, limit, editorPageName: editor?.pageName, editorBlockId: editor?.blockId, editorOriginalRaw: editor?.originalRaw, editorSession: editor?.session, transliteration });
   }
   captureQuickSwitch(query: string, limit: number, transliteration = false) {
     return this.call("capture_quick_switch", { query, limit, transliteration });
@@ -720,16 +719,16 @@ class TauriBackend implements Backend {
   mergePages(src: string, dst: string, _kinds?: EditKinds, saveFirst?: string) {
     dropDisplayedFor({ name: src });
     dropDisplayedFor({ name: dst });
-    return this.call<void>("merge_pages", { src, dst, saveFirst });
+    return this.call("merge_pages", { src, dst, saveFirst });
   }
   mergeDuplicateJournalDay(canonical: string, stray: string, _kinds?: EditKinds, saveFirst?: string) {
     dropDisplayedFor({ name: stray });
     dropDisplayedFor({ name: canonical });
-    return this.call<void>("merge_duplicate_journal_day", { canonical, stray, saveFirst });
+    return this.call("merge_duplicate_journal_day", { canonical, stray, saveFirst });
   }
   renameFileToPage(path: string, newName: string) {
     dropDisplayedFor({ path });
-    return this.call<void>("rename_file_to_page", { path, newName });
+    return this.call("rename_file_to_page", { path, newName });
   }
   syncConflictDiff(winner: string, conflict: string) {
     return this.call<SyncConflictDiff | null>("sync_conflict_diff", { winner, conflict });

@@ -5,7 +5,8 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../routeTypes";
-import type { QueryExecution, ResolvedPage } from "../types";
+import type { QueryExecution } from "../types";
+import type { ResolvedWire } from "../ipc.gen";
 import type { Query } from "./queryIr";
 import {
   clearTransientLayersForTest,
@@ -85,7 +86,7 @@ describe("materializeQueryWorkspace", () => {
   it("does not save when a page resolve lands after a graph switch (I-20)", async () => {
     let finish!: (value: { kind: "absent"; id: string }) => void;
     const deps = materializeDeps({
-      resolvePage: vi.fn(() => new Promise<ResolvedPage>((resolve) => { finish = resolve; })),
+      resolvePage: vi.fn(() => new Promise<ResolvedWire>((resolve) => { finish = resolve; })),
     });
     const materializing = materializeQueryWorkspace({ title: "Saved", sourceKind: "dsl", source: "(todo TODO)", presentation: "list", routeId: "old-graph" }, deps);
     await vi.waitFor(() => expect(deps.resolvePage).toHaveBeenCalled());
@@ -1244,8 +1245,8 @@ describe("QueryWorkspace", () => {
     const route: QueryRoute = { kind: "query", id: "query-stale", sourceKind: "search", source: "alpha", presentation: "list" };
     const router = routerMock(route);
     const deps = workspaceDeps();
-    let release!: (value: ResolvedPage) => void;
-    deps.resolvePage = vi.fn(() => new Promise<ResolvedPage>((resolve) => { release = resolve; }));
+    let release!: (value: ResolvedWire) => void;
+    deps.resolvePage = vi.fn(() => new Promise<ResolvedWire>((resolve) => { release = resolve; }));
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={router} deps={deps} />, root);
