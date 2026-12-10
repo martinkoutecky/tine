@@ -248,9 +248,8 @@ mod result_bridge_budget_tests {
     }
 }
 mod asset_ingress;
-mod asset_ranges;
+pub(crate) mod asset_ranges;
 pub(crate) use asset_ingress::decode_asset_b64;
-pub(crate) use asset_ranges::{read_asset_range, stat_asset};
 /// The whole name inventory: physical pages and journals, aliases, and names
 /// that are only referenced. A thin adapter over `WholeGraph::inventory`; the
 /// frontend caches it in `pageIndex.ts` and keeps no other name map.
@@ -1240,7 +1239,7 @@ fn read_asset_error(error: tine_ops::assets::AssetAccessError) -> String {
 /// Validate one graph media file and return its top-level asset name for the
 /// range-aware `tine-media:` protocol. The protocol revalidates against the
 /// requesting window's current graph on every request.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn stream_asset_path(name: String, state: GraphContext<'_>) -> Result<String, String> {
     let slot = slot_for_context(&state)?;
     tine_ops::assets::validate_stream_asset(&slot.store, &name)
@@ -1343,7 +1342,7 @@ pub(crate) async fn read_local_image(
     crate::state::off_ui(move || device_reads::read_local_image(&path, &app)).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn import_asset(
     path: String,
     name: Option<String>,
@@ -1356,7 +1355,7 @@ pub(crate) async fn import_asset(
 /// Import a bounded Android photo or voice memo by native cache-file capability.
 /// Media never crosses Kotlin/WebView/Rust as base64; Rust streams the open file
 /// into the graph and removes the temp only after the durable asset commit.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn import_native_capture(
     path: String,
     name: String,
@@ -1442,7 +1441,7 @@ pub(crate) async fn import_native_capture(
 /// Read a dropped delimited-text file for the CSV/TSV → grid drop path.
 /// Deliberately narrow: this caller-chosen path is restricted to the drop
 /// feature's delimited text types. `read_local_image` has a separate image gate.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_text_file(path: String, app: tauri::AppHandle) -> Result<String, String> {
     crate::state::off_ui(move || {
         use tauri::Manager;
@@ -1479,7 +1478,7 @@ fn read_text_file_from_path(p: &std::path::Path, state: &AppState) -> Result<Str
 /// outside the graph folder is still refused, and a missing one reported.
 /// Read-only OS handoff on the blocking pool (I-21); iOS/Android refuse
 /// before any lookup, as for `open_asset`.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_graph_file(
     path: String,
     purpose: Option<String>,
@@ -1513,7 +1512,7 @@ pub(crate) async fn open_graph_file(
 ///
 /// The path check and the opener start (PATH search, exec) run on the blocking
 /// pool, off the UI thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_asset(name: String, state: GraphContext<'_>) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -1554,7 +1553,7 @@ fn open_asset_with_os(name: &str, target: &std::path::Path, editing: bool) -> Re
 /// Open or reveal the exact source file recorded on a loaded page. Rust resolves
 /// and canonicalizes the graph-relative identity; the WebView never supplies an
 /// arbitrary absolute path.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_page_file(
     name: String,
     kind: PageKind,
@@ -1603,7 +1602,7 @@ fn open_page_source_with_os(target: &std::path::Path, reveal: bool) -> Result<()
 /// survive unchanged.
 /// The handoff check and the editor start run on the blocking pool, off the UI
 /// thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn edit_asset_external(
     name: String,
     command: String,
@@ -1645,7 +1644,7 @@ fn edit_asset_with_os(name: &str, command: &str, target: &std::path::Path) -> Re
 /// template suitable for `edit_asset_external`, or an empty string if not found
 /// (the caller then leaves the setting empty = OS opener). Currently knows
 /// `drawio`; other ids return empty.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn detect_media_editor(id: String) -> Result<String, String> {
     #[cfg(desktop)]
     {
@@ -1937,7 +1936,7 @@ mod editor_argv_tests {
 }
 
 /// Orphaned `assets/` files (no block references them) for the cleanup UI.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_orphan_assets(state: GraphContext<'_>) -> Result<Vec<AssetInfo>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -1950,6 +1949,7 @@ pub(crate) async fn list_orphan_assets(state: GraphContext<'_>) -> Result<Vec<As
 /// Result of [`trash_asset`]: `referenced` means the published graph still uses
 /// the file, so it was kept (GH #623). A normal outcome, not an error.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum TrashAssetWire {
     Trashed,
@@ -1967,7 +1967,7 @@ impl From<tine_ops::assets::TrashOutcome> for TrashAssetWire {
 
 /// Move an unreferenced asset to the recoverable trash; a file the published
 /// graph still references is kept and reported as `referenced`.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn trash_asset(
     name: String,
     state: GraphContext<'_>,
@@ -1983,7 +1983,7 @@ pub(crate) async fn trash_asset(
 }
 
 /// Count + total bytes in the recoverable asset trash.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn asset_trash_stats(
     state: GraphContext<'_>,
 ) -> Result<tine_core::model::TrashStats, String> {
@@ -1996,7 +1996,7 @@ pub(crate) async fn asset_trash_stats(
 }
 
 /// Permanently delete everything in the asset trash; returns files removed.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn empty_asset_trash(state: GraphContext<'_>) -> Result<u64, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
@@ -2167,7 +2167,7 @@ pub(crate) async fn rename_file_to_page(
     .map_err(|error| rename::RewriteError::from(error.to_string()))?
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn save_asset(
     name: String,
     bytes_b64: String,

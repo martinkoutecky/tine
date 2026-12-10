@@ -988,12 +988,13 @@ fn create_graph_blocking(dir: String, name: String) -> Result<String, String> {
 /// This process's local clock: UTC offset in minutes and the instant sampled.
 /// The backend's zone rules are the app's calendar authority (GH #607).
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct LocalClock {
     offset_minutes: i32,
     unix_ms: i64,
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn local_clock() -> LocalClock {
     let (offset_minutes, unix_ms) = tine_config::date::JournalDate::local_utc_offset_now();
     LocalClock {

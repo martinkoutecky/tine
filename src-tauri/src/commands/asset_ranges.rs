@@ -8,6 +8,7 @@ use super::{feature_asset_access_error, slot_for_context, GraphContext};
 const RANGE_MAX_BYTES: u64 = 1_048_576;
 
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct AssetReadInfo {
     length: u64,
     version: String,
@@ -82,7 +83,7 @@ fn read_range(
 }
 
 /// Metadata only: no graph load wait, hashing or content read.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn stat_asset(
     name: String,
     max_bytes: u64,
