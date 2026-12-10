@@ -24,6 +24,8 @@ use std::time::{Duration, Instant};
 mod runtime_id_own_save_tests;
 #[path = "s36_creation_tests.rs"]
 mod s36_creation_tests;
+#[path = "written_create_admission_tests.rs"]
+mod written_create_admission_tests;
 
 struct Frozen;
 impl Clock for Frozen {
@@ -3547,6 +3549,7 @@ fn call21_an_unowned_host_saves_pages_and_writes_no_draft() {
         separate_case_entries: false,
         inputs: None,
         creation_checks: Vec::new(),
+        journal_create: None,
         pages: vec![
             (
                 PageId::from("pages/b.md"),

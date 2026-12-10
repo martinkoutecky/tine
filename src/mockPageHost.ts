@@ -50,6 +50,14 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   const admit = (id: number) => { nextId = Math.max(nextId, id + 1); };
   const deleted = (ok: boolean) => ok ? "applied" as const : "refused" as const;
   return {
+    async createWrittenPage(name: string) {
+      const session = graph.current();
+      const { applyGraphAnswers } = await import("./graphAnswers");
+      const [page, change] = await session.createWrittenPage(name);
+      if (session.retired) throw new RetiredGraph();
+      if (change) applyGraphAnswers(change);
+      return page;
+    },
     async pageWindowReloaded() { graph.reset(); dayProposals.clear(); return { session: graph.current().session, nextId }; },
     async pageOpen(_session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
       admit(id);

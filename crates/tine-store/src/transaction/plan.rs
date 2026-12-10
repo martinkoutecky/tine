@@ -80,6 +80,7 @@ impl PagePlan<'_> {
             moves: Vec::new(),
             publications: None,
             creation_checks: Vec::new(),
+            journal_create: None,
             view: self.view.clone(),
             saved: Vec::new(),
         };

@@ -120,6 +120,8 @@ mod page_delete_missing;
 #[path = "page_op_walks.rs"]
 mod page_op_walks;
 
+mod written_create;
+
 #[path = "page_rename_identity.rs"]
 mod page_rename_identity;
 

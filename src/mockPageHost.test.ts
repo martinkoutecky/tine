@@ -35,6 +35,7 @@ function host(refuse = false, hold = false) {
       page: (path) => use(() => ({ page: files.get(path) ?? null, version: version(path) })),
       journalDay: day => use(() => ({ page: null, journal: { day, proposed: false, unreadable: null } })),
       resolve: () => use(() => state.resolved),
+      createWrittenPage: () => Promise.reject(new Error("no written creates")),
       submit: (key, dto) => use(() => {
         submits.push([session, version(key)]);
         if (refuse) return { refused: { reason: "read-only" as const, message: "no" } };

@@ -675,6 +675,7 @@ tine_interface::commands! {
         journal_feed_page,
         journal_day,
         get_page,
+        commands::written_create::create_written_page,
         create_graph_verification,
         cancel_graph_verification,
         save_graph_verification_report,

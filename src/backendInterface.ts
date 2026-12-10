@@ -138,6 +138,8 @@ export interface Backend {
   journalContentDays(): Promise<number[]>;
   /** Without `kind`, `name` is written text: the owner reads it with no kind (a copied address). */
   getPage(name: string, kind?: "journal" | "page"): Promise<import("./types").PageRead | null>;
+  /** Open the written name's owner, exclusively create its file, or return an unwritten proposal. */
+  createWrittenPage(name: string): Promise<import("./types").PageRead>;
   /** One ordinal lookup and body read, with bounded path observation on a miss. */
   journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
   resolvePage(name: string, kind: "journal" | "page"): Promise<import("./types").ResolvedPage>;

@@ -1,0 +1,267 @@
+use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Barrier};
+use std::time::Duration;
+use tine_core::model::{BlockDto, PageDto};
+use tine_names::PageKind;
+use tine_ops::pages::{create_written, WrittenCreate};
+use tine_store::{
+    host_write::AFTER_FLUSH, Depth, DraftOwnership, EditKind, PageHost, PageRead, Store,
+};
+
+use crate::test_host_writer::HostWriter;
+
+fn store() -> (tempfile::TempDir, Arc<Store>) {
+    let root = tempfile::tempdir().unwrap();
+    for area in ["pages", "journals"] {
+        fs::create_dir(root.path().join(area)).unwrap();
+    }
+    let store = Arc::new(Store::open(root.path(), Default::default()).unwrap().0);
+    store.whole_graph().unwrap();
+    store.stop_watcher_for_tests();
+    (root, store)
+}
+
+fn graph() -> (tempfile::TempDir, Arc<Store>, HostWriter) {
+    let (root, store) = store();
+    let host = HostWriter::start(&store);
+    (root, store, host)
+}
+
+fn after_walk(deliver: impl FnOnce() + 'static) {
+    AFTER_FLUSH.with(|hook| *hook.borrow_mut() = Some(Box::new(deliver)));
+}
+
+fn file(answer: WrittenCreate) -> PageRead {
+    let WrittenCreate::File(page) = answer else {
+        panic!("Create should return a written file");
+    };
+    page
+}
+
+#[test]
+fn create_returns_the_unwritten_proposal_when_its_draft_cannot_be_recorded() {
+    use tine_store::{host_faults, Day};
+
+    let _guard = crate::integration_lock();
+    for (ownership, name, path, day) in [
+        (DraftOwnership::Unowned, "Work", "pages/Work.md", None),
+        (
+            DraftOwnership::Unowned,
+            "Nov 9th, 2026",
+            "journals/2026_11_09.md",
+            Some(Day(20261109)),
+        ),
+        (DraftOwnership::Owned, "Work", "pages/Work.md", None),
+    ] {
+        let (root, store) = store();
+        let app = tempfile::tempdir().unwrap();
+        if matches!(ownership, DraftOwnership::Owned) {
+            host_faults::fail(
+                host_faults::Phase::DraftTemp,
+                std::io::ErrorKind::StorageFull,
+                1,
+            );
+        }
+        let host = PageHost::start(
+            &store,
+            app.path(),
+            "proposal",
+            ownership,
+            |_, _| panic!("a refused operation must not publish"),
+            |_| {},
+        )
+        .unwrap();
+        let WrittenCreate::Proposed(id, proposal) = create_written(&store, &host, name).unwrap()
+        else {
+            panic!("the operation's draft could not be recorded");
+        };
+        assert_eq!(id.as_str(), path);
+        assert_eq!(proposal.day, day);
+        assert_eq!(proposal.dto.name, name);
+        assert_eq!(proposal.dto.kind, PageKind::from_journal(day.is_some()));
+        assert_eq!(proposal.dto.blocks.len(), 1);
+        assert!(proposal.dto.blocks[0].raw.is_empty());
+        assert!(proposal.dto.rev.is_none());
+        assert!(!root.path().join(path).exists());
+        assert!(store.whole_graph().unwrap().page(&id).is_none());
+    }
+}
+
+#[test]
+fn overwrite_create_preserves_a_file_at_the_proposed_path() {
+    let _guard = crate::integration_lock();
+    let (root, store, host) = graph();
+    let path = root.path().join("pages/Work.md");
+    let delivered = b"title:: Other\n\n- original\n";
+    after_walk({
+        let path = path.clone();
+        move || fs::write(path, delivered).unwrap()
+    });
+    assert!(create_written(&store, &host, "Work").is_err());
+    assert_eq!(fs::read(path).unwrap(), delivered);
+}
+
+#[test]
+fn split_create_publishes_one_file() {
+    let _guard = crate::integration_lock();
+    let (root, store) = store();
+    let app = tempfile::tempdir().unwrap();
+    let published = Arc::new(AtomicUsize::new(0));
+    let host = PageHost::start(
+        &store,
+        app.path(),
+        "split",
+        DraftOwnership::Owned,
+        {
+            let published = published.clone();
+            move |_, kinds| {
+                assert_eq!(kinds, &[EditKind::CreatePage]);
+                published.fetch_add(1, Ordering::Relaxed);
+            }
+        },
+        |_| {},
+    )
+    .unwrap();
+    let barrier = Arc::new(Barrier::new(2));
+    std::thread::scope(|scope| {
+        let create = || {
+            let barrier = barrier.clone();
+            let (store, host) = (&store, &host);
+            scope.spawn(move || {
+                after_walk(move || {
+                    barrier.wait();
+                });
+                create_written(store, host, "Work")
+            })
+        };
+        let results = [create(), create()].map(|request| request.join().unwrap());
+        assert!(results.iter().any(Result::is_ok));
+        for result in results {
+            match result {
+                Ok(answer) => assert_eq!(file(answer).id.as_str(), "pages/Work.md"),
+                Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock),
+            }
+        }
+    });
+    let existing = file(create_written(&store, &host, "Work").unwrap());
+    assert_eq!(existing.id.as_str(), "pages/Work.md");
+    assert_eq!(published.load(Ordering::Relaxed), 1);
+    assert_eq!(fs::read_dir(root.path().join("pages")).unwrap().count(), 1);
+}
+
+#[test]
+fn ignore_create_alias_opens_a_claim_published_after_the_walk() {
+    let _guard = crate::integration_lock();
+    let (root, store, host) = graph();
+    let path = root.path().join("pages/Other.md");
+    let delivered = b"alias:: Work\n\n- original\n";
+    after_walk({
+        let (path, store) = (path.clone(), store.clone());
+        move || {
+            fs::write(path, delivered).unwrap();
+            store.refresh(Depth::Stamps).unwrap();
+        }
+    });
+    let opened = file(create_written(&store, &host, "Work").unwrap());
+    assert_eq!(opened.id.as_str(), "pages/Other.md");
+    assert_eq!(fs::read(path).unwrap(), delivered);
+    assert!(!root.path().join("pages/Work.md").exists());
+}
+
+#[test]
+fn split_exclusive_create_refuses_an_unpublished_alternate_day_stem() {
+    let _guard = crate::integration_lock();
+    let (root, store, host) = graph();
+    let alternate = root.path().join("pages/2026-11-09.md");
+    let delivered = b"- syndicated journal\n";
+    after_walk({
+        let path = alternate.clone();
+        move || fs::write(path, delivered).unwrap()
+    });
+    assert!(create_written(&store, &host, "2026-11-09").is_err());
+    assert_eq!(fs::read(alternate).unwrap(), delivered);
+    assert!(!root.path().join("journals/2026_11_09.md").exists());
+}
+
+#[test]
+fn bounded_create_leaves_an_unpublished_title_only_claim_intact() {
+    let _guard = crate::integration_lock();
+    let (root, store, host) = graph();
+    let original = root.path().join("pages/Planning.md");
+    let delivered = b"title:: 2026-11-09\n\n- syndicated journal\n";
+    after_walk({
+        let path = original.clone();
+        move || fs::write(path, delivered).unwrap()
+    });
+    let written = file(create_written(&store, &host, "2026-11-09").unwrap());
+    assert_eq!(written.id.as_str(), "journals/2026_11_09.md");
+    assert!(root.path().join(written.id.as_str()).is_file());
+    assert_eq!(fs::read(original).unwrap(), delivered);
+}
+
+#[test]
+fn a_journal_title_creates_the_same_file_as_the_calendars_first_save() {
+    let _guard = crate::integration_lock();
+    let (calendar_root, calendar) = store();
+    let (created_root, store, host) = graph();
+    let app = tempfile::tempdir().unwrap();
+    let (deliver, mail) = mpsc::channel();
+    let calendar_host = PageHost::start(
+        &calendar,
+        app.path(),
+        "calendar",
+        DraftOwnership::Owned,
+        |_, _| {},
+        move |message| {
+            let _ = deliver.send(serde_json::to_value(message).unwrap());
+        },
+    )
+    .unwrap();
+    let day = tine_store::Day(20261109);
+    let title = calendar.whole_graph().unwrap().journal_title(day);
+    let (day, selection) = calendar
+        .journal_destination(day, tine_store::store::DayDepth::Read)
+        .unwrap()
+        .into_selection();
+    let tine_store::store::DaySelection::Proposed(id) = selection else {
+        panic!("the calendar's day has no file yet");
+    };
+    let session = serde_json::to_value(calendar_host.window_reloaded()).unwrap()["session"]
+        .as_u64()
+        .unwrap();
+    let opened = calendar_host
+        .open_journal_proposal(session, 1, &id, day)
+        .unwrap();
+    let opened = serde_json::to_value(opened).unwrap();
+    let key = opened["key"].as_str().unwrap();
+    let answer = std::iter::from_fn(|| mail.recv_timeout(Duration::from_secs(5)).ok())
+        .find(|message| message["answer"]["id"].as_u64() == Some(1))
+        .expect("the calendar received the journal open");
+    let version = answer["page"]["version"].as_u64().unwrap();
+    let dto = PageDto {
+        name: title.clone(),
+        title: title.clone(),
+        kind: PageKind::Journal,
+        pre_block: None,
+        blocks: vec![BlockDto::default()],
+        rev: None,
+        format: calendar.config().preferred_format,
+        read_only: false,
+        guide: false,
+    };
+    calendar_host
+        .submit(session, 2, key, &dto, version, None, &[EditKind::SaveBlock])
+        .unwrap();
+    calendar_host
+        .flush_input(std::slice::from_ref(&id))
+        .unwrap();
+
+    let written = file(create_written(&store, &host, &title).unwrap());
+    assert_eq!(written.id, id);
+    assert_eq!(written.doc.kind, PageKind::Journal);
+    assert_eq!(
+        fs::read(created_root.path().join(id.as_str())).unwrap(),
+        fs::read(calendar_root.path().join(id.as_str())).unwrap()
+    );
+}

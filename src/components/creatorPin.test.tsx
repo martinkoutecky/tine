@@ -38,12 +38,10 @@ describe("creators that save outside the document engine", () => {
     setToasts([]);
     await bindTestHost();
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
-    vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Switching.md" });
-    // The old graph's host answers the held create only after the switch: its
-    // session is gone, so the command is not admitted.
+    // The old graph's Create request is refused after the switch.
     let finish!: () => void;
-    const save = vi.spyOn(backend(), "pageSubmit").mockImplementation(() =>
-      new Promise((resolve) => { finish = () => resolve({ reason: "not-admitted" }); }));
+    const save = vi.spyOn(backend(), "createWrittenPage").mockImplementation(() =>
+      new Promise((_resolve, reject) => { finish = () => reject(new Error("Graph binding changed")); }));
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
@@ -65,33 +63,41 @@ describe("creators that save outside the document engine", () => {
   it("QuickSwitcher creates an empty page file; the next loaded edit saves on its created version", async () => {
     resetStore();
     const path = "pages/Created through switcher.md";
-    const fh = await bindFileHost((_key, n) => (n === 1 ? "created-rev" : "edited-rev"));
+    const fh = await bindFileHost(() => "edited-rev");
+    const performCreate = backend().createWrittenPage.bind(backend());
+    const createFile = vi.spyOn(backend(), "createWrittenPage").mockImplementation(async (name) => {
+      const page = await performCreate(name);
+      // The preview read has no disk revision. Give the file host the
+      // baseline that a native read of the created bytes would have.
+      fh.files.set(page.id, { dto: page, rev: "created-rev" });
+      return page;
+    });
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
-    vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: path });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
-    openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
-    input.value = "Created through switcher";
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.textContent).toContain("Create page: Created through switcher"));
-    const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
-      .find((row) => row.textContent?.includes("Create page:"))!;
-    create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(fh.files.has(path)).toBe(true));
-    expect(fh.files.get(path)!.dto.blocks.map((b) => b.raw)).toEqual([""]);
-    // A create: the page was opened on no file and the text is sent as a creation.
-    const [, , key, , , resolve, kinds] = fh.submit.mock.calls[0];
-    expect([key, resolve, kinds]).toEqual([path, null, ["create-page"]]);
-    const created = fh.versions.get(path)!;
-    const loaded: PageRead = { ...fh.files.get(path)!.dto, id: path, rev: fh.files.get(path)!.rev };
-    loadSingle(loaded);
-    setRaw(pageByName(loaded.name)!.roots[0], "first content");
-    expect(await flushPage(loaded.name)).toBe(true);
-    // Authored on the created file's version: not stale, so never a conflict.
-    expect(fh.submit.mock.calls.at(-1)?.[4]).toBe(created);
-    expect(fh.files.get(path)!.dto.blocks.map((b) => b.raw)).toEqual(["first content"]);
-    dispose();
+    try {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = "Created through switcher";
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(root.textContent).toContain("Create page: Created through switcher"));
+      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        .find((row) => row.textContent?.includes("Create page:"))!;
+      create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(fh.files.has(path)).toBe(true));
+      expect(createFile).toHaveBeenCalledWith("Created through switcher");
+      expect(fh.submit).not.toHaveBeenCalled();
+      const file = fh.files.get(path)!;
+      const loaded: PageRead = { ...file.dto, id: path, rev: file.rev };
+      expect(loaded.blocks.map((b) => b.raw)).toEqual([""]);
+      loadSingle(loaded);
+      setRaw(pageByName(loaded.name)!.roots[0], "first content");
+      await vi.waitFor(() => expect(fh.versions.has(path)).toBe(true));
+      const createdVersion = fh.versions.get(path)!;
+      expect(await flushPage(loaded.name)).toBe(true);
+      expect(fh.submit.mock.calls.at(-1)?.[4]).toBe(createdVersion);
+      expect(fh.files.get(path)!.dto.blocks.map((b) => b.raw)).toEqual(["first content"]);
+    } finally { dispose(); }
   });
 
   it("QueryWorkspace materializes one query block; a later loaded edit uses the materialized revision", async () => {

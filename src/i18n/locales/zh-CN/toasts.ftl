@@ -131,7 +131,6 @@ property-type-could-not-save-property-type = 无法保存属性类型：{ $error
 
 quick-switcher-the-graph-changed-before-the-page-was-created = 创建页面前图谱发生了更改，请重试。
 
-quick-switcher-could-not-create-it-will-be-saved-on = 无法创建“{ $name }”：{ $error }。首次编辑时会保存。
 
 quick-switcher-could-not-create = 无法创建“{ $name }”：{ $error }
 

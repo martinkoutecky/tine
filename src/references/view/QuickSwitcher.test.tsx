@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, installPaneTracker, openCommandPalette, openSwitcher, rightSidebar, setRecentPages, setRightSidebar, setRightSidebarOpen } from "../../ui";
-import { pageInventoryRev } from "../../graphSession";
+import { bumpGraphEpoch, pageInventoryRev } from "../../graphSession";
 import { toasts } from "../../toasts";
 import { tabRoute } from "../../navigation/router";
 import { backend } from "../../backend";
@@ -11,7 +11,9 @@ import { closePane, focusPane, focusedPaneId, layoutPaneIds, paneRouter, resetPa
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import type { PageRead } from "../../types";
-import { bindTestHost, submittedPages } from "../../document/host/wiring.test.support";
+import { bindTestHost } from "../../document/host/wiring.test.support";
+import { openMockGraph } from "../../mockGraph";
+import { mockPageHost } from "../../mockPageHost";
 import { setActiveLocale } from "../../i18n";
 import * as keybindings from "../../keybindings";
 import { changeCodeWrapping, codeWrapping } from "../../codeDisplay";
@@ -61,7 +63,7 @@ describe("QuickSwitcher search syntax help", () => {
           display_text: "Pointer block", evidence: [], match_class: "body_evidence" }] : [],
         diagnostics: [], explanation: { branches: [] }, cancelled: false,
       } });
-      const save = vi.spyOn(backend(), "pageSubmit");
+      const save = vi.spyOn(backend(), "createWrittenPage");
       const pane = splitPane("main", "row")!;
       setFocusedPaneId(pane);
       setRecentPages([{ name: "Alpha", kind: "page", path: "pages/Alpha.md" }]);
@@ -316,9 +318,9 @@ describe("QuickSwitcher search syntax help", () => {
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Keyed" });
     dispose();
   });
-  it("does not create or navigate to a page after its resolve finishes in another graph (I-20)", async () => {
-    let finish!: (result: { kind: "absent"; id: string }) => void;
-    const resolve = vi.spyOn(backend(), "resolvePage").mockImplementationOnce(() =>
+  it("does not navigate on a Create completion from another graph (I-20)", async () => {
+    let finish!: (result: PageRead) => void;
+    const request = vi.spyOn(backend(), "createWrittenPage").mockImplementationOnce(() =>
       new Promise((done) => { finish = done; })
     );
     await bindTestHost();
@@ -337,17 +339,18 @@ describe("QuickSwitcher search syntax help", () => {
     const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
       .find((row) => row.textContent?.includes("Create page:"))!;
     create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(resolve).toHaveBeenCalled());
+    await vi.waitFor(() => expect(request).toHaveBeenCalledWith("Brand new page"));
     resetStore();
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
-    finish({ kind: "absent", id: "pages/Brand new page.md" });
+    finish({ name: "Brand new page", title: "Brand new page", kind: "page",
+      id: "pages/Brand new page.md", pre_block: null, blocks: [] });
     await Promise.resolve();
     await Promise.resolve();
     expect(save).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(currentRouter().route()).toEqual({ kind: "journals" });
     dispose();
-    resolve.mockRestore();
+    request.mockRestore();
     save.mockRestore();
     open.mockRestore();
   });
@@ -869,7 +872,8 @@ describe("QuickSwitcher search syntax help", () => {
 
   it("refreshes canonical page inventory after a direct create", async () => {
     await bindTestHost();
-    const save = vi.spyOn(backend(), "pageSubmit");
+    bumpGraphEpoch(); // The preview host opens a fresh graph for this binding.
+    const save = vi.spyOn(backend(), "createWrittenPage");
     const before = pageInventoryRev();
     const root = document.createElement("div");
     document.body.append(root);
@@ -887,13 +891,15 @@ describe("QuickSwitcher search syntax help", () => {
         .find((row) => row.textContent?.includes("Create page: Fresh canonical page"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-      // Saved to the id the backend proposed for a new page (B15b).
-      const [, , key, , , resolve, kinds] = save.mock.calls[0];
-      expect([key, resolve, kinds]).toEqual(["pages/Fresh canonical page.md", null, ["create-page"]]);
-      expect(submittedPages(save)[0].name).toBe("Fresh canonical page");
-      await vi.waitFor(() => expect(pageInventoryRev()).toBeGreaterThan(before));
+      expect(save).toHaveBeenCalledWith("Fresh canonical page");
+      const path = "pages/Fresh canonical page.md";
       await vi.waitFor(() => expect(currentRouter().route()).toEqual({
-        kind: "page", name: "Fresh canonical page", pageKind: "page", path: key,
+        kind: "page", name: "Fresh canonical page", pageKind: "page", path,
+      }));
+      expect(pageInventoryRev()).toBeGreaterThan(before);
+      const { answer } = await backend().pageInventory();
+      expect(answer.entries).toContainEqual(expect.objectContaining({
+        name: "Fresh canonical page", target: expect.objectContaining({ kind: "existing", id: path }),
       }));
     } finally {
       save.mockRestore();
@@ -901,11 +907,56 @@ describe("QuickSwitcher search syntax help", () => {
     }
   });
 
-  it("reports a failed page create while keeping the draft route available", async () => {
+  it.each([false, true])("saves an owner's proposal before opening it (refused: %s)", async (refused) => {
     await bindTestHost();
-    // The host took the create but its save failed terminally (e.g. disk full):
-    // the publication wait answers false.
-    const save = vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
+    bumpGraphEpoch();
+    const name = "Fresh proposed page";
+    const path = "pages/Owner proposed page.md";
+    const proposal: PageRead = { id: path, proposed: true, name, title: name, kind: "page", pre_block: null,
+      blocks: [{ id: "first", raw: "", collapsed: false, children: [] }] };
+    const create = vi.spyOn(backend(), "createWrittenPage").mockResolvedValue(proposal);
+    const submit = vi.spyOn(backend(), "pageSubmit");
+    if (refused) submit.mockResolvedValueOnce({ reason: "twin", existing: "pages/Claimant.md" });
+    const before = currentRouter().route();
+    const root = document.createElement("div");
+    document.body.append(root);
+    const dispose = render(() => <QuickSwitcher />, root);
+    try {
+      openSwitcher();
+      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      input.value = name;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      const row = await vi.waitFor(() => {
+        const row = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+          .find((item) => item.textContent?.includes(`Create page: ${name}`));
+        expect(row).toBeDefined();
+        return row!;
+      });
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      if (refused) {
+        await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
+          && toast.message.includes(`Could not create “${name}”`))).toBe(true));
+        expect(currentRouter().route()).toEqual(before);
+      } else {
+        await vi.waitFor(() => expect(currentRouter().route()).toEqual({ kind: "page", name, pageKind: "page", path }));
+      }
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(submit.mock.calls[0].slice(2, 4)).toEqual([path, expect.objectContaining({ name, blocks: proposal.blocks })]);
+    } finally {
+      create.mockRestore();
+      submit.mockRestore();
+      dispose();
+    }
+  });
+
+  it.each(["occupied path", "disk full"])("reports a Create refusal and keeps the current route (%s)", async (failure) => {
+    await bindTestHost();
+    const graph = openMockGraph(new Map([["pages/Failed create.md", "title:: Other page\n\n- Readable body\n"]]));
+    const host = mockPageHost(graph, () => "Create refused");
+    const save = vi.spyOn(backend(), "createWrittenPage");
+    if (failure === "disk full") save.mockRejectedValue(new Error(failure));
+    else save.mockImplementation(host.createWrittenPage);
+    const before = currentRouter().route();
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -921,7 +972,10 @@ describe("QuickSwitcher search syntax help", () => {
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
         && toast.message.includes("Could not create “Failed create”"))).toBe(true));
-      expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Failed create" });
+      expect(currentRouter().route()).toEqual(before);
+      const occupied = await graph.current().page("pages/Failed create.md");
+      expect(occupied.version).toBe(1);
+      expect(occupied.page?.blocks[0]?.raw).toBe("Readable body");
     } finally {
       save.mockRestore();
       dispose();
@@ -934,13 +988,10 @@ describe("QuickSwitcher search syntax help", () => {
     // phantom page whose every edit conflicted (og bench, 2026-09-27).
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    const resolve = vi.spyOn(backend(), "resolvePage")
-      .mockResolvedValue({ kind: "existing", id: "pages/Bench Hub.md", others: [] });
-    const existing: PageRead = {
-      name: "Bench Hub", kind: "page", title: "Bench Hub", pre_block: null, id: "pages/Bench Hub.md",
-      blocks: [{ id: "hub-root", raw: "hub body", collapsed: false, children: [] }],
-    };
-    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(existing);
+    const path = "pages/Bench Hub.md";
+    const graph = openMockGraph(new Map([[path, "- hub body\n"]]));
+    const host = mockPageHost(graph, () => "Create refused");
+    const request = vi.spyOn(backend(), "createWrittenPage").mockImplementation(host.createWrittenPage);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -960,11 +1011,11 @@ describe("QuickSwitcher search syntax help", () => {
         kind: "page", name: "Bench Hub", pageKind: "page", path: "pages/Bench Hub.md",
       }));
       expect(save).not.toHaveBeenCalled();
+      expect((await graph.current().page(path)).version).toBe(1);
       expect(toasts().some((toast) => toast.message.includes("Could not create “bench hub”"))).toBe(false);
     } finally {
       save.mockRestore();
-      resolve.mockRestore();
-      byPath.mockRestore();
+      request.mockRestore();
       dispose();
     }
   });
@@ -974,13 +1025,13 @@ describe("QuickSwitcher search syntax help", () => {
     // can reach it. v0.6.5 created `Nickname.md`; now it opens owners[0].
     await bindTestHost();
     const save = vi.spyOn(backend(), "pageSubmit");
-    const resolve = vi.spyOn(backend(), "resolvePage")
-      .mockResolvedValue({ kind: "alias", owners: ["pages/Owner.md", "pages/Z owner.md"] });
-    const owner: PageRead = {
-      name: "Owner", kind: "page", title: "Owner", pre_block: "alias:: Nickname", id: "pages/Owner.md",
-      blocks: [{ id: "owner-root", raw: "owner body", collapsed: false, children: [] }],
-    };
-    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(owner);
+    const path = "pages/Owner.md";
+    const graph = openMockGraph(new Map([
+      [path, "alias:: Nickname\n\n- owner body\n"],
+      ["pages/Z owner.md", "alias:: Nickname\n\n- later owner\n"],
+    ]));
+    const host = mockPageHost(graph, () => "Create refused");
+    const request = vi.spyOn(backend(), "createWrittenPage").mockImplementation(host.createWrittenPage);
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -999,13 +1050,13 @@ describe("QuickSwitcher search syntax help", () => {
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
         kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md",
       }));
-      expect(resolve).toHaveBeenCalledWith("Nickname", "page");
-      expect(byPath).toHaveBeenCalledWith("pages/Owner.md");
+      expect(request).toHaveBeenCalledWith("Nickname");
+      expect((await graph.current().page(path)).version).toBe(1);
+      expect((await graph.current().page("pages/Nickname.md")).page).toBeNull();
       expect(save).not.toHaveBeenCalled();
     } finally {
       save.mockRestore();
-      resolve.mockRestore();
-      byPath.mockRestore();
+      request.mockRestore();
       dispose();
     }
   });
@@ -1159,7 +1210,7 @@ describe("QuickSwitcher rows with fewer destinations", () => {
 
   it("a Create row creates and opens here on Ctrl-click, and a middle press creates nothing", async () => {
     await bindTestHost();
-    const save = vi.spyOn(backend(), "pageSubmit");
+    const save = vi.spyOn(backend(), "createWrittenPage");
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     const createRow = async (name: string) => {

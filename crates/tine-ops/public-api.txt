@@ -408,6 +408,9 @@ pub fn tine_ops::pages::RewriteBlocked::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for tine_ops::pages::RewriteBlocked
 impl serde_core::ser::Serialize for tine_ops::pages::RewriteBlocked
 pub fn tine_ops::pages::RewriteBlocked::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub enum tine_ops::pages::WrittenCreate
+pub tine_ops::pages::WrittenCreate::File(tine_store::store::page_read::PageRead)
+pub tine_ops::pages::WrittenCreate::Proposed(tine_names::identity::PageId, tine_ops::pages::WrittenProposal)
 pub struct tine_ops::pages::AliasDialog
 pub tine_ops::pages::AliasDialog::component: alloc::vec::Vec<tine_ops::pages::rename_offer::DialogPage>
 pub tine_ops::pages::AliasDialog::merges: alloc::vec::Vec<tine_ops::pages::rename_offer::MergeChoice>
@@ -618,6 +621,10 @@ pub fn tine_ops::pages::TouchedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for tine_ops::pages::TouchedPage
 impl serde_core::ser::Serialize for tine_ops::pages::TouchedPage
 pub fn tine_ops::pages::TouchedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_ops::pages::WrittenProposal
+pub tine_ops::pages::WrittenProposal::day: core::option::Option<tine_store::store::Day>
+pub tine_ops::pages::WrittenProposal::dto: tine_core::model::PageDto
+pub fn tine_ops::pages::create_written(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::pages::WrittenCreate>
 pub fn tine_ops::pages::delete_page_expected(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
 pub fn tine_ops::pages::delete_page_file(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_store::page_host::binding::PageOperation>
 pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
@@ -633,6 +640,7 @@ pub fn tine_ops::pages::rename_would_change(&tine_store::store::Store, &str, &st
 pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>
 pub fn tine_ops::pages::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
+pub fn tine_ops::pages::written_create_target(&tine_store::store::WholeGraph, &str) -> (tine_names::identity::PageId, core::option::Option<tine_ops::pages::WrittenProposal>)
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String

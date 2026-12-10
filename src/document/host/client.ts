@@ -297,11 +297,11 @@ export class HostClient {
    * stays open until every reference is released and no input is pending. A pin
    * also holds host content back from the text (S4), and `commit` is what a
    * freeze awaits before it counts the pin's input (a failed commit fails it). */
-  acquire(name: string, options: { pin?: boolean; commit?: () => Promise<boolean> | boolean } = {}): () => void {
+  acquire(name: string, options: { pin?: boolean; commit?: () => Promise<boolean> | boolean; at?: { path: string; day?: number } } = {}): () => void {
     const page = this.state(name);
     const ref: Acquisition = { pin: !!options.pin, commit: options.commit, page };
     page.refs.add(ref);
-    this.open(page);
+    this.open(page, options.at);
     let released = false;
     return () => {
       if (released) return;
@@ -586,11 +586,13 @@ export class HostClient {
    * token that no longer holds sends the text stale, so it becomes a conflict),
    * submit due now, and return once the answered version is published. */
   async createPage(name: string, dto: PageDto,
-    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null } = {}):
+    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number } } = {}):
     Promise<{ kind: "created"; key: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
       | { kind: "refused"; refusal: PageRefusal | string | null }> {
+    if (options.at && !this.creationSlotMatches(name, options.at.path, true))
+      return { kind: "refused", refusal: "conflict" };
     this.state(name).hint = dto.kind;
-    const release = this.acquire(name);
+    const release = this.acquire(name, { at: options.at });
     try {
       await this.whenIdle(name);
       // The caller's preconditions are rechecked after the open's await (P11).
@@ -598,6 +600,7 @@ export class HostClient {
       if (refused) return { kind: "refused", refusal: refused };
       const page = this.pages.get(name);
       if (!page?.on) return { kind: "refused", refusal: page?.refusal ?? "not-open" };
+      if (options.at && !this.creationSlotMatches(name, options.at.path)) return { kind: "refused", refusal: "conflict" };
       const disk = page.observed?.disk ?? null;
       const expected = options.expected ?? { kind: "no-file" };
       const current = sameToken(disk, expected);
@@ -617,6 +620,13 @@ export class HostClient {
     } finally {
       release();
     }
+  }
+
+  creationSlotMatches(name: string, path: string, opening = false): boolean {
+    const key = this.pages.get(name)?.key;
+    if (key !== path && !(opening && !key)) return false;
+    for (const slot of this.pages.values()) if (slot.name !== name && slot.key === path) return false;
+    return true;
   }
 
   // ------------------------------------------------------------- block watch
@@ -892,7 +902,7 @@ export class HostClient {
     this.install(page, content, version);
   }
 
-  private open(page: Page): void {
+  private open(page: Page, at?: { path: string; day?: number }): void {
     if (page.on || page.phase.kind !== "idle" || this.rebinding) return;
     const facts = this.doc.facts(page.name);
     const known = this.installed.get(page.name);
@@ -902,8 +912,9 @@ export class HostClient {
     page.refusal = null;
     const id = this.nextId++;
     page.phase = { kind: "sending", id, request: "open", editSeq: page.sentSeq, instance: facts?.instance ?? null };
-    void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? null,
-      ...(facts?.proposalDay === undefined ? {} : { proposalDay: facts.proposalDay }) })
+    const proposalDay = !facts?.path && at ? at.day : facts?.proposalDay;
+    void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? at?.path ?? null,
+      ...(proposalDay === undefined ? {} : { proposalDay }) })
       .then((reply) => {
       if (this.pages.get(page.name) !== page || page.phase.kind !== "sending" || page.phase.id !== id) return;
       if ("reason" in reply) { this.admitted(page, id, reply); return; }

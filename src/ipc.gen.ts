@@ -47,6 +47,7 @@ export type ByHandCommand =
   | "copy_image_to_clipboard"
   | "create_graph"
   | "create_graph_verification"
+  | "create_written_page"
   | "debug_info"
   | "debug_log"
   | "default_graph_parent"

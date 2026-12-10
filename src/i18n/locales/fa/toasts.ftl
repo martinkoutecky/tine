@@ -62,7 +62,6 @@ journal-filename-panel-couldn-t-list-journal-files-to-rename = فهرست فای
 journal-filename-panel-couldn-t-rename-them = نامشان تغییر نکرد: { $error }
 property-type-could-not-save-property-type = نوع ویژگی ذخیره نشد: { $error }
 quick-switcher-the-graph-changed-before-the-page-was-created = گراف پیش از ساخته شدن صفحه تغییر کرد. دوباره امتحان کنید.
-quick-switcher-could-not-create-it-will-be-saved-on = «{ $name }» ساخته نشد: { $error }. با نخستین ویرایش شما ذخیره می‌شود.
 quick-switcher-could-not-create = «{ $name }» ساخته نشد: { $error }
 quick-switcher-that-pane-is-no-longer-available-close-this = آن قاب دیگر در دسترس نیست. این جستجو را ببندید و دوباره امتحان کنید.
 sidebar-couldn-t-open-the-graph-picker = انتخابگر گراف باز نشد. ({ $error })

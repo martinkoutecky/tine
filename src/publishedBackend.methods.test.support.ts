@@ -187,6 +187,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "beginDirectCrossPageMove",
   "finishDirectCrossPageMove",
   "copyGuideIntoGraph",
+  "createWrittenPage",
   "setGuideAnnounced",
   "deletePage",
   "renamePage",

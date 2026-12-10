@@ -10,6 +10,7 @@ pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bo
 pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
 pub fn tine_store::host_write::busy(core::option::Option<&'static str>) -> std::io::error::Error
+pub fn tine_store::host_write::draft_failed(&std::io::error::Error) -> bool
 pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
 pub fn tine_store::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::HostOp>
@@ -1703,6 +1704,7 @@ pub fn tine_store::HostInputs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for tine_store::HostInputs
 pub struct tine_store::HostOp
 pub tine_store::HostOp::inputs: core::option::Option<tine_store::HostInputs>
+pub tine_store::HostOp::journal_create: core::option::Option<(tine_names::identity::PageId, tine_store::store::Day)>
 pub tine_store::HostOp::kinds: alloc::vec::Vec<tine_outline::edit_kind::EditKind>
 pub tine_store::HostOp::moves: alloc::vec::Vec<(tine_names::identity::PageId, tine_names::identity::PageId)>
 pub tine_store::HostOp::pages: alloc::vec::Vec<(tine_names::identity::PageId, tine_store::HostEffect, tine_store::HostExpected)>

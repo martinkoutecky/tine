@@ -345,6 +345,9 @@ class TauriBackend implements Backend {
   nameSnapshot() {
     return this.call<string>("name_snapshot");
   }
+  createWrittenPage(name: string) {
+    return this.call<import("./types").PageRead>("create_written_page", { name });
+  }
   pageModified() {
     return this.call<Served<import("./types").PageModified>>("page_modified");
   }

@@ -669,7 +669,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 76)
+## Page host (ceiling: 78)
 # Open admits a physical file that appeared after the caller's read. A journal
 # proposal requires the selected ordinal and vacancy under the writer and
 # must refuse that arrival before taking custody.
@@ -774,6 +774,9 @@ struct page_host::HostOp
 field page_host::HostOp.inputs
 field page_host::HostOp.separate_case_entries
 field page_host::HostOp.pages
+# A written Create carries the interpreted day so apply can reuse the calendar's
+# vacancy check. The path alone cannot recover that day under crossed formats.
+field page_host::HostOp.journal_create
 field page_host::HostOp.moves
 # GS-FIX: apply's return cannot report publications after an Uncertain/Late
 # answer. Its optional in-memory sink records matching bytes at publication.
@@ -821,6 +824,7 @@ fn host_write::rewrite_refusal
 # CLI window and host input failures share this diagnostic.
 fn host_write::unsaved_in_app
 fn host_write::unsaved_page
+fn host_write::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
 ## Re-exports (ceiling: 17)
 # The page and file identity types moved to tine-names (18 -> 17).

@@ -382,6 +382,7 @@ const ORDERED_WRITES: &[&str] = &[
     "page_discard",
     "page_close",
     "save_workspaces",
+    "create_written_page",
     "set_preferred_workflow",
     "set_timetracking_enabled",
     "set_show_brackets",

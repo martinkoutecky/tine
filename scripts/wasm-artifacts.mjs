@@ -41,7 +41,8 @@ export const wasmArtifacts = [
   // Shared visible tag names and source spans measured 4,943,446 core bytes on the merge.
   // Page-header placement and replay in the outline kernel measured 4,951,298 core bytes on the merge.
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_955_613 },
+  // Written-name Create in the browser core measures 4,957,923 bytes.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_959_923 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

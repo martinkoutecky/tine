@@ -42,6 +42,15 @@ impl From<PageRead> for PageWire {
 }
 
 impl PageWire {
+    pub fn from_proposal(id: PageId, day: Option<Day>, doc: PageDto) -> Self {
+        Self {
+            id,
+            day: day.map(|day| day.0),
+            proposed: Some(DayProposal(())),
+            doc,
+        }
+    }
+
     pub(crate) fn from_view(view: &WholeGraph, id: PageId) -> Option<Self> {
         let mut doc = view.page(&id)?;
         doc.read_only = view.page_read_only(&id);
