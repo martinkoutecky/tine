@@ -1,16 +1,12 @@
 //! Final disk observation and cache publication after apply/undo.
 //! Plan and undo records are indexed once; each file inspects only its records.
 use super::*;
+use crate::store::{Landing, Origin};
 use std::collections::HashMap;
 
 pub(super) struct FilePublication {
-    pub(super) changed_any: bool,
     pub(super) spelling_moves: HashSet<FileId>,
     pub(super) publication_errors: Vec<(FileId, IoError)>,
-    pub(super) published_own: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-    pub(super) published_external: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-    /// Own-publication observations handed to the stamp and name index.
-    pub(super) observations: crate::store::PublishedObservations,
 }
 
 impl PagePlan<'_> {
@@ -26,6 +22,7 @@ impl PagePlan<'_> {
         failed: bool,
         rollback: &mut Rollback,
         kept_old: &[FileId],
+        landing: &mut Landing<'_>,
     ) -> FilePublication {
         let spelling_moves: HashSet<FileId> = plans
             .iter()
@@ -44,11 +41,7 @@ impl PagePlan<'_> {
                 }
             }
         }
-        let mut changed_any = false;
         let mut publication_errors = Vec::new();
-        let mut published_own = Vec::new();
-        let mut published_external = Vec::new();
-        let mut observations = crate::store::PublishedObservations::default();
         for (name, baseline) in before {
             let id = FileId::from(name.clone());
             let spelling_move = spelling_moves.contains(&id);
@@ -110,9 +103,7 @@ impl PagePlan<'_> {
             };
             if let (Some(stamp), Some(bytes)) = (stamped, &now) {
                 let rev = FileRev::from_bytes(bytes);
-                observations
-                    .stamps
-                    .insert(id.clone(), stamp.with_rev(Some(rev)));
+                landing.stamped(&id, stamp.with_rev(Some(rev)));
             }
             let own_final = file_undos.get(&id).into_iter().flatten().any(|record| {
                 #[cfg(feature = "test-faults")]
@@ -132,86 +123,43 @@ impl PagePlan<'_> {
                     _ => false,
                 }
             });
-            if failed && baseline.is_none() && now.is_some() && !own_final {
-                if !rollback.kept_external.iter().any(|(kept, _)| *kept == id) {
-                    rollback.kept_external.push((id.clone(), None));
-                }
-            }
-            if failed
-                && baseline
-                    .as_ref()
-                    .is_some_and(|old| now.as_ref() != Some(old))
-            {
+            let changed_after_failure = failed && now.as_ref() != baseline.as_ref();
+            if changed_after_failure {
                 if now.is_some()
                     && !own_final
                     && !rollback.kept_external.iter().any(|(kept, _)| *kept == id)
                 {
                     rollback.kept_external.push((id.clone(), None));
                 }
-                if !kept_old.contains(&id) {
-                    self.preserve_old(&id, baseline.as_ref().unwrap(), rollback);
+                if let Some(old) = baseline {
+                    if !kept_old.contains(&id) {
+                        self.preserve_old(&id, old, rollback);
+                    }
                 }
             }
-            self.store.watch.settle_asset(&path);
-            if now.as_ref() != baseline.as_ref() {
-                let kind = match (baseline, &now) {
-                    (None, Some(_)) => ChangeKind::Created,
-                    (Some(_), None) => ChangeKind::Removed,
-                    _ => ChangeKind::Modified,
-                };
-                let tuple = (
-                    id.clone(),
-                    kind,
-                    now.as_ref().map(|bytes| FileRev::from_bytes(bytes)),
-                );
-                let external_after_undo = failed
-                    && (rollback
+            let external_after_undo = changed_after_failure
+                && (!own_final
+                    || rollback
                         .kept_external
                         .iter()
-                        .any(|(kept, recovery)| kept == &id && recovery.is_none())
-                        || !own_final);
-                if external_after_undo {
-                    published_external.push(tuple);
-                } else {
-                    published_own.push(tuple);
-                }
-            }
-            if self.page(&id) {
-                if now.as_ref() != baseline.as_ref() {
-                    changed_any = true;
-                    // A held page's host publishes its index, and
-                    // its row comes from those bytes (A-V4, (G)).
-                    let graph = &self.store.graph;
-                    let owned = graph.held_key(&path).and_then(|key| {
-                        let bytes = now.as_deref().map(std::sync::Arc::from);
-                        graph.publish_owned(&key, bytes, None).ok()
-                    });
-                    let entry = match owned {
-                        Some(entry) => entry,
-                        None => graph.transaction_publish_page_inner(
-                            &path,
-                            now.as_deref(),
-                            None,
-                            baseline.is_none() || now.is_none(),
-                        ),
-                    };
-                    if let Some(entry) = entry {
-                        observations.entries.insert(id.clone(), entry);
-                    }
-                } else {
-                    self.store.graph.transaction_clear_page_marker(&path);
-                }
-            } else if now.as_ref() != baseline.as_ref() {
-                changed_any = true;
-            }
+                        .any(|(kept, recovery)| kept == &id && recovery.is_none()));
+            let origin = if external_after_undo {
+                Origin::External
+            } else {
+                Origin::Own
+            };
+            landing.observed(
+                &id,
+                &path,
+                self.page(&id),
+                baseline.as_deref(),
+                now.as_deref(),
+                origin,
+            );
         }
         FilePublication {
-            changed_any,
             spelling_moves,
             publication_errors,
-            published_own,
-            published_external,
-            observations,
         }
     }
 }

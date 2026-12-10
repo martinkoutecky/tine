@@ -946,18 +946,12 @@ pub(crate) fn launch_from(
     let publish_began = Instant::now();
     // The cold load's containment backstop (`first_view`).
     super::first_view::contain_index_publication(graph, load, || {
-        changes.publish_with(
-            Origin::External,
-            found.files,
-            found.config_changed,
-            found.pages,
-            || {
-                let mut status = load.status.lock().unwrap();
-                if matches!(*status, LoadStatus::Loading) {
-                    status.record_ready(graph, publish_began);
-                }
-            },
-        );
+        changes.publish_with(Origin::External, found.files, found.config_changed, || {
+            let mut status = load.status.lock().unwrap();
+            if matches!(*status, LoadStatus::Loading) {
+                status.record_ready(graph, publish_began);
+            }
+        });
     });
     load.ready.notify_all();
     let _ = wake.send(());
