@@ -155,7 +155,7 @@ pub(super) fn check(
         Err(_) if unchanged => Ok(()),
         Err(_)
             if old == new
-                && !tine_core::concord_queue::vcs_conflict_markers(text, format).is_empty() =>
+                && !tine_core::vcs_markers::vcs_conflict_markers(text, format).is_empty() =>
         {
             Ok(())
         }

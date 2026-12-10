@@ -1,5 +1,5 @@
 //! I-4/I-22: fixed byte-prefix probes must use checked `str::get`, as in
-//! tine-core/src/sync_diff.rs::without_id_line. Length alone proves no UTF-8 boundary.
+//! tine-pagehost/src/sync_diff.rs::without_id_line. Length alone proves no UTF-8 boundary.
 use quote::ToTokens;
 use std::{collections::HashSet, fs, path::Path};
 use syn::{
@@ -99,7 +99,7 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
         scan(&root.join(source), &mut violations);
     }
     assert!(violations.is_empty(), "I-4/I-22: byte length does not prove a UTF-8 boundary; \
-        probe fixed text prefixes through str::get, as in tine-core/src/sync_diff.rs::without_id_line. \
+        probe fixed text prefixes through str::get, as in tine-pagehost/src/sync_diff.rs::without_id_line. \
         Byte buffers are safe. Found: {violations:#?}");
 }
 

@@ -22,9 +22,9 @@
 //! Similarity pairing is exact for ordinary gaps and falls back to a linear,
 //! no-data-loss alignment when a gap would require excessive pair comparisons.
 
-use crate::doc::{parse_page, DocBlock, Document};
 use serde::{Deserialize, Serialize};
 use tine_base::format::Format;
+use tine_core::doc::{parse_page, DocBlock, Document};
 
 /// One side of a diff row — enough for the UI to render (full `raw`, the UI
 /// emphasizes its first line) and for a human to judge the hunk.
@@ -42,7 +42,7 @@ impl BlockView {
     fn of(b: &DocBlock) -> Self {
         BlockView {
             uuid: b.property("id").unwrap_or_default(),
-            text: b.raw.to_string(),
+            text: b.raw().to_string(),
             child_count: b.children.len(),
         }
     }
@@ -170,7 +170,10 @@ pub fn diff_blocks(mine: &[DocBlock], theirs: &[DocBlock]) -> Vec<DiffRow> {
 }
 
 /// Build the full page-level diff, including the pre-block comparison.
-pub fn diff_docs(mine: &crate::doc::Document, theirs: &crate::doc::Document) -> SyncConflictDiff {
+pub fn diff_docs(
+    mine: &tine_core::doc::Document,
+    theirs: &tine_core::doc::Document,
+) -> SyncConflictDiff {
     let rows = diff_blocks(&mine.roots, &theirs.roots);
     page_diff(mine, theirs, rows, false)
 }
@@ -215,10 +218,10 @@ fn page_diff(
 /// may carry a proposal (still `BothChanged` under a real base) and never
 /// changes a verdict.
 pub fn diff3_docs(
-    base: &crate::doc::Document,
-    mine: &crate::doc::Document,
-    theirs: &crate::doc::Document,
-    artifact: Option<&crate::doc::Document>,
+    base: &tine_core::doc::Document,
+    mine: &tine_core::doc::Document,
+    theirs: &tine_core::doc::Document,
+    artifact: Option<&tine_core::doc::Document>,
 ) -> SyncConflictDiff {
     let nodes = align_nodes(&mine.roots, &theirs.roots, "");
     let mut rows = nodes_to_rows(&nodes);
@@ -416,10 +419,10 @@ fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
                 }
                 // The row decision picks this block's BODY (children have their
                 // own rows), so classify the body only.
-                if mine.raw != theirs.raw {
+                if mine.raw() != theirs.raw() {
                     let (base_mine, base_theirs) = proposals.base.pair(mine, theirs);
-                    let mine_changed = base_mine.is_none_or(|b| b.raw != mine.raw);
-                    let theirs_changed = base_theirs.is_none_or(|b| b.raw != theirs.raw);
+                    let mine_changed = base_mine.is_none_or(|b| b.raw() != mine.raw());
+                    let theirs_changed = base_theirs.is_none_or(|b| b.raw() != theirs.raw());
                     let (verdict, suggestion) = match (mine_changed, theirs_changed) {
                         (true, false) => (Diff3Verdict::MineOnly, Some("mine")),
                         (false, true) => (Diff3Verdict::TheirsOnly, Some("theirs")),
@@ -488,11 +491,11 @@ fn merged_body(
     theirs: &DocBlock,
 ) -> Option<String> {
     let (base_mine, base_theirs) = (base_mine?, base_theirs?);
-    if base_mine.raw != base_theirs.raw {
+    if base_mine.raw() != base_theirs.raw() {
         return None;
     }
-    let text = crate::text_merge::merge_disjoint(&base_mine.raw, &mine.raw, &theirs.raw)?;
-    merged_body_is_valid(&text, mine.is_org).then_some(text)
+    let text = crate::text_merge::merge_disjoint(base_mine.raw(), mine.raw(), theirs.raw())?;
+    merged_body_is_valid(&text, mine.is_org()).then_some(text)
 }
 
 /// The merge tool's own proposed body for one aligned `BothChanged` pair, or
@@ -513,14 +516,14 @@ fn artifact_body(
     theirs: &DocBlock,
 ) -> Option<String> {
     let (art_mine, art_theirs) = (art_mine?, art_theirs?);
-    if art_mine.raw != art_theirs.raw {
+    if art_mine.raw() != art_theirs.raw() {
         return None;
     }
-    let text = &art_mine.raw;
-    if *text == mine.raw || *text == theirs.raw {
+    let text = art_mine.raw();
+    if text == mine.raw() || text == theirs.raw() {
         return None;
     }
-    merged_body_is_valid(text, mine.is_org).then(|| text.to_string())
+    merged_body_is_valid(text, mine.is_org()).then(|| text.to_string())
 }
 
 /// Whether a merged body still IS one block: serialized the way the page
@@ -540,18 +543,18 @@ fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
         return false;
     }
     let mut block = DocBlock::new(merged.to_string());
-    block.is_org = is_org;
-    let doc = crate::doc::Document {
+    block.set_org(is_org);
+    let doc = tine_core::doc::Document {
         pre_block: None,
         roots: vec![block],
         org: is_org,
     };
     let serialized = if is_org {
-        crate::org::serialize_org(&doc)
+        tine_core::org::serialize_org(&doc)
     } else {
-        crate::doc::serialize(&doc)
+        tine_core::doc::serialize(&doc)
     };
-    if is_org && !crate::org::org_round_trips(&serialized) {
+    if is_org && !tine_core::org::org_round_trips(&serialized) {
         return false;
     }
     let format = if is_org { Format::Org } else { Format::Md };
@@ -1118,14 +1121,14 @@ fn refused(row: &str, reason: &'static str) -> MergeRefused {
 
 /// A block with `side`'s own body but the given (already-merged) children.
 fn rebuild(side: &DocBlock, children: Vec<DocBlock>) -> DocBlock {
-    rebuild_with_raw(side, side.raw.to_string(), children)
+    rebuild_with_raw(side, side.raw().to_string(), children)
 }
 
 /// [`rebuild`] with an explicit body — the merged-decision shape. The format
 /// still comes from `side`, since a merge never crosses page formats.
 fn rebuild_with_raw(side: &DocBlock, raw: String, children: Vec<DocBlock>) -> DocBlock {
     let mut b = DocBlock::new(raw);
-    b.is_org = side.is_org;
+    b.set_org(side.is_org());
     b.children = children;
     b
 }
@@ -1152,13 +1155,13 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
                     )
                     .expect("parsed copy")
             } else {
-                b.raw.to_string()
+                b.raw().to_string()
             }
         }
-        None => b.raw.to_string(),
+        None => b.raw().to_string(),
     };
     let mut nb = DocBlock::new(raw);
-    nb.is_org = b.is_org;
+    nb.set_org(b.is_org());
     nb.children = b
         .children
         .iter()
@@ -1318,7 +1321,7 @@ fn anchor_fingerprint(block: &DocBlock) -> u64 {
     if let Some(id) = persisted_id(block) {
         return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
     }
-    let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw.as_bytes());
+    let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw().as_bytes());
     for child in &block.children {
         hash = fnv1a64_extend(hash, &anchor_fingerprint(child).to_le_bytes());
     }
