@@ -46,6 +46,7 @@ const PASS_THROUGH: Record<string, [number, string]> = {
   "crates/lsdoc-wasm/src/lib.rs": [1, "the wasm bridge of the one property writer: the window's key"],
   "crates/tine-owner/src/properties.rs": [1, "`tine prop set BLOCK key value`: the key the CLI user names"],
   "crates/tine-outline/src/page_property_edit.rs": [1, "the shared page-property form/owner writer: the user's key"],
+  "crates/tine-outline/src/editor_text.rs": [2, "paste translation writes the source block's parser-accepted keys in the destination format"],
   "src/components/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
   "src/components/FormulaEditor.tsx": [2, "`tine.formula.<name>` for the user's formula name"],
   "src/query/QueryMacro.tsx": [3, "query view keys from its `tine.*` writes table and displayPropertyPatch"],
@@ -55,7 +56,6 @@ const PASS_THROUGH: Record<string, [number, string]> = {
   "src/sheet/SheetTable.tsx": [2, "removes a `tine.formula.*` / `tine.fields` home key"],
   "src/document/convert.ts": [1, "queryBlockRaw: keys from appendQueryBlock callers (checked there)"],
   "src/document/edits/identity.ts": [1, "Org identity writer: `id`/`custom-id` from its caller"],
-  "src/document/edits/paste.ts": [2, "paste keeps the pasted block's own properties"],
   "src/document/edits/properties.ts": [7, "the generic writers themselves (setBlockProperty, setCellProperty, setPageProperty, toggle), including the exact and ordinary block property requests"],
   "src/document/edits/propertyDeclaration.ts": [1, "property declaration page: the user's key"],
   "src/editor/editorCompletions.ts": [1, "both editors' property autocomplete inserts the key the user picked"],
@@ -154,6 +154,10 @@ function rustSites(): { sites: Site[]; consts: Map<string, string> } {
   for (const file of files) {
     const text = stripRustTests(stripComments(fs.readFileSync(file, "utf8")));
     const rel = path.relative(ROOT, file).split(path.sep).join("/");
+    if (rel === "crates/tine-outline/src/editor_text.rs") {
+      for (const [, md, org] of text.matchAll(/format!\("(?:\{(\w+)\}::|:\{(\w+)\}:) /g))
+        sites.push({ file: rel, kind: "paste property row", expr: md ?? org });
+    }
     for (const m of text.matchAll(/pub(?:\([a-z]+\))?\s+const\s+([A-Z][A-Z0-9_]*)\s*:\s*&str\s*=\s*("[^"]*")\s*;/g)) consts.set(m[1], m[2]);
     for (const [re, kind] of patterns) for (const m of text.matchAll(re)) {
       const literal = kind.endsWith("literal");

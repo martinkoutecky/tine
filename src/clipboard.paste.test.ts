@@ -199,14 +199,11 @@ describe("clipboard payload insertion and identity validation", () => {
     deleteBlock("cut-key");
     const pasted = await paste();
     expect(pasted).toBeTruthy();
-    if (authored) expect(pasted).toBe(ID1);
-    else {
-      expect(pasted).not.toBe(ID1);
-      expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
-    }
+    expect(pasted).not.toBe(ID1);
+    expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
     expect(await flushPage("Target")).toBe(true);
     const target = files.get("Target")!.blocks;
-    expect(target[1].raw).toBe(authored ? `cut\n${row}` : "cut");
+    expect(target[1].raw).toBe("cut");
     expect(target[2].children[0].raw).toBe(holderRaw);
   });
 

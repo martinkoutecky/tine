@@ -23,12 +23,10 @@
  * of its callback into one undo step; it does not span awaits. A new intent
  * lives in the matching `edits/*.ts` file. In-memory-only changes (no save, no undo):
  * `revealNode` (expand for find) and the page-header edit begin/finish pair.
- * `lookupOutlinePasteIds` prepares an ID-bearing ordinary paste by checking
- * loaded blocks and backend ID lookups in chunks of at most 128 IDs. Each lookup
- * can scan graph pages in memory and read pages for IDs it cannot place; paid per explicit paste
- * that carries IDs, never per keystroke or save;
- * it returns null when the target graph changes and strips uncertain IDs on a
- * lookup failure. The caller needs no knowledge of which pages are loaded.
+ * `lookupOutlinePasteIds` asks the host about the incoming ID claims in batches
+ * of up to 128. It returns null when the target changes and treats uncertain
+ * IDs as held on lookup failure. The insert checks loaded holders and applies
+ * the kernel's answer in the same synchronous edit.
  * `blockPositionRef` and `settleBlockRef` let a saved session name an ID-less
  * zoomed block by position: navigation never writes an `id::`. `persistBlockRefTarget`
  * stamps the target ID and edits the source only once the target's published

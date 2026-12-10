@@ -17,7 +17,7 @@ import { createSignal } from "solid-js";
 import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
-import type { OutlineNode } from "../text/outline";
+import type { OutlineNode } from "../text";
 import { ParseRetention } from "./parseRetention";
 import { base64ToBytes } from "./wasmBytes";
 

@@ -2,13 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { unwrap } from "solid-js/store";
 import { backend } from "../backend";
 import { loadBrowserCore } from "../browserCore";
-import * as identities from "../blockIdentity";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload } from "../clipboard";
 import { installDiskHost } from "../diskHost.test.support";
 import { templateToOutline } from "../editor/templateVars";
 import { setGraphMeta } from "../graphSession";
 import { msg } from "../i18n";
-import { clearParseCache } from "../render/parse";
+import * as parser from "../render/parse";
 import { BUILTIN_HIDE } from "../text";
 import type { Format, PageDto, PageRead } from "../types";
 import {
@@ -42,7 +41,7 @@ const claim = (raw: string, id: string, format: Format = "md") => format === "md
   ? `${raw}\nid:: ${id}`
   : `${raw}\n:PROPERTIES:\n:id: ${id}\n:END:`;
 
-// Develop's collision walk. Its per-node read cache has no effect on the answer.
+// Full collision walk to check the index's incremental updates.
 function scanLoadedHolders(incomingIds: readonly string[]): Set<string> {
   const collisions = new Set<string>();
   if (!incomingIds.length) return collisions;
@@ -50,8 +49,8 @@ function scanLoadedHolders(incomingIds: readonly string[]): Set<string> {
   for (const [key, node] of Object.entries(doc.byId)) {
     if (node) {
       loaded.add(key.toLowerCase());
-      for (const identity of identities.acceptedBlockIdentityClaims(node.raw, formatForPage(node.page))) {
-        loaded.add(identity.toLowerCase());
+      for (const identity of parser.pasteIds([block(node.raw)], formatForPage(node.page)) ?? []) {
+        loaded.add(identity);
       }
     }
   }
@@ -374,7 +373,7 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   const active = filed("Active", "md", [dto("active"), dto("sibling")]);
   expect(loadRoutedPage(active)).toBeNull();
   expect(loadedHolders([ID])).toEqual(new Set());
-  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  const reads = vi.spyOn(parser, "pasteIds");
   const checkReads = (count: number) => {
     const entries = vi.spyOn(Object, "entries");
     try {
@@ -389,13 +388,15 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   setRaw("active", claim("Active", ID));
   expect(reads).not.toHaveBeenCalled();
   checkReads(1);
-  clearParseCache();
+  expect(insertEmptyChildBlock("active", 0)).toBeTruthy();
+  checkReads(0);
+  parser.clearParseCache();
   checkReads(0);
   expect(insertEmptyChildBlock("active", 0)).toBeTruthy();
-  checkReads(3);
+  checkReads(1);
 
   expect(ensurePageLoaded(filed("Added", "md"))).toBeNull();
-  checkReads(1);
+  checkReads(0);
   expect(doc.pages).toHaveLength(80);
   expect(ensurePageLoaded(filed("Blank", "md", []))).toBeNull();
   expect(pageByName("Other0")).toBeUndefined();
@@ -422,7 +423,7 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   reads.mockClear();
   expect(await flushPage("Draft")).toBe(true);
   expect(pageByName("Draft")?.id).toBeTruthy();
-  checkReads(1);
+  checkReads(0);
   checkReads(0);
 });
 
@@ -430,7 +431,7 @@ it("rebuilds at the next read after more than 512 distinct text writes", () => {
   const blocks = Array.from({ length: 513 }, (_, i) => dto(`row-${i}`));
   expect(loadRoutedPage(filed("Bulk", "md", blocks))).toBeNull();
   expect(loadedHolders([ID])).toEqual(new Set());
-  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  const reads = vi.spyOn(parser, "pasteIds");
   for (const { id } of blocks) model.setDoc("byId", id, "raw", claim(id, ID));
   expect(reads).not.toHaveBeenCalled();
   expect(loadedHolders([ID])).toEqual(new Set([ID]));
@@ -438,4 +439,14 @@ it("rebuilds at the next read after more than 512 distinct text writes", () => {
   reads.mockClear();
   expect(loadedHolders([ID])).toEqual(new Set([ID]));
   expect(reads).not.toHaveBeenCalled();
+});
+
+it.each(["md", "org"] as const)("reads a %s id with a 64K whitespace run in linear time", (format) => {
+  const id = `x${" ".repeat(65_536)}y`;
+  expect(loadRoutedPage(filed("Long", format, [dto("row", claim("T", id, format))]))).toBeNull();
+  const started = performance.now();
+  const claims = loadedHolders([id]);
+  const elapsed = performance.now() - started;
+  expect(claims).toEqual(new Set([id]));
+  expect(elapsed).toBeLessThan(250);
 });

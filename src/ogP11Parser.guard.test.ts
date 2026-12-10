@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
+import { callsImported } from "./tests/sourceOwnership";
 
 function structuralRegexes(source: string): string[] {
   const file = ts.createSourceFile("paste.ts", source, ts.ScriptTarget.Latest, true);
@@ -14,10 +15,11 @@ function structuralRegexes(source: string): string[] {
 }
 
 describe("OG-P11 parser ownership", () => {
-  it("I-12: clipboard property acceptance belongs to render/parse.ts blockRegions", () => {
-    const source = readFileSync("src/document/edits/paste.ts", "utf8");
-    expect(structuralRegexes(source)).toEqual([]);
-    expect(source).toContain("blockRegions(raw, format)");
+  it("I-12: clipboard ID claims come from the outline kernel's parser", () => {
+    const path = "src/document/edits/paste.ts";
+    expect(structuralRegexes(readFileSync(path, "utf8"))).toEqual([]);
+    expect(callsImported(path, "pasteIds", "src/render/parse")).toBe(true);
+    expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("block_regions::parse(&node.raw, from_org)");
   });
   it("detects an ASCII property scanner planted back in the client", () => {
     expect(structuralRegexes("const key = /^([A-Za-z0-9_]+)::/.exec(raw);")).toHaveLength(1);
