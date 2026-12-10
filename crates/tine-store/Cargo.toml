@@ -6,9 +6,11 @@ edition.workspace = true
 license.workspace = true
 
 [features]
+ts = ["dep:ts-rs", "tine-core/ts", "tine-query/ts"]
 test-faults = ["tine-base/test-faults", "tine-core/test-faults", "tine-files/test-faults", "tine-names/test-faults"]
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-files = { path = "../tine-files" }
 tine-config = { path = "../tine-config" }

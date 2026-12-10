@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", content = "time", rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Changed {
     Committed(i64),
     Uncommitted,
@@ -12,6 +13,7 @@ pub enum Changed {
 }
 
 #[derive(Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BlockChanged {
     block_path: BlockPath,
     changed: Changed,

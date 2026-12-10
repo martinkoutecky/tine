@@ -1,6 +1,7 @@
 import { pageTarget } from "./routeTypes";
 import { requestAppQuit } from "./appQuit";
-import { bindingAlternatives, type ShortcutBinding } from "./shortcutBindings";
+import { bindingAlternatives } from "./shortcutBindings";
+import type { ShortcutBinding } from "./ipc.gen";
 import { installMouseHistory } from "./mouseHistory";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";

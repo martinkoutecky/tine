@@ -5,7 +5,8 @@ import { backend } from "../backend";
 import { installMainViewportLayout } from "../viewportClass";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
-import type { PageEntry, PageInventoryEntry } from "../types";
+import type { PageEntry } from "../types";
+import type { PageInventoryEntryWire } from "../ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
@@ -82,14 +83,14 @@ describe("GH #161 successful left-navigation boundary", () => {
       ...Array.from({ length: 303 }, (_, index) => page(`Filler ${String(index).padStart(3, "0")}`)),
     ];
     // Each row carries the tree parent the store answers.
-    const entries: PageInventoryEntry[] = pages.map((row) => withOrdinaryParent({
+    const entries: PageInventoryEntryWire[] = pages.map((row) => withOrdinaryParent({
       key: row.name.toLowerCase(),
       name: row.name,
       is_journal: false,
       day: null,
       target: { kind: "existing", id: row.path, others: [] },
     }));
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
     vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
       { name: "Known graph", path: "/graphs/known", display_path: "/graphs/known" },
     ]);

@@ -147,6 +147,15 @@ struct Classified {
 }
 
 fn classify(raw: &str, is_org: bool, regions: &BlockRegions, hide: &HidePolicy) -> Classified {
+    classify_in_context(raw, is_org, regions, (hide, has_comment_quote(regions)))
+}
+
+fn classify_in_context(
+    raw: &str,
+    is_org: bool,
+    regions: &BlockRegions,
+    (hide, comment): (&HidePolicy, bool),
+) -> Classified {
     let mut lines = Vec::new();
     let mut start = 0;
     for (at, _) in raw.match_indices('\n') {
@@ -165,7 +174,6 @@ fn classify(raw: &str, is_org: bool, regions: &BlockRegions, hide: &HidePolicy) 
         (regions.properties.iter())
             .filter(|p| p.primary && !regions.opaque_regions.contains(&p.region))
     };
-    let comment = has_comment_quote(regions);
     // Unlike OG remove-built-in-properties' first-match line scan, hide every
     // accepted duplicate and never strip fenced examples. Carry original bytes
     // through the join instead of rebuilding OG's normalized property strings.
@@ -206,7 +214,10 @@ pub fn split_with(
     regions: &BlockRegions,
     hide: &HidePolicy,
 ) -> EditorText {
-    let c = classify(raw, is_org, regions, hide);
+    classified_text(raw, &classify(raw, is_org, regions, hide))
+}
+
+fn classified_text(raw: &str, c: &Classified) -> EditorText {
     let mut visible: Vec<&str> = Vec::new();
     let mut hidden: Vec<&str> = Vec::new();
     for (&(s, e), class) in c.lines.iter().zip(&c.class) {
@@ -236,7 +247,10 @@ pub fn raw_to_visible_with(
     hide: &HidePolicy,
     raw_offset: usize,
 ) -> usize {
-    let c = classify(raw, is_org, regions, hide);
+    classified_offset(raw, &classify(raw, is_org, regions, hide), raw_offset)
+}
+
+fn classified_offset(raw: &str, c: &Classified, raw_offset: usize) -> usize {
     let target = floor_boundary(raw, raw_offset.min(raw.len()));
     let mut visible_len = 0;
     let mut any_visible = false;
@@ -919,7 +933,8 @@ pub(crate) fn editor_caret(raw: &str, is_org: bool, hide: &HidePolicy, raw_offse
 }
 
 /// Where Enter at a raw offset cuts a block's editor text, and the texts the
-/// two sides get. A caret on either side of a line break cuts at that break.
+/// two sides get. The caret counts bytes of the live layout; the settled raw
+/// owns the retained metadata. A caret on either side of a break cuts at it.
 pub(crate) struct Cut<'a> {
     raw: &'a str,
     is_org: bool,
@@ -938,24 +953,32 @@ pub(crate) struct Cut<'a> {
 }
 
 impl<'a> Cut<'a> {
-    pub(crate) fn at(raw: &'a str, is_org: bool, hide: &'a HidePolicy, raw_offset: usize) -> Self {
-        let regions = block_regions::parse(raw, is_org);
-        let et = split_with(raw, is_org, &regions, hide);
-        let offset = raw_to_visible_with(raw, is_org, &regions, hide, raw_offset);
+    pub(crate) fn at(raw: &'a str, live: &str, org: bool, hide: &'a HidePolicy, at: usize) -> Self {
+        let regions = block_regions::parse(live, org);
+        let saved = (!std::ptr::eq(live, raw)).then(|| block_regions::parse(raw, org));
+        let comment = has_comment_quote(saved.as_ref().unwrap_or(&regions));
+        let classified = classify_in_context(live, org, &regions, (hide, comment));
+        let mut et = classified_text(live, &classified);
+        if let Some(saved) = saved {
+            et.hidden = split_with(raw, org, &saved, hide).hidden;
+        }
+        let offset = classified_offset(live, &classified, at);
         let visible = et.visible.as_bytes();
         let boundary_before = offset < visible.len() && visible[offset] == b'\n';
         let boundary_after = offset > 0 && visible[offset - 1] == b'\n';
-        let split_before = if boundary_after { offset - 1 } else { offset };
-        let split_after = if !boundary_after && boundary_before {
-            offset + 1
-        } else {
-            offset
-        };
+        let advance = usize::from(boundary_before && !boundary_after);
+        let split_before = offset - usize::from(boundary_after);
+        let split_after = offset + advance;
         let head = js_blank(&et.visible[..split_before]) && !js_blank(&et.visible[split_after..]);
-        let keeps_title_line = head && regions.planning.iter().any(|p| p.line.0 == raw_offset);
+        let keeps_title_line = head && regions.planning.iter().any(|p| p.line.0 == at + advance);
+        let (split_before, split_after) = if keeps_title_line {
+            (offset, offset)
+        } else {
+            (split_before, split_after)
+        };
         Cut {
             raw,
-            is_org,
+            is_org: org,
             hide,
             et,
             offset,
@@ -1005,8 +1028,11 @@ impl<'a> Cut<'a> {
     /// The new block's text: the text after the cut (nothing on a blank head),
     /// with the list type of a numbered item (OG inherits
     /// `:logseq.order-list-type`).
-    pub(crate) fn split_off(&self) -> Result<String, Refusal> {
+    pub(crate) fn split_off(&self, plain_child: bool) -> Result<String, Refusal> {
         let text = if self.head { "" } else { self.after() };
+        if plain_child {
+            return Ok(text.to_string());
+        }
         use crate::block_text::{declared_properties, own_numbered, text_format};
         let block = tine_text::BlockText::titled(self.raw, text_format(self.is_org));
         if own_numbered(declared_properties(&block)) {
@@ -1179,13 +1205,13 @@ mod tests {
                 ("\u{85}number\u{85}", false),
             ] {
                 let raw = with_list_type("item", org, Some(value)).expect("editable block");
-                let cut = Cut::at(&raw, org, &HidePolicy::Builtin, 1);
+                let cut = Cut::at(&raw, &raw, org, &HidePolicy::Builtin, 1);
                 let expected = if numbered {
                     with_own_numbered("tem", org, true).expect("editable block")
                 } else {
                     "tem".into()
                 };
-                assert_eq!(cut.split_off().expect("editable block"), expected);
+                assert_eq!(cut.split_off(false).expect("editable block"), expected);
             }
         }
     }

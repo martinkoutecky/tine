@@ -1,8 +1,10 @@
 import { pageTarget } from "./routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
-import type { GraphFolderPickResult, PreparedGraphFolder, LoadGraphResult } from "./backend";
-import type { GraphMeta, JournalDayAnswer, PageDto, PageRead } from "./types";
+import type { GraphFolderPickResult, PreparedGraphFolder } from "./backend";
+import type { Backend, LoadGraphResult } from "./backendInterface";
+import type { GraphMeta } from "./ipc.gen";
+import type { JournalDayAnswer, PageDto, PageRead } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import type { Unsettled } from "./document";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
@@ -11,7 +13,7 @@ import { expectOrderedIn } from "./testOrder.test.support";
 const toastLabel = (text: string | UiText) => typeof text === "string" ? text : renderEnglish(text);
 
 const META: GraphMeta = {
-  ...GRAPH_CONFIG_DEFAULTS, display_root: "/tmp/template-graph",
+  ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
   preferred_workflow: "now",
   shortcuts: {},
@@ -60,11 +62,11 @@ async function loadHarness(
     confirm: vi.fn(async () => confirm),
     loadGraph: vi.fn(async (): Promise<LoadGraphResult> => ({ kind: "loaded", meta: META, binding_generation: 1 })),
     pickFolder: vi.fn(async () => "/tmp"),
-    pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled" }),
+    pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled", path: null }),
     prepareGraphFolder: vi.fn(async (_path: string): Promise<PreparedGraphFolder> => ({ status: "ready", location: "local" })),
     defaultGraphParent: vi.fn(async () => "/tmp"),
     suggestGraphName: vi.fn(async () => "notes"),
-    createGraph: vi.fn(async (): Promise<string | { root: string; display_root: string }> => META.root),
+    createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
     getPage: vi.fn(async () => existing),
     journalDay: vi.fn(async (_day: number) => templateJournal(existing, journal?.journalTitle())),
     resolvePage: vi.fn(async () => ({ kind: "absent" as const, id: "journals/2026_07_10.md" })),
@@ -148,6 +150,7 @@ async function loadHarness(
   vi.doMock("./graphSession", () => ({
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
+    graphConfig: () => meta ?? GRAPH_CONFIG_DEFAULTS,
     graphEpoch: () => 0,
     bumpGraphEpoch: () => { events.push("bump-epoch"); onEpoch?.(); },
     bumpPageInventoryRev: () => { events.push("bump-inventory"); },
@@ -245,7 +248,8 @@ it("keeps canonical graph identity and an open workspace when reopening the curr
   expect(localStorage.getItem("tine.graphPath")).toBe(root);
   let workspaceVisible = true;
   harness.closeAllWorkspaceWindows.mockImplementation(() => { workspaceVisible = false; });
-  harness.api.loadGraph.mockResolvedValue({ kind: "already_current", meta: { ...META, root, display_root }, binding_generation: 1 });
+  harness.api.loadGraph.mockResolvedValue({ kind: "already_current", meta: { ...META, root, display_root }, binding_generation: 1,
+    config_problem: null, draft_status: null, published_rev: null });
   await expect(harness.loadGraphPath(root)).resolves.toEqual({ kind: "already_current", root });
   expect(workspaceVisible).toBe(true);
 });
@@ -318,7 +322,7 @@ describe("mobile graph folder picker", () => {
 
   it("shows a clear refusal when iOS returns an outside-container folder", async () => {
     const harness = await loadHarness(null, undefined, true, false, undefined, undefined,
-      { platform: "ios", pickerResult: { status: "refused" } });
+      { platform: "ios", pickerResult: { status: "refused", path: null } });
 
     await expect(harness.switchGraph()).resolves.toEqual({ kind: "aborted" });
     expect(harness.api.loadGraph).not.toHaveBeenCalled();
@@ -391,7 +395,8 @@ describe("GH #621 graph creation messages", () => {
   it("recognizes an already-current graph as open", async () => {
     const h = await loadHarness(null);
     await h.loadGraphPath(META.root);
-    h.api.loadGraph.mockResolvedValue({ kind: "already_current", meta: META, binding_generation: 1 });
+    h.api.loadGraph.mockResolvedValue({ kind: "already_current", meta: META, binding_generation: 1,
+      config_problem: null, draft_status: null, published_rev: null });
     await expect(h.createNewGraph()).resolves.toEqual({ kind: "already_current", root: META.root });
     const { toasts } = await import("./toasts");
     expect(toasts().at(-1)).toMatchObject({ kind: "success", message: `Created the graph at ${META.root}. It is already open.` });
@@ -496,7 +501,7 @@ describe("GH #630 Android picker outcomes", () => {
   it("explains the local-folder requirement for an unresolved provider", async () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android" });
     // Native transport passes status through the existing Rust DTO unchanged.
-    h.api.pickGraphFolder.mockResolvedValue({ status: "local-folder-required" });
+    h.api.pickGraphFolder.mockResolvedValue({ status: "local-folder-required", path: null });
     await expect(h.switchGraph()).resolves.toEqual({ kind: "aborted" });
     const { toasts } = await import("./toasts");
     const toast = toasts().at(-1)!;
@@ -517,7 +522,7 @@ describe("GH #630 Android picker outcomes", () => {
 
   it.each(["permission-needed", "permission-requested"] as const)("keeps %s guidance distinct", async (status) => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined,
-      { platform: "android", pickerResult: { status } });
+      { platform: "android", pickerResult: { status, path: null } });
     await h.switchGraph();
     const { toasts } = await import("./toasts");
     expect(toasts().at(-1)).toMatchObject({ kind: "info", message: 'Grant "All files access" for Tine, then tap Open again.' });
@@ -1008,7 +1013,8 @@ describe("PDF graph ownership", () => {
     harness.events.length = 0;
     (harness.api.loadGraph as any).mockImplementationOnce(async () => {
       harness.events.push("load-refresh");
-      return { kind: "already_current" as const, meta: META, binding_generation: 1 };
+      return { kind: "already_current" as const, meta: META, binding_generation: 1,
+        config_problem: null, draft_status: null, published_rev: null };
     });
 
     await harness.loadGraphPath(META.root, { forceRefresh: true });

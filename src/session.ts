@@ -14,6 +14,7 @@ import {
 } from "./navigation";
 import { normalizeQueryPresentation } from "./queryRoutePatch";
 import type { Route } from "./routeTypes";
+import type { WindowGeometry } from "./ipc.gen";
 import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "./ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "./windowRealm";
 
@@ -49,7 +50,7 @@ export interface PersistedSession extends PaneSnapshot {
 
 /** A saved window rectangle in logical pixels. The native side re-places it
  * on the monitors present at restore (src-tauri/src/workspace_windows.rs). */
-export interface WindowGeometry { x: number; y: number; width: number; height: number }
+export type { WindowGeometry } from "./ipc.gen";
 
 /** One saved workspace window: its own pane tree (pane ids unique across the
  * whole session), focused pane and last native rectangle. */

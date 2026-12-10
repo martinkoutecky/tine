@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { PageInventory, Served } from "../../types";
+import type { Served } from "../../types";
+import type { PageInventoryWire } from "../../ipc.gen";
 
 // UI-CM-SLASH-DAY-TREE-PARENT: the namespace tree lists `a/b/` and `a/c` below
 // `a`. That tree is generated output, not the block's text: selecting from its
@@ -8,9 +9,9 @@ import type { PageInventory, Served } from "../../types";
 // every construct that can hold the macro.
 const backendMock = vi.hoisted(() => ({
   graphBindingGeneration: () => 0,
-  pageInventory: vi.fn(async (): Promise<Served<PageInventory>> => ({
+  pageInventory: vi.fn(async (): Promise<Served<PageInventoryWire>> => ({
     rev: "1",
-    answer: { entries: [
+    answer: { unreadable: [], entries: [
       { key: "a", name: "a", is_journal: false, day: null, namespace_parent: true,
         target: { kind: "existing" as const, id: "pages/a.md", others: [] } },
       { key: "a/b/", name: "a/b/", is_journal: false, day: null, parent: { name: "a", kind: "page" as const },

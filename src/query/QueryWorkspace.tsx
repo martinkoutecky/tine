@@ -15,6 +15,7 @@ import {
   type JSX,
 } from "solid-js";
 import { backend, isTauri } from "../backend";
+import type { Commands } from "../ipc.gen";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, advanceRevision, currentRevision, graphOwner, latestOwner, ownedWhen, readOwned, revisionOwner, writeOwned } from "../owned";
@@ -42,7 +43,6 @@ import { blockPageTarget, type QueryPresentation, type QueryRoute } from "../rou
 import type {
   MatchSpan,
   PageDto,
-  ResolvedPage,
   QueryDiagnostic,
   QueryExecution,
   QueryExplainNode,
@@ -110,7 +110,7 @@ export interface MaterializeQueryInput {
 export interface MaterializeQueryDependencies {
   serializeDsl(source: string): Promise<{ query: string; properties: Array<[string, string]> }>;
   /** The one name answerer: an existing file, an alias, or where a new page goes. */
-  resolvePage(name: string, kind: "page"): Promise<ResolvedPage>;
+  resolvePage(name: string, kind: "page"): Promise<Commands["resolve_page"]["result"]>;
   /** Write the new page through the page host (`createPage`); resolves its file revision when known. */
   createPage(page: PageDto, bindingGeneration: number): Promise<string | null>;
   /** Rust-authoritative friendly-search validation; required before every nonblank friendly save. */
@@ -322,7 +322,8 @@ function defaultDependencies(): QueryWorkspaceDependencies {
       const owner = graphOwner();
       const imported = await readOwned(owner, import("@tauri-apps/api/core"));
       if (imported.kind === "stale" || !owner()) return;
-      await imported.value.invoke<void>("close_search_workspace", { workspace, bindingGeneration });
+      await imported.value.invoke<Commands["close_search_workspace"]["result"]>("close_search_workspace",
+        { workspace, bindingGeneration } satisfies Commands["close_search_workspace"]["args"] & { bindingGeneration: number });
     },
     resolvePage: (name, kind) => api.resolvePage(name, kind),
     createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,

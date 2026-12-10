@@ -11,7 +11,7 @@ import { fullChangeKeyFlushCount } from "./changeKeys";
 import { setDoc } from "./document/model";
 import { resetStore } from "./document/workingSet";
 import { recentPages, rightSidebar, setRecentPages, setRightSidebar } from "./ui";
-import type { RenameDone, RenamedPage } from "./types";
+import type { RenameReport, RenamedPage } from "./ipc.gen";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -24,9 +24,9 @@ afterEach(() => {
 const moved = (path: string) => ({ path, moved: true });
 const renamed = (from: string, to: string, path: string | null): RenamedPage => ({ from, to, path });
 /** The owner's notification of a CLI rename of `old` (file `path`) to `name`. */
-const cliRename = (old: string, name: string, path: string | null, report: RenameDone) =>
+const cliRename = (old: string, name: string, path: string | null, report: RenameReport) =>
   applyOwnerPageRename({ old, name, path, kind: "page", binding_generation: 1, report });
-const oldToNew: RenameDone = { outcome: "renamed", touched: [moved("pages/Old.md")], renamed: [renamed("Old", "New", "pages/Old.md")] };
+const oldToNew: RenameReport = { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [moved("pages/Old.md")], renamed: [renamed("Old", "New", "pages/Old.md")] };
 
 it.each([undefined, "pages/Old.md"])("keeps an open source route on the CLI rename destination (path %s)", async (path) => {
   resetPaneLayoutToSingle({
@@ -52,7 +52,7 @@ it("follows a fileless source using the owner's null-path notification", async (
   resetPaneLayoutToSingle({
     tabs: [{ history: [{ kind: "page", name: "Ghost", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0,
   });
-  await cliRename("Ghost", "NewGhost", null, { outcome: "renamed", touched: [], renamed: [renamed("Ghost", "NewGhost", null)] });
+  await cliRename("Ghost", "NewGhost", null, { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [], renamed: [renamed("Ghost", "NewGhost", null)] });
   expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "NewGhost" });
 });
 
@@ -73,7 +73,7 @@ it("refreshes the page index but no other reader after a rename", () => {
 // (allowed, pages_rename_plan.rs `own_child_used`) moves one page, once. Two
 // passes (the exact target, then a namespace follower over its result) sent
 // every view to `Foo/bar/bar`.
-const fooReport: RenameDone = { outcome: "renamed", touched: [moved("pages/Foo.md")], renamed: [renamed("Foo", "Foo/bar", "pages/Foo.md")] };
+const fooReport: RenameReport = { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", touched: [moved("pages/Foo.md")], renamed: [renamed("Foo", "Foo/bar", "pages/Foo.md")] };
 
 function openFoo() {
   resetPaneLayoutToSingle({
@@ -113,8 +113,8 @@ it("renames Foo to Foo/bar once from the app's rename dialog, which reopens the 
 // namespace children with their parent, and every view of a moved child
 // follows it, whoever started the rename. The backend reports each identity it
 // moved (`report.renamed`); the views follow exactly that map.
-const nsReport: RenameDone = {
-  outcome: "renamed",
+const nsReport: RenameReport = {
+  home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed",
   touched: [moved("pages/Old.md"), moved("pages/Old___child.md"), moved("pages/Old___CHILD___leaf.md"), { path: "pages/Refs.md", moved: false }],
   renamed: [
     renamed("Old", "New", "pages/Old.md"),
@@ -191,7 +191,7 @@ it("moves reference-only children the rename renamed, loaded or not, in Recent, 
     { name: "Old/kept", id: undefined, kind: "page", title: "Old/kept", preBlock: null, roots: [], format: "md", readOnly: false, guide: false },
   ] } as never);
   await cliRename("Old", "New", "pages/Old.md", {
-    outcome: "renamed",
+    home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed",
     touched: [moved("pages/Old.md"), { path: "pages/Refs.md", moved: false }],
     renamed: [renamed("Old", "New", "pages/Old.md"), renamed("Old/ghost", "New/ghost", null), renamed("Old/kept", "New/kept", null)],
   });
@@ -217,7 +217,7 @@ it.each(["CLI", "dialog"].flatMap((entry) => ["conflict", "targets"].map((scenar
   // Rust pins these members against the bytes actually written. The optional
   // capture runs these same navigation assertions on its real serialized report.
   const capture = process.env.TINE_RENAME_REPORT_CAPTURE;
-  const report: RenameDone = capture ? JSON.parse(readFileSync(join(capture, `${scenario}.json`), "utf8")) : {
+  const report: RenameReport = capture ? JSON.parse(readFileSync(join(capture, `${scenario}.json`), "utf8")) : {
     ...oldToNew,
     skipped_conflicted_referrers: ["pages/Conflict.md"],
     renamed: [...oldToNew.renamed, ...(scenario === "conflict" ? [] : names.map((name, i) => renamed(name, expected[i], null)))],

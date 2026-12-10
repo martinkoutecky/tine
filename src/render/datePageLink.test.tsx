@@ -5,7 +5,7 @@ import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
-import type { PageInventoryEntry } from "../types";
+import type { PageInventoryEntryWire } from "../ipc.gen";
 import { PageView } from "../components/Page";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
@@ -35,7 +35,7 @@ it.each([
   // The backend's link answer (`WholeGraph::link_target`, CM step 2): a date
   // spelling opens that day's journal when its file exists, even over an
   // ordinary page claiming the same spelling; the window routes by it.
-  const entries: PageInventoryEntry[] = [{
+  const entries: PageInventoryEntryWire[] = [{
     key: name.toLowerCase(), name, is_journal: false, day: null,
     target: { kind: "existing", id: "pages/imported.md", others: [] },
     ...(journal ? { link: { name: "Oct 26th, 2026", kind: "journal" as const } } : {}),
@@ -44,7 +44,7 @@ it.each([
     key: "oct 26th, 2026", name: "Oct 26th, 2026", is_journal: true, day: 20261026,
     target: { kind: "existing", id: "journals/2026_10_26.md", others: [] },
   });
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
   await refreshPageIndex();
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Source", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   const router = paneRouter("main");
@@ -64,7 +64,7 @@ it("a link in a loaded routed page displays the existing date page's content", a
     blocks: [{ id: "source-link", raw: `[[${name}]]`, collapsed: false, children: [] }] };
   const target = { ...source, id: "pages/imported.md", name, title: name,
     blocks: [{ id: "target-content", raw: "Imported date page content", collapsed: false, children: [] }] };
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
     { key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: target.id, others: [] } },
   ] } });
   await refreshPageIndex();

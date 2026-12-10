@@ -4,15 +4,15 @@
 // asks through wasm (`block_reference_names`) and a rename asks natively
 // (`rename_would_change`), conceptual model step 2 batch 6.
 import { reference_target_name } from "./wasm/lsdoc_wasm.js";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
+import type { GraphConfig } from "../types";
 import { parseBody } from "./facets";
 import type { Block, Format, Inline, ListItem } from "./ast";
 
-/** The graph's `:file/name-format` is legacy (the default). Set only by
- *  `graph.ts applyConfigDerivedState` from GraphMeta `file_name_format`. */
-let legacyFileNames = true;
+let legacyFileNames = GRAPH_CONFIG_DEFAULTS.file_name_format === "legacy";
 
-export function setFileNameFormat(format: string | null | undefined): void {
-  legacyFileNames = format !== "triple-lowbar";
+export function setFileNameFormat(format: GraphConfig["file_name_format"] = GRAPH_CONFIG_DEFAULTS.file_name_format): void {
+  legacyFileNames = format === "legacy";
 }
 
 /** Codec used by link targets; decoded-name caches depend on this as well as syntax. */

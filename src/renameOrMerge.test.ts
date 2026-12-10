@@ -8,7 +8,7 @@ import { invalidateBinding } from "./binding";
 import { resetStore } from "./document";
 import { recentPages, setRecentPages, rightSidebar, setRightSidebar } from "./ui";
 import { renderEnglish, type Msg } from "./i18n";
-import type { RenameOffer, RenameRefusal } from "./types";
+import type { RenameBlocked, RenameOffer } from "./ipc.gen";
 
 const offer = (value: RenameOffer) => vi.spyOn(backend(), "renameOffer").mockResolvedValue(value);
 
@@ -21,9 +21,9 @@ afterEach(() => {
 
 // GH #327 / OG `merge-pages!`: renaming onto another page's name offers a merge.
 it("asks before merging onto an existing page and names the confirmed survivor", async () => {
-  const asked = offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  const asked = offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false, tags: null });
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] });
   expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
   expect(confirm).toHaveBeenCalledWith("Page “New” already exists. Merge “Old” into it?", { okLabel: "Merge pages", cancelLabel: "Cancel" });
   expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", "pages/New.md", []);
@@ -32,18 +32,18 @@ it("asks before merging onto an existing page and names the confirmed survivor",
 });
 
 it("declining the merge writes nothing", async () => {
-  offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false, tags: null });
   vi.spyOn(backend(), "confirm").mockResolvedValue(false);
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] });
   expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("cancelled");
   expect(rename).not.toHaveBeenCalled();
 });
 
 it("guards a named rename through confirmation with its originally resolved file", async () => {
-  const asked = offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  const asked = offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false, tags: null });
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   const renamed = vi.spyOn(backend(), "renamePage").mockResolvedValue({
-    outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Source.md" }], touched: [],
+    home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Source.md" }], touched: [],
   });
   const result = await renameOrMergePage("Old", "New", pageTarget({
     name: "Old", pageKind: "page", expectedPath: "pages/Source.md",
@@ -56,7 +56,7 @@ it("guards a named rename through confirmation with its originally resolved file
 it("renames without asking when the backend's plan is a plain rename", async () => {
   offer({ kind: "rename" });
   const confirm = vi.spyOn(backend(), "confirm");
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValueOnce({ outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] }).mockResolvedValueOnce({ outcome: "renamed", renamed: [{ from: "Old", to: "old", path: null }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValueOnce({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] }).mockResolvedValueOnce({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "old", path: null }], touched: [] });
   expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
   // GH #609: the same identity changes spelling without a merge prompt.
   expect(await renameOrMergePage("Old", "old")).toBe("renamed");
@@ -71,16 +71,16 @@ it("renames without asking when the backend's plan is a plain rename", async () 
 it("retries an entry-first interrupted rename from its still-old displayed title", async () => {
   offer({ kind: "rename" });
   const confirm = vi.spyOn(backend(), "confirm");
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "old", to: "Old", path: "pages/Old.md" }], touched: [{ path: "pages/Old.md", moved: false }] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "old", to: "Old", path: "pages/Old.md" }], touched: [{ path: "pages/Old.md", moved: false }] });
   expect(await renameOrMergePage("old", "Old", pageTarget({ name: "old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
   expect(rename).toHaveBeenCalledWith("old", "Old", "rename-page", "pages/Old.md", undefined, []);
   expect(confirm).not.toHaveBeenCalled();
 });
 
 it("asks before merging from a file-less name into the page the backend names", async () => {
-  offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false });
+  offer({ kind: "merge", into: "pages/New.md", name: "New", journal: false, tags: null });
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "Ghost", to: "New", path: null }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Ghost", to: "New", path: null }], touched: [] });
   expect(await renameOrMergePage("Ghost", "New")).toBe("merged");
   expect(rename).toHaveBeenLastCalledWith("Ghost", "New", "rename-page", undefined, "pages/New.md", []);
   expect(confirm).toHaveBeenCalledTimes(1);
@@ -89,9 +89,9 @@ it("asks before merging from a file-less name into the page the backend names", 
 // M-Q7 (R10): a date spelling of an existing journal day offers a merge into
 // the journal; the confirm names the day as the backend spells it.
 it("offers a merge into a journal day reached by another date spelling", async () => {
-  offer({ kind: "merge", into: "journals/2026_10_26.md", name: "Oct 26th, 2026", journal: true });
+  offer({ kind: "merge", into: "journals/2026_10_26.md", name: "Oct 26th, 2026", journal: true, tags: null });
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
-  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "merged", renamed: [{ from: "meeting", to: "2026-10-26", path: null }], touched: [] });
+  const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "meeting", to: "2026-10-26", path: null }], touched: [] });
   expect(await renameOrMergePage("meeting", "2026-10-26")).toBe("merged");
   expect(confirm.mock.calls[0][0]).toContain("“Oct 26th, 2026”");
   expect(rename).toHaveBeenLastCalledWith("meeting", "2026-10-26", "rename-page", undefined, "journals/2026_10_26.md", []);
@@ -130,7 +130,7 @@ it("a refused rename writes nothing and words the backend's reason", async () =>
 // conflict markers are each worded by their reason, and nothing is renamed.
 it("words the O0, O2 and O4 refusals and submits no rename", async () => {
   const rename = vi.spyOn(backend(), "renamePage");
-  const cases: [RenameRefusal, string][] = [
+  const cases: [RenameBlocked, string][] = [
     [{ kind: "notAPage", name: "Ghost" }, "Couldn't rename “Ghost”: no page or alias has that name."],
     [{ kind: "day", name: "Oct 26th, 2026" }, "Couldn't rename “Oct 26th, 2026”: it is a journal day, and days keep their names."],
     [{ kind: "conflictMarkers", file: "pages/Old.md" }, "Couldn't rename: pages/Old.md has unresolved conflict markers and would need changes to move. Resolve the conflict first."],
@@ -154,7 +154,7 @@ it("distinguishes a busy rewrite from an unsaved edit and an uncertain commit", 
   expect(await renameOrMergePage("Old", "New")).toBe("busy");
   release();
   let finish!: () => void;
-  vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((done) => { finish = () => done({ outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [] }); }));
+  vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((done) => { finish = () => done({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [] }); }));
   const pending = renameOrMergePage("Old", "New");
   await vi.waitFor(() => expect(backend().renamePage).toHaveBeenCalledOnce());
   // The graph owner is the binding (R4): a graph switch/restore retires it.
@@ -172,7 +172,7 @@ it("distinguishes a busy rewrite from an unsaved edit and an uncertain commit", 
 it("a rename that lands after a display repaint reports what it did", async () => {
   offer({ kind: "rename" });
   let finish!: () => void;
-  vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((done) => { finish = () => done({ outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [] }); }));
+  vi.spyOn(backend(), "renamePage").mockImplementationOnce(() => new Promise((done) => { finish = () => done({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [] }); }));
   const pending = renameOrMergePage("Old", "New");
   await vi.waitFor(() => expect(backend().renamePage).toHaveBeenCalledOnce());
   bumpGraphEpoch();
@@ -185,7 +185,7 @@ it("a rename that lands after a display repaint reports what it did", async () =
 // claim a case-only rename there.
 it("words unchanged spelling and absent source truthfully", async () => {
   offer({ kind: "rename" });
-  vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "unchanged", renamed: [], touched: [] });
+  vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "unchanged", renamed: [], touched: [] });
   const outcome = await renameOrMergePage("Draft", "Other");
   expect(outcome).toBe("unchanged");
   const message = renderEnglish(renameOutcomeMessage(outcome, "Draft", "Other")!);
@@ -199,7 +199,7 @@ it("a case-only rename refreshes recent and right-sidebar names through the ordi
   setRecentPages([{ name: "my note", kind: "page", path: "pages/my note.md" }]);
   setRightSidebar([{ kind: "page", name: "my note", pageKind: "page", path: "pages/my note.md" }]);
   offer({ kind: "rename" });
-  vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "my note", to: "My Note", path: "pages/my note.md" }], touched: [{ path: "pages/my note.md", moved: true }] });
+  vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "my note", to: "My Note", path: "pages/my note.md" }], touched: [{ path: "pages/my note.md", moved: true }] });
   const confirmed = vi.spyOn(backend(), "confirm");
   expect(await renameOrMergePage("my note", "My Note", pageTarget({ name: "my note", pageKind: "page", path: "pages/my note.md" }))).toBe("renamed");
   expect(recentPages()).toEqual([{ name: "My Note", kind: "page" }]);

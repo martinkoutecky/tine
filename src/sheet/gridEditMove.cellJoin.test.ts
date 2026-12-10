@@ -61,6 +61,7 @@ function press(key: "Backspace" | "Delete"): { handled: boolean; outline: string
   const handled = gridEditKey(event, {
     id, cell: { gridId: "grid", row: 0, col: 0 }, raw, start: at, end: at,
     commit: () => {}, softNewline: () => {}, edge: null, col: 0,
+    literal: () => false, splitTail: () => { throw new Error("Unexpected split"); },
   });
   // Blocks of the cell's outline the decision read (the cell block and its grid are not counted).
   return { handled, outline: [...probe.visited].filter(id => id === "k" || /^b\d+$/.test(id)) };

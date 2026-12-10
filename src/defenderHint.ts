@@ -12,6 +12,7 @@ import { msg, type Msg } from "./i18n";
  *  (`notices.json`, never in the graph). An unreadable answer costs no hint:
  *  recovery over refusal (a missing hint never harms the graph). */
 import { backend } from "./backend";
+import type { ExclusionOutcome } from "./ipc.gen";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { pushToast } from "./toasts";
 
@@ -19,11 +20,6 @@ import { pushToast } from "./toasts";
 export const DEFENDER_HINT_TEXT =
   msg("defender-hint-offer");
 export const DEFENDER_HINT_ACTION = msg("defender-hint-action");
-
-export type ExclusionOutcome =
-  | { outcome: "added" }
-  | { outcome: "declined" }
-  | { outcome: "failed"; code: number | null; message: string };
 
 /** Words for the result of the click. Pure, so tests pin them. */
 export function exclusionResultMessage(result: ExclusionOutcome): { text: Msg; kind: "success" | "info" | "error" } {

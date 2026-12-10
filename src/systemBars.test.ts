@@ -58,10 +58,8 @@ describe("Android system-bar theme synchronization", () => {
   it("keeps native appearance Android-only and leaves every other shipped target a no-op", () => {
     const source = fs.readFileSync(path.resolve(import.meta.dirname,
       "../src-tauri/src/android_system_bars.rs"), "utf8");
-    expect(source).toContain('#[cfg(target_os = "android")]');
-    // The complement includes Linux, Windows, macOS and iOS without an
-    // enumerated list that can accidentally omit one shipped platform.
-    expect(source).toMatch(/#\[cfg\(not\(target_os = "android"\)\)\][\s\S]*?let _ = \(dark, background\);\s*Ok\(\(\)\)/);
+    expect(source).toMatch(/#\[cfg\(target_os = "android"\)\]\s*#\[tine_interface::command\]\s*pub\(crate\) async fn set_system_bar_appearance/);
+    expect(source).toMatch(/#\[cfg\(any\(\s*target_os = "linux",\s*target_os = "macos",\s*target_os = "windows",\s*target_os = "ios"\s*\)\)\]\s*#\[tine_interface::command\]\s*pub\(crate\) async fn set_system_bar_appearance[\s\S]*?let _ = \(dark, background\);\s*Ok\(\(\)\)/);
   });
 
   it("sends the resolved startup and toggled appearance to the native host", async () => {

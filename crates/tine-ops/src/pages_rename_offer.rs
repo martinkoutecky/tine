@@ -98,6 +98,7 @@ fn offer_source(graph: &WholeGraph, old: &str, path: Option<&str>) -> io::Result
 /// The rename question's answer ([`rename_offer`]), serialized for the
 /// window's dialog (`kind` tag, camelCase).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RenameOffer {
     /// Rename without asking (the name is free or the page's own).
@@ -118,8 +119,8 @@ pub enum RenameOffer {
     /// move the day's notes to the typed name instead ([`DayMove`]).
     DayMove(DayMove),
     /// Several files claim `name` (O3, O4 contested): the window shows them
-    /// and offers the file merge into the one the user keeps
-    /// (D-20261019-M2(6)). `opens`: the file the name opens now.
+    /// and offers the file merge into the one the user keeps.
+    /// `opens`: the file the name opens now.
     Contested {
         reason: RenameBlocked,
         message: String,
@@ -134,9 +135,8 @@ pub enum RenameOffer {
     },
 }
 
-/// The alias dialog (D-20261106-R13-UI, D-20261115-HELP, r6 "Outside the
-/// model"): the typed name is only an alias (`reason`), opening `opens`; the
-/// component is every page of the name's alias group (`InventoryScope::
+/// The alias dialog: the typed name is only an alias (`reason`), opening
+/// `opens`. The component is every page of the name's alias group (`InventoryScope::
 /// AliasGroup`, the declarers and the pages linked to them through other
 /// aliases, the source included when it is one) with its alias lines, and
 /// the source. The requests offered, each with what it changes:
@@ -148,6 +148,7 @@ pub enum RenameOffer {
 ///   alias from every other declarer, then the plain rename to `alias`;
 ///   `ownRefused` says why it is not offered.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AliasDialog {
     /// The model's refusal of the typed request (O3), and its words.
@@ -162,9 +163,8 @@ pub struct AliasDialog {
     pub own_refused: Option<OwnRefusal>,
 }
 
-/// The day move (D-20261111-CMDF, -MA, -MOA, D-20261115-HELP): a day keeps
-/// its date, so renaming it to a name offers to move its blocks to the page
-/// `name` names, by the ordinary cross-page block move. The day keeps its
+/// A day keeps its date, so renaming it offers to move its blocks to the
+/// page `name` names, by the ordinary cross-page block move. The day keeps its
 /// header (its `alias::` line included) and gains one `Moved to [[name]]`
 /// block. Read-only; what the dialog shows:
 /// - `into`: the existing page that receives the blocks (the merge is then an
@@ -175,6 +175,7 @@ pub struct AliasDialog {
 ///   the move, so the new page can be opened, and put back by the move itself;
 ///   `retargeted`: the links to `name` that will open the new page.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DayMove {
     /// The model's refusal (`Day`, O0/O2) the move is offered instead of.
@@ -197,6 +198,7 @@ pub struct DayMove {
 /// A component page the source cannot be merged into, with the model's
 /// refusal of that request.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RefusedMerge {
     pub name: String,
     pub path: String,
@@ -206,6 +208,7 @@ pub struct RefusedMerge {
 /// One page of the alias component: its name, file (None for a name with
 /// no file), kind and the aliases it declares.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DialogPage {
     pub name: String,
     pub path: Option<String>,
@@ -216,6 +219,7 @@ pub struct DialogPage {
 /// The merge request the alias dialog offers: as [`RenameOffer::Merge`],
 /// with what it changes.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MergeChoice {
     pub into: String,
     pub name: String,
@@ -226,6 +230,7 @@ pub struct MergeChoice {
 
 /// "Use the name for this page": the alias edits, then the rename's effect.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OwnChoice {
     pub edits: Vec<AliasEdit>,
     pub effect: Effect,
@@ -233,6 +238,7 @@ pub struct OwnChoice {
 
 /// Why "use the name for this page" is not offered.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum OwnRefusal {
     /// The rename after the edits would be refused for `reason`.

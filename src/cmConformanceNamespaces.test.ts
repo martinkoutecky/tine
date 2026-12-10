@@ -22,7 +22,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageInventoryEntry } from "./types";
+import type { PageInventoryEntryWire } from "./ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./backend", () => ({ backend: () => backendMock }));
@@ -31,7 +31,7 @@ interface ModelPage { kind: "page" | "journal"; key: string; name: string; paren
 interface Case {
   journalTitleFormat: string | null;
   journalFileFormat: string | null;
-  inventory: PageInventoryEntry[];
+  inventory: PageInventoryEntryWire[];
   keyOf: Record<string, string>;
   pages: ModelPage[];
   treeParent: { page: [string, string]; parent: [string, string] | null }[];
@@ -62,7 +62,7 @@ function sorted(v: unknown): unknown {
 const list = (keys: Iterable<string>) => `[${[...keys].sort().join(", ")}]`;
 
 async function runCase(c: Case): Promise<string[]> {
-  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { entries: c.inventory } });
+  backendMock.pageInventory.mockReset().mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: c.inventory } });
   await (await import("./render/parse")).initParser();
   (await import("./journal")).setJournalFormats(c.journalTitleFormat, c.journalFileFormat);
   const index = await import("./pageIndex");

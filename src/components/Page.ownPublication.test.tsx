@@ -43,7 +43,7 @@ it.each(["title", "menu", "split", "moved"] as const)("%s rename preserves the r
     if (entry === "moved") router.openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
     await applyGraphChangesBulk({ changes: [], answers: { rev: "1", inventoryChanged: true, blockRefCounts: {},
       summary: { rev: "1", pages: ["alpha", "gamma"], blocks: [], linksTo: [], props: {}, inventoryChanged: true, full: false } } });
-    return { outcome: "renamed", renamed: [{ from: "Alpha", to: "Gamma", path: before.id }], touched: [{ path: before.id!, moved: true }] };
+    return { home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Alpha", to: "Gamma", path: before.id }], touched: [{ path: before.id!, moved: true }] };
   });
   loadSingle(before);
   const paneId = entry === "split" ? splitPane("main", "row")! : "main";

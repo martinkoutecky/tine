@@ -1319,7 +1319,7 @@ fn listing_shows_both_namespaces_with_ids_and_status() {
     .unwrap();
     assert!(g.snap("", BACKUP_KEEP_DEFAULT).failure.is_none());
     std::fs::write(g.zips().join("2026-09-02_00-00-00.zip"), b"torn").unwrap();
-    let listed = list_backups_from_base(&g.base, &g.graph);
+    let mut listed = list_backups_from_base(&g.base, &g.graph);
     let rows: Vec<(&str, &str)> = listed
         .iter()
         .map(|info| (info.id.as_str(), info.status))
@@ -1335,6 +1335,18 @@ fn listing_shows_both_namespaces_with_ids_and_status() {
             ("zip:2026-09-02_00-00-00", "damaged"),
             ("dir:2026-09-01_00-00-00", "ok")
         ]
+    );
+    let current = serde_json::to_value(&listed[0]).unwrap();
+    assert_eq!(current["status"], "ok");
+    assert!(current.get("old_root").is_none());
+    assert_eq!(
+        serde_json::to_value(&listed[1]).unwrap()["status"],
+        "damaged"
+    );
+    listed[0].old_root = Some("old graph".into());
+    assert_eq!(
+        serde_json::to_value(&listed[0]).unwrap()["old_root"],
+        "old graph"
     );
     g.close();
 }

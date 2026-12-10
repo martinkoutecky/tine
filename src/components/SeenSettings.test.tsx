@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import type { SeenPageChanges } from "../backendTypes";
+import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
 import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { SeenSettings } from "./SeenSettings";

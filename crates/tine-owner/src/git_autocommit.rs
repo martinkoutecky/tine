@@ -46,6 +46,7 @@ use super::git_run::{
     open_repo_at, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
 use crate::git_open::discover;
+use crate::git_status::LastAttempt;
 use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
 
 /// Device services used by Git writers: the commit author, the private log,
@@ -124,6 +125,7 @@ pub fn exiting() -> bool {
 
 /// What Tine does with a git graph on this device (ADR 0078 §1). Both sync
 /// options also commit automatically.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum Policy {
@@ -863,31 +865,6 @@ pub fn around<T, E>(
 }
 
 // ---- the worker ----------------------------------------------------------------
-
-/// What Settings shows about the last attempt.
-#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-pub struct LastAttempt {
-    /// One `.gitignore` setup event, retained for this worker's lifetime so
-    /// Settings can disclose the changed file even when opened after the
-    /// initial bind: the file, the lines added (or attempted, on failure).
-    pub gitignore_added: Option<String>,
-    pub gitignore_lines: Vec<String>,
-    pub gitignore_failed: bool,
-    /// Maintenance waits for retry; this is separate from a commit refusal.
-    pub repack_deferred: bool,
-    /// Unix seconds of the last autocommit this process made.
-    pub committed_at: Option<i64>,
-    pub commit: Option<String>,
-    /// The last refusal (`Unusable::code`) and its message.
-    pub refused: Option<(String, String)>,
-    /// A lock ([`held_lock`]) stayed held through several cycles: probably
-    /// left by a crash. Settings names it.
-    pub stale_lock: Option<String>,
-    /// The held `index.lock` looks stale ([`super::git_stale_lock`]): Settings
-    /// and the app's notice offer to remove it. Tine never removes it unasked.
-    pub stale_lock_offer: Option<super::git_stale_lock::StaleLock>,
-    pub sync: SyncStatus,
-}
 
 mod registry {
     use super::*;

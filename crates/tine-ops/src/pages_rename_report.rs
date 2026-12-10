@@ -9,6 +9,7 @@ use tine_core::refs;
 
 /// What [`super::rename_or_merge_page`] did, and the page files it wrote.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RenameReport {
     pub outcome: RenameOutcome,
     /// Old title of the file-backed source, including for a no-op.
@@ -38,11 +39,13 @@ pub struct RenameReport {
     /// The favorites list and arrangement page name after the rename, when
     /// the same config.edn step changed them; the frontend adopts it.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub favorites: Option<crate::config::FavoritesAfter>,
     /// Why the config.edn step skipped a move the rename called for
     /// (config.edn unreadable, or a value it cannot edit safely); the rename
     /// itself succeeded.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub config_skipped: Option<String>,
 }
 
@@ -109,6 +112,7 @@ impl std::error::Error for IncompleteRename {
 
 /// One page file a rename or merge wrote.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TouchedPage {
     /// Graph-relative path before the operation (the frontend's page id).
     pub path: String,
@@ -120,6 +124,7 @@ pub struct TouchedPage {
 /// What [`super::rename_or_merge_page`] did; serialized lowercase for the
 /// frontend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum RenameOutcome {
     /// Files moved and/or references rewritten.
@@ -137,6 +142,7 @@ pub enum RenameOutcome {
 /// the new name where it stands, or a property key it wrote in key spelling,
 /// which differs from the new name.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SiteException {
     /// Graph-relative path of the file before the rename.
     pub path: String,
@@ -149,6 +155,7 @@ pub struct SiteException {
 
 /// What the rename did at a [`SiteException`] (the model's `Disposition`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Disposition {
     /// Left as it was: the site cannot spell the new name.

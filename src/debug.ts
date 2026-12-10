@@ -10,6 +10,7 @@ import { msg } from "./i18n";
 // numbers — never the message or file name.
 
 import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./backend";
+import type { DebugInfo } from "./ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { ownedWhen, writeOwned } from "./owned";
 import { recordErrorToastText } from "./errorToastHistory";
@@ -100,7 +101,7 @@ export async function initDebug(): Promise<void> {
     if (delay >= HEARTBEAT_REPORT_MS) void recordDiagnostic("heartbeat_delay", { delayMs: Math.round(delay) });
   }, HEARTBEAT_MS);
 
-  let info: { enabled: boolean; path: string; previousExitUnclean?: boolean };
+  let info: DebugInfo;
   try {
     info = await backend().debugInfo();
   } catch {

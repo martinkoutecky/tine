@@ -9,6 +9,7 @@ use tine_names::{PageKind, Request};
 use tine_store::{InventoryEntry, InventoryScope, Served, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ResolvedWire {
     Existing { id: String, others: Vec<String> },
@@ -45,6 +46,7 @@ pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWir
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageInventoryEntryWire {
     /// `tine_names::page_key(name)`: the frontend looks names up by this key only.
     pub key: String,
@@ -56,42 +58,51 @@ pub struct PageInventoryEntryWire {
     /// (`WholeGraph::link_target`): sent only then, so most entries cost no
     /// bytes. `PageRef` routes by it; the frontend decides nothing itself.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub link: Option<LinkWire>,
     /// Listed only because a listed name lies under it (`n` for `n/y`):
     /// sent only when true. The namespace views read it; none re-derives
     /// prefixes.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub namespace_parent: bool,
     /// The namespace tree parent candidate (`InventoryEntry::parent`): the
     /// tree attaches the row below it when that typed row is listed (no
     /// alias). Omitted means no candidate: the views derive none from the
     /// prefix.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub parent: Option<LinkWire>,
     /// A day shown at the top of the namespace tree when it has no parent,
     /// even with nothing below it (`InventoryEntry::namespace_day`). Sent
     /// only when true.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub namespace_day: bool,
     /// Retired live flag (always false). Frozen published v1 rows retain
     /// their stored content-dependent opening answer.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub empty_alias: bool,
     /// The name has a `/` but is no namespace name (`./x`, `../x/y`, a URL
-    /// with an origin: `refs::is_namespace_name`, model round 10 S15), so no
+    /// with an origin: `refs::is_namespace_name`), so no
     /// namespace view splits or nests it. Sent only when true; the views read
     /// it and test no spelling themselves.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub not_namespace: bool,
     /// R10-Q2: this spelling is only an alias, outside the page universe.
     /// Keep it in completion/navigation, omit it from every namespace view.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub namespace_excluded: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LinkWire {
     pub name: String,
+    #[cfg_attr(feature = "ts", ts(as = "PageKind"))]
     pub kind: &'static str,
 }
 
@@ -119,10 +130,11 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
     }
 }
 
-/// The page header's alias group (D-20261019-AL2): the other names with no
+/// The page header's alias group: the other names with no
 /// file of their own (a link opens an owner), and the other names a file
 /// claims (a link opens that file).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AliasGroupWire {
     pub aliases: Vec<String>,
     pub pages: Vec<String>,
@@ -142,6 +154,7 @@ pub fn alias_group_wire(view: &WholeGraph, name: &str) -> AliasGroupWire {
 /// The whole name inventory as the window reads it: the rows, and the
 /// unreadable files the window reports (I-2).
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageInventoryWire {
     pub entries: Vec<PageInventoryEntryWire>,
     /// Graph-relative paths and read reasons, as on the journal feed wire.
@@ -178,6 +191,7 @@ pub fn page_backlink_counts_wire(view: &WholeGraph) -> Served<PageBacklinkCounts
 
 /// A page completion with its match class.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct CompletionPageEntry {
     #[serde(flatten)]
     pub page: PageEntry,
@@ -198,4 +212,77 @@ pub fn capture_quick_switch(
     transliteration: bool,
 ) -> Vec<CompletionPageEntry> {
     completion_entries(view.complete_page_names(query, limit.min(8), None, transliteration, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, to_value};
+
+    #[test]
+    fn inventory_markers_and_link_kinds_match_their_wire_types() {
+        let mut row = PageInventoryEntryWire {
+            key: "x".into(),
+            name: "X".into(),
+            is_journal: false,
+            day: None,
+            target: ResolvedWire::Absent {
+                id: "pages/X.md".into(),
+            },
+            link: None,
+            namespace_parent: false,
+            parent: None,
+            namespace_day: false,
+            empty_alias: false,
+            not_namespace: false,
+            namespace_excluded: false,
+        };
+        assert_eq!(
+            to_value(&row).unwrap(),
+            json!({"key": "x", "name": "X", "is_journal": false, "day": null,
+                   "target": {"kind": "absent", "id": "pages/X.md"}})
+        );
+        row.link = Some(LinkWire {
+            name: "Day".into(),
+            kind: "journal",
+        });
+        row.parent = Some(LinkWire {
+            name: "Parent".into(),
+            kind: "page",
+        });
+        row.namespace_parent = true;
+        row.namespace_day = true;
+        row.empty_alias = true;
+        row.not_namespace = true;
+        row.namespace_excluded = true;
+        assert_eq!(
+            to_value(&row).unwrap(),
+            json!({"key": "x", "name": "X", "is_journal": false, "day": null,
+                   "target": {"kind": "absent", "id": "pages/X.md"},
+                   "link": {"name": "Day", "kind": "journal"},
+                   "parent": {"name": "Parent", "kind": "page"},
+                   "namespace_parent": true, "namespace_day": true, "empty_alias": true,
+                   "not_namespace": true, "namespace_excluded": true})
+        );
+    }
+
+    #[test]
+    fn completion_flattens_the_row_and_serializes_virtual_paths_as_empty_strings() {
+        for path in ["", "pages/Notes.md"] {
+            let page = PageEntry {
+                name: "Notes".into(),
+                kind: PageKind::Page,
+                date_key: None,
+                rel_path: (!path.is_empty()).then(|| PageId::from(path.to_owned())),
+                path: std::path::PathBuf::from("/graph/physical.md"),
+            };
+            let entries = completion_entries(vec![(page, ObjectiveMatchClass::Exact)]);
+            assert_eq!(
+                serde_json::to_value(entries).unwrap(),
+                serde_json::json!([{
+                    "name": "Notes", "kind": "page", "path": path, "date_key": null, "match_class": "exact"
+                }])
+            );
+        }
+    }
 }

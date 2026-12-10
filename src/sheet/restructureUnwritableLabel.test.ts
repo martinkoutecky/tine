@@ -21,17 +21,18 @@ for (const key of ["Due Date", "bad:key"]) for (const format of ["md", "org"] as
       g1: node("g1", "Friday", "table", ["r1"]),
       r1: node("r1", "Needs date", "g1"),
     }, pages: [page(format)], feed: ["Sheet"], loaded: true });
-    flatten("table");
+    expect(flatten("table")).toBe(key === "Due Date");
     if (key === "Due Date") {
       expect(doc.byId.g1).toBeUndefined();
       expect(doc.byId.r1.raw).toBe(format === "md"
         ? "Needs date\ndue-date:: Friday"
         : "Needs date\n:PROPERTIES:\n:due-date: Friday\n:END:");
+      expect(doc.byId.r1.parent).toBe("table");
     } else {
       expect(doc.byId.g1?.raw).toBe("Friday");
       expect(doc.byId.r1.raw).toBe("Needs date");
+      expect(doc.byId.r1.parent).toBe("g1");
     }
-    expect(doc.byId.r1.parent).toBe("table");
   });
 }
 
@@ -43,8 +44,8 @@ it("keeps the group label when a hyphenated key cannot be inserted into the row'
     g1: node("g1", "Friday", "table", ["r1"]),
     r1: node("r1", raw, "g1"),
   }, pages: [page("org")], feed: ["Sheet"], loaded: true });
-  expect(flatten("table")).toBe(true);
+  expect(flatten("table")).toBe(false);
   expect(doc.byId.g1?.raw).toBe("Friday");
   expect(doc.byId.r1.raw).toBe(raw);
-  expect(doc.byId.r1.parent).toBe("table");
+  expect(doc.byId.r1.parent).toBe("g1");
 });

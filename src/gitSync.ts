@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import type { GitLineEndingsProbe, GitStaleLock, GitSyncStatus } from "./backendTypes";
+import type { LineEndingsProbe, StaleLock, SyncStatus } from "./ipc.gen";
 
 /** What the user can do about a sync problem (D-20261027-OF: a persistent indicator offers a fix). */
 export type GitSyncFix = "sync-now" | "sign-in" | "copy-command" | "open-folder" | "line-endings" | "line-endings-guide" | "remove-stale-lock";
@@ -9,12 +9,12 @@ export interface GitSyncProblem {
   fixes: GitSyncFix[];
   /** The git command "copy the git command" copies. */
   command?: string;
-  /** What "Remove the stale lock" passes back (`GitStaleLock.token`). */
+  /** What "Remove the stale lock" passes back (`StaleLock.token`). */
   staleLock?: string;
 }
 
 /** A stale `index.lock` Tine offers to remove (GS-LOCK), for Settings and the app's notice alike. */
-export function gitStaleLockProblem(lock: GitStaleLock | undefined | null): GitSyncProblem | null {
+export function gitStaleLockProblem(lock: StaleLock | undefined | null): GitSyncProblem | null {
   if (!lock) return null;
   return {
     text: t("git-sync-stale-lock", { path: lock.path, time: new Date(lock.modified * 1000).toLocaleString() }),
@@ -23,7 +23,7 @@ export function gitStaleLockProblem(lock: GitStaleLock | undefined | null): GitS
   };
 }
 
-export function gitLineEndingsProblem(probe: GitLineEndingsProbe | undefined | null): GitSyncProblem | null {
+export function gitLineEndingsProblem(probe: LineEndingsProbe | undefined | null): GitSyncProblem | null {
   if (!probe) return null;
   return {
     text: probe.safe ? t("git-sync-line-endings-safe")
@@ -35,7 +35,7 @@ export function gitLineEndingsProblem(probe: GitLineEndingsProbe | undefined | n
 
 /** One refusal-table row of ADR 0078 §4 in plain language, for Settings → Graph → Git and the app's notice
  *  alike; `null` for a cycle that succeeded or none yet. `root` is the graph folder the git commands name. */
-export function gitSyncProblem(sync: GitSyncStatus | undefined | null, root: string | undefined): GitSyncProblem | null {
+export function gitSyncProblem(sync: SyncStatus | undefined | null, root: string | undefined): GitSyncProblem | null {
   if (!sync?.code) return null;
   const lineEndings = gitLineEndingsProblem(sync.line_endings);
   if (lineEndings) return lineEndings;
@@ -76,7 +76,7 @@ export function gitSyncProblem(sync: GitSyncStatus | undefined | null, root: str
 }
 
 /** The last result line, for Settings. */
-export function gitSyncResult(sync: GitSyncStatus | undefined): string | null {
+export function gitSyncResult(sync: SyncStatus | undefined): string | null {
   if (!sync) return null;
   if (sync.running) return t("git-sync-running");
   if (!sync.at) return null;

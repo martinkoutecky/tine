@@ -30,9 +30,11 @@ fn split(format: Format, raw: &str, raw_offset: usize) -> OutlinePage {
         Verb::Split {
             key: "a".into(),
             raw_offset,
+            editor_text: None,
             force_child: false,
             children_visible: false,
             keep_start_in_scope: false,
+            intent: Default::default(),
         },
     )
 }

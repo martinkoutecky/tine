@@ -2,7 +2,8 @@ import { settings } from "./settingDefinitions";
 import { settingDescription } from "./settingsField";
 import { For, Show, createRenderEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { backend, type GitAutocommitStatus, type GitPolicy } from "../backend";
+import { backend, type GitAutocommitStatus } from "../backend";
+import type { Policy } from "../ipc.gen";
 import { graphMeta } from "../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { Field } from "./settingsField";
@@ -11,7 +12,7 @@ import { GitSyncFixes } from "./GitSyncNotice";
 import { gitLineEndingsProblem, gitStaleLockProblem, gitSyncProblem, gitSyncResult } from "../gitSync";
 import { ignoreLines } from "../gitIgnoreNotice";
 
-const SYNCS: readonly GitPolicy[] = ["sync-on-demand", "sync-automatically"];
+const SYNCS: readonly Policy[] = ["sync-on-demand", "sync-automatically"];
 
 /** A field the person types into (#1035). Until they type, the element shows the device's value and follows it; once
  *  they type, nothing writes the element, so the text (and a number field's own parsing of it) is theirs and is read
@@ -102,7 +103,7 @@ export function GitAutocommitSetting(): JSX.Element {
       setError(failed(message(failure)));
     } finally { settled?.(); }
   };
-  const change = (policy: GitPolicy, minutes: number, answered?: () => void) =>
+  const change = (policy: Policy, minutes: number, answered?: () => void) =>
     void write(() => backend().setGitAutocommit(policy, minutes), (e) => t("git-settings-save-failed", { error: e }), undefined, answered);
   const syncNow = () => void write(() => backend().gitSyncNow(), (e) => t("git-settings-sync-now-failed", { error: e }));
   const initGraph = () => {
@@ -209,7 +210,7 @@ export function GitAutocommitSetting(): JSX.Element {
   </>}>
     <Show when={repository()}>{(current) => <>
       <select class="settings-select" data-git-policy value={current().policy ?? "off"} disabled={initializing() || !!current().setup_pending}
-        onChange={(e) => change(e.currentTarget.value as GitPolicy, current().interval_minutes)}>
+        onChange={(e) => change(e.currentTarget.value as Policy, current().interval_minutes)}>
         <option value="off">{t("git-settings-policy-off")}</option>
         <option value="commit">{t("git-settings-policy-commit")}</option>
         <For each={SYNCS}>{(policy) =>

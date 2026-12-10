@@ -12,7 +12,7 @@ const answer = (rev: number, inventoryChanged: boolean, blockRefCounts: Record<s
 const event = (answers: GraphAnswersChange): GraphChange => ({ name: "Outside", kind: "page", created: false, removed: false, answers });
 beforeEach(async () => {
   resetStore(); vi.restoreAllMocks();
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "100", answer: { entries: [] } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "100", answer: { unreadable: [], entries: [] } });
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: { [one]: 1 } });
   installPageIndex(); bumpGraphEpoch();
   await vi.waitFor(() => expect(blockRefCount(one)).toBe(1));

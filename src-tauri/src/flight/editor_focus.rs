@@ -3,6 +3,7 @@
 use super::*;
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EditorFocusEntry"))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Entry {
     EnterSplit,
@@ -10,6 +11,7 @@ pub(crate) enum Entry {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EditorFocusGuard"))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Guard {
     ExitGuard,
@@ -20,6 +22,7 @@ pub(crate) enum Guard {
 /// `activeElement`'s tag; variants are named after the element so no source
 /// scan mistakes one for a same-named type elsewhere.
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EditorFocusTag"))]
 pub(crate) enum Tag {
     #[serde(rename = "textarea")]
     TextareaElement,
@@ -46,6 +49,7 @@ pub(crate) enum Tag {
 }
 
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EditorFocusMissed"))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Missed {
     entry: Entry,

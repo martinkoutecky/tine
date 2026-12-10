@@ -43,7 +43,8 @@ function holdPublication() {
   const held = new Promise<void>((resolve) => { release = resolve; });
   const save = vi.spyOn(backend(), "createWrittenPage").mockImplementation(async (name) => {
     await held;
-    return { id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, blocks: [] };
+    return { id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, blocks: [],
+      rev: "new", format: "md", read_only: false, guide: false };
   });
   return { save, finish: () => release() };
 }

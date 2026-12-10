@@ -1,7 +1,8 @@
 import { For, createSignal } from "solid-js";
 import { t, msg } from "../i18n";
 import { backend } from "../backend";
-import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery, type OrphanDraft } from "../rootRecoveryState";
+import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery } from "../rootRecoveryState";
+import type { Orphan } from "../ipc.gen";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
@@ -11,7 +12,7 @@ import { pushToast } from "../toasts";
 
 export function RootRecoveryNotice() {
   const [busy,setBusy] = createSignal(false);
-  const recover = async (orphan: OrphanDraft) => {
+  const recover = async (orphan: Orphan) => {
     const offers = rootRecoveryOffers();
     if (!offers?.includes(orphan)) return;
     const recover = backend().recoverOrphanDrafts;

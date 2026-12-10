@@ -1,7 +1,7 @@
 use super::*;
 use tine_ops::pages::WrittenCreate;
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn create_written_page(
     name: String,
     state: GraphContext<'_>,

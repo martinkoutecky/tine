@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PageMail } from "./document";
 import { RetiredGraph, type MockGraphSession } from "./mockGraph";
 import { mockPageHost, type PageHostGraph } from "./mockPageHost";
-import type { PageDto, PageRead, ResolvedPage } from "./types";
+import type { PageDto, PageRead } from "./types";
+import type { ResolvedWire } from "./ipc.gen";
 
 const page = (raw: string): PageRead =>
   ({ id: "pages/p.md", name: "p", kind: "page", title: "p", pre_block: null,
@@ -16,7 +17,7 @@ function host(refuse = false, hold = false) {
   const held: (() => void)[] = [];
   /** Each submit the graph's core ran: the session and the version it was typed on. */
   const submits: [number, number][] = [];
-  const state = { resolved: { kind: "existing", id: "pages/p.md", others: [] } as ResolvedPage };
+  const state = { resolved: { kind: "existing", id: "pages/p.md", others: [] } as ResolvedWire };
   const begin = (session: number) => {
     const files = new Map<string, PageRead>([["pages/p.md", { ...page("original"), rev: null } as unknown as PageRead]]);
     const versions = new Map<string, number>();

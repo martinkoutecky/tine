@@ -83,6 +83,18 @@ describe("writeField on a property column", () => {
     writeFieldVisibly("r", "prop:ready", "true");
     expect(edit).toHaveBeenCalledTimes(2);
   });
+
+  it.each(["md", "org"] as const)("accepts unchanged values and missing-field clears without saving (%s)", (format) => {
+    const raw = format === "md" ? "Row\nready:: yes" : "Row\n:PROPERTIES:\n:ready: yes\n:END:";
+    load(raw, format);
+    const undoBefore = undoTopTag();
+    expect(writeFieldVisibly("r", "prop:ready", "yes")).toBe(true);
+    expect(writeFieldVisibly("r", "prop:other", "")).toBe(true);
+    expect(doc.byId.r.raw).toBe(raw);
+    expect(undoTopTag()).toBe(undoBefore);
+    expect(saveFixture.markDirty).not.toHaveBeenCalled();
+    expect(errors()).toEqual([]);
+  });
 });
 
 describe("setBlockProperty (non-cell callers) is unchanged", () => {

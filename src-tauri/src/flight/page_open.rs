@@ -2,6 +2,7 @@
 use super::*;
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageOpenStage"))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Stage {
     Route,
@@ -9,9 +10,14 @@ pub(crate) enum Stage {
 }
 
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PageOpenRefusal"))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Refusal {
     stage: Stage,
+    #[cfg_attr(test, ts(
+        optional = nullable,
+        type = "\"disk\" | \"held-bytes\" | \"held-absent\" | \"held-unindexed\" | null"
+    ))]
     read_source: Option<tine_store::PageReadSource>,
     path_mismatch: bool,
     name_mismatch: bool,
@@ -44,6 +50,10 @@ mod tests {
         let value = json!({ "stage": "route", "readSource": "held-absent",
             "pathMismatch": true, "nameMismatch": false, "kindMismatch": false });
         assert!(serde_json::from_value::<Refusal>(value.clone()).is_ok());
+        let mut omitted = value.clone();
+        omitted.as_object_mut().unwrap().remove("readSource");
+        let from_absent: Refusal = serde_json::from_value(omitted).unwrap();
+        assert!(from_absent.read_source.is_none());
         for (field, invalid) in [
             ("readSource", json!("pages/private.md")),
             ("stage", json!("Private title")),

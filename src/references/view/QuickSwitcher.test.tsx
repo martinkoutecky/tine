@@ -11,6 +11,7 @@ import { closePane, focusPane, focusedPaneId, layoutPaneIds, paneRouter, resetPa
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import type { PageRead } from "../../types";
+import type { PageWire } from "../../ipc.gen";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { openMockGraph } from "../../mockGraph";
 import { mockPageHost } from "../../mockPageHost";
@@ -319,7 +320,7 @@ describe("QuickSwitcher search syntax help", () => {
     dispose();
   });
   it("does not navigate on a Create completion from another graph (I-20)", async () => {
-    let finish!: (result: PageRead) => void;
+    let finish!: (result: PageWire) => void;
     const request = vi.spyOn(backend(), "createWrittenPage").mockImplementationOnce(() =>
       new Promise((done) => { finish = done; })
     );
@@ -343,7 +344,8 @@ describe("QuickSwitcher search syntax help", () => {
     resetStore();
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
     finish({ name: "Brand new page", title: "Brand new page", kind: "page",
-      id: "pages/Brand new page.md", pre_block: null, blocks: [] });
+      id: "pages/Brand new page.md", pre_block: null, blocks: [],
+      rev: "new", format: "md", read_only: false, guide: false });
     await Promise.resolve();
     await Promise.resolve();
     expect(save).not.toHaveBeenCalled();
@@ -912,7 +914,8 @@ describe("QuickSwitcher search syntax help", () => {
     bumpGraphEpoch();
     const name = "Fresh proposed page";
     const path = "pages/Owner proposed page.md";
-    const proposal: PageRead = { id: path, proposed: true, name, title: name, kind: "page", pre_block: null,
+    const proposal: PageWire = { id: path, proposed: true, name, title: name, kind: "page", pre_block: null,
+      rev: null, format: "md", read_only: false, guide: false,
       blocks: [{ id: "first", raw: "", collapsed: false, children: [] }] };
     const create = vi.spyOn(backend(), "createWrittenPage").mockResolvedValue(proposal);
     const submit = vi.spyOn(backend(), "pageSubmit");

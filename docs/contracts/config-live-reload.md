@@ -22,6 +22,9 @@ the oracle for behaviour; the mechanism here is develop's.
   before activation, refreshes it on every show, and accepts live config
   publications only for that binding generation. Its scratch document remains
   separate and never becomes a graph writer.
+- **Defaults.** The window reads resolved config fields from the graph payload.
+  Before the first payload, `graphConfig()` answers from the startup table
+  generated from `Config::default`.
 - **Journal titles.** The config reader uses the default title pattern if one
   of six sample titles fails to read back as its original day with the title
   pattern alone. A `yyyy` field takes exactly four digits in links, typed

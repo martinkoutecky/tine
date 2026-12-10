@@ -18,11 +18,14 @@ pub enum PageSource<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageWire {
     pub id: PageId,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "true"))]
     pub proposed: Option<DayProposal>,
     #[serde(flatten)]
     pub doc: PageDto,

@@ -267,13 +267,6 @@ export function hide_policy_hides(policy: string, key: string, properties: strin
 export function install_panic_hook(): void;
 
 /**
- * OG's built-in reference-valued keys (`alias`, `aliases`, `tags`), any case:
- * `tine_text::property_keys::is_og_linkable_property_key` (census Q7). The
- * frontend's fallback when the graph's `linkable_property_keys` is absent.
- */
-export function is_editable_linkable_built_in(key: string): boolean;
-
-/**
  * OG built-ins excluded from default query-table property columns.
  */
 export function is_og_built_in_property(key: string): boolean;
@@ -506,10 +499,9 @@ export function raw_byte_of_editor(raw: string, is_org: boolean, regions: any, p
 /**
  * Shared native target classification on an accepted AST link. O(target).
  * `legacy_file_names`: the graph's `:file/name-format` is legacy (GraphMeta
- * `file_name_format`); only read with `filename_candidates`, where omitting it
- * means legacy, the graph default (`Config::default`).
+ * `file_name_format`); only read with `filename_candidates`.
  */
-export function reference_target_name(kind: string, value: string, label: string, org: boolean, filename_candidates: boolean, legacy_file_names?: boolean | null): string | undefined;
+export function reference_target_name(kind: string, value: string, label: string, org: boolean, filename_candidates: boolean, legacy_file_names: boolean): string | undefined;
 
 /**
  * The lsdoc git tag this wasm was built against (set by `build:wasm` via the
@@ -650,7 +642,6 @@ export interface InitOutput {
     readonly hidden_from_all_pages: (a: number, b: number) => number;
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly install_panic_hook: () => void;
-    readonly is_editable_linkable_built_in: (a: number, b: number) => number;
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
     readonly is_render_hidden_prop: (a: number, b: number, c: number, d: number, e: number) => number;

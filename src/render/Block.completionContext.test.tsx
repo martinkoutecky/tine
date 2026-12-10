@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { initParser } from "./parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { Block } from "./BlockView";
-import type { PageEntry } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 
 beforeAll(() => initParser());
 afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });
@@ -18,7 +18,7 @@ const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve()
 const settle = async () => { await flush(); await new Promise(resolve => setTimeout(resolve, 150)); await flush(); };
 
 const PAGES = ["Sat, 01.11.2026", "Sat, 07.11.2026", "Topic"];
-const entry = (name: string): PageEntry => ({ name, kind: "page", path: `pages/${name}.md`, date_key: null });
+const entry = (name: string): CompletionPageEntry => ({ name, kind: "page", path: `pages/${name}.md`, date_key: null, match_class: "prefix" });
 function pageSearch() {
   return vi.spyOn(backend(), "quickSwitch").mockImplementation(async (query, limit) => limit === 0 ? []
     : PAGES.filter(name => name.toLowerCase().includes(query.toLowerCase())).map(entry));

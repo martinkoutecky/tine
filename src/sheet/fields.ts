@@ -201,10 +201,10 @@ export function readField(id: string, field: FieldId, identity = fieldIdentity(f
 }
 
 
-export function writeField(id: string, field: FieldId, value: string): boolean {
-  if (isFormulaField(field)) return false;
+export function writeField(id: string, field: FieldId, value: string, refuse = (): false => false): boolean {
+  if (isFormulaField(field)) return refuse();
   const n = docNode(id);
-  if (!n || blockPageReadOnly(id)) return false;
+  if (!n || blockPageReadOnly(id)) return refuse();
   const trimmed = value.trim();
 
   if (field === "state") {
@@ -239,7 +239,7 @@ export function writeField(id: string, field: FieldId, value: string): boolean {
 
   if (field === "scheduled" || field === "deadline") {
     const date = trimmed ? parseIsoDateLike(trimmed) : null;
-    if (trimmed && !date) return false;
+    if (trimmed && !date) return refuse();
     setSchedule(id, field, date);
     return true;
   }
@@ -248,21 +248,22 @@ export function writeField(id: string, field: FieldId, value: string): boolean {
     const key = field.slice(5);
     const format = formatForBlock(id);
     const fallback = !propertyKeyCanCreate(key, format) && !readField(id, field);
-    if (fallback && (!trimmed || !propertyKeyCanCreate(key, format, true))) return false;
-    return setCellProperty(id, key, trimmed || null, !fallback) || !fallback;
+    if (fallback && (!trimmed || !propertyKeyCanCreate(key, format, true))) return refuse();
+    return setCellProperty(id, key, trimmed || null, fallback ? refuse : undefined);
   }
 
-  return false;
+  return refuse();
 }
 
 /** The user-facing door for a cell edit: `writeField`, and a refusal (read-only
  * page, vanished row, a value this column cannot take) is SHOWN with the
  * rejected text, never a silently closed input (I-9). Same cost as writeField. */
 export function writeFieldVisibly(id: string, field: FieldId, value: string): boolean {
-  if (writeField(id, field, value)) return true;
-  const shown = value.trim().slice(0, 60);
-  pushToast(msg("sheet-cell-refused", { value: shown, hasValue: shown ? 1 : 0 }), "error");
-  return false;
+  return writeField(id, field, value, () => {
+    const shown = value.trim().slice(0, 60);
+    pushToast(msg("sheet-cell-refused", { value: shown, hasValue: shown ? 1 : 0 }), "error");
+    return false;
+  });
 }
 
 export function writeTagDelta(id: string, delta: { add?: string; remove?: string }): boolean {

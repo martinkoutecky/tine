@@ -9,7 +9,7 @@ import { refreshRootRecovery } from "./rootRecoveryState";
 import { backend, type CustomCssChange, type GraphConfigChange } from "./backend";
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
-import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphMeta, graphEpoch } from "./graphSession";
+import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
@@ -29,8 +29,9 @@ import { setChangeSummaryBaseline } from "./changeSummary";
 import { applyCustomCss, customCssVersion } from "./customCss";
 import { flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./cssEditor";
 import { isMobile, platformKind } from "./platform";
-import type { BlockDto, GraphMeta, RenameOffer, RenameRefusal, TagUnion } from "./types";
-import type { DraftStatus, Unsettled } from "./document";
+import type { BlockDto, GraphMeta, RenameRefusal } from "./types";
+import type { DraftStatus, RenameOffer, TagUnion } from "./ipc.gen";
+import type { Unsettled } from "./document";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
@@ -133,9 +134,10 @@ export function applyConfigDerivedState(meta: GraphMeta, previous: GraphMeta | n
       ? pushToast(msg("journal-title-format-refused", { reason: refusal, format: meta.journal_page_title_format }), "warn")
       : undefined;
   }
-  if (!previous) seedFavorites(meta.favorites ?? [], meta.favorites_page ?? null);
+  const { favorites, favorites_page } = graphConfig();
+  if (!previous) seedFavorites(favorites, favorites_page);
   else if (previous.favorites !== meta.favorites || previous.favorites_page !== meta.favorites_page)
-    favoritesPublished(meta.favorites ?? [], meta.favorites_page ?? null);
+    favoritesPublished(favorites, favorites_page);
 }
 
 /** Load a graph by path ("" → backend uses env/CLI). Updates meta, persists a
@@ -572,7 +574,7 @@ export async function renameOrMergePage(
   let into: string | undefined;
   let name = to;
   let edits: HelperEdit[] = [];
-  const tagEdits = (tags: TagUnion | null | undefined, survivor: string, journal: boolean): HelperEdit[] => tags ? [
+  const tagEdits = (tags: TagUnion | null, survivor: string, journal: boolean): HelperEdit[] => tags ? [
     { page: survivor, journal, key: "tags", before: tags.survivor, after: tags.united },
     { page: from, journal: target?.pageKind === "journal", key: "tags", before: tags.source, after: null },
   ] : [];

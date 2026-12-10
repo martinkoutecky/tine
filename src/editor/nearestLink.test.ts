@@ -11,7 +11,7 @@ it("follows Org file links with the current codec even when the AST is cached", 
       ["legacy", "Ten___Child", "a/b"],
       ["triple-lowbar", "Ten/Child", "a.b"],
       ["legacy", "Ten___Child", "a/b"],
-    ]) {
+    ] as const) {
       setFileNameFormat(format);
       expect(parseBlock(raw, true)).toBe(ast);
       expect(nearestLink(raw, 4, { format: "org" })?.value).toBe(child);

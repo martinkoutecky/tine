@@ -4,7 +4,7 @@ import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { readFileBool } from "../prefs";
 import { backend } from "../backend";
 import { pushToast } from "../toasts";
-import type { TrayStatus } from "../backendTypes";
+import type { TrayStatus } from "../ipc.gen";
 import { writePreference, loadPreference } from "../preferenceWrites";
 import {
   TRAY_MINIMIZE,

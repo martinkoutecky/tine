@@ -14,7 +14,7 @@ import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResu
 import { doc, editPages, keySource, keysUsed, pageByName, pageReadOnly, writeRaw, type DocState } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
-import { editorHidePolicy } from "../text";
+import { editorHidePolicy, type HidePolicy } from "../text";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
 
 /** Why a verb did nothing (`outline::Reason`). */
@@ -27,7 +27,7 @@ export type OutlineVerb =
   | { verb: "insert_page_start"; page: string; key: string; raw: string; header: boolean }
   | { verb: "remove_page_header"; key: string; successor?: string | null }
   | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string }
-  | { verb: "split"; key: string; raw_offset: number; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean }
+  | { verb: "split"; key: string; raw_offset: number; editor_text?: string; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean; intent?: "tail_to_first_child" }
   | { verb: "merge"; survivor: string; absorbed: string; absorbed_referenced: boolean }
   | { verb: "merge_many"; survivor: string; absorbed: string[]; referenced: string[] }
   | { verb: "indent"; keys: string[] }
@@ -155,7 +155,7 @@ class OutlineParserFault extends Error {
  *  set that missed a block) is asked again with whole pages. `edited` names a
  *  block whose text a same-gesture edit is about to write: the kernel reads
  *  that text instead of the store's, so a refusal has written nothing. */
-export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], edited?: EditedBlock): OutlineChange | { refused: OutlineRefusal } {
+export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], edited?: EditedBlock, hide?: HidePolicy): OutlineChange | { refused: OutlineRefusal } {
   const bodyVerb = bodyStructureVerb(verb);
   if (!bodyVerb) return { refused: "no_outline_step" };
   verb = bodyVerb;
@@ -169,7 +169,7 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   };
   const ask = (reads: readonly OutlineRead[] | null) => {
     const pages = names.map((name) => outlinePage(name, reads, edited)).filter((p) => p !== null);
-    return JSON.parse(parser(() => outlineApply(JSON.stringify({ pages, verb, keys: keySource(), hide: editorHidePolicy() }))));
+    return JSON.parse(parser(() => outlineApply(JSON.stringify({ pages, verb, keys: keySource(), hide: editorHidePolicy(hide) }))));
   };
   let answer;
   try {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { PageInventory, Served } from "../../types";
+import type { Served } from "../../types";
+import type { PageInventoryWire } from "../../ipc.gen";
 
 const backendMock = vi.hoisted(() => {
   const referenced = (name: string) => ({
@@ -14,9 +15,9 @@ const backendMock = vi.hoisted(() => {
   });
   return {
     graphBindingGeneration: () => 0,
-    pageInventory: vi.fn(async (): Promise<Served<PageInventory>> => ({
+    pageInventory: vi.fn(async (): Promise<Served<PageInventoryWire>> => ({
       rev: "1",
-      answer: { entries: [
+      answer: { unreadable: [], entries: [
         {
           key: "test",
           name: "test",
@@ -138,7 +139,7 @@ describe("GH #229 reference-only namespace descendants", () => {
 
 it("attaches a date-prefixed child to the typed journal parent in the macro and hierarchy", async () => {
   const canonical = "2026_23_10";
-  backendMock.pageInventory.mockResolvedValueOnce({ rev: "2", answer: { entries: [
+  backendMock.pageInventory.mockResolvedValueOnce({ rev: "2", answer: { unreadable: [], entries: [
     { key: canonical, name: canonical, is_journal: true, day: 20261023,
       target: { kind: "absent", id: "journals/23.10.2026.md" }, namespace_parent: true },
     { key: "23.10.2026/child", name: "23.10.2026/child", is_journal: false, day: null,
@@ -164,7 +165,7 @@ it("attaches a date-prefixed child to the typed journal parent in the macro and 
 it("keeps same-title ordinary and virtual journal namespace parents distinct when navigating", async () => {
   const canonical = "2026_10_23";
   setJournalFormats("yyyy_MM_dd", "");
-  const entries: PageInventory["entries"] = [
+  const entries: PageInventoryWire["entries"] = [
     { key: canonical, name: canonical, is_journal: false, day: null,
       target: { kind: "existing", id: `pages/${canonical}.md`, others: [] } },
     { key: canonical, name: canonical, is_journal: true, day: 20261023,
@@ -175,7 +176,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
     { key: `${canonical}/literal`, name: `${canonical}/literal`, is_journal: false, day: null,
       target: { kind: "absent", id: `pages/${canonical}___literal.md` }, parent: { name: canonical, kind: "page" } },
   ];
-  backendMock.pageInventory.mockResolvedValueOnce({ rev: "3", answer: { entries } });
+  backendMock.pageInventory.mockResolvedValueOnce({ rev: "3", answer: { unreadable: [], entries } });
   resetPageIndex();
   await refreshPageIndex();
   const tree = buildNamespaceTree(entries.map(entry => entry.name));
@@ -202,7 +203,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
 // parent (no prefix is derived here), and a `namespace_day` left without a
 // parent is a top node even with nothing below it.
 describe("slash days in the namespace tree", () => {
-  type Entry = PageInventory["entries"][number];
+  type Entry = PageInventoryWire["entries"][number];
   const journal = (name: string, day: number, extra: Partial<Entry> = {}): Entry => ({
     key: name.toLowerCase(), name, is_journal: true, day,
     target: { kind: "existing", id: `journals/${day}.md`, others: [] }, ...extra });
@@ -210,7 +211,7 @@ describe("slash days in the namespace tree", () => {
     key: name.toLowerCase(), name, is_journal: false, day: null,
     target: { kind: "absent", id: `pages/${name.replaceAll("/", "___")}.md` }, ...extra });
   async function hold(entries: Entry[], rev = "10") {
-    backendMock.pageInventory.mockResolvedValueOnce({ rev, answer: { entries } });
+    backendMock.pageInventory.mockResolvedValueOnce({ rev, answer: { unreadable: [], entries } });
     resetPageIndex();
     await refreshPageIndex();
     return entries.map(entry => entry.name);
@@ -222,7 +223,7 @@ describe("slash days in the namespace tree", () => {
   it("keeps both swapped-slash days and a same-day-prefix day as childless top nodes", async () => {
     // yyyy-dd-MM/0: 2 Nov shows 2026-02-11/0 and 11 Feb 2026-11-02/0; the
     // store accepts neither ISO prefix (equal depth): no candidate.
-    const root = { namespace_day: true };
+    const root: Pick<Entry, "namespace_day"> = { namespace_day: true };
     const names = await hold([journal("2026-02-11/0", 20261102, root), journal("2026-11-02/0", 20260211, root)]);
     expect(namespaceRow("2026-02-11/0", "journal")?.parent).toBeUndefined();
     expect(shape(names)).toEqual([["2026-02-11/0", "journal", []], ["2026-11-02/0", "journal", []]]);

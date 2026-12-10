@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 use tine_base::format::Format;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Rect {
     pub top: f64,
     pub left: f64,
@@ -24,12 +25,15 @@ pub struct Rect {
     /// means the rectangle already uses the PDF's scale-1 page coordinates
     /// (the shape written by older Tine versions).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub source_width: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub source_height: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Position {
     pub page: i64,
     pub bounding: Rect,
@@ -37,6 +41,7 @@ pub struct Position {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Highlight {
     pub id: String,
     pub page: i64,
@@ -49,6 +54,7 @@ pub struct Highlight {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PdfState {
     pub highlights: Vec<Highlight>,
     pub page: Option<i64>,
@@ -764,6 +770,38 @@ fn highlight_block(h: &Highlight, format: Format) -> DocBlock {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pdf_wire_omits_only_missing_rectangle_dimensions() {
+        use serde_json::{json, to_value};
+
+        let rect = Rect {
+            top: 1.0,
+            left: 2.0,
+            width: 3.0,
+            height: 4.0,
+            source_width: None,
+            source_height: None,
+        };
+        assert_eq!(
+            to_value(&rect).unwrap(),
+            json!({"top": 1.0, "left": 2.0, "width": 3.0, "height": 4.0})
+        );
+        let scaled = Rect {
+            source_width: Some(20.0),
+            source_height: Some(30.0),
+            ..rect
+        };
+        assert_eq!(
+            to_value(scaled).unwrap(),
+            json!({"top": 1.0, "left": 2.0, "width": 3.0, "height": 4.0,
+            "source_width": 20.0, "source_height": 30.0})
+        );
+        assert_eq!(
+            to_value(PdfState::default()).unwrap(),
+            json!({"highlights": [], "page": null, "scale": null})
+        );
+    }
+
     use super::*;
 
     fn sample() -> Highlight {

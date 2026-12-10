@@ -25,6 +25,7 @@ import { initParser } from "./render/parse";
 import { ingestShares } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
 import { nativeTineLinks } from "./nativeTineLinks";
+import type { ShareRecovery } from "./ipc.gen";
 import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
 
@@ -35,17 +36,7 @@ const day = () => journalTitle(appNow());
 let files: Map<string, string[]>;
 let revs: Map<string, number>;
 type ShareContent = Awaited<ReturnType<NonNullable<ReturnType<typeof nativeTineLinks>["inbox"]>["list"]>>["items"][number]["content"];
-interface TestRecovery {
-  graph: string;
-  day: string;
-  ordinal?: number;
-  destination?: { path: string; proposed: boolean };
-  markdown: string | null;
-  assets: string[];
-  armed: { before: string | null } | null;
-  written: boolean;
-}
-type ShareInboxItem = ShareContent & { id: string; prepared?: TestRecovery };
+type ShareInboxItem = ShareContent & { id: string; prepared?: ShareRecovery };
 let inbox: Map<string, ShareInboxItem>;
 let recovery: ReturnType<typeof fakeRecovery>;
 let commitFails = false;
@@ -73,12 +64,12 @@ function writeFile(name: string, raws: string[]) {
 
 function fakeRecovery() {
   return {
-    prepare: async (id: string, prepared: TestRecovery) => { inbox.get(id)!.prepared = structuredClone(prepared); },
+    prepare: async (id: string, prepared: ShareRecovery) => { inbox.get(id)!.prepared = structuredClone(prepared); },
     commit: async (id: string) => { if (commitFails) throw new Error("killed before removal"); inbox.delete(id); },
   };
 }
 
-async function shareCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function shareCommand<T>(command: string, args?: Record<string, unknown>, _bindingGeneration?: number): Promise<T> {
   const id = args?.id as string;
   switch (command) {
     case "share_inbox_list":
@@ -87,7 +78,7 @@ async function shareCommand<T>(command: string, args?: Record<string, unknown>):
           state: prepared ? prepared.written ? "written" : "pending" : "fresh", content },
         recovery: prepared ?? null,
       })).map(item => structuredClone(item)) } as T;
-    case "share_inbox_prepare": return await recovery.prepare(id, args?.prepared as TestRecovery) as T;
+    case "share_inbox_prepare": return await recovery.prepare(id, args?.prepared as ShareRecovery) as T;
     case "share_inbox_commit": return await recovery.commit(id) as T;
     default: throw new Error(`Unexpected share command ${command}`);
   }
@@ -150,7 +141,7 @@ beforeEach(async () => {
   });
   await bindHost();
   mainPaneRouter.resetTabsToJournals();
-  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [{
+  vi.spyOn(api, "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [{
     key: pageIdentityKey(day()), name: day(), is_journal: true, day: 20261016,
     target: { kind: "existing", id: `journals/${day()}.md`, others: [] },
   }] } });

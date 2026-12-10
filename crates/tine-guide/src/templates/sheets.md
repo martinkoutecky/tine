@@ -48,7 +48,7 @@ icon:: ▦
 	- Single-click a cell to edit at the click point. Down from the grid block's text enters its top-left cell; Up from the block below enters the last block of its bottom-left cell. Enter or Right on a selected grid block also enters Edit.
 	- Use links and controls such as date chips directly in sheet cells. Click plain grid cell text to edit it, or start a range drag from the cell itself.
 	- Arrows move through text. At its edge, Left and Right continue in reading order, including from the last cell of a row to the first cell of the next row. Up and Down walk the cell's outline, then the cell above or below, keeping the caret column. Up from the top row reaches the grid block's text; Down from the bottom row reaches the block after the grid.
-	- Enter on the cell's own text creates its first child, moving text after the caret into it. Alt+Enter works too. Inside a cell's child outline, Enter splits blocks and Tab / Shift+Tab indent / outdent as on a page; children stay inside their cell. On the cell's own text, Tab / Shift+Tab move to the next / previous cell in Edit. Backspace in an empty first child, or Delete at the end of the cell's text before one, removes that empty child; blocks with text are not merged.
+	- Enter on the cell's own text creates its first child, moving text after the caret into it. Inside display math, Enter adds a line. Alt+Enter works too. Inside a cell's child outline, Enter splits blocks and Tab / Shift+Tab indent / outdent as on a page; children stay inside their cell. On the cell's own text, Tab / Shift+Tab move to the next / previous cell in Edit. Backspace in an empty first child, or Delete at the end of the cell's text before one, removes that empty child; blocks with text are not merged.
 	- Typing `::` in a cell leaves the caret after the colons so you can keep typing in the cell.
 	- Esc keeps your text and switches to Cell Selection. Enter, F2 or typing edits again; another Esc selects the grid block. In Cell Selection, arrows step through seams, Shift+arrow extends a range, and typing replaces the selection. Drag across cells to select a range, or click a ruling to select a seam for row and column changes.
 - ## Task table
@@ -75,6 +75,7 @@ icon:: ▦
 	- 4. Press **Tab** after editing a cell to commit its value and move to the next cell.
 	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell edits only the first matching property line and keeps its spelling. If the row has no matching property, the cell uses the column's spelling when it fits the row's format.
 	- 5. What you should see: each child bullet becomes a row, and properties become editable table columns.
+	- Use **Flatten** in the sheet menu to lift rows out of groups. If a row cannot take its group label as a field value, Tine shows an error and keeps the original groups and rows.
 	- 6. Under the hood: the block carries `tine.view:: table` (with optional `tine.fields::` to type columns and `tine.col-aggregates:: prop:estimate=sum` to total a numeric column in the footer). The ghost buttons write these for you.
 - ## Typed reading list
   tine.view:: table
