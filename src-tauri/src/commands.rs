@@ -611,7 +611,7 @@ pub(crate) async fn export_query_subtrees(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn run_graph_search(
     source: String,
     page_limit: usize,

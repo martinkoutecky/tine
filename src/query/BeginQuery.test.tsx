@@ -31,7 +31,7 @@ function stubAdvancedEngine(groups: RefGroup[], report: { ran: string[]; ignored
     };
   });
   const total = groups.reduce((sum, group) => sum + group.blocks.length, 0);
-  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups, report, total, exceeded: false } });
+  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups, diagnostics: [], report, total, exceeded: false } });
 }
 
 const BEGIN_QUERY = `#+BEGIN_QUERY
@@ -145,7 +145,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
         sent.push(text);
         return { query: { anchor: "block", filter: { kind: "raw", text, diagnostic_kind: "not_applicable" }, source: { kind: "og", original: text, og_options: "" } }, view: {} } as never;
       });
-      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false } });
+      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 0, exceeded: false } });
       const { dispose } = mount(() => <Block id="query" />);
       try {
         await vi.waitFor(() => expect(sent.length).toBeGreaterThan(option ? 1 : 0));

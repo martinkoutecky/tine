@@ -9,7 +9,7 @@ import { endEdit, startEditing } from "./editorController";
 import { bumpGraphEpoch, graphEpoch } from "./graphSession";
 import { createAnswerDay, currentDayKey, setCurrentDayKeyForTest } from "./journal";
 import { resetSharedQueryResultsForTests, sharedQueryResult } from "./queryResultCache";
-import { createQuerySubscription } from "./querySubscription";
+import { createQuerySubscription } from "./query/querySubscription";
 import { createMembershipResource } from "./resultMembership";
 import type { Served } from "./types";
 

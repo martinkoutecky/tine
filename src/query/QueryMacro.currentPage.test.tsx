@@ -12,7 +12,8 @@ import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { current as currentRouter } from "../navigation";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
-import type { QueryExecution, RefGroup } from "../types";
+import type { QueryExecution } from "../ipc.gen";
+import type { RefGroup } from "../types";
 import { queryMacroExtent } from "../text/queryMacro";
 import { backendReadsQueries, blockRunResult, type QueryReading } from "../tests/queryReadingsTestkit";
 import type { Query, QueryResult } from "./queryIr";
@@ -124,12 +125,12 @@ function searchFor(id: "rowA" | "rowB"): QueryExecution {
       page: "Sheet",
       kind: "page",
       block: { id, raw: doc.byId[id].raw, collapsed: false, children: [] },
-      display_text: doc.byId[id].raw,
+      is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw,
       evidence: [],
     }],
     diagnostics: [],
     explanation: { branches: [] },
-    cancelled: false,
+    has_more: { pages: false, blocks: false }, cancelled: false,
   };
 }
 

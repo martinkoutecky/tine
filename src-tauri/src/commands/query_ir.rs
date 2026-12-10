@@ -21,7 +21,7 @@ use tine_store::{Cancel, IrAnswer, IrRequest, Served, WholeGraph};
 use crate::commands::off_ui_graph_read;
 use crate::state::{slot_for_context, GraphContext};
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn register_query_subscription(
     subscription: String,
     request: Option<tine_store::QuerySubscription>,
@@ -73,7 +73,7 @@ async fn off_ui_query_read<T: Send + 'static>(
 /// a source over the size/nesting limit, or a graph that is unbound, closed or
 /// failed to load. Waits for the initial graph load; the first call per
 /// registry generation builds the property registry, O(P + B).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_parse(
     text: String,
     dialect: QueryTextDialect,
@@ -103,7 +103,7 @@ pub(crate) async fn query_parse(
 /// single-key sort and `sample`; aggregates, grouping, columns and the view
 /// kind are NOT printed and must be persisted as `tine.*` properties by the
 /// caller; `tql`/`tql_macro` ignore the view. Pure; no graph access.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_print(
     query: Query,
     view: ViewSettings,
@@ -117,7 +117,7 @@ pub(crate) async fn query_print(
 /// filter and view (false only for an OG-inexpressible filter or a multi-key
 /// sort). A precondition of `query_print(og)`, not a guarantee: the printer can
 /// still refuse text that fails the macro-safety check. Pure.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_og_expressible(query: Query, view: ViewSettings) -> bool {
     tine_query::print::og_expressible(&query, &view)
 }
@@ -141,7 +141,7 @@ pub(crate) async fn query_registry(
 /// is refused whole (`report.supported = false`, `report.ignored` names the
 /// clause, no rows), never broadened. A statistics fold over
 /// budget is an `Err`.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_run(
     query: Query,
     view: ViewSettings,
@@ -194,7 +194,7 @@ pub(crate) async fn tag_table_available(
 /// The view is accepted for master's command shape and ignored: probes count
 /// rows unsorted and unsampled. Cost O(conjuncts × (P + B)); not memoized.
 /// Waits for the initial graph load.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn query_explain_empty(
     query: Query,
     view: ViewSettings,
