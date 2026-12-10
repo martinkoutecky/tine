@@ -54,7 +54,7 @@ impl crate::Store {
     /// Store at the same path. Graph writes also check the witness at their
     /// existing guarded boundaries. One metadata probe on Unix; one identity
     /// open/query on Windows. No persisted identity or new path is exposed.
-    pub fn check_graph_root(&self) -> Result<(), crate::IoError> {
+    pub fn check_graph_root(&self) -> Result<(), tine_base::io_error::IoError> {
         self.graph.root_binding.check().map_err(Into::into)
     }
 }
