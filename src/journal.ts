@@ -1,6 +1,7 @@
 import { createEffect, createSignal, untrack } from "solid-js";
 import { absent_link_is_journal, format_journal_date, journal_day_json, parse_journal_format_json } from "./render/wasm/lsdoc_wasm.js";
 import { onAppReturn } from "./windowRealm";
+import type { LocalClock } from "./ipc.gen";
 
 /** Journal dates and title formatting. `journalTitle` and `parseJournalTitle`
  * read the graph's active formats set by `setJournalFormats`;
@@ -26,7 +27,6 @@ let fileFormat = "";
  * for a WebView with current rules. Its local getters read the backend's wall
  * clock. Every frontend read of "now" goes through here
  * (`src/appClock.guard.test.ts`). O(1), no I/O. */
-type BackendClock = { offset_minutes: number; unix_ms: number };
 let zoneSkewMs = 0;
 
 /** Stale zone rules move an offset by an hour or two (a DST rule, a zone
@@ -35,14 +35,14 @@ let zoneSkewMs = 0;
  *  witness. */
 const MAX_ZONE_SKEW_MINUTES = 180;
 
-function skewFor(clock: BackendClock): number {
+function skewFor(clock: LocalClock): number {
   const browserOffset = -new Date(clock.unix_ms).getTimezoneOffset();
   const skew = clock.offset_minutes - browserOffset;
   return Math.abs(skew) > MAX_ZONE_SKEW_MINUTES ? 0 : skew * 60_000;
 }
 
 {
-  const injected = (globalThis as { __TINE_LOCAL_CLOCK__?: BackendClock }).__TINE_LOCAL_CLOCK__;
+  const injected = (globalThis as { __TINE_LOCAL_CLOCK__?: LocalClock }).__TINE_LOCAL_CLOCK__;
   if (injected && Number.isFinite(injected.offset_minutes) && Number.isFinite(injected.unix_ms)) {
     zoneSkewMs = skewFor(injected);
   }
@@ -58,7 +58,7 @@ export function appNow(clock: "calendar" | "instant" = "calendar"): Date {
  *  sample is the one periodic clock read (every ten minutes, below), so it also
  *  bounds how late the day key can lag a resume from sleep or a time-zone
  *  change that no focus or visibility event announced. O(1). */
-export function setBackendClock(clock: BackendClock): void {
+export function setBackendClock(clock: LocalClock): void {
   if (!Number.isFinite(clock.offset_minutes) || !Number.isFinite(clock.unix_ms)) return;
   zoneSkewMs = skewFor(clock);
   resyncDay();
@@ -68,7 +68,7 @@ let clockSourceInstalled = false;
 /** Keep the correction current: now, on focus/visibility, and every ten minutes
  *  (a zone transition moves both offsets at once for an agreeing WebView, so a
  *  stale sample can only err where the correction was already needed). */
-export function installBackendClock(read: () => Promise<BackendClock>): void {
+export function installBackendClock(read: () => Promise<LocalClock>): void {
   if (clockSourceInstalled || typeof window === "undefined") return;
   clockSourceInstalled = true;
   const refresh = () => void read().then(setBackendClock, () => {});

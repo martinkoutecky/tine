@@ -5,7 +5,6 @@ import type { ExecutionContext, FriendlyPageMatchScope, PrintDialect as QueryPri
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
-  AssetInfo,
   GraphMeta,
   PageDto,
   PageKind,
@@ -13,7 +12,6 @@ import type {
   RefGroup,
   BlockPreview,
   TemplateDto,
-  TrashStats,
   JournalConflict,
   SyncConflictDiff,
   MergeDecision,
@@ -29,7 +27,7 @@ import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, Di
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
-import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
@@ -355,7 +353,7 @@ export interface Backend {
    * target outside the graph opens only with `file` from a note link's consent
    * (`withFileConsent`, tine#985); without it (Settings buttons) it rejects
    * with `outside-file`. A `file` call's first answer may be `FileConsentAsk`. */
-  openExternal(url: string, confirmedScheme?: string, file?: FileLinkCall): Promise<void>;
+  openExternal(url: string, confirmedScheme?: string, file?: FileLinkCall): CommandResult<"open_external">;
   // Graph binding: every asset/PDF method that takes `bindingGeneration` needs
   // a positive safe-integer generation for this window's current graph. The frontend
   // rejects missing/invalid generations with missing-graph-binding; after IPC, a
@@ -365,38 +363,38 @@ export interface Backend {
   /** Open an existing regular assets-relative file in the desktop OS default app.
    * In-area symlinks may resolve; invalid/escaped paths, missing files, I/O, and
    * unsupported mobile handoff reject. Cost O(path components). */
-  openAsset(name: string, bindingGeneration: number): Promise<void>;
+  openAsset(name: string, bindingGeneration: number): CommandResult<"open_asset">;
   /** Open an existing graph-relative file or folder (a resolved relative link,
    * GH #457) in the desktop OS default app. A lexical escape, a final target
    * outside the graph folder, a missing target, and mobile reject; a path not
    * provable inside without probing outside answers `FileConsentAsk` to a
    * `link` call (tine#985). Read-only OS handoff. Cost O(path components). */
-  openGraphFile(path: string, bindingGeneration: number, purpose: FilePurpose): Promise<void>;
-  openPageFile(name: string, kind: "page" | "journal", path: string | undefined, reveal: boolean): Promise<void>;
+  openGraphFile(path: string, bindingGeneration: number, purpose: FilePurpose): CommandResult<"open_graph_file">;
+  openPageFile(name: string, kind: Commands["open_page_file"]["args"]["kind"], path: string | undefined, reveal: boolean): CommandResult<"open_page_file">;
   /** Launch a desktop editor for an existing assets-relative file. Blank command
    * uses the OS opener; otherwise argv is parsed without a shell, replacing `{}`
    * with the path or appending it. Resolves on spawn, before editing completes.
    * Invalid/missing assets, command, spawn, or platform errors reject.
    * Cost O(path components + command bytes). */
-  editAssetExternal(name: string, command: string, bindingGeneration: number): Promise<void>;
+  editAssetExternal(name: string, command: string, bindingGeneration: number): CommandResult<"edit_asset_external">;
   /** Best-effort autodetect of an installed editor's launch command (probes disk,
    *  never executes). Returns a command template or "" if not found. */
-  detectMediaEditor(id: string): Promise<string>;
+  detectMediaEditor(id: string): CommandResult<"detect_media_editor">;
   /** Top-level `assets/` files no block references (orphans), for cleanup. */
-  listOrphanAssets(): Promise<AssetInfo[]>;
+  listOrphanAssets(): CommandResult<"list_orphan_assets">;
   /** Move one top-level asset to the recoverable trash unless the published
    * graph still references it: that resolves `"referenced"` with the file kept
    * (GH #623; the caller reports it, never matching error text). Reads the whole
    * file per attempt and retries revision conflicts up to four times. Missing
    * assets and exhausted conflicts reject. Cost O(file bytes + graph references)
    * per attempt. */
-  trashAsset(name: string, bindingGeneration: number): Promise<TrashAssetOutcome>;
+  trashAsset(name: string, bindingGeneration: number): CommandResult<"trash_asset">;
   /** Count + total bytes of the recoverable asset trash (logseq/.tine-trash). */
-  assetTrashStats(): Promise<TrashStats>;
+  assetTrashStats(): CommandResult<"asset_trash_stats">;
   /** Permanently purge asset trash and return completed entry count. A failure
    * can follow partial deletion; its error reports entries and bytes removed.
    * Cost O(asset trash entries + bytes removed). */
-  emptyAssetTrash(bindingGeneration: number): Promise<number>;
+  emptyAssetTrash(bindingGeneration: number): CommandResult<"empty_asset_trash">;
   /** Journal days that resolve to >1 file (date-stem + title-named, or md/org
    *  twin) — for the user to reconcile. */
   listJournalConflicts(): Promise<JournalConflict[]>;
@@ -538,7 +536,7 @@ export interface Backend {
   /** Save up to 64 MiB under a unique top-level asset name, without overwriting.
    * Return the chosen assets-relative name. Invalid names and writes reject.
    * Cost O(bytes + collision candidates). */
-  saveAsset(name: string, bytes: Uint8Array, bindingGeneration: number): Promise<string>;
+  saveAsset(name: string, bytes: Uint8Array, bindingGeneration: number): CommandResult<"save_asset">;
   /** Read the OS clipboard image, convert to PNG, and save under a unique name.
    * Return null if clipboard access/conversion yields no image; save failures
    * reject. A saved image returns its assets-relative name. Cost O(image bytes +
@@ -551,7 +549,7 @@ export interface Backend {
    * or its source basename. Collisions choose a unique name; return that name.
    * No source-byte cap. Bad source/name or write failures reject.
    * Cost O(source bytes + collision candidates). */
-  importAsset(path: string, name: string | undefined, bindingGeneration: number): Promise<string>;
+  importAsset(path: string, name: string | undefined, bindingGeneration: number): CommandResult<"import_asset">;
   /** Quick Capture only (GH #835): the capture window has no graph of its own, so
    * its pasted files are imported into the graph its show was bound to, by these
    * two narrow commands instead of `importAsset` / `saveAsset`. Same contracts as
@@ -564,13 +562,13 @@ export interface Backend {
    * bad names, size limits, and writes. After commit, attempt temp removal;
    * cleanup failure does not reject. Cost O(source bytes + collision candidates).
    * `graphRoot` names the graph the capture was started in (og H1b); Rust refuses one that is not a known graph. */
-  importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string): Promise<string>;
+  importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string): CommandResult<"import_native_capture">;
   /** Paths explicitly copied in the OS file manager. Empty when the clipboard
    *  has no native file-list flavor or the platform cannot expose one. */
   clipboardFiles(): CommandResult<"clipboard_files">;
   /** Read a dropped UTF-8 text file by absolute path. Used only for explicit
    *  local file drops such as CSV/TSV import. */
-  readTextFile(path: string): Promise<string>;
+  readTextFile(path: string): CommandResult<"read_text_file">;
   /** Native confirmation dialog. Returns true if the user takes the action.
    *  Uses the GTK dialog plugin, NOT window.confirm — the latter silently
    *  returns true without showing anything in this WebKitGTK build, which would
@@ -812,7 +810,7 @@ export interface Backend {
   diagnosticTimingEvent?(name: string, elapsedMs: number): Promise<void>;
   /** The backend's current UTC offset and sample instant: the app's calendar
    * authority (see `appNow` in journal.ts, GH #607). */
-  localClock(): Promise<{ offset_minutes: number; unix_ms: number }>;
+  localClock(): CommandResult<"local_clock">;
   /** The CPU architecture of this binary (`x86`, `x86_64`, `aarch64`, …). */
   appArchitecture(): Promise<string>;
   /** The last 64 external-change latency receipts, oldest first: counts and

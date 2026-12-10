@@ -4,7 +4,7 @@ use tine_ops::assets::ASSET_INGRESS_MAX_BYTES;
 
 /// Resolve through the same Store containment gate used by asset openers.
 /// Only a graph-relative asset name crosses IPC; never trust an image src path.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn copy_asset_file_to_clipboard(
     name: String,
     state: GraphContext<'_>,
@@ -1096,7 +1096,7 @@ pub(crate) fn external_open_plan(
 /// `show` is the one its Ask named.
 /// Starting the opener (PATH search, exec) runs on the blocking pool, off the
 /// UI thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn open_external(
     app: tauri::AppHandle,
     url: String,

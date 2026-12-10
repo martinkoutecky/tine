@@ -9,7 +9,7 @@ import { captureBinding, graphScopedSignal, refuseStaleWrite } from "../binding"
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { pushToast } from "../toasts";
-import type { AssetInfo, TrashStats } from "../types";
+import type { AssetInfo, TrashStats } from "../ipc.gen";
 
 /** One graph's orphan scan (I-20): null once its binding is stale, so Trash cannot carry an old graph's name into the new one. */
 const [orphanScan, setOrphanScan] = graphScopedSignal<AssetInfo[]>();
