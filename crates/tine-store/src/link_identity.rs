@@ -145,9 +145,9 @@ impl Store {
             Err(e) => return Err(format!("{e:?}")),
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let mut tx = self.transaction(None);
-        tx.create(&file, Content::Bytes(format!("{id}\n").into_bytes()));
-        match tx.commit() {
+        let tx = self.transaction(None);
+        let change = tx.create(&file, Content::Bytes(format!("{id}\n").into_bytes()));
+        match change.commit() {
             TxOutcome::Committed { .. } => Ok(id),
             TxOutcome::NotCommitted {
                 why: Why::Conflict { disk: Some(_), .. },

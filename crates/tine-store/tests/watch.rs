@@ -376,8 +376,7 @@ fn own_config_commit_reloads_format_and_sets_config_changed() {
     let graph = Fixture::new("own-config", &[]);
     std::fs::create_dir_all(graph.path("logseq")).unwrap();
     let id = graph.store.file_id(Area::Meta, "config.edn").unwrap();
-    let mut tx = graph.store.transaction(None);
-    tx.create(
+    let tx = graph.store.transaction(None).create(
         &id,
         crate::Content::Bytes(b"{:preferred-format :org}\n".to_vec()),
     );

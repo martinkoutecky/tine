@@ -1243,26 +1243,23 @@ fn plan_other<'a>(
     slot: &'a dyn WorkerBinding,
     change: &Change,
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
-) -> Result<tine_store::Transaction<'a>, PullOutcome> {
-    let mut tx = slot.store().transaction(None);
-    match (&change.old, &change.new) {
+) -> Result<tine_store::OneChange<'a>, PullOutcome> {
+    let tx = slot.store().transaction(None);
+    Ok(match (&change.old, &change.new) {
         (Some(old), Some(new)) => {
             let rev = FileRev::from_bytes(&blob(old.blob)?);
-            tx.replace(&FileId::from(new.path.clone()), rev, blob(new.blob)?);
+            tx.replace(&FileId::from(new.path.clone()), rev, blob(new.blob)?)
         }
-        (None, Some(new)) => {
-            tx.create(
-                &FileId::from(new.path.clone()),
-                Content::Bytes(blob(new.blob)?),
-            );
-        }
+        (None, Some(new)) => tx.create(
+            &FileId::from(new.path.clone()),
+            Content::Bytes(blob(new.blob)?),
+        ),
         (Some(old), None) => {
             let rev = FileRev::from_bytes(&blob(old.blob)?);
-            tx.trash(&FileId::from(old.path.clone()), rev, TrashIf::Any);
+            tx.trash(&FileId::from(old.path.clone()), rev, TrashIf::Any)
         }
-        (None, None) => {}
-    }
-    Ok(tx)
+        (None, None) => unreachable!("a pending change has at least one path"),
+    })
 }
 
 /// Step 4 (P2): every changed path and its folder synced, those already at

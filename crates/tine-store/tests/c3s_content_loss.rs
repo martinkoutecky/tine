@@ -116,19 +116,15 @@ fn f1_custom_journal_format_reload_serves_disk_and_never_clobbers_newer_bytes() 
     }
 }
 
-/// F2 (L07): a transaction whose later step fails is undone by withdrawing
-/// each written file's new bytes to conflict trash and then rewriting its old
-/// bytes. A crash between the two must still leave every file's earlier bytes
-/// on disk: live, or recoverable in graph trash. Non-page files: the page host
-/// promises no multi-page rollback (`page_operation_failures_retain_input_and_fresh_indexes_through_relaunch`).
+/// F2 (L07): a crash after undo withdraws the replacement leaves the old
+/// name empty and the old bytes in conflict trash.
 #[cfg(feature = "test-faults")]
 #[test]
-fn f2_crash_in_multi_file_undo_keeps_each_files_old_bytes() {
+fn f2_crash_after_undo_withdraw_keeps_old_bytes_in_recovery() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let root = scratch("f2");
     fs::create_dir_all(root.join("assets")).unwrap();
     fs::write(root.join("assets/A.txt"), "- old A\n").unwrap();
-    fs::write(root.join("assets/B.txt"), "- old B\n").unwrap();
     let output = std::process::Command::new(tine_store::test_binary::own_test_binary())
         .args([
             "--exact",
@@ -139,28 +135,17 @@ fn f2_crash_in_multi_file_undo_keeps_each_files_old_bytes() {
         .output()
         .unwrap();
     assert!(
-        !output.status.success(),
+        !output.status.success() && output.status.code() != Some(101),
         "worker must abort inside undo: {}",
         String::from_utf8_lossy(&output.stdout)
     );
     let reopened = Store::open(&root, Default::default()).unwrap().0;
     reopened.whole_graph().unwrap();
-    // A was written and then withdrawn by undo; the crash came before its old
-    // bytes were rewritten. Its content must be live (old or new) or its old
-    // bytes recoverable in graph trash / recovery roots.
-    let live = fs::read_to_string(root.join("assets/A.txt")).ok();
-    assert!(
-        matches!(live.as_deref(), Some("- old A\n" | "- new A\n"))
-            || exists_anywhere(&root.join("logseq/.tine-trash"), b"- old A\n")
-            || exists_anywhere(&root.join("assets/.tine-restore-recovery"), b"- old A\n"),
-        "I-2: A's earlier bytes are on disk nowhere after a crash in undo \
-         (live {live:?}); exemplar: the rewritten move's trash copy in Transaction::apply"
-    );
-    // B's racing external write is untouched.
-    assert_eq!(
-        fs::read_to_string(root.join("assets/B.txt")).unwrap(),
-        "external stage-2"
-    );
+    assert!(!root.join("assets/A.txt").exists());
+    assert!(exists_anywhere(
+        &root.join("logseq/.tine-trash/conflicts"),
+        b"- old A\n"
+    ));
     reopened.close();
     let _ = fs::remove_dir_all(&root);
 }
@@ -174,12 +159,15 @@ fn f2_completed_undo_restores_old_bytes_and_leaves_no_staged_copy() {
     let root = scratch("f2-ok");
     fs::create_dir_all(root.join("assets")).unwrap();
     fs::write(root.join("assets/A.txt"), "- old A\n").unwrap();
-    fs::write(root.join("assets/B.txt"), "- old B\n").unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
-    store.inject_fault(crate::FaultPoint::Stage2MismatchAt(1));
+    store.inject_fault(crate::FaultPoint::MidStepIo);
     assert!(matches!(
-        replace_both(&store),
-        crate::TxOutcome::NotCommitted { step: 1, .. }
+        replace_asset(&store),
+        crate::TxOutcome::NotCommitted {
+            step: 0,
+            why: crate::Why::Failed(_),
+            ..
+        }
     ));
     assert_eq!(
         fs::read_to_string(root.join("assets/A.txt")).unwrap(),
@@ -193,18 +181,14 @@ fn f2_completed_undo_restores_old_bytes_and_leaves_no_staged_copy() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// One transaction replacing both assets, in order.
 #[cfg(feature = "test-faults")]
-fn replace_both(store: &Store) -> crate::TxOutcome {
-    let mut tx = store.transaction(None);
-    for name in ["A", "B"] {
-        let file = store
-            .file_id(crate::Area::Assets, &format!("{name}.txt"))
-            .unwrap();
-        let rev = store.read(&file, None).unwrap().1;
-        tx.replace(&file, rev, format!("- new {name}\n").into_bytes());
-    }
-    tx.commit()
+fn replace_asset(store: &Store) -> crate::TxOutcome {
+    let file = store.file_id(crate::Area::Assets, "A.txt").unwrap();
+    let rev = store.read(&file, None).unwrap().1;
+    store
+        .transaction(None)
+        .replace(&file, rev, b"- new A\n".to_vec())
+        .commit()
 }
 
 #[cfg(feature = "test-faults")]
@@ -215,12 +199,12 @@ fn f2_undo_crash_worker() {
         return;
     };
     let store = Store::open(Path::new(&root), Default::default()).unwrap().0;
-    // An external writer changes B just before its write (an external-editor
-    // race): B is refused unwritten and undo runs for A alone.
-    store.inject_fault(crate::FaultPoint::Stage2MismatchAt(1));
+    store.inject_fault(crate::FaultPoint::MidStepIo);
     store.inject_fault(crate::FaultPoint::AbortAfterUndoWithdraw);
-    let _ = replace_both(&store);
-    panic!("undo did not reach the withdraw abort point");
+    panic!(
+        "undo did not reach the withdraw abort point: {:?}",
+        replace_asset(&store)
+    );
 }
 
 /// F3 (L14) reachability: a file line with two spaces after the bullet keeps the

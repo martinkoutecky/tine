@@ -7,9 +7,8 @@
 //! [`Store::read`] and [`Store::open_read`] provide raw file data. These calls
 //! are synchronous and should run off a UI thread.
 //!
-//! Page edits go through the [`PageHost`]; use [`Transaction`] for a set
-//! of guarded file changes, including a read-only revision expectation that
-//! can precede a dependent write. Structured page saves require an [`EditKind`]; raw
+//! Page edits go through the [`PageHost`]. A [`Transaction`] takes revision
+//! expectations followed by one guarded change. Structured page saves require an [`EditKind`]; raw
 //! page-file plans use [`Store::page_plan`] with `Some(kind)`, while
 //! asset/config changes pass `None`. Restore also declares
 //! `replace-page`. The kinds remain in memory and add no disk bytes. A
@@ -174,8 +173,9 @@ pub use store::{QueryDialect, QueryResult};
 #[cfg(any(test, feature = "test-faults"))]
 pub use transaction::FaultPoint;
 pub use transaction::{
-    CheckPlan, Content, Guarantee, IoError, MoveRewrite, PagePlan, Refusal, RenameCheck, RenameMap,
-    RewriteEffect, Rollback, StepResult, TitleRebind, Transaction, TrashIf, TxOutcome, Why,
+    CheckPlan, Content, Guarantee, IoError, MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck,
+    RenameMap, RewriteEffect, Rollback, StepResult, TitleRebind, Transaction, TrashIf, TxOutcome,
+    Why,
 };
 #[cfg(test)]
 mod block_pages_work_tests;

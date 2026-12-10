@@ -112,8 +112,10 @@ fn configured_directory_under_a_file_gets_the_open_refusal_on_every_disk_config_
     let proposed = br#"{:pages-directory "file/child"}"#;
     let reason = r#"pages directory is not a directory or is under a file: "file/child""#;
 
-    let mut tx = store.transaction(Some(EditKind::ReplacePage));
-    tx.replace(&config_id, rev, proposed.to_vec());
+    let tx =
+        store
+            .transaction(Some(EditKind::ReplacePage))
+            .replace(&config_id, rev, proposed.to_vec());
     assert!(matches!(
         tx.commit(),
         TxOutcome::NotCommitted { why: Why::Refused(Refusal::InvalidTarget(message)), .. }
@@ -401,8 +403,7 @@ fn a_write_while_config_is_unreadable_is_the_typed_config_refusal() {
         .problem
         .expect("a config.edn that is not UTF-8 is a config problem");
     let create = |store: &Store| {
-        let mut tx = store.transaction(None);
-        tx.create(
+        let tx = store.transaction(None).create(
             &FileId::from("pages/New.md".to_owned()),
             Content::Bytes(b"- new\n".to_vec()),
         );

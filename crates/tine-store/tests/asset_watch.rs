@@ -167,14 +167,12 @@ fn a_backslash_in_an_external_asset_name_keeps_its_own_id() {
             let literal = FileId::from(literal.to_owned());
             let nested = FileId::from(nested.to_owned());
             let moved = FileId::from("assets/moved.bin".to_owned());
-            let mut save = store.transaction(None);
-            save.replace(
+            let save = store.transaction(None).replace(
                 &literal,
                 FileRev::from_bytes(b"external edit"),
                 b"refused edit".to_vec(),
             );
-            let mut movement = store.transaction(None);
-            movement.move_file(
+            let movement = store.transaction(None).move_file(
                 &literal,
                 FileRev::from_bytes(b"external edit"),
                 &moved,
@@ -192,15 +190,18 @@ fn a_backslash_in_an_external_asset_name_keeps_its_own_id() {
             assert!(!root.join(moved.as_str()).exists());
             if nested_exists {
                 assert_eq!(std::fs::read(&nested_path).unwrap(), b"nested");
-                let mut save = store.transaction(None);
-                save.replace(
+                let save = store.transaction(None).replace(
                     &nested,
                     FileRev::from_bytes(b"nested"),
                     b"nested edit".to_vec(),
                 );
                 assert!(matches!(save.commit(), TxOutcome::Committed { .. }));
-                let mut movement = store.transaction(None);
-                movement.move_file(&nested, FileRev::from_bytes(b"nested edit"), &moved, None);
+                let movement = store.transaction(None).move_file(
+                    &nested,
+                    FileRev::from_bytes(b"nested edit"),
+                    &moved,
+                    None,
+                );
                 assert!(matches!(movement.commit(), TxOutcome::Committed { .. }));
                 assert_eq!(
                     std::fs::read(root.join(moved.as_str())).unwrap(),

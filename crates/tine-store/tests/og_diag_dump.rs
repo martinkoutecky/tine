@@ -232,8 +232,7 @@ fn rescan_and_saves_are_recorded() {
 
     // The saves section times the Transaction commit (asset and config writes).
     let config = store.file_id(tine_store::Area::Meta, "custom.css").unwrap();
-    let mut tx = store.transaction(None);
-    tx.create(
+    let tx = store.transaction(None).create(
         &config,
         tine_store::Content::Bytes(b"/* edited */\n".to_vec()),
     );

@@ -13,29 +13,16 @@ fn public_transactions_refuse_dynamic_page_effects_before_any_write() {
         store.whole_graph().unwrap();
         let page = store.file_id(Area::Pages, "A.md").unwrap();
         let new = store.file_id(Area::Pages, "B.md").unwrap();
-        let asset = store.file_id(Area::Assets, "first.bin").unwrap();
         let source = store.file_id(Area::Assets, "source.bin").unwrap();
         let rev = FileRev::from_bytes(b"- original\n");
-        let mut tx = store.transaction(None);
-        // This earlier non-page step must not escape a later page refusal.
-        tx.create(&asset, Content::Bytes(b"first".to_vec()));
-        match effect {
-            0 => {
-                tx.create(&new, Content::Bytes(b"- new\n".to_vec()));
-            }
-            1 => {
-                tx.create_unique(Area::Pages, "B", ".md", Content::Bytes(b"- new\n".to_vec()));
-            }
-            2 => {
-                tx.trash(&page, rev, TrashIf::Any);
-            }
-            3 => {
-                tx.move_file(&page, rev, &new, None);
-            }
-            _ => {
-                tx.move_file(&source, FileRev::from_bytes(b"- source\n"), &new, None);
-            }
-        }
+        let tx = store.transaction(None);
+        let tx = match effect {
+            0 => tx.create(&new, Content::Bytes(b"- new\n".to_vec())),
+            1 => tx.create_unique(Area::Pages, "B", ".md", Content::Bytes(b"- new\n".to_vec())),
+            2 => tx.trash(&page, rev, TrashIf::Any),
+            3 => tx.move_file(&page, rev, &new, None),
+            _ => tx.move_file(&source, FileRev::from_bytes(b"- source\n"), &new, None),
+        };
         assert!(
             matches!(
                 tx.commit(),
@@ -46,7 +33,6 @@ fn public_transactions_refuse_dynamic_page_effects_before_any_write() {
             ),
             "effect {effect}"
         );
-        assert!(!dir.path().join("assets/first.bin").exists());
         assert!(!dir.path().join("pages/B.md").exists());
         assert_eq!(
             std::fs::read(dir.path().join("pages/A.md")).unwrap(),
@@ -73,7 +59,7 @@ fn non_page_commit_can_depend_on_a_read_only_page_expectation() {
     let asset = store.file_id(Area::Assets, "derived.bin").unwrap();
     let mut tx = store.transaction(None);
     tx.expect(&page, FileRev::from_bytes(b"- original\n"));
-    tx.create(&asset, Content::Bytes(b"derived".to_vec()));
+    let tx = tx.create(&asset, Content::Bytes(b"derived".to_vec()));
     assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
     assert_eq!(
         std::fs::read(dir.path().join("assets/derived.bin")).unwrap(),

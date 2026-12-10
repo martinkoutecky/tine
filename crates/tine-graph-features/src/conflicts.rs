@@ -931,8 +931,9 @@ fn folded(
 /// `a_sync_copy_is_never_a_page`), so no host operation. `None`: the copy
 /// changed since.
 fn trash_copy(store: &Store, copy: &FileId, rev: FileRev) -> io::Result<Option<()>> {
-    let mut tx = store.transaction(None);
-    tx.trash(copy, rev, tine_store::TrashIf::Any);
+    let tx = store
+        .transaction(None)
+        .trash(copy, rev, tine_store::TrashIf::Any);
     Ok(commit_retry(tx.commit())?.then_some(()))
 }
 

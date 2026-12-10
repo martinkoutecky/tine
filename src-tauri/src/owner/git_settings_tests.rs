@@ -291,13 +291,15 @@ fn root_gitignore_keeps_the_non_page_revision_and_target_guards() {
         .0;
     let id = FileId::from(".gitignore".to_owned());
     assert!(store.as_page(&id).is_none());
-    let mut tx = store.transaction(None);
-    tx.create(&id, Content::Bytes(b"# original\n".to_vec()));
+    let tx = store
+        .transaction(None)
+        .create(&id, Content::Bytes(b"# original\n".to_vec()));
     assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
     let (_, base) = store.read(&id, None).unwrap();
     write(&f.work, ".gitignore", "# outside edit\n");
-    let mut tx = store.transaction(None);
-    tx.replace(&id, base, b"# stale append\n.syncthing.*\n".to_vec());
+    let tx = store
+        .transaction(None)
+        .replace(&id, base, b"# stale append\n.syncthing.*\n".to_vec());
     assert!(matches!(
         tx.commit(),
         TxOutcome::NotCommitted {
@@ -309,8 +311,9 @@ fn root_gitignore_keeps_the_non_page_revision_and_target_guards() {
         fs::read_to_string(f.work.join(".gitignore")).unwrap(),
         "# outside edit\n"
     );
-    let mut tx = store.transaction(None);
-    tx.create(&id, Content::Bytes(b"# overwrite\n".to_vec()));
+    let tx = store
+        .transaction(None)
+        .create(&id, Content::Bytes(b"# overwrite\n".to_vec()));
     assert!(matches!(tx.commit(), TxOutcome::NotCommitted { .. }));
     for name in [
         ".git/config",
