@@ -11,7 +11,6 @@
 
 use crate::model::Graph;
 use crate::store::Store;
-use crate::transaction::IoError;
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
 #[cfg(not(target_os = "windows"))]
@@ -23,6 +22,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
+use tine_base::io_error::IoError;
 use tine_config::Config;
 use tine_core::doc::Document;
 use tine_names::PageKind;

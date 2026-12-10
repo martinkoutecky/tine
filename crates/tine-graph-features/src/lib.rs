@@ -1,4 +1,4 @@
-//! Journal and conflict graph features. Each operation uses the public `tine-store`
+//! Search, rendering, publication, and configuration features. Each operation uses the public `tine-store`
 //! boundary. Store-backed writes use guarded transactions or the Store's graph creation/publish paths.
 //! Callers need no graph path, lock, cache state, or write protocol.
 
@@ -11,9 +11,6 @@ mod test_support;
 #[cfg(not(target_arch = "wasm32"))]
 mod build_graph;
 pub mod config_problem;
-pub mod conflicts;
-pub mod journals;
-pub mod live_conflict;
 mod macro_budget;
 mod output_comments;
 pub mod print;
@@ -30,7 +27,6 @@ pub mod publish_query;
 pub mod quick_share;
 mod render;
 mod render_query_cache;
-pub mod run_revert;
 pub use render::{SheetExport, SheetInput};
 pub mod search;
 pub mod share_admission;

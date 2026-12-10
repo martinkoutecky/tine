@@ -431,7 +431,6 @@ impl Core {
         if let Some(config_file) = config_file {
             files.push(config_file);
         }
-        let mut pages = Vec::new();
         // A recovery hold can retire a row without changing the file. Its
         // owner's first publication is owed even on an unchanged disk stamp.
         let mut forwarded = if paths.is_none() {
@@ -585,9 +584,7 @@ impl Core {
             } else if matches!(kind, ChangeKind::Removed) {
                 self.graph.note_unsettled_read(&path, None);
                 unreadable.as_mut().unwrap().remove(&path);
-                if let Some(entry) = self.graph.forget_file_internal(&path) {
-                    pages.push((id.clone(), entry.kind, entry.name));
-                }
+                self.graph.forget_file_internal(&path);
             } else if matches!(kind, ChangeKind::Touched) {
                 self.graph.note_unsettled_read(&path, None);
                 unreadable.as_mut().unwrap().remove(&path);
@@ -608,13 +605,10 @@ impl Core {
                     ),
                 };
                 match result {
-                    SyncFileResult::Reconciled { entry, rev } => {
+                    SyncFileResult::Reconciled(rev, ..) => {
                         self.graph.note_unsettled_read(&path, None);
                         debug_assert_eq!(Some(&rev), observed_rev.as_ref());
                         unreadable.as_mut().unwrap().remove(&path);
-                        if let Some(entry) = entry {
-                            pages.push((id.clone(), entry.kind, entry.name));
-                        }
                     }
                     SyncFileResult::ChangedDuringRead => {
                         self.graph
@@ -625,7 +619,7 @@ impl Core {
                         continue;
                     }
                     SyncFileResult::ReadFailed(error) => {
-                        let error = crate::IoError::from(error);
+                        let error = tine_base::io_error::IoError::from(error);
                         let value = after.unwrap();
                         // A delivered partial UTF-8 sequence or a permission
                         // change during the read is still in flux. Use §5.4's
@@ -721,7 +715,6 @@ impl Core {
             // The launch diff: its findings ride the Ready publication.
             deferred.files.extend(files);
             deferred.config_changed |= config_changed;
-            deferred.pages.extend(pages);
         } else if !config_changed && self.changes.first_view_pending(&self.load) {
             // Before the first complete view (a hold released while the
             // graph loads), the observation waits for it as an own save does
@@ -737,20 +730,13 @@ impl Core {
                 self.changes.defer_publication(
                     Origin::External,
                     files,
-                    pages,
                     (HashSet::new(), journal_set_changed),
                     None,
                 );
             }
         } else if !files.is_empty() || config_changed || unreadable_changed {
-            self.changes.publish_watched(
-                Origin::External,
-                files,
-                config_changed,
-                pages,
-                || {},
-                batch,
-            );
+            self.changes
+                .publish_watched(Origin::External, files, config_changed, || {}, batch);
         }
         Ok(())
     }

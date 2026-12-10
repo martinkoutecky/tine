@@ -51,7 +51,7 @@ pub(crate) struct GraphSlot {
     /// Detached warm/backup workers check it before and during graph-sized work.
     pub(crate) background_cancelled: Arc<AtomicBool>,
     /// Concord's derived conflict queue (memory only; see `ConflictQueue`).
-    pub(crate) conflict_queue: tine_graph_features::conflicts::ConflictQueue,
+    pub(crate) conflict_queue: tine_pagehost::conflicts::ConflictQueue,
     /// Concord base ledger, attached at graph open (`concord_ledger::attach`);
     /// empty when app data is unavailable, which only means 2-way reviews.
     pub(crate) concord_ledger: std::sync::OnceLock<crate::concord_ledger::ConcordLedger>,

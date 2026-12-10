@@ -111,7 +111,7 @@ pub fn refused(reason: &str, page: Option<&PageId>, message: impl Into<String>) 
     body
 }
 
-fn plan_failed(log: Log, error: tine_store::IoError, page: &PageId) -> ErrorBody {
+fn plan_failed(log: Log, error: tine_base::io_error::IoError, page: &PageId) -> ErrorBody {
     if error.kind == std::io::ErrorKind::WouldBlock {
         refused("page-busy", Some(page), error.message)
     } else {
@@ -1098,7 +1098,7 @@ mod tests {
             "Tine is still finishing another change to these pages. Try again in a moment.";
         let body = super::plan_failed(
             |_, _| {},
-            tine_store::IoError {
+            tine_base::io_error::IoError {
                 kind: std::io::ErrorKind::WouldBlock,
                 message: message.into(),
             },

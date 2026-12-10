@@ -9,7 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use tine_core::model::sync_conflict_base;
-use tine_graph_features::conflicts;
+use tine_pagehost::conflicts;
 use tine_store::Store;
 
 fn scratch() -> PathBuf {

@@ -111,7 +111,7 @@ impl Graph {
         &self,
         named: impl IntoIterator<Item = PageEntry>,
         parsed: impl Fn(&Path) -> bool,
-        failures: &[(tine_names::FileId, crate::IoError)],
+        failures: &[(tine_names::FileId, tine_base::io_error::IoError)],
         owners: impl FnOnce() -> Vec<(PathBuf, Option<PageEntry>)>,
         memo: &mut Memo,
     ) -> Inventory {

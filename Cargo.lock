@@ -5355,6 +5355,7 @@ dependencies = [
  "tine-names",
  "tine-ops",
  "tine-outline",
+ "tine-pagehost",
  "tine-query",
  "tine-store",
  "tine-text",
@@ -5412,11 +5413,13 @@ version = "0.10.0-beta.3"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "tine-base",
  "tine-config",
  "tine-core",
  "tine-names",
  "tine-pagehost",
+ "tine-store",
  "tine-text",
 ]
 
@@ -5482,6 +5485,7 @@ dependencies = [
  "tine-names",
  "tine-ops",
  "tine-outline",
+ "tine-pagehost",
  "tine-query",
  "tine-store",
  "tine-text",

@@ -32,7 +32,7 @@ pub(super) struct LaunchPass {
     pub(super) stamps: HashMap<PathBuf, crate::watch::Stamp>,
     pub(super) racy: HashSet<PathBuf>,
     pub(super) named: Vec<PageEntry>,
-    pub(super) discovery: Vec<(tine_names::FileId, crate::IoError)>,
+    pub(super) discovery: Vec<(tine_names::FileId, tine_base::io_error::IoError)>,
     /// The pages a hold withheld from the build when it listed the files.
     pub(super) withheld: HashSet<PathBuf>,
     pub(super) identities: entry_identity::Memo,
@@ -109,7 +109,7 @@ impl Graph {
         // physical names for unreadable, unparsed or withheld pages.
         let config = self.current_config();
         let journals = &config.journals_dir;
-        let mut discovery: Vec<(tine_names::FileId, crate::IoError)> = Vec::new();
+        let mut discovery: Vec<(tine_names::FileId, tine_base::io_error::IoError)> = Vec::new();
         // Per-file phase time accumulates across the worker threads (atomics, no
         // allocation): read/parse/stat are summed THREAD time, so with N workers
         // they can exceed the parallel wall time reported next to them.
@@ -193,9 +193,9 @@ impl Graph {
             (Option<PageEntry>, Option<io::Error>, Option<bool>),
             PageParseResult,
         )| {
-            if let Ok(Some((entry, _, rev))) = &parsed {
+            if let Ok(Some((_, _, rev))) = &parsed {
                 if let Some(created) = since_open {
-                    announce.push((path.clone(), created, entry.kind, entry.name.clone()));
+                    announce.push((path.clone(), created));
                 }
                 if let Some(stamp) = stamp {
                     let rev = Some(crate::store::FileRev::from(rev.rev.clone()));

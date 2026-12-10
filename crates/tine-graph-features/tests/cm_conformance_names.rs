@@ -19,8 +19,8 @@
 use std::fs;
 
 use serde_json::Value;
-use tine_graph_features::{conflicts, run_revert};
 use tine_names::PageId;
+use tine_pagehost::{conflicts, run_revert};
 use tine_store::Store;
 
 use tine_store as store_crate;

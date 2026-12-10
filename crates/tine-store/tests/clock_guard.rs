@@ -24,6 +24,7 @@ const CRATES: [&str; 14] = [
     "tine-guide",
     "tine-store",
     "tine-graph-features",
+    "tine-pagehost",
     "tine-interface",
     "tine-ops",
 ];

@@ -32,7 +32,6 @@ pub(crate) enum Baseline {
 pub(crate) struct Deferred {
     pub(crate) files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
     pub(crate) config_changed: bool,
-    pub(crate) pages: Vec<(FileId, tine_names::PageKind, String)>,
 }
 
 impl Core {
@@ -101,13 +100,13 @@ impl Core {
     /// in the files a clone, unzip or sync batch wrote just before launch).
     pub(crate) fn announce_written_since_open(
         &self,
-        written: Vec<(PathBuf, bool, tine_names::PageKind, String)>,
+        written: Vec<(PathBuf, bool)>,
         deferred: &mut Deferred,
     ) {
         let snapshot = self.snapshot.lock().unwrap();
         let mut known: HashSet<FileId> =
             deferred.files.iter().map(|(id, _, _)| id.clone()).collect();
-        for (path, created, kind, name) in written {
+        for (path, created) in written {
             let Some(id) = self.file_id(&path) else {
                 continue;
             };
@@ -129,8 +128,7 @@ impl Core {
                 ChangeKind::Modified
             };
             known.insert(id.clone());
-            deferred.files.push((id.clone(), change, Some(rev)));
-            deferred.pages.push((id, kind, name));
+            deferred.files.push((id, change, Some(rev)));
         }
     }
 

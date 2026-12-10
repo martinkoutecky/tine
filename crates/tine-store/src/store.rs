@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
-use tine_base::clock::Instant;
+use tine_base::{clock::Instant, io_error::IoError};
 
 use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
 
@@ -109,7 +109,7 @@ pub struct Store {
     pub(crate) changes: Arc<ChangeFeed>,
     pub(crate) watch: crate::watch::WatchHandle,
     #[cfg(any(test, feature = "test-faults"))]
-    pub(crate) faults: std::sync::Mutex<std::collections::HashSet<crate::transaction::FaultPoint>>,
+    pub(crate) faults: std::sync::Mutex<std::collections::HashSet<faults::FaultPoint>>,
 }
 
 impl Drop for Store {
@@ -399,6 +399,7 @@ mod asset_read_tests;
 pub(crate) mod change_summary;
 pub(crate) mod checkpoint;
 mod diagnostics;
+pub(crate) mod faults;
 mod first_view;
 mod page_metrics;
 pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries};
@@ -442,7 +443,9 @@ pub(crate) use page_read::DayProposal;
 pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
 mod snapshot;
-pub(crate) use snapshot::PublishedObservations;
+use snapshot::PublishedObservations;
+mod apply;
+pub(crate) use apply::Landing;
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.
@@ -525,9 +528,8 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
     ) -> GraphRev {
-        self.publish_with(origin, files, config_changed, pages, || {})
+        self.publish_with(origin, files, config_changed, || {})
     }
 
     // `before_notify` runs after the new snapshot exists, but before the
@@ -537,10 +539,9 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
     ) -> GraphRev {
-        self.publish_watched(origin, files, config_changed, pages, before_notify, None)
+        self.publish_watched(origin, files, config_changed, before_notify, None)
     }
 
     pub(crate) fn publish_watched(
@@ -548,7 +549,6 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
         watch: Option<WatchBatch>,
     ) -> GraphRev {
@@ -556,7 +556,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            pages,
             before_notify,
             watch,
             false,
@@ -578,7 +577,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            Vec::new(),
             || {},
             None,
             true,
@@ -677,9 +675,9 @@ impl GraphAccessInspection {
     /// Canonicalize `path` and compare it with the target captured by this
     /// inspection. Returns an I/O error if canonicalization fails. This does
     /// not reread a link changed since inspection; `Store::open` revalidates it.
-    pub fn approves_external_assets(&self, path: &Path) -> Result<bool, crate::IoError> {
+    pub fn approves_external_assets(&self, path: &Path) -> Result<bool, IoError> {
         Ok(self.external_assets.as_ref()
-            == Some(&canonical_existing_path(path).map_err(crate::IoError::from)?))
+            == Some(&canonical_existing_path(path).map_err(IoError::from)?))
     }
 }
 
@@ -708,10 +706,10 @@ pub enum OpenError {
         /// Requested root.
         path: PathBuf,
         /// Underlying I/O failure.
-        cause: crate::IoError,
+        cause: IoError,
     },
     /// Other filesystem failure.
-    Io(crate::IoError),
+    Io(IoError),
 }
 
 impl std::fmt::Display for OpenError {
@@ -759,7 +757,7 @@ pub struct ConfigState {
     /// Unrecognized or malformed config values may default individually and do
     /// not set this field. The effective journal format and diagnostics are
     /// part of `config`.
-    pub problem: Option<crate::IoError>,
+    pub problem: Option<IoError>,
     /// Final component of the validated assets directory, for backup layout.
     pub assets_directory_name: String,
     /// The recoverable asset trash location, for display in user-facing
@@ -772,7 +770,7 @@ impl ConfigState {
     pub(crate) fn of(
         graph: &crate::model::Graph,
         config: Arc<tine_config::Config>,
-        problem: Option<crate::IoError>,
+        problem: Option<IoError>,
     ) -> Self {
         Self {
             source: graph.config_source.clone(),
@@ -1270,7 +1268,6 @@ impl Store {
                                     Origin::External,
                                     found.files,
                                     found.config_changed,
-                                    found.pages,
                                     || {
                                         worker_load
                                             .status
@@ -2199,7 +2196,7 @@ pub struct Listing {
     pub files: Vec<FileEntry>,
     /// Area-relative names that could not be read, with their errors. An empty
     /// name means directory iteration failed before an entry name was available.
-    pub unreadable: Vec<(String, crate::IoError)>,
+    pub unreadable: Vec<(String, IoError)>,
 }
 
 /// Journal day encoded as a `yyyymmdd` integer. Construct it from
@@ -2236,7 +2233,7 @@ pub enum StoreError {
         len: u64,
     },
     /// Other filesystem failure.
-    Io(crate::IoError),
+    Io(IoError),
     /// Store was closed before this disk operation.
     Closed,
 }

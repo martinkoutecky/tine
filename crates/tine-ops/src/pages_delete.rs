@@ -9,8 +9,9 @@ use tine_names::Request;
 use tine_names::{PageId, PageKind, Resolved};
 use tine_store::{Area, FileRev, PageHost, PageOperation, Store, StoreError, WholeGraph};
 
-use super::{error, rewrite_target, text_file, RewriteBlocked};
+use super::{error, rewrite_target, RewriteBlocked};
 use tine_store::io_error::{load_error, store_error};
+use tine_store::parsed_text::text_file;
 use RewriteBlocked::StaleSource;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3
