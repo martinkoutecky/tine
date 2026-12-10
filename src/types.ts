@@ -1,6 +1,6 @@
 // TS mirrors of the Rust DTOs (crates/logseq-core/src/model.rs).
 
-import type { CompletionPageEntry, GraphMeta as NativeGraphMeta, JournalTitleSetting, ObjectiveMatchClass, PageKind } from "./ipc.gen";
+import type { CompletionPageEntry, GraphMeta as NativeGraphMeta, JournalTitleSetting, MatchSpan, PageKind } from "./ipc.gen";
 export type { PageKind, Served } from "./ipc.gen";
 
 export interface BlockDto {
@@ -333,7 +333,6 @@ export interface PageInventoryDelta {
   entries: PageInventoryEntry[];
 }
 
-
 /** `page_inventory` result. */
 export interface PageInventory {
   entries: PageInventoryEntry[];
@@ -371,7 +370,6 @@ export interface JournalFeedPage {
   /** Journals this page skipped as unreadable (`path: reason`); absent when none. */
   unreadable?: string[];
 }
-
 
 export interface TemplateDto {
   name: string;
@@ -608,82 +606,19 @@ export interface ReferenceBlockEvidence {
   truncated?: boolean;
 }
 
-export interface MatchSpan {
-  /** UTF-16 code-unit offsets into QueryHit.display_text; end is exclusive. */
-  start: number;
-  end: number;
-}
+export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./ipc.gen";
 
-export interface MatchEvidence {
-  clause_id: number;
-  field: "page_name" | "visible_content";
-  mode: "contains" | "phrase" | "regex" | "fuzzy" | "fragments" | "words";
-  spans: MatchSpan[];
-  score?: number;
-}
+export type { ExplainNode as QueryExplainNode } from "./ipc.gen";
 
-
-export interface QueryDiagnostic {
-  code: string;
-  message: string;
-  span?: MatchSpan;
-}
-
-export interface QueryExplainNode {
-  clause_id?: number;
-  description: string;
-  children: QueryExplainNode[];
-}
-
-export type QueryHit =
-  | {
-      entity: "page";
-      page: PageEntry;
-      /** Native-hydrated authored page facts for display columns; absent for references. */
-      row?: import("./query").PageRow;
-      /** The matched content excerpt belongs to a margin-comment thread. */
-      is_comment?: boolean;
-      display_text: string;
-      evidence: MatchEvidence[];
-      score: number;
-      match_class?: ObjectiveMatchClass;
-      matched_alias?: string;
-    }
-  | {
-      entity: "block";
-      page: string;
-      kind: PageKind;
-      /** Exact graph-root-relative file that physically owns this block hit. */
-      path?: string;
-      block: BlockDto;
-      /** Rust-owned thread membership, including replies. */
-      is_comment?: boolean;
-      display_text: string;
-      evidence: MatchEvidence[];
-      score?: number;
-      match_class?: ObjectiveMatchClass;
-    };
-
-export interface QueryExecution {
-  hits: QueryHit[];
-  diagnostics: QueryDiagnostic[];
-  explanation: { branches: QueryExplainNode[] };
-  /** Absent only when talking to an older backend or using an older test fixture. */
-  has_more?: { pages: boolean; blocks: boolean };
-  /** A query-engine (dsl) answer names the result families its query asked for, so the workspace shows
-   *  only those (GH #619 c6). Absent for a friendly search, which always answers both. */
-  families?: ("page" | "block")[];
-  cancelled: boolean;
-}
-
-/** A single routed page used to scope block search. When present, `path` is the
- * authoritative file identity; otherwise kind plus canonical page name is used. */
-export interface QueryPageScope {
-  name: string;
-  pageKind: PageKind;
-  path?: string;
-}
-
+type SearchHitFields<T> = "is_comment" | "match_class" | (T extends { entity: "block" } ? "score" | "path" : never);
+type WorkspaceHit<T> = T extends unknown
+  ? Omit<T, SearchHitFields<T>> & Partial<Pick<T, Extract<SearchHitFields<T>, keyof T>>>
+  : never;
+/** A native search hit or a row built by the query workspace from a query answer. */
+export type QueryHit = WorkspaceHit<import("./ipc.gen").QueryHit>;
+/** What the results views show: a native search answer, or a query answer adapted to its shape. */
+export type QueryExecution = Omit<import("./ipc.gen").QueryExecution, "hits" | "has_more">
+  & { hits: QueryHit[]; has_more?: import("./ipc.gen").QueryHasMore; families?: QueryHit["entity"][] };
 
 /** Local metadata also holds the nullable refusal returned by the journal setting write. */
 export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
@@ -692,6 +627,5 @@ export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
 /** The graph's config settings in `GraphMeta`, without its identity. Before a graph's meta arrives, `graphConfig()`
  *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */
 export type GraphConfig = Omit<GraphMeta, "root" | "display_root">;
-
 
 export type { PrintOpts } from "./ipc.gen";

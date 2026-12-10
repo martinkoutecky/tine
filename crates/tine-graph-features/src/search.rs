@@ -129,10 +129,12 @@ impl Drop for SearchLease<'_> {
 
 /// Optional page scope; an exact path takes priority over name resolution.
 #[derive(serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "QueryPageScope"))]
 pub struct Scope {
     pub name: String,
     #[serde(rename = "pageKind")]
     pub kind: PageKind,
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub path: Option<String>,
 }
 
@@ -329,6 +331,17 @@ mod tests {
     use super::*;
     use crate::test_host_writer::HostWriter;
     use tine_store::SaveBase;
+
+    #[test]
+    fn search_scope_accepts_an_omitted_path_like_an_explicit_null() {
+        let omitted: Scope = serde_json::from_str(r#"{"name":"Home","pageKind":"page"}"#).unwrap();
+        let explicit: Scope =
+            serde_json::from_str(r#"{"name":"Home","pageKind":"page","path":null}"#).unwrap();
+        assert_eq!(
+            (omitted.name, omitted.kind, omitted.path),
+            (explicit.name, explicit.kind, explicit.path)
+        );
+    }
 
     /// A page added while Tine was closed is found by a search typed while
     /// the launch checkpoint is still served (switcher-warm-1111 review r1).

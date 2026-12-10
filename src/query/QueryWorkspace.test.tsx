@@ -556,7 +556,7 @@ describe("QueryWorkspace", () => {
     const route: QueryRoute = { kind: "query", id: "day-proof", sourceKind: "dsl", source: "(task TODO)",
       presentation: "list" };
     const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: {
-      anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] },
+      anchor: "block", groups: [], total: 0, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] },
     } });
     const explain = vi.spyOn(backend(), "queryExplainEmpty").mockResolvedValue({
       rows: [], diagnostics: [], report: { supported: true, ran: [], ignored: [] },
@@ -582,7 +582,7 @@ describe("QueryWorkspace", () => {
     vi.mocked(deps.parseQuery).mockImplementation(async (text, dialect) => dialect === "macro_tql"
       ? { query, view: {} }
       : { query: { ...query, diagnostics: [{ kind: "syntax", message: "date window refusal" }] }, view: { sample: 7 }, og_hint: { bare: [], no_conditions: false, date_windows: true, rewrites: [{ rewrite: "convert", query }] } });
-    vi.mocked(deps.queryRun).mockImplementation(async (query) => ({ rev: "0", answer: { anchor: "block", groups: [], diagnostics: query.diagnostics, total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } } }));
+    vi.mocked(deps.queryRun).mockImplementation(async (query) => ({ rev: "0", answer: { anchor: "block", groups: [], diagnostics: query.diagnostics ?? [], total: 0, exceeded: false, report: { ran: [], ignored: [], supported: true } } }));
     vi.spyOn(backend(), "printQuery").mockResolvedValue(tql);
     const router = routerMock(route);
     const root = document.createElement("div"); document.body.append(root);

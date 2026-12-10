@@ -9,7 +9,7 @@ import { QueryWorkspace, type QueryWorkspaceDependencies } from "./QueryWorkspac
 import type { PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../routeTypes";
 import type { QueryExecution } from "../types";
-import type { QuerySubscription } from "../querySubscription";
+import type { QuerySubscription } from "./querySubscription";
 import { beginResultsChange } from "../queryResultsEpoch";
 
 beforeAll(initParser);

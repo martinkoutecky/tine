@@ -5,14 +5,14 @@ import { backend } from "../../backend";
 import { bumpGraphEpoch } from "../../graphSession";
 import { closeSwitcher, openSwitcher } from "../../ui";
 import { resetStore } from "../../document";
-import type { QueryExecution } from "../../types";
+import type { QueryExecution } from "../../ipc.gen";
 
 afterEach(() => { closeSwitcher(); resetStore(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 const execution = (names: string[]): QueryExecution => ({
   hits: names.map((name) => ({
     entity: "page" as const, page: { name, kind: "page" as const, path: `pages/${name}.md`, date_key: null },
-    display_text: name, evidence: [], score: 1500, match_class: "exact" as const,
+    is_comment: false, display_text: name, evidence: [], score: 1500, match_class: "exact" as const,
   })),
   diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
 });

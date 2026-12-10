@@ -1,17 +1,7 @@
 /** Backend API shared by native, mock and published implementations.
  * Re-exported by backend.ts as the public entry point. */
 import type { GraphVerificationProgress, GraphVerificationReport } from "./graphVerification";
-import type {
-  ExecutionContext,
-  ExplainEmptyResult,
-  ParsedQuery,
-  Query,
-  QueryPrintDialect,
-  QueryResult,
-  QueryTextDialect,
-  RegistrySnapshot,
-  ViewSettings,
-} from "./query";
+import type { ExecutionContext, FriendlyPageMatchScope, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
@@ -30,8 +20,6 @@ import type {
   ConflictInventory,
   MarkerConflictDiff,
   PrintOpts,
-  QueryExecution,
-  QueryPageScope,
   QueryExportSpec,
   QueryPublicationRequest,
   Served,
@@ -209,8 +197,8 @@ export interface Backend {
   getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]): Promise<BacklinkFilterContext>;
   getUnlinkedRefs(name: string): Promise<Served<RefGroup[]>>;
   registerUnlinkedReference?(subscription: string, target: string | null, bindingGeneration: number): Promise<void>;
-  registerQuerySubscription?(subscription: string, request: import("./querySubscription").QuerySubscription | null,
-    bindingGeneration: number): Promise<import("./querySubscription").QueryRegistration>;
+  registerQuerySubscription?(subscription: string, request: QuerySubscription | null,
+    bindingGeneration: number): CommandResult<"register_query_subscription">;
   /** Map of block uuid → number of blocks that reference it (the count badge). */
   getBlockRefCounts(): Promise<Served<Record<string, number>>>;
   /** Blocks that reference block `uuid`, grouped by page (the referrers panel). */
@@ -287,38 +275,38 @@ export interface Backend {
    *  Syntax errors resolve as raw nodes with diagnostics. Cost: waits for graph
    *  load; first registry use is O(pages + blocks), then O(text). Rejects an
    *  over-64-KiB UTF-8 source, excessive nesting, or a missing/stale/failed graph. */
-  parseQuery(text: string, dialect: QueryTextDialect, blockProperties?: [string, string][], location?: string): Promise<ParsedQuery>;
+  parseQuery(text: string, dialect: QueryTextDialect, blockProperties?: [string, string][], location?: string): CommandResult<"query_parse">;
   /** Print a macro argument (`og`, `tql_macro`, `advanced_macro`) or TQL pane text.
    *  Pure. `preserveForm` keeps authored text/options, but refuses builder or
    *  wrong-dialect sources. OG prints one sort and sample; other view fields
    *  need `tine.*` properties. TQL ignores view. Rejects with
    *  {@link QueryPrintRefusedError} for inexpressible or macro-unsafe text. */
-  printQuery(query: Query, view: ViewSettings, dialect: QueryPrintDialect, preserveForm?: boolean): Promise<string>;
+  printQuery(query: Query, view: ViewSettings, dialect: QueryPrintDialect, preserveForm?: boolean): CommandResult<"query_print">;
   /** Precondition for OG printing, not a guarantee: macro safety can still
    *  refuse. Pure O(IR); rejects on transport failure. */
-  queryOgExpressible(query: Query, view: ViewSettings): Promise<boolean>;
+  queryOgExpressible(query: Query, view: ViewSettings): CommandResult<"query_og_expressible">;
   /** One row per normalized property key, at most eight top values. Built once
    *  per generation, O(pages + blocks); waits for graph load. Rejects a missing,
    *  stale, closed or failed graph. */
-  queryRegistry(): Promise<Served<RegistrySnapshot>>;
+  queryRegistry(): CommandResult<"query_registry">;
   /** Evaluate in memory, O(pages + blocks) cold, memoized per snapshot. Invalid
    *  input resolves with diagnostics and zero rows. An answer over 20,000 rows
    *  or 32 MiB, or over the statistics budget, rejects; no truncated answer is
    *  returned. Context names the execution day and binds advanced `:current-page`. */
-  queryRun(query: Query, view: ViewSettings, context?: ExecutionContext): Promise<Served<QueryResult>>;
+  queryRun(query: Query, view: ViewSettings, context?: ExecutionContext): CommandResult<"query_run">;
   /** GH #715: the "Pages tagged with" rows (page anchor) of a page or alias
    *  name: pages tagged with any name in its alias group (the Linked References
    *  group), itself included when it tags itself so. Unlike `(page-tags …)`,
    *  which stays literal. Same
    *  cost, memoization and bounds as `queryRun`. */
-  taggedPages(name: string): Promise<Served<QueryResult>>;
+  taggedPages(name: string): CommandResult<"tagged_pages">;
   /** Exact tag-query existence from maintained membership. One boolean IPC,
    *  O(alias component × log targets); no query parsing or block DTOs. */
   tagTableAvailable(name: string): CommandResult<"tag_table_available">;
   /** On-demand empty explanation: roughly two full evaluations per conjunct,
    *  O(conjuncts × (pages + blocks)), without result rows or memoization. Ignores
    *  view; no `result-too-large` refusal. Waits for graph load. */
-  queryExplainEmpty(query: Query, view: ViewSettings, context?: ExecutionContext): Promise<ExplainEmptyResult>;
+  queryExplainEmpty(query: Query, view: ViewSettings, context?: ExecutionContext): CommandResult<"query_explain_empty">;
   /** Property keys (each with their distinct values) for query-builder
    *  autocomplete. With `autocomplete` and a `scope`, the editor's property
    *  completion asks for less: `{ keys: true }` every key (values may be
@@ -515,10 +503,10 @@ export interface Backend {
     lane?: string,
     explain?: boolean,
     scope?: QueryPageScope,
-    pageMatchScope?: import("./query").FriendlyPageMatchScope,
+    pageMatchScope?: FriendlyPageMatchScope,
     views?: { page: ViewSettings; block: ViewSettings },
     transliteration?: boolean
-  ): Promise<Served<QueryExecution>>;
+  ): CommandResult<"run_graph_search">;
   quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration?: boolean): Promise<PageEntry[]>;
   /** Capture-only page/tag completion capability. It is intentionally not the
    * general graph command route used by the main WebView. */

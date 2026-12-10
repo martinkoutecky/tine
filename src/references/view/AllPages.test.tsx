@@ -9,7 +9,7 @@ import { current as currentRouter } from "../../navigation";
 import type { PaneRouter } from "../../navigation/router";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
 import type { PageInventoryEntry } from "../../types";
-import { noteQueryInput, QUERY_QUIET_MS } from "../../querySubscription";
+import { noteQueryInput, QUERY_QUIET_MS } from "../../query/querySubscription";
 import { AllPages, ALL_PAGES_ROW_HEIGHT } from "./AllPages";
 import { Sidebar } from "../../components/Sidebar";
 import { applyGraphAnswers } from "../../graphAnswers";

@@ -1,7 +1,4 @@
-// Test support for queryIr.test.ts and queryBuilder.test.ts: the mirror's
-// vocabulary lists and its exhaustive visitor, "the mirror's own proof that it
-// knows every variant". Production never reads them, so they live beside the
-// tests, not in queryIr.ts.
+// Query IR vocabulary and traversal for the golden fixture and builder tests.
 import type {
   Anchor, Attr, CmpOp, DiagnosticKind, Filter, Leaf, NearDir, Query, QueryStatistics, Quant, Rel, Value,
 } from "./queryIr";
@@ -52,16 +49,13 @@ export function isQueryStatistics(value: unknown): value is QueryStatistics {
 }
 
 
-// The exhaustive visitor — the mirror's own proof that it knows every variant
-
-/** Thrown when a value arrives carrying a `kind` this mirror does not know. */
+/** Thrown when a fixture carries an unrecognized IR variant. */
 export class UnknownIrVariantError extends Error {
   constructor(readonly where: string, readonly value: unknown) {
     super(
       `Unknown query IR variant in ${where}: ${JSON.stringify(value)}.\n`
-      + `The Rust IR (crates/tine-query/src/ir.rs) has a shape this mirror `
-      + `(src/query/queryIr.ts) does not know. Add it to BOTH, and to the golden `
-      + `fixtures in crates/tine-core/tests/fixtures/query-ir/ that pin the pair.`,
+      + `Check the generated IPC declarations and the golden fixtures `
+      + `in crates/tine-core/src/query/fixtures/query-ir/.`,
     );
     this.name = "UnknownIrVariantError";
   }
@@ -97,6 +91,7 @@ function forEachLeafFilter(leaf: Leaf, visit: (node: Filter) => void): void {
       assertKnownValue(leaf.value);
       return;
     case "rel":
+    case "exists":
       forEachFilter(leaf.pred, visit);
       return;
     case "near":
@@ -152,6 +147,10 @@ export function assertMirrorsIr(query: Query): void {
       return;
     }
     if (leaf.kind === "near") return;
+    if (leaf.kind === "exists") {
+      if (!ANCHORS.includes(leaf.anchor)) throw new UnknownIrVariantError("Anchor", leaf.anchor);
+      return;
+    }
     if (!RELS.includes(leaf.rel)) throw new UnknownIrVariantError("Rel", leaf.rel);
     if (!QUANTS.includes(leaf.quant)) throw new UnknownIrVariantError("Quant", leaf.quant);
   });

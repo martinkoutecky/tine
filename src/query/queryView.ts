@@ -1,24 +1,10 @@
 import type { PageKind } from "../types";
 import type { PageRow } from "./queryIr";
-import type { ViewKind, ViewSettings as WireViewSettings } from "../ipc.gen";
+import type { ViewKind } from "../ipc.gen";
 
 /** The choices used by the route normalizer and the view pickers. */
 export const VIEW_KINDS = ["search", "list", "table", "board"] as const satisfies readonly ViewKind[];
-export type { AggFn, Field, ViewKind } from "../ipc.gen";
-export type ViewSettings = Partial<WireViewSettings>;
-
-export type QueryDisplayDraft = Omit<ViewSettings, "view">;
-export type FriendlyPageMatchScope = "names" | "content" | "both";
-
-/** Page/block presentation state read from a saved query's scoped `tine.*` properties. */
-export interface ScopedDisplaySettings {
-  page_presentation?: ViewKind;
-  page_display?: QueryDisplayDraft;
-  block_presentation?: ViewKind;
-  block_display?: QueryDisplayDraft;
-  page_match_scope?: FriendlyPageMatchScope;
-  unreadable_settings?: string[];
-}
+export type { AggFn, DisplayDraft as QueryDisplayDraft, Field, FriendlyPageMatchScope, ViewKind, ViewSettings } from "../ipc.gen";
 
 /** The value shown for a page field in cards and tables. `fallbackDay` is the
  * catalog's `date_key` for a page whose hydrated row is absent. O(properties on the row). */

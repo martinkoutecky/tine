@@ -13,7 +13,8 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { current as currentRouter } from "../navigation";
 import { journalTitle } from "../journal";
-import type { QueryExecution, QueryHit, RefGroup } from "../types";
+import type { QueryExecution, QueryHit } from "../ipc.gen";
+import type { RefGroup } from "../types";
 import { editingId, startEditing, endEdit } from "../editorController";
 import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
@@ -817,7 +818,7 @@ describe("QueryMacro sheet integration", () => {
     vi.spyOn(backend(), "printQuery").mockResolvedValue('(page-property tags gptpro)');
     vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: { generation: 1, rows: [{
       normalized_name: "tags", cardinality: "one", observed_type: "text",
-      count_blocks: 0, count_pages: 1, mismatch_count: 0,
+      count_blocks: 0, count_pages: 1, histogram: [], top_values: [], mismatch_count: 0,
     }] } });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -981,8 +982,8 @@ describe("QueryMacro sheet integration", () => {
     const execution = (id: "old" | "fresh"): QueryExecution => ({
       hits: [{ entity: "block", page: "Sheet", kind: "page", block: {
         id, raw: doc.byId[id].raw, collapsed: false, children: [],
-      }, display_text: doc.byId[id].raw, evidence: [] }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      }, is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw, evidence: [] }],
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     });
     let finishOld!: (value: QueryExecution) => void;
     const search = vi.spyOn(backend(), "runGraphSearch")
@@ -1097,7 +1098,7 @@ describe("QueryMacro sheet integration", () => {
           breadcrumb: [],
           properties: [["id", "todo-authored"]],
         },
-        display_text: "alpha and beta",
+        is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: "alpha and beta",
         evidence: [{
           clause_id: 1,
           field: "visible_content",
@@ -1107,7 +1108,7 @@ describe("QueryMacro sheet integration", () => {
       }],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
+      has_more: { pages: false, blocks: false }, cancelled: false,
     };
     const graphSearch = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
 
@@ -1707,14 +1708,14 @@ describe("a query never returns its own block (GH #469)", () => {
       page: "Sheet",
       kind: "page" as const,
       block: { id, raw, collapsed: false, children: [], breadcrumb: [], properties: [] },
-      display_text: raw,
+      is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: raw,
       evidence: [{ clause_id: 1, field: "visible_content" as const, mode: "contains" as const, spans: [{ start: 0, end: 4 }] }],
     });
     const execution: QueryExecution = {
       hits: [hit("query", '{{query (search "From query")}}'), hit("todo", "TODO From query")],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
+      has_more: { pages: false, blocks: false }, cancelled: false,
     };
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
 

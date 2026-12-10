@@ -12,7 +12,7 @@ import { isPublishedExport, isQuickShareViewer } from "../publishedBackend";
 import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
 import { graphEpoch, graphMeta } from "../graphSession";
-import { createQuerySubscription } from "../querySubscription";
+import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";

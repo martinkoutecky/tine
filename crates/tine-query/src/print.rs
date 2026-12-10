@@ -45,6 +45,7 @@ use crate::{macro_text, FormFamily};
 /// The serde names (`og`, `tql`, `tql_macro`, `advanced_macro`) are the
 /// `query_print` command's wire values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum PrintDialect {
     /// The OG DSL, for `{{query …}}`. Partial: defined only where

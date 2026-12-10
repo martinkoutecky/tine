@@ -581,6 +581,7 @@ pub fn read_scoped_display_settings(
 
 /// One line of `query_explain_empty` (SPEC §7.1, Q14/N19).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct EmptyExplanation {
     /// The conjunct, printed in TQL so the answer reads as query text.
     pub conjunct: String,
@@ -589,6 +590,7 @@ pub struct EmptyExplanation {
     /// Anchor rows matching every OTHER conjunct — absent when the root is not
     /// an `And`, because then there is no "other".
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub without: Option<usize>,
 }
 

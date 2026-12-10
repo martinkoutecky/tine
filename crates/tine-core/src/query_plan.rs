@@ -7,6 +7,7 @@ use tine_names::{PageEntry, PageId, PageKind};
 
 /// Text field tested by a text predicate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum TextField {
     /// Decoded page title or alias.
@@ -19,6 +20,7 @@ pub enum TextField {
 /// Matching is explicit in the plan.  In particular, a fuzzy page-name match
 /// never makes block-content predicates fuzzy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum TextMatchMode {
     /// Literal substring.
@@ -79,6 +81,7 @@ impl ObjectiveMatchClass {
 /// Browser-facing offsets are UTF-16 code-unit offsets (the unit used by JS
 /// string slicing and DOM selection), not Rust/regex byte offsets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MatchSpan {
     /// Inclusive start offset in UTF-16 code units.
     pub start: usize,
@@ -88,6 +91,7 @@ pub struct MatchSpan {
 
 /// One positive clause's reason for accepting an entity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MatchEvidence {
     /// Predicate clause that matched.
     pub clause_id: u32,
@@ -100,11 +104,13 @@ pub struct MatchEvidence {
     /// Predicate-local relevance.  Only fuzzy predicates currently populate it;
     /// final page ranking is carried on the page hit.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub score: Option<i32>,
 }
 
 /// Stable diagnostic codes let the frontend localize/rephrase messages later.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryDiagnostic {
     /// Stable machine-readable diagnostic code.
     pub code: String,
@@ -112,15 +118,18 @@ pub struct QueryDiagnostic {
     pub message: String,
     /// Source span, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub span: Option<MatchSpan>,
 }
 
 /// A cheap declarative explanation tree.  Per-candidate counts/timings can be
 /// layered on later without changing query membership or match evidence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ExplainNode {
     /// Clause represented by this node, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub clause_id: Option<u32>,
     /// Human-readable explanation.
     pub description: String,
@@ -130,6 +139,7 @@ pub struct ExplainNode {
 
 /// Explanation branches for an executed query.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryExplanation {
     /// Top-level explanation nodes.
     pub branches: Vec<ExplainNode>,
@@ -138,6 +148,7 @@ pub struct QueryExplanation {
 /// Result-only entity union.  Match metadata intentionally does not live on
 /// `BlockDto`, because that DTO also crosses the write boundary.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "entity", rename_all = "snake_case")]
 pub enum QueryHit {
     /// One page-name result.
@@ -146,6 +157,7 @@ pub enum QueryHit {
         page: PageEntry,
         /// Authored properties of a physical page, when available for display columns.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
         row: Option<crate::query::PageRow>,
         /// Whether the matched content excerpt belongs to a margin-comment thread.
         #[serde(default)]
@@ -160,6 +172,7 @@ pub enum QueryHit {
         match_class: ObjectiveMatchClass,
         /// Alias matched, if this is an alias hit.
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
         matched_alias: Option<String>,
     },
     /// One block-text result.
@@ -170,6 +183,7 @@ pub enum QueryHit {
         kind: PageKind,
         /// Graph-root-relative physical owner of this result. Block ids and page
         /// names are not unique enough to recover it after a duplicate-name hit.
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
         path: PageId,
         /// Matched block.
         block: BlockDto,
@@ -192,6 +206,7 @@ pub enum QueryHit {
 /// Whether additional matches were found beyond enabled category limits.
 /// A `false` value for a category with a zero limit means it was not checked.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryHasMore {
     /// More page hits existed when the page limit was nonzero.
     #[serde(default)]
@@ -203,6 +218,7 @@ pub struct QueryHasMore {
 
 /// Bounded graph search answer. Check `has_more` before treating it as complete.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryExecution {
     /// Returned page and block hits.
     pub hits: Vec<QueryHit>,

@@ -2,10 +2,8 @@
 //!
 //! SPEC §3.1 fixes the encoding, not just the shapes: internally tagged
 //! (`"kind"`), `snake_case` variant names, `snake_case` fields, and `Span`
-//! offsets in UTF-16 code units. The TypeScript mirror in
-//! `src/query/queryIr.ts` is written against exactly these bytes, so a
-//! rename that Rust happily compiles is a silent break of the frontend — which
-//! is why the bytes are checked in rather than re-derived.
+//! offsets in UTF-16 code units. The fixtures pin the bytes read by the
+//! window and browser core across revisions of the Rust types.
 //!
 //! Each fixture is asserted in both directions: the value serializes to the
 //! file, and the file deserializes back to the value.
@@ -14,15 +12,15 @@ use super::{PageRow, QueryResult, QueryRows};
 use crate::model::{BlockDto, RefGroup};
 use tine_names::PageKind;
 use tine_query::ir::{
-    AggFn, Anchor, Attr, Bounds, Cardinality, CmpOp, Diagnostic, DiagnosticKind, Field, Filter,
-    Leaf, ObservedType, Quant, Query, QueryReport, RegistryRow, RegistrySnapshot, Rel, SortDir,
-    Source, Span, Value, ViewKind, ViewSettings,
+    AggFn, Anchor, Attr, Bounds, Cardinality, CmpOp, Diagnostic, DiagnosticKind, ExecutionContext,
+    Field, Filter, Leaf, ObservedType, Quant, Query, QueryReport, RegistryRow, RegistrySnapshot,
+    Rel, SortDir, Source, Span, Value, ViewKind, ViewSettings,
 };
 
 /// The checked-in fixture for `name`, compiled in: tine-core source does no
 /// file I/O (tests/no_file_io.rs). After a DELIBERATE wire-format change,
-/// regenerate the file from the assertion's `encoded` output and move the
-/// TypeScript mirror in the same commit.
+/// regenerate the file from the assertion's `encoded` output and regenerate
+/// the IPC declarations in the same commit.
 fn fixture(name: &str) -> &'static str {
     match name {
         "bounds" => include_str!("fixtures/query-ir/bounds.json"),
@@ -64,6 +62,59 @@ where
 fn golden_encoding<T: serde::Serialize>(name: &str, value: &T) {
     let encoded = serde_json::to_string_pretty(value).expect("serialize") + "\n";
     assert_eq!(encoded, fixture(name), "the wire format of {name} changed");
+}
+
+#[test]
+fn omitted_query_arguments_read_as_their_wire_defaults() {
+    use serde_json::{json, Value as Json};
+
+    fn same_when_omitted<T>(explicit: Json, field: &str)
+    where
+        T: serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+    {
+        let mut omitted = explicit.clone();
+        assert!(omitted.as_object_mut().unwrap().remove(field).is_some());
+        assert_eq!(
+            serde_json::from_value::<T>(omitted).unwrap(),
+            serde_json::from_value::<T>(explicit).unwrap(),
+            "omitting {field}"
+        );
+    }
+
+    same_when_omitted::<Query>(
+        json!({"anchor": "block", "filter": {"kind": "true"}, "source": {"kind": "builder"}, "diagnostics": []}),
+        "diagnostics",
+    );
+    for field in ["suggestions", "disabled"] {
+        same_when_omitted::<Diagnostic>(
+            json!({"message": "Test", "kind": "syntax", "suggestions": [], "disabled": false}),
+            field,
+        );
+    }
+    for kind in ["og", "tql", "advanced"] {
+        same_when_omitted::<Source>(
+            json!({"kind": kind, "original": "", "og_options": ""}),
+            "og_options",
+        );
+    }
+    same_when_omitted::<Leaf>(
+        json!({"kind": "near", "seeds": {"kind": "true"}, "k": 1, "dir": "both"}),
+        "dir",
+    );
+    for field in ["sort", "columns", "aggregates"] {
+        same_when_omitted::<ViewSettings>(
+            json!({"sort": [], "columns": [], "aggregates": []}),
+            field,
+        );
+    }
+    assert_eq!(
+        serde_json::from_value::<ViewSettings>(json!({})).unwrap(),
+        ViewSettings::default()
+    );
+    assert_eq!(
+        serde_json::from_value::<ExecutionContext>(json!({})).unwrap(),
+        ExecutionContext::default()
+    );
 }
 
 fn every_filter_variant() -> Filter {

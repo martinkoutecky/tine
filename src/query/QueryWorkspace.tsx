@@ -65,7 +65,7 @@ import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
 import { bothFamilies } from "../queryTwin";
 import { graphEpoch, graphMeta } from "../graphSession";
-import { createQuerySubscription } from "../querySubscription";
+import { createQuerySubscription } from "./querySubscription";
 import { createAnswerDay } from "../journal";
 import { SearchResultRow } from "../references";
 import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";

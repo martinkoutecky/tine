@@ -28,7 +28,8 @@ import { NamespaceHierarchy, NamespaceMacro } from "../references/view/Namespace
 import { RightSidebar } from "./RightSidebar";
 import { PageView } from "./Page";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { PageInventoryEntry, QueryExecution } from "../types";
+import type { QueryExecution, QueryHit } from "../ipc.gen";
+import type { PageInventoryEntry } from "../types";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { LONG_PRESS_DELAY } from "../render/longPress";
 import { backendReadsQueries } from "../tests/queryReadingsTestkit";
@@ -482,13 +483,13 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
       hits: [{
         entity: "page",
         page: { name: "Twin", kind: "page", date_key: null, path: "pages/Twin.md" },
-        display_text: "Twin",
+        is_comment: false, match_class: "exact", display_text: "Twin",
         evidence: [],
         score: 1,
       }],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
+      has_more: { pages: false, blocks: false }, cancelled: false,
     };
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
     loadQueryDoc('{{query (search "Twin")}}\ntine.view:: search');
@@ -516,20 +517,21 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
   });
 
   it("COMMENT-OUT-V2: a saved search's page hit matched in a comment carries the comment cue; a body match does not", async () => {
-    const pageHit = (name: string, is_comment: boolean) => ({
-      entity: "page" as const,
+    const pageHit = (name: string, is_comment: boolean): QueryHit => ({
+      entity: "page",
       page: { name, kind: "page", date_key: null, path: `pages/${name}.md` },
+      match_class: "body_evidence",
       display_text: `${name} needle`,
       evidence: [],
       score: 1,
       is_comment,
     });
-    const execution = {
+    const execution: QueryExecution = {
       hits: [pageHit("Annotated", true), pageHit("Plain", false)],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
-    } as unknown as QueryExecution;
+      has_more: { pages: false, blocks: false }, cancelled: false,
+    };
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: execution });
     loadQueryDoc('{{query (search "needle")}}\ntine.view:: search');
     const m = mount(() => <Block id="query" />);

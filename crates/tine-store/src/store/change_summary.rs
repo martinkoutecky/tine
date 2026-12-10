@@ -12,6 +12,7 @@ use tine_text::property_keys::fold_property_key;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
 #[derive(Clone, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum QuerySubscription {
     /// A mounted unlinked-reference answer over a page's names.
@@ -50,6 +51,7 @@ pub enum QuerySubscription {
 
 /// Classification and immutable-snapshot baseline for a mounted reader.
 #[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryRegistration {
     /// `narrow`, `quiet`, or conservative `full` scheduling.
     pub mode: String,
