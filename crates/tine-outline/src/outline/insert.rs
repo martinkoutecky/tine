@@ -28,6 +28,7 @@ struct Incoming<'a> {
     raw: Cow<'a, str>,
     org: bool,
     regions: block_regions::BlockRegions,
+    first_has_id: bool,
     ids: Vec<String>,
 }
 
@@ -36,9 +37,41 @@ impl Incoming<'_> {
         if self.ids.iter().any(|id| held.contains(id)) {
             self.raw = editor_text::without_id(&self.raw, self.org, &self.regions).into();
             self.regions = block_regions::parse(&self.raw, self.org);
-            self.ids = self.regions.primary_ids();
+            self.ids = self.regions.primary_ids().1;
         }
     }
+}
+
+fn paste_nodes(
+    nodes: &[OutlineNode],
+    first: usize,
+    org: bool,
+) -> impl Iterator<Item = (&OutlineNode, usize, bool)> {
+    let mut pending: Vec<_> = nodes.iter().rev().map(|n| (n, first)).collect();
+    std::iter::from_fn(move || {
+        let (node, depth) = pending.pop()?;
+        pending.extend(node.children.iter().rev().map(|n| (n, depth + 1)));
+        Some((node, depth, node.format.map_or(org, Format::is_org)))
+    })
+}
+
+/// Distinct ID claims to look up before insertion, including non-primary rows.
+/// O(pasted bytes). A quarantined node refuses the whole lookup.
+pub fn paste_ids(nodes: &[OutlineNode], org: bool) -> Option<Vec<String>> {
+    let mut seen = HashSet::new();
+    let mut ids = Vec::new();
+    for (node, _, from_org) in paste_nodes(nodes, 0, org) {
+        let regions = block_regions::parse(&node.raw, from_org);
+        if regions.quarantined {
+            return None;
+        }
+        ids.extend(
+            regions
+                .id_values(false)
+                .filter(|id| !id.is_empty() && seen.insert(id.clone())),
+        );
+    }
+    Some(ids)
 }
 
 #[cfg(test)]
@@ -178,19 +211,16 @@ pub(super) fn insert_outline(
     let mut live: HashSet<_> = live_ids.iter().map(|id| id.to_lowercase()).collect();
     let mut moved = HashSet::new();
     let mut incoming = Vec::new();
-    let mut pending: Vec<_> = nodes.iter().rev().map(|n| (n, first)).collect();
-    while let Some((node, depth)) = pending.pop() {
+    for (node, depth, from_org) in paste_nodes(nodes, first, org) {
         if depth >= OUTLINE_MAX_DEPTH {
             return Err(Reason::DepthCap);
         }
-        pending.extend(node.children.iter().rev().map(|n| (n, depth + 1)));
-        let from_org = node.format.map_or(org, Format::is_org);
         let regions = block_regions::parse(&node.raw, from_org);
         if regions.quarantined {
             return Err(Reason::Unparseable);
         }
-        let ids = if source == Source::Copy {
-            Vec::new()
+        let (first_has_id, ids) = if source == Source::Copy {
+            (false, Vec::new())
         } else {
             regions.primary_ids()
         };
@@ -199,6 +229,7 @@ pub(super) fn insert_outline(
             org: from_org,
             raw: Cow::Borrowed(&node.raw),
             regions,
+            first_has_id,
             ids,
         };
         if imported {
@@ -273,21 +304,16 @@ pub(super) fn insert_outline(
         let key = if let Some((key, _)) = host {
             key.to_owned()
         } else if keeping {
-            block
-                .regions
-                .id
-                .as_ref()
-                .map(|id| id.value.trim())
-                .filter(|id| !id.is_empty())
-                .map(str::to_lowercase)
-                .or_else(|| {
-                    block
-                        .node
-                        .key
-                        .clone()
-                        .filter(|key| !ids.contains(&key.to_lowercase()))
-                })
-                .unwrap_or_else(|| cx.fresh_key())
+            let key = if block.first_has_id {
+                block.ids.first().cloned()
+            } else {
+                block
+                    .node
+                    .key
+                    .clone()
+                    .filter(|key| !ids.contains(&key.to_lowercase()))
+            };
+            key.unwrap_or_else(|| cx.fresh_key())
         } else {
             cx.fresh_key()
         };

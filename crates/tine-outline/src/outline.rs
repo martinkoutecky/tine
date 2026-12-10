@@ -28,7 +28,7 @@ use crate::block_text::own_list_type;
 use crate::editor_text::{self, HidePolicy, Refusal};
 use header::header_root_kept;
 use insert::insert_outline;
-pub use insert::{HostRule, Source};
+pub use insert::{paste_ids, HostRule, Source};
 
 /// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
 /// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest

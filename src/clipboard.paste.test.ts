@@ -177,14 +177,37 @@ describe("clipboard payload insertion and identity validation", () => {
     await flushPage("Target");
     expect(files.get("Target")!.blocks.map(b => b.raw).join("\n")).toContain(drawer);
   });
-  it("keeps the in-memory key of a cut block without id::", async () => {
-    await seed([page("Source", [block("plain-key", "plain")]), page("Target", [block(HOST, "")])]);
+  it.each(["plain", `plain\nid::\nid:: ${ID1}`])("keeps the cut source key when the first row has no ID: %j", async (raw) => {
+    await seed([page("Source", [block("plain-key", raw)]), page("Target", [block(HOST, "")])]);
     const payload = buildClipboardPayload(["plain-key"])!;
     await record("cut", "- plain", payload);
     deleteBlock("plain-key");
     await paste();
     expect(written("Source")).toHaveLength(1);
     expect(roots("Target")).toEqual(["plain-key"]);
+    expect(doc.byId["plain-key"].raw).toBe(raw);
+  });
+
+  it.each([false, true])("preserves a distant same-page holder of a cut ID with U+0085 (authored row: %s)", async (authored) => {
+    const row = `id:: ${ID1}\u0085`;
+    const holder = authored ? "other-key" : ID1;
+    const holderRaw = authored ? `holder\n${row}` : "holder";
+    await seed([page("Source", [block("cut-key", `cut\n${row}`)]),
+      page("Target", [block(HOST, "host"), block("branch", "branch", [block(holder, "holder")])])]);
+    if (authored) setRaw(holder, holderRaw);
+    await record("cut", "- cut", buildClipboardPayload(["cut-key"])!);
+    deleteBlock("cut-key");
+    const pasted = await paste();
+    expect(pasted).toBeTruthy();
+    if (authored) expect(pasted).toBe(ID1);
+    else {
+      expect(pasted).not.toBe(ID1);
+      expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
+    }
+    expect(await flushPage("Target")).toBe(true);
+    const target = files.get("Target")!.blocks;
+    expect(target[1].raw).toBe(authored ? `cut\n${row}` : "cut");
+    expect(target[2].children[0].raw).toBe(holderRaw);
   });
 
   it("replaces an empty host that only literal code mentions by id (C5 L11 paste.ts:128)", async () => {
@@ -237,6 +260,17 @@ describe("clipboard payload insertion and identity validation", () => {
     expect(await pasteOutline(nodes)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
   });
+  it("looks up a later Org drawer before removing the held ID that hides it", async () => {
+    await seed([page("Target", [block(HOST, "host")], { format: "org" })]);
+    vi.mocked(backend().resolveBlocks).mockImplementation(async (ids) =>
+      ids.map(() => ({ page: "Offscreen", kind: "page", blocks: [] })));
+    const planning = "SCHEDULED: <2026-12-09 Wed>";
+    const drawer = (id: string) => `:PROPERTIES:\n:id: ${id}\n:END:`;
+    const nodes = [{ raw: `new\n${drawer(ID1)}\n${planning}\n${drawer(ID2)}`, children: [] }];
+    expect(await pasteOutline(nodes)).toEqual([`new\n${planning}`]);
+    expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
+  });
+
   it("bounds ordinary paste ID lookup and preserves uncertain IDs only when lookup succeeds", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));

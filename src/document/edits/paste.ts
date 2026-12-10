@@ -11,11 +11,11 @@ import { ownedWhen, readOwned } from "../../owned";
 import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
-import { acceptedBlockIdentityClaims, existingBlockId } from "../../blockIdentity";
+import { existingBlockId } from "../../blockIdentity";
 import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
-import { blockRegions } from "../../render/parse";
+import { pasteIds } from "../../render/parse";
 import type { OutlineNode } from "../../text";
 import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 
@@ -36,15 +36,9 @@ async function resolvePastedIds(owner: () => boolean, ids: readonly string[]) {
 
 /** Collect all IDs a pasted outline can claim, in each node's own format. */
 export function outlineIdentityClaims(nodes: readonly OutlineNode[], format: Format): string[] {
-  const ids = new Set<string>();
-  const visit = (node: OutlineNode): void => {
-    const source = node.format ?? format;
-    if (blockRegions(node.raw, source).quarantined) throw new Error("Clipboard paste refused: block parsing is quarantined");
-    for (const id of acceptedBlockIdentityClaims(node.raw, source)) ids.add(id.toLowerCase());
-    node.children.forEach(visit);
-  };
-  nodes.forEach(visit);
-  return [...ids];
+  const ids = pasteIds(nodes, format);
+  if (ids === null) throw new Error("Clipboard paste refused: block parsing is quarantined");
+  return ids;
 }
 
 export interface PasteIdLookup { asked: string[]; held: string[] }
