@@ -16,6 +16,7 @@ test-faults = []
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
 tine-store = { path = "../tine-store" }
 tine-text = { path = "../tine-text" }
