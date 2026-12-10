@@ -175,9 +175,9 @@ fn a_settings_merge_refuses_a_keeper_published_after_its_flush() {
     }
 }
 
-fn keep_both(rows: &[tine_core::sync_diff::DiffRow], out: &mut HashMap<String, String>) {
+fn keep_both(rows: &[tine_pagehost::sync_diff::DiffRow], out: &mut HashMap<String, String>) {
     for row in rows {
-        if row.kind != tine_core::sync_diff::RowKind::Unchanged {
+        if row.kind != tine_pagehost::sync_diff::RowKind::Unchanged {
             out.insert(row.id.clone(), "both".to_owned());
         }
         keep_both(&row.children, out);

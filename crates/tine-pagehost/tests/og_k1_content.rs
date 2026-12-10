@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use tine_core::{doc, org, refs, sync_diff};
+use tine_core::{doc, org, refs};
+use tine_pagehost::sync_diff;
 
 fn keep_both(mine: doc::Document, theirs: doc::Document) -> Vec<doc::DocBlock> {
     let diff = sync_diff::diff_docs(&mine, &theirs);

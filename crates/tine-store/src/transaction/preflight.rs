@@ -536,7 +536,7 @@ fn refuse_marker_rewrite(old: &[u8], new: &[u8], format: Format) -> Result<(), W
         return Ok(());
     }
     let found = std::str::from_utf8(old)
-        .map(|text| tine_core::concord_queue::vcs_conflict_markers(text, format))
+        .map(|text| tine_core::vcs_markers::vcs_conflict_markers(text, format))
         .unwrap_or_default();
     if found.is_empty() {
         return Ok(());

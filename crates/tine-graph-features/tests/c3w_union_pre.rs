@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-use tine_core::sync_diff::DiffRow;
 use tine_graph_features::conflicts;
+use tine_pagehost::sync_diff::DiffRow;
 use tine_store::Store;
 
 fn scratch() -> PathBuf {

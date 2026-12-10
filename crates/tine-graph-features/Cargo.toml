@@ -19,6 +19,7 @@ ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-pagehost = { path = "../tine-pagehost" }
 tine-interface = { path = "../tine-interface" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }

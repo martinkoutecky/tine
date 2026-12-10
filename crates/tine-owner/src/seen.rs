@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tine_base::format::Format;
 use tine_core::doc::{DocBlock, Document};
-use tine_core::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
+use tine_pagehost::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 
 pub mod last_changed;
 
@@ -427,7 +427,7 @@ fn equal(old: &DocBlock, a: BlockPath, b: BlockPath, out: &mut Alignment) {
     out.pairs.insert(a, b);
 }
 
-/// `tine_core::sync_diff` alignment of two page snapshots, mapped to block
+/// `tine_pagehost::sync_diff` alignment of two page snapshots, mapped to block
 /// paths. Leading and trailing root blocks that are content-equal on both
 /// sides are paired directly and only the window between them is diffed
 /// (`diff_blocks_trimmed`, the usual diff trim where it provably pairs as the
