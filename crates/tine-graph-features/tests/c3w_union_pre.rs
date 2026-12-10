@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-use tine_graph_features::conflicts;
+use tine_pagehost::conflicts;
 use tine_pagehost::sync_diff::DiffRow;
 use tine_store::Store;
 

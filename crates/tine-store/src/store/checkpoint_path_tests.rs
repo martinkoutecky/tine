@@ -25,7 +25,6 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
                 None,
             )],
             false,
-            vec![],
         );
     }
     match store

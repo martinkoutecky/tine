@@ -17,7 +17,7 @@ suggestions, including a composed `merged` body. og had the 3-way engine
 
 ## Decision
 
-`src-tauri/src/concord_ledger.rs` keeps, per graph, the last **K = 2 distinct**
+`crates/tine-pagehost/src/concord_ledger.rs` keeps, per graph, the last **K = 2 distinct**
 texts of every page that Tine saved or admitted from disk.
 
 **Where.** `<app data>/concord-ledger-og/<graph-id>/` (`LEDGER_DIR`), the same
@@ -38,7 +38,7 @@ Test: `a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_pr
 | `pins/<sha256(copy path)>.json` | `{schema: 1, conflict_path, winner_path, hash}` |
 | `pins/<sha256(copy path)>.blob` | the ancestor pinned for that copy, its own copy of the bytes |
 
-Every write is `device_io::atomic_write` (temp + fsync + rename + directory
+Every write is `tine_files::atomic_file::atomic_write` (temp + fsync + rename + directory
 sync). A blob that falls out of retention is deleted in the same record.
 
 **Fed by the change feed, never the save path.** The dispatch thread (the sole

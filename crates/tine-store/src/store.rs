@@ -443,7 +443,9 @@ pub(crate) use page_read::DayProposal;
 pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
 mod snapshot;
-pub(crate) use snapshot::PublishedObservations;
+use snapshot::PublishedObservations;
+mod apply;
+pub(crate) use apply::Landing;
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.
@@ -526,9 +528,8 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
     ) -> GraphRev {
-        self.publish_with(origin, files, config_changed, pages, || {})
+        self.publish_with(origin, files, config_changed, || {})
     }
 
     // `before_notify` runs after the new snapshot exists, but before the
@@ -538,10 +539,9 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
     ) -> GraphRev {
-        self.publish_watched(origin, files, config_changed, pages, before_notify, None)
+        self.publish_watched(origin, files, config_changed, before_notify, None)
     }
 
     pub(crate) fn publish_watched(
@@ -549,7 +549,6 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
         watch: Option<WatchBatch>,
     ) -> GraphRev {
@@ -557,7 +556,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            pages,
             before_notify,
             watch,
             false,
@@ -579,7 +577,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            Vec::new(),
             || {},
             None,
             true,
@@ -1271,7 +1268,6 @@ impl Store {
                                     Origin::External,
                                     found.files,
                                     found.config_changed,
-                                    found.pages,
                                     || {
                                         worker_load
                                             .status

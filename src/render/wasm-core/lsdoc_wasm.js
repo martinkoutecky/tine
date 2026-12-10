@@ -2143,6 +2143,33 @@ function __tine_raw_parse_journal_format_json(text, pattern) {
 }
 
 /**
+ * IDs the nodes may claim, in their source formats. Returns null if quarantined.
+ * @param {string} nodes
+ * @param {boolean} is_org
+ * @returns {string}
+ */
+function __tine_raw_paste_ids_json(nodes, is_org) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(nodes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_ids_json(ptr0, len0, is_org);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  * @param {string} path
  * @returns {string}
@@ -3119,6 +3146,7 @@ export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
+export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);

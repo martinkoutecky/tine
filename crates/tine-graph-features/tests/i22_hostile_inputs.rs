@@ -356,7 +356,7 @@ fn hostile_child() {
     }
     let _ = tine_graph_features::print::page_print_html(&store, "Hostile", Default::default());
     let _ = crate::published_site(&store);
-    let _ = tine_graph_features::conflicts::sync_conflict_diff(
+    let _ = tine_pagehost::conflicts::sync_conflict_diff(
         &store,
         "pages/Hostile.md",
         "pages/Hostile.sync-conflict-20260926-120000-ABCDEFG.md",
@@ -476,7 +476,7 @@ fn benign_page_at_depth_cap() {
         at_cap_outline("LEAF edited"),
         "I-4: an edit at the cap changes only the edited block"
     );
-    let diff = tine_graph_features::conflicts::sync_conflict_diff(
+    let diff = tine_pagehost::conflicts::sync_conflict_diff(
         &store,
         "pages/Deep.md",
         "pages/Deep.sync-conflict-20260928-120000-ABCDEFG.md",

@@ -1425,6 +1425,7 @@ mod tests {
         for dir in [
             "src-tauri/src",
             "crates/tine-graph-features/src",
+            "crates/tine-pagehost/src",
             "crates/tine-interface/src",
             "crates/tine-ops/src",
         ] {

@@ -44,30 +44,66 @@
 "org no-gap id \" \\u001aaaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\" \\u001aaaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: \u001a<U>\n:END:",false]],"slotKept":true}},
 "org no-gap id \" \\u001aaaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"\\u001aaaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: \u001a<U>\n:END:",false]],"slotKept":true}},
 "org no-gap id \" \\u001aaaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: <U>",false]]}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: <U>",false]]}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: <U>",false]]}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: <U>\n:END:",false]]}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: <U>\n:END:",false]]}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: <U>\n:END:",false]]}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:<U>\n:END:",false]]}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:<U>\n:END:",false]]}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:<U>\n:END:",false]]}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: <U>",false]]}},
-"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: <U>\n:END:",false]]}},
-"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:<U>\n:END:",false]]}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: ﻿<U>",false]]}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\nid:: ﻿<U>",false]],"slotKept":true}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"﻿aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\nid:: ﻿<U>",false]],"slotKept":true}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\nid:: ﻿<U>",false]],"slotKept":true}},
+"md id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: ﻿<U>\n:END:",false]]}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: ﻿<U>\n:END:",false]],"slotKept":true}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"﻿aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: ﻿<U>\n:END:",false]],"slotKept":true}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id: ﻿<U>\n:END:",false]],"slotKept":true}},
+"org id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:﻿<U>\n:END:",false]]}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id:﻿<U>\n:END:",false]],"slotKept":true}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"﻿aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id:﻿<U>\n:END:",false]],"slotKept":true}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id:﻿<U>\n:END:",false]],"slotKept":true}},
+"org no-gap id \"﻿aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: <U>",false]]}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid:: <U>",false]],"slotKept":true}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid:: <U>",false]],"slotKept":true}},
+"md id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id: <U>\n:END:",false]]}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\nid:: <U>",false]],"slotKept":true}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:id:<U>\n:END:",false]]}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id:<U>\n:END:",false]],"slotKept":true}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:id:<U>\n:END:",false]],"slotKept":true}},
+"org no-gap id \"aaaaaaaa-0000-4000-8000-000000000001\" | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\nid:: <U>",false]],"slotKept":true}},
+"md id \"\" | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"md id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"md id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"md id \"\" | cut md->org | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"md id \"\" | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"org id \"\" | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"org id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"org id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"org id \"\" | cut org->md | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"org id \"\" | cut org->md | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"org no-gap id \"\" | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id:\n:END:",false]],"slotKept":true}},
+"org no-gap id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id:\n:END:",false]],"slotKept":true}},
+"org no-gap id \"\" | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id:\n:END:",false]],"slotKept":true}},
+"org no-gap id \"\" | cut org->md | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
+"org no-gap id \"\" | cut org->md | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: ",false]],"slotKept":true}},
 "md gap \" \" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md gap \" \" | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md gap \" \" | ordinary | holders [\"\\u001aaaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid:: \u001a<U>",false]]}},
@@ -252,25 +288,37 @@
 "md CR after BOM | copy md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
 "md CR after BOM | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:END:",false]],"slotKept":true}},
 "md CR after BOM | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
+"md second id row | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: <U>\nid:: <V>",false]],"slotKept":true}},
+"md second id row | cut md->org | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:id: <V>\n:END:",false]],"slotKept":true}},
+"org second id row | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:id: <V>\n:END:",false]],"slotKept":true}},
+"org second id row | cut org->md | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: <U>\nid:: <V>",false]],"slotKept":true}},
+"md same id twice | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: <U>\nid:: <U>",false]],"slotKept":true}},
+"md same id twice | cut md->org | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org same id twice | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:id: <U>\n:END:",false]],"slotKept":true}},
+"org same id twice | cut org->md | holders []": {"class": "cut", "outcome": {"blocks":[[0,"source","T\nid:: <U>\nid:: <U>",false]],"slotKept":true}},
 "md second row led by SUB | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md second row led by SUB | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md second row led by SUB | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md second row led by SUB | copy | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
-"md second row led by SUB | cut | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
 "md second row led by SUB | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
 "md second row led by SUB | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
 "md second row led by SUB | copy md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
-"md second row led by SUB | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
+"md second row led by SUB | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: <U>\n:id: <V>\n:END:",false]],"slotKept":true}},
 "md second row led by SUB | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
+"md empty then id | cut | holders []": {"class": "cut", "outcome": {"blocks":[[0,"new","T\nid::\nid:: <U>",false]],"slotKept":true}},
+"md empty then id | cut md->org | holders []": {"class": "cut", "outcome": {"blocks":[[0,"new","T\n:PROPERTIES:\n:id: \n:id: <U>\n:END:",false]],"slotKept":true}},
 "md empty SUB | ordinary | holders [\"\\u001a\"]": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid::\u001a",false]]}},
 "md empty SUB | ordinary | holders [\"\\u001a\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid::\u001a",false]]}},
+"md empty SUB | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid::\u001a",false]],"slotKept":true}},
+"md empty SUB | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid::\u001a",false]],"slotKept":true}},
+"md empty SUB | cut | holders [\"\\u001a\"]": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid::\u001a",false]],"slotKept":true}},
+"md empty SUB | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "a", "outcome": {"blocks":[[0,"source","T\nid::\u001a",false]],"slotKept":true}},
+"md empty SUB | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"md empty SUB | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
 "md SUB-led empty | copy | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
-"md SUB-led empty | cut | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md SUB-led empty | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md SUB-led empty | cut | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
 "md SUB-led empty | copy md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
-"md SUB-led empty | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
-"md SUB-led empty | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"toasts":["error: Pasted as a copy; references to these blocks will not follow."],"slotKept":true}},
+"md SUB-led empty | cut md->org | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
+"md SUB-led empty | cut md->org | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"source","T\n:PROPERTIES:\n:id: \n:END:",false]],"slotKept":true}},
 "md SUB-led x | ordinary | holders [\"x\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md SUB-led x | ordinary | holders [\"x\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T",false]]}},
 "md SUB-led x | copy | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T",false]],"slotKept":true}},
@@ -301,6 +349,11 @@
 "org padded values | copy org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"new","T\nk:: v \ntags:: [[a]], b　",false]],"slotKept":true}},
 "org padded values | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"source","T\nk:: v \ntags:: [[a]], b　",false]],"slotKept":true}},
 "org padded values | cut org->md | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"source","T\nk:: v \ntags:: [[a]], b　",false]],"slotKept":true}},
+"org BOM fold parent | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:collapsed:﻿true\n:END:",false],[1,"new","C\n:PROPERTIES:\n:id: <V>\n:END:",false]]}},
+"org BOM fold parent | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:collapsed:﻿true\n:END:",false],[1,"new","C",false]]}},
+"org BOM fold parent | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"] loaded": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\n:PROPERTIES:\n:collapsed:﻿true\n:END:",false],[1,"new","C\n:PROPERTIES:\n:id: <V>\n:END:",false]]}},
+"org BOM fold parent | cut | holders []": {"class": "a", "outcome": {"blocks":[[0,"id-key","T\n:PROPERTIES:\n:collapsed:﻿true\n:id:﻿<U>\n:END:",false],[1,"child","C\n:PROPERTIES:\n:id: <V>\n:END:",false]],"slotKept":true}},
+"org BOM fold parent | cut org->md | holders []": {"class": "b", "outcome": {"blocks":[[0,"id-key","T\ncollapsed:: true\nid:: <U>",false],[1,"child","C\nid:: <V>",false]],"slotKept":true}},
 "md parent and child, padded and plain | ordinary | holders []": {"class": "a", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid::  \u001a<U>",false],[1,"new","T\nid:: \u001a<U>",false]]}},
 "md parent and child, padded and plain | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid::  \u001a<U>",false],[1,"new","T",false]]}},
 "md parent and child, padded and plain | ordinary | holders [\"aaaaaaaa-0000-4000-8000-000000000001\",\"bbbbbbbb-0000-4000-8000-000000000002\"]": {"class": "b", "outcome": {"blocks":[[0,"host","host",false],[0,"new","T\nid::  \u001a<U>",false],[1,"new","T",false]]}},

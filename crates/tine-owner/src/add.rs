@@ -172,8 +172,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                                 return Err(error);
                             }
                         }
-                        if let Some(id) = block_regions::parse(&block.raw, org).id {
-                            let id = id.value.trim().to_lowercase();
+                        for id in block_regions::block_ids(&block.raw, org) {
                             if graph
                                 .preview_block(&id, 1)
                                 .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
@@ -311,7 +310,9 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     place,
                     blocks: nodes(&blocks),
                     live_ids,
-                    reuse: None,
+                    source: Default::default(),
+                    host: Default::default(),
+                    host_referenced: false,
                 },
                 &KeySource {
                     prefix: "added".into(),

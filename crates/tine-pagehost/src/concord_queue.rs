@@ -3,7 +3,7 @@
 //! A **conflict object** is an entirely DERIVED inventory item: nothing here is
 //! stored in the graph and nothing is stored outside it either, so the queue
 //! survives a restart for free — it is recomputed from what is on disk
-//! (`tine_graph_features::conflicts::conflict_inventory`). Two sources feed it:
+//! (`tine_pagehost::conflicts::conflict_inventory`). Two sources feed it:
 //!
 //! - **conflict copies** left by a sync transport (Syncthing `*.sync-conflict-*`,
 //!   Dropbox/Seafile conflicted copies) paired with the winner page they shadow;

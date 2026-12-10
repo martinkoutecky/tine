@@ -796,6 +796,13 @@ pub fn outline_max_depth() -> usize {
     outline::OUTLINE_MAX_DEPTH
 }
 
+/// IDs the nodes may claim, in their source formats. Returns null if quarantined.
+#[wasm_bindgen]
+pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
+    let nodes: Vec<outline::OutlineNode> = outline_request(nodes)?;
+    Ok(serde_json::to_string(&outline::paste_ids(&nodes, is_org)).unwrap())
+}
+
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {
     serde_json::from_str(policy).map_err(|_| JsValue::from_str("Invalid hide policy"))
 }

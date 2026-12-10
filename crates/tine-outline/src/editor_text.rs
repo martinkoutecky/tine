@@ -1117,12 +1117,124 @@ pub(crate) fn absorb(
 }
 
 /// The text without its `id::` row.
-pub(crate) fn without_id(raw: &str, is_org: bool) -> String {
+fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> String {
     let hide = HidePolicy::Keys {
         keys: vec!["id".into()],
         norm: false,
     };
-    split(raw, is_org, &hide).visible
+    split_with(raw, is_org, regions, &hide).visible
+}
+
+/// One clipboard block, read once for the insertion kernel: its IDs, fold and
+/// text in the destination format. The parse stays here. O(block bytes) per reading.
+pub(crate) struct Pasted<'a> {
+    raw: std::borrow::Cow<'a, str>,
+    org: bool,
+    regions: BlockRegions,
+}
+
+impl<'a> Pasted<'a> {
+    /// Reads the block, returning `None` if the parser quarantines its text.
+    pub(crate) fn read(raw: &'a str, org: bool) -> Option<Self> {
+        let regions = block_regions::parse(raw, org);
+        let raw = raw.into();
+        (!regions.quarantined).then_some(Self { raw, org, regions })
+    }
+
+    /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
+    pub(crate) fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
+        self.regions.id_values(false)
+    }
+
+    /// Whether the first primary ID row has a value, and distinct nonempty primary IDs in source order.
+    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
+        self.regions.primary_ids()
+    }
+
+    /// Removes the removable ID rows and reads the resulting text for its remaining primary IDs.
+    pub(crate) fn remove_ids(&mut self) -> Vec<String> {
+        self.raw = without_id(&self.raw, self.org, &self.regions).into();
+        self.regions = block_regions::parse(&self.raw, self.org);
+        self.regions.primary_ids().1
+    }
+
+    /// Whether a primary collapsed row says `true`.
+    pub(crate) fn collapsed(&self) -> bool {
+        self.regions.collapsed()
+    }
+
+    /// The text as it stands.
+    pub(crate) fn into_raw(self) -> String {
+        self.raw.into_owned()
+    }
+
+    /// Reattaches properties and LOGBOOK in the destination format, using the
+    /// source reading to decide which rows can travel.
+    pub(crate) fn translated(&self, to_org: bool, keep_ids: bool) -> Result<String, Refusal> {
+        let (raw, from_org, regions) = (self.raw.as_ref(), self.org, &self.regions);
+        if regions.quarantined {
+            return Err(Refusal::Unparseable);
+        }
+        if from_org == to_org {
+            return Ok(if keep_ids {
+                raw.to_owned()
+            } else {
+                without_id(raw, from_org, regions)
+            });
+        }
+        let parts = split_with(raw, from_org, regions, &HidePolicy::All);
+        let mut rows: Vec<_> = regions
+            .properties
+            .iter()
+            .filter(|p| p.primary && (keep_ids || !p.key.eq_ignore_ascii_case("id")))
+            .map(|p| {
+                let written = &raw[p.value_range.0..p.line.1];
+                let value = written
+                    .strip_suffix("\r\n")
+                    .or_else(|| written.strip_suffix('\n'))
+                    .unwrap_or(written)
+                    .trim_start_matches(is_js_whitespace);
+                let key = &p.key;
+                if to_org {
+                    format!(":{key}: {value}")
+                } else {
+                    format!("{key}:: {value}")
+                }
+            })
+            .collect();
+        if block_regions::may_have_logbook(&parts.hidden) {
+            let hidden = block_regions::parse(&parts.hidden, false);
+            if hidden.quarantined {
+                return Err(Refusal::Unparseable);
+            }
+            rows.extend(
+                hidden
+                    .drawers
+                    .iter()
+                    .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
+                    .map(|d| {
+                        let s = d.range.slice(&parts.hidden);
+                        s.strip_prefix('\u{feff}')
+                            .unwrap_or(s)
+                            .trim_end_matches(['\r', '\n'])
+                            .to_owned()
+                    }),
+            );
+        }
+        if rows.is_empty() {
+            return Ok(parts.visible);
+        }
+        let hidden = rows.join("\n");
+        let visible = if to_org || block_regions::may_have_logbook(&hidden) {
+            block_regions::parse(&parts.visible, to_org)
+        } else {
+            BlockRegions::default()
+        };
+        if visible.quarantined {
+            return Err(Refusal::Unparseable);
+        }
+        join_with(&parts.visible, &hidden, to_org, &visible).map_err(|_| Refusal::Unparseable)
+    }
 }
 
 /// Set or clear the block's own list type using parser-owned metadata placement.
@@ -1174,6 +1286,51 @@ pub(crate) fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pasted_copy_removes_only_removable_source_ids() {
+        let rows = [
+            (false, true, "Title\nid:: test-id"),
+            (false, false, "Title\n:PROPERTIES:\n:id: test-id\n:END:"),
+            (false, false, "Title\n#+id: test-id"),
+            (true, true, "Title\n:PROPERTIES:\n:id: test-id\n:END:"),
+            (
+                true,
+                false,
+                "Title\n:PROPERTIES:\n:id: test-id\n:END:\n:PROPERTIES:\n:status: x\n:END:",
+            ),
+            (
+                true,
+                false,
+                "Title\nBody\n:PROPERTIES:\n:id: test-id\n:END:",
+            ),
+            (true, false, "Title\n#+id: test-id"),
+            (true, false, "Title\nid:: test-id"),
+        ];
+        for (from, removable, raw) in rows {
+            let text = Pasted::read(raw, from).unwrap();
+            let visible = split_with(raw, from, &text.regions, &HidePolicy::All).visible;
+            for to in [false, true] {
+                let result = text.translated(to, false).unwrap();
+                if removable {
+                    assert!(
+                        !block_regions::parse(&result, to)
+                            .properties
+                            .iter()
+                            .any(|p| p.key.eq_ignore_ascii_case("id") && p.value == "test-id"),
+                        "{raw:?} -> {result:?}"
+                    );
+                }
+                let mut lines = result.lines();
+                for line in visible.lines() {
+                    assert!(
+                        lines.any(|written| written == line),
+                        "{line:?} in {result:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn list_type_writer_replaces_underscore_spelling_instead_of_duplicating_it() {
@@ -1743,5 +1900,50 @@ mod tests {
         assert_eq!(byte_to_utf16(s, 5), 3);
         assert!(js_blank(" \u{FEFF}\n"));
         assert!(!js_blank("\u{85}"));
+    }
+
+    #[test]
+    fn translated_strips_one_leading_bom_from_logbook_drawers_across_formats() {
+        let md = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nstatus:: Open";
+        let to_org = Pasted::read(md, false)
+            .unwrap()
+            .translated(true, false)
+            .unwrap();
+        assert_eq!(
+            to_org,
+            ":PROPERTIES:\n:status: Open\n:END:\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let md_cr = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nstatus:: Open\r";
+        assert_eq!(
+            Pasted::read(md_cr, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            "status:: Open\r\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let md_body = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:\nBody\nstatus:: Open";
+        assert_eq!(
+            Pasted::read(md_body, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            "Body\n:PROPERTIES:\n:status: Open\n:END:\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
+        let org_body = "\u{feff}:LOGBOOK:\r\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\r\n:END:\r\nBody";
+        assert_eq!(
+            Pasted::read(org_body, true)
+                .unwrap()
+                .translated(false, false)
+                .unwrap(),
+            "Body\n:LOGBOOK:\r\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\r\n:END:"
+        );
+        let lone = "\u{feff}:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:";
+        assert_eq!(
+            Pasted::read(lone, false)
+                .unwrap()
+                .translated(true, false)
+                .unwrap(),
+            ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
+        );
     }
 }

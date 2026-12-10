@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
+import { callsImported } from "./tests/sourceOwnership";
 
 function structuralRegexes(source: string): string[] {
   const file = ts.createSourceFile("paste.ts", source, ts.ScriptTarget.Latest, true);
@@ -14,10 +15,12 @@ function structuralRegexes(source: string): string[] {
 }
 
 describe("OG-P11 parser ownership", () => {
-  it("I-12: clipboard property acceptance belongs to render/parse.ts blockRegions", () => {
-    const source = readFileSync("src/document/edits/paste.ts", "utf8");
-    expect(structuralRegexes(source)).toEqual([]);
-    expect(source).toContain("blockRegions(raw, format)");
+  it("I-12: clipboard ID claims come from the outline kernel's parser", () => {
+    const path = "src/document/edits/paste.ts";
+    expect(structuralRegexes(readFileSync(path, "utf8"))).toEqual([]);
+    expect(callsImported(path, "pasteIds", "src/render/parse")).toBe(true);
+    expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("editor_text::Pasted::read(&node.raw, from_org)");
+    expect(readFileSync("crates/tine-outline/src/editor_text.rs", "utf8")).toContain("let regions = block_regions::parse(raw, org);");
   });
   it("detects an ASCII property scanner planted back in the client", () => {
     expect(structuralRegexes("const key = /^([A-Za-z0-9_]+)::/.exec(raw);")).toHaveLength(1);
@@ -207,8 +210,8 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     const query = readFileSync("crates/tine-store/src/query.rs", "utf8");
     expect(query).toContain("tine_core::page_header::page_alias_spellings(");
     expect(query).not.toMatch(/page_header_only\(|fn is_properties_only/);
-    const conflicts = readFileSync("crates/tine-graph-features/src/conflicts.rs", "utf8")
-      + readFileSync("crates/tine-graph-features/src/conflicts/queue.rs", "utf8");
+    const conflicts = readFileSync("crates/tine-pagehost/src/conflicts.rs", "utf8")
+      + readFileSync("crates/tine-pagehost/src/conflicts/queue.rs", "utf8");
     expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_outline::block_regions::parse_document(");
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });

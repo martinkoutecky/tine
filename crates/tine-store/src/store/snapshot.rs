@@ -649,16 +649,13 @@ impl Store {
             return;
         }
         let _writer = self.writer.lock().unwrap();
-        let (mut files, mut pages) = (Vec::new(), Vec::new());
-        for (path, entry, rev) in self.graph.retry_contained_rows() {
+        let mut files = Vec::new();
+        for (path, rev) in self.graph.retry_contained_rows() {
             let id = FileId::from(self.graph.rel_path(&path));
-            if let Some(entry) = entry {
-                pages.push((id.clone(), entry.kind, entry.name));
-            }
             files.push((id, ChangeKind::Modified, Some(rev)));
         }
         if !files.is_empty() {
-            self.changes.publish(Origin::External, files, false, pages);
+            self.changes.publish(Origin::External, files, false);
         }
     }
 }
@@ -671,7 +668,6 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         published: &HashMap<FileId, PageEntry>,
         writer_session: Option<u64>,
     ) -> GraphRev {
@@ -679,7 +675,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            pages,
             || {},
             None,
             false,
@@ -694,7 +689,6 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        _pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
         watch: Option<WatchBatch>,
         rebuild: bool,
@@ -887,13 +881,13 @@ impl ChangeFeed {
 /// What final publication already observed of the files it published, so
 /// the own-write stamp and the name index need not reopen them (GH #623).
 #[derive(Default)]
-pub(crate) struct PublishedObservations {
-    pub(crate) writer_session: Option<u64>,
+pub(super) struct PublishedObservations {
+    pub(super) writer_session: Option<u64>,
     /// Per file: metadata stamped before the publication read, with the
     /// revision of the bytes that read returned.
-    pub(crate) stamps: HashMap<FileId, crate::watch::Stamp>,
+    pub(super) stamps: HashMap<FileId, crate::watch::Stamp>,
     /// Per page file: the cacheable entry named from those same bytes.
-    pub(crate) entries: HashMap<FileId, PageEntry>,
+    pub(super) entries: HashMap<FileId, PageEntry>,
 }
 
 impl Store {
@@ -910,8 +904,7 @@ impl Store {
         if self.graph.has_retired() && self.defers_publication(false) {
             self.defer_retired();
         } else if self.graph.has_retired() {
-            self.changes
-                .publish(Origin::External, Vec::new(), false, Vec::new());
+            self.changes.publish(Origin::External, Vec::new(), false);
         }
     }
 
@@ -921,19 +914,18 @@ impl Store {
         (snapshot.as_ref()).is_some_and(|snapshot| snapshot.names.name_by_path().contains_key(path))
     }
 
-    pub(crate) fn publish_own(
+    pub(super) fn publish_own(
         &self,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         observations: PublishedObservations,
     ) -> (GraphRev, Option<Change>) {
-        self.publish_transaction_change(Origin::Own, files, Vec::new(), observations)
+        self.publish_transaction_change(Origin::Own, files, observations)
     }
 
-    pub(crate) fn publish_transaction_change(
+    pub(super) fn publish_transaction_change(
         &self,
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-        pages: Vec<(FileId, PageKind, String)>,
         observations: PublishedObservations,
     ) -> (GraphRev, Option<Change>) {
         let observed: Vec<_> = files
@@ -965,7 +957,6 @@ impl Store {
             self.changes.defer_publication(
                 origin,
                 files,
-                pages,
                 (raced, journal_set_changed),
                 observations.writer_session,
             );
@@ -985,7 +976,6 @@ impl Store {
             origin,
             files.clone(),
             config_changed,
-            pages.clone(),
             &observations.entries,
             observations.writer_session,
         );

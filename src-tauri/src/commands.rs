@@ -2021,8 +2021,7 @@ pub(crate) async fn list_journal_conflicts(
 ) -> Result<Vec<tine_core::model::JournalConflict>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::journals::journal_conflicts(&slot.store)
-            .map_err(|error| error.to_string())
+        tine_pagehost::journals::journal_conflicts(&slot.store).map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?

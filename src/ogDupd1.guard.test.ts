@@ -24,7 +24,7 @@ describe("OG-DUPD1 parser ownership", () => {
   it("I-12: loaded collision and merge identity read accepted ids; imitate blockIdentity.ts existingBlockId", () => {
     const model = read("src/document/model.ts");
     expect(regexes(model), "I-12: loaded identities must use existingBlockId, never raw ID patterns").toEqual([]);
-    expect(callsImported("src/document/model.ts", "acceptedBlockIdentityClaims", "src/blockIdentity"), "I-12: loaded identity claims come from blockIdentity").toBe(true);
+    expect(callsImported("src/document/model.ts", "pasteIds", "src/render/parse"), "I-12: loaded identity claims come from pasteIds").toBe(true);
     expect(callsImported("src/document/edits/blocks.ts", "loadedHolders", "src/document/model"), "I-12: outline import asks the loaded holder index").toBe(true);
     expect(callsImported("src/document/edits/paste.ts", "loadedHolders", "src/document/model"), "I-12: paste asks the same loaded holder index").toBe(true);
     const blocks = read("src/document/edits/blocks.ts");

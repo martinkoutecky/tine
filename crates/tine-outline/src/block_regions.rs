@@ -778,6 +778,24 @@ impl BlockRegions {
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
 
+    pub(crate) fn id_values(&self, primary_only: bool) -> impl Iterator<Item = String> + '_ {
+        self.properties
+            .iter()
+            .filter(move |p| (!primary_only || p.primary) && p.key.eq_ignore_ascii_case("id"))
+            .map(|p| p.value.trim().to_lowercase())
+    }
+
+    // Keep track of an empty first row so a later ID cannot become the move key.
+    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
+        let mut seen = std::collections::HashSet::new();
+        let mut rows = self.id_values(true).peekable();
+        let first_has_id = rows.peek().is_some_and(|id| !id.is_empty());
+        let ids = rows
+            .filter(|id| !id.is_empty() && seen.insert(id.clone()))
+            .collect();
+        (first_has_id, ids)
+    }
+
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
@@ -1483,6 +1501,11 @@ pub mod json_value {
 /// A block's `id::` property value (its uuid), trimmed, if any.
 pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
     parse(raw, is_org).id.map(|p| p.value.trim().to_string())
+}
+
+/// Distinct nonempty primary IDs in source order. O(block bytes).
+pub fn block_ids(raw: &str, is_org: bool) -> Vec<String> {
+    parse(raw, is_org).primary_ids().1
 }
 
 pub(crate) fn is_collapsed(raw: &str, is_org: bool) -> bool {
