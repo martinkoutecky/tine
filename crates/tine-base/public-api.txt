@@ -194,6 +194,27 @@ pub mod tine_base::hash
 pub const tine_base::hash::FNV1A64_OFFSET_BASIS: u64
 pub fn tine_base::hash::fnv1a64(&[u8]) -> u64
 pub fn tine_base::hash::fnv1a64_extend(u64, &[u8]) -> u64
+pub mod tine_base::io_error
+pub struct tine_base::io_error::IoError
+pub tine_base::io_error::IoError::kind: std::io::error::ErrorKind
+pub tine_base::io_error::IoError::message: alloc::string::String
+impl tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::kind(&self) -> std::io::error::ErrorKind
+impl core::clone::Clone for tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::clone(&self) -> tine_base::io_error::IoError
+impl core::cmp::Eq for tine_base::io_error::IoError
+impl core::cmp::PartialEq for tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::eq(&self, &tine_base::io_error::IoError) -> bool
+impl core::convert::From<std::io::error::Error> for tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::from(std::io::error::Error) -> Self
+impl core::convert::From<tine_base::io_error::IoError> for std::io::error::Error
+pub fn std::io::error::Error::from(tine_base::io_error::IoError) -> Self
+impl core::error::Error for tine_base::io_error::IoError
+impl core::fmt::Debug for tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_base::io_error::IoError
+pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_base::io_error::IoError
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist

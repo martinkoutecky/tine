@@ -98,7 +98,7 @@ impl core::fmt::Display for tine_store::io_error::MergeRefused
 pub fn tine_store::io_error::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_store::io_error::after_partial(&str, std::io::error::Error) -> std::io::error::Error
 pub fn tine_store::io_error::commit_retry(tine_store::transaction::TxOutcome) -> std::io::error::Result<bool>
-pub fn tine_store::io_error::config_unreadable(tine_store::transaction::IoError) -> std::io::error::Error
+pub fn tine_store::io_error::config_unreadable(tine_base::io_error::IoError) -> std::io::error::Error
 pub fn tine_store::io_error::load_error(tine_store::store::LoadError) -> std::io::error::Error
 pub fn tine_store::io_error::retry_on_conflict<T>(&'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<T>>) -> std::io::error::Result<T>
 pub fn tine_store::io_error::store_error(tine_store::store::StoreError) -> std::io::error::Error
@@ -123,6 +123,7 @@ pub fn tine_store::model::parse_input_depth_within_limit(&str) -> bool
 pub mod tine_store::parsed_text
 pub fn tine_store::parsed_text::area_listing(&tine_store::store::Store, tine_store::store::Area) -> std::io::error::Result<(alloc::vec::Vec<tine_store::store::FileEntry>, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_store::parsed_text::read(&tine_store::store::Store, &tine_names::identity::FileId) -> std::io::error::Result<(alloc::string::String, tine_store::store::FileRev)>
+pub fn tine_store::parsed_text::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
 pub mod tine_store::publish
 pub enum tine_store::publish::PublishDest<'a>
 pub tine_store::publish::PublishDest::External
@@ -138,7 +139,7 @@ impl<'a> core::fmt::Debug for tine_store::publish::PublishDest<'a>
 pub fn tine_store::publish::PublishDest<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_store::publish::PublishDest<'a>
 pub struct tine_store::publish::PublishFailed
-pub tine_store::publish::PublishFailed::cause: tine_store::transaction::IoError
+pub tine_store::publish::PublishFailed::cause: tine_base::io_error::IoError
 pub tine_store::publish::PublishFailed::previous_kept: core::option::Option<std::path::PathBuf>
 impl core::fmt::Debug for tine_store::publish::PublishFailed
 pub fn tine_store::publish::PublishFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -150,14 +151,14 @@ impl core::fmt::Debug for tine_store::publish::PublishReceipt
 pub fn tine_store::publish::PublishReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::publish::SiteWriter
 impl tine_store::publish::SiteWriter
-pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_store::transaction::IoError>
+pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
 pub fn tine_store::publish::publication_page_identities(alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>, core::option::Option<(&str, &[u8])>) -> std::io::error::Result<(tine_config::Config, alloc::vec::Vec<(alloc::string::String, alloc::string::String, tine_names::identity::PageKind)>, core::option::Option<tine_core::doc::Document>)>
 pub fn tine_store::publish::query_publication_destination(&tine_store::store::Store, &str, core::option::Option<u64>) -> std::io::error::Result<(alloc::string::String, bool, core::option::Option<alloc::string::String>, core::option::Option<alloc::vec::Vec<u8>>)>
 pub mod tine_store::query
 pub mod tine_store::query_plan
 pub mod tine_store::restore
 pub struct tine_store::restore::RestoreFailed
-pub tine_store::restore::RestoreFailed::cause: tine_store::transaction::IoError
+pub tine_store::restore::RestoreFailed::cause: tine_base::io_error::IoError
 pub tine_store::restore::RestoreFailed::done: tine_store::restore::RestoreReport
 pub tine_store::restore::RestoreFailed::phase: alloc::string::String
 impl core::fmt::Debug for tine_store::restore::RestoreFailed
@@ -310,11 +311,11 @@ impl core::fmt::Debug for tine_store::store::LoadError
 pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::store::OpenError
 pub tine_store::store::OpenError::CreateFailed
-pub tine_store::store::OpenError::CreateFailed::cause: tine_store::transaction::IoError
+pub tine_store::store::OpenError::CreateFailed::cause: tine_base::io_error::IoError
 pub tine_store::store::OpenError::CreateFailed::path: std::path::PathBuf
 pub tine_store::store::OpenError::ExternalAssetsUnapproved
 pub tine_store::store::OpenError::ExternalAssetsUnapproved::current: std::path::PathBuf
-pub tine_store::store::OpenError::Io(tine_store::transaction::IoError)
+pub tine_store::store::OpenError::Io(tine_base::io_error::IoError)
 pub tine_store::store::OpenError::NotAFolder(std::path::PathBuf)
 pub tine_store::store::OpenError::Unresolvable
 pub tine_store::store::OpenError::Unresolvable::path: std::path::PathBuf
@@ -393,7 +394,7 @@ impl core::marker::StructuralPartialEq for tine_store::store::SaveBase
 pub enum tine_store::store::StoreError
 pub tine_store::store::StoreError::Closed
 pub tine_store::store::StoreError::InvalidTarget(alloc::string::String)
-pub tine_store::store::StoreError::Io(tine_store::transaction::IoError)
+pub tine_store::store::StoreError::Io(tine_base::io_error::IoError)
 pub tine_store::store::StoreError::NotFound(tine_store::PageReadSource)
 pub tine_store::store::StoreError::PageSource(alloc::string::String)
 pub tine_store::store::StoreError::StreamSymlink(tine_names::identity::FileId)
@@ -472,7 +473,7 @@ pub struct tine_store::store::ConfigState
 pub tine_store::store::ConfigState::asset_trash_location: std::path::PathBuf
 pub tine_store::store::ConfigState::assets_directory_name: alloc::string::String
 pub tine_store::store::ConfigState::config: alloc::sync::Arc<tine_config::Config>
-pub tine_store::store::ConfigState::problem: core::option::Option<tine_store::transaction::IoError>
+pub tine_store::store::ConfigState::problem: core::option::Option<tine_base::io_error::IoError>
 impl tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::source(&self) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::ConfigState
@@ -536,7 +537,7 @@ pub struct tine_store::store::GraphAccessInspection
 pub tine_store::store::GraphAccessInspection::external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::store::GraphAccessInspection::root: std::path::PathBuf
 impl tine_store::store::GraphAccessInspection
-pub fn tine_store::store::GraphAccessInspection::approves_external_assets(&self, &std::path::Path) -> core::result::Result<bool, tine_store::transaction::IoError>
+pub fn tine_store::store::GraphAccessInspection::approves_external_assets(&self, &std::path::Path) -> core::result::Result<bool, tine_base::io_error::IoError>
 pub struct tine_store::store::GraphRev(_)
 impl core::clone::Clone for tine_store::store::GraphRev
 pub fn tine_store::store::GraphRev::clone(&self) -> tine_store::store::GraphRev
@@ -600,7 +601,7 @@ pub fn tine_store::LinkTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for tine_store::LinkTarget
 pub struct tine_store::store::Listing
 pub tine_store::store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
-pub tine_store::store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_store::transaction::IoError)>
+pub tine_store::store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
 impl core::default::Default for tine_store::store::Listing
 pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
 pub struct tine_store::store::OpenOptions
@@ -670,7 +671,7 @@ pub fn tine_store::store::Store::trash_stats(&self) -> core::result::Result<allo
 pub fn tine_store::store::Store::whole_graph(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_store::store::Store::whole_graph_reconciled(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_store::transaction::IoError>
+pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
 pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_store::DraftAdoptionReason)
@@ -688,7 +689,7 @@ pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outl
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_store::transaction::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
+pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
 impl tine_store::store::Store
@@ -817,7 +818,7 @@ pub fn tine_store::transaction::MoveRewrite::fmt(&self, &mut core::fmt::Formatte
 pub enum tine_store::transaction::Refusal
 pub tine_store::transaction::Refusal::AssetReferenced
 pub tine_store::transaction::Refusal::Closed
-pub tine_store::transaction::Refusal::ConfigUnreadable(tine_store::transaction::IoError)
+pub tine_store::transaction::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
 pub tine_store::transaction::Refusal::FileTextRealization
 pub tine_store::transaction::Refusal::FileTextRealization::file: tine_names::identity::FileId
 pub tine_store::transaction::Refusal::FileTextRealization::reason: tine_core::text_trace::TraceError
@@ -887,12 +888,12 @@ pub tine_store::transaction::TxOutcome::Committed::graph_rev: tine_store::store:
 pub tine_store::transaction::TxOutcome::Committed::steps: alloc::vec::Vec<tine_store::transaction::StepResult>
 pub tine_store::transaction::TxOutcome::NotCommitted
 pub tine_store::transaction::TxOutcome::NotCommitted::graph_rev: tine_store::store::GraphRev
-pub tine_store::transaction::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::transaction::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::transaction::TxOutcome::NotCommitted::rollback: tine_store::transaction::Rollback
 pub tine_store::transaction::TxOutcome::NotCommitted::step: usize
 pub tine_store::transaction::TxOutcome::NotCommitted::why: tine_store::transaction::Why
 pub tine_store::transaction::TxOutcome::PublicationIncomplete
-pub tine_store::transaction::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::transaction::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::transaction::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev
 pub tine_store::transaction::TxOutcome::PublicationIncomplete::steps: alloc::vec::Vec<tine_store::transaction::StepResult>
 impl core::fmt::Debug for tine_store::transaction::TxOutcome
@@ -901,7 +902,7 @@ pub enum tine_store::transaction::Why
 pub tine_store::transaction::Why::Conflict
 pub tine_store::transaction::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
 pub tine_store::transaction::Why::Conflict::file: tine_names::identity::FileId
-pub tine_store::transaction::Why::Failed(tine_store::transaction::IoError)
+pub tine_store::transaction::Why::Failed(tine_base::io_error::IoError)
 pub tine_store::transaction::Why::Refused(tine_store::Refusal)
 impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
@@ -912,26 +913,6 @@ pub tine_store::transaction::CheckPlan::days: tine_config::date::JournalFormat
 pub tine_store::transaction::CheckPlan::destination: alloc::string::String
 pub tine_store::transaction::CheckPlan::names: tine_config::FileNameFormat
 pub tine_store::transaction::CheckPlan::old: core::option::Option<alloc::string::String>
-pub struct tine_store::transaction::IoError
-pub tine_store::transaction::IoError::kind: std::io::error::ErrorKind
-pub tine_store::transaction::IoError::message: alloc::string::String
-impl tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::kind(&self) -> std::io::error::ErrorKind
-impl core::clone::Clone for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::clone(&self) -> tine_store::transaction::IoError
-impl core::cmp::Eq for tine_store::transaction::IoError
-impl core::cmp::PartialEq for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::eq(&self, &tine_store::transaction::IoError) -> bool
-impl core::convert::From<std::io::error::Error> for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::from(std::io::error::Error) -> Self
-impl core::convert::From<tine_store::transaction::IoError> for std::io::error::Error
-pub fn std::io::error::Error::from(tine_store::transaction::IoError) -> Self
-impl core::error::Error for tine_store::transaction::IoError
-impl core::fmt::Debug for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::transaction::IoError
 pub struct tine_store::transaction::OneChange<'a>(_)
 impl tine_store::transaction::OneChange<'_>
 pub fn tine_store::transaction::OneChange<'_>::commit(self) -> tine_store::transaction::TxOutcome
@@ -965,7 +946,7 @@ impl core::fmt::Debug for tine_store::transaction::RenameMap
 pub fn tine_store::transaction::RenameMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::transaction::Rollback
 pub tine_store::transaction::Rollback::kept_external: alloc::vec::Vec<(tine_names::identity::FileId, core::option::Option<tine_names::identity::FileId>)>
-pub tine_store::transaction::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::transaction::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 impl core::default::Default for tine_store::transaction::Rollback
 pub fn tine_store::transaction::Rollback::default() -> tine_store::transaction::Rollback
 impl core::fmt::Debug for tine_store::transaction::Rollback
@@ -1228,11 +1209,11 @@ impl core::fmt::Debug for tine_store::transaction::MoveRewrite
 pub fn tine_store::transaction::MoveRewrite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::OpenError
 pub tine_store::OpenError::CreateFailed
-pub tine_store::OpenError::CreateFailed::cause: tine_store::transaction::IoError
+pub tine_store::OpenError::CreateFailed::cause: tine_base::io_error::IoError
 pub tine_store::OpenError::CreateFailed::path: std::path::PathBuf
 pub tine_store::OpenError::ExternalAssetsUnapproved
 pub tine_store::OpenError::ExternalAssetsUnapproved::current: std::path::PathBuf
-pub tine_store::OpenError::Io(tine_store::transaction::IoError)
+pub tine_store::OpenError::Io(tine_base::io_error::IoError)
 pub tine_store::OpenError::NotAFolder(std::path::PathBuf)
 pub tine_store::OpenError::Unresolvable
 pub tine_store::OpenError::Unresolvable::path: std::path::PathBuf
@@ -1375,7 +1356,7 @@ pub fn tine_store::QuerySubscription::deserialize<__D>(__D) -> core::result::Res
 pub enum tine_store::Refusal
 pub tine_store::Refusal::AssetReferenced
 pub tine_store::Refusal::Closed
-pub tine_store::Refusal::ConfigUnreadable(tine_store::transaction::IoError)
+pub tine_store::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
 pub tine_store::Refusal::FileTextRealization
 pub tine_store::Refusal::FileTextRealization::file: tine_names::identity::FileId
 pub tine_store::Refusal::FileTextRealization::reason: tine_core::text_trace::TraceError
@@ -1460,7 +1441,7 @@ impl core::marker::StructuralPartialEq for tine_store::StopState
 pub enum tine_store::StoreError
 pub tine_store::StoreError::Closed
 pub tine_store::StoreError::InvalidTarget(alloc::string::String)
-pub tine_store::StoreError::Io(tine_store::transaction::IoError)
+pub tine_store::StoreError::Io(tine_base::io_error::IoError)
 pub tine_store::StoreError::NotFound(tine_store::PageReadSource)
 pub tine_store::StoreError::PageSource(alloc::string::String)
 pub tine_store::StoreError::StreamSymlink(tine_names::identity::FileId)
@@ -1523,12 +1504,12 @@ pub tine_store::TxOutcome::Committed::graph_rev: tine_store::store::GraphRev
 pub tine_store::TxOutcome::Committed::steps: alloc::vec::Vec<tine_store::transaction::StepResult>
 pub tine_store::TxOutcome::NotCommitted
 pub tine_store::TxOutcome::NotCommitted::graph_rev: tine_store::store::GraphRev
-pub tine_store::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::TxOutcome::NotCommitted::rollback: tine_store::transaction::Rollback
 pub tine_store::TxOutcome::NotCommitted::step: usize
 pub tine_store::TxOutcome::NotCommitted::why: tine_store::transaction::Why
 pub tine_store::TxOutcome::PublicationIncomplete
-pub tine_store::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_store::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev
 pub tine_store::TxOutcome::PublicationIncomplete::steps: alloc::vec::Vec<tine_store::transaction::StepResult>
 impl core::fmt::Debug for tine_store::transaction::TxOutcome
@@ -1551,7 +1532,7 @@ pub enum tine_store::Why
 pub tine_store::Why::Conflict
 pub tine_store::Why::Conflict::disk: core::option::Option<tine_store::store::FileRev>
 pub tine_store::Why::Conflict::file: tine_names::identity::FileId
-pub tine_store::Why::Failed(tine_store::transaction::IoError)
+pub tine_store::Why::Failed(tine_base::io_error::IoError)
 pub tine_store::Why::Refused(tine_store::Refusal)
 impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
 pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
@@ -1595,7 +1576,7 @@ pub struct tine_store::ConfigState
 pub tine_store::ConfigState::asset_trash_location: std::path::PathBuf
 pub tine_store::ConfigState::assets_directory_name: alloc::string::String
 pub tine_store::ConfigState::config: alloc::sync::Arc<tine_config::Config>
-pub tine_store::ConfigState::problem: core::option::Option<tine_store::transaction::IoError>
+pub tine_store::ConfigState::problem: core::option::Option<tine_base::io_error::IoError>
 impl tine_store::store::ConfigState
 pub fn tine_store::store::ConfigState::source(&self) -> core::option::Option<&str>
 impl core::clone::Clone for tine_store::store::ConfigState
@@ -1669,7 +1650,7 @@ pub struct tine_store::GraphAccessInspection
 pub tine_store::GraphAccessInspection::external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::GraphAccessInspection::root: std::path::PathBuf
 impl tine_store::store::GraphAccessInspection
-pub fn tine_store::store::GraphAccessInspection::approves_external_assets(&self, &std::path::Path) -> core::result::Result<bool, tine_store::transaction::IoError>
+pub fn tine_store::store::GraphAccessInspection::approves_external_assets(&self, &std::path::Path) -> core::result::Result<bool, tine_base::io_error::IoError>
 pub struct tine_store::GraphRev(_)
 impl core::clone::Clone for tine_store::store::GraphRev
 pub fn tine_store::store::GraphRev::clone(&self) -> tine_store::store::GraphRev
@@ -1765,26 +1746,6 @@ pub fn tine_store::InventoryEntry::eq(&self, &tine_store::InventoryEntry) -> boo
 impl core::fmt::Debug for tine_store::InventoryEntry
 pub fn tine_store::InventoryEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::InventoryEntry
-pub struct tine_store::IoError
-pub tine_store::IoError::kind: std::io::error::ErrorKind
-pub tine_store::IoError::message: alloc::string::String
-impl tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::kind(&self) -> std::io::error::ErrorKind
-impl core::clone::Clone for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::clone(&self) -> tine_store::transaction::IoError
-impl core::cmp::Eq for tine_store::transaction::IoError
-impl core::cmp::PartialEq for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::eq(&self, &tine_store::transaction::IoError) -> bool
-impl core::convert::From<std::io::error::Error> for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::from(std::io::error::Error) -> Self
-impl core::convert::From<tine_store::transaction::IoError> for std::io::error::Error
-pub fn std::io::error::Error::from(tine_store::transaction::IoError) -> Self
-impl core::error::Error for tine_store::transaction::IoError
-impl core::fmt::Debug for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_store::transaction::IoError
-pub fn tine_store::transaction::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_store::transaction::IoError
 pub struct tine_store::LinkTarget
 pub tine_store::LinkTarget::is_journal: bool
 pub tine_store::LinkTarget::name: alloc::string::String
@@ -1798,7 +1759,7 @@ pub fn tine_store::LinkTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::StructuralPartialEq for tine_store::LinkTarget
 pub struct tine_store::Listing
 pub tine_store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
-pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_store::transaction::IoError)>
+pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
 impl core::default::Default for tine_store::store::Listing
 pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
 pub struct tine_store::OneChange<'a>(_)
@@ -1894,7 +1855,7 @@ impl core::ops::deref::Deref for tine_store::PlanView
 pub type tine_store::PlanView::Target = tine_store::store::WholeGraph
 pub fn tine_store::PlanView::deref(&self) -> &tine_store::store::WholeGraph
 pub struct tine_store::PublishFailed
-pub tine_store::PublishFailed::cause: tine_store::transaction::IoError
+pub tine_store::PublishFailed::cause: tine_base::io_error::IoError
 pub tine_store::PublishFailed::previous_kept: core::option::Option<std::path::PathBuf>
 impl core::fmt::Debug for tine_store::publish::PublishFailed
 pub fn tine_store::publish::PublishFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -1946,7 +1907,7 @@ pub fn tine_store::transaction::RenameMap::default() -> tine_store::transaction:
 impl core::fmt::Debug for tine_store::transaction::RenameMap
 pub fn tine_store::transaction::RenameMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::RestoreFailed
-pub tine_store::RestoreFailed::cause: tine_store::transaction::IoError
+pub tine_store::RestoreFailed::cause: tine_base::io_error::IoError
 pub tine_store::RestoreFailed::done: tine_store::restore::RestoreReport
 pub tine_store::RestoreFailed::phase: alloc::string::String
 impl core::fmt::Debug for tine_store::restore::RestoreFailed
@@ -1963,7 +1924,7 @@ impl core::fmt::Debug for tine_store::restore::RestoreReport
 pub fn tine_store::restore::RestoreReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::Rollback
 pub tine_store::Rollback::kept_external: alloc::vec::Vec<(tine_names::identity::FileId, core::option::Option<tine_names::identity::FileId>)>
-pub tine_store::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_store::transaction::IoError)>
+pub tine_store::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 impl core::default::Default for tine_store::transaction::Rollback
 pub fn tine_store::transaction::Rollback::default() -> tine_store::transaction::Rollback
 impl core::fmt::Debug for tine_store::transaction::Rollback
@@ -1987,7 +1948,7 @@ impl<T> serde_core::ser::Serialize for tine_store::store::Served<T> where T: ser
 pub fn tine_store::store::Served<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::SiteWriter
 impl tine_store::publish::SiteWriter
-pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_store::transaction::IoError>
+pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
 pub struct tine_store::Stopped
 impl tine_store::Stopped
 pub fn tine_store::Stopped::relaunch(self) -> core::result::Result<tine_store::PageHost, alloc::string::String>
@@ -2020,7 +1981,7 @@ pub fn tine_store::store::Store::trash_stats(&self) -> core::result::Result<allo
 pub fn tine_store::store::Store::whole_graph(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 pub fn tine_store::store::Store::whole_graph_reconciled(&self) -> core::result::Result<tine_store::store::WholeGraph, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_store::transaction::IoError>
+pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
 pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_store::DraftAdoptionReason)
@@ -2038,7 +1999,7 @@ pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outl
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_store::transaction::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
+pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
 impl tine_store::store::Store

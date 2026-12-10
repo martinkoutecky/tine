@@ -4,10 +4,11 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use super::{Refusal, Why};
 #[cfg(all(feature = "test-faults", unix))]
-use super::{fault, FaultPoint};
-use super::{IoError, Refusal, Why};
+use crate::store::faults::{fault, FaultPoint};
 use crate::store::{FileRev, Store};
+use tine_base::io_error::IoError;
 use tine_names::FileId;
 
 pub(super) fn failed(error: io::Error) -> Why {

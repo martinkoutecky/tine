@@ -65,7 +65,6 @@ impl Core {
             Origin::External,
             vec![(FileId::from(CUSTOM_CSS.to_owned()), kind, rev)],
             false,
-            Vec::new(),
             || {},
             None,
         );

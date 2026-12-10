@@ -77,7 +77,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use tine_base::format::Format;
+use tine_base::{format::Format, io_error::IoError};
 #[cfg(test)]
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
@@ -103,10 +103,7 @@ pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub(crate) const PARSE_INPUT_MAX_DEPTH: usize = tine_outline::outline::OUTLINE_MAX_DEPTH;
 
 pub(crate) enum SyncFileResult {
-    Reconciled {
-        entry: Option<PageEntry>,
-        rev: crate::store::FileRev,
-    },
+    Reconciled(crate::store::FileRev, #[cfg(test)] Option<PageEntry>),
     Excluded,
     ReadFailed(io::Error),
     ChangedDuringRead,
@@ -163,7 +160,7 @@ impl std::fmt::Display for ParserPanicked {
 impl std::error::Error for ParserPanicked {}
 
 /// A config read: the effective config, its read problem and its text.
-pub(crate) type ConfigRead = (Config, Option<crate::IoError>, Option<Arc<str>>);
+pub(crate) type ConfigRead = (Config, Option<IoError>, Option<Arc<str>>);
 
 /// The config read at `path` through `source`, for open, the browser's file
 /// replace and live reload: the parsed text; a missing file is the defaults
@@ -198,7 +195,7 @@ pub(crate) fn read_config_at(
 /// opens read-only (`ConfigState::problem`) instead of writing under the
 /// default :legacy file names. A plainly absent config.edn is no problem
 /// (Logseq's defaults). Cost: one metadata call.
-fn missing_config_problem(source: &FileSource, config_path: &Path) -> Option<crate::IoError> {
+fn missing_config_problem(source: &FileSource, config_path: &Path) -> Option<IoError> {
     source
         .lstat(&config_placeholder(config_path))
         .is_ok()
@@ -221,7 +218,7 @@ pub(crate) fn config_placeholder(config_path: &Path) -> PathBuf {
 /// the EDN reader's limit too (both 64 MiB), so they take the reader's verdict
 /// for oversized input, which fails closed; any other read error keeps the
 /// defaults. Cost: one type check.
-fn config_of_read_error(error: io::Error) -> (Config, Option<crate::IoError>) {
+fn config_of_read_error(error: io::Error) -> (Config, Option<IoError>) {
     let too_large = error
         .get_ref()
         .is_some_and(|inner| inner.is::<ParseInputTooLarge>());
@@ -260,9 +257,9 @@ pub(crate) fn read_parse_bytes_in(source: &FileSource, path: &Path) -> io::Resul
 /// file is gone or being replaced, never unreadable. Producer labels use the
 /// public diagnostic sink's fixed strings: no paths or content enter logs.
 pub(crate) fn unreadable_error(
-    error: impl Into<crate::IoError>,
+    error: impl Into<IoError>,
     producer: &'static str,
-) -> Option<crate::IoError> {
+) -> Option<IoError> {
     let error = error.into();
     if error.kind() == io::ErrorKind::NotFound {
         return None;
@@ -571,7 +568,7 @@ pub(crate) struct Graph {
     /// directory. No other managed graph path may use this capability.
     assets_root: PathBuf,
     pub(crate) config: Config,
-    pub(crate) config_read_problem: Option<crate::IoError>,
+    pub(crate) config_read_problem: Option<IoError>,
     pub(crate) config_source: Option<Arc<str>>,
     live_config: RwLock<Option<Arc<Config>>>,
     /// Journal date formats (filename + title) resolved from `config.edn`, used to
@@ -2340,8 +2337,8 @@ pub(crate) struct LaunchObservations {
     pub(crate) racy: std::collections::HashSet<PathBuf>,
     /// Files written since the graph was opened, which a client may have
     /// read before the pass did: announced in the Ready publication as
-    /// `(path, created since open, page kind, effective name)`.
-    pub(crate) announce: Vec<(PathBuf, bool, PageKind, String)>,
+    /// `(path, created since open)`.
+    pub(crate) announce: Vec<(PathBuf, bool)>,
 }
 
 #[derive(Default)]
@@ -3092,7 +3089,7 @@ impl Graph {
         // A day with more than one file (e.g. a leftover title-named duplicate of
         // a `yyyy_MM_dd` file) must appear ONCE — both files resolve to the same
         // page name, so otherwise the day renders twice. The stray stays visible
-        // via tine_graph_features::journals::journal_conflicts for reconciliation.
+        // via tine_pagehost::journals::journal_conflicts for reconciliation.
         let mut js = dedup_journal_days(&self.current_config().journals_dir, raw);
         js.sort_by_key(|e| std::cmp::Reverse(e.date_key.unwrap_or(0)));
         js
@@ -4015,7 +4012,11 @@ impl Graph {
         // The watcher consumes the self-write marker (one-shot) so the map stays
         // bounded to in-flight writes.
         match self.sync_file_content(path, &content, true) {
-            Ok(entry) => SyncFileResult::Reconciled { entry, rev },
+            Ok(_entry) => SyncFileResult::Reconciled(
+                rev,
+                #[cfg(test)]
+                _entry,
+            ),
             Err(error) => SyncFileResult::ReadFailed(error),
         }
     }
@@ -4134,15 +4135,10 @@ impl Graph {
         Some(entry)
     }
 
-    /// Drop a deleted file from the cache; return its last effective-name entry
-    /// if cached so the UI can react even though its `title::` is now unreadable.
+    /// Drop a deleted file from the cache and return its last cached entry
+    /// for an outside deletion.
     pub(crate) fn forget_file_internal(&self, path: &Path) -> Option<PageEntry> {
-        let own_delete = self
-            .recent_writes
-            .lock()
-            .unwrap()
-            .remove(path)
-            .is_some_and(|rev| rev == "<tx-deleted>");
+        let marker = self.recent_writes.lock().unwrap().remove(path);
         // A disk disappearance never removes a held page's row (R1).
         if !self.disk_sourced(path) {
             return None;
@@ -4155,7 +4151,7 @@ impl Graph {
             .with_cached(path, |row| row.map(|(entry, _)| entry.clone()))
             .flatten();
         self.cache_remove_path(&entry);
-        cached_entry.filter(|_| !own_delete)
+        cached_entry.filter(|_| marker.as_deref() != Some("<tx-deleted>"))
     }
 
     pub(crate) fn prepare_page_bytes(
@@ -10830,13 +10826,13 @@ mod tests {
         // file watcher first: otherwise its 200 ms-debounced reconcile can
         // consume this external write before the call below (any stall of
         // this thread longer than the debounce), leaving the direct call a
-        // correct `Reconciled { entry: None }` no-op and failing the assertion
+        // correct `Reconciled(_, None)` no-op and failing the assertion
         // for a reason unrelated to the revision map. `stop` joins the watcher
         // thread, so no reconcile is in flight past this line.
         store.watch.stop();
         fs::write(&logical_winner.path, "- nested saved sentinel\n").unwrap();
         assert!(
-            matches!(g.sync_file_internal(&logical_winner.path, None), SyncFileResult::Reconciled { entry: Some(entry), .. } if entry.path == logical_winner.path),
+            matches!(g.sync_file_internal(&logical_winner.path, None), SyncFileResult::Reconciled(_, Some(entry)) if entry.path == logical_winner.path),
             "one duplicate's revision must not mark the other duplicate fresh"
         );
         assert!(

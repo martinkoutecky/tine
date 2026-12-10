@@ -1284,12 +1284,9 @@ pub(super) fn publish_held(store: &Store, key: &str, bytes: String) {
     let bytes = Some(Arc::from(bytes.as_bytes()));
     assert!(store.graph.publish_owned(key, bytes, None).is_ok());
     let file = FileId::from(key.to_string());
-    store.changes.publish(
-        Origin::Own,
-        vec![(file, ChangeKind::Modified, None)],
-        false,
-        Vec::new(),
-    );
+    store
+        .changes
+        .publish(Origin::Own, vec![(file, ChangeKind::Modified, None)], false);
 }
 
 /// The window's saves publish a held page's row, which is its owner's: an

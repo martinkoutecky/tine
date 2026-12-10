@@ -1,5 +1,6 @@
 use super::*;
-use crate::{IoError, Rollback, Store};
+use crate::{Rollback, Store};
+use tine_base::io_error::IoError;
 use tine_names::FileId;
 
 #[test]

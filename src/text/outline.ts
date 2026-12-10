@@ -15,6 +15,8 @@ import type { Format } from "../render/ast";
 // its own block at its own indentation depth.
 
 export interface OutlineNode {
+  key?: string;
+  format?: Format;
   raw: string;
   children: OutlineNode[];
 }

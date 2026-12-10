@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 it("I-12: feature file formats use tine_base::format::Format::from_path", () => {
   const files = {
-    conflicts: "crates/tine-graph-features/src/conflicts.rs",
+    conflicts: "crates/tine-pagehost/src/conflicts.rs",
     pdf: "crates/tine-ops/src/pdf_graph.rs",
     pages: "crates/tine-ops/src/pages.rs",
     print: "crates/tine-graph-features/src/print.rs",
@@ -12,7 +12,7 @@ it("I-12: feature file formats use tine_base::format::Format::from_path", () => 
   for (const [name, file] of Object.entries(files)) {
     let source = readFileSync(file, "utf8");
     // The derived conflict queue is a child module of conflicts.rs; scan both.
-    if (name === "conflicts") source += readFileSync("crates/tine-graph-features/src/conflicts/queue.rs", "utf8");
+    if (name === "conflicts") source += readFileSync("crates/tine-pagehost/src/conflicts/queue.rs", "utf8");
     // print.rs reads no file and decides no format: Store::page and DocBlock::is_org carry it.
     if (name !== "print") {
       expect(source).toContain("use tine_base::format::Format;");

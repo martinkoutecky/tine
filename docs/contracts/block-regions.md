@@ -25,6 +25,13 @@ inventories retain the parser's top-level declaration order and value
 spellings for query and ID lookup, with the existing recovery for a final
 quote's author. The first normalized key match supplies the declared value.
 
+Outline paste reads IDs from each block in its source format. `paste_ids`
+returns distinct nonempty accepted IDs, trimmed and lower-cased, for holder
+lookups and the loaded-holder index. Insertion uses the same spelling for
+primary IDs when it decides which IDs to keep and which key to assign on a
+move. An empty first ID row leaves the move key to the cut source's runtime
+key, subject to collisions.
+
 A numbered block has `number` as its own first list-type declaration after
 property-key folding and editor whitespace trimming. The block DTO and draft
 parse bundle carry the positive `own_numbered` facet. The menu and glyph use

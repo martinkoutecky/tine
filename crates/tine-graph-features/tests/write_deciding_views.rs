@@ -10,9 +10,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tine_names::{PageKind, Request};
 
-use tine_graph_features::{conflicts, journals};
 use tine_names::Resolved;
 use tine_ops::pages;
+use tine_pagehost::{conflicts, journals};
 use tine_store::{Store, WatchMode};
 
 struct Graph {
@@ -234,7 +234,7 @@ fn a_fold_whose_day_has_a_new_keeper_on_disk_refuses_and_writes_nothing() {
 /// listed: the verb that button calls.
 fn settings_merge(graph: &Graph, keeper: &str, stray: &str) -> std::io::Result<()> {
     let host = crate::test_host(&graph.store);
-    conflicts::merge_duplicate_journal_day(&graph.store, &host, keeper, stray)
+    tine_ops::pages::merge_duplicate_journal_day(&graph.store, &host, keeper, stray)
 }
 
 const DAY: (&str, &str, &str) = (

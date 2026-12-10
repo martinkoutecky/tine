@@ -776,7 +776,7 @@ impl Core {
         }
         if !files.is_empty() {
             self.changes
-                .publish_watched(Origin::External, files, false, Vec::new(), || {}, None);
+                .publish_watched(Origin::External, files, false, || {}, None);
         }
     }
 
@@ -1075,18 +1075,14 @@ impl WatchHandle {
                 let graph = &self.core.graph;
                 let load = &self.core.load;
                 let published = crate::store::contain_index_publication(graph, load, || {
-                    self.core.changes.publish_with(
-                        Origin::External,
-                        Vec::new(),
-                        false,
-                        Vec::new(),
-                        || {
+                    self.core
+                        .changes
+                        .publish_with(Origin::External, Vec::new(), false, || {
                             load.status
                                 .lock()
                                 .unwrap()
                                 .record_ready(graph, publish_began)
-                        },
-                    );
+                        });
                 });
                 if !published {
                     return Err(LoadError::Failed {

@@ -689,7 +689,6 @@ impl Store {
                 Some(rev.clone()),
             )],
             false,
-            vec![(id.file(), entry.kind, entry.name)],
         );
         self.watch.reconcile_raced(&raced);
     }

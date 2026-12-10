@@ -6,17 +6,17 @@
 use super::*;
 use crate::state::GraphSlot;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tine_graph_features::conflicts;
-use tine_names::PageId;
-use tine_store::{OpenOptions, SaveBase, Store, WatchMode};
+use std::{path::Path, sync::atomic::Ordering, sync::mpsc, time::Duration};
+use tine_names::{FileId, PageId};
+use tine_pagehost::conflicts;
+use tine_store::{ChangeKind, OpenOptions, SaveBase, Store, WatchMode};
 
 const COPY: &str = "pages/Desk.sync-conflict-20260929-101010-ABCDEFG.md";
 const ID: &str = "aaaaaaaa-0000-0000-0000-0000000000d5";
 
 #[test]
 fn stalled_ledger_caps_items_without_waiting_for_the_disk() {
-    let ledger = ConcordLedger::new(PathBuf::new(), Weak::new());
+    let ledger = ConcordLedger::new(PathBuf::new(), Arc::new(|_| {}), |_, _| {});
     let (tx, rx) = mpsc::channel();
     *ledger.tx.lock().unwrap() = Some(tx);
     for _ in 0..1025 {
@@ -36,7 +36,7 @@ fn stalled_ledger_skips_an_envelope_over_four_mib_before_copying_it() {
         ChangeKind::Created,
         None,
     )];
-    let ledger = ConcordLedger::new(PathBuf::new(), Weak::new());
+    let ledger = ConcordLedger::new(PathBuf::new(), Arc::new(|_| {}), |_, _| {});
     let (tx, rx) = mpsc::channel();
     *ledger.tx.lock().unwrap() = Some(tx);
     ledger.observe(&change);
@@ -54,7 +54,7 @@ fn ledger_byte_budget_is_aggregate_and_released_when_work_finishes() {
         ChangeKind::Modified,
         None,
     )];
-    let ledger = ConcordLedger::new(PathBuf::new(), Weak::new());
+    let ledger = ConcordLedger::new(PathBuf::new(), Arc::new(|_| {}), |_, _| {});
     let (tx, rx) = mpsc::channel();
     *ledger.tx.lock().unwrap() = Some(tx);
     ledger.observe(&change);
@@ -78,7 +78,7 @@ fn ledger_keeps_admitted_copy_create_remove_create_order() {
     let (slot, subscription) = open_slot(&dir, dir.join("appdata"));
     external(&slot, "pages/A.md", &body("first"));
     let mut change = subscription.try_recv().unwrap().unwrap();
-    let ledger = ConcordLedger::new(PathBuf::new(), Weak::new());
+    let ledger = ConcordLedger::new(PathBuf::new(), Arc::new(|_| {}), |_, _| {});
     let (tx, rx) = mpsc::channel();
     *ledger.tx.lock().unwrap() = Some(tx);
     for kind in [
@@ -920,6 +920,7 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
     assert!(ledger.files().prune(&slot.store).is_ok());
     assert_eq!(ledger.files().retained("pages/Desk.md")[0], body("mine"));
     assert!(ledger
+        .files()
         .dir
         .starts_with(app_data.join(LEDGER_DIR).join(&root_id)));
 
@@ -936,7 +937,7 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
 /// 2-way and still resolves (the ledger never blocks a resolve).
 #[test]
 fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
-    use tine_graph_features::live_conflict::{live_conflict_diff, merge_live_conflict};
+    use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict};
     for (label, usable) in [("live-ledger", true), ("live-no-ledger", false)] {
         let dir = scratch(label);
         std::fs::write(dir.join("graph/pages/Desk.md"), body("seed")).unwrap();

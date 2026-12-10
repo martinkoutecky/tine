@@ -239,6 +239,16 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         "caller awaits blocking result",
     ),
     (
+        "crates/tine-pagehost/src/concord_ledger.rs",
+        ".spawn(move ||",
+        // Concord base ledger background worker: dropping ConcordLedger drops tx
+        // (closing rx.recv()), while with_store skips queued jobs once the weak
+        // GraphSlot is gone; app exit waits up to one shared EXIT_DRAIN_BUDGET.
+        1,
+        "ConcordLedger Drop (channel close) or weak GraphSlot teardown",
+        "detached worker; app exit waits up to shared EXIT_DRAIN_BUDGET via drain_all_for_exit and channel close ends rx.recv()",
+    ),
+    (
         "src-tauri/src/commands/templates.rs",
         "spawn_blocking(",
         // BqbeQ (checkpoint, under review): the named daily-template lookup
@@ -330,6 +340,7 @@ fn production_acquisitions_have_owners() {
         &root,
         &mut files,
     );
+    rust_sources(&root.join("crates/tine-pagehost/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-interface/src"), &root, &mut files);
     rust_sources(&root.join("crates/tine-ops/src"), &root, &mut files);
     for file in [

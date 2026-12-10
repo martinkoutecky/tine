@@ -32,20 +32,3 @@ export function existingBlockId(raw: string, format: Format, facts?: BlockIdenti
   if (knownIdentityAbsent(raw, format)) return null;
   return blockRegions(raw, format).id?.value.trim() || null;
 }
-
-const reservedIds = new WeakMap<ReturnType<typeof blockRegions>, readonly string[]>();
-/** Conservative collision policy: reserve every parser-accepted id property,
- * including a recognized drawer of the other format or a non-primary drawer.
- * Unlike external identity (existingBlockId), reservation is not publication.
- * Literal id examples are never properties. O(block bytes) cold; warm reads
- * reuse the parser's bounded cache and allocate nothing. */
-export function acceptedBlockIdentityClaims(raw: string, format: Format): readonly string[] {
-  const regions = blockRegions(raw, format);
-  let ids = reservedIds.get(regions);
-  if (!ids) {
-    ids = regions.properties.filter((property) => property.key.toLowerCase() === "id")
-      .map((property) => property.value.trim()).filter(Boolean);
-    reservedIds.set(regions, ids);
-  }
-  return ids;
-}

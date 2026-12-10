@@ -1115,7 +1115,7 @@ mod planning_tests {
         let message =
             "Tine is still finishing another change to these pages. Try again in a moment.";
         let outcome = planned(
-            Why::Failed(tine_store::IoError {
+            Why::Failed(tine_base::io_error::IoError {
                 kind: std::io::ErrorKind::WouldBlock,
                 message: message.into(),
             }),

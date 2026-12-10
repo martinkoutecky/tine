@@ -161,6 +161,8 @@ pub use restore::{RestoreFailed, RestoreFile, RestoreReport};
 pub use store::change_summary::{QueryRegistration, QuerySubscription};
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::checkpoint::CheckpointWrite;
+#[cfg(any(test, feature = "test-faults"))]
+pub use store::faults::FaultPoint;
 pub use store::{
     Area, Budget, Cancel, Change, ChangeKind, ConfigState, CorpusScope, Day, Depth, FacetPolicy,
     FileEntry, FileMeta, FileRev, GraphAccessInspection, GraphRev, Inventory, InventoryEntry,
@@ -170,10 +172,8 @@ pub use store::{
 };
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};
-#[cfg(any(test, feature = "test-faults"))]
-pub use transaction::FaultPoint;
 pub use transaction::{
-    CheckPlan, Content, Guarantee, IoError, MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck,
+    CheckPlan, Content, Guarantee, MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck,
     RenameMap, RewriteEffect, Rollback, StepResult, TitleRebind, Transaction, TrashIf, TxOutcome,
     Why,
 };

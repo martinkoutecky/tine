@@ -1,6 +1,6 @@
 //! Concord (og family 8) IPC: sync-copy and VCS-marker conflicts and the
 //! derived conflict queue. Every write goes through the feature clients in
-//! `tine_graph_features::conflicts`, which commit one guarded store
+//! `tine_pagehost::conflicts`, which commit one guarded store
 //! transaction; nothing here touches a file.
 
 use crate::state::{slot_for_context, GraphContext, GraphSlot};
@@ -11,7 +11,7 @@ use tauri::Manager;
 fn sync_conflict_error(error: std::io::Error) -> String {
     if error
         .get_ref()
-        .is_some_and(|cause| cause.is::<tine_graph_features::conflicts::ConflictCopyGone>())
+        .is_some_and(|cause| cause.is::<tine_pagehost::conflicts::ConflictCopyGone>())
     {
         "conflict-copy-gone".into()
     } else if error.kind() == std::io::ErrorKind::AlreadyExists {
@@ -54,7 +54,7 @@ pub(crate) async fn sync_conflict_diff(
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
         let bases = ledger_bases(&slot, &winner, &conflict);
-        tine_graph_features::conflicts::sync_conflict_diff(&slot.store, &winner, &conflict, &bases)
+        tine_pagehost::conflicts::sync_conflict_diff(&slot.store, &winner, &conflict, &bases)
             .map_err(|e| e.to_string())
     })
     .await
@@ -86,7 +86,7 @@ pub(crate) async fn resolve_sync_conflict(
         } else {
             Vec::new()
         };
-        let outcome = tine_graph_features::conflicts::resolve_sync_conflict(
+        let outcome = tine_pagehost::conflicts::resolve_sync_conflict(
             &slot.store,
             slot.host_slot()?.running()?,
             &winner,
@@ -114,7 +114,7 @@ pub(crate) async fn trash_sync_conflict(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        let outcome = tine_graph_features::conflicts::trash_sync_conflict(
+        let outcome = tine_pagehost::conflicts::trash_sync_conflict(
             &slot.store,
             slot.host_slot()?.running().ok(),
             &conflict,
@@ -137,7 +137,7 @@ pub(crate) async fn duplicate_journal_diff(
 ) -> Result<Option<tine_pagehost::sync_diff::SyncConflictDiff>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::conflicts::duplicate_journal_diff(&slot.store, &canonical, &stray)
+        tine_pagehost::conflicts::duplicate_journal_diff(&slot.store, &canonical, &stray)
             .map_err(|e| e.to_string())
     })
     .await
@@ -160,7 +160,7 @@ pub(crate) async fn resolve_duplicate_journal_day(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let outcome = tine_graph_features::conflicts::resolve_duplicate_journal_day(
+        let outcome = tine_pagehost::conflicts::resolve_duplicate_journal_day(
             &slot.store,
             slot.host_slot()?.running()?,
             &canonical,
@@ -218,10 +218,7 @@ pub(crate) fn trash_identical_copies(
     if slot.conflict_queue.undecided_copies().is_empty() {
         return;
     }
-    match tine_graph_features::conflicts::trash_identical_sync_copies(
-        &slot.store,
-        &slot.conflict_queue,
-    ) {
+    match tine_pagehost::conflicts::trash_identical_sync_copies(&slot.store, &slot.conflict_queue) {
         Ok(trashed) if !trashed.is_empty() => {
             let _ = app.emit_to(label, "conflicts-changed", ());
         }
@@ -239,7 +236,7 @@ pub(crate) async fn vcs_marker_conflict_diff(
 ) -> Result<Option<tine_pagehost::concord_queue::MarkerConflictDiff>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        tine_graph_features::conflicts::vcs_marker_conflict_diff(&slot.store, &path)
+        tine_pagehost::conflicts::vcs_marker_conflict_diff(&slot.store, &path)
             .map_err(|e| e.to_string())
     })
     .await
@@ -259,7 +256,7 @@ pub(crate) async fn resolve_vcs_marker_conflict(
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let outcome = tine_graph_features::conflicts::resolve_vcs_marker_conflict(
+        let outcome = tine_pagehost::conflicts::resolve_vcs_marker_conflict(
             &slot.store,
             slot.host_slot()?.running()?,
             &path,
@@ -300,7 +297,7 @@ pub(crate) async fn live_conflict_diff(
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bases = page_bases(&slot, &path);
-        tine_graph_features::live_conflict::live_conflict_diff(
+        tine_pagehost::live_conflict::live_conflict_diff(
             &slot.store,
             &path,
             &page,
@@ -335,7 +332,7 @@ pub(crate) async fn merge_live_conflict(
         } else {
             Vec::new()
         };
-        tine_graph_features::live_conflict::merge_live_conflict(
+        tine_pagehost::live_conflict::merge_live_conflict(
             &slot.store,
             &path,
             &page,
@@ -366,7 +363,7 @@ mod resolution_error_tests {
         assert_eq!(
             sync_conflict_error(Error::new(
                 ErrorKind::NotFound,
-                tine_graph_features::conflicts::ConflictCopyGone
+                tine_pagehost::conflicts::ConflictCopyGone
             )),
             "conflict-copy-gone"
         );
