@@ -203,7 +203,7 @@ pub(crate) struct Derived {
     /// reflects disk. A missing or mismatched entry only costs a reparse.
     disk_revs: RwLock<HashMap<PathBuf, String>>,
     /// The cached pages whose bytes carry a column-0 VCS anchor line
-    /// (`tine_core::concord_queue::has_vcs_anchor`), observed from the SAME
+    /// (`tine_core::vcs_markers::has_vcs_anchor`), observed from the SAME
     /// bytes as `disk_revs[path]`. A cached page with no entry here has no
     /// anchor line ([`Graph::vcs_anchor_state`]). A superset is harmless; a
     /// subset would hide a conflicted page. Checkpointed (FORMAT 6).

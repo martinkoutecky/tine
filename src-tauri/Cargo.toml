@@ -58,6 +58,7 @@ tine-base = { path = "../crates/tine-base" }
 tine-files = { path = "../crates/tine-files" }
 tine-config = { path = "../crates/tine-config" }
 tine-core = { path = "../crates/tine-core" }
+tine-pagehost = { path = "../crates/tine-pagehost" }
 tine-query = { path = "../crates/tine-query" }
 tine-text = { path = "../crates/tine-text" }
 tine-guide = { path = "../crates/tine-guide" }

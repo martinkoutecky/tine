@@ -895,5 +895,5 @@ pub fn expected_path(rename: &Rename, path: &str, page: &str, fixed: bool) -> St
 /// survivor: it holds VCS conflict markers and does not move, so its sites
 /// stay as they are.
 pub fn skip_file(text: &str, format: Format, path: &str, expected_path: &str) -> bool {
-    !crate::concord_queue::vcs_conflict_markers(text, format).is_empty() && path == expected_path
+    !crate::vcs_markers::vcs_conflict_markers(text, format).is_empty() && path == expected_path
 }

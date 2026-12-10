@@ -32,7 +32,7 @@ We will:
    them in `is_page_file`/`entry_for_path`/`resolve_rel`, so the merge UI can still
    load a copy by path.
 2. **Diff as a block-tree alignment**, not text. One shared alignment intermediate
-   (`sync_diff::Node`) is the single source of truth that BOTH the diff rows the UI
+   (`tine_pagehost::sync_diff::Node`) is the single source of truth that BOTH the diff rows the UI
    renders and the merged output the resolve produces derive from — so a row id
    addresses the same block in both. Matching per sibling list: L1 same `id::` or
    content-equal (LCS), L2 first-line similarity (Levenshtein > 0.8), L3

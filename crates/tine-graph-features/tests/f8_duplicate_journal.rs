@@ -8,10 +8,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use tine_names::Request;
 
-use tine_core::concord_queue::{ConflictObject, ConflictSource};
-use tine_core::sync_diff::{DiffRow, RowKind};
 use tine_graph_features::conflicts::{self, ConflictQueue};
 use tine_names::{FileId, PageKind};
+use tine_pagehost::concord_queue::{ConflictObject, ConflictSource};
+use tine_pagehost::sync_diff::{DiffRow, RowKind};
 use tine_store::Store;
 
 const KEEPER: &str = "journals/2026_06_26.md";
