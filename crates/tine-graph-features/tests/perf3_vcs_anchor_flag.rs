@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use tine_base::format::Format;
 use tine_core::model::sync_conflict_base;
 use tine_core::vcs_markers::vcs_conflict_markers;
-use tine_graph_features::conflicts::{conflict_inventory, ConflictQueue};
 use tine_names::FileId;
+use tine_pagehost::conflicts::{conflict_inventory, ConflictQueue};
 use tine_store::Store;
 
 fn scratch(label: &str) -> PathBuf {

@@ -91,7 +91,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     const PAGES: &str = include_str!("../../crates/tine-ops/src/pages.rs");
     const PAGE_RECOVERY: &str = include_str!("../../crates/tine-ops/src/pages_refusal.rs");
     const RENAME_ANSWER: &str = include_str!("../../crates/tine-ops/src/pages_rename_offer.rs");
-    const CONFLICTS: &str = include_str!("../../crates/tine-graph-features/src/conflicts.rs");
+    const CONFLICTS: &str = include_str!("../../crates/tine-pagehost/src/conflicts.rs");
     const PDF: &str = include_str!("../../crates/tine-ops/src/pdf_graph.rs");
     const GUIDE: &str = include_str!("../../crates/tine-ops/src/guide.rs");
     const JOURNALS: &str = include_str!("../../crates/tine-ops/src/journals.rs");
@@ -113,7 +113,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         ("merge_pages", "tine_ops::pages::merge_pages"),
         (
             "merge_duplicate_journal_day",
-            "tine_graph_features::conflicts::merge_duplicate_journal_day",
+            "tine_ops::pages::merge_duplicate_journal_day",
         ),
         (
             "rename_file_to_page",
@@ -125,19 +125,19 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     let concord_routes = [
         (
             "resolve_sync_conflict",
-            "tine_graph_features::conflicts::resolve_sync_conflict",
+            "tine_pagehost::conflicts::resolve_sync_conflict",
         ),
         (
             "trash_sync_conflict",
-            "tine_graph_features::conflicts::trash_sync_conflict",
+            "tine_pagehost::conflicts::trash_sync_conflict",
         ),
         (
             "resolve_vcs_marker_conflict",
-            "tine_graph_features::conflicts::resolve_vcs_marker_conflict",
+            "tine_pagehost::conflicts::resolve_vcs_marker_conflict",
         ),
         (
             "resolve_duplicate_journal_day",
-            "tine_graph_features::conflicts::resolve_duplicate_journal_day",
+            "tine_pagehost::conflicts::resolve_duplicate_journal_day",
         ),
     ];
     assert_eq!(
@@ -206,11 +206,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
         (CONFLICTS, "resolve_sync_conflict", "fold_pair("),
         (CONFLICTS, "resolve_duplicate_journal_day", "fold_pair("),
         // The Settings Merge of a duplicate day writes through the file merge.
-        (
-            CONFLICTS,
-            "merge_duplicate_journal_day",
-            "tine_ops::pages::merge_pages_checked(",
-        ),
+        (PAGES, "merge_duplicate_journal_day", "merge_pages_checked("),
         (
             CONFLICTS,
             "fold_pair",

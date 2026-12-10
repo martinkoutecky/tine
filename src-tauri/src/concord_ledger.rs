@@ -326,7 +326,7 @@ fn observe(
     store: &tine_store::Store,
     changed_files: &[ObservedFile],
 ) -> io::Result<()> {
-    use tine_graph_features::conflicts::sync_copy_of;
+    use tine_pagehost::conflicts::sync_copy_of;
     let read = |rel: &str| {
         store
             .read(

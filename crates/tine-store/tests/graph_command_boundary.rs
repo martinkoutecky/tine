@@ -30,7 +30,7 @@ impl<'ast> Visit<'ast> for BodyScan {
             if segments.first().is_some_and(|s| {
                 matches!(
                     s.as_str(),
-                    "tine_graph_features" | "tine_interface" | "tine_ops"
+                    "tine_graph_features" | "tine_interface" | "tine_ops" | "tine_pagehost"
                 )
             }) || segments.as_slice() == ["asset_handoff_target"]
             {
@@ -263,6 +263,10 @@ fn graph_features_do_not_classify_error_text() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-graph-features/src");
     let mut files = Vec::new();
     feature_files(&root, &mut files);
+    feature_files(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-pagehost/src"),
+        &mut files,
+    );
     feature_files(
         &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tine-interface/src"),
         &mut files,

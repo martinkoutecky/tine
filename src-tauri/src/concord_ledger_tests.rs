@@ -7,8 +7,8 @@ use super::*;
 use crate::state::GraphSlot;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tine_graph_features::conflicts;
 use tine_names::PageId;
+use tine_pagehost::conflicts;
 use tine_store::{OpenOptions, SaveBase, Store, WatchMode};
 
 const COPY: &str = "pages/Desk.sync-conflict-20260929-101010-ABCDEFG.md";
@@ -936,7 +936,7 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
 /// 2-way and still resolves (the ledger never blocks a resolve).
 #[test]
 fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
-    use tine_graph_features::live_conflict::{live_conflict_diff, merge_live_conflict};
+    use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict};
     for (label, usable) in [("live-ledger", true), ("live-no-ledger", false)] {
         let dir = scratch(label);
         std::fs::write(dir.join("graph/pages/Desk.md"), body("seed")).unwrap();

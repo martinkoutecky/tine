@@ -1,5 +1,5 @@
 use std::fs;
-use tine_graph_features::conflicts;
+use tine_pagehost::conflicts;
 use tine_store::Store;
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started

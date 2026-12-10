@@ -35,13 +35,13 @@ mod fs {
     }
 }
 
-use tine_graph_features::{conflicts, journals};
 use tine_ops::assets;
 use tine_ops::config;
 use tine_ops::guide;
 use tine_ops::pages;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
+use tine_pagehost::{conflicts, journals};
 use tine_store::{Area, Content, Day, FaultPoint, Store};
 
 fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
@@ -132,14 +132,23 @@ fn source_scan_guard_clients_touch_no_path() {
     for (name, source) in [
         ("lib", include_str!("../src/lib.rs")),
         ("assets", include_str!("../../tine-ops/src/assets.rs")),
-        ("conflicts", include_str!("../src/conflicts.rs")),
-        ("conflicts/queue", include_str!("../src/conflicts/queue.rs")),
+        (
+            "conflicts",
+            include_str!("../../tine-pagehost/src/conflicts.rs"),
+        ),
+        (
+            "conflicts/queue",
+            include_str!("../../tine-pagehost/src/conflicts/queue.rs"),
+        ),
         ("config", include_str!("../../tine-ops/src/config.rs")),
         (
             "custom_css",
             include_str!("../../tine-ops/src/custom_css.rs"),
         ),
-        ("journals", include_str!("../src/journals.rs")),
+        (
+            "journals",
+            include_str!("../../tine-pagehost/src/journals.rs"),
+        ),
         (
             "journal_ops",
             include_str!("../../tine-ops/src/journals.rs"),

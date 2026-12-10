@@ -122,6 +122,76 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::Vcs
 pub fn tine_pagehost::concord_queue::VcsMarkerConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_pagehost::concord_queue::decidable_row_count(&[tine_pagehost::sync_diff::DiffRow]) -> usize
 pub fn tine_pagehost::concord_queue::parse_vcs_marker_sides(&str, tine_base::format::Format) -> core::option::Option<tine_pagehost::concord_queue::MarkerSides>
+pub mod tine_pagehost::conflicts
+pub struct tine_pagehost::conflicts::ConflictCopyGone
+impl core::error::Error for tine_pagehost::conflicts::ConflictCopyGone
+impl core::fmt::Debug for tine_pagehost::conflicts::ConflictCopyGone
+pub fn tine_pagehost::conflicts::ConflictCopyGone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_pagehost::conflicts::ConflictCopyGone
+pub fn tine_pagehost::conflicts::ConflictCopyGone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_pagehost::conflicts::ConflictQueue
+impl tine_pagehost::conflicts::ConflictQueue
+pub fn tine_pagehost::conflicts::ConflictQueue::inventory(&self, &tine_store::store::Store) -> std::io::error::Result<tine_pagehost::concord_queue::ConflictInventory>
+pub fn tine_pagehost::conflicts::ConflictQueue::refresh_change(&self, &tine_store::store::Store, &tine_store::store::Change) -> std::io::error::Result<bool>
+pub fn tine_pagehost::conflicts::ConflictQueue::refresh_files(&self, &tine_store::store::Store, &[tine_names::identity::FileId]) -> std::io::error::Result<bool>
+pub fn tine_pagehost::conflicts::ConflictQueue::undecided_copies(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+impl core::default::Default for tine_pagehost::conflicts::ConflictQueue
+pub fn tine_pagehost::conflicts::ConflictQueue::default() -> tine_pagehost::conflicts::ConflictQueue
+pub fn tine_pagehost::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_pagehost::concord_queue::ConflictInventory>
+pub fn tine_pagehost::conflicts::duplicate_day_keeper(&tine_store::store::Store, &str, &str) -> std::io::error::Result<()>
+pub fn tine_pagehost::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
+pub fn tine_pagehost::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::SyncConflict>>
+pub fn tine_pagehost::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
+pub fn tine_pagehost::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
+pub fn tine_pagehost::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
+pub fn tine_pagehost::conflicts::same_file() -> std::io::error::Error
+pub fn tine_pagehost::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
+pub fn tine_pagehost::conflicts::sync_copy_of(&tine_store::store::Store, &tine_names::identity::FileId) -> core::option::Option<alloc::string::String>
+pub fn tine_pagehost::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
+pub fn tine_pagehost::conflicts::trash_identical_sync_copies(&tine_store::store::Store, &tine_pagehost::conflicts::ConflictQueue) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub fn tine_pagehost::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_store::page_host::binding::PageHost>, &str) -> std::io::error::Result<()>
+pub fn tine_pagehost::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::concord_queue::MarkerConflictDiff>>
+pub mod tine_pagehost::journals
+pub fn tine_pagehost::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
+pub mod tine_pagehost::live_conflict
+pub const tine_pagehost::live_conflict::ABSENT: &str
+pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
+pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_core::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_core::model::PageDto>
+pub mod tine_pagehost::run_revert
+pub enum tine_pagehost::run_revert::KeptReason
+pub tine_pagehost::run_revert::KeptReason::ChangedSince
+pub tine_pagehost::run_revert::KeptReason::NoBase
+pub tine_pagehost::run_revert::KeptReason::Unclear
+impl tine_pagehost::run_revert::KeptReason
+pub fn tine_pagehost::run_revert::KeptReason::code(self) -> &'static str
+impl core::clone::Clone for tine_pagehost::run_revert::KeptReason
+pub fn tine_pagehost::run_revert::KeptReason::clone(&self) -> tine_pagehost::run_revert::KeptReason
+impl core::cmp::Eq for tine_pagehost::run_revert::KeptReason
+impl core::cmp::PartialEq for tine_pagehost::run_revert::KeptReason
+pub fn tine_pagehost::run_revert::KeptReason::eq(&self, &tine_pagehost::run_revert::KeptReason) -> bool
+impl core::fmt::Debug for tine_pagehost::run_revert::KeptReason
+pub fn tine_pagehost::run_revert::KeptReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::run_revert::KeptReason
+impl core::marker::StructuralPartialEq for tine_pagehost::run_revert::KeptReason
+pub struct tine_pagehost::run_revert::KeptBlock
+pub tine_pagehost::run_revert::KeptBlock::reason: tine_pagehost::run_revert::KeptReason
+pub tine_pagehost::run_revert::KeptBlock::text: alloc::string::String
+impl core::clone::Clone for tine_pagehost::run_revert::KeptBlock
+pub fn tine_pagehost::run_revert::KeptBlock::clone(&self) -> tine_pagehost::run_revert::KeptBlock
+impl core::cmp::Eq for tine_pagehost::run_revert::KeptBlock
+impl core::cmp::PartialEq for tine_pagehost::run_revert::KeptBlock
+pub fn tine_pagehost::run_revert::KeptBlock::eq(&self, &tine_pagehost::run_revert::KeptBlock) -> bool
+impl core::fmt::Debug for tine_pagehost::run_revert::KeptBlock
+pub fn tine_pagehost::run_revert::KeptBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::run_revert::KeptBlock
+pub struct tine_pagehost::run_revert::RevertStep<'a>
+pub tine_pagehost::run_revert::RevertStep::after: &'a str
+pub tine_pagehost::run_revert::RevertStep::before: &'a str
+pub struct tine_pagehost::run_revert::RevertedPage
+pub tine_pagehost::run_revert::RevertedPage::changed: bool
+pub tine_pagehost::run_revert::RevertedPage::doc: tine_core::model::PageDto
+pub tine_pagehost::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_pagehost::run_revert::KeptBlock>
+pub fn tine_pagehost::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_pagehost::run_revert::RevertStep<'_>]) -> core::result::Result<tine_pagehost::run_revert::RevertedPage, tine_pagehost::sync_diff::MergeRefused>
 pub mod tine_pagehost::sync_diff
 pub enum tine_pagehost::sync_diff::Diff3Verdict
 pub tine_pagehost::sync_diff::Diff3Verdict::BothChanged

@@ -123,6 +123,7 @@ pub fn tine_store::model::parse_input_depth_within_limit(&str) -> bool
 pub mod tine_store::parsed_text
 pub fn tine_store::parsed_text::area_listing(&tine_store::store::Store, tine_store::store::Area) -> std::io::error::Result<(alloc::vec::Vec<tine_store::store::FileEntry>, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_store::parsed_text::read(&tine_store::store::Store, &tine_names::identity::FileId) -> std::io::error::Result<(alloc::string::String, tine_store::store::FileRev)>
+pub fn tine_store::parsed_text::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
 pub mod tine_store::publish
 pub enum tine_store::publish::PublishDest<'a>
 pub tine_store::publish::PublishDest::External

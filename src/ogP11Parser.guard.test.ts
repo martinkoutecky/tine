@@ -207,8 +207,8 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     const query = readFileSync("crates/tine-store/src/query.rs", "utf8");
     expect(query).toContain("tine_core::page_header::page_alias_spellings(");
     expect(query).not.toMatch(/page_header_only\(|fn is_properties_only/);
-    const conflicts = readFileSync("crates/tine-graph-features/src/conflicts.rs", "utf8")
-      + readFileSync("crates/tine-graph-features/src/conflicts/queue.rs", "utf8");
+    const conflicts = readFileSync("crates/tine-pagehost/src/conflicts.rs", "utf8")
+      + readFileSync("crates/tine-pagehost/src/conflicts/queue.rs", "utf8");
     expect(conflicts, "I-12: conflict preambles are read through block_regions::parse_document").toContain("tine_outline::block_regions::parse_document(");
     expect(conflicts).not.toMatch(/fn pre_property\(/);
   });
