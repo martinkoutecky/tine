@@ -57,7 +57,7 @@ use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
     replace_if, trash_stamp, Withdrawal,
 };
-use crate::store::{Area, ChangeKind, FileRev, GraphRev, Origin, SaveBase, Store, StoreError};
+use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
 
 /// Content staged for a new file. Streams are bounded while being copied.
@@ -1729,7 +1729,7 @@ impl<'a> PagePlan<'a> {
                 }
             }
         };
-        let starting = self.store.graph.model_mark();
+        let mut landing = self.store.landing();
         let locks: Vec<_> = names
             .iter()
             .map(|id| {
@@ -1885,12 +1885,8 @@ impl<'a> PagePlan<'a> {
         }
         self.spelling_entries.borrow_mut().clear();
         let publication::FilePublication {
-            changed_any,
             spelling_moves,
             publication_errors,
-            published_own,
-            published_external,
-            observations,
         } = self.publish_final_files(
             &plans,
             &done,
@@ -1898,38 +1894,9 @@ impl<'a> PagePlan<'a> {
             failure.is_some(),
             &mut rollback,
             &kept_old,
+            &mut landing,
         );
-        if changed_any {
-            let root = &self.store.graph.root;
-            self.store.graph.publication_moved(starting, || {
-                (published_own.iter().chain(&published_external))
-                    .map(|(id, _, _)| root.join(id.as_str()))
-                    .collect()
-            });
-        }
-        let mut published_rev = self.store.changes.rev();
-        let mut change = None;
-        if !published_own.is_empty() {
-            (published_rev, change) = self.store.publish_own(published_own, observations);
-        }
-        if !published_external.is_empty() {
-            let pages = published_external
-                .iter()
-                .filter_map(|(id, _, _)| {
-                    self.store
-                        .graph
-                        .entry_for_path(&self.store.graph.root.join(id.as_str()))
-                        .map(|entry| (id.clone(), entry.kind, entry.name.clone()))
-                })
-                .collect();
-            let (rev, _) = self.store.publish_transaction_change(
-                Origin::External,
-                published_external,
-                pages,
-                Default::default(),
-            );
-            published_rev = rev;
-        }
+        let (published_rev, change) = landing.publish(false);
         // A clean rollback needs no second copy of bytes written by this
         // transaction. Keep every staged inode if recovery failed or an
         // external writer won; otherwise verify the entire named baseline

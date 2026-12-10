@@ -284,7 +284,7 @@ fn a_held_page_with_no_row_for_its_bytes_is_listed_while_held() {
                 .is_ok());
             let file = FileId::from(key.to_owned());
             let files = vec![(file, ChangeKind::Modified, None)];
-            store.changes.publish(Origin::Own, files, false, Vec::new());
+            store.changes.publish(Origin::Own, files, false);
         }
         assert_eq!(listed(&store), [key], "{tag}");
         assert_rest_of_graph_answers(&store, tag, 2);

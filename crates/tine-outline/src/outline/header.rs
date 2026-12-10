@@ -110,7 +110,17 @@ pub(super) fn header_root_kept(cx: &Cx, verb: &Verb) -> Result<(), Reason> {
         };
         let roots = tx.roots.as_deref().unwrap_or(&tx.base.roots);
         let deleted = matches!(tx.blocks.get(header), Some(None));
-        if deleted && matches!(verb, Verb::Delete { .. } | Verb::RemovePageHeader { .. }) {
+        if deleted
+            && matches!(
+                verb,
+                Verb::Delete { .. }
+                    | Verb::RemovePageHeader { .. }
+                    | Verb::InsertOutline {
+                        source: Source::Copy | Source::Move,
+                        ..
+                    }
+            )
+        {
             continue;
         }
         if deleted || roots.first() != Some(header) {

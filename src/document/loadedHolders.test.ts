@@ -2,20 +2,20 @@ import { afterEach, expect, it, vi } from "vitest";
 import { unwrap } from "solid-js/store";
 import { backend } from "../backend";
 import { loadBrowserCore } from "../browserCore";
-import * as identities from "../blockIdentity";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload } from "../clipboard";
 import { installDiskHost } from "../diskHost.test.support";
 import { templateToOutline } from "../editor/templateVars";
 import { setGraphMeta } from "../graphSession";
 import { msg } from "../i18n";
-import { clearParseCache } from "../render/parse";
+import * as parser from "../render/parse";
 import { BUILTIN_HIDE } from "../text";
 import type { Format, PageDto, PageRead } from "../types";
 import {
   buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
   insertEditorOutline, insertEmptyChildBlock, insertOutlineAfter, installHistoryRouteContextAdapter,
   installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, pageByName,
-  pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, sanitizeOutlineIdsForPaste,
+  pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, lookupOutlinePasteIds,
+  type PasteIdLookup,
   setBlockProperty, setHeadings, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
 } from ".";
 import { bindTestHost } from "./host/wiring.test.support";
@@ -28,6 +28,11 @@ const ID = "abcdefab-1111-4111-8111-111111111111";
 const OTHER = "abcdefab-2222-4222-8222-222222222222";
 const encode = (text: string) => new TextEncoder().encode(text);
 const block = (raw: string) => ({ raw, children: [] });
+const paste = (target: string, raw: string, lookup: PasteIdLookup | null) =>
+  insertEditorOutline(target, [block(raw)], { raw: doc.byId[target].raw, write() {} }, "paste", {
+    lookup: lookup!, hide: BUILTIN_HIDE, tooDeep: msg("editor-block-pasted-outline-is-too-deep"),
+    refused: msg("editor-block-pasted-outline-was-refused"),
+  })!;
 const dto = (id: string, raw = id) => ({ ...block(raw), id, collapsed: false });
 const filed = (name: string, format: Format, blocks = [dto(name)]) => ({
   id: `pages/${name}.${format}`, rev: "1", name, title: name, format, kind: "page" as const, pre_block: null, blocks,
@@ -36,7 +41,7 @@ const claim = (raw: string, id: string, format: Format = "md") => format === "md
   ? `${raw}\nid:: ${id}`
   : `${raw}\n:PROPERTIES:\n:id: ${id}\n:END:`;
 
-// Develop's collision walk. Its per-node read cache has no effect on the answer.
+// Full collision walk to check the index's incremental updates.
 function scanLoadedHolders(incomingIds: readonly string[]): Set<string> {
   const collisions = new Set<string>();
   if (!incomingIds.length) return collisions;
@@ -44,8 +49,8 @@ function scanLoadedHolders(incomingIds: readonly string[]): Set<string> {
   for (const [key, node] of Object.entries(doc.byId)) {
     if (node) {
       loaded.add(key.toLowerCase());
-      for (const identity of identities.acceptedBlockIdentityClaims(node.raw, formatForPage(node.page))) {
-        loaded.add(identity.toLowerCase());
+      for (const identity of parser.pasteIds([block(node.raw)], formatForPage(node.page)) ?? []) {
+        loaded.add(identity);
       }
     }
   }
@@ -88,14 +93,15 @@ it("rechecks the loaded claim even after its page settled during the indexed loo
       return new Promise((resolve) => { finish = () => resolve(current); });
     });
     const pasted = `Pasted\nid:: ${ID}`;
-    const pending = sanitizeOutlineIdsForPaste(targetKey, [block(pasted)]);
+    const pending = lookupOutlinePasteIds(targetKey, [block(pasted)]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID]);
     setRaw(holderKey, `Holder\nid:: ${ID}`);
     await flushPage("Holder");
     expect(unsettledPages()).not.toContain("Holder");
     expect(doc.byId[ID]).toBeUndefined();
     finish();
-    expect(await pending).toEqual([block("Pasted")]);
+    expect(doc.byId[paste(targetKey, pasted, await pending)].raw).toBe("Pasted");
+    expect(await flushPage("Target")).toBe(true);
   } finally {
     resetStore();
     graph.free();
@@ -182,7 +188,7 @@ it("settles claim changes after a host lookup starts, including structural write
     let resolve!: (matches: null[]) => void;
     const lookup = vi.spyOn(backend(), "resolveBlocks").mockImplementation(() =>
       new Promise(done => { resolve = done; }));
-    const pending = sanitizeOutlineIdsForPaste("Target", [pasted]);
+    const pending = lookupOutlinePasteIds("Target", [pasted]);
     if (operation === "structural") {
       expect(insertOutlineAfter("Holder", [pasted])).toBeTruthy();
       expect(await flushPage("Holder")).toBe(true);
@@ -190,7 +196,9 @@ it("settles claim changes after a host lookup starts, including structural write
     }
     if (operation === "admitted") expect(loadRoutedPage(incoming)).toBeNull();
     resolve([null]);
-    expect(await pending).toEqual([heldBefore ? pasted : block("Pasted")]);
+    const inserted = paste("Target", pasted.raw, await pending);
+    expect(doc.byId[inserted].raw).toBe(heldBefore ? pasted.raw : "Pasted");
+    deleteBlock(inserted);
     if (operation === "structural") {
       deleteBlock(pageByName("Holder")!.roots[1]);
       expect(await flushPage("Holder")).toBe(true);
@@ -230,11 +238,7 @@ it("counts actual holders of inherited names and preserves both plain-paste rows
       expect(written).toBe(`- Target\n- Imported\n  id:: ${id}\n`);
       deleteBlock(imported);
       const withBothRows = claim(claim("Pasted", ID), id);
-      const prepared = await sanitizeOutlineIdsForPaste(target, [block(withBothRows)]);
-      const pasted = insertEditorOutline(target, prepared!, { raw: "Target", write() {} }, "paste", {
-        hide: BUILTIN_HIDE, tooDeep: msg("editor-block-pasted-outline-is-too-deep"),
-        refused: msg("editor-block-pasted-outline-was-refused"),
-      })!;
+      const pasted = paste(target, withBothRows, await lookupOutlinePasteIds(target, [block(withBothRows)]));
       expect(doc.byId[pasted].raw).toBe(withBothRows);
       expect(await flushPage("Target")).toBe(true);
       expect(written).toBe(`- Target\n- Pasted\n  id:: ${ID}\n  id:: ${id}\n`);
@@ -297,9 +301,9 @@ it("matches the develop walk after each operation in generated editing sequences
       case 5: if (rest[0]) moveItem(rest[0], 1); break;
       case 6: {
         const raw = claim(`Plain ${i}`, id, page.format);
-        const prepared = await sanitizeOutlineIdsForPaste(head, [block(raw)]);
-        expect(prepared).not.toBeNull();
-        insertOutlineAfter(head, prepared!);
+        const lookup = await lookupOutlinePasteIds(head, [block(raw)]);
+        expect(lookup).not.toBeNull();
+        paste(head, raw, lookup);
         break;
       }
       case 7: {
@@ -369,7 +373,7 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   const active = filed("Active", "md", [dto("active"), dto("sibling")]);
   expect(loadRoutedPage(active)).toBeNull();
   expect(loadedHolders([ID])).toEqual(new Set());
-  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  const reads = vi.spyOn(parser, "pasteIds");
   const checkReads = (count: number) => {
     const entries = vi.spyOn(Object, "entries");
     try {
@@ -384,13 +388,15 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   setRaw("active", claim("Active", ID));
   expect(reads).not.toHaveBeenCalled();
   checkReads(1);
-  clearParseCache();
+  expect(insertEmptyChildBlock("active", 0)).toBeTruthy();
+  checkReads(0);
+  parser.clearParseCache();
   checkReads(0);
   expect(insertEmptyChildBlock("active", 0)).toBeTruthy();
-  checkReads(3);
+  checkReads(1);
 
   expect(ensurePageLoaded(filed("Added", "md"))).toBeNull();
-  checkReads(1);
+  checkReads(0);
   expect(doc.pages).toHaveLength(80);
   expect(ensurePageLoaded(filed("Blank", "md", []))).toBeNull();
   expect(pageByName("Other0")).toBeUndefined();
@@ -417,7 +423,7 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   reads.mockClear();
   expect(await flushPage("Draft")).toBe(true);
   expect(pageByName("Draft")?.id).toBeTruthy();
-  checkReads(1);
+  checkReads(0);
   checkReads(0);
 });
 
@@ -425,7 +431,7 @@ it("rebuilds at the next read after more than 512 distinct text writes", () => {
   const blocks = Array.from({ length: 513 }, (_, i) => dto(`row-${i}`));
   expect(loadRoutedPage(filed("Bulk", "md", blocks))).toBeNull();
   expect(loadedHolders([ID])).toEqual(new Set());
-  const reads = vi.spyOn(identities, "acceptedBlockIdentityClaims");
+  const reads = vi.spyOn(parser, "pasteIds");
   for (const { id } of blocks) model.setDoc("byId", id, "raw", claim(id, ID));
   expect(reads).not.toHaveBeenCalled();
   expect(loadedHolders([ID])).toEqual(new Set([ID]));
@@ -433,4 +439,14 @@ it("rebuilds at the next read after more than 512 distinct text writes", () => {
   reads.mockClear();
   expect(loadedHolders([ID])).toEqual(new Set([ID]));
   expect(reads).not.toHaveBeenCalled();
+});
+
+it.each(["md", "org"] as const)("reads a %s id with a 64K whitespace run in linear time", (format) => {
+  const id = `x${" ".repeat(65_536)}y`;
+  expect(loadRoutedPage(filed("Long", format, [dto("row", claim("T", id, format))]))).toBeNull();
+  const started = performance.now();
+  const claims = loadedHolders([id]);
+  const elapsed = performance.now() - started;
+  expect(claims).toEqual(new Set([id]));
+  expect(elapsed).toBeLessThan(250);
 });

@@ -11,7 +11,7 @@ const KEY_LINE: &str =
 
 /// What the kernel never spells: text assembly, the parsers, and the text
 /// modules' low-level primitives.
-const PRIMITIVES: [&str; 8] = [
+const PRIMITIVES: [&str; 9] = [
     "format!",
     "tine_text",
     "lsdoc",
@@ -20,6 +20,7 @@ const PRIMITIVES: [&str; 8] = [
     "raw_to_visible_with",
     "visible_to_raw_with",
     "block_regions::parse",
+    "BlockRegions",
 ];
 
 /// The production lines of `source` (top-level `#[cfg(test)]` items removed)

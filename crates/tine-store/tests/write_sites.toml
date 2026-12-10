@@ -1094,6 +1094,16 @@ note = "Disposable launch checkpoint in app data, published atomically; mismatch
 mutations = "atomic_file::atomic_write=1, fs::create_dir_all=1"
 
 [[site]]
+file = "crates/tine-store/src/store/apply.rs"
+fn = "Store::land_held"
+domain = "primitive"
+guard = ""
+test = "crates/tine-store/src/page_host/binding_tests.rs#a_journal_file_delivered_on_a_held_path_during_load_names_its_day"
+oracle = false
+note = "Indexes a holder's final observation and publishes the change feed under the store writer."
+mutations = ".publish=1"
+
+[[site]]
 file = "crates/tine-store/src/store/page_read.rs"
 fn = "Store::publish_observed"
 domain = "primitive"
@@ -1141,7 +1151,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = "directory_durability::sync_directory_entry=1, fs::remove_file=2, model::remove_graph_file=1"
+mutations = ".publish=1, directory_durability::sync_directory_entry=1, fs::remove_file=2, model::remove_graph_file=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction.rs"
@@ -1231,7 +1241,7 @@ guard = "crates/tine-store/src/transaction.rs#PagePlan::check_write_target"
 test = "crates/tine-store/src/transaction/move_file.rs#a_launch_keeps_a_temporary_entry_in_trash_when_its_name_is_taken"
 oracle = false
 note = "GS1 launch completion, under the store writer before any host page is registered: a temporary entry moves no-replace to its destination only when no listed entry spells that name (exactly or folded), then is published synchronously; otherwise it moves no-replace into page trash. Every target is checked first; nothing is overwritten."
-mutations = "directory_durability::create_dir_all_durable=1, move_file_noreplace=2, sync_move_dirs=2"
+mutations = ".publish=1, directory_durability::create_dir_all_durable=1, move_file_noreplace=2, sync_move_dirs=2"
 
 [[site]]
 file = "crates/tine-store/src/transaction/move_file.rs"
@@ -1242,6 +1252,16 @@ test = "crates/tine-store/src/transaction/move_file.rs#a_launch_finishes_a_case_
 oracle = false
 note = "GS1: removes only empty folders under logseq/.tine-respell after launch completion (remove_dir refuses a non-empty folder), each checked as a write target."
 mutations = "model::remove_graph_dir=1"
+
+[[site]]
+file = "crates/tine-store/src/transaction/move_file.rs"
+fn = "PagePlan::publish_respelled_entry"
+domain = "primitive"
+guard = ""
+test = "crates/tine-store/src/transaction/move_file.rs#spelling_entry_publication_updates_unheld_paths_before_reply"
+oracle = false
+note = "Publishes the final observations of the old and new spellings under the store writer."
+mutations = ".publish=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction/read_checks.rs"

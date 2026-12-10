@@ -110,104 +110,23 @@ impl Bridge {
     }
 }
 
-/// Publish `publication` to the index (§5): the index part of a
-/// transaction's publication (cache, names, references, `GraphChange`),
-/// with the R8 Document when it matched. Bytes the index already holds only
-/// align the watcher's snapshot. The caller holds the writer. Indexed with
-/// the bytes' revision, hashed here once; failed when the store has closed.
+/// Index the holder's publication under the writer.
 pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
-    if store.is_closed() {
-        return Indexing::Failed;
+    let own = publication
+        .own
+        .as_ref()
+        .map(|(_, document)| document.as_ref());
+    match store.land_held(
+        &publication.key,
+        FileId::from(publication.spelling.clone()),
+        publication.bytes.clone(),
+        own,
+        publication.stamp.clone(),
+        publication.writer_session,
+    ) {
+        Ok(rev) => Indexing::Indexed(rev),
+        Err(()) => Indexing::Failed,
     }
-    let graph = &store.graph;
-    let path = graph.root.join(&publication.spelling);
-    let id = FileId::from(publication.spelling.clone());
-    let bytes = publication.bytes.as_deref();
-    let rev = bytes.map(FileRev::from_bytes);
-    let indexed = Indexing::Indexed(rev.clone());
-    let cached = graph.cached_rev(&path);
-    let text = bytes.and_then(|bytes| std::str::from_utf8(bytes).ok());
-    // What a deferred change already says of this file (`store/first_view.rs`).
-    let pending = store.first_view_pending();
-    let deferred = pending.then(|| store.deferred_rev(&id)).flatten();
-    // A new hold retired the page's rows (R1): the published snapshot still
-    // knows it. So does a deferred save, and an own removal found it on disk.
-    let known = cached.is_some()
-        || store.snapshot_knows(&path)
-        || deferred.as_ref().is_some_and(Option::is_some)
-        || (pending && bytes.is_none() && publication.own.is_some());
-    let kind = match (known, bytes) {
-        _ if cached.is_some() && text.map(content_rev) == cached => None,
-        (false, None) => None,
-        (false, Some(_)) => Some(ChangeKind::Created),
-        (true, None) => Some(ChangeKind::Removed),
-        (true, Some(_)) => Some(ChangeKind::Modified),
-    };
-    let document = publication.own.as_ref().and_then(|(_, d)| d.as_ref());
-    // The owner's bytes become the page's index and its row in one
-    // critical section (R1); an unchanged row is not touched.
-    let owned = graph.publish_owned(&publication.key, publication.bytes.clone(), document);
-    // The read the bytes came from stamped the file first (GH #623).
-    let stamps: HashMap<FileId, crate::watch::Stamp> = (publication.stamp.clone())
-        .map(|stamp| (id.clone(), stamp))
-        .into_iter()
-        .collect();
-    let Some(kind) = kind else {
-        graph.transaction_clear_page_marker(&path);
-        let raced = store.watch.note_own_observed(&[(id, rev)], &stamps);
-        store.watch.reconcile_raced(&raced);
-        return indexed;
-    };
-    let before = graph.model_mark();
-    let entry = match &owned {
-        Ok(entry) => entry.clone(),
-        Err(()) => graph.transaction_publish_page_inner(
-            &path,
-            bytes,
-            document,
-            kind != ChangeKind::Modified,
-        ),
-    };
-    graph.publication_moved(before, || vec![path.clone()]);
-    // Before the first view the launch pass reads every file and announces
-    // what changed since open: an owner's first reading is no change (BqbeQ).
-    // It defers as a publication does, which keeps a launch checkpoint declined.
-    if pending && publication.own.is_none() && bytes.is_some() && deferred.is_none() {
-        store.defer_retired();
-        if kind == ChangeKind::Created
-            && tine_config::layout::contains(&graph.current_config().journals_dir, id.as_str())
-        {
-            store.refresh_journal_names();
-        }
-        let raced = store.watch.note_own_observed(&[(id, rev)], &stamps);
-        store.watch.reconcile_raced(&raced);
-        return indexed;
-    }
-    let files = vec![(id.clone(), kind, rev)];
-    let mut observations = PublishedObservations {
-        stamps,
-        writer_session: publication.writer_session,
-        ..Default::default()
-    };
-    if publication.own.is_some() {
-        if let Some(entry) = entry {
-            observations.entries.insert(id, entry);
-        }
-        store.publish_own(files, observations);
-    } else {
-        // Named from the owner's bytes (none for a removal, which the
-        // snapshot names by its previous name); with no owner, by path.
-        let entry = match &owned {
-            Ok(_) => entry,
-            Err(()) => entry.or_else(|| graph.entry_for_path(&path)),
-        };
-        let pages = entry
-            .map(|entry| (id, entry.kind, entry.name))
-            .into_iter()
-            .collect();
-        store.publish_transaction_change(Origin::External, files, pages, observations);
-    }
-    indexed
 }
 
 fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageMail {

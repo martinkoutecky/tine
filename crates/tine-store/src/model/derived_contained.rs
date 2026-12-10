@@ -155,7 +155,7 @@ impl Graph {
     /// listed, so it is never missing unreported.
     pub(crate) fn unblame(&self, path: &Path) {
         self.derived.index_retired.write().unwrap().remove(path);
-        if let SyncFileResult::Reconciled { .. } = self.sync_file_internal(path, None) {
+        if let SyncFileResult::Reconciled(..) = self.sync_file_internal(path, None) {
             let rel = self.rel_path(path);
             (self.derived.page_index_failures.write().unwrap()).retain(|failed| *failed != rel);
             Arc::make_mut(&mut self.derived.unreadable_pages.write().unwrap())
@@ -168,9 +168,7 @@ impl Graph {
     /// still panic change nothing; bytes that pass are installed again, for
     /// the caller to publish. A panic the publication then meets retires the
     /// row again with what is left of its retries.
-    pub(crate) fn retry_contained_rows(
-        &self,
-    ) -> Vec<(PathBuf, Option<PageEntry>, crate::store::FileRev)> {
+    pub(crate) fn retry_contained_rows(&self) -> Vec<(PathBuf, crate::store::FileRev)> {
         let mut back = Vec::new();
         for (path, rev) in self.due_retries() {
             if let Some(known) = self.derived.index_retired.write().unwrap().get_mut(&path) {
@@ -182,7 +180,7 @@ impl Graph {
             self.set_retrying(&path, true);
             let expected = crate::store::FileRev::from(rev);
             match self.sync_file_internal(&path, Some(&expected)) {
-                SyncFileResult::Reconciled { entry, rev } => back.push((path, entry, rev)),
+                SyncFileResult::Reconciled(rev, ..) => back.push((path, rev)),
                 _ => self.set_retrying(&path, false),
             }
         }
