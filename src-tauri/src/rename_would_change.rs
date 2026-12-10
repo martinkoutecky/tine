@@ -7,7 +7,7 @@ use crate::state::{slot_for_context, GraphContext};
 /// rewrite it:
 /// the rename's own answer, asked before a rename that must leave a stuck
 /// page alone (GH #535). Read-only; O(texts + `old`'s namespace).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn rename_would_change(
     old: String,
     new: String,

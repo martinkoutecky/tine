@@ -6,7 +6,7 @@ use tine_interface::inventory_wire::{page_backlink_counts_wire, PageBacklinkCoun
 
 /// Initial count snapshot: owner files by path, reference-only pages by name,
 /// and publication revision. Later answers arrive in publication deltas.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_backlink_counts(
     state: GraphContext<'_>,
 ) -> Result<tine_store::Served<PageBacklinkCounts>, String> {

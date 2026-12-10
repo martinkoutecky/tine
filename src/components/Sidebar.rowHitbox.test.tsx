@@ -134,7 +134,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
 
   it("opens the full All pages view when its entry's blank space or title is clicked", async () => {
     vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: {
-      entries: [{
+      unreadable: [], entries: [{
         key: "listed page", name: "Listed page", is_journal: false, day: null,
         target: { kind: "existing", id: "pages/listed-page.md", others: [] },
       }],

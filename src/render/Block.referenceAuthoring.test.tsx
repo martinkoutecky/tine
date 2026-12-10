@@ -11,7 +11,8 @@ import { doc, freshId } from "../document/model";
 import { initParser } from "./parse";
 import { block_reference_names } from "./wasm/lsdoc_wasm.js";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { BlockDto, PageDto, PageEntry, PageRead } from "../types";
+import type { BlockDto, PageDto, PageRead } from "../types";
+import type { CompletionPageEntry } from "../ipc.gen";
 import { Block } from "./BlockView";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { isConflicted } from "../document/host/wiring";
@@ -54,8 +55,8 @@ function inputAt(textarea: EditorDriver, value: string, caret: number) {
   textarea.input(value, caret, { inputType: "insertText", data: value[caret - 1] ?? null });
 }
 
-function entry(name: string): PageEntry {
-  return { name, kind: "page", date_key: null, path: `pages/${name}.md` };
+function entry(name: string): CompletionPageEntry {
+  return { name, kind: "page", date_key: null, match_class: "prefix", path: `pages/${name}.md` };
 }
 
 function accept(textarea: EditorDriver, key: "Enter" | "Tab" = "Enter") {
@@ -120,10 +121,10 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
   });
 
   it.each([false, true])("releases baseline keys again when an obsolete native request replies after completion closes (Pinyin=%s)", async enabled => {
-    let finish: ((pages: PageEntry[]) => void) | undefined;
+    let finish: ((pages: CompletionPageEntry[]) => void) | undefined;
     const lookup = vi.spyOn(backend(), "quickSwitch").mockImplementation(async (_query, limit) => {
       if (limit === 0) return [];
-      return new Promise<PageEntry[]>(resolve => { finish = resolve; });
+      return new Promise<CompletionPageEntry[]>(resolve => { finish = resolve; });
     });
     setPinyinMatchingEnabled(enabled);
     loadSingle(page(""));
@@ -169,7 +170,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
       { ...entry("Tine"), name: "TineOutline" },
       { ...entry("Tine"), name: "Tine Outliner" },
     ]);
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
       { key: "tine", name: "Tine", is_journal: false, day: null, target: { kind: "existing", id: "pages/Tine.md", others: [] } },
       ...["TineOutline", "Tine Outliner"].map((name) => ({ key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "alias" as const, owners: ["pages/Tine.md"] } })),
     ] } });
@@ -540,9 +541,9 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
   });
 
   it("does not show a superseded same-location page reply while the newest lookup is queued", async () => {
-    const pending: { query: string; resolve: (pages: PageEntry[]) => void }[] = [];
+    const pending: { query: string; resolve: (pages: CompletionPageEntry[]) => void }[] = [];
     vi.spyOn(backend(), "quickSwitch").mockImplementation((query) =>
-      new Promise<PageEntry[]>((resolve) => pending.push({ query, resolve }))
+      new Promise<CompletionPageEntry[]>((resolve) => pending.push({ query, resolve }))
     );
     loadSingle(page("[[P]]"));
     startEditing("reference-authoring", 3);
@@ -572,10 +573,10 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     // Core returns an authored alias as its own row, on its owner's file; the
     // page inventory says whose alias it is (an existing file would win).
     vi.spyOn(backend(), "quickSwitch").mockResolvedValue([
-      { name: "Tine greet", kind: "page", date_key: null, path: "pages/Welcome to Tine.md" },
+      { name: "Tine greet", kind: "page", date_key: null, match_class: "prefix", path: "pages/Welcome to Tine.md" },
       entry("Tinsel"),
     ]);
-    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+    vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
       { key: "welcome to tine", name: "Welcome to Tine", is_journal: false, day: null, target: { kind: "existing", id: "pages/Welcome to Tine.md", others: [] } },
       { key: "tine greet", name: "Tine greet", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Welcome to Tine.md"] } },
       { key: "tinsel", name: "Tinsel", is_journal: false, day: null, target: { kind: "existing", id: "pages/Tinsel.md", others: [] } },

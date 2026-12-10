@@ -3,7 +3,8 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { installPageIndex, resetPageIndex, refreshPageIndex } from "../pageIndex";
 import { bumpPageInventoryRev } from "../graphSession";
-import type { PageInventory, ResolvedPage, Served } from "../types";
+import type { Served } from "../types";
+import type { PageInventoryWire, ResolvedWire } from "../ipc.gen";
 import { PageRef } from "./inline";
 import { initParser } from "./parse";
 import { open } from "../navigation";
@@ -13,9 +14,9 @@ afterEach(() => { resetPageIndex(); vi.restoreAllMocks(); document.body.replaceC
 
 it("missing refs (never tags) restyle on alias/create/delete inventory changes without per-link IPC (I-12/I-25)", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
-  const absent: ResolvedPage = { kind: "absent", id: "pages/New.md" };
-  const existing: ResolvedPage = { kind: "existing", id: "pages/filename.md", others: [] };
-  const inventory = (rev: number, target: ResolvedPage): Served<PageInventory> => ({ rev: String(rev), answer: { entries: [
+  const absent: ResolvedWire = { kind: "absent", id: "pages/New.md" };
+  const existing: ResolvedWire = { kind: "existing", id: "pages/filename.md", others: [] };
+  const inventory = (rev: number, target: ResolvedWire): Served<PageInventoryWire> => ({ rev: String(rev), answer: { unreadable: [], entries: [
     { key: "new", name: "New", is_journal: false, day: null, target },
     { key: "café", name: "Café", is_journal: false, day: null, target: existing },
   ] } });
@@ -42,7 +43,7 @@ it("missing refs (never tags) restyle on alias/create/delete inventory changes w
       [2, { kind: "alias", owners: ["pages/filename.md"] }, false],
       [3, absent, true], [4, existing, false], [5, absent, true],
     ] as const) {
-      read.mockResolvedValue(inventory(rev, target as ResolvedPage));
+      read.mockResolvedValue(inventory(rev, target as ResolvedWire));
       bumpPageInventoryRev();
       await vi.waitFor(() => expect(links[0].hasAttribute("data-missing-page")).toBe(missing));
       expect(links[1].hasAttribute("data-missing-page")).toBe(false);

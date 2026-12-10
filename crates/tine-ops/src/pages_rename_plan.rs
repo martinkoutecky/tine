@@ -503,6 +503,7 @@ pub(super) fn name_of(graph: &tine_store::WholeGraph, id: &PageId) -> Option<Str
 /// question ([`super::rename_offer`]) reads it, and its message is what the
 /// rename's caller shows. Carried inside the `io::Error` the plan returns.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RenameBlocked {
     /// The new name is one other page's or journal day's (`into`, its file):
@@ -617,6 +618,7 @@ pub enum RenameChoice<'a> {
 
 /// One page identity a rename or merge moved ([`RenameReport::renamed`]).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RenamedPage {
     /// The page's name before the rename, in its own spelling.
     pub from: String,

@@ -10,7 +10,8 @@ import { setGraphMeta } from "./graphSession";
 import { renderEnglish } from "./i18n";
 import { renameHelperRequest } from "./renameHelperDialogs";
 import { setToasts, toasts } from "./toasts";
-import type { BlockDto, ContestedOffer, DayMoveOffer, GraphMeta, PageDto, PageRead, RenameOffer } from "./types";
+import type { BlockDto, ContestedOffer, DayMoveOffer, GraphMeta, PageDto, PageRead } from "./types";
+import type { RenameOffer } from "./ipc.gen";
 
 // The day move and the contested-name helper (D-20261111-CMDF, -MA, -MOA,
 // D-20261019-M2(6), D-20261115-HELP), driven through the rename the window
@@ -649,7 +650,7 @@ describe("a name several files claim", () => {
   it("keeping one file merges the others into it, then the rename is asked again", async () => {
     const offers = offer(contested, { kind: "rename" });
     const merge = vi.spyOn(backend(), "mergePages").mockResolvedValue(undefined as never);
-    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ outcome: "renamed", renamed: [{ from: "Src", to: "Twin", path: "pages/Src.md" }], touched: [] });
+    const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Src", to: "Twin", path: "pages/Src.md" }], touched: [] });
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     const done = renameOrMergePage("Src", "Twin", pageTarget({ name: "Src", pageKind: "page", path: "pages/Src.md" }));
     await answer("pages/twin copy.md");

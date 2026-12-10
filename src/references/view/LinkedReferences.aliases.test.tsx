@@ -16,7 +16,7 @@ beforeAll(() => initParser());
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); resetStore(); resetPageIndex(); resetReferenceSectionState(); vi.restoreAllMocks(); });
 
 async function setup(pre: string | null = null, overlap = false, unlinked = false, format: "md" | "org" = "md") {
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
     { name: "Germany", key: "germany", is_journal: false, day: null, target: { kind: "existing", id: "pages/Germany.md", others: [] } },
     ...["DE", "Deutschland"].map(name => ({ name, key: name.toLowerCase(), is_journal: false, day: null, target: { kind: "alias" as const, owners: ["pages/Germany.md"] } })),
   ] } });
@@ -108,7 +108,7 @@ it("shares alias chips with Unlinked References without writing its state into l
 it("follows live inventory changes and real-page precedence without another graph scan", async () => {
   const s = await setup();
   await vi.waitFor(() => expect(chips(s.root)).toEqual(["Germany 26", "Zebra 1"]));
-  vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", answer: { entries: [
+  vi.mocked(backend().pageInventory).mockResolvedValue({ rev: "2", answer: { unreadable: [], entries: [
     { name: "Germany", key: "germany", is_journal: false, day: null, target: { kind: "existing", id: "pages/Germany.md", others: [] } },
     { name: "DE", key: "de", is_journal: false, day: null, target: { kind: "existing", id: "pages/DE.md", others: [] } },
     { name: "Deutschland", key: "deutschland", is_journal: false, day: null, target: { kind: "alias", owners: ["pages/Germany.md"] } },
@@ -127,7 +127,7 @@ it("re-resolves a saved date filter when that day's alias owner changes", async 
     target: { kind: "alias" as const, owners: [`pages/${owner}.md`] }, link: { name: owner, kind: "page" as const } });
   const file = (name: string) => ({ name, key: name.toLowerCase(), is_journal: false, day: null,
     target: { kind: "existing" as const, id: `pages/${name}.md`, others: [] } });
-  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { entries: [file("Alpha"), file("Beta"), day("Alpha")] } });
+  vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [file("Alpha"), file("Beta"), day("Alpha")] } });
   await refreshPageIndex();
   loadSingle({ name: "Target", kind: "page", title: "Target", pre_block: 'filters:: {"2026-10-23" true}', format: "md", blocks: [] });
   const names = [...Array(5).fill("Alpha"), ...Array(2).fill("Beta")];

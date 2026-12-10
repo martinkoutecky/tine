@@ -12,7 +12,8 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { applySidebarSession } from "../ui";
 import { setToasts } from "../toasts";
-import type { PageInventory, PageInventoryEntry, PageRead, Served } from "../types";
+import type { PageRead, Served } from "../types";
+import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
 import { PageView } from "./Page";
 import { RightSidebar } from "./RightSidebar";
 
@@ -40,15 +41,15 @@ async function fixture(name: string, kind: PageRead["kind"], canonicalPath: stri
   const canonical = page(name, canonicalPath, "Canonical body", kind);
   const twin = page(name, twinPath, `Twin body [[${name}]]`);
   const links = page("Links", "pages/Links.md", `Referrer [[${name}]]`);
-  const row: PageInventoryEntry = {
+  const row: PageInventoryEntryWire = {
     key: pageIdentityKey(name), name, is_journal: kind === "journal", day: null,
     target: { kind: "existing", id: canonicalPath, others: [twinPath] },
     link: { name, kind },
   };
-  let releaseInventory!: (inventory: Served<PageInventory>) => void;
-  const inventory = new Promise<Served<PageInventory>>(resolve => { releaseInventory = resolve; });
+  let releaseInventory!: (inventory: Served<PageInventoryWire>) => void;
+  const inventory = new Promise<Served<PageInventoryWire>>(resolve => { releaseInventory = resolve; });
   const publishInventory = async () => {
-    releaseInventory({ rev: "1", answer: { entries: [row] } });
+    releaseInventory({ rev: "1", answer: { unreadable: [], entries: [row] } });
     await refreshPageIndex();
   };
   vi.spyOn(backend(), "pageInventory").mockReturnValue(inventory);
