@@ -1,5 +1,6 @@
 //! Guarded atomic moves, including case-only spelling changes.
 use super::*;
+use crate::store::faults::{fault, FaultPoint};
 
 impl PagePlan<'_> {
     /// The spelling preflight holds the write set's path locks and writer.

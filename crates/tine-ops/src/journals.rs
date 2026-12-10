@@ -282,7 +282,7 @@ fn migration_plan_error(why: Why) -> io::Error {
 #[test]
 fn planning_busy_migration_keeps_retryable_kind_and_message() {
     let message = "Tine is still finishing another change to these pages. Try again in a moment.";
-    let error = migration_plan_error(Why::Failed(tine_store::IoError {
+    let error = migration_plan_error(Why::Failed(tine_base::io_error::IoError {
         kind: io::ErrorKind::WouldBlock,
         message: message.into(),
     }));
@@ -298,7 +298,7 @@ fn planning_busy_migration_keeps_retryable_kind_and_message() {
     // Card HVgII: a graph read-only for an unreadable config.edn keeps its wire
     // family, so the window can word the skip reason from its catalog.
     let read_only = migration_plan_error(Why::Refused(tine_store::Refusal::ConfigUnreadable(
-        tine_store::IoError {
+        tine_base::io_error::IoError {
             kind: io::ErrorKind::InvalidData,
             message: "invalid utf-8 sequence of 1 bytes from index 35".into(),
         },

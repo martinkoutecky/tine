@@ -1,7 +1,6 @@
 //! Replace the graph's live page, journal, and asset-sidecar set from backup files.
 
 use crate::store::{Area, GraphRev, Store};
-use crate::IoError;
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions},
@@ -10,6 +9,7 @@ use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use tine_base::io_error::IoError;
 use tine_names::FileId;
 
 use crate::asset_watch::{in_restore_recovery, ASSET_RECOVERY};

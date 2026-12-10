@@ -619,7 +619,7 @@ impl Core {
                         continue;
                     }
                     SyncFileResult::ReadFailed(error) => {
-                        let error = crate::IoError::from(error);
+                        let error = tine_base::io_error::IoError::from(error);
                         let value = after.unwrap();
                         // A delivered partial UTF-8 sequence or a permission
                         // change during the read is still in flux. Use §5.4's

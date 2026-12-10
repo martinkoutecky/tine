@@ -16,16 +16,10 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use tine_base::format::Format;
+use tine_base::io_error::IoError;
 
-use faults::fault;
-#[cfg(any(test, feature = "test-faults"))]
-use faults::inject_external_delete;
-#[cfg(any(test, feature = "test-faults"))]
-pub use faults::FaultPoint;
-#[cfg(not(any(test, feature = "test-faults")))]
-pub(crate) use faults::FaultPoint;
+use crate::store::faults::{fault, FaultPoint};
 
-mod faults;
 mod io_helpers;
 mod model_check;
 pub use model_check::{CheckPlan, Guarantee, RenameCheck};
@@ -176,45 +170,6 @@ impl From<Option<&RenameMap>> for MoveRewrite {
         renames.map_or(MoveRewrite::Verbatim, |map| {
             MoveRewrite::Rewrite(Arc::new(map.clone()))
         })
-    }
-}
-
-/// I/O error with a stable kind for handling and a message for display.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IoError {
-    /// Platform-independent I/O error category.
-    pub kind: io::ErrorKind,
-    /// Human-readable cause.
-    pub message: String,
-}
-
-impl From<io::Error> for IoError {
-    fn from(error: io::Error) -> Self {
-        Self {
-            kind: error.kind(),
-            message: error.to_string(),
-        }
-    }
-}
-
-impl IoError {
-    /// Platform-independent error category for caller dispatch.
-    pub fn kind(&self) -> io::ErrorKind {
-        self.kind
-    }
-}
-
-impl std::fmt::Display for IoError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for IoError {}
-
-impl From<IoError> for io::Error {
-    fn from(error: IoError) -> Self {
-        Self::new(error.kind, error.message)
     }
 }
 
