@@ -24,11 +24,13 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
   });
 
   it("uses the same format-aware literal door for VCS detection and resolution (I-12)", () => {
-    const source = read("crates/tine-core/src/concord_queue.rs");
-    expect(source, "I-12: literal ownership comes from block_regions::parse_document").toContain("block_regions::parse_document");
-    expect(source).not.toContain("let mut fence");
-    for (const name of ["vcs_conflict_markers", "scan_vcs_conflict_markers", "parse_vcs_marker_sides"])
-      expect(source).toMatch(new RegExp(`pub fn ${name}\\([^)]*format: Format`));
+    const scanner = read("crates/tine-core/src/vcs_markers.rs");
+    const parser = read("crates/tine-pagehost/src/concord_queue.rs");
+    expect(scanner, "I-12: literal ownership comes from block_regions::parse_document").toContain("block_regions::parse_document");
+    for (const source of [scanner, parser]) expect(source).not.toContain("let mut fence");
+    for (const name of ["vcs_conflict_markers", "scan_vcs_conflict_markers"])
+      expect(scanner).toMatch(new RegExp(`pub fn ${name}\\([^)]*format: Format`));
+    expect(parser).toMatch(/pub fn parse_vcs_marker_sides\([^)]*format: Format/);
   });
 
   it("constructs n-ary SQL booleans before visits and bounds actual nesting (I-22)", () => {

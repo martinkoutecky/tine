@@ -1,0 +1,262 @@
+pub mod tine_pagehost
+pub mod tine_pagehost::concord_queue
+pub enum tine_pagehost::concord_queue::ConflictSource
+pub tine_pagehost::concord_queue::ConflictSource::DuplicateJournal
+pub tine_pagehost::concord_queue::ConflictSource::DuplicateName
+pub tine_pagehost::concord_queue::ConflictSource::SyncCopy
+pub tine_pagehost::concord_queue::ConflictSource::VcsMarkers
+impl core::clone::Clone for tine_pagehost::concord_queue::ConflictSource
+pub fn tine_pagehost::concord_queue::ConflictSource::clone(&self) -> tine_pagehost::concord_queue::ConflictSource
+impl core::cmp::Eq for tine_pagehost::concord_queue::ConflictSource
+impl core::cmp::PartialEq for tine_pagehost::concord_queue::ConflictSource
+pub fn tine_pagehost::concord_queue::ConflictSource::eq(&self, &tine_pagehost::concord_queue::ConflictSource) -> bool
+impl core::fmt::Debug for tine_pagehost::concord_queue::ConflictSource
+pub fn tine_pagehost::concord_queue::ConflictSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::concord_queue::ConflictSource
+impl core::marker::StructuralPartialEq for tine_pagehost::concord_queue::ConflictSource
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::ConflictSource
+pub fn tine_pagehost::concord_queue::ConflictSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::ConflictSource
+pub fn tine_pagehost::concord_queue::ConflictSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_pagehost::concord_queue::SideRole
+pub tine_pagehost::concord_queue::SideRole::Base
+pub tine_pagehost::concord_queue::SideRole::Mine
+pub tine_pagehost::concord_queue::SideRole::Theirs
+impl core::clone::Clone for tine_pagehost::concord_queue::SideRole
+pub fn tine_pagehost::concord_queue::SideRole::clone(&self) -> tine_pagehost::concord_queue::SideRole
+impl core::cmp::Eq for tine_pagehost::concord_queue::SideRole
+impl core::cmp::PartialEq for tine_pagehost::concord_queue::SideRole
+pub fn tine_pagehost::concord_queue::SideRole::eq(&self, &tine_pagehost::concord_queue::SideRole) -> bool
+impl core::fmt::Debug for tine_pagehost::concord_queue::SideRole
+pub fn tine_pagehost::concord_queue::SideRole::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::concord_queue::SideRole
+impl core::marker::StructuralPartialEq for tine_pagehost::concord_queue::SideRole
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::SideRole
+pub fn tine_pagehost::concord_queue::SideRole::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::SideRole
+pub fn tine_pagehost::concord_queue::SideRole::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::concord_queue::ConflictInventory
+pub tine_pagehost::concord_queue::ConflictInventory::queue: alloc::vec::Vec<tine_pagehost::concord_queue::ConflictObject>
+pub tine_pagehost::concord_queue::ConflictInventory::sync_conflicts: alloc::vec::Vec<tine_core::model::SyncConflict>
+pub tine_pagehost::concord_queue::ConflictInventory::unreadable: alloc::vec::Vec<alloc::string::String>
+pub tine_pagehost::concord_queue::ConflictInventory::vcs_markers: alloc::vec::Vec<tine_pagehost::concord_queue::VcsMarkerConflict>
+impl core::clone::Clone for tine_pagehost::concord_queue::ConflictInventory
+pub fn tine_pagehost::concord_queue::ConflictInventory::clone(&self) -> tine_pagehost::concord_queue::ConflictInventory
+impl core::fmt::Debug for tine_pagehost::concord_queue::ConflictInventory
+pub fn tine_pagehost::concord_queue::ConflictInventory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::ConflictInventory
+pub fn tine_pagehost::concord_queue::ConflictInventory::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::ConflictInventory
+pub fn tine_pagehost::concord_queue::ConflictInventory::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::concord_queue::ConflictObject
+pub tine_pagehost::concord_queue::ConflictObject::block_conflicts: core::option::Option<usize>
+pub tine_pagehost::concord_queue::ConflictObject::id: alloc::string::String
+pub tine_pagehost::concord_queue::ConflictObject::kind: tine_names::identity::PageKind
+pub tine_pagehost::concord_queue::ConflictObject::markers: alloc::vec::Vec<alloc::string::String>
+pub tine_pagehost::concord_queue::ConflictObject::page_name: alloc::string::String
+pub tine_pagehost::concord_queue::ConflictObject::page_path: alloc::string::String
+pub tine_pagehost::concord_queue::ConflictObject::sides: alloc::vec::Vec<tine_pagehost::concord_queue::ConflictSide>
+pub tine_pagehost::concord_queue::ConflictObject::source: tine_pagehost::concord_queue::ConflictSource
+impl core::clone::Clone for tine_pagehost::concord_queue::ConflictObject
+pub fn tine_pagehost::concord_queue::ConflictObject::clone(&self) -> tine_pagehost::concord_queue::ConflictObject
+impl core::fmt::Debug for tine_pagehost::concord_queue::ConflictObject
+pub fn tine_pagehost::concord_queue::ConflictObject::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::ConflictObject
+pub fn tine_pagehost::concord_queue::ConflictObject::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::ConflictObject
+pub fn tine_pagehost::concord_queue::ConflictObject::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::concord_queue::ConflictSide
+pub tine_pagehost::concord_queue::ConflictSide::kind: core::option::Option<tine_names::identity::PageKind>
+pub tine_pagehost::concord_queue::ConflictSide::label: alloc::string::String
+pub tine_pagehost::concord_queue::ConflictSide::path: core::option::Option<alloc::string::String>
+pub tine_pagehost::concord_queue::ConflictSide::role: tine_pagehost::concord_queue::SideRole
+impl core::clone::Clone for tine_pagehost::concord_queue::ConflictSide
+pub fn tine_pagehost::concord_queue::ConflictSide::clone(&self) -> tine_pagehost::concord_queue::ConflictSide
+impl core::fmt::Debug for tine_pagehost::concord_queue::ConflictSide
+pub fn tine_pagehost::concord_queue::ConflictSide::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::ConflictSide
+pub fn tine_pagehost::concord_queue::ConflictSide::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::ConflictSide
+pub fn tine_pagehost::concord_queue::ConflictSide::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::concord_queue::MarkerConflictDiff
+pub tine_pagehost::concord_queue::MarkerConflictDiff::diff: tine_pagehost::sync_diff::SyncConflictDiff
+pub tine_pagehost::concord_queue::MarkerConflictDiff::mine_label: alloc::string::String
+pub tine_pagehost::concord_queue::MarkerConflictDiff::regions: usize
+pub tine_pagehost::concord_queue::MarkerConflictDiff::theirs_label: alloc::string::String
+impl core::clone::Clone for tine_pagehost::concord_queue::MarkerConflictDiff
+pub fn tine_pagehost::concord_queue::MarkerConflictDiff::clone(&self) -> tine_pagehost::concord_queue::MarkerConflictDiff
+impl core::fmt::Debug for tine_pagehost::concord_queue::MarkerConflictDiff
+pub fn tine_pagehost::concord_queue::MarkerConflictDiff::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::MarkerConflictDiff
+pub fn tine_pagehost::concord_queue::MarkerConflictDiff::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::MarkerConflictDiff
+pub fn tine_pagehost::concord_queue::MarkerConflictDiff::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::concord_queue::MarkerSides
+pub tine_pagehost::concord_queue::MarkerSides::base: core::option::Option<alloc::string::String>
+pub tine_pagehost::concord_queue::MarkerSides::mine: alloc::string::String
+pub tine_pagehost::concord_queue::MarkerSides::mine_label: alloc::string::String
+pub tine_pagehost::concord_queue::MarkerSides::regions: usize
+pub tine_pagehost::concord_queue::MarkerSides::suggested: core::option::Option<alloc::string::String>
+pub tine_pagehost::concord_queue::MarkerSides::theirs: alloc::string::String
+pub tine_pagehost::concord_queue::MarkerSides::theirs_label: alloc::string::String
+impl core::clone::Clone for tine_pagehost::concord_queue::MarkerSides
+pub fn tine_pagehost::concord_queue::MarkerSides::clone(&self) -> tine_pagehost::concord_queue::MarkerSides
+impl core::cmp::Eq for tine_pagehost::concord_queue::MarkerSides
+impl core::cmp::PartialEq for tine_pagehost::concord_queue::MarkerSides
+pub fn tine_pagehost::concord_queue::MarkerSides::eq(&self, &tine_pagehost::concord_queue::MarkerSides) -> bool
+impl core::fmt::Debug for tine_pagehost::concord_queue::MarkerSides
+pub fn tine_pagehost::concord_queue::MarkerSides::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::concord_queue::MarkerSides
+pub struct tine_pagehost::concord_queue::VcsMarkerConflict
+pub tine_pagehost::concord_queue::VcsMarkerConflict::kind: tine_names::identity::PageKind
+pub tine_pagehost::concord_queue::VcsMarkerConflict::markers: alloc::vec::Vec<alloc::string::String>
+pub tine_pagehost::concord_queue::VcsMarkerConflict::name: alloc::string::String
+pub tine_pagehost::concord_queue::VcsMarkerConflict::path: alloc::string::String
+impl core::clone::Clone for tine_pagehost::concord_queue::VcsMarkerConflict
+pub fn tine_pagehost::concord_queue::VcsMarkerConflict::clone(&self) -> tine_pagehost::concord_queue::VcsMarkerConflict
+impl core::fmt::Debug for tine_pagehost::concord_queue::VcsMarkerConflict
+pub fn tine_pagehost::concord_queue::VcsMarkerConflict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::concord_queue::VcsMarkerConflict
+pub fn tine_pagehost::concord_queue::VcsMarkerConflict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::VcsMarkerConflict
+pub fn tine_pagehost::concord_queue::VcsMarkerConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_pagehost::concord_queue::decidable_row_count(&[tine_pagehost::sync_diff::DiffRow]) -> usize
+pub fn tine_pagehost::concord_queue::parse_vcs_marker_sides(&str, tine_base::format::Format) -> core::option::Option<tine_pagehost::concord_queue::MarkerSides>
+pub mod tine_pagehost::sync_diff
+pub enum tine_pagehost::sync_diff::Diff3Verdict
+pub tine_pagehost::sync_diff::Diff3Verdict::BothChanged
+pub tine_pagehost::sync_diff::Diff3Verdict::MineOnly
+pub tine_pagehost::sync_diff::Diff3Verdict::TheirsOnly
+impl core::clone::Clone for tine_pagehost::sync_diff::Diff3Verdict
+pub fn tine_pagehost::sync_diff::Diff3Verdict::clone(&self) -> tine_pagehost::sync_diff::Diff3Verdict
+impl core::cmp::Eq for tine_pagehost::sync_diff::Diff3Verdict
+impl core::cmp::PartialEq for tine_pagehost::sync_diff::Diff3Verdict
+pub fn tine_pagehost::sync_diff::Diff3Verdict::eq(&self, &tine_pagehost::sync_diff::Diff3Verdict) -> bool
+impl core::fmt::Debug for tine_pagehost::sync_diff::Diff3Verdict
+pub fn tine_pagehost::sync_diff::Diff3Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::sync_diff::Diff3Verdict
+impl core::marker::StructuralPartialEq for tine_pagehost::sync_diff::Diff3Verdict
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::Diff3Verdict
+pub fn tine_pagehost::sync_diff::Diff3Verdict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::Diff3Verdict
+pub fn tine_pagehost::sync_diff::Diff3Verdict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_pagehost::sync_diff::MergedSource
+pub tine_pagehost::sync_diff::MergedSource::Artifact
+pub tine_pagehost::sync_diff::MergedSource::Computed
+impl core::clone::Clone for tine_pagehost::sync_diff::MergedSource
+pub fn tine_pagehost::sync_diff::MergedSource::clone(&self) -> tine_pagehost::sync_diff::MergedSource
+impl core::cmp::Eq for tine_pagehost::sync_diff::MergedSource
+impl core::cmp::PartialEq for tine_pagehost::sync_diff::MergedSource
+pub fn tine_pagehost::sync_diff::MergedSource::eq(&self, &tine_pagehost::sync_diff::MergedSource) -> bool
+impl core::fmt::Debug for tine_pagehost::sync_diff::MergedSource
+pub fn tine_pagehost::sync_diff::MergedSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::sync_diff::MergedSource
+impl core::marker::StructuralPartialEq for tine_pagehost::sync_diff::MergedSource
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::MergedSource
+pub fn tine_pagehost::sync_diff::MergedSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::MergedSource
+pub fn tine_pagehost::sync_diff::MergedSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_pagehost::sync_diff::RowKind
+pub tine_pagehost::sync_diff::RowKind::Added
+pub tine_pagehost::sync_diff::RowKind::Modified
+pub tine_pagehost::sync_diff::RowKind::Removed
+pub tine_pagehost::sync_diff::RowKind::Unchanged
+impl core::clone::Clone for tine_pagehost::sync_diff::RowKind
+pub fn tine_pagehost::sync_diff::RowKind::clone(&self) -> tine_pagehost::sync_diff::RowKind
+impl core::cmp::Eq for tine_pagehost::sync_diff::RowKind
+impl core::cmp::PartialEq for tine_pagehost::sync_diff::RowKind
+pub fn tine_pagehost::sync_diff::RowKind::eq(&self, &tine_pagehost::sync_diff::RowKind) -> bool
+impl core::fmt::Debug for tine_pagehost::sync_diff::RowKind
+pub fn tine_pagehost::sync_diff::RowKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::sync_diff::RowKind
+impl core::marker::StructuralPartialEq for tine_pagehost::sync_diff::RowKind
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::RowKind
+pub fn tine_pagehost::sync_diff::RowKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::RowKind
+pub fn tine_pagehost::sync_diff::RowKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::sync_diff::BlockView
+pub tine_pagehost::sync_diff::BlockView::child_count: usize
+pub tine_pagehost::sync_diff::BlockView::text: alloc::string::String
+pub tine_pagehost::sync_diff::BlockView::uuid: alloc::string::String
+impl core::clone::Clone for tine_pagehost::sync_diff::BlockView
+pub fn tine_pagehost::sync_diff::BlockView::clone(&self) -> tine_pagehost::sync_diff::BlockView
+impl core::fmt::Debug for tine_pagehost::sync_diff::BlockView
+pub fn tine_pagehost::sync_diff::BlockView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::BlockView
+pub fn tine_pagehost::sync_diff::BlockView::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::BlockView
+pub fn tine_pagehost::sync_diff::BlockView::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::sync_diff::DiffRow
+pub tine_pagehost::sync_diff::DiffRow::children: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
+pub tine_pagehost::sync_diff::DiffRow::id: alloc::string::String
+pub tine_pagehost::sync_diff::DiffRow::kind: tine_pagehost::sync_diff::RowKind
+pub tine_pagehost::sync_diff::DiffRow::merged: core::option::Option<tine_pagehost::sync_diff::MergedProposal>
+pub tine_pagehost::sync_diff::DiffRow::mine: core::option::Option<tine_pagehost::sync_diff::BlockView>
+pub tine_pagehost::sync_diff::DiffRow::suggestion: core::option::Option<alloc::string::String>
+pub tine_pagehost::sync_diff::DiffRow::theirs: core::option::Option<tine_pagehost::sync_diff::BlockView>
+pub tine_pagehost::sync_diff::DiffRow::verdict: core::option::Option<tine_pagehost::sync_diff::Diff3Verdict>
+impl core::clone::Clone for tine_pagehost::sync_diff::DiffRow
+pub fn tine_pagehost::sync_diff::DiffRow::clone(&self) -> tine_pagehost::sync_diff::DiffRow
+impl core::fmt::Debug for tine_pagehost::sync_diff::DiffRow
+pub fn tine_pagehost::sync_diff::DiffRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::DiffRow
+pub fn tine_pagehost::sync_diff::DiffRow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::DiffRow
+pub fn tine_pagehost::sync_diff::DiffRow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::sync_diff::MergeRefused
+pub tine_pagehost::sync_diff::MergeRefused::reason: &'static str
+pub tine_pagehost::sync_diff::MergeRefused::row: alloc::string::String
+impl core::clone::Clone for tine_pagehost::sync_diff::MergeRefused
+pub fn tine_pagehost::sync_diff::MergeRefused::clone(&self) -> tine_pagehost::sync_diff::MergeRefused
+impl core::cmp::Eq for tine_pagehost::sync_diff::MergeRefused
+impl core::cmp::PartialEq for tine_pagehost::sync_diff::MergeRefused
+pub fn tine_pagehost::sync_diff::MergeRefused::eq(&self, &tine_pagehost::sync_diff::MergeRefused) -> bool
+impl core::error::Error for tine_pagehost::sync_diff::MergeRefused
+impl core::fmt::Debug for tine_pagehost::sync_diff::MergeRefused
+pub fn tine_pagehost::sync_diff::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_pagehost::sync_diff::MergeRefused
+pub fn tine_pagehost::sync_diff::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::sync_diff::MergeRefused
+pub struct tine_pagehost::sync_diff::MergedProposal
+pub tine_pagehost::sync_diff::MergedProposal::source: tine_pagehost::sync_diff::MergedSource
+pub tine_pagehost::sync_diff::MergedProposal::text: alloc::string::String
+impl core::clone::Clone for tine_pagehost::sync_diff::MergedProposal
+pub fn tine_pagehost::sync_diff::MergedProposal::clone(&self) -> tine_pagehost::sync_diff::MergedProposal
+impl core::fmt::Debug for tine_pagehost::sync_diff::MergedProposal
+pub fn tine_pagehost::sync_diff::MergedProposal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::MergedProposal
+pub fn tine_pagehost::sync_diff::MergedProposal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::MergedProposal
+pub fn tine_pagehost::sync_diff::MergedProposal::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::sync_diff::PersistedIds
+impl tine_pagehost::sync_diff::PersistedIds
+pub fn tine_pagehost::sync_diff::PersistedIds::new() -> Self
+impl core::default::Default for tine_pagehost::sync_diff::PersistedIds
+pub fn tine_pagehost::sync_diff::PersistedIds::default() -> tine_pagehost::sync_diff::PersistedIds
+pub struct tine_pagehost::sync_diff::SyncConflictDiff
+pub tine_pagehost::sync_diff::SyncConflictDiff::base_rev: alloc::string::String
+pub tine_pagehost::sync_diff::SyncConflictDiff::blocks_identical: bool
+pub tine_pagehost::sync_diff::SyncConflictDiff::conflict_rev: alloc::string::String
+pub tine_pagehost::sync_diff::SyncConflictDiff::merge_base_rev: core::option::Option<alloc::string::String>
+pub tine_pagehost::sync_diff::SyncConflictDiff::mine_pre: core::option::Option<alloc::string::String>
+pub tine_pagehost::sync_diff::SyncConflictDiff::pre_differs: bool
+pub tine_pagehost::sync_diff::SyncConflictDiff::rows: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
+pub tine_pagehost::sync_diff::SyncConflictDiff::theirs_pre: core::option::Option<alloc::string::String>
+pub tine_pagehost::sync_diff::SyncConflictDiff::three_way: bool
+impl core::clone::Clone for tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::SyncConflictDiff::clone(&self) -> tine_pagehost::sync_diff::SyncConflictDiff
+impl core::fmt::Debug for tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::SyncConflictDiff::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::SyncConflictDiff::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::SyncConflictDiff::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_pagehost::sync_diff::TrimmedDiff
+pub tine_pagehost::sync_diff::TrimmedDiff::head: usize
+pub tine_pagehost::sync_diff::TrimmedDiff::rows: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
+pub tine_pagehost::sync_diff::TrimmedDiff::tail: usize
+pub fn tine_pagehost::sync_diff::diff3_docs(&tine_core::doc::Document, &tine_core::doc::Document, &tine_core::doc::Document, core::option::Option<&tine_core::doc::Document>) -> tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::diff_blocks(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock]) -> alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
+pub fn tine_pagehost::sync_diff::diff_blocks_trimmed(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], usize, usize, &mut tine_pagehost::sync_diff::PersistedIds) -> core::option::Option<tine_pagehost::sync_diff::TrimmedDiff>
+pub fn tine_pagehost::sync_diff::diff_docs(&tine_core::doc::Document, &tine_core::doc::Document) -> tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::merge_blocks3(core::option::Option<&[tine_core::doc::DocBlock]>, &[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], core::option::Option<&[tine_core::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<tine_core::doc::DocBlock>, tine_pagehost::sync_diff::MergeRefused>

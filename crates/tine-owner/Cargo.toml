@@ -19,6 +19,7 @@ ts = ["dep:ts-rs"]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
+tine-pagehost = { path = "../tine-pagehost" }
 tine-files = { path = "../tine-files" }
 tine-graph-features = { path = "../tine-graph-features" }
 tine-interface = { path = "../tine-interface" }

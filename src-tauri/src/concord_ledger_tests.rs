@@ -264,12 +264,12 @@ fn save(slot: &GraphSlot, rel: &str, text: &str) {
 
 /// The pre-selection a user would confirm: each row's suggestion, and for
 /// rows without one, keep both sides.
-fn preselected(diff: &tine_core::sync_diff::SyncConflictDiff) -> HashMap<String, String> {
+fn preselected(diff: &tine_pagehost::sync_diff::SyncConflictDiff) -> HashMap<String, String> {
     diff.rows
         .iter()
         .map(|row| {
             let choice = row.suggestion.clone().unwrap_or_else(|| {
-                if matches!(row.kind, tine_core::sync_diff::RowKind::Unchanged) {
+                if matches!(row.kind, tine_pagehost::sync_diff::RowKind::Unchanged) {
                     "mine".to_owned()
                 } else {
                     "both".to_owned()

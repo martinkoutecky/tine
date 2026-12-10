@@ -1,5 +1,5 @@
 use super::*;
-use crate::doc;
+use tine_core::doc;
 
 fn diff3_docs(base: &Document, mine: &Document, theirs: &Document) -> SyncConflictDiff {
     super::diff3_docs(base, mine, theirs, None)
@@ -214,7 +214,7 @@ use std::collections::HashMap;
 fn raws(blocks: &[DocBlock]) -> Vec<String> {
     blocks
         .iter()
-        .map(|b| b.raw.lines().next().unwrap_or("").to_string())
+        .map(|b| b.raw().lines().next().unwrap_or("").to_string())
         .collect()
 }
 
@@ -275,14 +275,14 @@ fn merge_keep_both_strips_duplicate_id() {
     assert_eq!(merged.len(), 2);
     // Winner keeps its id::; the pulled-in copy does not.
     assert!(merged[0]
-        .raw
+        .raw()
         .contains("id:: aaaaaaaa-0000-0000-0000-0000000000cd"));
     assert!(
-        !merged[1].raw.contains("id::"),
+        !merged[1].raw().contains("id::"),
         "dup id leaked: {:?}",
-        merged[1].raw
+        merged[1].raw()
     );
-    assert!(merged[1].raw.contains("their text"));
+    assert!(merged[1].raw().contains("their text"));
 }
 
 // --- 3-way (diff3 against a base) ---------------------------------------
@@ -702,7 +702,7 @@ fn diff3_offers_no_merged_body_whose_reparse_would_split() {
         crate::text_merge::merge_disjoint(
             &base.roots[0].raw(),
             &mine.roots[0].raw(),
-            &theirs.roots[0].raw
+            theirs.roots[0].raw()
         )
         .as_deref(),
         Some("alpha\n- beta gamma"),
@@ -718,9 +718,9 @@ fn diff3_offers_no_merged_body_whose_reparse_would_split() {
 /// as two root blocks, so it is refused before Apply ever sees it.
 #[test]
 fn diff3_offers_no_org_merged_body_that_breaks_the_outline() {
-    let base = crate::org::parse_org("* alpha\nXbeta gamma\n");
-    let mine = crate::org::parse_org("* alpha\nbeta gamma\n");
-    let theirs = crate::org::parse_org("* alpha\nX* beta gamma\n");
+    let base = tine_core::org::parse_org("* alpha\nXbeta gamma\n");
+    let mine = tine_core::org::parse_org("* alpha\nbeta gamma\n");
+    let theirs = tine_core::org::parse_org("* alpha\nX* beta gamma\n");
     assert_eq!(base.roots.len(), 1);
     assert_eq!(theirs.roots.len(), 1);
     let d = diff3_docs(&base, &mine, &theirs);
@@ -751,15 +751,15 @@ fn merge3_applies_the_merged_body_and_honors_child_decisions() {
         .expect("the merged decision applies");
     assert_eq!(merged.len(), 1);
     assert!(
-        merged[0].raw.starts_with("Desktop kk"),
+        merged[0].raw().starts_with("Desktop kk"),
         "{:?}",
-        merged[0].raw
+        merged[0].raw()
     );
     assert_eq!(merged[0].children.len(), 1);
     assert!(
-        merged[0].children[0].raw.contains("THERE"),
+        merged[0].children[0].raw().contains("THERE"),
         "{:?}",
-        merged[0].children[0].raw
+        merged[0].children[0].raw()
     );
 }
 
@@ -829,9 +829,9 @@ fn merge3_with_a_base_leaves_the_other_decisions_alone() {
 /// `diff3_overlapping_edits_offer_no_merged_body`) — the only place an
 /// artifact can ever show up.
 fn overlapping() -> (
-    crate::doc::Document,
-    crate::doc::Document,
-    crate::doc::Document,
+    tine_core::doc::Document,
+    tine_core::doc::Document,
+    tine_core::doc::Document,
 ) {
     (
         parse(&format!("- the quick brown fox jumps\n{ID}")),
@@ -898,7 +898,7 @@ fn an_artifact_that_would_split_into_two_blocks_is_not_offered() {
     let (base, mine, theirs) = overlapping();
     let mut forged = parse(&format!("- the quick brown fox leapt\n{ID}"));
     // A body that re-parses as a bullet of its own.
-    forged.roots[0].raw = "leapt\n- and a second bullet".into();
+    forged.roots[0].set_raw("leapt\n- and a second bullet");
     assert!(!merged_body_is_valid(&forged.roots[0].raw(), false));
     let d = diff3_docs_with_artifact(&base, &mine, &theirs, Some(&forged));
     assert!(d.rows[0].merged.is_none());
@@ -981,9 +981,9 @@ fn applying_prefers_the_computed_body_over_the_artifact() {
     )
     .unwrap();
     assert!(
-        merged[0].raw.starts_with("Desktop kk"),
+        merged[0].raw().starts_with("Desktop kk"),
         "{:?}",
-        merged[0].raw
+        merged[0].raw()
     );
 }
 
@@ -1038,7 +1038,7 @@ fn an_artifact_merged_row_keeps_its_children_decisions() {
         &dec,
     )
     .unwrap();
-    assert!(merged[0].raw.starts_with("the quick brown fox leapt"));
+    assert!(merged[0].raw().starts_with("the quick brown fox leapt"));
     assert_eq!(raws(&merged[0].children), vec!["the child line THERE"]);
 }
 
@@ -1421,7 +1421,7 @@ fn all_raws(blocks: &[DocBlock]) -> Vec<String> {
     let mut out = Vec::new();
     let mut pending: Vec<&DocBlock> = blocks.iter().rev().collect();
     while let Some(b) = pending.pop() {
-        out.push(b.raw.lines().next().unwrap_or("").to_string());
+        out.push(b.raw().lines().next().unwrap_or("").to_string());
         pending.extend(b.children.iter().rev());
     }
     out
@@ -1515,7 +1515,7 @@ fn gh901_a_moved_block_keeps_its_id_under_the_opening_choices() {
     fn has_id(blocks: &[DocBlock], id: &str) -> bool {
         blocks
             .iter()
-            .any(|b| b.raw.contains(id) || has_id(&b.children, id))
+            .any(|b| b.raw().contains(id) || has_id(&b.children, id))
     }
     assert!(has_id(&merged, id), "{:?}", all_raws(&merged));
 }

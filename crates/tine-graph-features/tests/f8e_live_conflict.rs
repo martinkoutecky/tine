@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 use crate::test_host_writer::{HostWriter, SaveRefused};
 use std::sync::Arc;
 use tine_core::model::PageDto;
-use tine_core::sync_diff::{DiffRow, RowKind};
 use tine_graph_features::live_conflict::{live_conflict_diff, merge_live_conflict, ABSENT};
 use tine_names::PageId;
+use tine_pagehost::sync_diff::{DiffRow, RowKind};
 use tine_store::{ApplyRefusal, EditKind, FileRev, SaveBase, Store, Why};
 
 const PAGE: &str = "pages/Desk.md";
@@ -111,7 +111,7 @@ fn preselected(rows: &[DiffRow], out: &mut HashMap<String, String>) {
     }
 }
 
-fn decisions(diff: &tine_core::sync_diff::SyncConflictDiff) -> HashMap<String, String> {
+fn decisions(diff: &tine_pagehost::sync_diff::SyncConflictDiff) -> HashMap<String, String> {
     let mut out = HashMap::new();
     preselected(&diff.rows, &mut out);
     out
