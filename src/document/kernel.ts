@@ -170,8 +170,10 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   const parser = (call: () => string): string => {
     try { return call(); } catch (error) { throw new OutlineParserFault(error); }
   };
+  let shown = new Set<string>();
   const ask = (reads: readonly OutlineRead[] | null) => {
     const pages = names.map((name) => outlinePage(name, reads, edited)).filter((p) => p !== null);
+    shown = new Set(pages.flatMap((p) => Object.keys(p.blocks)));
     return JSON.parse(parser(() => outlineApply(JSON.stringify({ pages, verb, keys: keySource(), hide: editorHidePolicy(hide) }))));
   };
   let answer;
@@ -198,6 +200,9 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
     transfers: change.transfers ?? [],
     movedIds: change.moved_ids,
   };
+  // The kernel writes over a loaded block only if it was shown that block.
+  const { byId } = unwrap(doc);
+  if (result.pages.some((p) => p.upserts.some((u) => byId[u.key] && !shown.has(u.key)))) return { refused: "no_outline_step" };
   return bodyStructureChangeAllowed(verb, result) ? result : { refused: "no_outline_step" };
 }
 
