@@ -1117,7 +1117,7 @@ pub(crate) fn absorb(
 }
 
 /// The text without its `id::` row.
-pub(crate) fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> String {
+fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> String {
     let hide = HidePolicy::Keys {
         keys: vec!["id".into()],
         norm: false,
@@ -1125,76 +1125,115 @@ pub(crate) fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> Str
     split_with(raw, is_org, regions, &hide).visible
 }
 
-/// Reattach a clipboard block's properties and LOGBOOK in the destination
-/// format, using its source parse for what may travel.
-pub(crate) fn pasted(
-    raw: &str,
-    from_org: bool,
-    to_org: bool,
-    keep_ids: bool,
-    regions: &BlockRegions,
-) -> Result<String, Refusal> {
-    if regions.quarantined {
-        return Err(Refusal::Unparseable);
+/// One clipboard block, read once for the insertion kernel: its IDs, fold and
+/// text in the destination format. The parse stays here. O(block bytes) per reading.
+pub(crate) struct Pasted<'a> {
+    raw: std::borrow::Cow<'a, str>,
+    org: bool,
+    regions: BlockRegions,
+}
+
+impl<'a> Pasted<'a> {
+    /// Reads the block, returning `None` if the parser quarantines its text.
+    pub(crate) fn read(raw: &'a str, org: bool) -> Option<Self> {
+        let regions = block_regions::parse(raw, org);
+        let raw = raw.into();
+        (!regions.quarantined).then_some(Self { raw, org, regions })
     }
-    if from_org == to_org {
-        return Ok(if keep_ids {
-            raw.to_owned()
-        } else {
-            without_id(raw, from_org, regions)
-        });
+
+    /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
+    pub(crate) fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
+        self.regions.id_values(false)
     }
-    let parts = split_with(raw, from_org, regions, &HidePolicy::All);
-    let mut rows: Vec<_> = regions
-        .properties
-        .iter()
-        .filter(|p| p.primary && (keep_ids || !p.key.eq_ignore_ascii_case("id")))
-        .map(|p| {
-            let written = &raw[p.value_range.0..p.line.1];
-            let value = written
-                .strip_suffix("\r\n")
-                .or_else(|| written.strip_suffix('\n'))
-                .unwrap_or(written)
-                .trim_start_matches(is_js_whitespace);
-            let key = &p.key;
-            if to_org {
-                format!(":{key}: {value}")
-            } else {
-                format!("{key}:: {value}")
-            }
-        })
-        .collect();
-    if block_regions::may_have_logbook(&parts.hidden) {
-        let hidden = block_regions::parse(&parts.hidden, false);
-        if hidden.quarantined {
+
+    /// Whether the first primary ID row has a value, and distinct nonempty primary IDs in source order.
+    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
+        self.regions.primary_ids()
+    }
+
+    /// Removes the removable ID rows and reads the resulting text for its remaining primary IDs.
+    pub(crate) fn remove_ids(&mut self) -> Vec<String> {
+        self.raw = without_id(&self.raw, self.org, &self.regions).into();
+        self.regions = block_regions::parse(&self.raw, self.org);
+        self.regions.primary_ids().1
+    }
+
+    /// Whether a primary collapsed row says `true`.
+    pub(crate) fn collapsed(&self) -> bool {
+        self.regions.collapsed()
+    }
+
+    /// The text as it stands.
+    pub(crate) fn into_raw(self) -> String {
+        self.raw.into_owned()
+    }
+
+    /// Reattaches properties and LOGBOOK in the destination format, using the
+    /// source reading to decide which rows can travel.
+    pub(crate) fn translated(&self, to_org: bool, keep_ids: bool) -> Result<String, Refusal> {
+        let (raw, from_org, regions) = (self.raw.as_ref(), self.org, &self.regions);
+        if regions.quarantined {
             return Err(Refusal::Unparseable);
         }
-        rows.extend(
-            hidden
-                .drawers
-                .iter()
-                .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
-                .map(|d| {
-                    d.range
-                        .slice(&parts.hidden)
-                        .trim_end_matches(['\r', '\n'])
-                        .to_owned()
-                }),
-        );
+        if from_org == to_org {
+            return Ok(if keep_ids {
+                raw.to_owned()
+            } else {
+                without_id(raw, from_org, regions)
+            });
+        }
+        let parts = split_with(raw, from_org, regions, &HidePolicy::All);
+        let mut rows: Vec<_> = regions
+            .properties
+            .iter()
+            .filter(|p| p.primary && (keep_ids || !p.key.eq_ignore_ascii_case("id")))
+            .map(|p| {
+                let written = &raw[p.value_range.0..p.line.1];
+                let value = written
+                    .strip_suffix("\r\n")
+                    .or_else(|| written.strip_suffix('\n'))
+                    .unwrap_or(written)
+                    .trim_start_matches(is_js_whitespace);
+                let key = &p.key;
+                if to_org {
+                    format!(":{key}: {value}")
+                } else {
+                    format!("{key}:: {value}")
+                }
+            })
+            .collect();
+        if block_regions::may_have_logbook(&parts.hidden) {
+            let hidden = block_regions::parse(&parts.hidden, false);
+            if hidden.quarantined {
+                return Err(Refusal::Unparseable);
+            }
+            rows.extend(
+                hidden
+                    .drawers
+                    .iter()
+                    .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
+                    .map(|d| {
+                        d.range
+                            .slice(&parts.hidden)
+                            .trim_end_matches(['\r', '\n'])
+                            .to_owned()
+                    }),
+            );
+        }
+        if rows.is_empty() {
+            return Ok(parts.visible);
+        }
+        let hidden = rows.join("\n");
+        let visible = if to_org || block_regions::may_have_logbook(&hidden) {
+            block_regions::parse(&parts.visible, to_org)
+        } else {
+            BlockRegions::default()
+        };
+        if visible.quarantined {
+            return Err(Refusal::Unparseable);
+        }
+        join_with(&parts.visible, &hidden, to_org, &visible).map_err(|_| Refusal::Unparseable)
     }
-    if rows.is_empty() {
-        return Ok(parts.visible);
-    }
-    let hidden = rows.join("\n");
-    let visible = if to_org || block_regions::may_have_logbook(&hidden) {
-        block_regions::parse(&parts.visible, to_org)
-    } else {
-        BlockRegions::default()
-    };
-    if visible.quarantined {
-        return Err(Refusal::Unparseable);
-    }
-    join_with(&parts.visible, &hidden, to_org, &visible).map_err(|_| Refusal::Unparseable)
 }
 
 /// Set or clear the block's own list type using parser-owned metadata placement.
@@ -1268,10 +1307,10 @@ mod tests {
             (true, false, "Title\nid:: test-id"),
         ];
         for (from, removable, raw) in rows {
-            let regions = block_regions::parse(raw, from);
-            let visible = split_with(raw, from, &regions, &HidePolicy::All).visible;
+            let text = Pasted::read(raw, from).unwrap();
+            let visible = split_with(raw, from, &text.regions, &HidePolicy::All).visible;
             for to in [false, true] {
-                let result = pasted(raw, from, to, false, &regions).unwrap();
+                let result = text.translated(to, false).unwrap();
                 if removable {
                     assert!(
                         !block_regions::parse(&result, to)

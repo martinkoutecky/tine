@@ -1,7 +1,7 @@
 //! Outline insertion, shared by the window and command line.
 use super::*;
 use crate::block_regions;
-use std::{borrow::Cow, collections::HashSet};
+use std::collections::HashSet;
 
 /// Whether the incoming text is an import, private copy or eligible cut.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,9 +25,7 @@ pub enum HostRule {
 
 struct Incoming<'a> {
     node: &'a OutlineNode,
-    raw: Cow<'a, str>,
-    org: bool,
-    regions: block_regions::BlockRegions,
+    text: editor_text::Pasted<'a>,
     first_has_id: bool,
     ids: Vec<String>,
 }
@@ -35,9 +33,7 @@ struct Incoming<'a> {
 impl Incoming<'_> {
     fn remove_held(&mut self, held: &HashSet<String>) {
         if self.ids.iter().any(|id| held.contains(id)) {
-            self.raw = editor_text::without_id(&self.raw, self.org, &self.regions).into();
-            self.regions = block_regions::parse(&self.raw, self.org);
-            self.ids = self.regions.primary_ids().1;
+            self.ids = self.text.remove_ids();
         }
     }
 }
@@ -61,13 +57,9 @@ pub fn paste_ids(nodes: &[OutlineNode], org: bool) -> Option<Vec<String>> {
     let mut seen = HashSet::new();
     let mut ids = Vec::new();
     for (node, _, from_org) in paste_nodes(nodes, 0, org) {
-        let regions = block_regions::parse(&node.raw, from_org);
-        if regions.quarantined {
-            return None;
-        }
+        let text = editor_text::Pasted::read(&node.raw, from_org)?;
         ids.extend(
-            regions
-                .id_values(false)
+            text.id_claims()
                 .filter(|id| !id.is_empty() && seen.insert(id.clone())),
         );
     }
@@ -215,20 +207,15 @@ pub(super) fn insert_outline(
         if depth >= OUTLINE_MAX_DEPTH {
             return Err(Reason::DepthCap);
         }
-        let regions = block_regions::parse(&node.raw, from_org);
-        if regions.quarantined {
-            return Err(Reason::Unparseable);
-        }
+        let text = editor_text::Pasted::read(&node.raw, from_org).ok_or(Reason::Unparseable)?;
         let (first_has_id, ids) = if source == Source::Copy {
             (false, Vec::new())
         } else {
-            regions.primary_ids()
+            text.primary_ids()
         };
         let mut block = Incoming {
             node,
-            org: from_org,
-            raw: Cow::Borrowed(&node.raw),
-            regions,
+            text,
             first_has_id,
             ids,
         };
@@ -325,12 +312,15 @@ pub(super) fn insert_outline(
             children.push(create(cx, t, incoming, source, inherited, ids, None)?);
         }
         let org = cx.txs[t].base.format.is_org();
-        let mut raw = if source == Source::Imported {
+        if source == Source::Imported {
             block.remove_held(ids);
             ids.extend(block.ids);
-            block.raw.into_owned()
+        }
+        let source_collapsed = block.text.collapsed();
+        let mut raw = if source == Source::Imported {
+            block.text.into_raw()
         } else {
-            editor_text::pasted(&block.raw, block.org, org, keeping, &block.regions)?
+            block.text.translated(org, keeping)?
         };
         if let Some((_, hidden)) = host {
             raw = editor_text::join(&raw, hidden, org).map_err(|_| Reason::Unparseable)?;
@@ -342,7 +332,7 @@ pub(super) fn insert_outline(
         let collapsed = if block.node.format.is_none() && (host.is_some() || inherited.is_some()) {
             block_regions::is_collapsed(&raw, org)
         } else {
-            block.regions.collapsed()
+            source_collapsed
         };
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);

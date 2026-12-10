@@ -19,7 +19,8 @@ describe("OG-P11 parser ownership", () => {
     const path = "src/document/edits/paste.ts";
     expect(structuralRegexes(readFileSync(path, "utf8"))).toEqual([]);
     expect(callsImported(path, "pasteIds", "src/render/parse")).toBe(true);
-    expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("block_regions::parse(&node.raw, from_org)");
+    expect(readFileSync("crates/tine-outline/src/outline/insert.rs", "utf8")).toContain("editor_text::Pasted::read(&node.raw, from_org)");
+    expect(readFileSync("crates/tine-outline/src/editor_text.rs", "utf8")).toContain("let regions = block_regions::parse(raw, org);");
   });
   it("detects an ASCII property scanner planted back in the client", () => {
     expect(structuralRegexes("const key = /^([A-Za-z0-9_]+)::/.exec(raw);")).toHaveLength(1);
