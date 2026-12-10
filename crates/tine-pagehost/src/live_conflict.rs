@@ -19,13 +19,13 @@
 use std::collections::HashMap;
 use std::io;
 
+use crate::sync_diff::{self, SyncConflictDiff};
 use sha2::{Digest, Sha256};
 use tine_base::format::Format;
 use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_core::projection::page_dto_document;
 use tine_names::FileId;
-use tine_pagehost::sync_diff::{self, SyncConflictDiff};
 use tine_store::{FileRev, Store};
 
 use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused, read_text};

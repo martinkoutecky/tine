@@ -26,7 +26,7 @@ export type OutlineRefusal =
 export type OutlineVerb =
   | { verb: "insert_page_start"; page: string; key: string; raw: string; header: boolean }
   | { verb: "remove_page_header"; key: string; successor?: string | null }
-  | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; reuse?: string }
+  | { verb: "insert_outline"; place: OutlinePlace; blocks: readonly OutlineNode[]; live_ids?: string[]; source?: "imported" | "copy" | "move"; host?: OutlineHostRule; host_referenced?: boolean }
   | { verb: "split"; key: string; raw_offset: number; editor_text?: string; force_child: boolean; children_visible: boolean; keep_start_in_scope: boolean; intent?: "tail_to_first_child" }
   | { verb: "merge"; survivor: string; absorbed: string; absorbed_referenced: boolean }
   | { verb: "merge_many"; survivor: string; absorbed: string[]; referenced: string[] }
@@ -44,6 +44,7 @@ export type OutlineVerb =
 export type OutlinePlace =
   | { at: "before" | "after" | "last_child"; key: string }
   | { at: "slot"; parent: string | null; page: string; index: number };
+export type OutlineHostRule = "keep" | "if_empty" | "if_blank";
 
 interface Upsert { key: string; raw: string; children: string[]; collapsed?: boolean }
 interface PagePatch { name: string; roots?: string[]; header?: [string | null, string]; upserts: Upsert[]; deleted: string[]; kinds: EditKind[] }
@@ -59,6 +60,8 @@ export interface OutlineChange {
   keysUsed: number;
   /** `[source, destination]` pages blocks moved between: the host transfers. */
   transfers: [string, string][];
+  /** Source IDs of an admitted cut, present even for a cut without IDs. */
+  movedIds?: string[];
 }
 
 /** A block a verb reads, and whether it reads its subtree (`outline::Read`). */
@@ -175,7 +178,7 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   };
   let answer;
   try {
-    const reads = outlineMarshal.whole || verb.verb === "insert_outline" || verb.verb === "move_to_page_end" ? null : (JSON.parse(parser(() => outlineReads(JSON.stringify(verb)))) as OutlineRead[]);
+    const reads = outlineMarshal.whole || verb.verb === "insert_outline" && (!verb.source || verb.source === "imported") || verb.verb === "move_to_page_end" ? null : (JSON.parse(parser(() => outlineReads(JSON.stringify(verb)))) as OutlineRead[]);
     answer = ask(reads);
     if (reads && answer.refused === "incomplete") {
       outlineMarshal.fallbacks++;
@@ -188,13 +191,14 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
     return { refused: "unparseable" };
   }
   if (answer.refused) return { refused: answer.refused as OutlineRefusal };
-  const change = answer.ok as { pages: PagePatch[]; focus: { key: string; raw_offset: number | null } | null; notices: OutlineNotice[]; keys_used: number; transfers?: [string, string][] };
+  const change = answer.ok as { pages: PagePatch[]; focus: { key: string; raw_offset: number | null } | null; notices: OutlineNotice[]; keys_used: number; transfers?: [string, string][]; moved_ids?: string[] };
   const result: OutlineChange = {
     pages: change.pages,
     focus: change.focus && { key: change.focus.key, editorOffset: change.focus.raw_offset === null ? null : answer.editor_offset },
     notices: change.notices,
     keysUsed: change.keys_used,
     transfers: change.transfers ?? [],
+    movedIds: change.moved_ids,
   };
   // The kernel writes over a loaded block only if it was shown that block.
   const { byId } = unwrap(doc);

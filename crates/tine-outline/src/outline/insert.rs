@@ -1,6 +1,70 @@
-//! Imported-forest insertion, shared by the window and command line.
+//! Outline insertion, shared by the window and command line.
 use super::*;
 use crate::block_regions;
+use std::collections::HashSet;
+
+/// Whether the incoming text is an import, private copy or eligible cut.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    #[default]
+    Imported,
+    Copy,
+    Move,
+}
+
+/// When insertion beside a childless host may replace it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostRule {
+    #[default]
+    Keep,
+    IfEmpty,
+    IfBlank,
+}
+
+struct Incoming<'a> {
+    node: &'a OutlineNode,
+    text: editor_text::Pasted<'a>,
+    first_has_id: bool,
+    ids: Vec<String>,
+}
+
+impl Incoming<'_> {
+    fn remove_held(&mut self, held: &HashSet<String>) {
+        if self.ids.iter().any(|id| held.contains(id)) {
+            self.ids = self.text.remove_ids();
+        }
+    }
+}
+
+fn paste_nodes(
+    nodes: &[OutlineNode],
+    first: usize,
+    org: bool,
+) -> impl Iterator<Item = (&OutlineNode, usize, bool)> {
+    let mut pending: Vec<_> = nodes.iter().rev().map(|n| (n, first)).collect();
+    std::iter::from_fn(move || {
+        let (node, depth) = pending.pop()?;
+        pending.extend(node.children.iter().rev().map(|n| (n, depth + 1)));
+        Some((node, depth, node.format.map_or(org, Format::is_org)))
+    })
+}
+
+/// Distinct ID claims to look up before insertion, including non-primary rows.
+/// O(pasted bytes). A quarantined node refuses the whole lookup.
+pub fn paste_ids(nodes: &[OutlineNode], org: bool) -> Option<Vec<String>> {
+    let mut seen = HashSet::new();
+    let mut ids = Vec::new();
+    for (node, _, from_org) in paste_nodes(nodes, 0, org) {
+        let text = editor_text::Pasted::read(&node.raw, from_org)?;
+        ids.extend(
+            text.id_claims()
+                .filter(|id| !id.is_empty() && seen.insert(id.clone())),
+        );
+    }
+    Some(ids)
+}
 
 #[cfg(test)]
 mod tests {
@@ -27,21 +91,17 @@ mod tests {
 
     #[test]
     fn imported_forests_check_depth_before_creating_any_blocks() {
-        let mut node = OutlineNode {
-            raw: "leaf".into(),
-            children: vec![],
-        };
+        let mut node = OutlineNode::new("leaf".into(), vec![]);
         for _ in 1..OUTLINE_MAX_DEPTH {
-            node = OutlineNode {
-                raw: "parent".into(),
-                children: vec![node],
-            };
+            node = OutlineNode::new("parent".into(), vec![node]);
         }
         let mut verb = Verb::InsertOutline {
             place: Place::After { key: "a".into() },
             blocks: vec![node],
             live_ids: vec![],
-            reuse: None,
+            source: Source::Imported,
+            host: HostRule::Keep,
+            host_referenced: false,
         };
         assert_eq!(
             apply(&[page()], &verb, &Default::default())
@@ -63,12 +123,11 @@ mod tests {
         let uuid = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
         let verb = Verb::InsertOutline {
             place: Place::After { key: "a".into() },
-            blocks: vec![OutlineNode {
-                raw: format!("new\nid:: {uuid}"),
-                children: vec![],
-            }],
+            blocks: vec![OutlineNode::new(format!("new\nid:: {uuid}"), vec![])],
             live_ids: vec![uuid.to_uppercase()],
-            reuse: None,
+            source: Source::Imported,
+            host: HostRule::Keep,
+            host_referenced: false,
         };
         let mut p = page();
         p.frozen = true;
@@ -86,17 +145,42 @@ mod tests {
         let change = apply(&[p], &verb, &Default::default()).unwrap();
         assert!(change.pages[0].upserts.iter().any(|b| b.raw == "new"));
     }
+
+    #[test]
+    fn moved_keys_distinct() {
+        let id = "6512bd43-d9ca-0e3b-7f7a-1a2b3c4d5e6f";
+        let mut first = OutlineNode::new("One".into(), vec![]);
+        first.key = Some(id.into());
+        let second = OutlineNode::new(format!("Two\nid:: {id}"), vec![]);
+        let verb = Verb::InsertOutline {
+            place: Place::After { key: "a".into() },
+            blocks: vec![first, second],
+            live_ids: vec![],
+            source: Source::Move,
+            host: HostRule::Keep,
+            host_referenced: false,
+        };
+        let mut p = page();
+        let change = apply(&[p.clone()], &verb, &Default::default()).unwrap();
+        change.apply_to(&mut p);
+        assert_eq!(change.moved_ids, Some(vec![id.into()]));
+        assert_eq!(p.roots[2], id);
+        assert_ne!(p.roots[1], id);
+        assert_eq!(p.blocks[&p.roots[1]].raw, "One");
+        assert_eq!(p.blocks[id].raw, format!("Two\nid:: {id}"));
+    }
 }
 
-/// The window's createOutline / insertOutlineBeside / insertOutlineChildren.
-/// Keys are allocated in pre-order; identity collision checks follow the old
-/// child-first import order. Every descendant inherits from the same anchor.
+/// Insert a forest, deciding which IDs travel and whether to replace the host.
+/// Imported IDs are reserved in creation order, before host and list metadata.
 pub(super) fn insert_outline(
     cx: &mut Cx,
     place: &Place,
     nodes: &[OutlineNode],
     live_ids: &[String],
-    reuse: Option<&str>,
+    mut source: Source,
+    host: HostRule,
+    host_referenced: bool,
 ) -> Result<(), Reason> {
     let (t, parent, anchor) = match place {
         Place::Before { key } | Place::After { key } => {
@@ -114,15 +198,42 @@ pub(super) fn insert_outline(
     };
     cx.writable(t)?;
     let first = parent.as_deref().map_or(0, |p| cx.txs[t].depth_of(p) + 1);
-    let mut pending: Vec<_> = nodes.iter().map(|n| (n, first)).collect();
-    while let Some((node, depth)) = pending.pop() {
+    let imported = source == Source::Imported;
+    let org = cx.txs[t].base.format.is_org();
+    let mut live: HashSet<_> = live_ids.iter().map(|id| id.to_lowercase()).collect();
+    let mut moved = HashSet::new();
+    let mut incoming = Vec::new();
+    for (node, depth, from_org) in paste_nodes(nodes, first, org) {
         if depth >= OUTLINE_MAX_DEPTH {
             return Err(Reason::DepthCap);
         }
-        pending.extend(node.children.iter().map(|n| (n, depth + 1)));
+        let text = editor_text::Pasted::read(&node.raw, from_org).ok_or(Reason::Unparseable)?;
+        let (first_has_id, ids) = if source == Source::Copy {
+            (false, Vec::new())
+        } else {
+            text.primary_ids()
+        };
+        let mut block = Incoming {
+            node,
+            text,
+            first_has_id,
+            ids,
+        };
+        if imported {
+            block.remove_held(&live);
+        } else if source == Source::Move
+            && block.ids.iter().any(|id| {
+                !crate::removal_refs::is_block_uuid(id)
+                    || live.contains(id)
+                    || !moved.insert(id.clone())
+            })
+        {
+            source = Source::Copy;
+        }
+        incoming.push(block);
     }
     let list = cx.txs[t].siblings(parent.as_deref())?;
-    let at = match place {
+    let mut at = match place {
         Place::Before { key } | Place::After { key } => {
             list.iter()
                 .position(|k| k == key)
@@ -133,98 +244,153 @@ pub(super) fn insert_outline(
         Place::Slot { index, .. } if *index <= list.len() => *index,
         _ => return Err(Reason::Incomplete),
     };
-    let format = cx.txs[t].base.format;
     let inherited = anchor
+        .filter(|_| imported)
         .map(|k| {
             let b = cx.txs[t].block(k).ok_or(Reason::Incomplete)?;
-            Ok::<_, Reason>(own_list_type(&b.raw, format.is_org()))
+            Ok::<_, Reason>(own_list_type(&b.raw, org))
         })
         .transpose()?
         .flatten();
-    let hidden = if let Some(key) = reuse {
-        let b = cx.txs[t].block(key).ok_or(Reason::Incomplete)?;
-        if nodes.is_empty()
-            || !b.children.is_empty()
-            || list.get(at).map(String::as_str) != Some(key)
-        {
-            return Err(Reason::Incomplete);
+    let replacement = match place {
+        Place::Before { key } | Place::After { key } if host != HostRule::Keep => {
+            let b = cx.txs[t].block(key).ok_or(Reason::Incomplete)?;
+            (b.children.is_empty()
+                && (host != HostRule::IfBlank || editor_text::js_blank(&b.raw))
+                && (imported
+                    || !host_referenced
+                        && !block_regions::block_id(&b.raw, org).is_some_and(|id| !id.is_empty())))
+            .then(|| editor_text::reusable_host(&b.raw, org))
+            .flatten()
+            .map(|hidden| (key.as_str(), hidden))
         }
-        Some(editor_text::reusable_host(&b.raw, format.is_org()).ok_or(Reason::Incomplete)?)
-    } else {
-        None
+        _ => None,
     };
-    let mut ids: std::collections::HashSet<String> =
-        live_ids.iter().map(|id| id.to_lowercase()).collect();
-    for page in cx.pages {
-        for block in page.blocks.values() {
-            if let Some(id) = block_regions::block_id(&block.raw, page.format.is_org()) {
-                ids.insert(id.to_lowercase());
+    if imported {
+        for page in cx.pages {
+            for block in page.blocks.values() {
+                if let Some(id) = block_regions::block_id(&block.raw, page.format.is_org()) {
+                    live.insert(id.to_lowercase());
+                }
             }
         }
     }
-    fn create(
+    let keeping = source == Source::Move;
+    let ids = if keeping { &mut moved } else { &mut live };
+    fn create<'a>(
         cx: &mut Cx,
         t: usize,
-        node: &OutlineNode,
+        incoming: &mut impl Iterator<Item = Incoming<'a>>,
+        source: Source,
         inherited: Option<&str>,
-        ids: &mut std::collections::HashSet<String>,
+        ids: &mut HashSet<String>,
         host: Option<(&str, &str)>,
     ) -> Result<Key, Reason> {
-        let key = host.map_or_else(|| cx.fresh_key(), |(key, _)| key.to_string());
+        let mut block = incoming.next().ok_or(Reason::Incomplete)?;
+        let keeping = source == Source::Move;
+        let key = if let Some((key, _)) = host {
+            key.to_owned()
+        } else if keeping {
+            let key = if block.first_has_id {
+                block.ids.first().cloned()
+            } else {
+                block
+                    .node
+                    .key
+                    .clone()
+                    .filter(|key| !ids.contains(&key.to_lowercase()))
+            };
+            key.unwrap_or_else(|| cx.fresh_key())
+        } else {
+            cx.fresh_key()
+        };
         if host.is_none() && cx.pages.iter().any(|p| p.blocks.contains_key(&key)) {
             return Err(Reason::Incomplete);
         }
         let mut children = Vec::new();
-        for child in &node.children {
-            children.push(create(cx, t, child, inherited, ids, None)?);
+        for _ in &block.node.children {
+            children.push(create(cx, t, incoming, source, inherited, ids, None)?);
         }
-        let format = cx.txs[t].base.format;
-        let mut raw = node.raw.clone();
-        if let Some(id) = block_regions::block_id(&raw, format.is_org()) {
-            if !ids.insert(id.to_lowercase()) {
-                raw = editor_text::without_id(&raw, format.is_org());
-            }
+        let org = cx.txs[t].base.format.is_org();
+        if source == Source::Imported {
+            block.remove_held(ids);
+            ids.extend(block.ids);
         }
+        let source_collapsed = block.text.collapsed();
+        let mut raw = if source == Source::Imported {
+            block.text.into_raw()
+        } else {
+            block.text.translated(org, keeping)?
+        };
         if let Some((_, hidden)) = host {
-            raw = editor_text::join(&raw, hidden, format.is_org())
-                .map_err(|_| Reason::Unparseable)?;
+            raw = editor_text::join(&raw, hidden, org).map_err(|_| Reason::Unparseable)?;
         }
+        let inherited = inherited.filter(|_| own_list_type(&raw, org).is_none());
         if let Some(value) = inherited {
-            if own_list_type(&raw, format.is_org()).is_none() {
-                raw = editor_text::with_list_type(&raw, format.is_org(), Some(value))?;
-            }
+            raw = editor_text::with_list_type(&raw, org, Some(value))?;
         }
-        let collapsed = block_regions::is_collapsed(&raw, format.is_org());
+        let collapsed = if block.node.format.is_none() && (host.is_some() || inherited.is_some()) {
+            block_regions::is_collapsed(&raw, org)
+        } else {
+            source_collapsed
+        };
         cx.txs[t].insert(key.clone(), Block { raw, children });
         cx.txs[t].collapsed.insert(key.clone(), collapsed);
         Ok(key)
     }
     let mut roots = Vec::new();
-    for (index, node) in nodes.iter().enumerate() {
-        let host = if index == 0 {
-            reuse.zip(hidden.as_deref())
-        } else {
-            None
-        };
-        roots.push(create(cx, t, node, inherited.as_deref(), &mut ids, host)?);
+    let mut incoming = incoming.into_iter();
+    for index in 0..nodes.len() {
+        let reuse = replacement
+            .as_ref()
+            .filter(|_| imported && index == 0)
+            .map(|(key, hidden)| (*key, hidden.as_str()));
+        roots.push(create(
+            cx,
+            t,
+            &mut incoming,
+            source,
+            inherited.as_deref(),
+            ids,
+            reuse,
+        )?);
     }
     if roots.is_empty() {
         return Ok(());
     }
-    let focus = if reuse.is_none() && matches!(place, Place::Before { .. }) {
+    let focus = if replacement.is_none() && matches!(place, Place::Before { .. }) {
         roots.first()
     } else {
         roots.last()
     }
     .cloned();
+    if let Some((key, _)) = &replacement {
+        at -= usize::from(matches!(place, Place::After { .. }));
+        if !imported {
+            cx.txs[t].remove_subtree(key)?;
+        }
+    }
     cx.txs[t]
         .siblings_mut(parent.as_deref())?
-        .splice(at..at + usize::from(reuse.is_some()), roots);
-    cx.txs[t].kind(if reuse.is_some() {
-        &[EditKind::SaveBlock, EditKind::InsertBlocks]
+        .splice(at..at + usize::from(replacement.is_some()), roots);
+    let inserted = if keeping {
+        EditKind::MoveBlocks
     } else {
-        &[EditKind::InsertBlocks]
+        EditKind::InsertBlocks
+    };
+    let replaced = [inserted, EditKind::DeleteBlocks];
+    cx.txs[t].kind(if replacement.is_some() && imported {
+        &[EditKind::SaveBlock, EditKind::InsertBlocks]
+    } else if replacement.is_some() {
+        &replaced
+    } else {
+        std::slice::from_ref(&inserted)
     });
+    if keeping {
+        let mut ids = moved.into_iter().collect::<Vec<_>>();
+        ids.sort_unstable();
+        cx.moved_ids = Some(ids);
+    }
     cx.focus = focus.map(|key| Focus {
         key,
         raw_offset: None,

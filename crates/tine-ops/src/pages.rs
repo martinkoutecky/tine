@@ -12,6 +12,7 @@ use tine_names::Request;
 use tine_base::format::Format;
 use tine_core::refs;
 use tine_names::{FileId, PageId, PageKind, Resolved};
+use tine_store::parsed_text::text_file;
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
 pub use rename_plan::{RenameBlocked, RenameChoice, RenamedPage};
@@ -321,21 +322,6 @@ fn validate_target(ids: &[PageId], expected_path: Option<&str>) -> io::Result<()
 
 fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
     tine_store::parsed_text::read(store, file)
-}
-
-/// Validate a graph text ID accepted by the configured pages or journals area.
-/// Cost O(path length), with no I/O.
-pub fn text_file(store: &Store, rel: &str) -> io::Result<FileId> {
-    let invalid = || error(io::ErrorKind::InvalidInput, "invalid file path");
-    let config = store.config();
-    let (journal, tail) =
-        tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, rel)
-            .ok_or_else(invalid)?;
-    let area = if journal { Area::Journals } else { Area::Pages };
-    let file = store.file_id(area, tail).map_err(|_| invalid())?;
-    tine_store::is_graph_text(&file)
-        .then_some(file)
-        .ok_or_else(invalid)
 }
 
 /// Rename a page and its file-backed namespace descendants in one transaction.
@@ -1286,6 +1272,25 @@ pub fn merge_pages_checked(
         "pages changed repeatedly during merge",
         plan,
     )
+}
+
+/// Merge one stray of a duplicate journal day into the day's canonical file
+/// whole (blocks appended, aliases united) and trash the stray recoverably,
+/// through the file merge [`merge_pages`]. Refuses what
+/// [`tine_pagehost::conflicts::duplicate_day_keeper`] refuses, writing nothing. Cost per plan: the
+/// keeper check and the merge.
+pub fn merge_duplicate_journal_day(
+    store: &Store,
+    host: &PageHost,
+    canonical: &str,
+    stray: &str,
+) -> io::Result<()> {
+    if canonical == stray {
+        return Err(tine_pagehost::conflicts::same_file());
+    }
+    merge_pages_checked(store, host, stray, canonical, || {
+        tine_pagehost::conflicts::duplicate_day_keeper(store, canonical, stray)
+    })
 }
 
 struct Survivor {

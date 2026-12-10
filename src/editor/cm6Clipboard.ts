@@ -2,7 +2,7 @@ import { clipboardEventFlavors } from "./clipboardFlavors";
 import type { EditorView } from "@codemirror/view";
 import { guardedCommands } from "./cm6Commands";
 import { clearClipboardPayload, normalizeClipboardText, peekClipboardPayload, readClipboardText } from "../clipboard";
-import { insertEditorOutline, node, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, type PendingEdit } from "../document";
+import { insertEditorOutline, node, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
 import { startEditing } from "../editorController";
 import { pasteAsLinkEdit } from "../references";
 import { copyBlockLink } from "../components/blockLinkCopy";
@@ -65,15 +65,15 @@ export function cm6Clipboard(ctx: ClipboardContext) {
     const rawAtPaste = v.state.doc.toString(), pageAtPaste = host.page;
     const owner = graphOwner(() => available(v) && v.state.doc.toString() === rawAtPaste
       && node(ctx.id)?.page === pageAtPaste);
-    const insert = (prepared: OutlineNode[] | null) => {
-      if (!prepared?.length || !owner()) return;
+    const insert = (lookup: PasteIdLookup | null) => {
+      if (!lookup || !owner()) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(ctx.id, prepared, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hiddenProperties,
+      const lastId = insertEditorOutline(ctx.id, nodes, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hiddenProperties, lookup,
         tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
       if (!asChildren && lastId && node(lastId)) runGridOutline(ctx.cell, () => startEditing(lastId, node(lastId).raw.length));
     };
-    const prepared = sanitizeOutlineIdsForPaste(ctx.id, nodes);
+    const prepared = lookupOutlinePasteIds(ctx.id, nodes);
     if (prepared instanceof Promise) void prepared.then(insert).catch(error => reportUiFailure("clipboard-association", error));
     else insert(prepared);
   };

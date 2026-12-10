@@ -6,13 +6,13 @@ use std::io;
 use tine_names::Request;
 use tine_store::io_error::store_error;
 
-use tine_core::model::{sync_conflict_base, SyncConflict};
-use tine_core::vcs_markers::vcs_conflict_markers;
-use tine_names::{FileId, PageId, PageKind};
-use tine_pagehost::concord_queue::{
+use crate::concord_queue::{
     decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
     MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
+use tine_core::model::{sync_conflict_base, SyncConflict};
+use tine_core::vcs_markers::vcs_conflict_markers;
+use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Store};
 
 use super::{

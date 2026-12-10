@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use crate::test_host_writer::{HostWriter, SaveRefused};
 use std::sync::Arc;
 use tine_core::model::PageDto;
-use tine_graph_features::live_conflict::{live_conflict_diff, merge_live_conflict, ABSENT};
 use tine_names::PageId;
+use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict, ABSENT};
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
 use tine_store::{ApplyRefusal, EditKind, FileRev, SaveBase, Store, Why};
 

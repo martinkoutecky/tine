@@ -148,7 +148,7 @@ fn journal_preview_failure_is_reported_instead_of_an_empty_preview() {
     fs::write(root.join("journals/2026_06_19.org"), b"- bad \xff\n").unwrap();
     // I-22: the bad file stays listed with its failure, never an empty
     // preview that reads as an empty file, and never hiding the day.
-    let days = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let days = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     let bad = days
         .iter()
         .flat_map(|day| &day.files)

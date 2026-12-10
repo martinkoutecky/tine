@@ -3089,7 +3089,7 @@ impl Graph {
         // A day with more than one file (e.g. a leftover title-named duplicate of
         // a `yyyy_MM_dd` file) must appear ONCE — both files resolve to the same
         // page name, so otherwise the day renders twice. The stray stays visible
-        // via tine_graph_features::journals::journal_conflicts for reconciliation.
+        // via tine_pagehost::journals::journal_conflicts for reconciliation.
         let mut js = dedup_journal_days(&self.current_config().journals_dir, raw);
         js.sort_by_key(|e| std::cmp::Reverse(e.date_key.unwrap_or(0)));
         js

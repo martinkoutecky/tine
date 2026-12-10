@@ -14,14 +14,17 @@ test-faults = []
 
 [dependencies]
 tine-base = { path = "../tine-base" }
+tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 tine-names = { path = "../tine-names" }
 tine-outline = { path = "../tine-outline" }
+tine-store = { path = "../tine-store" }
+tine-text = { path = "../tine-text" }
 serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
 
 [dev-dependencies]
-serde_json = { workspace = true }
-tine-config = { path = "../tine-config" }
 tine-pagehost = { path = ".", features = ["test-faults"] }
 
 [[test]]

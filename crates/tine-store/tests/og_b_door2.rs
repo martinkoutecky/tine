@@ -172,12 +172,12 @@ fn saving_org_conflict_marker_examples_preserves_the_literal_and_allows_the_edit
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
         let id = PageId::from("pages/Examples.org");
-        assert!(tine_graph_features::conflicts::conflict_inventory(&store)
+        assert!(tine_pagehost::conflicts::conflict_inventory(&store)
             .unwrap()
             .vcs_markers
             .is_empty());
         assert!(
-            tine_graph_features::conflicts::vcs_marker_conflict_diff(&store, id.as_str())
+            tine_pagehost::conflicts::vcs_marker_conflict_diff(&store, id.as_str())
                 .unwrap()
                 .is_none()
         );
@@ -233,7 +233,7 @@ fn plain_references_never_match_an_unaccented_prefix_of_an_nfd_grapheme() {
 fn org_real_conflicts_beside_literal_examples_are_inventory_and_resolution_candidates() {
     let _integration_guard = crate::integration_lock();
     use std::collections::HashMap;
-    use tine_graph_features::conflicts;
+    use tine_pagehost::conflicts;
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("pages")).unwrap();
     let literal = "#+BEGIN_EXAMPLE\n<<<<<<< HEAD\n=======\n>>>>>>> demo\n#+END_EXAMPLE\n\n";

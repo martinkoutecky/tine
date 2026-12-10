@@ -490,7 +490,7 @@
    "verb": {
     "verb": "insert_outline",
     "place": {
-     "at": "before",
+     "at": "after",
      "key": "a"
     },
     "blocks": [
@@ -503,7 +503,7 @@
       "children": []
      }
     ],
-    "reuse": "a"
+    "host": "if_empty"
    },
    "expect": {
     "page": {

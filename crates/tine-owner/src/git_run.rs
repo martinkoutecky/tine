@@ -18,7 +18,7 @@
 //! commits are contiguous at the branch tip, none is reachable from any other
 //! ref (pushed, branched, tagged), and the tip has not moved. `run revert`
 //! undoes the agent commits newest first, page by page, through
-//! [`tine_graph_features::run_revert`] and the guarded save.
+//! [`tine_pagehost::run_revert`] and the guarded save.
 //!
 //! The graph's files change only through the page host; this module writes
 //! only `.git` objects, refs and the index entry of the file it committed
@@ -1273,7 +1273,7 @@ pub(crate) fn revert_plan(slot: &impl Binding, id: &RunId) -> Result<Vec<PageSte
 /// later is listed with its error, and the pages saved before it stay
 /// reverted (each one's commit is part of the revert run).
 pub(crate) fn run_revert(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
-    use tine_graph_features::run_revert::{revert_page, RevertStep};
+    use tine_pagehost::run_revert::{revert_page, RevertStep};
     let id = id_arg(args)?;
     // The same pre-write gate as a `--run` write (index lock, repository state).
     check_repository(slot)?;

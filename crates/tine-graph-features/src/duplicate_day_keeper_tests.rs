@@ -2,11 +2,11 @@
 //! keeper file another program delivers after the page host's flush, and the
 //! watcher publishes before the plan, refuses the Settings Merge and the
 //! review's Apply alike, writing nothing.
-use crate::{conflicts, journals};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::{fs, path::Path};
 use tine_names::PageId;
+use tine_pagehost::{conflicts, journals};
 use tine_store::host_write::AFTER_FLUSH;
 use tine_store::{EditKind, PageHost, Store, WatchMode};
 
@@ -164,7 +164,8 @@ fn a_settings_merge_refuses_a_keeper_published_after_its_flush() {
         let day = day();
         day.type_into_stray("only stray, typed");
         day.deliver_after_flush(arrival);
-        let merged = conflicts::merge_duplicate_journal_day(&day.store, &day.host, KEEPER, STRAY);
+        let merged =
+            tine_ops::pages::merge_duplicate_journal_day(&day.store, &day.host, KEEPER, STRAY);
         assert_eq!(
             merged.map_err(|error| error.to_string()),
             Err(REFUSAL.to_owned()),

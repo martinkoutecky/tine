@@ -176,6 +176,7 @@ fn clients_never_operate_on_graph_root_paths() {
     for dir in [
         "src-tauri/src",
         "crates/tine-graph-features/src",
+        "crates/tine-pagehost/src",
         "crates/tine-interface/src",
         "crates/tine-ops/src",
         "crates/tine-owner/src",

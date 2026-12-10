@@ -17,6 +17,7 @@ pub fn apply_with_policy(
         focus: None,
         notices: Vec::new(),
         transfers: Vec::new(),
+        moved_ids: None,
     };
     match verb {
         Verb::InsertPageStart {
@@ -32,8 +33,18 @@ pub fn apply_with_policy(
             place,
             blocks,
             live_ids,
-            reuse,
-        } => insert_outline(&mut cx, place, blocks, live_ids, reuse.as_deref())?,
+            source,
+            host,
+            host_referenced,
+        } => insert_outline(
+            &mut cx,
+            place,
+            blocks,
+            live_ids,
+            *source,
+            *host,
+            *host_referenced,
+        )?,
         Verb::Split {
             key,
             raw_offset,
