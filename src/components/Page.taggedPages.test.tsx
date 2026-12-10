@@ -48,7 +48,7 @@ it("routed tag page lists tagged pages before references, navigates, and refresh
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => ({ ...dto, name: path.includes("Updated") ? "Updated" : "Research", id: path }));
   loadSingle(dto);
   vi.spyOn(backend(), "parseQuery").mockImplementation(async () => ({ query: { anchor: "block", filter: { kind: "and", items: [] }, source: { kind: "builder" } }, view: {} }));
-  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: { anchor: "block", groups: [], total: 0, exceeded: false, report: { supported: true, ran: [], ignored: [] } } }));
+  vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: { anchor: "block", groups: [], total: 0, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } } }));
   let names = ["Zulu", "Alpha"];
   const run = vi.spyOn(backend(), "taggedPages").mockImplementation(async () => ({ rev: "0", answer: result(names) }));
   mainPaneRouter.openPageTarget(pageTarget({ name: dto.name, pageKind: "page" }));

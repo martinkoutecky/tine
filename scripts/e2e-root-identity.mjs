@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { BLOCK_EDITOR } from "./lib/e2e-block-editor.mjs";
 import { answerNativeDialog } from "./lib/e2e-native-dialog.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 import { APP_ID } from "./lib/app-identity.mjs";
@@ -115,13 +116,13 @@ try {
   }
   stage="moving an open folder keeps typed edits in device custody and never recreates the old root";
   await openPageByName(browser,"A");
-  await browser.waitUntil(()=>browser.execute(()=>{
+  await browser.waitUntil(()=>browser.execute(editor=>{
     const block=document.querySelector(".page .ls-block .block-content-wrapper");
     if (!(block instanceof HTMLElement)) return false;
     block.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,cancelable:true,button:0}));
     block.dispatchEvent(new MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0})); block.click();
-    return document.activeElement instanceof HTMLTextAreaElement;
-  }),{timeout:10000});
+    return document.activeElement instanceof HTMLElement && document.activeElement.matches(editor);
+  },BLOCK_EDITOR),{timeout:10000});
   await browser.keys(["End"]);
   fs.renameSync(old,moved);
   for (const key of " kept after move") await browser.keys([key]);
@@ -147,6 +148,8 @@ try {
   await clickNotice("Recover into this graph");
   await waitForFileText(path.join(moved,"pages/A.md"),text=>text==="- before move kept after move\n",{timeoutMs:30000});
   await browser.$('[data-testid="root-recovery-notice"]').waitForExist({reverse:true,timeout:15000});
+  // The window opens on the journals after a relaunch; the recovered page is opened by name.
+  await openPageByName(browser,"A");
   await browser.waitUntil(()=>browser.execute(()=>document.querySelector(".page")?.textContent.includes("before move kept after move")),{timeout:15000});
   assert(!(await browser.$$(".toast-error")).length,"recovery left an error instead of rebinding the editor");
   passed.push(stage);

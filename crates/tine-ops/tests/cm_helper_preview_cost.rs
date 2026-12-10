@@ -80,6 +80,20 @@ fn graph(case: Case, blocks: usize, referrers: usize) -> (tempfile::TempDir, Pat
         )
         .unwrap();
     }
+    // Fixture files are written just before the graph opens, so some fall inside
+    // the racy window and are hashed again, a number that depends on timing.
+    // Date them an hour back so the walk below is the only cost measured.
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    for dir in ["pages", "journals"] {
+        for entry in fs::read_dir(root.join(dir)).unwrap() {
+            fs::OpenOptions::new()
+                .write(true)
+                .open(entry.unwrap().path())
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        }
+    }
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     (temp, root, store)
@@ -147,10 +161,15 @@ fn the_helper_question_reads_the_named_files_once_and_writes_nothing() {
         let named = if case == Case::DayMove { 1 } else { 2 };
         for (counts, referrers) in [(&small, 20), (&large, 2_000)] {
             assert_eq!(
-                counts.stamps_by_path,
+                counts.listing_stamps,
                 named + referrers + 200,
                 "{case:?}: one stamp walk at {referrers} referrers"
             );
+            assert_eq!(
+                counts.hash_reads, 0,
+                "{case:?}: settled files are not hashed"
+            );
+            assert_eq!(counts.stamps_by_path, 0, "{case:?}: no extra path stamps");
         }
     }
 }

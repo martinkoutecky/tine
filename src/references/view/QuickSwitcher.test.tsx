@@ -37,8 +37,8 @@ describe("QuickSwitcher search syntax help", () => {
     const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: ["root", "reply", "body"].map(id => ({ entity: "block" as const, page: "Notes", kind: "page" as const,
         block: { id, raw: `needle ${id}`, children: [], collapsed: false, breadcrumb: ["Host"] },
-        display_text: `needle ${id}`, evidence: [], is_comment: id !== "body" })),
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+        score: 0, match_class: "body_evidence", path: "pages/Notes.md", display_text: `needle ${id}`, evidence: [], is_comment: id !== "body" })),
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -61,8 +61,8 @@ describe("QuickSwitcher search syntax help", () => {
       const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
         hits: kind === "block" ? [{ entity: "block", page: name, kind: "page", path: `pages/${name}.md`,
           block: { id: "pointer-block", raw: "Pointer block", children: [], collapsed: false },
-          display_text: "Pointer block", evidence: [], match_class: "body_evidence" }] : [],
-        diagnostics: [], explanation: { branches: [] }, cancelled: false,
+          is_comment: false, score: 0, display_text: "Pointer block", evidence: [], match_class: "body_evidence" }] : [],
+        diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
       } });
       const save = vi.spyOn(backend(), "createWrittenPage");
       const pane = splitPane("main", "row")!;
@@ -166,9 +166,9 @@ describe("QuickSwitcher search syntax help", () => {
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{ entity: "block", page: "Property Host", kind: "page", path: "pages/Property Host.md",
         block: { id: "page-property:Page:property host", raw: "reviewer:: Avery", page_property: true, children: [], collapsed: false },
-        display_text: "reviewer:: Avery", evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 11, end: 16 }] }],
+        is_comment: false, score: 0, display_text: "reviewer:: Avery", evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 11, end: 16 }] }],
         match_class: "body_evidence" }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -216,9 +216,9 @@ describe("QuickSwitcher search syntax help", () => {
     setPinyinMatchingEnabled(true);
     const search = vi.spyOn(backend(), "runGraphSearch").mockImplementation(async (...args) => ({ rev: "0", answer: {
       hits: args[8] ? [{ entity: "page" as const, page: { name: "北京", kind: "page" as const,
-        path: "pages/北京.md", date_key: null }, display_text: "北京", evidence: [], score: 200,
+        path: "pages/北京.md", date_key: null }, is_comment: false, display_text: "北京", evidence: [], score: 200,
         match_class: "transliteration" as const }] : [],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } }));
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -238,7 +238,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
   it("GH #663 switches an open current-page search to unrestricted page-name search", async () => {
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Origin", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
@@ -255,7 +255,7 @@ describe("QuickSwitcher search syntax help", () => {
     dispose(); search.mockRestore();
   });
   it.each(["pages", "content"] as const)("GH #663 limits %s search to the requested result kind", async (mode) => {
-    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
+    const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode } as Parameters<typeof openSwitcher>[0]);
@@ -328,7 +328,7 @@ describe("QuickSwitcher search syntax help", () => {
     const save = vi.spyOn(backend(), "pageSubmit");
     const open = vi.spyOn(backend(), "pageOpen");
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
-      hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -365,7 +365,7 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Needle page", kind: "page", date_key: null, path: "pages/needle.md" },
-        display_text: "Needle page",
+        is_comment: false, display_text: "Needle page",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 6 }] }],
         score: 100,
         match_class: "prefix",
@@ -450,7 +450,7 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Research Hub", kind: "page", date_key: null, path: "pages/research-hub.md" },
-        display_text: "book",
+        is_comment: false, display_text: "book",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 4 }] }],
         score: 100,
         match_class: "exact",
@@ -497,14 +497,14 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Sidebar target", kind: "page", date_key: null, path: "pages/sidebar-target.md" },
-        display_text: "Sidebar target",
+        is_comment: false, display_text: "Sidebar target",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 7 }] }],
         score: 100,
         match_class: "exact",
       }],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
+      has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -540,12 +540,12 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Ordinary target", kind: "page", date_key: null, path: "pages/ordinary-target.md" },
-        display_text: "Ordinary target",
+        is_comment: false, display_text: "Ordinary target",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 8 }] }],
         score: 100,
         match_class: "exact",
       }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -574,12 +574,12 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Other-pane target", kind: "page", date_key: null, path: "pages/other-pane-target.md" },
-        display_text: "Other-pane target",
+        is_comment: false, display_text: "Other-pane target",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 5 }] }],
         score: 100,
         match_class: "exact",
       }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -662,11 +662,11 @@ describe("QuickSwitcher search syntax help", () => {
           breadcrumb: [],
           properties: [["ID", authoredId]],
         },
-        display_text: "needle block",
+        is_comment: false, score: 0, display_text: "needle block",
         evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 0, end: 6 }] }],
         match_class: "body_evidence",
       }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -712,7 +712,7 @@ describe("QuickSwitcher search syntax help", () => {
         {
           entity: "page",
           page: { name: "Twin", kind: "page", date_key: null, path },
-          display_text: "Twin",
+          is_comment: false, display_text: "Twin",
           evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 4 }] }],
           score: 100,
           match_class: "exact",
@@ -730,12 +730,12 @@ describe("QuickSwitcher search syntax help", () => {
             breadcrumb: [],
             properties: [["id", "exact-authored-block"]],
           },
-          display_text: "owned needle",
+          is_comment: false, score: 0, display_text: "owned needle",
           evidence: [{ clause_id: 2, field: "visible_content", mode: "contains", spans: [{ start: 6, end: 12 }] }],
           match_class: "body_evidence",
         },
       ],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -801,13 +801,13 @@ describe("QuickSwitcher search syntax help", () => {
         page: "Twin",
         kind: "page",
         block: { id: "block-1", raw: "owned needle", collapsed: true, children: [], breadcrumb: ["Collapsed parent"] },
-        display_text: "owned needle",
+        is_comment: false, score: 0, path: "pages/second/Twin.md", display_text: "owned needle",
         evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 6, end: 12 }] }],
         match_class: "body_evidence",
       }],
       diagnostics: [],
       explanation: { branches: [] },
-      cancelled: false,
+      has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -832,7 +832,7 @@ describe("QuickSwitcher search syntax help", () => {
 
   it("falls back to ordinary global search when current-page search opens from a non-page route", async () => {
     const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
-      hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -854,12 +854,12 @@ describe("QuickSwitcher search syntax help", () => {
       hits: [{
         entity: "page",
         page: { name: "Cafe\u0301", kind: "page", date_key: null, path: "pages/cafe.md" },
-        display_text: "Cafe\u0301",
+        is_comment: false, display_text: "Cafe\u0301",
         evidence: [{ clause_id: 1, field: "page_name", mode: "fuzzy", spans: [{ start: 0, end: 5 }] }],
         score: 1500,
         match_class: "exact",
       }],
-      diagnostics: [], explanation: { branches: [] }, cancelled: false,
+      diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     } });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);

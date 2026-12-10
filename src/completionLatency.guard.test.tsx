@@ -8,8 +8,7 @@ import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { openSwitcher, closeSwitcher } from "./ui";
 import { invalidateBinding } from "./binding";
-import type { QueryExecution } from "./types";
-import type { CompletionPageEntry } from "./ipc.gen";
+import type { CompletionPageEntry, QueryExecution } from "./ipc.gen";
 
 // Work/wait budgets, not host wall time. This provider represents the complete
 // 10k name pool; each positive-limit call counts one native rank of that pool.
@@ -117,7 +116,7 @@ describe("GH #899: completion responds during typing on the 10k name pool", () =
 
 function execution(query: string): QueryExecution {
   return { hits: result(query).map(page => ({ entity: "page", page, evidence: [], score: 1000,
-    display_text: page.name, match_class: "prefix" })),
+    is_comment: false, display_text: page.name, match_class: "prefix" })),
     diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false };
 }
 function switcher(pagesOnly = true) {

@@ -5,7 +5,7 @@ import type { RegistryRow } from "./queryIr";
 
 const row: RegistryRow = {
   normalized_name: "cost", observed_type: "number", cardinality: "one",
-  count_blocks: 12, count_pages: 2, mismatch_count: 0, top_values: [["5", 4]],
+  count_blocks: 12, count_pages: 2, histogram: [], mismatch_count: 0, top_values: [["5", 4]],
 };
 
 describe("query vocabulary", () => {

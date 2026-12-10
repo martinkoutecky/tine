@@ -142,7 +142,7 @@ describe("a typed property leaf reopens as the row that wrote it", () => {
 
 it("adds a numeric between condition with both bounds", async () => {
   vi.spyOn(backend(), "queryRegistry").mockResolvedValue({ rev: "0", answer: {
-    rows: [{ normalized_name: "cost", observed_type: "number", cardinality: "one", count_blocks: 3, count_pages: 0, mismatch_count: 0 }],
+    rows: [{ normalized_name: "cost", observed_type: "number", cardinality: "one", count_blocks: 3, count_pages: 0, histogram: [], top_values: [], mismatch_count: 0 }],
     generation: 1,
   } });
   const builder = mountBuilder({ kind: "and", items: [] });

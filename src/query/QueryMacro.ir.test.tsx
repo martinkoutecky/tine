@@ -37,7 +37,7 @@ import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
-import { noteQueryInput, QUERY_QUIET_MS } from "../querySubscription";
+import { noteQueryInput, QUERY_QUIET_MS } from "./querySubscription";
 import { resetQueryTextOpenForTests } from "../navSettings";
 import { startEditing } from "../editorController";
 import { testPublishedBackend } from "../publishedBackend.methods.test.support";

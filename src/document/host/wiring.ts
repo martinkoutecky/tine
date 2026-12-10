@@ -18,7 +18,7 @@ import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
 import { installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
-import { noteQueryInput } from "../../querySubscription";
+import { noteQueryInput } from "../../query";
 import { dismissToast, pushToast } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";

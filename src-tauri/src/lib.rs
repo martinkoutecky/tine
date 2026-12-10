@@ -107,8 +107,8 @@ use commands::{
     journal_feed_page, list_journal_conflicts, list_orphan_assets, list_template_names,
     list_templates, open_asset, open_graph_file, open_page_file, preview_block, read_asset,
     read_asset_range, read_journal_file, read_local_image, read_text_file,
-    register_unlinked_reference, resolve_block, resolve_blocks, run_graph_search, save_asset,
-    search, stat_asset, stream_asset_path, trash_asset, trash_journal_file,
+    register_unlinked_reference, resolve_block, resolve_blocks, save_asset, search, stat_asset,
+    stream_asset_path, trash_asset, trash_journal_file,
 };
 use concord::{
     conflict_inventory, duplicate_journal_diff, live_conflict_diff, merge_live_conflict,
@@ -119,10 +119,6 @@ use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::{app_platform, local_clock, open_graph_window};
 use platform::{copy_image_to_clipboard, open_external};
 use plugins::read_plugin_entry;
-use query_ir::{
-    query_explain_empty, query_og_expressible, query_parse, query_print, query_run,
-    register_query_subscription,
-};
 use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
 use state::AppState;
 #[cfg(desktop)]
@@ -768,6 +764,13 @@ tine_interface::commands! {
         query_ir::query_registry,
         query_ir::tagged_pages,
         query_ir::tag_table_available,
+        query_ir::register_query_subscription,
+        commands::run_graph_search,
+        query_ir::query_parse,
+        query_ir::query_print,
+        query_ir::query_og_expressible,
+        query_ir::query_run,
+        query_ir::query_explain_empty,
         commands::page_icons,
         commands::reveal_export,
     ],
@@ -783,15 +786,8 @@ tine_interface::commands! {
         get_backlinks,
         get_unlinked_refs,
         register_unlinked_reference,
-        register_query_subscription,
         commands::block_reference_counts::block_ref_counts,
         block_referrers,
-        run_graph_search,
-        query_parse,
-        query_print,
-        query_og_expressible,
-        query_run,
-        query_explain_empty,
         open_external,
         copy_image_to_clipboard,
         platform::copy_asset_file_to_clipboard,

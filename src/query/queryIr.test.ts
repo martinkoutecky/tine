@@ -1,20 +1,6 @@
-// **The type-mirror consistency test** (SPEC §3.1, §7.1; P0-ts T1).
-//
-// `src/query/queryIr.ts` is a HAND-WRITTEN mirror of the Rust query IR. The
-// danger with a hand-written mirror is not that it disagrees loudly but that it
-// agrees silently: a variant Rust added and TypeScript never learned about is,
-// to `JSON.parse`, just an object, and it flows through the app untyped until
-// something reads a field that is not there — or worse, until the app SAVES its
-// misreading back over the author's query.
-//
-// So the mirror is checked, not asserted. `crates/tine-core/tests/fixtures/
-// query-ir/*.json` are the golden wire bytes Rust already round-trips
-// (`crates/tine-core/tests/query_ir_wire.rs`). This test reads the SAME files
-// and requires their variants to be exhaustively handled by the mirror's own visitor, which throws on an
-// unknown `kind` rather than skipping it.
-//
-// Runtime visitors check variant vocabulary; generic JSON reads below do not
-// establish compile-time assignability of fixture payloads.
+// The golden query IR fixtures are shared with the Rust wire tests.
+// These tests read the fixtures through the window's query helpers and check
+// the runtime vocabulary with a visitor that rejects unknown variants.
 
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -39,12 +25,13 @@ import type {
   Diagnostic,
   Filter,
   Leaf,
+  ParsedQuery,
   Query,
   QueryResult,
   RegistrySnapshot,
   Source,
 } from "./queryIr";
-import type { ScopedDisplaySettings, ViewSettings } from "./queryView";
+import type { ViewSettings } from "./queryView";
 
 const FIXTURE_DIR = fileURLToPath(
   new URL("../../crates/tine-core/src/query/fixtures/query-ir", import.meta.url),
@@ -66,15 +53,13 @@ const diagnostics = read<Diagnostic[]>("diagnostic");
 interface ScopedDisplayFixture {
   name: string;
   properties: [string, string][];
-  expected: ScopedDisplaySettings;
+  expected: Partial<ParsedQuery>;
 }
 const scopedDisplaySettings = read<ScopedDisplayFixture[]>("scoped_display_settings");
 
-describe("the TypeScript mirror of the Rust query IR", () => {
+describe("the query IR in the window", () => {
   it("accepts every golden wire fixture Rust round-trips", () => {
-    // Every `.json` in the shared directory must be claimed above. A fixture
-    // Rust added and the mirror never read is exactly the silent gap this test
-    // exists to close, so an unclaimed file is a failure, not an omission.
+    // Every JSON fixture in the shared directory must be read above.
     const CLAIMED = new Set([
       "query", "query_page_anchor", "filter", "leaf", "source", "view_settings",
       "bounds", "registry_snapshot", "query_result_block", "query_result_page",
@@ -87,9 +72,7 @@ describe("the TypeScript mirror of the Rust query IR", () => {
     const unclaimed = present.filter((name) => !CLAIMED.has(name));
     expect(
       unclaimed,
-      `New golden IR fixture(s) ${unclaimed.join(", ")} that src/query/queryIr.ts does not mirror.\n`
-      + `Add the matching TypeScript shape and bind the fixture in this test — a wire\n`
-      + `variant the frontend cannot name is a variant it will silently mis-handle (§3.1).`,
+      `Read the new golden IR fixture(s) ${unclaimed.join(", ")} in this test.`,
     ).toEqual([]);
   });
 

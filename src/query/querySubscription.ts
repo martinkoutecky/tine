@@ -1,20 +1,16 @@
 /** Mounted query dependencies use the existing publication/key layer. The
  * host owns classification; this module only schedules affected readers. */
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { backend } from "./backend";
-import { captureBinding } from "./binding";
-import { bindingOwner, readOwned } from "./owned";
-import { graphEpoch } from "./graphSession";
-import { changedAny, due, floor, maxRev, refreshEverything } from "./changeKeys";
-import { resultsSettled } from "./queryResultsEpoch";
-import { onEachWindow } from "./windowRealm";
-import type { Query, ExecutionContext } from "./query";
+import { backend } from "../backend";
+import { captureBinding } from "../binding";
+import { bindingOwner, readOwned } from "../owned";
+import { graphEpoch } from "../graphSession";
+import { changedAny, due, floor, maxRev, refreshEverything } from "../changeKeys";
+import { resultsSettled } from "../queryResultsEpoch";
+import { onEachWindow } from "../windowRealm";
 
-export type QuerySubscription = { kind: "query"; query: Query; context: ExecutionContext }
-  | { kind: "source"; source: string; dialect: import("./query").QueryTextDialect }
-  | { kind: "search"; source: string; page_match_scope: import("./query").FriendlyPageMatchScope; transliteration: boolean }
-  | { kind: "registry" } | { kind: "full" };
-export interface QueryRegistration { mode: "narrow" | "quiet" | "full"; rev: string }
+export type { QueryRegistration, QuerySubscription } from "../ipc.gen";
+import type { QuerySubscription } from "../ipc.gen";
 export const QUERY_QUIET_MS = 1500;
 const [inputRevision, setInputRevision] = createSignal(0);
 let lastInput = -Infinity;
@@ -49,7 +45,7 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     const owner = bindingOwner();
     let active = true;
     const id = crypto.randomUUID();
-    const [mode, setMode] = createSignal<"narrow" | "quiet" | "full">("full");
+    const [mode, setMode] = createSignal("full");
     let renewed = 0n;
     const renew = async () => {
       if (!active || !owner() || !request || !register) return;

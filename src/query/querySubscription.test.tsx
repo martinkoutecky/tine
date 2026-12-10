@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEffect, createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { backend } from "./backend";
+import { backend } from "../backend";
 import { createQuerySubscription, noteQueryInput, QUERY_QUIET_MS, type QueryRegistration, type QuerySubscription } from "./querySubscription";
-import { bumpGraphEpoch } from "./graphSession";
-import { applyChangeSummary } from "./changeSummary";
-import { installResultsPendingGate, resultsSettled } from "./queryResultsEpoch";
-import { createMembershipResource } from "./resultMembership";
-import { answerCurrent, flushChangeKeys, setRefreshEverything, tick } from "./changeKeys";
-import type { ChangeSummary } from "./backendTypes";
+import { bumpGraphEpoch } from "../graphSession";
+import { applyChangeSummary } from "../changeSummary";
+import { installResultsPendingGate, resultsSettled } from "../queryResultsEpoch";
+import { createMembershipResource } from "../resultMembership";
+import { answerCurrent, flushChangeKeys, setRefreshEverything, tick } from "../changeKeys";
+import type { ChangeSummary } from "../backendTypes";
 
 let rev = 0;
 let dispose: (() => void) | undefined;
@@ -45,7 +45,7 @@ function mount(request: QuerySubscription = { kind: "full" }) {
 }
 
 it.each([8, 32])("input does not revisit %i idle query subscriptions", async size => {
-  const gates = await import("./queryResultsEpoch");
+  const gates = await import("../queryResultsEpoch");
   const probe = vi.spyOn(gates, "resultsSettled");
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => {

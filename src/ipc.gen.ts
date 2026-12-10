@@ -9,8 +9,11 @@ export type AliasDialog = {
 reason: RenameBlocked, message: string, opens: DialogPage, component: Array<DialogPage>, source: DialogPage, merges: Array<MergeChoice>, mergesRefused: Array<RefusedMerge>, own: OwnChoice | null, ownRefused: OwnRefusal | null, };
 export type AliasEdit = { page: string, path: string, journal: boolean, key: string, before: string, after: string | null, };
 export type AliasGroupWire = { aliases: Array<string>, pages: Array<string>, };
+export type Anchor = "block" | "page";
+export type Attr = "content" | "task" | "priority" | "scheduled" | "deadline" | "created_at" | "last_modified_at" | "name" | "journal" | "day" | "namespace" | "used_as_tag" | "key" | "value" | "atom_count";
 export type AutocompleteFacetScope = { keys?: boolean | null, key?: string | null, };
 export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
+export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = import("./types").BlockDto;
 export type BoardCardChips = { priority: string, scheduled: string, deadline: string, tags: Array<string>, };
@@ -22,6 +25,7 @@ export type Changed = { "kind": "committed", "time": number } | { "kind": "uncom
 export type ClipboardAssetFile = { path: string, name: string, size: number, };
 export type ClipboardFileList = { files: Array<ClipboardAssetFile>, skipped: number, truncated: boolean, };
 export type CloneResult = { "kind": "cloned", root: string, } | { "kind": "auth-required" };
+export type CmpOp = "eq" | "not_eq" | "lt" | "le" | "gt" | "ge" | "between" | "in" | "not_in" | "like" | "starts_with" | "match" | "regex" | "is_set" | "is_not_set" | "is_blank";
 export type CompletionPageEntry = { match_class: ObjectiveMatchClass, 
 /**
  * Decoded page name or journal title.
@@ -61,15 +65,20 @@ journal: boolean, into: DialogPage | null,
 path: string, references: Array<string>, referenceCount: number, release: AliasEdit | null, retargeted: Retarget | null, };
 export type DebugInfo = { enabled: boolean, path: string, recorderActive: boolean, previousExitUnclean: boolean, };
 export type DefenderHint = { show: boolean, };
-export type Diagnostic = { span?: Span, message: string, suggestions: Array<string>, 
+export type Diagnostic = { span?: Span, message: string, suggestions?: Array<string>, 
 /**
  * Set for a diagnostic inside an `Off` subtree: the row renders greyed with
  * its message but does NOT invalidate the query (§3.5).
  */
-disabled: boolean, kind: DiagnosticKind, };
+disabled?: boolean, kind: DiagnosticKind, };
 export type DiagnosticKind = "unknown_head" | "syntax" | "unknown_ident" | "not_applicable" | "depth" | "size";
 export type DiagnosticReport = { text: string, suggestedFileName: string, };
 export type DialogPage = { name: string, path: string | null, journal: boolean, aliases: Array<string>, };
+export type DisplayDraft = { sort?: Array<[Field, SortDir]>, 
+/**
+ * `Some(Field(""))` is the durable explicit grouping clear.
+ */
+group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type Disposition = "unspellable" | "normalizedKey";
 export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
@@ -78,7 +87,40 @@ export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
 export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
 export type Effect = { pages: Array<string>, pageCount: number, retargeted: Array<Retarget>, };
+export type EmptyExplanation = { 
+/**
+ * The conjunct, printed in TQL so the answer reads as query text.
+ */
+conjunct: string, 
+/**
+ * Anchor rows matching this conjunct **alone**.
+ */
+alone: number, 
+/**
+ * Anchor rows matching every OTHER conjunct — absent when the root is not
+ * an `And`, because then there is no "other".
+ */
+without?: number, };
 export type ExclusionOutcome = { "outcome": "added" } | { "outcome": "declined" } | { "outcome": "failed", code: number | null, message: string, };
+export type ExecutionContext = { 
+/**
+ * The page the query is being rendered on, when there is one.
+ */
+current_page?: string, day?: number, };
+export type ExplainEmptyResult = { rows: Array<EmptyExplanation>, diagnostics: Array<Diagnostic>, report: QueryReport, };
+export type ExplainNode = { 
+/**
+ * Clause represented by this node, if any.
+ */
+clause_id?: number, 
+/**
+ * Human-readable explanation.
+ */
+description: string, 
+/**
+ * Nested explanation nodes.
+ */
+children: Array<ExplainNode>, };
 export type ExportPage = { name: string, path: string, journal: boolean, };
 export type ExportReceipt = { path: string, pages: number, files: number, retired: string | null, warnings: Array<string>, };
 export type FavoritesAfter = { 
@@ -91,6 +133,14 @@ names: Array<string>,
  */
 page: string | null, };
 export type Field = string;
+export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", items: Array<Filter>, } | { "kind": "not", inner: Filter, } | { "kind": "leaf", leaf: Leaf, } | { "kind": "off", inner: Filter, } | { "kind": "raw", text: string, 
+/**
+ * The retained diagnostic kind. **Named `diagnostic_kind` on the wire**
+ * because `kind` is already this enum's internal tag (`"kind": "raw"`),
+ * which §3.1 fixes and a lane may not change.
+ */
+diagnostic_kind: DiagnosticKind, span?: Span, } | { "kind": "true" } | { "kind": "false" };
+export type FriendlyPageMatchScope = "names" | "content" | "both";
 export type GitStatus = { 
 /**
  * Git features exist here: always in the app (all five targets, slice 3);
@@ -412,6 +462,19 @@ stale_lock: string | null,
  * and the app's notice offer to remove it. Tine never removes it unasked.
  */
 stale_lock_offer: StaleLock | null, sync: SyncStatus, };
+export type Leaf = { "kind": "attr", attr: Attr, op: CmpOp, value: Value, } | { "kind": "rel", rel: Rel, quant: Quant, pred: Filter, } | { "kind": "near", 
+/**
+ * The seed pages, a page-row condition.
+ */
+seeds: Filter, 
+/**
+ * The step bound; `0` selects the seeds alone.
+ */
+k: number, 
+/**
+ * Which way a path follows links.
+ */
+dir?: NearDir, } | { "kind": "exists", anchor: Anchor, pred: Filter, };
 export type LeftOut = "private" | "exportsPage";
 export type LeftOutPage = { name: string, path: string, reason: LeftOut, };
 export type LineEndingsProbe = { safe: boolean, differing: number, sample: string | null, reason: string | null, };
@@ -436,6 +499,37 @@ published_rev: GraphRev | null, } | { "kind": "already_current", meta: GraphMeta
  * As for `Loaded`.
  */
 published_rev: GraphRev | null, } | { "kind": "focused_existing", window_label: string, };
+export type MatchEvidence = { 
+/**
+ * Predicate clause that matched.
+ */
+clause_id: number, 
+/**
+ * Entity text field that matched.
+ */
+field: TextField, 
+/**
+ * Matching rule applied.
+ */
+mode: TextMatchMode, 
+/**
+ * Matched source spans.
+ */
+spans: Array<MatchSpan>, 
+/**
+ * Predicate-local relevance.  Only fuzzy predicates currently populate it;
+ * final page ranking is carried on the page hit.
+ */
+score?: number, };
+export type MatchSpan = { 
+/**
+ * Inclusive start offset in UTF-16 code units.
+ */
+start: number, 
+/**
+ * Exclusive end offset in UTF-16 code units.
+ */
+end: number, };
 export type MediaCaptureResult = { 
 /**
  * "ok" (path + ext set), "cancelled", or "recording" (start ack).
@@ -468,13 +562,47 @@ file: string,
  * Human-readable refusal or read failure.
  */
 reason: string, };
+export type NearDir = "out" | "in" | "both";
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
+export type OgHintRewrite = { rewrite: OgRewrite, query: Query, };
+export type OgQueryHint = { 
+/**
+ * The bare heads the query contains, `task` before `priority`.
+ */
+bare: Array<BareHead>, 
+/**
+ * The query keeps no condition (OG's nil query), so it shows nothing.
+ */
+no_conditions: boolean, date_windows?: boolean, 
+/**
+ * The explicit rewrites on offer, one per button.
+ */
+rewrites: Array<OgHintRewrite>, };
+export type OgRewrite = "convert" | "open_tasks" | "any_task" | "priorities";
 export type Orphan = { id: string, old_root: string | null, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
 export type OwnerProtectionIssue = { reason: "permissions" | "namespace" | "lock" | "handover", details: string, repairable: boolean, instructions: "permissions" | "flatpak" | "access" | "windows-access", command: string, };
+export type PageEntry = { 
+/**
+ * Decoded page name or journal title.
+ */
+name: string, 
+/**
+ * Journal or ordinary page.
+ */
+kind: PageKind, 
+/**
+ * Sort key `yyyymmdd` for journals; `None` for ordinary pages.
+ */
+date_key: number | null, 
+/**
+ * Graph-root-relative slash-separated identity for opening a physical
+ * claimant; `None` for a virtual reference-only name.
+ */
+path: string, };
 export type PageId = string;
 export type PageInventoryEntryWire = { 
 /**
@@ -585,13 +713,73 @@ read_only: boolean,
  * before disk access even if the caller supplies a real `PageId`.
  */
 guide: boolean, };
+export type ParsedQuery = { query: Query, view: ViewSettings, 
+/**
+ * UTF-16 spans of the textual current-page variable in the authored argument.
+ */
+current_page_tokens?: Array<[number, number]>, 
+/**
+ * Whether the typed current-page input takes its context from the focused pane.
+ */
+current_page_input?: boolean, 
+/**
+ * OG's read-only table request: options, query-table, or a trailing table.
+ * Explicit Tine presentation properties override this in the renderer.
+ */
+legacy_table?: boolean, 
+/**
+ * The D-18 on-query cue for a Logseq form that adds no condition.
+ */
+og_hint?: OgQueryHint, page_presentation?: ViewKind, page_display?: DisplayDraft, block_presentation?: ViewKind, block_display?: DisplayDraft, page_match_scope?: FriendlyPageMatchScope, unreadable_settings?: Array<string>, };
 export type PdfState = { highlights: Array<Highlight>, page: number | null, scale: number | null, };
 export type PluginRegistryCacheEnvelope = { schemaVersion: 1, indexJson: string, signature: string, };
 export type PluginRegistryCacheLoad = { "kind": "absent" } | { "kind": "envelope", envelope: PluginRegistryCacheEnvelope, } | { "kind": "unsafe", reason: string, };
 export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
 export type Position = { page: number, bounding: Rect, rects: Array<Rect>, };
+export type PrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 export type PrintOpts = { include_comments?: boolean, expand_collapsed?: boolean, font_px?: number, margin_mm?: number, };
+export type Quant = "any" | "none" | "every";
+export type Query = { anchor: Anchor, filter: Filter, diagnostics?: Array<Diagnostic>, source: Source, };
+export type QueryDiagnostic = { 
+/**
+ * Stable machine-readable diagnostic code.
+ */
+code: string, 
+/**
+ * Human-readable diagnostic.
+ */
+message: string, 
+/**
+ * Source span, when known.
+ */
+span?: MatchSpan, };
 export type QueryDialect = "og" | "tql";
+export type QueryExecution = { 
+/**
+ * Returned page and block hits.
+ */
+hits: Array<QueryHit>, 
+/**
+ * Query parsing or execution diagnostics.
+ */
+diagnostics: Array<QueryDiagnostic>, 
+/**
+ * Declarative explanation of the search.
+ */
+explanation: QueryExplanation, 
+/**
+ * Per-category top-k truncation, detected during the existing candidate scan.
+ */
+has_more: QueryHasMore, 
+/**
+ * Whether execution was cancelled; cancelled work returns no partial results.
+ */
+cancelled: boolean, };
+export type QueryExplanation = { 
+/**
+ * Top-level explanation nodes.
+ */
+branches: Array<ExplainNode>, };
 export type QueryExportBatch = { 
 /**
  * Results for evaluated query specs, in request order.
@@ -676,8 +864,104 @@ query: string,
  * Absent means OG (older callers).
  */
 dialect?: QueryDialect, };
+export type QueryHasMore = { 
+/**
+ * More page hits existed when the page limit was nonzero.
+ */
+pages: boolean, 
+/**
+ * More block hits existed when the block limit was nonzero.
+ */
+blocks: boolean, };
+export type QueryHit = { "entity": "page", 
+/**
+ * Page entry; reference-only names can have no physical path.
+ */
+page: PageEntry, 
+/**
+ * Authored properties of a physical page, when available for display columns.
+ */
+row?: PageRow, 
+/**
+ * Whether the matched content excerpt belongs to a margin-comment thread.
+ */
+is_comment: boolean, 
+/**
+ * Text displayed for this hit.
+ */
+display_text: string, 
+/**
+ * Predicates that matched.
+ */
+evidence: Array<MatchEvidence>, 
+/**
+ * Objective relevance score.
+ */
+score: number, 
+/**
+ * Primary relevance band.
+ */
+match_class: ObjectiveMatchClass, 
+/**
+ * Alias matched, if this is an alias hit.
+ */
+matched_alias?: string, } | { "entity": "block", 
+/**
+ * Source page name.
+ */
+page: string, 
+/**
+ * Source page kind.
+ */
+kind: PageKind, 
+/**
+ * Graph-root-relative physical owner of this result. Block ids and page
+ * names are not unique enough to recover it after a duplicate-name hit.
+ */
+path: string, 
+/**
+ * Matched block.
+ */
+block: BlockDto, 
+/**
+ * Margin-comment thread membership, including unquoted replies.
+ */
+is_comment: boolean, 
+/**
+ * Exact lsdoc-projected visible text indexed by `evidence.spans`.
+ */
+display_text: string, 
+/**
+ * Predicates that matched.
+ */
+evidence: Array<MatchEvidence>, 
+/**
+ * Objective block relevance. The match class is the primary band;
+ * this score summarizes boundary, offset, length, and occurrence
+ * quality inside that band.
+ */
+score: number, 
+/**
+ * Primary relevance band.
+ */
+match_class: ObjectiveMatchClass, };
+export type QueryPageScope = { name: string, pageKind: PageKind, path?: string | null, };
+export type QueryRegistration = { 
+/**
+ * `narrow`, `quiet`, or conservative `full` scheduling.
+ */
+mode: string, 
+/**
+ * Prevents a newly mounted reader sharing an answer from an older snapshot.
+ */
+rev: string, };
 export type QueryReport = { ran: Array<string>, ignored: Array<string>, supported: boolean, };
 export type QueryResult = { diagnostics: Array<Diagnostic>, report: QueryReport, total: number, 
+/**
+ * Exact complete stored match count when the producer proved one.
+ */
+matched_total?: number, statistics?: QueryStatistics, exceeded: boolean, } & ({ "anchor": "block", groups: Array<RefGroup>, } | { "anchor": "page", pages: Array<PageRow>, });
+export type QueryRunAnswer = { as_of_day?: number, diagnostics: Array<Diagnostic>, report: QueryReport, total: number, 
 /**
  * Exact complete stored match count when the producer proved one.
  */
@@ -704,6 +988,39 @@ export type QueryStatisticsCell = { "kind": "number", value: number, skipped: nu
 export type QueryStatisticsGroup = { key: string | null, count: number, cells: Array<QueryStatisticsCell>, };
 export type QueryStatisticsGroupingStatus = "none" | "exact" | "unsupported_formula";
 export type QueryStatisticsMarker = "non_finite" | "division_by_zero" | "empty_group" | "non_numeric";
+export type QuerySubscription = { "kind": "unlinked", 
+/**
+ * The page whose plain-text mentions the reader displays.
+ */
+name: string, } | { "kind": "query", 
+/**
+ * Parsed query IR, including its original advanced source.
+ */
+query: Query, 
+/**
+ * Host-page inputs such as current-page.
+ */
+context: ExecutionContext, } | { "kind": "source", 
+/**
+ * Query source without outer macro delimiters.
+ */
+source: string, 
+/**
+ * The same wire dialect supplied to query_parse.
+ */
+dialect: QueryTextDialect, } | { "kind": "search", 
+/**
+ * Complete friendly search source.
+ */
+source: string, 
+/**
+ * Which physical pages may match through their content.
+ */
+page_match_scope: FriendlyPageMatchScope, 
+/**
+ * Include the same page-name expansion as the displayed answer.
+ */
+transliteration: boolean, } | { "kind": "registry" } | { "kind": "full" };
 export type QueryTextDialect = "og" | "tql" | "advanced" | "macro_query" | "macro_tql";
 export type QuickShareCheckOutcome = "live" | "notFoundYet" | { "current": { title: string, createdAt: string, pages: Array<string>, } };
 export type QuickShareConnectStart = { attemptId: string, userCode: string, verificationUri: string, expiresIn: number, };
@@ -763,6 +1080,7 @@ histogram: Array<[ObservedType, number]>, mismatch_count: number, declared?: [Ob
  */
 top_values: Array<[string, number]>, };
 export type RegistrySnapshot = { rows: Array<RegistryRow>, generation: number, };
+export type Rel = "refs" | "direct_refs" | "tags" | "props" | "children" | "parent" | "ancestors" | "descendants" | "blocks" | "page" | "links" | "linked_by";
 export type Remote = { name: string, url: string, 
 /**
  * `https://host[:port]` for an HTTPS remote: what a token is kept for.
@@ -927,6 +1245,7 @@ path: string,
 start: number, end: number, kind: SiteKind, disposition: Disposition, };
 export type SiteKind = "link" | "tag" | "embed" | "propertyKey" | "propertyValue" | "query" | "macroArg";
 export type SortDir = "asc" | "desc";
+export type Source = { "kind": "og", original: string, og_options?: string, } | { "kind": "tql", original: string, og_options?: string, } | { "kind": "advanced", original: string, og_options?: string, } | { "kind": "builder" };
 export type Span = { start: number, end: number, };
 export type StaleLock = { path: string, 
 /**
@@ -973,6 +1292,8 @@ line_endings: LineEndingsProbe | null,
 stale_lock?: StaleLock, };
 export type TableRowExport = { ix: number, title: string, bg: string | null, cells: Array<CellView>, };
 export type TagUnion = { survivor: string, source: string, united: string, };
+export type TextField = "page_name" | "visible_content";
+export type TextMatchMode = "contains" | "phrase" | "regex" | "fuzzy" | "fragments" | "words";
 export type TouchedPage = { 
 /**
  * Graph-relative path before the operation (the frontend's page id).
@@ -1014,8 +1335,9 @@ conflict: boolean,
  * Its saves keep failing (the save-error notice).
  */
 failing: boolean, };
+export type Value = { "kind": "text", text: string, } | { "kind": "number", number: number, } | { "kind": "date", literal: string, } | { "kind": "bool", bool: boolean, } | { "kind": "list", items: Array<Value>, } | { "kind": "none" };
 export type ViewKind = "search" | "list" | "table" | "board";
-export type ViewSettings = { view?: ViewKind, sort: Array<[Field, SortDir]>, group_by?: Field, columns: Array<Field>, aggregates: Array<[Field, AggFn]>, sample?: number, };
+export type ViewSettings = { view?: ViewKind, sort?: Array<[Field, SortDir]>, group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type WatcherLatencyReceipt = { 
 /**
  * Process-wide receipt number.
@@ -1156,8 +1478,13 @@ export interface Commands {
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query_plan: { args: { request: QueryExportRequest }; result: QueryExportPlan };
+  query_explain_empty: { args: { query: Query; view: ViewSettings; context?: ExecutionContext | null }; result: ExplainEmptyResult };
   query_facets: { args: { scope: AutocompleteFacetScope }; result: Array<[string, Array<string>]> };
+  query_og_expressible: { args: { query: Query; view: ViewSettings }; result: boolean };
+  query_parse: { args: { text: string; dialect: QueryTextDialect; blockProperties?: Array<[string, string]> | null }; result: ParsedQuery };
+  query_print: { args: { query: Query; view: ViewSettings; dialect: PrintDialect; preserveForm?: boolean | null }; result: string };
   query_registry: { args: Record<string, never>; result: Served<RegistrySnapshot> };
+  query_run: { args: { query: Query; view: ViewSettings; context?: ExecutionContext | null }; result: Served<QueryRunAnswer> };
   quick_share_check: { args: { shareId: string }; result: QuickShareCheckOutcome };
   quick_share_connect_cancel: { args: { attemptId: string }; result: void };
   quick_share_connect_start: { args: Record<string, never>; result: QuickShareConnectStart };
@@ -1177,6 +1504,7 @@ export interface Commands {
   read_custom_css: { args: Record<string, never>; result: string };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
+  register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
   rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null }; result: RenameReport };
@@ -1189,6 +1517,7 @@ export interface Commands {
   reveal_export: { args: { path: string }; result: void };
   reveal_known_graph: { args: { path: string }; result: void };
   rollback_pdf_area_image: { args: { pdf: string; page: number; id: string; stamp: number }; result: void };
+  run_graph_search: { args: { source: string; pageLimit: number; blockLimit: number; lane?: string | null; laneSeq?: number | null; explain: boolean; scope?: QueryPageScope | null; pageMatchScope?: FriendlyPageMatchScope | null; pageView?: ViewSettings | null; blockView?: ViewSettings | null; transliteration?: boolean | null }; result: Served<QueryExecution> };
   save_css_file: { args: { global: boolean; text: string; revision?: string | null }; result: string };
   save_diagnostic_report: { args: { buildCommit: string; buildTime: string; renderer?: RendererStalls | null }; result: boolean };
   save_graph_verification_report: { args: { text: string }; result: boolean };
@@ -1292,11 +1621,6 @@ export type ByHandCommand =
   | "page_window_reloaded"
   | "prepare_graph_folder"
   | "preview_block"
-  | "query_explain_empty"
-  | "query_og_expressible"
-  | "query_parse"
-  | "query_print"
-  | "query_run"
   | "read_android_clipboard_image"
   | "read_asset"
   | "read_asset_range"
@@ -1305,14 +1629,12 @@ export type ByHandCommand =
   | "read_local_image"
   | "read_plugin_entry"
   | "read_text_file"
-  | "register_query_subscription"
   | "register_unlinked_reference"
   | "resolve_block"
   | "resolve_blocks"
   | "resolve_duplicate_journal_day"
   | "resolve_sync_conflict"
   | "resolve_vcs_marker_conflict"
-  | "run_graph_search"
   | "save_asset"
   | "search"
   | "stat_asset"

@@ -80,7 +80,7 @@ it.each([false, true])("same-revision replies use the window day during clock la
     if (holdRollover && day === nextDay) await duringRollover;
     const answer: QueryResult = query.anchor === "page" ? {
       anchor: "page", pages: [{ name: `page as of ${day}`, path: `pages/plan-${day}.md`, kind: "page", properties: [] }],
-      report: { ran: [], ignored: [], supported: true }, total: 1, matched_total: 1, exceeded: false, as_of_day: day,
+      diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 1, matched_total: 1, exceeded: false, as_of_day: day,
     } : { ...block(`block as of ${day}`), as_of_day: day };
     const served = { rev: "1", answer };
     if (query.anchor === "block") firstOwn ??= served;
@@ -216,7 +216,7 @@ it("mixedTwinTest stamps the combined rows at the older view and rereads the old
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async query => query.anchor === "block"
     ? { rev, answer: block(`Block view ${rev}`) }
     : { rev, answer: { anchor: "page", pages: [{ name: "Page view 2", path: "pages/P.md", kind: "page", properties: [] }],
-      report: { ran: [], ignored: [], supported: true }, total: 1, exceeded: false } });
+      diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 1, exceeded: false } });
   const { query, view } = await backend().parseQuery("task TODO", "tql");
   const mixed = await bothFamilies(graphOwner(), {
     scope: "mixed-proof", key: "twin-proof", floor: 1n, query, view,
@@ -240,7 +240,7 @@ it("keeps inline searches with distinct page-match scopes in distinct entries", 
   graph();
   register(() => "1");
   const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({
-    rev: "1", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false },
+    rev: "1", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false },
   });
   pane('query (search "needle")', "tine.view:: search\ntine.page-match-scope:: names");
   pane('query (search "needle")', "tine.view:: search\ntine.page-match-scope:: content");
@@ -271,7 +271,7 @@ it.each([false, true])("separates twin views while sharing their identical own r
     const names = ["Alpha", "Beta", "Gamma", "Omega"];
     if (view.sort?.[0]?.[1] === "desc") names.reverse();
     const pages = names.slice(0, view.sample).map(name => ({ name, path: `pages/${name}.md`, kind: "page" as const, properties: [] }));
-    return { rev: "1", answer: { anchor: "page", pages, report: { ran: [], ignored: [], supported: true },
+    return { rev: "1", answer: { anchor: "page", pages, diagnostics: [], report: { ran: [], ignored: [], supported: true },
       total: pages.length, exceeded: false } };
   });
   const rows = (root: HTMLElement) => Array.from(root.querySelectorAll(".query-page-link"), node => node.textContent);
