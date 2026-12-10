@@ -44,7 +44,7 @@ import { sharedQueryResult } from "../queryResultCache";
 import { answerCurrent, tick, type Stamp } from "../changeKeys";
 import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
-import { createQuerySubscription } from "../querySubscription";
+import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
 import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../navSettings";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";

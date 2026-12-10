@@ -73,6 +73,7 @@ moveSibling
 namespaceFilter
 normalizeFriendlyPageMatchScope
 normalizeQueryDisplayDraft
+noteQueryInput  # why: the document host reports accepted edits to the mounted-query scheduler; batch-query
 onPageFilter
 pageRefFilter
 pageRowFieldValue

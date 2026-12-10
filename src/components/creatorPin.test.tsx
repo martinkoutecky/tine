@@ -27,7 +27,7 @@ describe("creators that save outside the document engine", () => {
       serializeDsl: async (source: string) => ({ query: `{{query ${source}}}`, properties: [] }),
       resolvePage: async () => ({ kind: "absent" as const, id: "pages/Saved query.md" }),
       createPage: async () => { throw new CreatePageRefusal("page-dirty"); },
-      runGraphSearch: async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "ok", children: [] }] }, cancelled: false } }),
+      runGraphSearch: async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "ok", children: [] }] }, has_more: { pages: false, blocks: false }, cancelled: false } }),
     };
     const result = await materializeQueryWorkspace(input, deps);
     expect(result.ok).toBe(false);
@@ -37,7 +37,7 @@ describe("creators that save outside the document engine", () => {
   it("does not show a create error when the graph switches during a QuickSwitcher save", async () => {
     setToasts([]);
     await bindTestHost();
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false } });
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: "pages/Switching.md" });
     // The old graph's host answers the held create only after the switch: its
     // session is gone, so the command is not admitted.
@@ -66,7 +66,7 @@ describe("creators that save outside the document engine", () => {
     resetStore();
     const path = "pages/Created through switcher.md";
     const fh = await bindFileHost((_key, n) => (n === 1 ? "created-rev" : "edited-rev"));
-    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
+    vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false } });
     vi.spyOn(backend(), "resolvePage").mockResolvedValue({ kind: "absent", id: path });
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
@@ -108,7 +108,7 @@ describe("creators that save outside the document engine", () => {
       serializeDsl: async (source) => ({ query: `{{query ${source}}}`, properties: [] }),
       resolvePage: async () => ({ kind: "absent", id: path }),
       createPage,
-      runGraphSearch: async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "ok", children: [] }] }, cancelled: false } }),
+      runGraphSearch: async () => ({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [{ description: "ok", children: [] }] }, has_more: { pages: false, blocks: false }, cancelled: false } }),
     });
     expect(result.ok).toBe(true);
     expect(fh.files.get(path)!.dto.blocks.map((b) => b.raw)).toEqual(["{{query (todo TODO)}}"]);

@@ -770,6 +770,14 @@ describe("filterPhrase / querySentence", () => {
     expect(filterLabel(near)).toBe(renderEnglish(ADVANCED_PHRASE));
   });
 
+  it("reads an independent existence condition as advanced", () => {
+    const filter: Filter = {
+      kind: "leaf",
+      leaf: { kind: "exists", anchor: "block", pred: taskFilter(["TODO"]) },
+    };
+    expect(filterLabel(filter)).toBe(renderEnglish(ADVANCED_PHRASE));
+  });
+
   it("bounds a 64-deep hostile query to a short sentence (I-22)", () => {
     let deep: Filter = pageRefFilter("bottom");
     for (let i = 0; i < 64; i++) deep = { kind: "and", items: [pageRefFilter(`level${i}`), deep] };

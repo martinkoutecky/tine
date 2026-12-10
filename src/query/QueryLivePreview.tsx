@@ -12,7 +12,7 @@ import { FailureBoundary } from "../components/FailureBoundary";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { graphEpoch, graphMeta } from "../graphSession";
-import { createQuerySubscription } from "../querySubscription";
+import { createQuerySubscription } from "./querySubscription";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { sharedQueryResult } from "../queryResultCache";
 import { readLatestOr } from "../resourceRead";

@@ -61,23 +61,28 @@ impl QueryTextDialect {
 
 /// The `{query, view}` pair every parse returns (SPEC §7.1).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ParsedQuery {
     pub query: Query,
     pub view: ViewSettings,
     /// UTF-16 spans of the textual current-page variable in the authored argument.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub current_page_tokens: Vec<(usize, usize)>,
     /// Whether the typed current-page input takes its context from the focused pane.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub current_page_input: bool,
     /// OG's read-only table request: options, query-table, or a trailing table.
     /// Explicit Tine presentation properties override this in the renderer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub legacy_table: bool,
     #[serde(default, flatten)]
     pub scoped: ScopedDisplaySettings,
     /// The D-18 on-query cue for a Logseq form that adds no condition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub og_hint: Option<OgQueryHint>,
 }
 
@@ -131,12 +136,14 @@ pub fn bind_current_page<'a>(text: &'a str, page: &str) -> std::borrow::Cow<'a, 
 /// the text owner's task vocabulary.
 /// Also carries the refusal and conversion of scheduled/deadline windows.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OgQueryHint {
     /// The bare heads the query contains, `task` before `priority`.
     pub bare: Vec<BareHead>,
     /// The query keeps no condition (OG's nil query), so it shows nothing.
     pub no_conditions: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub date_windows: bool,
     /// The explicit rewrites on offer, one per button.
     pub rewrites: Vec<OgHintRewrite>,
@@ -144,6 +151,7 @@ pub struct OgQueryHint {
 
 /// A bare head that adds no condition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum BareHead {
     Task,
@@ -152,6 +160,7 @@ pub enum BareHead {
 
 /// Which explicit form a rewrite writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum OgRewrite {
     Convert,
@@ -165,6 +174,7 @@ pub enum OgRewrite {
 
 /// One rewrite: the whole query with every bare clause of its head replaced.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OgHintRewrite {
     pub rewrite: OgRewrite,
     pub query: Query,

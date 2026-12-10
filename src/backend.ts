@@ -10,16 +10,7 @@ import { orderedLane } from "./orderedWrites";
 import { REFRESH_READ_COMMANDS, trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
 import type { GraphVerificationProgress } from "./graphVerification";
-import type {
-  ExecutionContext,
-  ExplainEmptyResult,
-  ParsedQuery,
-  Query,
-  QueryPrintDialect,
-  QueryResult,
-  QueryTextDialect,
-  ViewSettings,
-} from "./query";
+import type { ExecutionContext, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
@@ -36,8 +27,6 @@ import type {
   ConflictInventory,
   MarkerConflictDiff,
   PrintOpts,
-  QueryExecution,
-  QueryPageScope,
   QueryExportSpec,
   QueryPublicationRequest,
   Served,
@@ -453,8 +442,8 @@ class TauriBackend implements Backend {
   registerUnlinkedReference(subscription: string, target: string | null, bindingGeneration: number) {
     return this.call<void>("register_unlinked_reference", { subscription, target }, bindingGeneration);
   }
-  registerQuerySubscription(subscription: string, request: import("./querySubscription").QuerySubscription | null, bindingGeneration: number) {
-    return this.call<import("./querySubscription").QueryRegistration>("register_query_subscription", { subscription, request }, bindingGeneration);
+  registerQuerySubscription(subscription: string, request: QuerySubscription | null, bindingGeneration: number) {
+    return this.call("register_query_subscription", { subscription, request }, bindingGeneration);
   }
   getBlockRefCounts() {
     return this.call<Served<Record<string, number>>>("block_ref_counts", {});
@@ -538,21 +527,21 @@ class TauriBackend implements Backend {
     return this.call("export_query_subtrees", { specs });
   }
   parseQuery(text: string, dialect: QueryTextDialect, blockProperties?: [string, string][]) {
-    return this.call<ParsedQuery>("query_parse", { text, dialect, blockProperties });
+    return this.call("query_parse", { text, dialect, blockProperties });
   }
   printQuery(query: Query, view: ViewSettings, dialect: QueryPrintDialect, preserveForm = false) {
-    return this.call<string>("query_print", { query, view, dialect, preserveForm }).catch((error: unknown) => {
+    return this.call("query_print", { query, view, dialect, preserveForm }).catch((error: unknown) => {
       throw queryPrintRefusal(error) ?? error;
     });
   }
   queryOgExpressible(query: Query, view: ViewSettings) {
-    return this.call<boolean>("query_og_expressible", { query, view });
+    return this.call("query_og_expressible", { query, view });
   }
   queryRegistry() {
     return this.call("query_registry");
   }
   queryRun(query: Query, view: ViewSettings, context?: ExecutionContext) {
-    return this.call<Served<QueryResult>>("query_run", { query, view, context });
+    return this.call("query_run", { query, view, context });
   }
   taggedPages(name: string) {
     return this.call("tagged_pages", { name });
@@ -561,7 +550,7 @@ class TauriBackend implements Backend {
     return this.call("tag_table_available", { name });
   }
   queryExplainEmpty(query: Query, view: ViewSettings, context?: ExecutionContext) {
-    return this.call<ExplainEmptyResult>("query_explain_empty", { query, view, context });
+    return this.call("query_explain_empty", { query, view, context });
   }
   queryFacets(scope: FacetScope) {
     return this.call("query_facets", { scope });
@@ -636,8 +625,8 @@ class TauriBackend implements Backend {
   search(query: string, limit: number, lane?: string) {
     return this.call<RefGroup[]>("search", { query, limit, lane, laneSeq: ++this.laneSeq });
   }
-  async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: import("./query").FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
-    const { rev, answer } = await this.call<Served<QueryExecution>>("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
+  async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
+    const { rev, answer } = await this.call("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
     return {
       rev, answer: { ...answer, has_more: answer.has_more ?? { pages: false, blocks: false } },
     };

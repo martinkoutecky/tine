@@ -63,10 +63,12 @@ pub fn parse(
 /// query, the day it was resolved for (`QueryResult::as_of_day`, card hB3Lv8),
 /// which the result's own serde form never writes.
 #[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct QueryRunAnswer {
     #[serde(flatten)]
     result: QueryResult,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     as_of_day: Option<i64>,
 }
 

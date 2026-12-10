@@ -56,6 +56,7 @@ impl Span {
 
 /// The row type a query selects. Required in the IR and enforced by Tine (Q4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Anchor {
     Block,
@@ -67,6 +68,7 @@ pub enum Anchor {
 /// `atom_count` for property elements). Which set is legal is decided by the row
 /// the leaf sits on, never by a second enum (I-12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Attr {
     // block row
@@ -145,6 +147,7 @@ pub use super::relations::Rel;
 /// OData §5.1.1.13 quantifiers: `Any` is false and `Every` true on an empty
 /// collection (Q5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Quant {
     Any,
@@ -155,6 +158,7 @@ pub enum Quant {
 /// The complete comparison vocabulary (SPEC §3.3, M19). `Contains`/`EndsWith`
 /// are `Like` patterns; `StartsWith` is the range-lowerable `like 'p%'` case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CmpOp {
     Eq,
@@ -185,6 +189,7 @@ pub enum CmpOp {
 /// `today`, `2026-09-04`); resolution happens at evaluation time in local time
 /// from the evaluation's `today`, so a cached IR does not pin a day.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Value {
     Text {
@@ -251,6 +256,7 @@ pub fn format_number(number: f64) -> String {
 
 /// A self-contained test on the current row.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Leaf {
     /// A comparison on one of the current row's own attributes.
@@ -272,6 +278,7 @@ pub enum Leaf {
         k: u32,
         /// Which way a path follows links.
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
         dir: NearDir,
     },
     /// An independent advanced clause has a matching row anywhere in the graph.
@@ -282,6 +289,7 @@ pub enum Leaf {
 /// direction, each path keeping its direction (OG graph-view meaning), never
 /// the undirected ball.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum NearDir {
     /// Follow links forward: the pages a page links to.
@@ -334,6 +342,7 @@ impl Leaf {
 /// The boolean tree. Identity elements are explicit: `And([])` is [`Filter::True`]
 /// and `Or([])` is [`Filter::False`] after [`Query::normalized`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Filter {
     And {
@@ -368,6 +377,7 @@ pub enum Filter {
         #[serde(rename = "diagnostic_kind")]
         kind: DiagnosticKind,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
         span: Option<Span>,
     },
     True,
@@ -814,18 +824,21 @@ impl Filter {
 /// `query_parse` splits a query argument, and every macro printer re-appends it
 /// once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Source {
     /// The OG DSL, from a `{{query …}}` macro.
     Og {
         original: String,
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
         og_options: String,
     },
     /// TQL, from a `{{tine-query …}}` macro or the text pane.
     Tql {
         original: String,
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
         og_options: String,
     },
     /// Datalog. `original` is the COMPLETE authored advanced form, including
@@ -834,6 +847,7 @@ pub enum Source {
     Advanced {
         original: String,
         #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
         og_options: String,
     },
     /// Built in the UI: no authored text to preserve.
@@ -974,10 +988,12 @@ pub struct Diagnostic {
     pub span: Option<Span>,
     pub message: String,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub suggestions: Vec<String>,
     /// Set for a diagnostic inside an `Off` subtree: the row renders greyed with
     /// its message but does NOT invalidate the query (§3.5).
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub disabled: bool,
     pub kind: DiagnosticKind,
 }
@@ -1053,13 +1069,16 @@ pub struct ViewSettings {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub view: Option<ViewKind>,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub sort: Vec<(Field, SortDir)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub group_by: Option<Field>,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub columns: Vec<Field>,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub aggregates: Vec<(Field, AggFn)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -1074,17 +1093,23 @@ pub struct ViewSettings {
 /// empty draft and clears those inherited settings. The list members retain a
 /// third state, `Some(vec![])`, for an explicitly authored empty property.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DisplayDraft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub sort: Option<Vec<(Field, SortDir)>>,
     /// `Some(Field(""))` is the durable explicit grouping clear.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub group_by: Option<Field>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub columns: Option<Vec<Field>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub aggregates: Option<Vec<(Field, AggFn)>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub sample: Option<u32>,
 }
 
@@ -1094,6 +1119,7 @@ pub struct DisplayDraft {
 /// is the command/execution layer's job to resolve that absence to the historic
 /// names-and-aliases behaviour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum FriendlyPageMatchScope {
     Names,
@@ -1109,18 +1135,25 @@ pub enum FriendlyPageMatchScope {
 /// not query diagnostics, so malformed display bytes cannot invalidate the
 /// query predicate.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ScopedDisplaySettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub page_presentation: Option<ViewKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub page_display: Option<DisplayDraft>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub block_presentation: Option<ViewKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub block_display: Option<DisplayDraft>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub page_match_scope: Option<FriendlyPageMatchScope>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub unreadable_settings: Vec<String>,
 }
 
@@ -1134,12 +1167,14 @@ pub struct Bounds {
 
 /// One query. Its JSON is pinned by the golden fixtures under
 /// `crates/tine-core/src/query/fixtures/query-ir/` (the TypeScript mirror,
-/// `src/query/queryIr.ts`, validates the wire variants).
+/// `src/ipc.gen.ts` declares the wire variants for the window).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Query {
     pub anchor: Anchor,
     pub filter: Filter,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub diagnostics: Vec<Diagnostic>,
     pub source: Source,
 }
@@ -1343,11 +1378,14 @@ pub struct QueryStatistics {
 /// A request can name its execution day so that every execution, including
 /// both families of one answer, resolves for that day.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ExecutionContext {
     /// The page the query is being rendered on, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub current_page: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub day: Option<i64>,
 }
 
@@ -1368,6 +1406,7 @@ impl ExecutionContext {
 /// diagnostics and the support report would read as "every conjunct matches
 /// nothing" instead of "this query was never bound".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ExplainEmptyResult {
     pub rows: Vec<crate::view::EmptyExplanation>,
     #[serde(default)]

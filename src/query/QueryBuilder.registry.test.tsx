@@ -45,7 +45,7 @@ function snapshot(keys: [string, number][]): RegistrySnapshot {
       observed_type: "text" as const,
       count_blocks,
       count_pages: 0,
-      mismatch_count: 0,
+      histogram: [], top_values: [], mismatch_count: 0,
     })),
   };
 }

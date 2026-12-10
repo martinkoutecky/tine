@@ -23,7 +23,7 @@ it("shows the saved sample limit and leaves it unchanged when the inline View fi
 it("does not offer unrelated graph fields in Add column", () => {
   const root = document.createElement("div"); document.body.append(root);
   const registry = { rows: (): RegistryRow[] => [{ normalized_name: "unrelated", count_blocks: 5, count_pages: 5,
-    cardinality: "one", observed_type: "text", mismatch_count: 0 }],
+    cardinality: "one", observed_type: "text", histogram: [], top_values: [], mismatch_count: 0 }],
     pending: () => false, failure: () => null, unavailable: () => false, request: () => {}, retry: () => {} };
   const dispose = render(() => <QueryDisplay inline view={() => ({ view: "table" })} apply={() => {}}
     defaultColumns={() => ["owner", "page"]} registry={registry} rowKind={() => "block"} />, root);
@@ -72,7 +72,7 @@ it.each(["block", "page"] as const)("offers only current %s result columns and p
   const apply = vi.fn();
   const [fields, setFields] = createSignal(["owner", "page"]);
   const registry = { rows: (): RegistryRow[] => [{ normalized_name: "unrelated", count_blocks: 5, count_pages: 5,
-    cardinality: "one", observed_type: "text", mismatch_count: 0 }],
+    cardinality: "one", observed_type: "text", histogram: [], top_values: [], mismatch_count: 0 }],
     pending: () => false, failure: () => null, unavailable: () => false, request: () => {}, retry: () => {} };
   const dispose = render(() => <QueryDisplay inline view={() => ({ view: "table", columns: ["owner", "absent"] })}
     apply={apply} defaultColumns={fields} registry={registry} rowKind={() => kind} />, root);

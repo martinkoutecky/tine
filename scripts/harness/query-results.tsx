@@ -32,7 +32,7 @@ b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => 
 b.queryOgExpressible = async () => true;
 b.printQuery = async () => "(page-property tags gptpro)";
 b.queryRegistry = async () => ({ rev: "0", answer: { generation: 1, rows: [{ normalized_name: "anchor", cardinality: "one",
-  observed_type: "text", count_blocks: 0, count_pages: 1, mismatch_count: 0 }] } });
+  observed_type: "text", count_blocks: 0, count_pages: 1, histogram: [], top_values: [], mismatch_count: 0 }] } });
 b.queryRun = async (_query, view): ReturnType<typeof b.queryRun> => ({ rev: "0", answer: {
   anchor: "page", pages: ["Notebook A", "Notebook B", "Notebook C"].map((name) => ({
     name, path: `pages/${name}.md`, kind: "page", properties: [

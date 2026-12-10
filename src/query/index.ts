@@ -14,3 +14,4 @@ export { searchFold } from "./searchFold";
 export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMatches, parseSearchQuery, savedDslToFriendlySearch, searchSubstringSpans } from "./searchQuery";
 export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMacroSupport";
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
+export { noteQueryInput } from "./querySubscription";
