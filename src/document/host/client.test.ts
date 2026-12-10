@@ -423,6 +423,46 @@ describe("R7 cut grants carry the host page and session", () => {
 });
 
 describe("R4 createPage", () => {
+  it.each([
+    { path: "pages/Planning.org", kind: "page", day: undefined },
+    { path: "journals/2026_11_09.md", kind: "journal", day: 20261109 },
+  ] as const)("creates at the owner's address $path", async ({ path, kind, day }) => {
+    const { host, client } = await setup();
+    vi.spyOn(host, "keyOf").mockReturnValue(path);
+    const creating = client.createPage("New", { ...page("New", "first"), kind }, { at: { path, day } });
+    await tick();
+    const open = host.last("open");
+    expect(open).toEqual({ cmd: "open", id: open.id, name: "New", kind, path,
+      ...(day === undefined ? {} : { proposalDay: day }) });
+    client.receive(mail(7, path, mailPage(1, { kind: "no-file" }, { disk: { kind: "no-file" } }), applied(open.id, 1)));
+    await tick();
+    const submit = host.last("submit");
+    expect([submit.key, submit.dto.kind]).toEqual([path, kind]);
+    client.receive(mail(7, path, mailPage(2, { kind: "unchanged" }), took(submit.id, 2)));
+    expect(await creating).toEqual({ kind: "created", key: path, version: 2 });
+  });
+
+  it.each(["same name holds another key", "another name holds the key"])("refuses an addressed create when %s", async (held) => {
+    const ctx = await setup();
+    const { host, client } = ctx;
+    await opened(ctx, "Held", 3);
+    const path = held === "same name holds another key" ? "pages/Proposed.md" : "pages/Held.md";
+    const name = held === "same name holds another key" ? "Held" : "New";
+    expect(await client.createPage(name, page(name), { at: { path } })).toMatchObject({ kind: "refused" });
+    expect(host.count("submit")).toBe(0);
+    expect(client.nameOfKey("pages/Held.md")).toBe("Held");
+  });
+
+  it("refuses an addressed create if the open answers with a different key", async () => {
+    const { host, client } = await setup();
+    const creating = client.createPage("New", page("New"), { at: { path: "pages/Proposed.md" } });
+    await tick();
+    client.receive(mail(7, "pages/New.md", mailPage(1, { kind: "no-file" }, { disk: { kind: "no-file" } }),
+      applied(host.last("open").id, 1)));
+    expect(await creating).toMatchObject({ kind: "refused" });
+    expect(host.count("submit")).toBe(0);
+  });
+
   it("creates only over no file, submits due now, and returns at publication", async () => {
     const ctx = await setup();
     const { host, client } = ctx;

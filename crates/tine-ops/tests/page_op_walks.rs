@@ -135,6 +135,18 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
     });
     assert!(!graph.root.join("pages/Other0001.md").exists());
     one_text_walk("delete", &graph, deleted);
+
+    let before = graph.text_files - 1;
+    let created = measured(&graph, || {
+        let pages::WrittenCreate::File(page) =
+            pages::create_written(&graph.store, &graph.host, "Fresh").unwrap()
+        else {
+            panic!("Create should return a written file");
+        };
+        assert_eq!(page.id.as_str(), "pages/Fresh.md");
+    });
+    assert_eq!(created.listing_stamps, before);
+    assert_eq!(created.asset_listing_stamps, 0);
     graph.store.close();
 }
 

@@ -29,8 +29,10 @@ mod refusal;
 mod rename_report;
 use refusal::{realization_refused, unsaved_error};
 pub use refusal::{save_page_unchanged, RewriteBlocked};
+mod create;
 #[path = "pages_delete.rs"]
 mod delete;
+pub use create::{create_written, written_create_target, WrittenCreate, WrittenProposal};
 pub use delete::{delete_page_expected, delete_page_file, delete_target};
 use rename_plan::{plan_rename, RenamePlan};
 use rename_report::{site_exceptions, survivor_check, IncompleteRename, StepChecks};

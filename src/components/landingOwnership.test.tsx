@@ -37,14 +37,14 @@ afterEach(() => {
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 async function settle() { for (let i = 0; i < 6; i++) await tick(); }
 
-/** The host took the creation's text and holds its publication (the disk
- * write) until `finish()`: `save` is the publication wait. */
+/** Hold the host's successful Create answer until `finish()`. */
 function holdPublication() {
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
-  const save = vi.spyOn(backend(), "pageWait").mockImplementation(async () => {
+  const save = vi.spyOn(backend(), "createWrittenPage").mockImplementation(async (name) => {
     await held;
-    return [];
+    return { id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, blocks: [],
+      rev: "new", format: "md", read_only: false, guide: false };
   });
   return { save, finish: () => release() };
 }

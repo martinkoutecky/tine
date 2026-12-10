@@ -963,6 +963,8 @@ fn weak_graph_does_not_weaken_app_data_and_power_reverts_only_unsynced_names() {
 /// app's commands (CLI slice 2, SLICE2-DESIGN §1).
 const CENSUS_CALL_SITES: &[&str] = &[
     "crates/tine-ops/src/pages.rs",
+    // Written-name Create applies an exclusive save through the page host.
+    "crates/tine-ops/src/pages/create.rs",
     "crates/tine-ops/src/pages_refusal.rs",
     "crates/tine-ops/src/pages_rename_plan.rs",
     // `pages::rename_page_as`, the rename's census-writer entry, split out

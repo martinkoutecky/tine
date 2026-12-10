@@ -734,6 +734,7 @@ tine_interface::commands! {
         commands::rename_file_to_page,
         commands::page_inventory,
         commands::discovery::name_snapshot,
+        commands::written_create::create_written_page,
         commands::page_modified,
         page_backlinks::page_backlink_counts,
         commands::resolve_page,

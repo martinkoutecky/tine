@@ -121,7 +121,7 @@ const DURABLE_BACKEND_METHODS = new Set([
   "markPageSeen", "markGraphSeen", "forgetSeenState",
   "retryOwnerProtection",
   "approveExternalAssets", "forgetKnownGraph", "installPlugin", "uninstallPlugin", "setPluginEnabled",
-  "storePluginRegistryCache", "setSystemBarAppearance", "createGraph", "copyGuideIntoGraph",
+  "storePluginRegistryCache", "setSystemBarAppearance", "createGraph", "copyGuideIntoGraph", "createWrittenPage",
   // The page host's writes: each takes or drops page text, a delete, or makes a save due.
   "pageSubmit", "pageMove", "pageDiscard", "pageClose", "pageDelete", "pageDeleteFile", "pageSaveNow",
   "setGuideAnnounced", "renamePage", "followPageIdentity", "publishQuery", "publishLive", "setFavorites",

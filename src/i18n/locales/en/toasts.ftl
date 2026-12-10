@@ -141,7 +141,6 @@ property-type-could-not-save-property-type = Could not save property type: { $er
 quick-switcher-the-graph-changed-before-the-page-was-created = The graph changed before the page was created. Try again.
 
 # $error is an untranslated diagnostic from the operating system or backend.
-quick-switcher-could-not-create-it-will-be-saved-on = Could not create “{ $name }”: { $error }. It will be saved on your first edit.
 
 # $error is an untranslated diagnostic from the operating system or backend.
 quick-switcher-could-not-create = Could not create “{ $name }”: { $error }

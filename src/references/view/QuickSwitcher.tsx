@@ -5,6 +5,7 @@ import { nextResultIndex } from "../../resultNavigation";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
 import { backend } from "../../backend";
 import { bindingIdentity, captureBinding } from "../../binding";
+import { createPage } from "../../document";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../../owned";
 import { coalescedRead } from "../../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
@@ -12,7 +13,7 @@ import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, whereOf,
   type Where,
 } from "../../navigation";
-import { blockPageTarget, file, pageTarget, type PageTarget } from "../../routeTypes";
+import { blockPageTarget, file, pageTarget } from "../../routeTypes";
 import { createLongPress } from "../../render/longPress";
 import { shouldOpenTextContextMenu } from "../../contextMenuPolicy";
 import { graphMeta } from "../../graphSession";
@@ -26,10 +27,8 @@ import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../launcherRanking";
 import { dismissTopTransient, registerTransientLayer } from "../../transientLayers";
-import { createPage as saveCreatedPage, CreatePageRefusal, switcherPage } from "../../document";
-import { createNamedResolution, resolveName } from "../../nameIndex";
+import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { ownerPath } from "../../pageIndex";
 import { blockDtoExternalId } from "../../blockIdentity";
 import { readOr } from "../../resourceRead";
 import { ResourceFailure } from "../../components/ResourceFailure";
@@ -359,7 +358,7 @@ export function QuickSwitcher(): JSX.Element {
         open(hitTarget(it), "here", { show: "in-page" });
         break;
       case "create":
-        void createPage(it.name);
+        void openCreated(it.name, "here");
         break;
       case "command":
         closeSwitcher();
@@ -388,11 +387,7 @@ export function QuickSwitcher(): JSX.Element {
         open(hitTarget(it), "here", { router, show: "in-page" });
         break;
       case "create":
-        {
-          const created = await createPageFile(it.name);
-          if (created.kind === "stale") return;
-          open(created.value, "here", { router });
-        }
+        if (!await openCreated(it.name, "here", router)) return;
         break;
       case "command":
         it.run();
@@ -410,11 +405,7 @@ export function QuickSwitcher(): JSX.Element {
         open(hitTarget(it), "pane");
         break;
       case "create":
-        {
-          const created = await createPageFile(it.name);
-          if (created.kind === "stale") return;
-          open(created.value, "pane");
-        }
+        if (!await openCreated(it.name, "pane")) return;
         break;
       case "command":
         it.run();
@@ -446,67 +437,28 @@ export function QuickSwitcher(): JSX.Element {
     }
   };
 
-  // `stale` means the graph changed while the page was being created: the caller
-  // must not open anything (and the user has been told). A refused create
-  // keeps the written name available as a virtual route.
-  const createPageFile = async (name: string): Promise<Owned<PageTarget>> => {
-    const binding = captureBinding();
+  const openCreated = async (name: string, where: "here" | "pane", router?: ReturnType<typeof paneRouter>) => {
     const owner = bindingOwner();
-    const stale = (): Owned<PageTarget> => {
-      pushToast(msg("quick-switcher-the-graph-changed-before-the-page-was-created"), "warn");
-      return { kind: "stale" };
-    };
+    const bindingGeneration = captureBinding().backendGeneration;
     try {
-      const local = resolveName(name, "page");
-      if ((local.kind === "existing" || local.kind === "alias") && local.destination) {
-        const { path, title, kind } = local.destination;
-        return { kind: "current", value: file(path, title, kind) };
+      const created = await writeOwned(owner, backend().createWrittenPage(name));
+      if (created.kind === "current") {
+        const { id, name, kind, day, proposed, ...body } = created.value;
+        const saved = proposed ? await writeOwned(owner,
+          createPage(name, { ...body, name, kind }, { bindingGeneration, at: { path: id, day } })) : created;
+        if (saved.kind === "current") {
+          open(file(id, name, kind), where, { router });
+          return true;
+        }
       }
-      // Recheck at the existing native preflight before asking the host to
-      // create. The guarded submit still checks the exact file and revision.
-      const resolution = await readOwned(owner, backend().resolvePage(name, "page"));
-      if (resolution.kind === "stale") return stale();
-      const resolved = resolution.value;
-      // Create means open-or-create: the Create row can be chosen before search
-      // results arrive, so any name that already resolves (a page or an alias)
-      // opens its target. Only an absent name writes a file.
-      if (resolved.kind !== "absent") {
-        const path = ownerPath(resolved);
-        if (!path) throw new Error("resolved page has no file");
-        const targetResult = await readOwned(owner, backend().getPageByPath(path));
-        if (targetResult.kind === "stale") return stale();
-        const target = targetResult.value;
-        if (!target) throw new Error("resolved page disappeared");
-        return { kind: "current", value: file(target.id, target.name, target.kind) };
-      }
-      const saved = await writeOwned(owner, saveCreatedPage(name, switcherPage(name), { bindingGeneration: binding.backendGeneration }));
-      if (saved.kind === "stale") return stale();
-      const path = saved.value.key;
-      try {
-        const read = await readOwned(owner, backend().getPageByPath(path));
-        if (read.kind === "stale") return stale();
-        const dto = read.value;
-        if (dto) return { kind: "current", value: file(path, dto.name, dto.kind) };
-      } catch {
-        if (!owner()) return stale();
-        // The exact route owns read failures and retries for its file.
-      }
-      return { kind: "current", value: file(path, name, "page") };
     } catch (error) {
-      if (error instanceof CreatePageRefusal && error.reason === "graph-changed") return stale();
-      pushToast(msg("quick-switcher-could-not-create-it-will-be-saved-on", { name: String(name), error: String(error) }), "error");
-      return { kind: "current", value: pageTarget({ name, pageKind: "page" }) };
+      if (owner()) {
+        pushToast(msg("quick-switcher-could-not-create", { name, error: String(error) }), "error");
+        return true;
+      }
     }
-  };
-
-  const createPage = async (name: string) => {
-    try {
-      const result = await createPageFile(name);
-      if (result.kind === "stale") return;
-      open(result.value);
-    } catch (error) {
-      pushToast(msg("quick-switcher-could-not-create", { name: String(name), error: String(error) }), "error");
-    }
+    pushToast(msg("quick-switcher-the-graph-changed-before-the-page-was-created"), "warn");
+    return false;
   };
 
   const move = (d: number) => {

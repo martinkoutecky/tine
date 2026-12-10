@@ -117,9 +117,9 @@ fn collect_feed_iter<T>(
     })
 }
 
-/// A creation proposal issued by physical day selection, serialized as `true`.
+/// An owner's creation proposal, serialized as `true`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DayProposal(());
+pub struct DayProposal(pub(crate) ());
 
 impl Serialize for DayProposal {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

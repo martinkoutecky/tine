@@ -658,6 +658,7 @@ pub struct SyncConflict {
 /// not write an implicit `title::` property.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageDto {
     /// Display name decoded from the file claim when loaded. On save this
     /// field does not rename the target or inject a `title::` property.
@@ -679,6 +680,7 @@ pub struct PageDto {
     /// On-disk format for editor display. The save serializer uses the target
     /// file extension, even if this field disagrees. New pages default to Markdown.
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").Format"))]
     pub format: Format,
     /// True when a loaded Org page cannot round-trip byte-for-byte, for editor
     /// display. Save rechecks current disk bytes; changing this flag cannot

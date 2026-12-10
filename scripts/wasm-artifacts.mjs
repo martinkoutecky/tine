@@ -43,7 +43,8 @@ export const wasmArtifacts = [
   // Page-header placement and replay in the outline kernel measured 4,951,298 core bytes on the merge.
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
   // Outline paste identity measured 4,974,845 core bytes on the merge.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_976_845 },
+  // the kernel's paste identity (O4b port) measured 4,977,542 core bytes on the merge.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_979_542 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

@@ -14,6 +14,7 @@ fn create_nested(live: &Live) -> Result<(), ApplyRefusal> {
         moves: vec![],
         publications: None,
         creation_checks: vec![],
+        journal_create: None,
         view: None,
         saved: Vec::new(),
     })

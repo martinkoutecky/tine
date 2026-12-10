@@ -53,6 +53,7 @@ enum FeatureRefusal {
         spelling: PageId,
     },
     RenameUnsaved(String),
+    DraftFailed(&'static str),
 }
 
 impl std::fmt::Display for FeatureRefusal {
@@ -63,6 +64,11 @@ impl std::fmt::Display for FeatureRefusal {
             Self::PlanningBusy(message) => f.write_str(message),
             Self::Unsaved { spelling, .. } => messages::unsaved(f, spelling.as_str(), false),
             Self::RenameUnsaved(page) => messages::unsaved(f, page, true),
+            Self::DraftFailed(what) => write!(
+                f,
+                "{} could not be recorded; nothing changed.",
+                capitalized(what)
+            ),
         }
     }
 }
@@ -70,6 +76,11 @@ impl std::error::Error for FeatureRefusal {}
 
 fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
     error.get_ref()?.downcast_ref()
+}
+
+/// The operation was refused because its draft could not be recorded.
+pub fn draft_failed(error: &io::Error) -> bool {
+    matches!(feature_refusal(error), Some(FeatureRefusal::DraftFailed(_)))
 }
 
 /// The feature operation's own page ID for the refused participant.
@@ -196,12 +207,9 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
             io::ErrorKind::Other,
             format!("Tine could not run {what}; nothing changed."),
         ),
-        ApplyRefusal::DraftFailed => error(
+        ApplyRefusal::DraftFailed => io::Error::new(
             io::ErrorKind::Other,
-            format!(
-                "{} could not be recorded; nothing changed.",
-                capitalized(what)
-            ),
+            FeatureRefusal::DraftFailed(what),
         ),
         ApplyRefusal::Unwritten(page) => error(
             io::ErrorKind::WouldBlock,

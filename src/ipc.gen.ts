@@ -603,6 +603,7 @@ date_key: number | null,
  * claimant; `None` for a virtual reference-only name.
  */
 path: string, };
+export type PageId = string;
 export type PageInventoryEntryWire = { 
 /**
  * `tine_names::page_key(name)`: the frontend looks names up by this key only.
@@ -667,6 +668,51 @@ path: string, name: string, kind: PageKind, journal_day?: number,
  * Authored page properties, in source order and original spelling.
  */
 properties: Array<[string, string]>, };
+export type PageWire = { id: PageId, day?: number, proposed?: true, 
+/**
+ * Display name decoded from the file claim when loaded. On save this
+ * field does not rename the target or inject a `title::` property.
+ */
+name: string, 
+/**
+ * Journal or ordinary page. The target file area determines save identity.
+ */
+kind: PageKind, 
+/**
+ * Display title; not serialized as a `title::` property by the store.
+ */
+title: string, 
+/**
+ * Raw page-property pre-block (if any).
+ */
+pre_block: string | null, 
+/**
+ * Ordered root blocks.
+ */
+blocks: Array<BlockDto>, 
+/**
+ * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
+ * guarded save uses the separate `SaveBase` argument, not this field;
+ * callers should pass the revision they edited from as that base.
+ * `None` for a page with no file yet.
+ */
+rev: string | null, 
+/**
+ * On-disk format for editor display. The save serializer uses the target
+ * file extension, even if this field disagrees. New pages default to Markdown.
+ */
+format: import("./types").Format, 
+/**
+ * True when a loaded Org page cannot round-trip byte-for-byte, for editor
+ * display. Save rechecks current disk bytes; changing this flag cannot
+ * bypass a read-only refusal or make an editable file read-only.
+ */
+read_only: boolean, 
+/**
+ * True for bundled in-app Guide pages. A page plan rejects this DTO
+ * before disk access even if the caller supplies a real `PageId`.
+ */
+guide: boolean, };
 export type ParsedQuery = { query: Query, view: ViewSettings, 
 /**
  * UTF-16 spans of the textual current-page variable in the authored argument.
@@ -1356,6 +1402,7 @@ export interface Commands {
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
   create_graph_verification: { args: { operationId: string }; result: GraphVerificationReport };
+  create_written_page: { args: { name: string }; result: PageWire };
   debug_info: { args: Record<string, never>; result: DebugInfo };
   debug_log: { args: { line: string }; result: void };
   default_graph_parent: { args: Record<string, never>; result: string };

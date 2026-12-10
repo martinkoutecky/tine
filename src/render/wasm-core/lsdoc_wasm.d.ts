@@ -9,6 +9,7 @@ export class BrowserGraph {
      * The config read problem of the desktop `load_graph` answer, or null.
      */
     config_problem_json(): string;
+    create_written_page_json(text: string): string;
     /**
      * Delete the page file `key`, typed on `version`, under the rule
      * `submit_page_json` applies (a stale version is `not-admitted`), in
@@ -595,6 +596,7 @@ export interface InitOutput {
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly browsergraph_capture_quick_switch_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly browsergraph_config_problem_json: (a: number) => [number, number, number, number];
+    readonly browsergraph_create_written_page_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_delete_file_json: (a: number, b: number, c: number, d: bigint) => [number, number, number, number];
     readonly browsergraph_delete_page_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly browsergraph_export_query_subtrees_json: (a: number, b: number, c: number) => [number, number, number, number];

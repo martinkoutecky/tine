@@ -274,6 +274,7 @@ pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifie
 mod journals_feed;
 pub(crate) use journals_feed::*;
 mod rename;
+pub(crate) mod written_create;
 pub(crate) use rename::*;
 #[tauri::command]
 pub(crate) async fn get_page(

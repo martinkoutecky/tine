@@ -338,6 +338,7 @@ fn op(pages: Vec<(&str, Effect, Expected)>, policy: Input) -> HostOp {
         separate_case_entries: false,
         inputs: None,
         creation_checks: Vec::new(),
+        journal_create: None,
         pages: pages
             .into_iter()
             .map(|(page, effect, expected)| (PageId::from(page), effect, expected))
@@ -1200,6 +1201,7 @@ fn a_move_applies_and_a_malformed_operation_is_refused() {
     let moving = |source: Expected, moved: Option<(&str, &str)>| HostOp {
         inputs: None,
         creation_checks: Vec::new(),
+        journal_create: None,
         moves: moved
             .map(|(dst, src)| (PageId::from(dst), PageId::from(src)))
             .into_iter()

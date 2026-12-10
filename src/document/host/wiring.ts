@@ -786,7 +786,7 @@ export class CreatePageRefusal extends Error {
  * file is a `conflict` and nothing is written. `bindingGeneration` refuses a
  * text authored for another graph binding. */
 export async function createPage(name: string, dto: PageDto,
-  options: { baseRev?: string | null; bindingGeneration?: number } = {}): Promise<{ key: string; rev: string | null }> {
+  options: { baseRev?: string | null; bindingGeneration?: number; at?: { path: string; day?: number } } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -801,7 +801,7 @@ export async function createPage(name: string, dto: PageDto,
   const expected: DiskToken | undefined = options.baseRev ? { kind: "file", rev: options.baseRev } : undefined;
   const finish = beginResultsChange();
   let created: Awaited<ReturnType<HostClient["createPage"]>>;
-  try { created = await c.createPage(name, dto, { kinds: [expected ? "replace-page" : "create-page"], expected,
+  try { created = await c.createPage(name, dto, { kinds: [expected ? "replace-page" : "create-page"], expected, at: options.at,
     refusedNow: () => graphRewriteFrozen() ? "graph-rewrite" : null }); }
   finally { finish(); }
   if (host() !== c) throw new CreatePageRefusal("graph-changed");

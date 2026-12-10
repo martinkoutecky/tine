@@ -84,6 +84,8 @@ pub struct HostOp {
     /// move source. In-memory admission metadata; no persisted format changes.
     /// Hand-built operations use an empty vector and the raw-create checks.
     pub(crate) creation_checks: Vec<(PageId, Option<String>, Option<tine_names::FileId>)>,
+    /// The new file and selected ordinal, guarded by the calendar's creation check.
+    pub journal_create: Option<(PageId, crate::Day)>,
     /// The planner's view (`Transaction::expect_view`, B2): admitted only
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external
@@ -324,6 +326,9 @@ impl PageHost {
                 )
             })
             .collect();
+        let journal = op
+            .journal_create
+            .map(|(page, day)| (spellings[&page].clone(), page, day));
         let participants = Arc::new(
             spellings
                 .into_iter()
@@ -341,6 +346,7 @@ impl PageHost {
             let publications = publications.clone();
             let admission_pages = participants.clone();
             let inputs = op.inputs.clone();
+            let journal = journal.clone();
             let admit = move |state: &mut HostState| {
                 let keys = &admission_keys;
                 let host = &state.progress.host;
@@ -387,10 +393,20 @@ impl PageHost {
                         return Wait::Ready(Err(refusal));
                     }
                 }
+                let day_proposal = match journal.as_ref() {
+                    Some((key, page, day)) => match store.admit_journal_proposal(*day, page) {
+                        Ok(Some(proposal)) => Some((key, proposal)),
+                        _ => return Wait::Ready(Err(ApplyRefusal::Changed)),
+                    },
+                    None => None,
+                };
                 let (disposition, reply) = state.progress.with_host(|host| {
                     let disposition = host.apply(&effects, &moved);
                     let pending = disposition == Disposition::Pending;
                     if pending {
+                        if let Some((key, proposal)) = day_proposal {
+                            host.fs.day_proposals.insert(key.clone(), proposal);
+                        }
                         for (key, bytes, name, source) in &save_rules {
                             host.fs
                                 .note_creation(key, bytes.clone(), name.clone(), source.clone());

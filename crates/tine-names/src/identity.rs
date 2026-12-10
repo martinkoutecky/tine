@@ -85,6 +85,7 @@ impl FileId {
 #[deny(missing_docs)]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageId(String);
 impl From<String> for PageId {
     fn from(wire: String) -> Self {

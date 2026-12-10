@@ -18,11 +18,14 @@ pub enum PageSource<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageWire {
     pub id: PageId,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "true"))]
     pub proposed: Option<DayProposal>,
     #[serde(flatten)]
     pub doc: PageDto,
@@ -42,6 +45,15 @@ impl From<PageRead> for PageWire {
 }
 
 impl PageWire {
+    pub fn from_proposal(id: PageId, day: Option<Day>, doc: PageDto) -> Self {
+        Self {
+            id,
+            day: day.map(|day| day.0),
+            proposed: Some(DayProposal(())),
+            doc,
+        }
+    }
+
     pub(crate) fn from_view(view: &WholeGraph, id: PageId) -> Option<Self> {
         let mut doc = view.page(&id)?;
         doc.read_only = view.page_read_only(&id);

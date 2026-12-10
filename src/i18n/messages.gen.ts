@@ -2346,7 +2346,6 @@ export interface MessageArgs {
   "quick-switcher-cmd": {};
   "quick-switcher-commands": {};
   "quick-switcher-could-not-create": { "error": string | number; "name": string | number };
-  "quick-switcher-could-not-create-it-will-be-saved-on": { "error": string | number; "name": string | number };
   "quick-switcher-create-named-page": { "name": string | number };
   "quick-switcher-journal": {};
   "quick-switcher-jump-to-page-search-or-run-a-command": {};

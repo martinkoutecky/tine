@@ -80,6 +80,7 @@ describe("createPage refusal families", () => {
     loadSingle(dto());
     markDirty("New", "save-block");
     await expectLocalRefusal(createPage("New", dto()), "page-dirty");
+    await expectLocalRefusal(createPage("New", dto(), { at: { path: "pages/New.md" } }), "page-dirty");
     resetStore();
     host = await bindTestHost();
     await expectLocalRefusal(createPage("New", dto(), { bindingGeneration: captureBinding().backendGeneration + 1 }), "stale-binding");
