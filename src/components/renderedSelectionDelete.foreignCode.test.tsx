@@ -23,7 +23,7 @@ import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "../render/BlockView";
-import { renderedClickOffset } from "./blockGestures";
+import { renderedClickOffset } from "../render";
 
 class AllNearObserver implements IntersectionObserver {
   readonly root = null;

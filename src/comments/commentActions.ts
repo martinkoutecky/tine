@@ -9,7 +9,8 @@ import { blockWritable, formatForBlock, insertEmptyChildBlock, node as docNode, 
 import { editingId, endEdit, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
-import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, normalizeWithMap, occurrences, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY } from "./comments";
+import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY } from "./comments";
+import { locateRenderedSelection } from "../render";
 import { facetsOf } from "../render/facets";
 import { splitProps, BUILTIN_HIDE } from "../text";
 import { pushToast } from "../toasts";
@@ -222,41 +223,17 @@ export function commentOnPaletteSelection(): void {
 // when words of that block are selected. The editor keeps its native text menu
 // (cut, copy, paste, spelling), so there Ctrl/Cmd+R and the palette are the routes.
 
-/** The words selected inside `blockId`'s rendered text, as an editor-text
- * selection [start, end) of the block's visible text, or null when nothing in
- * this block is selected or the words cannot be found in its text (formatting
- * inside the selection). The occurrence is the same ordinal the rendered text
- * shows, so a repeated phrase anchors where it was selected. */
-export function renderedSelectionIn(blockId: string): PaletteSelection | null {
-  const node = docNode(blockId);
-  const selection = selectionOf();
-  if (!node || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
-  const common = range.commonAncestorContainer;
-  const element = common.nodeType === 1 ? (common as Element) : common.parentElement;
-  const row = element?.closest("[data-block-id]");
-  if (!row || row.getAttribute("data-block-id") !== blockId || !element?.closest(".block-content")) return null;
-  const words = selection.toString();
-  const needle = normalizeQuoteText(words);
-  if (!needle) return null;
-  const visible = splitProps(node.raw, BUILTIN_HIDE, formatForBlock(blockId)).visible;
-  const text = normalizeWithMap(visible);
-  // Which occurrence: those that precede the selection in the rendered text.
-  const content = element.closest(".block-content")!;
-  const before = content.ownerDocument.createRange();
-  before.selectNodeContents(content);
-  before.setEnd(range.startContainer, range.startOffset);
-  const ordinal = occurrences(normalizeQuoteText(before.toString()), needle).length;
-  const found = occurrences(text.text, needle);
-  if (found.length === 0) return null;
-  const at = found[Math.min(ordinal, found.length - 1)];
-  return { blockId, text: visible, start: text.starts[at], end: text.ends[at + needle.length - 1] };
+/** Keep the block menu's selected words through the comment name prompt. */
+export function captureRenderedCommentSelection(blockId: string): PaletteSelection | null {
+  const target = locateRenderedSelection(selectionOf(), { blockId });
+  if (!target) return null;
+  const { raw, format, start, end } = target;
+  const { visible: text } = splitProps(raw, BUILTIN_HIDE, format);
+  return normalizeQuoteText(text.slice(start, end)) ? { blockId, text, start, end } : null;
 }
 
-/** Run "Comment on selection" for a selection captured by {@link renderedSelectionIn}.
- * Refuses (a toast, nothing written) when the block's text changed since, the
- * same stale-selection rule as the palette. */
-export function commentOnRenderedSelection(held: NonNullable<ReturnType<typeof renderedSelectionIn>>): void {
+/** Run "Comment on selection" if the captured editor text still matches. */
+export function commentOnRenderedSelection(held: PaletteSelection): void {
   // The check runs after the name dialog (tine#841), which may stay open a while.
   runWithCommentName(() => {
     const parent = docNode(held.blockId);

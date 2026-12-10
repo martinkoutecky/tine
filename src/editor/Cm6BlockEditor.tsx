@@ -53,7 +53,7 @@ import { CopyButton } from "../render";
 import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { openContextMenu } from "../ui";
-import { renderedClickOffset } from "../components/blockGestures";
+import { renderedClickOffset } from "../render";
 import { effectiveHeadingLevel } from "../render/facets";
 import { parserReady } from "../render/parse";
 import { blockDirAttr } from "../render/textDirection";

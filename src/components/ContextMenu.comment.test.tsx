@@ -40,8 +40,8 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges();
 });
 
-function mount(blocks: BlockDto[]): HTMLDivElement {
-  loadSingle({ name: PAGE, kind: "page", title: PAGE, format: "md", pre_block: null, blocks });
+function mount(blocks: BlockDto[], format: "md" | "org" = "md"): HTMLDivElement {
+  loadSingle({ name: PAGE, kind: "page", title: PAGE, format, pre_block: null, blocks });
   setGraphMeta({ root: "/fixture" } as any);
   const root = document.createElement("div");
   document.body.append(root);
@@ -103,6 +103,60 @@ describe("block menu: Comment on selection", () => {
     const raw = doc.byId[doc.byId["p"].children[0]].raw;
     expect(raw).toContain("tine.quote:: it is true");
     expect(raw).toContain("tine.quote-prefix:: it is true that");
+  });
+
+  it.each([["md", "**bold**"], ["org", "*bold*"]] as const)("quotes a %s selection across inline formatting", async (format, bold) => {
+    const raw = `before ${bold} after`;
+    const root = mount([block("p", raw)], format);
+    const spans = root.querySelectorAll('[data-block-id="p"] .block-content [data-se]');
+    const first = spans[0].firstChild!;
+    const last = spans[spans.length - 1].lastChild!;
+    window.getSelection()!.setBaseAndExtent(first, 0, last, last.textContent!.length);
+    openContextMenu(10, 10, "p");
+    await vi.waitFor(() => expect(commentItem()).toBeDefined());
+    commentItem()!.click();
+    expect(doc.byId.p.raw).toBe(raw);
+    expect(doc.byId[doc.byId.p.children[0]].raw).toContain(raw);
+  });
+
+  it.each(["block reference", "user macro"])("keeps a repeated host word separate from a %s expansion", async (source) => {
+    const uuid = "46111357-6e45-4a63-b860-dc0602dbce8c";
+    const prefix = source === "block reference" ? `((${uuid}))` : "{{same}}";
+    const original = `${prefix} needle first, then needle second`;
+    const other = block("q", `needle\nid:: ${uuid}`);
+    const root = mount([block("p", original), other]);
+    vi.mocked(backend().resolveBlocks).mockResolvedValue([{ page: PAGE, kind: "page", blocks: [other] }]);
+    setGraphMeta({ root: "/fixture", macros: { same: "needle" } } as never);
+    await vi.waitFor(() => expect(root.querySelector('[data-block-id="p"] .block-content')?.textContent).toMatch(/needle.*needle first/));
+
+    selectRendered(root, "p", "needle");
+    openContextMenu(10, 10, "p");
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(3));
+    expect(commentItem()).toBeUndefined();
+    closeContextMenu();
+
+    selectRendered(root, "p", "needle", 1);
+    openContextMenu(10, 10, "p");
+    await vi.waitFor(() => expect(commentItem()).toBeDefined());
+    commentItem()!.click();
+    expect(doc.byId[doc.byId.p.children[0]].raw).toContain("tine.quote-suffix:: first, then needle second");
+    expect(doc.byId.p.raw).toBe(original);
+    expect(doc.byId.q.children).toHaveLength(0);
+  });
+
+  it.each([
+    ["page reference", "a [[coarse label]] follows", "coarse label"],
+    ["tag", "a #coarse follows", "coarse"],
+    ["code card", "```\ncode body\n```", "ode bod"],
+    ["calc block", "```calc\n2 + 3\n```", "2 + 3"],
+    ["annotation", "selected highlight\nls-type:: annotation\nhl-page:: 1", "selected"],
+  ])("omits a comment action when a %s lacks exact source endpoints", async (_label, raw, selected) => {
+    const root = mount([block("p", raw)]);
+    selectRendered(root, "p", selected);
+    openContextMenu(10, 10, "p");
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(3));
+    expect(commentItem()).toBeUndefined();
+    expect(doc.byId.p.children).toHaveLength(0);
   });
 
   it("is absent without a selection inside this block", async () => {

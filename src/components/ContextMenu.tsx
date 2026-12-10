@@ -34,7 +34,7 @@ import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
 import { removeAuthor, removeAuthorTarget } from "../references";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
-import { collapseComments, commentOnRenderedSelection, renderedSelectionIn } from "../comments";
+import { captureRenderedCommentSelection, collapseComments, commentOnRenderedSelection } from "../comments";
 import { threadRootOf } from "../document";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
@@ -360,7 +360,7 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
 function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
   // Margin dialogue: words selected in this block's rendered text when the menu
   // opened (the menu's own focus change can clear the DOM selection later).
-  const commentSelection = renderedSelectionIn(props.id);
+  const commentSelection = captureRenderedCommentSelection(props.id);
   const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
   const readOnly = () => blockPageReadOnly(props.id);
   // A heading command applies to the active selection when there is one (GH #240).
@@ -1168,7 +1168,7 @@ function favoriteAction(id: string): MenuAction {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, commentSelection: ReturnType<typeof renderedSelectionIn> = null): MenuAction[] {
+function blockActions(id: string, x: number, y: number, commentSelection: ReturnType<typeof captureRenderedCommentSelection> = null): MenuAction[] {
   const selected = selectedIds();
   const multi = selected.length > 1 && selected.includes(id);
   const commentRoot = threadRootOf(id);

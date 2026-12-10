@@ -4,6 +4,7 @@
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu } from "./components/ContextMenu";
+import { Block } from "./render";
 import { doc, setDoc, type Node as StoreNode } from "./document/model";
 import { resetStore, setPageProperty } from "./document";
 import { clearSelection, extendSelectionTo, selectBlock } from "./actions";
@@ -55,20 +56,22 @@ export function menuRows(menu: HTMLElement) {
 /** Select the words "Hello" in a rendered block, the way a reader would before
  *  right-clicking, so the menu's "Comment on selection" row is reachable. */
 export function selectRenderedWords(blockId: string): () => void {
-  const row = activeDocument().createElement("div");
-  row.setAttribute("data-block-id", blockId);
-  const content = activeDocument().createElement("div");
-  content.className = "block-content";
-  content.textContent = "Hello world";
-  row.append(content);
-  bodyOf().append(row);
+  const { root, dispose } = mount(() => <Block id={blockId} />);
+  const content = required(root.querySelector(".block-content"), "a block body");
+  const walker = root.ownerDocument.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  let text = walker.nextNode();
+  while (text && !text.textContent?.startsWith("Hello")) text = walker.nextNode();
+  if (!text) {
+    dispose();
+    throw new Error("UI census: the selected block did not render Hello");
+  }
   const range = createRangeIn();
-  range.setStart(content.firstChild!, 0);
-  range.setEnd(content.firstChild!, 5);
+  range.setStart(text, 0);
+  range.setEnd(text, 5);
   const selection = selectionOf()!;
   selection.removeAllRanges();
   selection.addRange(range);
-  return () => { selection.removeAllRanges(); row.remove(); };
+  return () => { selection.removeAllRanges(); dispose(); };
 }
 
 // ---- Context menus: the same measurement on both platforms ----------------

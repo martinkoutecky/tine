@@ -12,17 +12,22 @@ CopyButton
 Editor
 EmbedNavExitContext
 InlineText
+LocatedRenderedSelection  # why: toolbar edits require a renderer-validated exact range; batch-rendered-selection
 OutlineScopeContext
 PagePropertyValue
 PageRef
 PeekPopup
 PropertyKey
+RENDERED_BLOCK_ATTR  # why: the toolbar restores its selection on a rerendered instance; batch-rendered-selection
 RefBlocks
 Rendered
 SurfaceContext
 calloutLead
 crumbLineLabel  # why: the one line every ancestor crumb shows; batch-crate-render-R9
 detectMacro
+locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 renderBlocks
 renderInlines
+renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
+renderedSelectionRoot  # why: the toolbar can end editing before asking for exact endpoints; batch-rendered-selection
 visiblePageProperties
