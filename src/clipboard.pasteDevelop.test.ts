@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload, type ClipboardPayloadData } from "./clipboard";
-import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, sanitizeOutlineIdsForPaste } from "./document";
+import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, lookupOutlinePasteIds } from "./document";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
@@ -151,9 +151,9 @@ function outcome(roles: Record<string, string>, error?: unknown): Outcome {
 /** The editor's multi-line paste into `host`: the sanitizer, then the insertion, as the editors call them. */
 async function editorPaste(host: string, hostRaw: string, nodes: { raw: string; children: any[] }[]): Promise<void> {
   const edit = { raw: hostRaw, write() {} };
-  const prepared = await sanitizeOutlineIdsForPaste(host, nodes);
-  if (!prepared?.length) return;
-  insertEditorOutline(host, prepared, edit, "paste", { children: false, hide: BUILTIN_HIDE, tooDeep: "too deep" as any, refused: "refused" as any });
+  const lookup = await lookupOutlinePasteIds(host, nodes);
+  if (!lookup) return;
+  insertEditorOutline(host, nodes, edit, "paste", { children: false, hide: BUILTIN_HIDE, lookup, tooDeep: "too deep" as any, refused: "refused" as any });
 }
 
 const tree = (raw: string, child?: string) => [{ raw, children: child ? [{ raw: child, children: [] }] : [] }];

@@ -1091,12 +1091,84 @@ pub(crate) fn absorb(
 }
 
 /// The text without its `id::` row.
-pub(crate) fn without_id(raw: &str, is_org: bool) -> String {
+pub(crate) fn without_id(raw: &str, is_org: bool, regions: &BlockRegions) -> String {
     let hide = HidePolicy::Keys {
         keys: vec!["id".into()],
         norm: false,
     };
-    split(raw, is_org, &hide).visible
+    split_with(raw, is_org, regions, &hide).visible
+}
+
+/// Reattach a clipboard block's properties and LOGBOOK in the destination
+/// format, using its source parse for what may travel.
+pub(crate) fn pasted(
+    raw: &str,
+    from_org: bool,
+    to_org: bool,
+    keep_ids: bool,
+    regions: &BlockRegions,
+) -> Result<String, Refusal> {
+    if regions.quarantined {
+        return Err(Refusal::Unparseable);
+    }
+    if from_org == to_org {
+        return Ok(if keep_ids {
+            raw.to_owned()
+        } else {
+            without_id(raw, from_org, regions)
+        });
+    }
+    let parts = split_with(raw, from_org, regions, &HidePolicy::All);
+    let mut rows: Vec<_> = regions
+        .properties
+        .iter()
+        .filter(|p| p.primary && (keep_ids || !p.key.eq_ignore_ascii_case("id")))
+        .map(|p| {
+            let written = &raw[p.value_range.0..p.line.1];
+            let value = written
+                .strip_suffix("\r\n")
+                .or_else(|| written.strip_suffix('\n'))
+                .unwrap_or(written)
+                .trim_start_matches(is_js_whitespace);
+            let key = &p.key;
+            if to_org {
+                format!(":{key}: {value}")
+            } else {
+                format!("{key}:: {value}")
+            }
+        })
+        .collect();
+    if block_regions::may_have_logbook(&parts.hidden) {
+        let hidden = block_regions::parse(&parts.hidden, false);
+        if hidden.quarantined {
+            return Err(Refusal::Unparseable);
+        }
+        rows.extend(
+            hidden
+                .drawers
+                .iter()
+                .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
+                .map(|d| {
+                    d.range
+                        .slice(&parts.hidden)
+                        .trim_end_matches(['\r', '\n'])
+                        .to_owned()
+                }),
+        );
+    }
+    if rows.is_empty() {
+        return Ok(parts.visible);
+    }
+    let hidden = rows.join("\n");
+    let visible = if to_org || block_regions::may_have_logbook(&hidden) {
+        block_regions::parse(&parts.visible, to_org)
+    } else {
+        BlockRegions::default()
+    };
+    if visible.quarantined {
+        return Err(Refusal::Unparseable);
+    }
+    join_with(&parts.visible, &hidden, to_org, &visible).map_err(|_| Refusal::Unparseable)
 }
 
 /// Set or clear the block's own list type using parser-owned metadata placement.
@@ -1148,6 +1220,51 @@ pub(crate) fn reusable_host(raw: &str, is_org: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pasted_copy_removes_only_removable_source_ids() {
+        let rows = [
+            (false, true, "Title\nid:: test-id"),
+            (false, false, "Title\n:PROPERTIES:\n:id: test-id\n:END:"),
+            (false, false, "Title\n#+id: test-id"),
+            (true, true, "Title\n:PROPERTIES:\n:id: test-id\n:END:"),
+            (
+                true,
+                false,
+                "Title\n:PROPERTIES:\n:id: test-id\n:END:\n:PROPERTIES:\n:status: x\n:END:",
+            ),
+            (
+                true,
+                false,
+                "Title\nBody\n:PROPERTIES:\n:id: test-id\n:END:",
+            ),
+            (true, false, "Title\n#+id: test-id"),
+            (true, false, "Title\nid:: test-id"),
+        ];
+        for (from, removable, raw) in rows {
+            let regions = block_regions::parse(raw, from);
+            let visible = split_with(raw, from, &regions, &HidePolicy::All).visible;
+            for to in [false, true] {
+                let result = pasted(raw, from, to, false, &regions).unwrap();
+                if removable {
+                    assert!(
+                        !block_regions::parse(&result, to)
+                            .properties
+                            .iter()
+                            .any(|p| p.key.eq_ignore_ascii_case("id") && p.value == "test-id"),
+                        "{raw:?} -> {result:?}"
+                    );
+                }
+                let mut lines = result.lines();
+                for line in visible.lines() {
+                    assert!(
+                        lines.any(|written| written == line),
+                        "{line:?} in {result:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn list_type_writer_replaces_underscore_spelling_instead_of_duplicating_it() {

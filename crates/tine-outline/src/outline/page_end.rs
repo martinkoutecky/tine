@@ -195,6 +195,7 @@ mod tests {
             focus: None,
             notices: Vec::new(),
             transfers: Vec::new(),
+            moved_ids: None,
         };
         let tx = cx.tx_of_page("Day").unwrap();
         cx.txs[tx].block_mut("p").unwrap().children.clear();

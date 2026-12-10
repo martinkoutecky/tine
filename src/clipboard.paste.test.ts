@@ -7,7 +7,7 @@ import {
   type ClipboardBlock,
   type ClipboardPayloadData,
 } from "./clipboard";
-import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertOutlineAfter, loadFeed, markDirty, pageByName, pasteClipboardPayload, sanitizeOutlineIdsForPaste, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
+import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, markDirty, pageByName, pasteClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
 import { forgetPage, reloadPage } from "./document/workingSet";
 import { historyPageOnlyMode } from "./document/history";
 import { loadSingle } from "./document/workingSet";
@@ -26,6 +26,13 @@ const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID1 = "11111111-1111-4111-8111-111111111111";
 const ID2 = "22222222-2222-4222-8222-222222222222";
 const bulkId = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+async function pasteOutline(nodes: ReturnType<typeof parseOutline>) {
+  const lookup = (await lookupOutlinePasteIds(HOST, nodes))!;
+  insertEditorOutline(HOST, nodes, { raw: "host", write() {} }, "paste", {
+    lookup, tooDeep: "too deep" as never, refused: "refused" as never,
+  });
+  return roots("Target").slice(1).map((id) => doc.byId[id].raw);
+}
 
 beforeAll(() => initParser());
 
@@ -227,15 +234,13 @@ describe("clipboard payload insertion and identity validation", () => {
       { page: "Offscreen", kind: "page", blocks: [] }, null,
     ]);
     const nodes = parseOutline(`- duplicate\n  id:: ${ID1}\n- new\n  id:: ${ID2}`);
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.map((node) => node.raw)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
+    expect(await pasteOutline(nodes)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
   });
   it("bounds ordinary paste ID lookup and preserves uncertain IDs only when lookup succeeds", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean).toHaveLength(129);
+    expect(await pasteOutline(nodes)).toHaveLength(129);
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
   it("strips all ordinary-paste IDs when a later lookup chunk fails", async () => {
@@ -243,8 +248,7 @@ describe("clipboard payload insertion and identity validation", () => {
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
     vi.mocked(backend().resolveBlocks).mockImplementationOnce(async (ids) => ids.map(() => null))
       .mockRejectedValueOnce(new Error("lookup failed"));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.every((node) => node.raw === "item")).toBe(true);
+    expect(await pasteOutline(nodes)).toEqual(Array(129).fill("item"));
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
 
@@ -687,9 +691,10 @@ describe("clipboard payload insertion and identity validation", () => {
 });
 
 describe("identity-tagged redo", () => {
-  async function preservedPaste(): Promise<void> {
+  async function preservedPaste(later?: string): Promise<string> {
+    const raw = later ? `source\nid:: ${ID1}\nid:: ${later}` : `source\nid:: ${ID1}`;
     await seed([
-      page("Source", [block(ID1, `source\nid:: ${ID1}`)]),
+      page("Source", [block(ID1, raw)]),
       page("Target", [block(HOST, "")]),
       page("Other", [block("other", "old")]),
     ]);
@@ -698,19 +703,20 @@ describe("identity-tagged redo", () => {
     await record("cut", "- source", payload);
     deleteBlock(ID1);
     await paste();
-    expect(doc.byId[ID1]).toBeDefined();
+    expect(doc.byId[ID1]?.raw).toBe(raw);
+    return raw;
   }
 
-  function introduceCollision(): void {
-    setDoc("byId", ID1, {
-      id: ID1,
-      raw: `collision\nid:: ${ID1}`,
+  function introduceCollision(id = ID1): void {
+    setDoc("byId", id, {
+      id,
+      raw: `collision\nid:: ${id}`,
       collapsed: false,
       parent: null,
       page: "Target",
       children: [],
     });
-    setDoc("pages", (page) => page.name === "Target", "roots", (ids) => [...ids, ID1]);
+    setDoc("pages", (page) => page.name === "Target", "roots", (ids) => [...ids, id]);
   }
 
   it("refuses redo without changing content and clears the full redo stack", async () => {
@@ -735,17 +741,17 @@ describe("identity-tagged redo", () => {
     expect(doc.byId.other.raw).toBe("old");
   });
 
-  it("retains the identity tag through a successful undo/redo round-trip", async () => {
-    await preservedPaste();
+  it.each([undefined, ID1, ID2])("carries every distinct cut ID across undo and redo with later row %s", async (later) => {
+    const raw = await preservedPaste(later);
     undo();
     redo();
-    expect(doc.byId[ID1]).toBeDefined();
+    expect(doc.byId[ID1]?.raw).toBe(raw);
     undo();
-    introduceCollision();
+    introduceCollision(later);
 
     redo();
 
-    expect(doc.byId[ID1].raw).toContain("collision");
+    expect(doc.byId[later ?? ID1].raw).toContain("collision");
     expect(toasts().at(-1)?.message).toContain("Redo skipped");
   });
 

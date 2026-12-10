@@ -23,7 +23,7 @@
  * of its callback into one undo step; it does not span awaits. A new intent
  * lives in the matching `edits/*.ts` file. In-memory-only changes (no save, no undo):
  * `revealNode` (expand for find) and the page-header edit begin/finish pair.
- * `sanitizeOutlineIdsForPaste` prepares an ID-bearing ordinary paste by checking
+ * `lookupOutlinePasteIds` prepares an ID-bearing ordinary paste by checking
  * loaded blocks and backend ID lookups in chunks of at most 128 IDs. Each lookup
  * can scan graph pages in memory and read pages for IDs it cannot place; paid per explicit paste
  * that carries IDs, never per keystroke or save;
@@ -112,7 +112,7 @@ export type { PendingEdit } from "./edits/blocks";
 export type { HeadingState } from "./edits/properties";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";
 export { seenPageSnapshot } from "./seenSnapshot";
-export { pasteClipboardPayload, sanitizeOutlineIdsForPaste } from "./edits/paste";
+export { pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup } from "./edits/paste";
 export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/capture";
 export { listShareIntake, openShareReceipt, type ShareInboxListing } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, readSchedule, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedBlocks, setCollapsedDeep, setCollapsedTrees, setCollapsedDescendants, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleBlockProperty, toggleListItemAtIndex, toggleOwnNumberedList } from "./edits/properties";

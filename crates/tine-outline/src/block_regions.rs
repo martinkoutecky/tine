@@ -1485,6 +1485,25 @@ pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
     parse(raw, is_org).id.map(|p| p.value.trim().to_string())
 }
 
+/// Distinct nonempty primary IDs in source order. O(block bytes).
+pub fn block_ids(raw: &str, is_org: bool) -> Vec<String> {
+    parse(raw, is_org).primary_ids()
+}
+
+impl BlockRegions {
+    pub(crate) fn primary_ids(&self) -> Vec<String> {
+        let mut seen = std::collections::HashSet::new();
+        self.properties
+            .iter()
+            .filter(|p| p.primary && p.key.eq_ignore_ascii_case("id"))
+            .map(|p| p.value.trim())
+            .filter(|v| !v.is_empty())
+            .map(str::to_lowercase)
+            .filter(|id| seen.insert(id.clone()))
+            .collect()
+    }
+}
+
 pub(crate) fn is_collapsed(raw: &str, is_org: bool) -> bool {
     parse(raw, is_org).collapsed()
 }

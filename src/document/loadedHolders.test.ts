@@ -15,7 +15,8 @@ import {
   buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
   insertEditorOutline, insertEmptyChildBlock, insertOutlineAfter, installHistoryRouteContextAdapter,
   installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, pageByName,
-  pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, sanitizeOutlineIdsForPaste,
+  pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, lookupOutlinePasteIds,
+  type PasteIdLookup,
   setBlockProperty, setHeadings, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
 } from ".";
 import { bindTestHost } from "./host/wiring.test.support";
@@ -28,6 +29,11 @@ const ID = "abcdefab-1111-4111-8111-111111111111";
 const OTHER = "abcdefab-2222-4222-8222-222222222222";
 const encode = (text: string) => new TextEncoder().encode(text);
 const block = (raw: string) => ({ raw, children: [] });
+const paste = (target: string, raw: string, lookup: PasteIdLookup | null) =>
+  insertEditorOutline(target, [block(raw)], { raw: doc.byId[target].raw, write() {} }, "paste", {
+    lookup: lookup!, hide: BUILTIN_HIDE, tooDeep: msg("editor-block-pasted-outline-is-too-deep"),
+    refused: msg("editor-block-pasted-outline-was-refused"),
+  })!;
 const dto = (id: string, raw = id) => ({ ...block(raw), id, collapsed: false });
 const filed = (name: string, format: Format, blocks = [dto(name)]) => ({
   id: `pages/${name}.${format}`, rev: "1", name, title: name, format, kind: "page" as const, pre_block: null, blocks,
@@ -88,14 +94,15 @@ it("rechecks the loaded claim even after its page settled during the indexed loo
       return new Promise((resolve) => { finish = () => resolve(current); });
     });
     const pasted = `Pasted\nid:: ${ID}`;
-    const pending = sanitizeOutlineIdsForPaste(targetKey, [block(pasted)]);
+    const pending = lookupOutlinePasteIds(targetKey, [block(pasted)]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID]);
     setRaw(holderKey, `Holder\nid:: ${ID}`);
     await flushPage("Holder");
     expect(unsettledPages()).not.toContain("Holder");
     expect(doc.byId[ID]).toBeUndefined();
     finish();
-    expect(await pending).toEqual([block("Pasted")]);
+    expect(doc.byId[paste(targetKey, pasted, await pending)].raw).toBe("Pasted");
+    expect(await flushPage("Target")).toBe(true);
   } finally {
     resetStore();
     graph.free();
@@ -182,7 +189,7 @@ it("settles claim changes after a host lookup starts, including structural write
     let resolve!: (matches: null[]) => void;
     const lookup = vi.spyOn(backend(), "resolveBlocks").mockImplementation(() =>
       new Promise(done => { resolve = done; }));
-    const pending = sanitizeOutlineIdsForPaste("Target", [pasted]);
+    const pending = lookupOutlinePasteIds("Target", [pasted]);
     if (operation === "structural") {
       expect(insertOutlineAfter("Holder", [pasted])).toBeTruthy();
       expect(await flushPage("Holder")).toBe(true);
@@ -190,7 +197,9 @@ it("settles claim changes after a host lookup starts, including structural write
     }
     if (operation === "admitted") expect(loadRoutedPage(incoming)).toBeNull();
     resolve([null]);
-    expect(await pending).toEqual([heldBefore ? pasted : block("Pasted")]);
+    const inserted = paste("Target", pasted.raw, await pending);
+    expect(doc.byId[inserted].raw).toBe(heldBefore ? pasted.raw : "Pasted");
+    deleteBlock(inserted);
     if (operation === "structural") {
       deleteBlock(pageByName("Holder")!.roots[1]);
       expect(await flushPage("Holder")).toBe(true);
@@ -230,11 +239,7 @@ it("counts actual holders of inherited names and preserves both plain-paste rows
       expect(written).toBe(`- Target\n- Imported\n  id:: ${id}\n`);
       deleteBlock(imported);
       const withBothRows = claim(claim("Pasted", ID), id);
-      const prepared = await sanitizeOutlineIdsForPaste(target, [block(withBothRows)]);
-      const pasted = insertEditorOutline(target, prepared!, { raw: "Target", write() {} }, "paste", {
-        hide: BUILTIN_HIDE, tooDeep: msg("editor-block-pasted-outline-is-too-deep"),
-        refused: msg("editor-block-pasted-outline-was-refused"),
-      })!;
+      const pasted = paste(target, withBothRows, await lookupOutlinePasteIds(target, [block(withBothRows)]));
       expect(doc.byId[pasted].raw).toBe(withBothRows);
       expect(await flushPage("Target")).toBe(true);
       expect(written).toBe(`- Target\n- Pasted\n  id:: ${ID}\n  id:: ${id}\n`);
@@ -297,9 +302,9 @@ it("matches the develop walk after each operation in generated editing sequences
       case 5: if (rest[0]) moveItem(rest[0], 1); break;
       case 6: {
         const raw = claim(`Plain ${i}`, id, page.format);
-        const prepared = await sanitizeOutlineIdsForPaste(head, [block(raw)]);
-        expect(prepared).not.toBeNull();
-        insertOutlineAfter(head, prepared!);
+        const lookup = await lookupOutlinePasteIds(head, [block(raw)]);
+        expect(lookup).not.toBeNull();
+        paste(head, raw, lookup);
         break;
       }
       case 7: {

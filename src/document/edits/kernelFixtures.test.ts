@@ -109,8 +109,8 @@ async function run(c: Case): Promise<Expect> {
   switch (v.verb) {
     case "insert_outline": {
       let key: string | null = null;
-      if (v.reuse) {
-        const result = insertOutlineWithEdit(v.reuse, v.blocks, null, "paste", "replace-empty");
+      if (v.host === "if_empty") {
+        const result = insertOutlineWithEdit(v.place.key, v.blocks, null, "paste", "after", v.host);
         key = "inserted" in result ? result.inserted : null;
       }
       else if (v.place.at === "after") key = insertOutlineAfter(v.place.key, v.blocks);
