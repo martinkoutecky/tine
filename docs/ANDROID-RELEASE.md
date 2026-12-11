@@ -125,13 +125,22 @@ machine, and we sign there:
 ## Google Play Developer API
 
 `.github/workflows/play-admin.yml` reads the app's Play state (tracks, releases,
-rollout) with `action: inspect`, which changes nothing. `action: rollout` sets a
+rollout) with `action: inspect`, which changes no release. `action: rollout` sets a
 release's staged rollout (`version_code`, `percent`; 100 completes it), and
 `action: halt` stops one. Play never advances a staged rollout by itself: a
-release left at 20% stays at 20%. Only the named release changes (completing it
-replaces the earlier completed release; `scripts/play-rollout.jq`, tested by
-`scripts/test-store-admin.mjs`), but the commit, like the Console's own, also
-sends any other change already waiting in the Console. It authenticates with
+release left at 20% stays at 20%. Only the named release changes: completing it
+replaces the earlier completed release, and a release completed before it was
+halted resumes only to 100% once a newer rollout has started. Completing
+retires the earlier completed release, as the Console's completion does. A
+track with a multi-bundle release, and a named release with country targeting,
+is left to the Console (`scripts/play-rollout.jq`, tested by
+`scripts/test-store-admin.mjs`). The commit, like the Console's own, also sends
+any other change already waiting in the Console, but it fails rather than cancel
+a review in progress. Every action opens a Play edit, which replaces any edit the
+service account had open, so the workflow is that account's only user and its
+runs never overlap. A failed run may still have changed Play (the commit can
+succeed with its answer lost); rerunning the same dispatch is safe: it reaches
+the same track or refuses before writing. It authenticates with
 **Workload Identity Federation**: GitHub's OIDC token for the job is exchanged
 for a short-lived Google token, so no service-account key exists anywhere.
 

@@ -204,15 +204,31 @@ with the same App Store Connect key:
 - `phased-pause`, `phased-resume`, `phased-complete` (`version`).
 
 Each action checks the state it needs before its first write and refuses
-otherwise. The one exception is a new version: its localizations exist only
-after `submit` creates it. `submit` needs an App Store eligible build. It refuses
-in two cases: when the open review submission holds anything but this version,
-and when a submission is already with Apple or has unresolved issues. A rejected
-version is answered in App Store Connect. The release notes go to the app's
-primary language, and to every locale whose notes are empty or still copy the
-primary's previous notes; a translation keeps its own text. Every accepted write
-is logged as it happens. `scripts/test-store-admin.mjs` pins each action's
-requests against a stubbed API.
+otherwise. Two checks come after writes: a new version's localizations exist
+only after `submit` creates it, and the final check of the review submission
+(below) runs just before sending.
+- `release` also needs the version's phased release.
+- `submit` updates an app that has a released version, and only once every other
+  version is released; a first version goes through App Store Connect.
+- `submit` needs an App Store eligible build.
+- `submit` refuses when there is more than one unsent review submission, when the
+  unsent one holds anything but this version, and when a submission is already
+  with Apple or has unresolved issues. A version Apple rejected is answered in
+  App Store Connect.
+- Just before sending, `submit` reads the submission's items again and stops
+  unless they are exactly this version.
+- Any list a decision rests on must fit in one page.
+- The release notes go to the app's primary language and to every locale whose
+  notes are empty. A locale with its own text keeps it, and the job lists each
+  one it kept.
+- Apple's own validation (metadata, export compliance, note length) can still
+  refuse after earlier writes.
+- Every accepted write is logged as it happens. A failed run may still have
+  changed the store (an answer can be lost). Rerunning the same action with the
+  same inputs is the recovery: it reaches the same state or refuses before
+  writing.
+
+`scripts/test-store-admin.mjs` pins each action's requests against a stubbed API.
 
 ## Integration gates
 

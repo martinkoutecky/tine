@@ -50,6 +50,18 @@ assert.match(rollout("8004", "halt", 0).error, /not a staged rollout/);
 const targeted = structuredClone(track);
 targeted.releases[0].countryTargeting = { countries: ["CZ"], includeRestOfWorld: false };
 assert.match(rollout("9003", "halt", 0, targeted).error, /country-targeted/, "a halt and resume must not widen an audience");
+assert.match(rollout("9999", "rollout", 50).error, /no single release/);
+const multi = structuredClone(track);
+multi.releases[1].versionCodes = ["8000", "8004"];
+assert.match(rollout("9003", "rollout", 100, multi).error, /several bundles/, "completing must not drop a bundle still serving devices");
+const wasCompleted = structuredClone(track);
+wasCompleted.releases[1].status = "halted";
+assert.match(rollout("8004", "rollout", 40, wasCompleted).error, /resumes it only to 100%/,
+  "a halted completed release resumes only to 100% once a newer rollout has started");
+const haltedAlone = structuredClone(wasCompleted);
+haltedAlone.releases[0].status = "draft";
+assert.equal(byCode(rollout("8004", "rollout", 40, haltedAlone))["8004"].userFraction, 0.4,
+  "with no newer rollout, a halted completed release may resume partly");
 const newer = structuredClone(track);
 newer.releases[2].status = "completed";
 assert.match(rollout("9003", "rollout", 100, newer).error, /newer release/, "completing must never replace a newer release");
@@ -60,6 +72,9 @@ for (const file of ["play-admin.yml", "ms-store-admin.yml"]) {
   assert.doesNotMatch(text, /-H "Authorization/, `${file}: the bearer must reach curl through a header file`);
   assert.doesNotMatch(text, /client_secret=\$/, `${file}: the client secret must reach curl through a file`);
 }
+const play = fs.readFileSync(path.join(root, ".github/workflows/play-admin.yml"), "utf8");
+assert.match(play, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW"/, "a commit never cancels a review in progress");
+assert.match(play, /^concurrency:\n  group: [\w-]+\n  cancel-in-progress: false$/m, "two runs never hold Play edits at once");
 assert.match(fs.readFileSync(path.join(root, ".github/workflows/ms-store-admin.yml"), "utf8"),
   /certificationReports \/\/ \[\]\) \| length/, "certification report URLs may be signed: keep only their count");
 
@@ -86,6 +101,8 @@ globalThis.fetch = async (url, options) => {
     if (u.searchParams.get("filter[bundleId]") !== ${JSON.stringify(release.identifier)}) throw new Error("not the released app");
     return ok([{ id: ${JSON.stringify(appId)}, attributes: { bundleId: ${JSON.stringify(release.identifier)}, primaryLocale: s.primaryLocale || "en-US" } }]);
   }
+  if (p.endsWith("/appStoreVersions") && m === "GET" && s.versionsDown && calls.length > s.versionsDown)
+    return new Response(JSON.stringify({ errors: [{ status: "503" }] }), { status: 503 });
   if (p.endsWith("/appStoreVersions") && m === "GET") {
     const want = u.searchParams.get("filter[versionString]");
     const rows = s.versions.filter((v) => !want || v.versionString === want);
@@ -100,9 +117,17 @@ globalThis.fetch = async (url, options) => {
     { id: "l-en", attributes: { locale: "en-US", whatsNew: null } },
     { id: "l-zh", attributes: { locale: "zh-Hans", whatsNew: "已翻译" } },
   ]);
-  if (p === "/reviewSubmissions" && m === "GET") return ok(s.open ? [{ id: "rs-open", attributes: { state: s.open === true ? "READY_FOR_REVIEW" : s.open } }] : []);
+  if (p === "/reviewSubmissions" && m === "GET") return ok(s.open ? [{ id: "rs-open", attributes: { state: s.open === true ? "READY_FOR_REVIEW" : s.open } }] : [],
+    s.paged ? { links: { next: "https://api.appstoreconnect.apple.com/v1/reviewSubmissions?cursor=2" } } : {});
   if (p === "/reviewSubmissions" && m === "POST") return ok({ id: "rs-new" });
-  if (p.endsWith("/items")) return ok(s.items || []);
+  if (p.endsWith("/items")) {
+    const id = p.split("/")[2];
+    if ((s.itemsBy || {})[id]) return ok(s.itemsBy[id]);
+    // A created submission holds what was added to it.
+    return ok(id === "rs-new" && calls.includes("POST /reviewSubmissionItems")
+      ? [{ relationships: { appStoreVersion: { data: { id: calls.includes("POST /appStoreVersions") ? "v-new" : "v-0.9.4" } } } }]
+      : s.items || []);
+  }
   return ok({ id: "ok" });
 };
 `);
@@ -113,7 +138,7 @@ function asc(command, stub_, env = {}) {
     env: { ...process.env, STUB: JSON.stringify(stub_), CALLS: callsFile, GITHUB_STEP_SUMMARY: "", ...env },
     encoding: "utf8",
   });
-  return { status: r.status, stderr: r.stderr, calls: JSON.parse(fs.readFileSync(callsFile, "utf8")) };
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, calls: JSON.parse(fs.readFileSync(callsFile, "utf8")) };
 }
 const reads = (n) => [`GET /apps`, ...Array(n).fill(`GET /apps/${appId}/appStoreVersions`)];
 const live = { versionString: "0.9.3", state: "READY_FOR_DISTRIBUTION", created: "2026-11-27", phase: "ACTIVE" };
@@ -125,6 +150,12 @@ assert.deepEqual(r.calls, reads(1));
 r = asc("release", { versions: [{ ...live, state: "PENDING_DEVELOPER_RELEASE", phase: "INACTIVE" }] }, { APP_STORE_VERSION: "0.9.3" });
 assert.equal(r.status, 0, r.stderr);
 assert.deepEqual(r.calls, [...reads(1), "POST /appStoreVersionReleaseRequests", `GET /apps/${appId}/appStoreVersions`]);
+
+r = asc("inspect", { versions: [live], versionsDown: 1 });
+assert.notEqual(r.status, 0, "inspect fails when it cannot read");
+r = asc("release", { versions: [{ ...live, state: "PENDING_DEVELOPER_RELEASE", phase: "INACTIVE" }], versionsDown: 3 }, { APP_STORE_VERSION: "0.9.3" });
+assert.equal(r.status, 0, "a release Apple accepted is not failed by its closing table");
+assert.match(r.stdout, /accepted: release of 0\.9\.3[\s\S]*report unavailable/);
 
 r = asc("release", { versions: [live] }, { APP_STORE_VERSION: "0.9.3" });
 assert.notEqual(r.status, 0);
@@ -161,8 +192,9 @@ assert.deepEqual(r.calls, [
   "POST /appStoreVersions", "GET /appStoreVersions/v-new/appStoreVersionLocalizations",
   "PATCH /appStoreVersions/v-new/relationships/build", "PATCH /appStoreVersionLocalizations/l-en",
   "POST /appStoreVersionPhasedReleases", "POST /reviewSubmissions", "POST /reviewSubmissionItems",
-  "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
+  "GET /reviewSubmissions/rs-new/items", "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
 ], "submit: one write per step; a translated locale keeps its release notes");
+assert.match(r.stdout, /kept: zh-Hans release notes/);
 
 r = asc("submit", { versions: [live], builds: build, open: true,
   items: [{ relationships: { appStoreVersion: { data: { id: "v-other" } } } }] }, submitEnv);
@@ -173,7 +205,28 @@ assert.deepEqual(r.calls, ["GET /apps", "GET /builds", `GET /apps/${appId}/appSt
 
 r = asc("submit", { versions: [live, { versionString: "0.9.5", state: "PREPARE_FOR_SUBMISSION", created: "2026-12-01" }], builds: build }, submitEnv);
 assert.notEqual(r.status, 0);
-assert.match(r.stderr, /0\.9\.5 is still editable/);
+assert.match(r.stderr, /0\.9\.5 is still PREPARE_FOR_SUBMISSION/);
+
+r = asc("submit", { versions: [live, { versionString: "0.9.3.1", state: "PENDING_DEVELOPER_RELEASE", created: "2026-12-01" }], builds: build }, submitEnv);
+assert.match(r.stderr, /0\.9\.3\.1 is still PENDING_DEVELOPER_RELEASE/, "an update waits until the approved version is released");
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")));
+
+r = asc("submit", { versions: [], builds: build }, submitEnv);
+assert.match(r.stderr, /no released iOS version/, "a first version goes through App Store Connect");
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")));
+
+r = asc("submit", { versions: [live], builds: build, paged: true }, submitEnv);
+assert.match(r.stderr, /more than one page/, "a decision never rests on part of a list");
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")));
+
+r = asc("submit", { versions: [live], builds: build,
+  itemsBy: { "rs-new": [{ relationships: { appStoreVersion: { data: { id: "v-other" } } } }] } }, submitEnv);
+assert.match(r.stderr, /no longer holds just version 0\.9\.4; not submitted/, "an item added meanwhile is never sent along");
+assert.ok(!r.calls.includes("PATCH /reviewSubmissions/rs-new"));
+
+r = asc("submit", { versions: [live], builds: build, itemsBy: { "rs-new": [] } }, submitEnv);
+assert.match(r.stderr, /no longer holds just version/, "an emptied submission is never sent");
+assert.ok(!r.calls.includes("PATCH /reviewSubmissions/rs-new"));
 
 r = asc("submit", { versions: [live, { versionString: "0.9.4", state: "REJECTED", created: "2026-12-02" }], builds: build }, submitEnv);
 assert.notEqual(r.status, 0);
@@ -181,7 +234,7 @@ assert.match(r.stderr, /0\.9\.4 is already REJECTED/, "a rejected version is ans
 assert.ok(!r.calls.some((c) => !c.startsWith("GET")), "and nothing is written");
 
 // An existing draft: the notes are planned before any write. The primary language is en-GB; en-US holds
-// a translation, fr a copy of the previous primary notes, de nothing.
+// a translation, fr the same text as the primary (a copy or a translation: text cannot tell), de nothing.
 const draft = { versionString: "0.9.4", state: "PREPARE_FOR_SUBMISSION", created: "2026-12-02" };
 const locales = [
   { id: "l-gb", attributes: { locale: "en-GB", whatsNew: "Old." } },
@@ -195,11 +248,10 @@ assert.deepEqual(r.calls, [
   "GET /apps", "GET /builds", `GET /apps/${appId}/appStoreVersions`, "GET /reviewSubmissions",
   "GET /appStoreVersions/v-0.9.4/appStoreVersionLocalizations",
   "PATCH /appStoreVersions/v-0.9.4/relationships/build",
-  "PATCH /appStoreVersionLocalizations/l-gb", "PATCH /appStoreVersionLocalizations/l-fr",
-  "PATCH /appStoreVersionLocalizations/l-de",
+  "PATCH /appStoreVersionLocalizations/l-gb", "PATCH /appStoreVersionLocalizations/l-de",
   "POST /appStoreVersionPhasedReleases", "POST /reviewSubmissions", "POST /reviewSubmissionItems",
-  "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
-], "notes go to the primary language and to empty or copied locales; the en-US translation is kept");
+  "GET /reviewSubmissions/rs-new/items", "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
+], "notes go to the primary language and to empty locales; any locale with its own text keeps it");
 
 r = asc("submit", { versions: [live, draft], builds: build, primaryLocale: "en-GB",
   localizations: locales.filter((l) => l.id !== "l-gb") }, submitEnv);
