@@ -1071,6 +1071,7 @@ fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
         Some(&recovery.root_path),
     )?;
     // The shared no-replace create: an occupied target is `AlreadyExists`.
+    let target = crate::model::WriteTarget::unprobed(&target, crate::model::Unprobed::RestoreWalk);
     crate::model::atomic_write_new(&target, bytes)?;
     #[cfg(feature = "test-faults")]
     restore_abort_boundary();

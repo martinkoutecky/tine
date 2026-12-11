@@ -47,6 +47,7 @@ impl ProductionIo {
             "graph root",
             Some(&self.root_binding),
         )
+        .map(drop)
         .map_err(failure)
     }
 

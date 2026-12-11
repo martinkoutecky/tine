@@ -897,10 +897,10 @@ fn commit_publish_stage_report(
         .map(|recovery| recovery.path.join("previous"));
 
     publication_pause("before-install");
-    graph
+    let checked_out = graph
         .ensure_write_target(out)
         .map_err(|error| (error, previous_kept.clone()))?;
-    if let Err(error) = crate::model::move_file_noreplace(&path, out) {
+    if let Err(error) = crate::model::move_file_noreplace(&path, &checked_out) {
         // The previous site stays complete in conflict recovery. Avoid a
         // compare-then-replace restoration that could clobber a late winner.
         return Err((error, previous_kept));
