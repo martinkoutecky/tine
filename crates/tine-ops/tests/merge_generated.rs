@@ -291,7 +291,7 @@ pub fn header_entries(lines: &[GenLine], org: bool) -> Vec<Entry> {
         return header
             .enumerate()
             .flat_map(|(n, l)| {
-                tine_core::page_header::page_property_lines(&l.content, org)
+                tine_text::page_header::page_property_lines(&l.content, org)
                     .into_iter()
                     .map(move |(key, value)| Entry {
                         line: n,
@@ -397,12 +397,12 @@ pub fn expected(case: &Case) -> Expected {
 }
 
 fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
-    tine_core::page_header::page_header_text(
+    tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
+    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()
@@ -483,7 +483,7 @@ fn header_alias_lines<'a>(output: &'a str, org: bool) -> Vec<&'a str> {
             *line
         };
         let body = content.trim_end_matches(['\r', '\n']);
-        if tine_core::page_header::page_property_lines(body, org)
+        if tine_text::page_header::page_property_lines(body, org)
             .iter()
             .any(|(k, v)| {
                 tine_text::property_keys::is_page_alias_property_key(k)

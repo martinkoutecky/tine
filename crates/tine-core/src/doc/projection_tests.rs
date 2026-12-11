@@ -98,7 +98,7 @@ fn published_fold_reads_the_editable_block_rows() {
 
 /// The body tree of a Markdown block `raw` with its planning lines stripped.
 fn stripped(raw: &str) -> Vec<lsdoc::ast::Block> {
-    let mut text = crate::render::parse_block(raw, false);
+    let mut text = tine_text::render::parse_block(raw, false);
     strip_planning_lines(&mut text, raw);
     std::mem::take(text.tree_mut())
 }

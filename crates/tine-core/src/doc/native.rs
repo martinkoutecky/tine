@@ -5,10 +5,11 @@
 //! Ephemeral, one outline read, O(file bytes + reader projections), no I/O or
 //! retained cache.
 use super::{Document, SourceMap};
-use crate::{page_header, page_properties, reference_evidence};
+use crate::page_properties;
 use std::{collections::HashMap, ops::Range};
 use tine_text::block_regions;
 use tine_text::property_keys::{fold_property_key, is_page_alias_property_key};
+use tine_text::{page_header, reference_evidence};
 
 /// Reset and return actual outline-reader calls on this thread, for downstream
 /// operation cost tests (including reads outside the native adapter).
@@ -168,9 +169,11 @@ impl NativeDocument {
                     .find_org_preamble_property_region(observed)
                     .is_some());
         let title_field = page_header::title_property_in(&regions);
-        let title = title_field.map(|p| observed[p.value_range.0..p.value_range.1].to_owned());
-        let title_range = title_field
-            .map(|p| map.native(owner, p.value_range.0)..map.native(owner, p.value_range.1));
+        let title = title_field
+            .as_ref()
+            .map(|range| observed[range.clone()].to_owned());
+        let title_range =
+            title_field.map(|range| map.native(owner, range.start)..map.native(owner, range.end));
         let (mut cursor, mut drawer_steps) = (0, 0);
         // Org page properties can follow the prose: those lines are header too.
         let tail = prose

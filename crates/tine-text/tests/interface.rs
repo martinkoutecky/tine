@@ -115,7 +115,7 @@ fn lead_spellings() -> Vec<String> {
 /// are banned too (elsewhere both have unrelated uses).
 const READER_FILES: &[&str] = &[
     "crates/tine-graph-features/src/render_query_source.rs",
-    "crates/tine-core/src/reference_evidence/walk.rs",
+    "crates/tine-text/src/reference_evidence/walk.rs",
     "src/render/spans.ts",
     "src/render/quoteHighlight.ts",
     "src/render/queryMacroRender.ts",

@@ -302,7 +302,9 @@ fn collect(
                     owner(label, md, into);
                 }
                 // The macro's URL is the first token of the parser's first argument.
-                Inline::Macro { name, args, .. } if crate::render::builtin_macro(name) == "img" => {
+                Inline::Macro { name, args, .. }
+                    if tine_text::render::builtin_macro(name) == "img" =>
+                {
                     let url = args
                         .first()
                         .and_then(|a| a.split_whitespace().next())

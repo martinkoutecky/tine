@@ -46,6 +46,7 @@ impl BoundDirectory {
             "repository metadata",
             Some(&self.binding),
         )
+        .map(drop)
     }
 }
 

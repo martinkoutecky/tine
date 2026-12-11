@@ -129,9 +129,9 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(frontend).not.toMatch(/decode_page_name|lastIndexOf|new RegExp|\.indexOf\(|\.match(?:All)?\(|\.exec\(|\.test\(/);
     // A block's page references are the evidence's own walk, in wasm too.
     expect(readFileSync("src/components/blockSwipeWiring.ts", "utf8")).toContain("block_reference_names(raw,");
-    expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_core::reference_evidence::project_with_config(");
-    const native = readFileSync("crates/tine-core/src/reference_evidence/walk.rs", "utf8");
-    expect(native).toContain("use tine_text::{block_regions, property_refs};");
+    expect(readFileSync("crates/lsdoc-wasm/src/lib.rs", "utf8")).toContain("tine_text::reference_evidence::project_with_config(");
+    const native = readFileSync("crates/tine-text/src/reference_evidence/walk.rs", "utf8");
+    expect(native).toContain("use crate::{block_regions, property_refs};");
     expect(native).toContain("block_regions::reference_target_name(");
     expect(native).not.toMatch(/fn nested_names|fn local_asset/);
     const model = readFileSync("crates/tine-store/src/model.rs", "utf8");
@@ -199,16 +199,16 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     }
     expect(props).not.toMatch(/function parsePageHeaderPropertyLine/);
     // The ONE header predicate (is_page_header_candidate: the parser's page_header_only
-    // minus the block-scoped keys) lives in tine-core page_header.rs since census Q7, so
+    // minus the block-scoped keys) lives in tine-text page_header.rs, so
     // the wasm build serves the same code; model.rs (save-time promotion) and query.rs
     // (the alias answer) ask it, never a parallel header check (GH #210).
-    const header = readFileSync("crates/tine-core/src/page_header.rs", "utf8");
-    expect(header, "I-12: the Rust page-header answer is block_regions::page_header_only").toMatch(/fn is_page_header_candidate[\s\S]{0,200}tine_text::block_regions::page_header_only\(/);
+    const header = readFileSync("crates/tine-text/src/page_header.rs", "utf8");
+    expect(header, "I-12: the Rust page-header answer is block_regions::page_header_only").toMatch(/fn is_page_header_candidate[\s\S]{0,200}crate::block_regions::page_header_only\(/);
     const store = readFileSync("crates/tine-store/src/model.rs", "utf8");
-    expect(store).toContain("use tine_core::page_header::is_page_header_candidate;");
+    expect(store).toContain("use tine_text::page_header::is_page_header_candidate;");
     expect(store).not.toMatch(/fn page_header_property_line|fn page_header_properties_only/);
     const query = readFileSync("crates/tine-store/src/query.rs", "utf8");
-    expect(query).toContain("tine_core::page_header::page_alias_spellings(");
+    expect(query).toContain("tine_text::page_header::page_alias_spellings(");
     expect(query).not.toMatch(/page_header_only\(|fn is_properties_only/);
     const conflicts = readFileSync("crates/tine-pagehost/src/conflicts.rs", "utf8")
       + readFileSync("crates/tine-pagehost/src/conflicts/queue.rs", "utf8");

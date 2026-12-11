@@ -1,13 +1,13 @@
 //! Pure graph data types and file-name classification helpers. File I/O lives
 //! in `tine-store`; these values can be serialized for clients or exports.
 
-use crate::page_header::title_property_in;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
 use tine_text::block_text::text_format;
+use tine_text::page_header::title_property_in;
 
 /// The stem of an Org `file:` link's path, the part that names a page through
 /// the file-name codec ([`tine_names::decode_page_name`]): its range in `link`, the link's
@@ -154,25 +154,25 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
     }
     let read = crate::doc::read_native_page(content, format.is_org(), true);
     let doc = &read.document;
-    let raw = crate::page_header::page_header_text(
+    let raw = tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.roots.first().map(crate::doc::DocBlock::raw),
     )?;
     let regions = tine_text::block_regions::parse_document(raw, format == Format::Org);
-    let value = &title_property_in(&regions)?.value_range;
-    let (from, to) = (value.0, value.1);
+    let value = title_property_in(&regions)?;
     // The parser owns the header selection and property recognition; the
     // reader's source map places its offset. A native property value is one line.
-    let start = read.map?.native(doc.pre_block.is_none().then_some(0), from);
-    Some(start..start + to - from)
+    let start = read
+        .map?
+        .native(doc.pre_block.is_none().then_some(0), value.start);
+    Some(start..start + value.len())
 }
 
 fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
     let text = crate::org::lone_cr_to_lf(content);
     let regions = tine_text::block_regions::parse_document(&text[..end], format == Format::Org);
-    let p = title_property_in(&regions)?;
     Some(TitleLine {
-        value: p.value_range.0..p.value_range.1,
+        value: title_property_in(&regions)?,
     })
 }
 
@@ -1093,7 +1093,7 @@ mod property_key_meta_tests {
 #[cfg(test)]
 mod page_title_tests {
     use super::*;
-    use crate::reference_evidence::key_ref_tests;
+    use crate::key_ref_tests;
     use tine_text::block_regions;
 
     /// REG-PROP-VALUE-LEAD: in every form, block and page, a property's row holds the parser's

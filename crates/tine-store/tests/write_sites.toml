@@ -57,9 +57,9 @@ file = "crates/tine-store/src/model.rs"
 fn = "create_graph_dir"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/model/write_target.rs#rg7_unchecked_graph_primitives_panic_before_writing"
+test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_inside_its_bound"
 oracle = false
-note = "New-graph directory primitive; Store::create_graph validates the selected new/empty child. RG7 checks the supplied scope in test builds; no independent HostIo claim."
+note = "Takes a WriteTarget. Store::create_graph validates the user-selected new or empty child and derives the area directory targets from it."
 mutations = "fs::create_dir=1"
 
 [[site]]
@@ -67,9 +67,9 @@ file = "crates/tine-store/src/model.rs"
 fn = "create_graph_dir_all"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/model/write_target.rs#rg7_unchecked_graph_primitives_panic_before_writing"
+test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_inside_its_bound"
 oracle = false
-note = "New-graph seed-directory primitive; Store::create_graph checks the seed target first. RG7 checks the directory scope in test builds; same mkdir recipe."
+note = "Takes a WriteTarget. Store::create_graph derives the seed directory from the checked seed target."
 mutations = "fs::create_dir_all=1"
 
 [[site]]
@@ -77,9 +77,9 @@ file = "crates/tine-store/src/model.rs"
 fn = "remove_graph_file"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/model/write_target.rs#rg7_unchecked_graph_primitives_panic_before_writing"
+test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_inside_its_bound"
 oracle = false
-note = "Shared graph cleanup primitive. Transaction undo checks its resolved trash path; asset purge checks the trash root and supplies listing-derived children. RG7 asserts the scope; A-ROOT-BOUND still applies."
+note = "Takes a WriteTarget. Transaction undo checks its resolved trash path. Asset purge checks the trash root and derives targets from listed entry names. A-ROOT-BOUND applies."
 mutations = "fs::remove_file=1"
 
 [[site]]
@@ -87,9 +87,9 @@ file = "crates/tine-store/src/model.rs"
 fn = "remove_graph_dir"
 domain = "primitive"
 guard = ""
-test = "crates/tine-store/src/model/write_target.rs#rg7_unchecked_graph_primitives_panic_before_writing"
+test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_inside_its_bound"
 oracle = false
-note = "Post-order asset-trash cleanup primitive, delegated from the containment-checked purge root. RG7 asserts the scope; no new durability or HostIo claim."
+note = "Takes a WriteTarget. Post-order asset trash cleanup derives directory targets from the checked trash root."
 mutations = "fs::remove_dir=1"
 
 [[site]]
@@ -119,7 +119,7 @@ domain = "graph"
 guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/src/transaction/move_file.rs#a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source"
 oracle = false
-note = "Only publish_move's source-identity/parent checks plus the unlisted same-file folded alias permit replacement. Same atomic rename, with test-only RG7 assertion; directory sync remains in publish_move."
+note = "Takes a WriteTarget derived from the checked parent. publish_move checks source identity and requires the destination to be an unlisted same-file folded alias before the atomic rename and directory sync."
 mutations = "atomic_file::rename_replace=1"
 
 [[site]]
@@ -1171,7 +1171,7 @@ guard = "crates/tine-store/src/transaction/preflight.rs#PagePlan::path"
 test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and_rollback_empty"
 oracle = false
 note = "Transaction target resolves through PagePlan::path; move helpers use spelled_path. Parent mkdir is bounded by graph/approved-assets root. Full root-fault coverage and rollback/cleanup remain outside HostIo refinement."
-mutations = "atomic_write=1, move_file_noreplace=1, sync_move_dirs=1"
+mutations = "atomic_file::atomic_write=1, move_file_noreplace=1, sync_move_dirs=1"
 
 [[site]]
 file = "crates/tine-store/src/transaction.rs"

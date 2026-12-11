@@ -4,7 +4,7 @@ use super::*;
 use tine_base::format::Format;
 
 impl<'a> PagePlan<'a> {
-    pub(super) fn path(&self, file: &FileId) -> Result<PathBuf, Why> {
+    pub(super) fn path(&self, file: &FileId) -> Result<WriteTarget, Why> {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::save_path_resolution();
         let path = self
@@ -30,8 +30,7 @@ impl<'a> PagePlan<'a> {
                 }
                 // Uninspectable now (REG-WIN-WRITE-TARGET-TRANSIENT): a failure, not outside.
                 _ => Why::Failed(error.into()),
-            })?;
-        Ok(path)
+            })
     }
 
     pub(super) fn preflight_names(&self) -> Result<Vec<FileId>, (usize, Why)> {
@@ -228,7 +227,7 @@ impl<'a> PagePlan<'a> {
                     old,
                     new: Some(new),
                     opaque_rev: None,
-                    parsed: Some((path, parsed)),
+                    parsed: Some((path.into_path(), parsed)),
                 })
             }
             Step::Create { file, content } => {
@@ -611,7 +610,7 @@ impl PagePlan<'_> {
         old: Option<&[u8]>,
     ) -> Result<(Vec<u8>, Document), Why> {
         self.page_save_target(file, doc)?;
-        let path = self.path(file).or_else(|why| {
+        let path = self.path(file).map(WriteTarget::into_path).or_else(|why| {
             if self.store.graph.root_binding.check().is_err_and(|error| {
                 error
                     .get_ref()

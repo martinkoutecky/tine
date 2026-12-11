@@ -85,7 +85,7 @@ fn save_preparation_parses_old_document_once() {
         .unwrap()
         // The section ends where the page-header predicate is imported (it
         // moved to tine-core page_header.rs, census Q7).
-        .split("pub(crate) use tine_core::page_header::is_page_header_candidate;")
+        .split("pub(crate) use tine_text::page_header::is_page_header_candidate;")
         .next()
         .unwrap();
     assert!(
