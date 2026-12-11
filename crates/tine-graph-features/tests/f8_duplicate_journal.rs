@@ -8,9 +8,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use tine_names::Request;
 
-use tine_graph_features::conflicts::{self, ConflictQueue};
 use tine_names::{FileId, PageKind};
 use tine_pagehost::concord_queue::{ConflictObject, ConflictSource};
+use tine_pagehost::conflicts::{self, ConflictQueue};
 use tine_pagehost::sync_diff::{DiffRow, RowKind};
 use tine_store::Store;
 
@@ -236,7 +236,7 @@ fn name_conflicts_list_ordinary_and_cross_kind_files_without_writing() {
             .any(|side| side.path.as_deref() == Some("pages/A.org")));
     };
     check(4);
-    let days = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let days = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     assert_eq!(
         days[0]
             .files
@@ -629,7 +629,7 @@ fn journal_conflicts_reports_duplicate_days() {
     fs::write(root.join("journals/2026_06_24.org"), "* fine\n").unwrap();
     let store = open(&root);
     store.whole_graph().unwrap();
-    let conflicts = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let conflicts = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     assert_eq!(
         conflicts.len(),
         1,
@@ -666,7 +666,7 @@ fn journal_conflicts_reports_nested_duplicate_days() {
     .unwrap();
     let store = open(&root);
     store.whole_graph().unwrap();
-    let conflicts = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let conflicts = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     assert_eq!(
         conflicts.len(),
         1,
@@ -693,7 +693,7 @@ fn journal_conflicts_expose_a_routable_path_per_file() {
     .unwrap();
     let store = open(&root);
     store.whole_graph().unwrap();
-    let conflicts = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let conflicts = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     assert_eq!(conflicts.len(), 1, "one duplicated day");
     let files = &conflicts[0].files;
     assert_eq!(files.len(), 2);
@@ -735,7 +735,7 @@ fn the_duplicate_day_keeper_is_the_file_the_day_opens() {
     let store = open(&root);
     let host = crate::test_host(&store);
     store.whole_graph().unwrap();
-    let conflicts = tine_graph_features::journals::journal_conflicts(&store).unwrap();
+    let conflicts = tine_pagehost::journals::journal_conflicts(&store).unwrap();
     assert_eq!(conflicts.len(), 1, "{conflicts:?}");
     let day = &conflicts[0];
     let opened = store
@@ -810,7 +810,7 @@ fn a_pages_directory_day_is_labelled_a_journal_in_conflict_data() {
     .unwrap();
     let store = open(&root);
     store.whole_graph().unwrap();
-    let reverted = tine_graph_features::run_revert::revert_page(
+    let reverted = tine_pagehost::run_revert::revert_page(
         &store,
         &tine_names::PageId::from(day),
         "- the day\n",

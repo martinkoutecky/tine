@@ -11,8 +11,8 @@ import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlinePlace } from "../kernel";
-import { outlineMaxDepth, outlineDepth, type OutlineNode, isEditorEmpty, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
+import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -22,6 +22,7 @@ import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } fro
 import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../render/parse";
 import { bodyNeighbor } from "../bodyNavigation";
+import { outlineIdentityClaims, type PasteIdLookup } from "./paste";
 
 let referenceEditSeq = 0;
 /** Capture the edit's targets before mutation, then publish against its existing
@@ -60,16 +61,10 @@ export function prepareReferenceChangeNotice(roots: readonly string[], subtree: 
 
 /** Supply graph identity context; insertion and duplicate handling live in Rust. `edited` names a block
  *  whose text a same-gesture edit is about to write (see `PendingEdit`): the kernel reads that text. */
-function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: OutlinePlace, reuse?: string, edited?: { id: string; raw: string }) {
-  const ids: string[] = [];
-  const format = formatForBlock(anchor);
-  const visit = (node: OutlineNode) => {
-    const id = existingBlockId(node.raw, format)?.toLowerCase();
-    if (id) ids.push(id);
-    node.children.forEach(visit);
-  };
-  nodes.forEach(visit);
-  return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids: [...loadedHolders(ids)], reuse }, [doc.byId[anchor].page], edited);
+function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: OutlinePlace, host: OutlineHostRule, lookup?: PasteIdLookup, edited?: { id: string; raw: string }) {
+  const ids = lookup?.asked ?? outlineIdentityClaims(nodes, formatForBlock(anchor));
+  const live_ids = [...(lookup?.held ?? []), ...loadedHolders(ids)];
+  return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids, host }, [doc.byId[anchor].page], edited);
 }
 
 type SetRawOptions = { timetracking?: boolean; markerBaseline?: string };
@@ -396,9 +391,7 @@ const insertedBlock = (result: EditedInsert): string | null => ("inserted" in re
  *  gesture: a template completed from the slash menu (`edit` removes the trigger text), a multi-line
  *  paste (`edit` commits the text as typed), the multiline exit (`edit` trims the blank line). `edit` is
  *  null when the gesture leaves the text alone (a drop, a sheet paste). Every imported outline goes
- *  through here. `place` is where the outline goes: before or after the block, as its last children, or
- *  in place of the block when the edit leaves it empty (its id and hidden properties are reused for the
- *  first root, as a paste into an empty block does). The kernel is asked over `edit.raw` before anything
+ *  through here. The kernel can reuse an empty host when the gesture allows it and sees `edit.raw` before anything
  *  is written; on an answer `edit` and the patch are written as one undo unit `tag`, so one Undo restores
  *  the text and removes the outline. A refusal or a parser failure writes nothing and enters no unit (a
  *  rollback would replace the block's node under its mounted editor). Returns the block to focus (the
@@ -409,16 +402,17 @@ export function insertOutlineWithEdit(
   nodes: OutlineNode[],
   edit: PendingEdit | null,
   tag: string,
-  place: "before" | "after" | "children" | "replace-empty",
+  place: "before" | "after" | "children",
+  hostRule: OutlineHostRule = "keep",
+  lookup?: PasteIdLookup,
 ): EditedInsert {
   const host = doc.byId[id];
   // Read-only gate at the choke point: file drops (and any future caller) must not mutate a page the
   // round-trip self-check marked read-only (Phase-6 review finding, validated).
   if (!nodes.length || !host || !blockWritable(id)) return { refused: "refused" };
   if (!outlineFits(id, nodes, place === "children" ? 1 : 0)) return { refused: "too_deep" };
-  if (place === "replace-empty" && (host.children.length || !isEditorEmpty(edit?.raw ?? host.raw, BUILTIN_HIDE, formatForBlock(id)))) return { refused: "refused" };
   const at: OutlinePlace = place === "children" ? { at: "last_child", key: id } : { at: place === "after" ? "after" : "before", key: id };
-  const change = importedOutlineChange(id, nodes, at, place === "replace-empty" ? id : undefined, edit ? { id, raw: edit.raw } : undefined);
+  const change = importedOutlineChange(id, nodes, at, hostRule, lookup, edit ? { id, raw: edit.raw } : undefined);
   if ("refused" in change) {
     if (change.refused === "depth_cap") return { refused: "too_deep" };
     noteOutlineRefusal(change.refused);
@@ -441,18 +435,15 @@ export function insertOutlineWithEdit(
  *  edited text shows nothing under it. Without one only a blank text is, so a template keeps a block that
  *  holds hidden properties (an `id::` another block references) and goes after it. A refusal the user has
  *  not been told about shows `tooDeep` or `refused` as the one error toast. Returns the block to focus,
- *  or null when nothing changed. Cost: `insertOutlineWithEdit`'s, plus with `hide` the parser's emptiness check. */
+ *  or null when nothing changed. Cost: `insertOutlineWithEdit`'s. */
 export function insertEditorOutline(
   id: string,
   nodes: OutlineNode[],
   edit: PendingEdit,
   tag: string,
-  opts: { children?: boolean; hide?: HidePolicy; tooDeep: Msg; refused: Msg },
+  opts: { children?: boolean; hide?: HidePolicy; lookup?: PasteIdLookup; tooDeep: Msg; refused: Msg },
 ): string | null {
-  const host = doc.byId[id];
-  const empty = !opts.children && !!host && !host.children.length
-    && (opts.hide ? isEditorEmpty(edit.raw, opts.hide, formatForBlock(id)) : edit.raw.trim() === "");
-  const result = insertOutlineWithEdit(id, nodes, edit, tag, opts.children ? "children" : empty ? "replace-empty" : "after");
+  const result = insertOutlineWithEdit(id, nodes, edit, tag, opts.children ? "children" : "after", opts.hide ? "if_empty" : "if_blank", opts.lookup);
   if ("inserted" in result) return result.inserted;
   if (result.refused !== "told") pushToast(result.refused === "too_deep" ? opts.tooDeep : opts.refused, "error");
   return null;

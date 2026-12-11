@@ -19,11 +19,11 @@
 
 use std::collections::HashMap;
 
+use crate::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
 use tine_base::format::Format;
 use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_names::PageId;
-use tine_pagehost::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
 use tine_store::Store;
 
 use crate::conflicts::dto;

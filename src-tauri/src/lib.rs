@@ -101,14 +101,11 @@ mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
 use commands::{
-    asset_trash_stats, block_referrers, detect_media_editor, edit_asset_external,
-    empty_asset_trash, get_backlink_filter_context, get_backlinks, get_page, get_page_by_path,
-    get_unlinked_refs, import_asset, import_native_capture, journal_content_days, journal_day,
-    journal_feed_page, list_journal_conflicts, list_orphan_assets, list_template_names,
-    list_templates, open_asset, open_graph_file, open_page_file, preview_block, read_asset,
-    read_asset_range, read_journal_file, read_local_image, read_text_file,
-    register_unlinked_reference, resolve_block, resolve_blocks, save_asset, search, stat_asset,
-    stream_asset_path, trash_asset, trash_journal_file,
+    block_referrers, get_backlink_filter_context, get_backlinks, get_page, get_page_by_path,
+    get_unlinked_refs, journal_content_days, journal_day, journal_feed_page,
+    list_journal_conflicts, list_template_names, list_templates, preview_block, read_asset,
+    read_journal_file, read_local_image, register_unlinked_reference, resolve_block,
+    resolve_blocks, search, trash_journal_file,
 };
 use concord::{
     conflict_inventory, duplicate_journal_diff, live_conflict_diff, merge_live_conflict,
@@ -116,8 +113,8 @@ use concord::{
     sync_conflict_diff, trash_sync_conflict, vcs_marker_conflict_diff,
 };
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
-use graph::{app_platform, local_clock, open_graph_window};
-use platform::{copy_image_to_clipboard, open_external};
+use graph::{app_platform, open_graph_window};
+use platform::copy_image_to_clipboard;
 use plugins::read_plugin_entry;
 use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
 use state::AppState;
@@ -773,10 +770,27 @@ tine_interface::commands! {
         query_ir::query_explain_empty,
         commands::page_icons,
         commands::reveal_export,
+        commands::open_asset,
+        commands::open_graph_file,
+        commands::open_page_file,
+        commands::edit_asset_external,
+        commands::detect_media_editor,
+        commands::list_orphan_assets,
+        commands::trash_asset,
+        commands::asset_trash_stats,
+        commands::empty_asset_trash,
+        commands::stream_asset_path,
+        commands::asset_ranges::stat_asset,
+        commands::read_text_file,
+        commands::import_asset,
+        commands::import_native_capture,
+        commands::save_asset,
+        platform::copy_asset_file_to_clipboard,
+        graph::local_clock,
+        platform::open_external,
     ],
     by_hand: [
         app_platform,
-        local_clock,
         #[cfg(target_os = "ios")]
         ios_folder_picker::prepare_graph_folder,
         journal_feed_page,
@@ -788,19 +802,8 @@ tine_interface::commands! {
         register_unlinked_reference,
         commands::block_reference_counts::block_ref_counts,
         block_referrers,
-        open_external,
         copy_image_to_clipboard,
-        platform::copy_asset_file_to_clipboard,
         platform::read_android_clipboard_image,
-        open_asset,
-        open_graph_file,
-        open_page_file,
-        edit_asset_external,
-        detect_media_editor,
-        list_orphan_assets,
-        trash_asset,
-        asset_trash_stats,
-        empty_asset_trash,
         list_journal_conflicts,
         sync_conflict_diff,
         resolve_sync_conflict,
@@ -823,14 +826,8 @@ tine_interface::commands! {
         resolve_blocks,
         preview_block,
         read_asset,
-        stream_asset_path,
-        stat_asset,
-        read_asset_range,
+        commands::asset_ranges::read_asset_range,
         read_local_image,
-        read_text_file,
-        import_asset,
-        import_native_capture,
-        save_asset,
         external_pdf::read_external_pdf,
         page_commands::page_window_reloaded,
         page_commands::page_open,

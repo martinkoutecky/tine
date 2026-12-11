@@ -38,7 +38,7 @@ import { spellcheckEnabled } from "../spellcheckSettings";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "../editor/restoreMovedSelection";
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
-import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, sanitizeOutlineIdsForPaste, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode } from "../document";
+import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
 import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
@@ -1657,15 +1657,15 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (!outlineFits(props.id, nodes, asChildren ? 1 : 0)) { pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return; }
     const rawAtPaste = ref.value;
     const pageAtPaste = current.page;
-    const insert = (prepared: OutlineNode[] | null) => {
-      if (!prepared?.length || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
+    const insert = (lookup: PasteIdLookup | null) => {
+      if (!lookup || !ref.isConnected || ref.value !== rawAtPaste || docNode(props.id)?.page !== pageAtPaste) return;
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
-      const lastId = insertEditorOutline(props.id, prepared, stage(rawAtPaste), tag, { children: asChildren, hide: hideFn(),
+      const lastId = insertEditorOutline(props.id, nodes, stage(rawAtPaste), tag, { children: asChildren, hide: hideFn(), lookup,
         tooDeep: msg("editor-block-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
       if (!asChildren && lastId && docNode(lastId)) runGridOutline(sheetCell, () => startEditing(lastId, docNode(lastId).raw.length));
     };
-    const prepared = sanitizeOutlineIdsForPaste(props.id, nodes);
+    const prepared = lookupOutlinePasteIds(props.id, nodes);
     if (prepared instanceof Promise) void prepared.then(insert);
     else insert(prepared);
   }

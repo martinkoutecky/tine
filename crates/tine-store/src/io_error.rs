@@ -71,7 +71,7 @@ impl std::error::Error for ConfigUnreadable {}
 
 /// Preserve a config read problem at the transaction or Settings boundary.
 /// The typed family owns its display; conversion performs no I/O, O(1).
-pub fn config_unreadable(cause: crate::IoError) -> io::Error {
+pub fn config_unreadable(cause: tine_base::io_error::IoError) -> io::Error {
     io::Error::new(
         cause.kind,
         ConfigUnreadable {

@@ -6,13 +6,13 @@ use std::io;
 use tine_names::Request;
 use tine_store::io_error::store_error;
 
-use tine_core::model::{sync_conflict_base, SyncConflict};
-use tine_core::vcs_markers::vcs_conflict_markers;
-use tine_names::{FileId, PageId, PageKind};
-use tine_pagehost::concord_queue::{
+use crate::concord_queue::{
     decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
     MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
+use tine_core::model::{sync_conflict_base, SyncConflict};
+use tine_core::vcs_markers::vcs_conflict_markers;
+use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Store};
 
 use super::{
@@ -389,7 +389,7 @@ fn derive(store: &Store) -> io::Result<Derived> {
 #[derive(Default)]
 pub struct ConflictQueue {
     derived: std::sync::Mutex<Option<Derived>>,
-    problem: std::sync::Mutex<Option<tine_store::IoError>>,
+    problem: std::sync::Mutex<Option<tine_base::io_error::IoError>>,
 }
 
 impl ConflictQueue {
@@ -407,7 +407,7 @@ impl ConflictQueue {
                     *problem = None;
                 }
                 Err(error) => {
-                    *problem = Some(tine_store::IoError::from(io::Error::new(
+                    *problem = Some(tine_base::io_error::IoError::from(io::Error::new(
                         error.kind(),
                         error.to_string(),
                     )));

@@ -117,16 +117,16 @@ impl Store {
 }
 
 #[cfg(any(test, feature = "test-faults"))]
-pub(super) fn fault(store: &Store, point: FaultPoint) -> bool {
+pub(crate) fn fault(store: &Store, point: FaultPoint) -> bool {
     store.faults.lock().unwrap().remove(&point)
 }
 
 #[cfg(not(any(test, feature = "test-faults")))]
-pub(super) fn fault(_store: &Store, _point: FaultPoint) -> bool {
+pub(crate) fn fault(_store: &Store, _point: FaultPoint) -> bool {
     false
 }
 
 #[cfg(any(test, feature = "test-faults"))]
-pub(super) fn inject_external_delete(path: &Path) -> io::Result<()> {
+pub(crate) fn inject_external_delete(path: &Path) -> io::Result<()> {
     fs::remove_file(path)
 }

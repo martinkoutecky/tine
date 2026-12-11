@@ -208,7 +208,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async setDefaultJournalTemplate() {},
     async setStartOfWeek() {},
-    async openExternal(url: string, confirmedScheme?: string): Promise<void> {
+    async openExternal(url, confirmedScheme) {
       checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       try {
         window.open(url, "_blank", "noreferrer");
@@ -231,7 +231,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       if (bytes.byteLength > maxBytes) throw "asset-too-large";
       return bytes;
     },
-    async streamAsset(name: string): Promise<string> {
+    async streamAsset(name) {
       // Mock streams buffer bytes; use the existing asset-ingress ceiling.
       const bytes = await explicit.readAsset!(name, ASSET_INGRESS_MAX_BYTES);
       if (!bytes.length) return "";
@@ -242,14 +242,14 @@ export function mockBackend(options: MockOptions = {}): Backend {
       // The mock has no filesystem; local-file images never resolve here.
       return new Uint8Array();
     },
-    async saveAsset(name: string, bytes: Uint8Array): Promise<string> {
+    async saveAsset(name, bytes) {
       mockAssets[name] = bytes;
       return name;
     },
     async readClipboardImage(): Promise<Uint8Array | null> {
       return null; // no OS clipboard in the browser mock
     },
-    async importAsset(path: string, name?: string): Promise<string> {
+    async importAsset(path, name) {
       return name ?? path.split("/").pop() ?? path;
     },
     async captureImportAsset(path, name) {
@@ -259,20 +259,20 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockAssets[name] = bytes;
       return name;
     },
-    async importNativeCapture(path: string, name: string): Promise<string> {
+    async importNativeCapture(path, name) {
       return name || path.split("/").pop() || path;
     },
     async clipboardFiles() {
       return { files: [], skipped: 0, truncated: false };
     },
-    async readTextFile(_path: string): Promise<string> {
+    async readTextFile(_path) {
       throw new Error("local text files are unavailable in the browser mock");
     },
-    async openAsset(): Promise<void> {},
-    async openPageFile(): Promise<void> {},
-    async openGraphFile(): Promise<void> {},
-    async editAssetExternal(): Promise<void> {},
-    async detectMediaEditor(): Promise<string> {
+    async openAsset() {},
+    async openPageFile() {},
+    async openGraphFile() {},
+    async editAssetExternal() {},
+    async detectMediaEditor() {
       return ""; // nothing to probe in the browser mock
     },
     async listOrphanAssets() {
@@ -282,12 +282,12 @@ export function mockBackend(options: MockOptions = {}): Backend {
       ];
     },
     async trashAsset() {
-      return "trashed" as const; // no-op in the browser mock
+      return "trashed"; // no-op in the browser mock
     },
     async assetTrashStats() {
       return { count: 3, bytes: 1_572_864, pages: 1, journals: 0, conflicts: 0, other: 0 };
     },
-    async emptyAssetTrash(): Promise<number> {
+    async emptyAssetTrash() {
       return 3;
     },
     ...mockJournalFiles(),
@@ -348,7 +348,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
         // ignore
       }
     },
-    async copyAssetFileToClipboard(): Promise<boolean> { return false; },
+    async copyAssetFileToClipboard() { return false; },
     async copyImageToClipboard(): Promise<void> {},
     async onGraphChanged(): Promise<() => void> {
       return () => {}; // no external watcher in the browser mock

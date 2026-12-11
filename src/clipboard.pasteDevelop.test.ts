@@ -6,14 +6,14 @@
 // runs unchanged on develop: `clipboard.pasteDevelop.generate.mjs` runs it there to record the fixture. The runs read
 // no id, fold or property: the inputs are spelled out, and holders are named, not derived. Where paste reads a row
 // with a control or invisible character through the parser (Logseq's reading) and develop's line reader did not, the
-// run is pinned in `fixtures/paste-develop-exceptions.json` by its class (`differenceClass`, which asks the parser
-// for property regions) and its outcome; every other run equals develop's.
+// run is pinned by class and outcome in `fixtures/paste-develop-exceptions.json`, as are cuts with free repeated
+// IDs or valueless rows that can now move. Every other run equals develop's.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { clearClipboardPayload, copyBlockOutline, peekClipboardPayload, type ClipboardPayloadData } from "./clipboard";
-import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, sanitizeOutlineIdsForPaste } from "./document";
+import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, lookupOutlinePasteIds } from "./document";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
@@ -151,9 +151,9 @@ function outcome(roles: Record<string, string>, error?: unknown): Outcome {
 /** The editor's multi-line paste into `host`: the sanitizer, then the insertion, as the editors call them. */
 async function editorPaste(host: string, hostRaw: string, nodes: { raw: string; children: any[] }[]): Promise<void> {
   const edit = { raw: hostRaw, write() {} };
-  const prepared = await sanitizeOutlineIdsForPaste(host, nodes);
-  if (!prepared?.length) return;
-  insertEditorOutline(host, prepared, edit, "paste", { children: false, hide: BUILTIN_HIDE, tooDeep: "too deep" as any, refused: "refused" as any });
+  const lookup = await lookupOutlinePasteIds(host, nodes);
+  if (!lookup) return;
+  insertEditorOutline(host, nodes, edit, "paste", { children: false, hide: BUILTIN_HIDE, lookup, tooDeep: "too deep" as any, refused: "refused" as any });
 }
 
 const tree = (raw: string, child?: string) => [{ raw, children: child ? [{ raw: child, children: [] }] : [] }];
@@ -287,13 +287,7 @@ function runs(): Run[] {
 // Control and invisible characters: C0 controls but tab and LF, C1 controls, a byte-order mark, a bare CR, a
 // no-break, ideographic or other Unicode space.
 const EDGE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ufeff\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|\r(?!\n)/;
-/** The labels of the runs whose input (a pasted raw, a host, a holder's id) holds a control or invisible
- *  character. */
-function edgeLabels(): Set<string> {
-  return new Set(runs().filter((run) => run.texts.some((text) => EDGE.test(text))).map((run) => run.label));
-}
-
-// ---- Where paste differs from develop's: the two classes accepted ----
+// ---- Where paste differs from develop's ----
 const utf8 = new TextEncoder();
 /** Each row of each block, and whether the parser puts it in the block's property region (a property row, or a
  *  drawer line around one), in `format`. */
@@ -333,8 +327,11 @@ function parserReadsAnEdgeRow(run: Run): boolean {
  *  came from, in the source's format): develop's own rule (a held, duplicate or copied id row removed, the pasted id
  *  or fold taken over the host's, a property translated across formats or not) applied to the parser's reading of
  *  that row. */
-function differenceClass(run: Run, develop: Outcome, here: Outcome): "a" | "b" | null {
+function differenceClass(run: Run, develop: Outcome, here: Outcome): "a" | "b" | "cut" | null {
   if (here.error !== develop.error) return null;
+  if (/^(md|org)( no-gap)? id "" \| cut(?: [a-z]+->[a-z]+)? \| holders /.test(run.label)
+    || /^(md|org) (second id row|same id twice|empty then id) \| cut(?: [a-z]+->[a-z]+)? \| holders \[\]$/.test(run.label)) return "cut";
+  if (!run.texts.some((text) => EDGE.test(text))) return null;
   const want = outcomeRows(develop, run.target), got = outcomeRows(here, run.target);
   const dropped = rowsMissing(want, got), added = rowsMissing(got, want);
   const inputRows = blockRows(run.inputs, run.source);
@@ -419,7 +416,6 @@ it.skipIf(RECORD)("paste matches the recorded outcomes with case-sensitive fold 
   expect(labelDigest(labels), "the fixture was recorded for another family: regenerate it").toBe(fixture.labels);
   expect(labels.length).toBe(fixture.outcomes.length);
   expect(labels.length).toBeGreaterThan(2000);
-  const edge = edgeLabels();
   const byLabel = new Map(runs().map((run) => [run.label, run]));
   const differing: { label: string; develop: Outcome; here: Outcome }[] = [];
   let caseSensitiveFolds = 0;
@@ -440,11 +436,7 @@ it.skipIf(RECORD)("paste matches the recorded outcomes with case-sensitive fold 
   expect(caseSensitiveFolds).toBe(14);
   // The whole list, for a diagnosis (the message shows the first 40).
   if (process.env.PASTE_DIFFERENCES_OUT) writeFileSync(process.env.PASTE_DIFFERENCES_OUT, differences.join("\n"));
-  const plain = differences.filter((_, i) => !edge.has(differing[i].label));
-  expect(plain.length, `${plain.length} of ${labels.length - edge.size} runs without a control or invisible character differ from develop ${fixture.develop}:\n${plain.slice(0, 40).join("\n")}`).toBe(0);
-  // Runs whose input holds a control or invisible character differ where the parser (Logseq's reading) reads a row
-  // or a value develop's line reader did not. Each such run is pinned by its class (`differenceClass`) and by its
-  // outcome here; a run of neither class, a changed outcome or a pinned run that no longer differs fails.
+  // Every listed difference must match its class and exact outcome.
   const classes = differing.map((d) => ({ ...d, class: differenceClass(byLabel.get(d.label)!, d.develop, d.here) }));
   // $PASTE_EXCEPTIONS_OUT writes the runs that differ, their class and outcome here, for review before they replace
   // the pinned file (after a change of the family or of develop's fixture).
@@ -453,7 +445,7 @@ it.skipIf(RECORD)("paste matches the recorded outcomes with case-sensitive fold 
     writeFileSync(process.env.PASTE_EXCEPTIONS_OUT, `{"develop": ${JSON.stringify(fixture.develop)}, "exceptions": {\n${lines.join(",\n")}\n}}\n`);
   }
   const pinned = JSON.parse(readFileSync("src/fixtures/paste-develop-exceptions.json", "utf8")) as
-    { exceptions: Record<string, { class: "a" | "b"; outcome: unknown }> };
+    { exceptions: Record<string, { class: "a" | "b" | "cut"; outcome: unknown }> };
   const problems = classes.flatMap((d) => {
     const pin = pinned.exceptions[d.label];
     if (d.class === null) return [`neither class: ${d.label}\n  develop ${JSON.stringify(d.develop)}\n  here    ${JSON.stringify(d.here)}`];

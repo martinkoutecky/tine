@@ -5,10 +5,10 @@ use crate::store::Store as InternalStore;
 use crate::test_config_client::ConfigClient;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tine_graph_features::conflicts;
 use tine_names::PageId;
 use tine_names::{PageKind, Request};
 use tine_ops::pages;
+use tine_pagehost::conflicts;
 use tine_store::{Cancel, SaveBase, SearchRequest, Store};
 
 use crate::test_fixture_io::hosted;

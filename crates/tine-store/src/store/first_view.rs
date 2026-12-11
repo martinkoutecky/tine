@@ -28,7 +28,6 @@ struct DeferredChange {
     origin: Origin,
     writer_session: Option<u64>,
     files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-    pages: Vec<(FileId, PageKind, String)>,
     /// Paths an external writer raced the own write on: reconciled after
     /// this change publishes, as an undeferred publication does at once.
     raced: HashSet<PathBuf>,
@@ -74,7 +73,7 @@ impl Store {
 
     /// Note that rows an ownership transition retired wait for the first
     /// view's capture, which takes them (`Graph::take_retired`).
-    pub(crate) fn defer_retired(&self) {
+    pub(super) fn defer_retired(&self) {
         self.changes.deferred.lock().unwrap().any = true;
     }
 
@@ -85,7 +84,7 @@ impl Store {
     }
 
     /// A journal file appeared where no publication will name it.
-    pub(crate) fn refresh_journal_names(&self) {
+    pub(super) fn refresh_journal_names(&self) {
         self.changes.refresh_journal_names();
     }
 
@@ -123,7 +122,6 @@ impl ChangeFeed {
         &self,
         origin: Origin,
         mut files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-        mut pages: Vec<(FileId, PageKind, String)>,
         (raced, journal_set_changed): (HashSet<PathBuf>, bool),
         writer_session: Option<u64>,
     ) {
@@ -136,7 +134,6 @@ impl ChangeFeed {
         // its file, the owner observes its own save) is no outside write.
         if origin == Origin::External && !files.is_empty() {
             files.retain(|(id, _, rev)| deferred.last_rev(id).as_ref() != Some(rev));
-            pages.retain(|(id, ..)| files.iter().any(|(file, ..)| file == id));
             if files.is_empty() {
                 // The echoed change reconciles what raced the echo. A file
                 // filters out only by matching a deferred change, so one exists.
@@ -152,7 +149,6 @@ impl ChangeFeed {
             origin,
             writer_session,
             files,
-            pages,
             raced,
         });
     }
@@ -172,16 +168,13 @@ impl ChangeFeed {
     /// The launch pass's files written since open, less those a deferred
     /// publication names: its own change, after the first view, announces
     /// them (an own save is not announced as an outside write).
-    pub(super) fn not_deferred(
-        &self,
-        mut written: Vec<(PathBuf, bool, PageKind, String)>,
-    ) -> Vec<(PathBuf, bool, PageKind, String)> {
+    pub(super) fn not_deferred(&self, mut written: Vec<(PathBuf, bool)>) -> Vec<(PathBuf, bool)> {
         let deferred = self.deferred.lock().unwrap();
         let named: HashSet<&str> = (deferred.changes.iter())
             .flat_map(|change| change.files.iter().map(|(id, _, _)| id.as_str()))
             .chain(deferred.published_early.iter().map(String::as_str))
             .collect();
-        written.retain(|(path, ..)| !named.contains(self.graph.rel_path(path).as_str()));
+        written.retain(|(path, _)| !named.contains(self.graph.rel_path(path).as_str()));
         written
     }
 
@@ -226,7 +219,6 @@ impl ChangeFeed {
                 change.origin,
                 change.files,
                 false,
-                change.pages,
                 &HashMap::new(),
                 change.writer_session,
             );
