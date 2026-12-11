@@ -131,7 +131,12 @@ release's staged rollout (`version_code`, `percent`; 100 completes it), and
 release left at 20% stays at 20%. Only the named release changes: completing it
 replaces the earlier completed release, and a release completed before it was
 halted resumes only to 100% once a newer rollout has started. Completing
-retires the earlier completed release, as the Console's completion does. A
+retires the earlier completed release, as the Console's completion does; that
+is safe only while each new bundle serves every device an older one did. Every
+Play bundle so far is built for arm64 with minSdk 24 and no required device
+feature, and `scripts/test-store-admin.mjs` pins those inputs: a release that
+changes them fails that test and is completed in the Console, which shows the
+devices it loses. A
 track with a multi-bundle release, and a named release with country targeting,
 is left to the Console (`scripts/play-rollout.jq`, tested by
 `scripts/test-store-admin.mjs`). The commit, like the Console's own, also sends

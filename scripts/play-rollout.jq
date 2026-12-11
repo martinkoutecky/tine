@@ -4,8 +4,9 @@
 # release completed at 100% replaces the track's earlier completed release. Tine ships one bundle per release, so
 # a track with a multi-bundle release is left to the Play Console (completing could drop a bundle still serving
 # some devices), and so is a named release Play returns with country targeting. Completing retires the earlier
-# completed release, as the Console's completion does: which devices a release serves is settled when it is
-# created, and Tine's Android minSdk has been 24 since its first build.
+# completed release, as the Console's completion does. That is safe only while each new bundle serves every
+# device an older one did: every Play bundle so far is arm64 with minSdk 24 and no required device feature, and
+# scripts/test-store-admin.mjs pins those inputs, so a release that changes them is completed in the Console.
 def mine: (.versionCodes // []) | index($vc);
 def code: (.versionCodes // []) | map(tonumber) | max // 0;
 if ([.releases[]? | select(mine)] | length) != 1 then error("the track has no single release with version code \($vc)") else . end |

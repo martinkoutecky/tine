@@ -77,15 +77,19 @@ export function query(params) {
   return new URLSearchParams(params).toString();
 }
 
+// A list a decision rests on is read whole, or the decision is refused: the one rule for every caller.
+export async function whole(path, params) {
+  const response = await request("GET", `${path}?${query(params)}`);
+  if (response.links?.next) throw new Error(`${path} has more than one page; cannot decide from part of it`);
+  return response;
+}
+
 export async function app(wanted = bundleId) {
-  const response = await request(
-    "GET",
-    `/apps?${query({
-      "filter[bundleId]": wanted,
-      "fields[apps]": "name,bundleId,primaryLocale",
-      limit: "200",
-    })}`,
-  );
+  const response = await whole("/apps", {
+    "filter[bundleId]": wanted,
+    "fields[apps]": "name,bundleId,primaryLocale",
+    limit: "200",
+  });
   // The filter also matches longer bundle ids (page.tine.Tine finds page.tine.TineBeta), so keep the exact one.
   const matches = response.data.filter((candidate) => candidate.attributes?.bundleId === wanted);
   if (matches.length !== 1) {

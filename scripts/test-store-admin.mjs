@@ -78,6 +78,22 @@ assert.match(play, /^concurrency:\n  group: [\w-]+\n  cancel-in-progress: false$
 assert.match(fs.readFileSync(path.join(root, ".github/workflows/ms-store-admin.yml"), "utf8"),
   /certificationReports \/\/ \[\]\) \| length/, "certification report URLs may be signed: keep only their count");
 
+// --- Play: which devices a bundle serves ----------------------------------------------------------
+// Completing a release retires the earlier completed one (play-rollout.jq), which is safe only while every new
+// bundle serves every device an older one did. Every Play bundle so far was built from these inputs; a change to
+// any of them changes the devices a release serves, so that release is completed in the Play Console, which
+// shows the devices it loses, and this pin is updated with it.
+const gradle = fs.readFileSync(path.join(root, "src-tauri/gen/android/app/build.gradle.kts"), "utf8");
+assert.deepEqual(gradle.match(/^\s*minSdk\s*=.*$/gm).map((line) => line.trim()), ["minSdk = 24"], "Play coverage: minSdk");
+const releaseYml = fs.readFileSync(path.join(root, ".github/workflows/release.yml"), "utf8");
+assert.deepEqual(releaseYml.match(/tauri android build[^\n]*--aab[^\n]*/g), ["tauri android build --target aarch64 --apk --aab"],
+  "Play coverage: the bundle's ABIs");
+const manifest = fs.readFileSync(path.join(root, "src-tauri/gen/android/app/src/main/AndroidManifest.xml"), "utf8");
+for (const feature of manifest.match(/<uses-feature[^>]*>/g) || []) {
+  assert.match(feature, /android:required="false"/, `Play coverage: no required device feature (${feature})`);
+}
+assert.doesNotMatch(manifest, /<(supports-screens|compatible-screens|uses-configuration|supports-gl-texture)\b/, "Play coverage: no screen or hardware filter");
+
 // --- App Store ------------------------------------------------------------------------------------
 const release = IDENTITIES.release;
 const appId = iosIdentity(release).appStoreAppleId;
@@ -99,7 +115,8 @@ globalThis.fetch = async (url, options) => {
   calls.push(m + " " + p);
   if (p === "/apps") {
     if (u.searchParams.get("filter[bundleId]") !== ${JSON.stringify(release.identifier)}) throw new Error("not the released app");
-    return ok([{ id: ${JSON.stringify(appId)}, attributes: { bundleId: ${JSON.stringify(release.identifier)}, primaryLocale: s.primaryLocale || "en-US" } }]);
+    return ok([{ id: ${JSON.stringify(appId)}, attributes: { bundleId: ${JSON.stringify(release.identifier)}, primaryLocale: s.primaryLocale || "en-US" } }],
+      s.appsPaged ? { links: { next: "https://api.appstoreconnect.apple.com/v1/apps?cursor=2" } } : {});
   }
   if (p.endsWith("/appStoreVersions") && m === "GET" && s.versionsDown && calls.length > s.versionsDown)
     return new Response(JSON.stringify({ errors: [{ status: "503" }] }), { status: 503 });
@@ -117,8 +134,13 @@ globalThis.fetch = async (url, options) => {
     { id: "l-en", attributes: { locale: "en-US", whatsNew: null } },
     { id: "l-zh", attributes: { locale: "zh-Hans", whatsNew: "已翻译" } },
   ]);
-  if (p === "/reviewSubmissions" && m === "GET") return ok(s.open ? [{ id: "rs-open", attributes: { state: s.open === true ? "READY_FOR_REVIEW" : s.open } }] : [],
+  if (p === "/reviewSubmissions" && m === "GET") {
+    // Apple returns only the states the request names.
+    const state = s.open === true ? "READY_FOR_REVIEW" : s.open;
+    const named = (u.searchParams.get("filter[state]") || "").split(",");
+    return ok(s.open && named.includes(state) ? [{ id: "rs-open", attributes: { state } }] : [],
     s.paged ? { links: { next: "https://api.appstoreconnect.apple.com/v1/reviewSubmissions?cursor=2" } } : {});
+  }
   if (p === "/reviewSubmissions" && m === "POST") return ok({ id: "rs-new" });
   if (p.endsWith("/items")) {
     const id = p.split("/")[2];
@@ -195,6 +217,12 @@ assert.deepEqual(r.calls, [
   "GET /reviewSubmissions/rs-new/items", "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
 ], "submit: one write per step; a translated locale keeps its release notes");
 assert.match(r.stdout, /kept: zh-Hans release notes/);
+assert.doesNotMatch(r.stdout, /已翻译/, "the job log names a kept locale, never its unpublished text");
+
+r = asc("submit", { versions: [live], builds: build, appsPaged: true }, submitEnv);
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /\/apps has more than one page/, "the app itself is found in a whole list");
+assert.deepEqual(r.calls, ["GET /apps"]);
 
 r = asc("submit", { versions: [live], builds: build, open: true,
   items: [{ relationships: { appStoreVersion: { data: { id: "v-other" } } } }] }, submitEnv);
@@ -263,6 +291,13 @@ r = asc("submit", { versions: [live, draft], builds: build, open: "UNRESOLVED_IS
 assert.notEqual(r.status, 0);
 assert.match(r.stderr, /UNRESOLVED_ISSUES; answer it in App Store Connect/);
 assert.ok(!r.calls.some((c) => !c.startsWith("GET")), "a submission Apple answered is left to App Store Connect");
+
+for (const state of ["CANCELING", "COMPLETING"]) {
+  r = asc("submit", { versions: [live, draft], builds: build, open: state }, submitEnv);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, new RegExp(`${state}; answer it in App Store Connect`));
+  assert.ok(!r.calls.some((c) => !c.startsWith("GET")), `a submission still ${state} is left to App Store Connect`);
+}
 
 r = asc("submit", { versions: [live], builds: [{ ...build[0], attributes: { ...build[0].attributes, buildAudienceType: "INTERNAL_ONLY" } }] }, submitEnv);
 assert.notEqual(r.status, 0);
