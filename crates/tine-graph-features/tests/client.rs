@@ -1555,7 +1555,7 @@ fn legacy_pdf_artifacts_stay_on_open_and_match_after_write_migration() {
         tine_ops::pdf::hls_page_document_for_format(pdf_name, "My Paper", &[h.clone()], Format::Md);
     fs::write(
         a.join("pages").join(format!("hls__{legacy}.md")),
-        tine_core::doc::serialize(&page),
+        tine_text::doc::serialize(&page),
     )
     .unwrap();
     store.refresh(tine_store::Depth::Stamps).unwrap();
@@ -1671,8 +1671,8 @@ fn annotation_notes_survive_update_with_legacy_bytes() {
         tine_ops::pdf::hls_page_document_for_format("paper.pdf", "Paper", &[h.clone()], Format::Md);
     doc.roots[0]
         .children
-        .push(tine_core::doc::DocBlock::new("private note"));
-    let page = tine_core::doc::serialize(&doc);
+        .push(tine_text::doc::DocBlock::new("private note"));
+    let page = tine_text::doc::serialize(&doc);
     let (a, _) = fixture("notes-new");
     fs::write(
         a.join("assets/paper.edn"),
@@ -1981,7 +1981,7 @@ fn merge_keeps_source_preamble_text_and_conflicting_properties() {
 
     pages::merge_pages(&store, &host, "pages/src.md", "pages/dst.md").unwrap();
     let merged = std::fs::read_to_string(root.join("pages/dst.md")).unwrap();
-    let parsed = tine_core::doc::parse(&merged);
+    let parsed = tine_text::doc::parse(&merged);
     assert!(merged.contains("alias:: Destination alias, Source alias"));
     assert!(merged.contains("note:: only source"));
     assert!(!merged.contains("Source page preamble"));

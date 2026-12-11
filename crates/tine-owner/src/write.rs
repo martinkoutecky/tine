@@ -14,7 +14,6 @@ use tine_store::WriteEngine;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::doc::DocBlock;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, Resolved};
 use tine_store::host_write;
@@ -22,6 +21,7 @@ use tine_store::{
     ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase, StoreError,
     WholeGraph, Why,
 };
+use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
 
 use crate::claimants::{named_page, resolve_write_page};
@@ -980,12 +980,12 @@ struct DeleteArgs {
 const REMOVED_TEXT_BYTES: usize = 65_536;
 
 fn removed_fragment(root: &BlockDto, org: bool) -> (String, usize) {
-    fn block(dto: &BlockDto) -> tine_core::DocBlock {
-        let mut out = tine_core::DocBlock::new(dto.raw.clone());
+    fn block(dto: &BlockDto) -> tine_text::DocBlock {
+        let mut out = tine_text::DocBlock::new(dto.raw.clone());
         out.children = dto.children.iter().map(block).collect();
         out
     }
-    let doc = tine_core::Document {
+    let doc = tine_text::Document {
         pre_block: None,
         roots: vec![block(root)],
         org,
@@ -993,9 +993,9 @@ fn removed_fragment(root: &BlockDto, org: bool) -> (String, usize) {
     // Reuse the graph serializers so properties, multiline bodies and child
     // structure can be pasted back as a standalone fragment of the same format.
     let mut text = if org {
-        tine_core::org::serialize_org(&doc)
+        tine_text::org::serialize_org(&doc)
     } else {
-        tine_core::doc::serialize(&doc)
+        tine_text::doc::serialize(&doc)
     };
     let total = text.len();
     let mut end = total.min(REMOVED_TEXT_BYTES);

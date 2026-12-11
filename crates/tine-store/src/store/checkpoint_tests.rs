@@ -291,11 +291,11 @@ fn pre_native_header_checkpoints_rebuild_once_then_load() {
             .find(|(entry, _)| entry.rel_path_str() == "pages/Empty.org")
             .unwrap();
         let pre = doc.pre_block.as_deref().unwrap();
-        let rows = tine_core::page_properties::pre_block_projections(pre, true);
+        let rows = tine_text::page_properties::pre_block_projections(pre, true);
         assert_eq!(rows.len(), 1);
         assert_eq!(
             rows[0].0,
-            tine_core::page_properties::PreBlockKind::Properties
+            tine_text::page_properties::PreBlockKind::Properties
         );
         assert_eq!(rows[0].1.raw(), ":PROPERTIES:\n:END:");
         assert!(doc.roots.is_empty());
@@ -884,7 +884,7 @@ fn captured(store: &Store) -> Vec<u8> {
 }
 
 fn uuids(store: &Store) -> Vec<(String, Vec<String>)> {
-    fn walk(blocks: &[tine_core::doc::DocBlock], out: &mut Vec<String>) {
+    fn walk(blocks: &[tine_text::doc::DocBlock], out: &mut Vec<String>) {
         for block in blocks {
             out.push(format!("{} {}", block.uuid, block.raw()));
             walk(&block.children, out);
@@ -2326,7 +2326,7 @@ fn a_warm_launch_resolves_every_runtime_block_id_of_the_loaded_pages() {
             .iter()
             .flat_map(|(entry, doc)| {
                 fn visit(
-                    blocks: &[tine_core::doc::DocBlock],
+                    blocks: &[tine_text::doc::DocBlock],
                     page: &str,
                     out: &mut Vec<(String, String)>,
                 ) {

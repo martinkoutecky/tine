@@ -152,7 +152,7 @@ fn names_follow_headers_nested_templates_edits_deletions_and_warm_load() {
         slot,
         (
             entry,
-            Arc::new(tine_core::doc::parse("- renamed\n  template:: Renamed\n")),
+            Arc::new(tine_text::doc::parse("- renamed\n  template:: Renamed\n")),
         ),
     );
     template_work::take();

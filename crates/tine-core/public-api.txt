@@ -4,68 +4,13 @@ pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
 pub use tine_core::outline_kernel -> tine_outline::outline
 pub mod tine_core::asset_refs
 pub fn tine_core::asset_refs::collect_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
-pub fn tine_core::asset_refs::collect_block_asset_refs(&tine_core::doc::DocBlock, &mut std::collections::hash::set::HashSet<alloc::string::String>)
-pub fn tine_core::asset_refs::collect_document_asset_refs(&tine_core::doc::Document, &mut std::collections::hash::set::HashSet<alloc::string::String>)
-pub fn tine_core::asset_refs::collect_document_live_asset_refs(&tine_core::doc::Document, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_core::asset_refs::collect_block_asset_refs(&tine_text::doc::DocBlock, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_core::asset_refs::collect_document_asset_refs(&tine_text::doc::Document, &mut std::collections::hash::set::HashSet<alloc::string::String>)
+pub fn tine_core::asset_refs::collect_document_live_asset_refs(&tine_text::doc::Document, &mut std::collections::hash::set::HashSet<alloc::string::String>)
 pub fn tine_core::asset_refs::collect_live_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
 pub fn tine_core::asset_refs::is_live(&str, impl core::ops::function::Fn(&str) -> bool) -> bool
 pub fn tine_core::asset_refs::live_key(&str) -> alloc::string::String
 pub fn tine_core::asset_refs::percent_decode(&str) -> alloc::string::String
-pub mod tine_core::block_id
-pub enum tine_core::block_id::BlockIdText<'a>
-pub tine_core::block_id::BlockIdText::Borrowed(&'a str)
-pub tine_core::block_id::BlockIdText::Packed([u8; 36])
-impl tine_core::block_id::BlockIdText<'_>
-pub fn tine_core::block_id::BlockIdText<'_>::as_str(&self) -> &str
-impl core::ops::deref::Deref for tine_core::block_id::BlockIdText<'_>
-pub type tine_core::block_id::BlockIdText<'_>::Target = str
-pub fn tine_core::block_id::BlockIdText<'_>::deref(&self) -> &str
-pub struct tine_core::block_id::BlockId(_)
-impl tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::as_uuid(&self) -> core::option::Option<uuid::Uuid>
-pub fn tine_core::block_id::BlockId::clear(&mut self)
-pub fn tine_core::block_id::BlockId::is_empty(&self) -> bool
-pub fn tine_core::block_id::BlockId::len(&self) -> usize
-pub fn tine_core::block_id::BlockId::text(&self) -> tine_core::block_id::BlockIdText<'_>
-pub fn tine_core::block_id::BlockId::unpacked_text(&self) -> core::option::Option<&str>
-impl core::clone::Clone for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::clone(&self) -> tine_core::block_id::BlockId
-impl core::cmp::Eq for tine_core::block_id::BlockId
-impl core::cmp::PartialEq for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<&str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &&str) -> bool
-impl core::cmp::PartialEq<alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &alloc::string::String) -> bool
-impl core::cmp::PartialEq<str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &str) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for &str
-pub fn &str::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for alloc::string::String
-pub fn alloc::string::String::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for str
-pub fn str::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::convert::From<&alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(&alloc::string::String) -> Self
-impl core::convert::From<&str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(&str) -> Self
-impl core::convert::From<alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(alloc::string::String) -> Self
-impl core::convert::From<uuid::Uuid> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(uuid::Uuid) -> Self
-impl core::default::Default for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::default() -> tine_core::block_id::BlockId
-impl core::fmt::Debug for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::block_id::BlockId
-impl serde_core::ser::Serialize for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub mod tine_core::cm_check
 pub enum tine_core::cm_check::Atom
 pub tine_core::cm_check::Atom::Site(tine_core::cm_check::Site)
@@ -268,7 +213,7 @@ pub fn tine_core::cm_check::expected(&tine_core::cm_check::Rename<'_>, tine_base
 pub fn tine_core::cm_check::expected_path(&tine_core::cm_check::Rename<'_>, &str, &str, bool) -> alloc::string::String
 pub fn tine_core::cm_check::matches(&tine_core::cm_check::Semantic, &tine_core::cm_check::Content, bool) -> bool
 pub fn tine_core::cm_check::observe(&str, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
-pub fn tine_core::cm_check::observe_parsed(&tine_core::doc::Document, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
+pub fn tine_core::cm_check::observe_parsed(&tine_text::doc::Document, tine_base::format::Format, tine_config::FileNameFormat) -> tine_core::cm_check::Content
 pub fn tine_core::cm_check::skip_file(&str, tine_base::format::Format, &str, &str) -> bool
 pub mod tine_core::corpus
 pub struct tine_core::corpus::Corpus
@@ -281,180 +226,16 @@ pub fn tine_core::corpus::Corpus::clone(&self) -> tine_core::corpus::Corpus
 impl core::default::Default for tine_core::corpus::Corpus
 pub fn tine_core::corpus::Corpus::default() -> tine_core::corpus::Corpus
 pub struct tine_core::corpus::CorpusPage
-pub tine_core::corpus::CorpusPage::document: alloc::sync::Arc<tine_core::doc::Document>
+pub tine_core::corpus::CorpusPage::document: alloc::sync::Arc<tine_text::doc::Document>
 pub tine_core::corpus::CorpusPage::id: tine_names::identity::PageId
 pub tine_core::corpus::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::corpus::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
-pub mod tine_core::doc
-pub mod tine_core::doc::native
-pub struct tine_core::doc::native::NativeAlias
-pub tine_core::doc::native::NativeAlias::movable: bool
-pub tine_core::doc::native::NativeAlias::names: alloc::vec::Vec<(alloc::string::String, core::ops::range::Range<usize>)>
-pub tine_core::doc::native::NativeAlias::tokens: alloc::vec::Vec<core::ops::range::Range<usize>>
-pub tine_core::doc::native::NativeAlias::value: usize
-pub struct tine_core::doc::native::NativeDocument
-pub tine_core::doc::native::NativeDocument::document: tine_core::doc::Document
-pub tine_core::doc::native::NativeDocument::drawer_steps: usize
-pub tine_core::doc::native::NativeDocument::drawers: alloc::vec::Vec<(usize, usize)>
-pub tine_core::doc::native::NativeDocument::end: usize
-pub tine_core::doc::native::NativeDocument::eol: &'static str
-pub tine_core::doc::native::NativeDocument::first_root: bool
-pub tine_core::doc::native::NativeDocument::lines: alloc::vec::Vec<tine_core::doc::native::NativeLine>
-pub tine_core::doc::native::NativeDocument::map: tine_core::doc::SourceMap
-pub tine_core::doc::native::NativeDocument::properties: bool
-pub tine_core::doc::native::NativeDocument::prose: core::option::Option<core::ops::range::Range<usize>>
-pub tine_core::doc::native::NativeDocument::title: core::option::Option<alloc::string::String>
-pub tine_core::doc::native::NativeDocument::title_range: core::option::Option<core::ops::range::Range<usize>>
-impl tine_core::doc::native::NativeDocument
-pub fn tine_core::doc::native::NativeDocument::read(&str, bool) -> Self
-pub fn tine_core::doc::native::NativeDocument::read_with_tags(&str, bool) -> Self
-pub struct tine_core::doc::native::NativeLine
-pub tine_core::doc::native::NativeLine::alias: core::option::Option<tine_core::doc::native::NativeAlias>
-pub tine_core::doc::native::NativeLine::blank: bool
-pub tine_core::doc::native::NativeLine::content: core::ops::range::Range<usize>
-pub tine_core::doc::native::NativeLine::declaration: core::ops::range::Range<usize>
-pub tine_core::doc::native::NativeLine::drawer: core::option::Option<usize>
-pub tine_core::doc::native::NativeLine::frame: bool
-pub tine_core::doc::native::NativeLine::key: core::ops::range::Range<usize>
-pub tine_core::doc::native::NativeLine::payload: core::ops::range::Range<usize>
-pub tine_core::doc::native::NativeLine::property: core::option::Option<(alloc::string::String, alloc::string::String)>
-pub tine_core::doc::native::NativeLine::range: core::ops::range::Range<usize>
-pub tine_core::doc::native::NativeLine::references: alloc::vec::Vec<tine_core::doc::native::NativeReference>
-pub tine_core::doc::native::NativeLine::tags: core::option::Option<tine_core::doc::native::NativeAlias>
-pub tine_core::doc::native::NativeLine::unterminated_end: usize
-pub tine_core::doc::native::NativeLine::value: core::ops::range::Range<usize>
-pub struct tine_core::doc::native::NativeReference
-pub tine_core::doc::native::NativeReference::name: alloc::string::String
-pub tine_core::doc::native::NativeReference::rule: &'static str
-pub struct tine_core::doc::BlockProjection
-pub tine_core::doc::BlockProjection::regions: alloc::sync::Arc<tine_text::block_regions::BlockRegions>
-impl tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::block_refs(&self) -> &[alloc::string::String]
-pub fn tine_core::doc::BlockProjection::deadline(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::BlockProjection::heading_level(&self) -> core::option::Option<u8>
-pub fn tine_core::doc::BlockProjection::marker(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::BlockProjection::priority(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::BlockProjection::properties(&self) -> &[(alloc::string::String, alloc::string::String)]
-pub fn tine_core::doc::BlockProjection::reference_source(&self) -> tine_text::reference_evidence::ReferenceSource<'_>
-pub fn tine_core::doc::BlockProjection::refs_norm(&self) -> &[alloc::string::String]
-pub fn tine_core::doc::BlockProjection::refs_page(&self) -> &[alloc::string::String]
-pub fn tine_core::doc::BlockProjection::scheduled(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::BlockProjection::tags(&self) -> &[alloc::string::String]
-impl core::clone::Clone for tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::clone(&self) -> tine_core::doc::BlockProjection
-impl core::default::Default for tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::default() -> tine_core::doc::BlockProjection
-impl core::fmt::Debug for tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::BlockProjection
-pub fn tine_core::doc::BlockProjection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::doc::CheckpointBlock(_, _, _, _)
-impl tine_core::doc::CheckpointBlock
-pub fn tine_core::doc::CheckpointBlock::into_block(self) -> tine_core::doc::DocBlock
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::CheckpointBlock
-pub fn tine_core::doc::CheckpointBlock::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::doc::CheckpointBlocks<'a>(pub &'a [tine_core::doc::DocBlock])
-impl serde_core::ser::Serialize for tine_core::doc::CheckpointBlocks<'_>
-pub fn tine_core::doc::CheckpointBlocks<'_>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-pub struct tine_core::doc::DocBlock
-pub tine_core::doc::DocBlock::children: alloc::vec::Vec<tine_core::doc::DocBlock>
-pub tine_core::doc::DocBlock::uuid: tine_core::block_id::BlockId
-impl tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::collapsed(&self) -> bool
-pub fn tine_core::doc::DocBlock::deadline(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::heading_level(&self) -> core::option::Option<u8>
-pub fn tine_core::doc::DocBlock::is_org(&self) -> bool
-pub fn tine_core::doc::DocBlock::marker(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn tine_core::doc::DocBlock::own_numbered(&self) -> bool
-pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
-pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
-pub fn tine_core::doc::DocBlock::property(&self, &str) -> core::option::Option<alloc::string::String>
-pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::raw(&self) -> &str
-pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)
-pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_config::parse_config::ParseConfig)
-pub fn tine_core::doc::DocBlock::set_raw(&mut self, impl core::convert::Into<alloc::string::String>)
-pub fn tine_core::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_core::doc::DocBlock::visible_folded(&self, bool) -> &str
-pub fn tine_core::doc::DocBlock::visible_text(&self) -> &str
-impl tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::has_hidden_search_properties(&self, &[alloc::string::String]) -> bool
-pub fn tine_core::doc::DocBlock::search_folded(&self, bool) -> &str
-pub fn tine_core::doc::DocBlock::search_text(&self) -> &str
-pub fn tine_core::doc::DocBlock::search_text_excluding(&self, &[alloc::string::String]) -> alloc::string::String
-pub fn tine_core::doc::DocBlock::search_text_pair(&self, bool) -> (&str, &str)
-impl core::clone::Clone for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::clone(&self) -> Self
-impl core::cmp::Eq for tine_core::doc::DocBlock
-impl core::cmp::PartialEq for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::eq(&self, &Self) -> bool
-impl core::fmt::Debug for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::doc::Document
-pub tine_core::doc::Document::org: bool
-pub tine_core::doc::Document::pre_block: core::option::Option<alloc::string::String>
-pub tine_core::doc::Document::roots: alloc::vec::Vec<tine_core::doc::DocBlock>
-impl core::clone::Clone for tine_core::doc::Document
-pub fn tine_core::doc::Document::clone(&self) -> tine_core::doc::Document
-impl core::cmp::Eq for tine_core::doc::Document
-impl core::cmp::PartialEq for tine_core::doc::Document
-pub fn tine_core::doc::Document::eq(&self, &tine_core::doc::Document) -> bool
-impl core::default::Default for tine_core::doc::Document
-pub fn tine_core::doc::Document::default() -> tine_core::doc::Document
-impl core::fmt::Debug for tine_core::doc::Document
-pub fn tine_core::doc::Document::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::doc::Document
-impl serde_core::ser::Serialize for tine_core::doc::Document
-pub fn tine_core::doc::Document::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::Document
-pub fn tine_core::doc::Document::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::doc::SerializeOpts
-pub tine_core::doc::SerializeOpts::blank_after_props: bool
-pub tine_core::doc::SerializeOpts::indent: alloc::string::String
-pub tine_core::doc::SerializeOpts::trailing_newlines: usize
-impl tine_core::doc::SerializeOpts
-pub fn tine_core::doc::SerializeOpts::detect(core::option::Option<&str>) -> tine_core::doc::SerializeOpts
-impl core::clone::Clone for tine_core::doc::SerializeOpts
-pub fn tine_core::doc::SerializeOpts::clone(&self) -> tine_core::doc::SerializeOpts
-impl core::default::Default for tine_core::doc::SerializeOpts
-pub fn tine_core::doc::SerializeOpts::default() -> Self
-impl core::fmt::Debug for tine_core::doc::SerializeOpts
-pub fn tine_core::doc::SerializeOpts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::doc::SourceMap
-impl tine_core::doc::SourceMap
-pub fn tine_core::doc::SourceMap::native(&self, core::option::Option<usize>, usize) -> usize
-pub fn tine_core::doc::SourceMap::pre_block(&self) -> core::ops::range::Range<usize>
-impl core::fmt::Debug for tine_core::doc::SourceMap
-pub fn tine_core::doc::SourceMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::ops::deref::Deref for tine_core::doc::SourceMap
-pub type tine_core::doc::SourceMap::Target = tine_text::Layout
-pub fn tine_core::doc::SourceMap::deref(&self) -> &tine_text::Layout
-pub fn tine_core::doc::continuation_raw(&str, usize) -> &str
-pub fn tine_core::doc::is_unbulleted_heading_line(&str) -> bool
-pub fn tine_core::doc::line_convention(&str) -> &'static str
-pub fn tine_core::doc::line_terminator(&str) -> &'static str
-pub fn tine_core::doc::linkable_property_members(&tine_core::doc::DocBlock) -> alloc::vec::Vec<tine_text::reference_evidence::walk::SlottedPageRef>
-pub fn tine_core::doc::normalize_line_endings(&str) -> alloc::borrow::Cow<'_, str>
-pub fn tine_core::doc::parse(&str) -> tine_core::doc::Document
-pub fn tine_core::doc::parse_page(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)
-pub fn tine_core::doc::serialize(&tine_core::doc::Document) -> alloc::string::String
-pub fn tine_core::doc::serialize_with(&tine_core::doc::Document, &tine_core::doc::SerializeOpts) -> alloc::string::String
-pub fn tine_core::doc::strip_planning_lines(&mut tine_text::block::BlockText, &str)
 pub mod tine_core::export_definition
 pub const tine_core::export_definition::DESTINATION_KEYS: [&str; 2]
 pub fn tine_core::export_definition::definitions_query() -> alloc::string::String
-pub fn tine_core::export_definition::is_definition(&tine_core::doc::DocBlock) -> bool
+pub fn tine_core::export_definition::is_definition(&tine_text::doc::DocBlock) -> bool
 pub mod tine_core::html_sanitize
 pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
@@ -968,53 +749,17 @@ pub mod tine_core::ordinal
 pub fn tine_core::ordinal::glyph(u32, u32) -> alloc::string::String
 pub fn tine_core::ordinal::letters(u32) -> alloc::string::String
 pub fn tine_core::ordinal::roman(u32) -> alloc::string::String
-pub mod tine_core::org
-pub fn tine_core::org::headline_levels_within_limit(&str, usize) -> bool
-pub fn tine_core::org::lone_cr_to_lf(&str) -> alloc::borrow::Cow<'_, str>
-pub fn tine_core::org::org_editable(&str) -> bool
-pub fn tine_core::org::org_round_trips(&str) -> bool
-pub fn tine_core::org::parse_org(&str) -> tine_core::doc::Document
-pub fn tine_core::org::serialize_org(&tine_core::doc::Document) -> alloc::string::String
-pub fn tine_core::org::serialize_org_detect(&tine_core::doc::Document, core::option::Option<&str>) -> alloc::string::String
-pub fn tine_core::org::serialize_org_with(&tine_core::doc::Document, usize) -> alloc::string::String
-pub fn tine_core::org::trailing_newlines(&str) -> usize
-pub mod tine_core::page_properties
-pub enum tine_core::page_properties::PreBlockKind
-pub tine_core::page_properties::PreBlockKind::Preamble
-pub tine_core::page_properties::PreBlockKind::Properties
-impl core::clone::Clone for tine_core::page_properties::PreBlockKind
-pub fn tine_core::page_properties::PreBlockKind::clone(&self) -> tine_core::page_properties::PreBlockKind
-impl core::cmp::Eq for tine_core::page_properties::PreBlockKind
-impl core::cmp::PartialEq for tine_core::page_properties::PreBlockKind
-pub fn tine_core::page_properties::PreBlockKind::eq(&self, &tine_core::page_properties::PreBlockKind) -> bool
-impl core::fmt::Debug for tine_core::page_properties::PreBlockKind
-pub fn tine_core::page_properties::PreBlockKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::page_properties::PreBlockKind
-impl core::marker::StructuralPartialEq for tine_core::page_properties::PreBlockKind
-pub fn tine_core::page_properties::document_block_ref_counts(&tine_core::doc::Document) -> std::collections::hash::map::HashMap<alloc::string::String, usize>
-pub fn tine_core::page_properties::document_page_property_block(&tine_core::doc::Document) -> core::option::Option<tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::document_pre_blocks(&tine_core::doc::Document) -> impl core::iter::traits::iterator::Iterator<Item = tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::document_preamble_block(&tine_core::doc::Document) -> core::option::Option<tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::page_property_raw(&str, bool) -> alloc::string::String
-pub fn tine_core::page_properties::pre_block_parts(&str, bool) -> (alloc::string::String, core::option::Option<core::ops::range::Range<usize>>)
-pub fn tine_core::page_properties::pre_block_projections(&str, bool) -> alloc::vec::Vec<(tine_core::page_properties::PreBlockKind, tine_core::doc::DocBlock)>
-pub fn tine_core::page_properties::preamble_block(&str, bool) -> core::option::Option<tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::preamble_block_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> core::option::Option<tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::preamble_content_range(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
-pub fn tine_core::page_properties::preamble_range_in(&str, bool, &tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
-pub fn tine_core::page_properties::property_projection(&str, bool) -> tine_core::doc::DocBlock
-pub fn tine_core::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_core::doc::DocBlock
 pub mod tine_core::projection
-pub fn tine_core::projection::assign_doc_runtime_ids(&mut [tine_core::doc::DocBlock], &str)
-pub fn tine_core::projection::block_to_bounded_dto(&tine_core::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_core::model::BlockDto>
-pub fn tine_core::projection::block_to_dto(&tine_core::doc::DocBlock) -> tine_core::model::BlockDto
-pub fn tine_core::projection::block_to_shallow_dto(&tine_core::doc::DocBlock) -> tine_core::model::BlockDto
-pub fn tine_core::projection::dto_block_to_doc(&tine_core::model::BlockDto, bool) -> tine_core::doc::DocBlock
+pub fn tine_core::projection::assign_doc_runtime_ids(&mut [tine_text::doc::DocBlock], &str)
+pub fn tine_core::projection::block_to_bounded_dto(&tine_text::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_core::model::BlockDto>
+pub fn tine_core::projection::block_to_dto(&tine_text::doc::DocBlock) -> tine_core::model::BlockDto
+pub fn tine_core::projection::block_to_shallow_dto(&tine_text::doc::DocBlock) -> tine_core::model::BlockDto
+pub fn tine_core::projection::dto_block_to_doc(&tine_core::model::BlockDto, bool) -> tine_text::doc::DocBlock
 pub fn tine_core::projection::markdown_page_dto(&str, &str, &str) -> tine_core::model::PageDto
 pub fn tine_core::projection::may_be_runtime_block_id(&str) -> bool
-pub fn tine_core::projection::page_dto_document(&tine_core::model::PageDto, bool) -> tine_core::doc::Document
-pub fn tine_core::projection::subtree_node_count(&tine_core::doc::DocBlock) -> usize
-pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_core::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_core::doc::DocBlock, uuid::Uuid))
+pub fn tine_core::projection::page_dto_document(&tine_core::model::PageDto, bool) -> tine_text::doc::Document
+pub fn tine_core::projection::subtree_node_count(&tine_text::doc::DocBlock) -> usize
+pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_text::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_text::doc::DocBlock, uuid::Uuid))
 pub mod tine_core::query
 pub mod tine_core::query::atom
 pub use tine_core::query::atom::ParseConfig -> tine_config::parse_config::ParseConfig
@@ -1755,7 +1500,7 @@ pub fn tine_core::refs::namespace_refs(&str) -> impl core::iter::traits::iterato
 pub fn tine_core::refs::normalize(&str) -> alloc::string::String
 pub fn tine_core::refs::pinned_site<T>(&str, core::option::Option<&tine_config::date::JournalFormat>, impl core::ops::function::FnOnce() -> core::option::Option<T>) -> core::option::Option<T>
 pub fn tine_core::refs::rename_block_raw<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
-pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_text::text_trace::TraceError>
+pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_text::doc::native::NativeDocument), tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_pre_block<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
 pub fn tine_core::refs::rename_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_core::refs::RenameProposal, tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_rewrite<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
@@ -1775,11 +1520,11 @@ pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search
 pub mod tine_core::template
 pub fn tine_core::template::may_define_template(&[u8]) -> bool
-pub fn tine_core::template::template_copy(&tine_core::doc::DocBlock, bool) -> tine_core::model::BlockDto
-pub fn tine_core::template::template_definitions_in_document(&tine_core::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, &tine_core::doc::DocBlock))
-pub fn tine_core::template::template_of(&tine_core::doc::DocBlock) -> core::option::Option<(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>)>
-pub fn tine_core::template::templates_in(&[tine_core::doc::DocBlock], &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
-pub fn tine_core::template::templates_in_document(&tine_core::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
+pub fn tine_core::template::template_copy(&tine_text::doc::DocBlock, bool) -> tine_core::model::BlockDto
+pub fn tine_core::template::template_definitions_in_document(&tine_text::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, &tine_text::doc::DocBlock))
+pub fn tine_core::template::template_of(&tine_text::doc::DocBlock) -> core::option::Option<(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>)>
+pub fn tine_core::template::templates_in(&[tine_text::doc::DocBlock], &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
+pub fn tine_core::template::templates_in_document(&tine_text::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
 pub mod tine_core::vcs_markers
 pub enum tine_core::vcs_markers::ConflictMarkerKind
 pub tine_core::vcs_markers::ConflictMarkerKind::Base
@@ -1829,52 +1574,6 @@ impl serde_core::ser::Serialize for tine_core::model::BlockDto
 pub fn tine_core::model::BlockDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::model::BlockDto
 pub fn tine_core::model::BlockDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::BlockId(_)
-impl tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::as_uuid(&self) -> core::option::Option<uuid::Uuid>
-pub fn tine_core::block_id::BlockId::clear(&mut self)
-pub fn tine_core::block_id::BlockId::is_empty(&self) -> bool
-pub fn tine_core::block_id::BlockId::len(&self) -> usize
-pub fn tine_core::block_id::BlockId::text(&self) -> tine_core::block_id::BlockIdText<'_>
-pub fn tine_core::block_id::BlockId::unpacked_text(&self) -> core::option::Option<&str>
-impl core::clone::Clone for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::clone(&self) -> tine_core::block_id::BlockId
-impl core::cmp::Eq for tine_core::block_id::BlockId
-impl core::cmp::PartialEq for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<&str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &&str) -> bool
-impl core::cmp::PartialEq<alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &alloc::string::String) -> bool
-impl core::cmp::PartialEq<str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::eq(&self, &str) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for &str
-pub fn &str::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for alloc::string::String
-pub fn alloc::string::String::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::cmp::PartialEq<tine_core::block_id::BlockId> for str
-pub fn str::eq(&self, &tine_core::block_id::BlockId) -> bool
-impl core::convert::From<&alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(&alloc::string::String) -> Self
-impl core::convert::From<&str> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(&str) -> Self
-impl core::convert::From<alloc::string::String> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(alloc::string::String) -> Self
-impl core::convert::From<uuid::Uuid> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::from(uuid::Uuid) -> Self
-impl core::default::Default for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::default() -> tine_core::block_id::BlockId
-impl core::fmt::Debug for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::StructuralPartialEq for tine_core::block_id::BlockId
-impl serde_core::ser::Serialize for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::block_id::BlockId
-pub fn tine_core::block_id::BlockId::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct tine_core::BlockPreview
 pub tine_core::BlockPreview::group: tine_core::model::RefGroup
 pub tine_core::BlockPreview::truncated: usize
@@ -1896,71 +1595,12 @@ pub fn tine_core::corpus::Corpus::clone(&self) -> tine_core::corpus::Corpus
 impl core::default::Default for tine_core::corpus::Corpus
 pub fn tine_core::corpus::Corpus::default() -> tine_core::corpus::Corpus
 pub struct tine_core::CorpusPage
-pub tine_core::CorpusPage::document: alloc::sync::Arc<tine_core::doc::Document>
+pub tine_core::CorpusPage::document: alloc::sync::Arc<tine_text::doc::Document>
 pub tine_core::CorpusPage::id: tine_names::identity::PageId
 pub tine_core::CorpusPage::kind: tine_names::identity::PageKind
 pub tine_core::CorpusPage::name: alloc::string::String
 impl core::clone::Clone for tine_core::corpus::CorpusPage
 pub fn tine_core::corpus::CorpusPage::clone(&self) -> tine_core::corpus::CorpusPage
-pub struct tine_core::DocBlock
-pub tine_core::DocBlock::children: alloc::vec::Vec<tine_core::doc::DocBlock>
-pub tine_core::DocBlock::uuid: tine_core::block_id::BlockId
-impl tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::collapsed(&self) -> bool
-pub fn tine_core::doc::DocBlock::deadline(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::heading_level(&self) -> core::option::Option<u8>
-pub fn tine_core::doc::DocBlock::is_org(&self) -> bool
-pub fn tine_core::doc::DocBlock::marker(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::new(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn tine_core::doc::DocBlock::own_numbered(&self) -> bool
-pub fn tine_core::doc::DocBlock::priority(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::projection(&self) -> &tine_core::doc::BlockProjection
-pub fn tine_core::doc::DocBlock::properties(&self) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
-pub fn tine_core::doc::DocBlock::property(&self, &str) -> core::option::Option<alloc::string::String>
-pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::raw(&self) -> &str
-pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
-pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)
-pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_config::parse_config::ParseConfig)
-pub fn tine_core::doc::DocBlock::set_raw(&mut self, impl core::convert::Into<alloc::string::String>)
-pub fn tine_core::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_core::doc::DocBlock::visible_folded(&self, bool) -> &str
-pub fn tine_core::doc::DocBlock::visible_text(&self) -> &str
-impl tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::has_hidden_search_properties(&self, &[alloc::string::String]) -> bool
-pub fn tine_core::doc::DocBlock::search_folded(&self, bool) -> &str
-pub fn tine_core::doc::DocBlock::search_text(&self) -> &str
-pub fn tine_core::doc::DocBlock::search_text_excluding(&self, &[alloc::string::String]) -> alloc::string::String
-pub fn tine_core::doc::DocBlock::search_text_pair(&self, bool) -> (&str, &str)
-impl core::clone::Clone for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::clone(&self) -> Self
-impl core::cmp::Eq for tine_core::doc::DocBlock
-impl core::cmp::PartialEq for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::eq(&self, &Self) -> bool
-impl core::fmt::Debug for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl serde_core::ser::Serialize for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::DocBlock
-pub fn tine_core::doc::DocBlock::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::Document
-pub tine_core::Document::org: bool
-pub tine_core::Document::pre_block: core::option::Option<alloc::string::String>
-pub tine_core::Document::roots: alloc::vec::Vec<tine_core::doc::DocBlock>
-impl core::clone::Clone for tine_core::doc::Document
-pub fn tine_core::doc::Document::clone(&self) -> tine_core::doc::Document
-impl core::cmp::Eq for tine_core::doc::Document
-impl core::cmp::PartialEq for tine_core::doc::Document
-pub fn tine_core::doc::Document::eq(&self, &tine_core::doc::Document) -> bool
-impl core::default::Default for tine_core::doc::Document
-pub fn tine_core::doc::Document::default() -> tine_core::doc::Document
-impl core::fmt::Debug for tine_core::doc::Document
-pub fn tine_core::doc::Document::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::doc::Document
-impl serde_core::ser::Serialize for tine_core::doc::Document
-pub fn tine_core::doc::Document::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::doc::Document
-pub fn tine_core::doc::Document::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_core::GraphMeta
 pub tine_core::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
 pub tine_core::GraphMeta::default_home: core::option::Option<alloc::string::String>

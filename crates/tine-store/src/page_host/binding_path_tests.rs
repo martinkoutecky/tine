@@ -733,7 +733,7 @@ fn an_external_edit_that_panics_a_held_pages_projection_mails_it_unreadable() {
     let (bad, _) = live.open("pages/Bad.md");
     let bytes = format!(
         "note:: {}\n\n- body\n",
-        tine_core::doc::TEST_PROJECTION_PANIC_SENTINEL
+        tine_text::doc::TEST_PROJECTION_PANIC_SENTINEL
     );
     fs::write(live.root.join(&bad), bytes).unwrap();
     live.wait(

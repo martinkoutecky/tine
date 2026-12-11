@@ -1,4 +1,4 @@
-use tine_core::DocBlock;
+use tine_text::DocBlock;
 
 #[test]
 fn onboarding_property_search_example_matches_the_search_projection() {

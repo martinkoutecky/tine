@@ -8,7 +8,6 @@
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
 use std::borrow::Cow;
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
     RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
@@ -20,6 +19,7 @@ use tine_core::reference_occurrences::{self, ReferenceSourceExclusions};
 use tine_core::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
+use tine_text::doc::{DocBlock, Document};
 use tine_text::property_keys::{fold_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 pub(crate) mod eval;
 pub(crate) mod exec;
@@ -34,7 +34,7 @@ mod reference_spelling_tests;
 #[cfg(test)]
 mod sample_seed_tests;
 pub(crate) use page_properties::page_facets;
-pub(crate) use tine_core::page_properties::page_property_raw;
+pub(crate) use tine_text::page_properties::page_property_raw;
 
 #[derive(Debug, Clone)]
 pub(crate) struct BoundedGroups {
@@ -866,7 +866,7 @@ fn page_property_block_with_config(
         return None;
     }
     let mut block =
-        tine_core::page_properties::property_projection_with_config(&raw, is_org, config);
+        tine_text::page_properties::property_projection_with_config(&raw, is_org, config);
     block.uuid = format!(
         "page-property:{:?}:{}",
         entry.kind,
@@ -888,17 +888,17 @@ pub(crate) fn pre_blocks_with_config(
     config: &tine_core::query::atom::ParseConfig,
 ) -> impl Iterator<Item = DocBlock> {
     let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
-    let (raw, prose) = tine_core::page_properties::pre_block_parts(pre, is_org);
+    let (raw, prose) = tine_text::page_properties::pre_block_parts(pre, is_org);
     let key = tine_names::page_key(&entry.name);
     let mut out = Vec::with_capacity(2);
     if !raw.is_empty() {
         let mut block =
-            tine_core::page_properties::property_projection_with_config(&raw, is_org, config);
+            tine_text::page_properties::property_projection_with_config(&raw, is_org, config);
         block.uuid = format!("page-property:{:?}:{key}", entry.kind).into();
         out.push(block);
     }
     if let Some(range) = prose {
-        let mut block = tine_core::page_properties::property_projection_with_config(
+        let mut block = tine_text::page_properties::property_projection_with_config(
             &pre[range],
             is_org,
             config,
@@ -1736,7 +1736,7 @@ pub(crate) fn page_affects_block_referrers(uuid: &str, doc: &Document) -> bool {
     if uuid.is_empty() {
         return false;
     }
-    if tine_core::page_properties::document_pre_blocks(doc).any(|block| {
+    if tine_text::page_properties::document_pre_blocks(doc).any(|block| {
         block
             .projection()
             .block_refs()
@@ -1847,7 +1847,7 @@ pub(crate) fn changed_block_reference_targets(
 ) -> Vec<String> {
     let mut targets = Vec::new();
     if header_changed {
-        for block in tine_core::page_properties::document_pre_blocks(doc) {
+        for block in tine_text::page_properties::document_pre_blocks(doc) {
             targets.extend(block.projection().block_refs().iter().cloned());
         }
     }
@@ -2797,7 +2797,7 @@ mod tests {
         };
         crate::model::ReadSnapshot::from_page_snapshot(vec![(
             entry,
-            std::sync::Arc::new(tine_core::doc::parse(source)),
+            std::sync::Arc::new(tine_text::doc::parse(source)),
         )])
     }
 
@@ -3246,7 +3246,7 @@ mod tests {
             };
             let pages = vec![(
                 entry,
-                std::sync::Arc::new(tine_core::doc::parse(&block(raw))),
+                std::sync::Arc::new(tine_text::doc::parse(&block(raw))),
             )];
             let graph = crate::model::Graph::from_page_snapshot("", pages);
             graph.with_pages(|_| ());
@@ -3762,7 +3762,7 @@ mod tests {
                         rel_path: Some((*rel_path).into()),
                         path: (*rel_path).into(),
                     },
-                    std::sync::Arc::new(tine_core::doc::parse(source)),
+                    std::sync::Arc::new(tine_text::doc::parse(source)),
                 )
             })
             .collect();
@@ -4138,7 +4138,7 @@ mod tests {
                         rel_path: Some(rel_path.clone().into()),
                         path: rel_path.into(),
                     },
-                    std::sync::Arc::new(tine_core::doc::parse("- tied needle\n")),
+                    std::sync::Arc::new(tine_text::doc::parse("- tied needle\n")),
                 )
             })
             .collect();
@@ -5283,12 +5283,12 @@ mod region_template_regression {
     #[test]
     fn template_copy_keeps_literal_metadata_and_drops_org_metadata() {
         let raw = "Task\ntemplate:: Example\nid:: real\n```\nid:: literal\ntemplate:: literal\n```";
-        let b = tine_core::doc::DocBlock::new(raw);
+        let b = tine_text::doc::DocBlock::new(raw);
         assert_eq!(
             tine_core::template::template_copy(&b, true).raw,
             "Task\n```\nid:: literal\ntemplate:: literal\n```"
         );
-        let mut b = tine_core::doc::DocBlock::new(
+        let mut b = tine_text::doc::DocBlock::new(
             "Task\n:PROPERTIES:\n:template: Example\n:id: real\n:END:",
         );
         b.set_org(true);

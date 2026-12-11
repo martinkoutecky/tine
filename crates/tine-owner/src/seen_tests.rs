@@ -608,7 +608,7 @@ fn reference(
         out
     }
     let doc = |text: &str| {
-        let (mut d, _) = tine_core::doc::parse_page(Format::Md, text, false);
+        let (mut d, _) = tine_text::doc::parse_page(Format::Md, text, false);
         normalize(&mut d.roots, false);
         d
     };
@@ -1169,7 +1169,7 @@ const RUN_2: &str = "- anchor\n- run edit one\n  id:: stable\n- removed content\
 const RUN_3: &str = "- anchor\n- run edit one\n  id:: stable\n- run added two\n- run added three\n";
 
 fn bodies(result: &SeenChanges, text: &str) -> Vec<String> {
-    let (doc, _) = tine_core::doc::parse_page(Format::Md, text, false);
+    let (doc, _) = tine_text::doc::parse_page(Format::Md, text, false);
     result
         .blocks
         .iter()

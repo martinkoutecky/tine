@@ -17,8 +17,8 @@
 
 use std::collections::HashSet;
 
-use crate::doc::{DocBlock, Document};
 use crate::local_target::{local_target, Destination, LocalTarget, Origin};
+use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
 use tine_outline::page_filename::decode_escapes_keeping_malformed as lenient_decode;

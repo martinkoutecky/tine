@@ -762,7 +762,7 @@ fn is_author_key(key: &str) -> bool {
 /// What the DocBlock projection says a block body's properties are, for
 /// Markdown or Org syntax.
 fn projected_properties(raw: &str, org: bool) -> Vec<(String, String)> {
-    let mut block = tine_core::doc::DocBlock::new(raw);
+    let mut block = tine_text::doc::DocBlock::new(raw);
     block.set_org(org);
     block.properties()
 }

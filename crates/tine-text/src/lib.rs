@@ -1,5 +1,5 @@
-//! Block text, from the physical layout of a page file to the regions and
-//! editable text of one block.
+//! Markdown and Org page documents, from physical layout and serialization
+//! to the regions and editable text of one block.
 //!
 //! lsdoc decides where a block starts ([`bound::parse_outline_bounded`]); this
 //! crate owns no Markdown or Org grammar. A line ends at LF, CRLF or any other
@@ -14,13 +14,18 @@
 //! line and per block, no text copied.
 
 mod block;
+pub mod block_id;
 pub mod block_regions;
 pub mod block_text;
 pub mod bound;
+pub mod doc;
 pub mod editor_text;
 pub mod logbook;
+pub mod org;
+mod outline;
 pub mod page_header;
 pub mod page_preamble;
+pub mod page_properties;
 pub mod page_property_edit;
 pub mod property_keys;
 pub mod property_refs;
@@ -33,6 +38,8 @@ pub mod text_trace;
 pub mod tine_keys;
 
 pub use block::{BlockText, Positions};
+pub use block_id::BlockId;
+pub use doc::{DocBlock, Document};
 
 use std::ops::Range;
 

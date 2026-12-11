@@ -54,7 +54,7 @@ pub(super) fn pieces(source: &str) -> (Vec<&str>, Vec<&'static str>) {
 /// The terminator a new line gets in `existing` (`doc::line_convention`; as
 /// before K01a), LF for a new file.
 pub(super) fn convention(existing: Option<&str>) -> &'static str {
-    existing.map_or("\n", tine_core::doc::line_convention)
+    existing.map_or("\n", tine_text::doc::line_convention)
 }
 
 /// Give a whole-page rewrite's LF `content` the existing file's convention

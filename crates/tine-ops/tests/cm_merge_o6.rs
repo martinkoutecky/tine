@@ -553,7 +553,7 @@ fn o6_text_before_the_first_block_is_that_files_first_block() {
                 .split_inclusive('\n')
                 .take_while(|l| !l.starts_with(if org { "* " } else { "- " }))
                 .collect();
-            let range = tine_core::page_properties::preamble_content_range(&pre, org)
+            let range = tine_text::page_properties::preamble_content_range(&pre, org)
                 .expect("the input has pre-block prose");
             pre[range].trim_end().to_owned()
         };

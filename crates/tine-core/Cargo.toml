@@ -50,9 +50,9 @@ ts = ["dep:ts-rs", "tine-base/ts", "tine-names/ts", "tine-query/ts", "tine-confi
 # Exposes allocation counters to downstream crates' tests (tine-store).
 test-counters = ["tine-text/test-counters"]
 # Test-only fault hooks and test-support helpers (items only tests call, such
-# as `DocBlock::refs_contains`) for this crate's integration tests and
+# as `BlockProjection::refs_contains`) for this crate's integration tests and
 # downstream crates' tests (tine-store); a shipped build never enables it.
-test-faults = ["tine-base/test-faults"]
+test-faults = ["tine-base/test-faults", "tine-text/test-faults"]
 
 [dev-dependencies]
 # The integration tests link the library without `cfg(test)`.

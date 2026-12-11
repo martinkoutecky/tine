@@ -4,7 +4,7 @@
 //! Usage: cargo run -p tine-core --example roundtrip_org_dir -- <dir>
 
 use std::path::Path;
-use tine_core::org;
+use tine_text::org;
 
 fn main() {
     let dir = std::env::args()

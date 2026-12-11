@@ -30,7 +30,7 @@ pub(crate) fn visit_macro_calls(
 }
 
 pub(crate) fn visit_document_calls(
-    document: &tine_core::doc::Document,
+    document: &tine_text::doc::Document,
     mut call: impl FnMut(&str, &[String]),
 ) {
     let org = document.org;
@@ -43,7 +43,7 @@ pub(crate) fn visit_document_calls(
         for (_, value) in tine_text::page_header::page_property_lines_in(&regions, org) {
             visit_macro_calls(&value, org, true, &mut call);
         }
-        if let Some(opening) = tine_core::page_properties::preamble_range_in(pre, org, &regions) {
+        if let Some(opening) = tine_text::page_properties::preamble_range_in(pre, org, &regions) {
             visit_macro_calls(&pre[opening], org, false, &mut call);
         }
     }

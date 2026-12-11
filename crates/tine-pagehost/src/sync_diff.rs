@@ -24,7 +24,7 @@
 
 use serde::{Deserialize, Serialize};
 use tine_base::format::Format;
-use tine_core::doc::{parse_page, DocBlock, Document};
+use tine_text::doc::{parse_page, DocBlock, Document};
 
 /// One side of a diff row — enough for the UI to render (full `raw`, the UI
 /// emphasizes its first line) and for a human to judge the hunk.
@@ -186,8 +186,8 @@ pub fn diff_blocks(mine: &[DocBlock], theirs: &[DocBlock]) -> Vec<DiffRow> {
 
 /// Build the full page-level diff, including the pre-block comparison.
 pub fn diff_docs(
-    mine: &tine_core::doc::Document,
-    theirs: &tine_core::doc::Document,
+    mine: &tine_text::doc::Document,
+    theirs: &tine_text::doc::Document,
 ) -> SyncConflictDiff {
     let rows = diff_blocks(&mine.roots, &theirs.roots);
     page_diff(mine, theirs, rows, false)
@@ -233,10 +233,10 @@ fn page_diff(
 /// may carry a proposal (still `BothChanged` under a real base) and never
 /// changes a verdict.
 pub fn diff3_docs(
-    base: &tine_core::doc::Document,
-    mine: &tine_core::doc::Document,
-    theirs: &tine_core::doc::Document,
-    artifact: Option<&tine_core::doc::Document>,
+    base: &tine_text::doc::Document,
+    mine: &tine_text::doc::Document,
+    theirs: &tine_text::doc::Document,
+    artifact: Option<&tine_text::doc::Document>,
 ) -> SyncConflictDiff {
     let nodes = align_nodes(&mine.roots, &theirs.roots, "");
     let mut rows = nodes_to_rows(&nodes);
@@ -559,17 +559,17 @@ fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
     }
     let mut block = DocBlock::new(merged.to_string());
     block.set_org(is_org);
-    let doc = tine_core::doc::Document {
+    let doc = tine_text::doc::Document {
         pre_block: None,
         roots: vec![block],
         org: is_org,
     };
     let serialized = if is_org {
-        tine_core::org::serialize_org(&doc)
+        tine_text::org::serialize_org(&doc)
     } else {
-        tine_core::doc::serialize(&doc)
+        tine_text::doc::serialize(&doc)
     };
-    if is_org && !tine_core::org::org_round_trips(&serialized) {
+    if is_org && !tine_text::org::org_round_trips(&serialized) {
         return false;
     }
     let format = if is_org { Format::Org } else { Format::Md };

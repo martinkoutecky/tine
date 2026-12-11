@@ -2,18 +2,16 @@
 //! rename evidence. Only the ordinary projection enters the block's memo.
 
 use super::*;
-use tine_config::ParseConfig;
-use tine_text::block_regions;
-use tine_text::reference_evidence::{
+use crate::block_regions;
+use crate::reference_evidence::{
     linkable_property_references_in, outermost_member, RenameSource, SlottedPageRef,
 };
+use tine_config::ParseConfig;
 
 /// File-local readings shared by the writer and its input observation. Equal
 /// raw blocks with the same syntax and property policy share one reading.
 #[derive(Default)]
-pub(crate) struct RenameReadings(
-    std::cell::RefCell<std::collections::HashMap<String, Vec<BlockReading>>>,
-);
+pub struct RenameReadings(std::cell::RefCell<std::collections::HashMap<String, Vec<BlockReading>>>);
 
 struct BlockReading {
     org: bool,
@@ -22,7 +20,7 @@ struct BlockReading {
 }
 
 impl RenameReadings {
-    pub(crate) fn read(&self, block: &crate::doc::DocBlock) -> std::rc::Rc<RenameSource> {
+    pub fn read(&self, block: &crate::doc::DocBlock) -> std::rc::Rc<RenameSource> {
         let mut readings = self.0.borrow_mut();
         if let Some(reading) = readings.get(block.raw()).and_then(|entries| {
             entries
@@ -46,7 +44,7 @@ impl RenameReadings {
 
 /// Outermost linkable-property members with their native name slots and token
 /// ranges in `block.raw()`. Uses the same selection as the page index and the
-/// model observation and the page header's aliases ([`tine_text::reference_evidence::header_alias_members`]),
+/// model observation and the page header's aliases ([`crate::reference_evidence::header_alias_members`]),
 /// and wholly quoted values. A missing name run is explicit in `slot.run()`;
 /// callers must not search for decoded names in source text. O(block bytes),
 /// one header projection, no I/O.
@@ -63,15 +61,15 @@ pub fn linkable_property_members(block: &crate::doc::DocBlock) -> Vec<SlottedPag
 impl DocBlock {
     /// Build the ordinary projection and, only for this caller, native slots.
     /// A warm block needs a fresh AST; a fresh block shares its one parse.
-    pub(crate) fn read_for_rename(&self) -> RenameSource {
+    pub fn read_for_rename(&self) -> RenameSource {
         let mut source = RenameSource::default();
         if self.proj.get().is_some() {
-            let (parsed, _) = tine_text::render::parse_projection(&self.raw, self.is_org);
-            let mut projection = tine_text::reference_evidence::ReferenceSourceProjection {
+            let (parsed, _) = crate::render::parse_projection(&self.raw, self.is_org);
+            let mut projection = crate::reference_evidence::ReferenceSourceProjection {
                 rewrite_targets: Some(Vec::new()),
                 ..Default::default()
             };
-            tine_text::reference_evidence::project_into(
+            crate::reference_evidence::project_into(
                 &mut projection,
                 &self.raw,
                 self.is_org,
@@ -102,7 +100,7 @@ impl DocBlock {
             }
             // One lsdoc parse yields AST, facets and refs; region ownership also
             // recovers an author swallowed by a final quote (GH #895).
-            let (text, refs) = tine_text::render::parse_projection(&self.raw, self.is_org);
+            let (text, refs) = crate::render::parse_projection(&self.raw, self.is_org);
             let tags = tags_from_blocks(text.tree());
             let (regions, planning) =
                 block_regions::from_blocks_with_planning(&self.raw, self.is_org, &text);
@@ -121,7 +119,7 @@ impl DocBlock {
                     *slot = token.value;
                 }
             }
-            let mut properties = tine_text::block_text::declared_properties(&text)
+            let mut properties = crate::block_text::declared_properties(&text)
                 .map(|(key, value)| (key.to_owned(), value.to_owned()))
                 .collect();
             block_regions::extend_author_facet(&mut properties, &regions);
@@ -135,11 +133,11 @@ impl DocBlock {
                 .as_deref()
                 .unwrap_or_else(|| ParseConfig::default_ref());
             let reference_source = if let Some(slots) = slots {
-                let mut projection = tine_text::reference_evidence::ReferenceSourceProjection {
+                let mut projection = crate::reference_evidence::ReferenceSourceProjection {
                     rewrite_targets: Some(Vec::new()),
                     ..Default::default()
                 };
-                tine_text::reference_evidence::project_into(
+                crate::reference_evidence::project_into(
                     &mut projection,
                     &self.raw,
                     self.is_org,
@@ -151,7 +149,7 @@ impl DocBlock {
                 slots.targets = projection.rewrite_targets.take().unwrap_or_default();
                 projection
             } else {
-                tine_text::reference_evidence::project_with_config(
+                crate::reference_evidence::project_with_config(
                     &self.raw,
                     self.is_org,
                     &text,
@@ -165,7 +163,7 @@ impl DocBlock {
             // `property_refs`' answer as the reference walk projected it.
             let explicit = &reference_source.explicit;
             let directives =
-                tine_text::reference_evidence::markdown_directives(&self.raw, self.is_org, &text);
+                crate::reference_evidence::markdown_directives(&self.raw, self.is_org, &text);
             let mut applicable: Vec<_> = (regions.properties.iter())
                 .filter(|p| p.applicable)
                 .chain(&directives)
@@ -173,7 +171,7 @@ impl DocBlock {
             if !directives.is_empty() {
                 applicable.sort_by_key(|p| p.value_range.0);
             }
-            let values = tine_text::reference_evidence::property_references_in(
+            let values = crate::reference_evidence::property_references_in(
                 explicit.iter(),
                 applicable.into_iter(),
                 |r| r,

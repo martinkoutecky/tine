@@ -17,10 +17,11 @@ use walk::property_key_eligible;
 #[doc(hidden)]
 pub use walk::slots::SLOT_WORK;
 pub use walk::{
-    header_alias_members, linkable_property_references_in, markdown_directives, outermost_member,
-    project_into, project_with_config, property_references_in, reference_rule, ProjectedPageRef,
-    ReferenceSourceProjection, RewriteTarget, SlottedPageRef,
+    header_alias_members, linkable_property_references_in, outermost_member, project_with_config,
+    reference_rule, ProjectedPageRef, ReferenceSourceProjection, RewriteTarget, SlottedPageRef,
 };
+
+pub(crate) use walk::{markdown_directives, project_into, property_references_in};
 
 /// One block's optional rename/check evidence, released with the file operation.
 #[derive(Default)]
@@ -140,6 +141,12 @@ pub fn project(raw: &str, is_org: bool, text: &crate::BlockText) -> ReferenceSou
     )
 }
 
+#[cfg(test)]
+mod doc_tests;
+// The same fixtures supply expected rename and publishing results in other crates.
+#[cfg(test)]
+#[allow(dead_code)]
+mod key_ref_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

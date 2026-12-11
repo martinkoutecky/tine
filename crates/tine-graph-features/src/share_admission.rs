@@ -1,6 +1,6 @@
 //! Generation-2 limits at the source and opened graph boundaries.
 use std::io;
-use tine_core::doc::Document;
+use tine_text::doc::Document;
 
 pub(crate) const MAX_BLOCKS: usize = 200_000;
 pub(crate) const MAX_STRING_BYTES: usize = 1024 * 1024;

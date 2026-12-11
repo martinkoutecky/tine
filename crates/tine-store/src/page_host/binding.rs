@@ -14,9 +14,9 @@ use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
 use crate::transaction::WriteEngine;
 use crate::{EditKind, FileRev, Store, Why};
 use std::path::Path;
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_names::{FileId, PageId};
+use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
 /// generation and a strictly increasing request id (§3.1).

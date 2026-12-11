@@ -12,13 +12,13 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::block_text::text_format;
 use crate::outline;
 use tine_base::format::Format;
-use tine_text::block_text::text_format;
 
 pub mod native;
 pub use projection::linkable_property_members;
-pub(crate) use projection::RenameReadings;
+pub use projection::RenameReadings;
 mod search;
 
 /// A parsed Markdown or Org document: an optional page-property pre-block plus a forest
@@ -92,7 +92,7 @@ struct ProjectionExtra {
     scheduled: Option<Box<str>>,
     deadline: Option<Box<str>>,
     tags: Box<[String]>,
-    explicit: Box<[tine_text::reference_evidence::ProjectedPageRef]>,
+    explicit: Box<[crate::reference_evidence::ProjectedPageRef]>,
     withheld_ranges: Box<[std::ops::Range<usize>]>,
 }
 
@@ -234,9 +234,9 @@ impl BlockProjection {
     /// Parser-owned source byte spans used by linked and unlinked reference
     /// surfaces. Browser-facing reference spans instead use UTF-16 offsets.
     // Kept on the memoized projection so reference queries avoid reparsing.
-    pub fn reference_source(&self) -> tine_text::reference_evidence::ReferenceSource<'_> {
+    pub fn reference_source(&self) -> crate::reference_evidence::ReferenceSource<'_> {
         let extra = self.extra();
-        tine_text::reference_evidence::ReferenceSource {
+        crate::reference_evidence::ReferenceSource {
             explicit: extra.map_or(&[], |e| &e.explicit),
             plain_ranges: self.plain_ranges.view(),
             withheld_ranges: extra.map_or(&[], |e| &e.withheld_ranges),
@@ -337,7 +337,7 @@ impl DocBlock {
 
     /// Numbered-list state from the cached declared properties of this block.
     pub fn own_numbered(&self) -> bool {
-        tine_text::block_text::own_numbered(
+        crate::block_text::own_numbered(
             self.projection()
                 .properties()
                 .iter()
@@ -352,7 +352,7 @@ impl DocBlock {
     /// The first declared property value in the cached projection, borrowed by index readers.
     pub fn property_value(&self, key: &str) -> Option<&str> {
         let properties = self.projection().properties();
-        tine_text::block_text::declared_property_value(
+        crate::block_text::declared_property_value(
             properties
                 .iter()
                 .map(|(key, value)| (key.as_str(), value.as_str())),
@@ -410,11 +410,11 @@ impl DocBlock {
 }
 
 fn shared_regions(
-    mut regions: tine_text::block_regions::BlockRegions,
-) -> std::sync::Arc<tine_text::block_regions::BlockRegions> {
-    static EMPTY: std::sync::OnceLock<std::sync::Arc<tine_text::block_regions::BlockRegions>> =
+    mut regions: crate::block_regions::BlockRegions,
+) -> std::sync::Arc<crate::block_regions::BlockRegions> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<crate::block_regions::BlockRegions>> =
         std::sync::OnceLock::new();
-    if regions == tine_text::block_regions::BlockRegions::default() {
+    if regions == crate::block_regions::BlockRegions::default() {
         std::sync::Arc::clone(EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())))
     } else {
         // Published projections only borrow these buffers. Release parser
@@ -435,7 +435,7 @@ fn shared_regions(
 fn tags_from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    tine_text::render::visit_visible_tags(blocks, false, |name, _| {
+    crate::render::visit_visible_tags(blocks, false, |name, _| {
         let name = name.trim();
         if !name.is_empty() && seen.insert(name.to_lowercase()) {
             out.push(name.to_owned());
@@ -452,7 +452,7 @@ fn inline_is_break(i: &lsdoc::ast::Inline) -> bool {
 }
 
 fn inline_is_blank_text(i: &lsdoc::ast::Inline) -> bool {
-    matches!(i, lsdoc::ast::Inline::Plain { text, .. } if tine_text::editor_text::js_blank(text))
+    matches!(i, lsdoc::ast::Inline::Plain { text, .. } if crate::editor_text::js_blank(text))
 }
 
 fn inline_is_empty(i: &lsdoc::ast::Inline) -> bool {
@@ -463,13 +463,13 @@ fn inline_is_empty(i: &lsdoc::ast::Inline) -> bool {
 /// without deleting body content that shares their Paragraph (#75). A neighboring
 /// line break is removed only when the timestamp has no same-line body suffix;
 /// mid-text timestamps are untouched.
-pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
+pub fn strip_planning_lines(text: &mut crate::BlockText, raw: &str) {
     use lsdoc::ast::{Block, Inline, Span};
     if !raw.contains("SCHEDULED:") && !raw.contains("DEADLINE:") {
         return;
     }
     let positions = text.positions();
-    let planning = tine_text::block_regions::top_level_render_planning(raw, text);
+    let planning = crate::block_regions::top_level_render_planning(raw, text);
     let by_start: std::collections::HashMap<_, _> = planning
         .iter()
         .map(|token| (token.span_start, token))
@@ -543,7 +543,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
 /// do. Borrows when the text has no `\r`; otherwise two O(n) copies (CRLF
 /// first, then lone CR, so `\r\r\n` becomes `\n\n`).
 pub fn normalize_line_endings(content: &str) -> std::borrow::Cow<'_, str> {
-    tine_text::lf_form(content)
+    crate::lf_form(content)
 }
 
 /// The terminator a new line gets in `existing` text: CRLF when it has any,
@@ -638,21 +638,22 @@ pub(crate) fn read_document(
     (document, opts)
 }
 
-pub use crate::outline::SourceMap;
+pub use crate::outline::{first_header_start, headers, SourceMap};
 
 /// One read of native page text: [`parse`] (or, `is_org`,
 /// [`crate::org::parse_org`]), the outline headers it found and, when
 /// `mapped`, the reader's [`SourceMap`] of the same pass. The rename writer
 /// reads the same outline and blocks, and a physical writer places the mapped
 /// ranges, so one outline parse serves all three. O(page bytes).
-pub(crate) struct Outlined<'a> {
+pub struct Outlined<'a> {
     pub lf: std::borrow::Cow<'a, str>,
     pub document: Document,
-    pub headers: Vec<tine_text::Slot>,
+    pub headers: Vec<crate::Slot>,
     pub map: Option<SourceMap>,
 }
 
-pub(crate) fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlined<'_> {
+/// Read the document and outline headers, optionally retaining their source map.
+pub fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlined<'_> {
     // A stray `\r` in the model would pollute property / `id::` values; the
     // physical layer reads the native text and joins its lines with `\n`.
     let lf = normalize_line_endings(text);
@@ -668,7 +669,7 @@ pub(crate) fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlin
 
 /// Read the outline and its document together, with the pre-block's line
 /// count. Markdown drops the pre-block's trailing blank lines. O(page bytes).
-fn read_page_outline(text: &str, lf: &str, is_org: bool) -> (tine_text::Layout, Document, usize) {
+fn read_page_outline(text: &str, lf: &str, is_org: bool) -> (crate::Layout, Document, usize) {
     let page = outline::page_or_preamble(text, lf, text_format(is_org));
     let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
     while !is_org && pre > 0 && text[page.payload(pre - 1)].trim().is_empty() {
@@ -691,10 +692,10 @@ pub fn is_unbulleted_heading_line(line: &str) -> bool {
 
 /// The raw text the outline parser reads from a continuation `line` of a block
 /// whose continuations dedent by `content_indent` bytes: the reader's own
-/// removal ([`tine_text::removed_indent`]). For a writer reusing a line's old
+/// removal ([`crate::removed_indent`]). For a writer reusing a line's old
 /// bytes; the reparse stays the judge.
 pub fn continuation_raw(line: &str, content_indent: usize) -> &str {
-    &line[tine_text::removed_indent(line.as_bytes(), content_indent)..]
+    &line[crate::removed_indent(line.as_bytes(), content_indent)..]
 }
 
 /// Formatting knobs detected from a file so re-saving preserves its existing
@@ -734,7 +735,7 @@ impl SerializeOpts {
             Some(s) => {
                 let s = normalize_line_endings(s);
                 Self::of_page(
-                    &outline::page_or_preamble(&s, &s, tine_text::Format::Markdown),
+                    &outline::page_or_preamble(&s, &s, crate::Format::Markdown),
                     &s,
                     crate::org::trailing_newlines(&s),
                 )
@@ -743,7 +744,7 @@ impl SerializeOpts {
     }
     /// The knobs of a page from its lines and slots and its LF trailing count.
     /// O(lines before the first slot + slots).
-    fn of_page(page: &tine_text::Layout, text: &str, trailing_newlines: usize) -> Self {
+    fn of_page(page: &crate::Layout, text: &str, trailing_newlines: usize) -> Self {
         Self {
             trailing_newlines,
             blank_after_props: match page.slots().first() {
@@ -765,7 +766,7 @@ fn gcd(a: usize, b: usize) -> usize {
 
 /// Infer the per-level indentation unit from a file's indented bullet lines:
 /// a tab if any are tab-indented, else N spaces (the GCD of space widths).
-fn detect_indent(page: &tine_text::Layout, text: &str) -> String {
+fn detect_indent(page: &crate::Layout, text: &str) -> String {
     let mut space_widths: Vec<usize> = Vec::new();
     for slot in page.slots() {
         // Inspect only the structural prefix lsdoc already identified. Literal
@@ -1088,9 +1089,9 @@ mod projection_tests;
 
 fn deserialize_shared_regions<'de, D: serde::Deserializer<'de>>(
     d: D,
-) -> Result<std::sync::Arc<tine_text::block_regions::BlockRegions>, D::Error> {
+) -> Result<std::sync::Arc<crate::block_regions::BlockRegions>, D::Error> {
     Ok(shared_regions(
-        tine_text::block_regions::BlockRegions::deserialize(d)?,
+        crate::block_regions::BlockRegions::deserialize(d)?,
     ))
 }
 

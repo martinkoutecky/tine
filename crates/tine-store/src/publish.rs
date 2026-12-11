@@ -24,8 +24,8 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::io_error::IoError;
 use tine_config::Config;
-use tine_core::doc::Document;
 use tine_names::PageKind;
+use tine_text::doc::Document;
 
 type PageIdentity = (String, String, PageKind);
 
@@ -51,7 +51,7 @@ pub fn publication_page_identities(
             let path = Path::new(path);
             let content = crate::model::validate_parse_text(bytes, path)?;
             let format = Format::from_path(path);
-            std::panic::catch_unwind(|| tine_core::doc::parse_page(format, content, false).0)
+            std::panic::catch_unwind(|| tine_text::doc::parse_page(format, content, false).0)
                 .map_err(|_| {
                     io::Error::new(io::ErrorKind::InvalidData, crate::model::ParserPanicked)
                 })
