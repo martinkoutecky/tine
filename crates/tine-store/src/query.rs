@@ -1230,7 +1230,7 @@ fn backlink_filter_entry(
             if quoted.len() >= 2 && quoted.starts_with('"') && quoted.ends_with('"') {
                 continue;
             }
-            for name in tine_core::property_refs::linkable_names(value, block.is_org()) {
+            for name in tine_text::property_refs::linkable_names(value, block.is_org()) {
                 add_facet(&name);
             }
         }

@@ -26,9 +26,9 @@ fn ms(duration: Duration) -> f64 {
 fn trash(store: &Store, name: &str) -> &'static str {
     let id = store.file_id(Area::Assets, name).unwrap();
     let (_, rev) = store.read(&id, None).unwrap();
-    let mut tx = store.transaction(None);
+    let tx = store.transaction(None);
     let plan = store.plan_view().unwrap();
-    tx.trash(&id, rev, TrashIf::UnreferencedAsset(&plan));
+    let tx = tx.trash(&id, rev, TrashIf::UnreferencedAsset(&plan));
     match tx.commit() {
         TxOutcome::Committed { .. } => "trashed",
         TxOutcome::NotCommitted {

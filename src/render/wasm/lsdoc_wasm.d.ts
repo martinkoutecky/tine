@@ -419,7 +419,7 @@ export function task_checkbox_state(marker: string): boolean | undefined;
 
 /**
  * Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
- * the ONE alias table (`tine_outline::tine_keys`, D-20261102-PNS), so the
+ * the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
  * window reads the stable `tine/…` markers exactly as the backend does.
  */
 export function tine_key_aliases(): string;

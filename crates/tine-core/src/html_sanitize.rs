@@ -16,7 +16,7 @@ use ammonia::Builder;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
-use tine_outline::editor_text::{is_js_whitespace, js_trim};
+use tine_text::editor_text::{is_js_whitespace, js_trim};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -365,7 +365,7 @@ mod tests {
             .filter_map(char::from_u32)
             .filter(|&c| {
                 class.is_match(c.encode_utf8(&mut buf))
-                    != tine_outline::editor_text::is_js_whitespace(c)
+                    != tine_text::editor_text::is_js_whitespace(c)
             })
             .map(u32::from)
             .collect();
@@ -588,7 +588,7 @@ mod tests {
         let banned = regex::Regex::new(r"(?i-u)var|calc|url|env|attr|image|min|max|clamp").unwrap();
         let mut spaces: Vec<String> = (0..=0xFEFFu32)
             .filter_map(char::from_u32)
-            .filter(|&c| tine_outline::editor_text::is_js_whitespace(c))
+            .filter(|&c| tine_text::editor_text::is_js_whitespace(c))
             .map(|c| c.to_string())
             .collect();
         spaces.extend(["\u{85}", "\u{200B}", "\u{180E}", "\0", "\u{1F600}"].map(String::from));

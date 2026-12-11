@@ -263,15 +263,11 @@ pub fn write_pdf_area_image(
             Err(StoreError::NotFound(_)) => None,
             Err(error) => return Err(store_error(error)),
         };
-        let mut tx = store.transaction(None);
-        match baseline {
-            Some(rev) => {
-                tx.replace(&file, rev, bytes.to_vec());
-            }
-            None => {
-                tx.create(&file, Content::Bytes(bytes.to_vec()));
-            }
-        }
+        let tx = store.transaction(None);
+        let tx = match baseline {
+            Some(rev) => tx.replace(&file, rev, bytes.to_vec()),
+            None => tx.create(&file, Content::Bytes(bytes.to_vec())),
+        };
         Ok(commit_retry(tx.commit())?.then_some(rel.clone()))
     })
 }
@@ -353,7 +349,7 @@ fn rollback_pdf_area_file(
             .1;
         let mut tx = store.transaction(None);
         tx.expect(&sidecar_id, sidecar_rev);
-        tx.trash(file, crop_rev, tine_store::TrashIf::Any);
+        let tx = tx.trash(file, crop_rev, tine_store::TrashIf::Any);
         Ok(commit_retry(tx.commit())?.then_some(()))
     })
 }
@@ -527,26 +523,20 @@ fn annotation_dto(
     dto(&annotation.page, name, &doc)
 }
 
-/// The sidecar's steps in `tx`: the OG-key sidecar replaced (or created)
-/// with `next`, and a legacy sidecar read replaced by its own bytes, a
-/// revision guard.
-fn sidecar_steps(
-    tx: &mut tine_store::Transaction<'_>,
+/// Check the legacy revision before replacing or creating the OG-key sidecar.
+fn sidecar_steps<'a>(
+    mut tx: tine_store::Transaction<'a>,
     primary: &FileId,
     current: Option<&(String, FileRev)>,
     next: &str,
     legacy: Option<(&FileId, &(String, FileRev))>,
-) {
-    match current {
-        Some((_, rev)) => {
-            tx.replace(primary, rev.clone(), next.as_bytes().to_vec());
-        }
-        None => {
-            tx.create(primary, Content::Bytes(next.as_bytes().to_vec()));
-        }
+) -> tine_store::OneChange<'a> {
+    if let Some((id, (_, rev))) = legacy {
+        tx.expect(id, rev.clone());
     }
-    if let Some((id, (raw, rev))) = legacy {
-        tx.replace(id, rev.clone(), raw.clone().into_bytes());
+    match current {
+        Some((_, rev)) => tx.replace(primary, rev.clone(), next.as_bytes().to_vec()),
+        None => tx.create(primary, Content::Bytes(next.as_bytes().to_vec())),
     }
 }
 
@@ -559,8 +549,7 @@ fn save_sidecar(
     next: &str,
     legacy: Option<(&FileId, &(String, FileRev))>,
 ) -> io::Result<bool> {
-    let mut tx = store.transaction(None);
-    sidecar_steps(&mut tx, primary, current, next, legacy);
+    let tx = sidecar_steps(store.transaction(None), primary, current, next, legacy);
     commit_retry(tx.commit())
 }
 
@@ -576,9 +565,9 @@ fn retire(
     merged: &Merged,
 ) {
     if let (Some(id), Some((_, rev))) = (legacy, old) {
-        let mut cleanup = store.transaction(None);
-        cleanup.trash(id, rev.clone(), tine_store::TrashIf::Any);
-        report_cleanup(cleanup.commit(), LEGACY_SIDECAR_LEFT);
+        let tx = store.transaction(None);
+        let change = tx.trash(id, rev.clone(), tine_store::TrashIf::Any);
+        report_cleanup(change.commit(), LEGACY_SIDECAR_LEFT);
     }
     let merged_ids: HashSet<&str> = (merged.highlights.iter())
         .map(|item| item.id.as_str())

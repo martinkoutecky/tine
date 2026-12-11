@@ -1,12 +1,12 @@
 //! Read-only acceptance gate; run against a temporary copy of an anonymized graph.
 use std::path::Path;
 use tine_core::doc;
-use tine_outline::editor_text::{self, HidePolicy};
+use tine_text::editor_text::{self, HidePolicy};
 
 fn check(block: &doc::DocBlock, counts: &mut [usize; 3]) {
     counts[1] += 1;
     let org = block.is_org();
-    let regions = tine_outline::block_regions::parse(block.raw(), org);
+    let regions = tine_text::block_regions::parse(block.raw(), org);
     let native_logbook = regions
         .drawers
         .iter()

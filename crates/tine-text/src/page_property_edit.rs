@@ -39,7 +39,7 @@ pub fn set(
     let lower = key.to_lowercase();
     // The rows this edit owns are the rows the property panel shows as this
     // field: the shared key identity, read from the authored spelling.
-    let folded = tine_text::property_keys::fold_property_key(key);
+    let folded = crate::property_keys::fold_property_key(key);
     let mut found = false;
     let mut out = Vec::new();
     for raw in parts {
@@ -48,7 +48,7 @@ pub fn set(
             // An invisible character beside the key makes it another key, as before.
             let authored = p.key_range.slice(raw);
             authored == authored.trim()
-                && tine_text::property_keys::normalized_property_key_eq(authored, &folded)
+                && crate::property_keys::normalized_property_key_eq(authored, &folded)
         });
         if let Some(value) = value {
             let edits: Vec<_> = rows.map(|p| p.refill(raw, value)).collect();
@@ -657,7 +657,7 @@ mod tests {
             // Swallowed lines are deleted (`out == want` above); the AST, which
             // folding reads, has the new value.
             t.stuck += 1;
-            let text = tine_text::BlockText::titled(&out, crate::block_text::text_format(c.org));
+            let text = crate::BlockText::titled(&out, crate::block_text::text_format(c.org));
             let ast: Vec<_> = (text.tree().iter())
                 .filter_map(|b| match b {
                     lsdoc::ast::Block::Properties { props, .. } => Some(props),

@@ -188,10 +188,8 @@ impl ReferenceSourceExclusions {
 // The hand-rolled `page_refs`/`block_refs`/`block_ref_ids`/`references_page` that
 // used to sit here were a dead second copy (only tests called them) — a "fix the
 // wrong file" trap — and were removed. What remains in this file is the LIVE half:
-// `normalize`, `rename_*` (whose sites come from the same evidence, `refs_rename.rs`),
-// `block_id` and the bracket-link/block-ref helpers.
-
-pub use tine_outline::block_regions::block_id;
+// `normalize`, `rename_*` (whose sites come from the same evidence, `refs_rename.rs`)
+// and the bracket-link and block-ref helpers.
 
 /// Read a `[label](target)` starting at the leading `[`. The target is read with
 /// BALANCED parens, so a URL that contains parens — `((uuid))`, `…/Foo_(bar)` — is
@@ -237,8 +235,6 @@ pub fn as_block_ref(url: &str) -> Option<&str> {
         .and_then(|s| s.strip_suffix("))"))
         .map(str::trim)
 }
-
-pub use tine_outline::block_regions::is_linkable_property_separator;
 
 #[path = "refs_rename.rs"]
 pub(crate) mod rename;
@@ -294,7 +290,7 @@ pub fn physical_outline(
     text: &str,
     is_org: bool,
 ) -> Vec<(std::ops::Range<usize>, usize, u32, usize)> {
-    let format = tine_outline::block_text::text_format(is_org);
+    let format = tine_text::block_text::text_format(is_org);
     let page = crate::outline::page(text, format)
         .unwrap_or_else(|_| tine_text::Layout::preamble_only(text, format));
     (page.slots().iter().enumerate())
@@ -610,6 +606,8 @@ mod tests {
 
     #[test]
     fn block_id_reads_id_property() {
+        use tine_text::block_regions::block_id;
+
         assert_eq!(
             block_id("text\nid:: 1234-abcd", false),
             Some("1234-abcd".to_string())

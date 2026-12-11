@@ -9,7 +9,7 @@
 //! publication carries them instead of re-deriving them.
 use std::sync::Arc;
 use tine_core::doc::{DocBlock, Document};
-use tine_outline::block_regions::{edit, Edit};
+use tine_text::block_regions::{edit, Edit};
 
 use super::ReadSnapshot;
 

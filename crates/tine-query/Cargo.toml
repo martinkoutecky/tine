@@ -15,7 +15,7 @@ ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-text = { path = "../tine-text" }
-# Keep this pin IN SYNC with crates/tine-outline/Cargo.toml's lsdoc pin
+# Keep this pin IN SYNC with the other lsdoc pins
 # (scripts/wasm-artifacts.mjs checks every pinned manifest).
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 # TQL (`tql`) parses its filter grammar with sqlparser; pure Rust, no

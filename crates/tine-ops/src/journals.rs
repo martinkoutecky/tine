@@ -248,8 +248,8 @@ pub fn migrate_journal_filenames(
 /// error is the reason the proposal is skipped.
 fn migrate_one(store: &Store, entry: &FileId, to: &FileId) -> io::Result<()> {
     let (_, rev) = migration_source(store, entry)?;
-    let mut tx = store.transaction(Some(tine_store::EditKind::RenamePage));
-    tx.move_file(entry, rev, to, None);
+    let tx = store.transaction(Some(tine_store::EditKind::RenamePage));
+    let tx = tx.move_file(entry, rev, to, None);
     tx_error(tx.commit()).map(drop).map_err(migration_error)
 }
 
@@ -391,9 +391,8 @@ pub(crate) fn trash_current(
     };
     // Only called for a file that is not a page (`Store::as_page`); a page
     // is trashed through a host operation.
-    let mut tx = store.transaction(None);
-    tx.trash(id, rev, tine_store::TrashIf::Any);
-    Ok(commit_retry(tx.commit())?.then_some(()))
+    let tx = store.transaction(None);
+    Ok(commit_retry(tx.trash(id, rev, tine_store::TrashIf::Any).commit())?.then_some(()))
 }
 
 /// Trash one top-level journal with a revision guard, retrying an external

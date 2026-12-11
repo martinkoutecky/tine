@@ -39,7 +39,7 @@ pub(crate) fn visit_document_calls(
         .as_deref()
         .filter(|pre| pre.contains("{{"))
     {
-        let regions = tine_outline::block_regions::parse_document(pre, org);
+        let regions = tine_text::block_regions::parse_document(pre, org);
         for (_, value) in tine_core::page_header::page_property_lines_in(&regions, org) {
             visit_macro_calls(&value, org, true, &mut call);
         }

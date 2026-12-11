@@ -522,7 +522,7 @@ fn valid_merge_deduplicates_retained_alias_members() {
                                     tine_text::property_keys::is_page_alias_property_key(k)
                                 })
                                 .flat_map(|(_, value)| {
-                                    tine_core::property_refs::linkable_names(&value, org)
+                                    tine_text::property_refs::linkable_names(&value, org)
                                 })
                                 .collect();
                         assert_eq!(names, expected);
@@ -633,7 +633,7 @@ fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
     .into_iter()
     .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
-    .flat_map(|(_, value)| tine_core::property_refs::linkable_names(&value, org))
+    .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()
 }
 
@@ -1595,7 +1595,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                     doc.blocks.first().map(|b| b.raw.as_str()),
                     org,
                 );
-                for name in tine_core::property_refs::linkable_names(source, org) {
+                for name in tine_text::property_refs::linkable_names(source, org) {
                     assert!(
                         names.iter().any(|n| tine_core::refs::same_page(n, &name)),
                         "{name}: {names:?}"
@@ -2154,7 +2154,7 @@ fn escaped_alias_members_move_with_their_bytes() {
     for c in punctuation.chars() {
         // Only where the parser reads one decoded plain member.
         let member = format!("p\\{c}q");
-        if tine_core::property_refs::linkable_names(&member, false) != [format!("p{c}q")] {
+        if tine_text::property_refs::linkable_names(&member, false) != [format!("p{c}q")] {
             other.push(member);
             continue;
         }

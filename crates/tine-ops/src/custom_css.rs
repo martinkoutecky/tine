@@ -42,8 +42,8 @@ pub fn save_graph_stylesheet(
     }
     let id = stylesheet_id(store)?;
     let next = FileRev::from_bytes(text.as_bytes());
-    let mut tx = store.transaction(None);
-    match base {
+    let tx = store.transaction(None);
+    let tx = match base {
         Some(rev) => tx.replace(&id, rev, text.into_bytes()),
         None => tx.create(&id, Content::Bytes(text.into_bytes())),
     };
@@ -78,8 +78,8 @@ pub fn ensure_custom_css(store: &Store) -> io::Result<std::path::PathBuf> {
             }
             Err(error) => return Err(store_error(error)),
         }
-        let mut tx = store.transaction(None);
-        tx.create(&id, Content::Bytes(CUSTOM_CSS_STARTER.as_bytes().to_vec()));
+        let tx = store.transaction(None);
+        let tx = tx.create(&id, Content::Bytes(CUSTOM_CSS_STARTER.as_bytes().to_vec()));
         Ok(commit_retry(tx.commit())?.then_some(()))
     })?;
     Ok(path)

@@ -3,8 +3,8 @@
 
 use crate::block_regions::{line_ranges, raw_range, trimmed_range, BlockRegions, Property, Range};
 use crate::block_text::Coords;
+use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Inline};
-use tine_text::{BlockText, Format, Positions};
 
 /// Built-in metadata rows that mldoc folds into a final quote's lazy
 /// continuation (GH #721). OG writes `collapsed:: true` after the last line of a

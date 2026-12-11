@@ -1161,7 +1161,7 @@ fn walk_blocks<'a>(
     for block in blocks {
         let is_comment = in_comment
             || (!ancestors.is_empty()
-                && tine_outline::editor_text::comment_quote(
+                && tine_text::editor_text::comment_quote(
                     block
                         .projection()
                         .properties()

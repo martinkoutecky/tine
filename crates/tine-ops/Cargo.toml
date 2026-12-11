@@ -22,7 +22,6 @@ tine-core = { path = "../tine-core" }
 # The bundled Guide pages and assets the Guide verb writes.
 tine-guide = { path = "../tine-guide", optional = true }
 tine-names = { path = "../tine-names", optional = true }
-tine-outline = { path = "../tine-outline" }
 tine-pagehost = { path = "../tine-pagehost", optional = true }
 tine-store = { path = "../tine-store", optional = true }
 tine-text = { path = "../tine-text" }
@@ -45,6 +44,7 @@ libc = "0.2"
 tempfile = "3"
 tine-core = { path = "../tine-core", features = ["test-counters", "test-faults"] }
 tine-ops = { path = ".", features = ["test-faults"] }
+tine-outline = { path = "../tine-outline" }
 tine-store = { path = "../tine-store", features = ["test-faults"] }
 # The sidecar tests check written EDN with the query reader.
 tine-query = { path = "../tine-query" }

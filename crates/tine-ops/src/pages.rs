@@ -1064,8 +1064,7 @@ fn commit_config(
         let Some((id, rev, bytes)) = step.write.take() else {
             return Ok(Some(step));
         };
-        let mut tx = store.transaction(None);
-        tx.replace(&id, rev, bytes);
+        let tx = store.transaction(None).replace(&id, rev, bytes);
         Ok(commit_retry(tx.commit())?.then_some(step))
     })
 }
@@ -1184,8 +1183,9 @@ pub fn rename_file_to_page(
 /// source stays recoverable at its original name.
 fn trash_rescue_source(store: &Store, src: &FileId, rev: FileRev) -> io::Result<()> {
     debug_assert!(store.as_page(src).is_none());
-    let mut tx = store.transaction(None);
-    tx.trash(src, rev, tine_store::TrashIf::Any);
+    let tx = store
+        .transaction(None)
+        .trash(src, rev, tine_store::TrashIf::Any);
     tx_error(tx.commit()).map(drop)
 }
 

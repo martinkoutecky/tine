@@ -45,13 +45,13 @@ pub fn is_render_hidden_property_identity(key: &str, user_hidden: &[String]) -> 
 /// `tine_keys::canonical_key`). Unlike OG's empty-properties-order fallthrough, filtering always
 /// applies, including to properties created by external tools.
 pub fn is_render_hidden_page_prop(key: &str, user_hidden: &[String]) -> bool {
-    let key = tine_outline::tine_keys::canonical_key(key);
+    let key = tine_text::tine_keys::canonical_key(key);
     HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
         || matches!(
             key.as_str(),
             "title" | "icon" | "filters" | "alias" | "tine.tag-table"
         )
-        || key == tine_outline::tine_keys::EXPORTS_MARKER
+        || key == tine_text::tine_keys::EXPORTS_MARKER
         || user_hidden
             .iter()
             .any(|hidden| fold_property_key(hidden) == key)

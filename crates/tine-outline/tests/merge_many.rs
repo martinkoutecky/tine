@@ -1,10 +1,8 @@
 //! GH #764: merging a run of selected blocks into the first one.
 use crate::support::{answer, upsert, upsert_raw};
 use serde_json::json;
-use tine_outline::{
-    editor_text::HidePolicy,
-    outline::{self, KeySource, OutlinePage, Reason, Verb},
-};
+use tine_outline::outline::{self, KeySource, OutlinePage, Reason, Verb};
+use tine_text::editor_text::HidePolicy;
 
 const ID: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER: &str = "aaaaaaaa-0000-4000-8000-000000000002";

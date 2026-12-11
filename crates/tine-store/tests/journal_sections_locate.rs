@@ -44,7 +44,7 @@ fn the_sections_marker_locates_markdown_and_org_pages_only() {
     w("Block level.md", "- body\n  tine/journal-sections:: true\n");
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
     let graph = store.whole_graph().unwrap();
-    let spellings = tine_core::tine_keys::spellings(tine_core::tine_keys::JOURNAL_SECTIONS_MARKER);
+    let spellings = tine_text::tine_keys::spellings(tine_text::tine_keys::JOURNAL_SECTIONS_MARKER);
     assert_eq!(
         spellings,
         ["tine.journal-sections", "tine/journal-sections"]

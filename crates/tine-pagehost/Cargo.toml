@@ -18,7 +18,6 @@ tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
-tine-outline = { path = "../tine-outline" }
 tine-store = { path = "../tine-store" }
 tine-text = { path = "../tine-text" }
 serde = { workspace = true }

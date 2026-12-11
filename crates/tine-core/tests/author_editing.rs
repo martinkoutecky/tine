@@ -1,6 +1,6 @@
 use tine_core::doc::DocBlock;
-use tine_outline::block_regions;
-use tine_outline::editor_text::{self, HidePolicy};
+use tine_text::block_regions;
+use tine_text::editor_text::{self, HidePolicy};
 
 #[test]
 fn ordinary_author_rows_are_hidden_and_retained_byte_exact() {

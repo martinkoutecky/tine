@@ -99,7 +99,7 @@ pub fn split_linkable_property(value: &str) -> Vec<String> {
 #[wasm_bindgen]
 pub fn linkable_property_names(value: &str, is_org: bool) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
-    tine_outline::property_refs::linkable_names(value, is_org)
+    tine_text::property_refs::linkable_names(value, is_org)
         .into_iter()
         .filter(|name| seen.insert(tine_names::page_key(name)))
         .collect()
@@ -115,7 +115,7 @@ pub fn page_parts_with_property(
 ) -> Result<String, JsValue> {
     let parts: Vec<String> =
         serde_json::from_str(parts_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    let next = tine_outline::page_property_edit::set(&parts, is_org, key, value.as_deref())
+    let next = tine_text::page_property_edit::set(&parts, is_org, key, value.as_deref())
         .map_err(|e| JsValue::from_str(&e))?;
     Ok(serde_json::to_string(&next).unwrap())
 }
@@ -180,7 +180,7 @@ pub fn hidden_from_all_pages(name: &str) -> bool {
 #[wasm_bindgen]
 pub fn page_preamble_content_json(raw: &str, is_org: bool) -> String {
     serde_json::to_string(
-        &tine_outline::page_preamble::preamble_content_range(raw, is_org).map(|r| [r.0, r.1]),
+        &tine_text::page_preamble::preamble_content_range(raw, is_org).map(|r| [r.0, r.1]),
     )
     .unwrap()
 }
@@ -189,7 +189,7 @@ pub fn page_preamble_content_json(raw: &str, is_org: bool) -> String {
 /// in source order (I-12: the one answerer, `page_preamble::opening_groups`).
 #[wasm_bindgen]
 pub fn page_opening_groups_json(text: &str, is_org: bool) -> String {
-    let groups: Vec<[usize; 2]> = tine_outline::page_preamble::opening_groups(text, is_org)
+    let groups: Vec<[usize; 2]> = tine_text::page_preamble::opening_groups(text, is_org)
         .into_iter()
         .map(|r| [r.0, r.1])
         .collect();
@@ -238,12 +238,12 @@ pub fn task_checkbox_state(marker: &str) -> Option<bool> {
     tine_core::render_facets::task_checkbox_state(marker)
 }
 
-use tine_outline::block_regions;
-use tine_outline::editor_text;
+use tine_text::block_regions;
+use tine_text::editor_text;
 
-use tine_outline::block_text::{self, text_format};
-use tine_outline::logbook;
 use tine_outline::outline;
+use tine_text::block_text::{self, text_format};
+use tine_text::logbook;
 use tine_text::{bound, BlockText};
 
 /// Accepted single Markdown property line, using the native borrowed grammar.
@@ -289,7 +289,7 @@ pub fn reference_target_name(
     filename_candidates: bool,
     legacy_file_names: bool,
 ) -> Option<String> {
-    block_regions::reference_target_name(
+    tine_outline::page_filename::reference_target_name(
         kind,
         value,
         label,
@@ -783,11 +783,11 @@ pub fn comment_quote(properties: &str) -> Result<Option<String>, JsValue> {
 }
 
 /// Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
-/// the ONE alias table (`tine_outline::tine_keys`, D-20261102-PNS), so the
+/// the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
 /// window reads the stable `tine/…` markers exactly as the backend does.
 #[wasm_bindgen]
 pub fn tine_key_aliases() -> String {
-    serde_json::to_string(tine_outline::tine_keys::LEGACY_KEY_ALIASES).unwrap()
+    serde_json::to_string(tine_text::tine_keys::LEGACY_KEY_ALIASES).unwrap()
 }
 
 /// The kernel's outline depth cap (twin 4).

@@ -1,7 +1,7 @@
 //! Read-only corpus gate. Historical projection below is a test oracle, never a writer.
 use std::path::Path;
 use tine_core::doc::{self, DocBlock};
-use tine_outline::block_regions::{parse, Edit};
+use tine_text::block_regions::{parse, Edit};
 fn check_block(
     b: &DocBlock,
     file: usize,

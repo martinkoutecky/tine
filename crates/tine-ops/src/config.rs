@@ -44,12 +44,11 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
             return Ok(Some(()));
         }
         check_root(&next)?;
-        let mut tx = store.transaction(None);
-        if let Some((_, rev)) = current {
-            tx.replace(&id, rev, next.into_bytes());
-        } else {
-            tx.create(&id, Content::Bytes(next.into_bytes()));
-        }
+        let tx = store.transaction(None);
+        let tx = match current {
+            Some((_, rev)) => tx.replace(&id, rev, next.into_bytes()),
+            None => tx.create(&id, Content::Bytes(next.into_bytes())),
+        };
         Ok(commit_retry(tx.commit())?.then_some(()))
     })
 }

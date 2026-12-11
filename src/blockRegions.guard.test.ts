@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import baseline from "../crates/tine-core/tests/fixtures/structural-recognizers.json";
 
-const rule = "I-12: ask lsdoc through the block-region door; no regex over content structure. Exemplar: crates/tine-outline/src/block_regions.rs";
-const regionOwners = new Set(["crates/tine-outline/src/block_regions.rs", "crates/tine-outline/src/block_regions/scan.rs"]);
+const rule = "I-12: ask lsdoc through the block-region door; no regex over content structure. Exemplar: crates/tine-text/src/block_regions.rs";
+const regionOwners = new Set(["crates/tine-text/src/block_regions.rs", "crates/tine-text/src/block_regions/scan.rs"]);
 function production(source: string, rust: boolean): string {
   // rustfmt gives cfg(test) items an unindented closing brace. Tests are exempt,
   // including inline tests in production Rust modules.

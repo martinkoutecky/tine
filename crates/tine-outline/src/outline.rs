@@ -24,11 +24,11 @@ mod merge_many;
 mod outdent;
 mod page_end;
 mod reorder;
-use crate::block_text::own_list_type;
-use crate::editor_text::{self, HidePolicy, Refusal};
 use header::header_root_kept;
 use insert::insert_outline;
 pub use insert::{paste_ids, HostRule, Source};
+use tine_text::block_text::own_list_type;
+use tine_text::editor_text::{self, HidePolicy, Refusal};
 
 /// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
 /// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest

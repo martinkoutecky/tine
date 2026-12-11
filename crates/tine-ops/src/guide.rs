@@ -58,7 +58,7 @@ pub fn create_demo_graph(
 
 /// An asset Guide file: no page (`Store::as_page`), so its own guarded
 /// transaction with no host fence. `false` when it already exists.
-fn create_asset_if_absent(tx: tine_store::Transaction<'_>) -> io::Result<bool> {
+fn create_asset_if_absent(tx: tine_store::OneChange<'_>) -> io::Result<bool> {
     let outcome = tx.commit();
     match &outcome {
         TxOutcome::Committed { .. } => Ok(true),
@@ -86,9 +86,8 @@ fn create_if_absent(
 ) -> io::Result<bool> {
     let id = store.file_id(area, rel).map_err(store_error)?;
     let Some(page) = store.as_page(&id) else {
-        let mut tx = store.transaction(None);
-        tx.create(&id, Content::Bytes(bytes.to_vec()));
-        return create_asset_if_absent(tx);
+        let tx = store.transaction(None);
+        return create_asset_if_absent(tx.create(&id, Content::Bytes(bytes.to_vec())));
     };
     let transaction = || {
         let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));

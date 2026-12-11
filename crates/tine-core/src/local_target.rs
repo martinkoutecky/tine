@@ -18,9 +18,9 @@ use crate::link_scheme::{anchor_route, scheme_route, AnchorRoute, SchemeRoute};
 use crate::lsdoc::ast::Url;
 // The strict decoder and the ECMAScript trim set are the outline's: one Rust
 // answer each (pinned by `owner_holds_no_decoder_or_whitespace_set`).
-use tine_outline::editor_text::js_blank;
-pub(crate) use tine_outline::editor_text::js_trim;
 use tine_outline::page_filename::decode_uri_component as strict_decode;
+use tine_text::editor_text::js_blank;
+pub(crate) use tine_text::editor_text::js_trim;
 
 /// Where a destination was written. The route can depend on it (Markdown
 /// links never open a PDF reader; embeds and Org links do).

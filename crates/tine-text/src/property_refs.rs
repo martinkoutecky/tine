@@ -108,7 +108,7 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
             lead,
         };
     }
-    use tine_text::bound::{parse_inline_bounded, parse_property_references_bounded};
+    use crate::bound::{parse_inline_bounded, parse_property_references_bounded};
     let fmt = format(is_org);
     let nodes = parse_inline_bounded(text, fmt).unwrap_or_default();
     // An ignored key keeps OG's ordinary inline reading. Otherwise the
@@ -320,7 +320,7 @@ impl Read<'_> {
 /// decides the form and the source of each decoded byte; nothing here looks
 /// at the text. O(value bytes), one bounded document parse.
 fn plain_members(text: &str, is_org: bool, out: &mut Vec<Member>) {
-    let nodes = match tine_text::bound::parse_text_bounded(text, format(is_org))
+    let nodes = match crate::bound::parse_text_bounded(text, format(is_org))
         .and_then(|doc| doc.blocks.into_iter().next())
     {
         Some(lsdoc::ast::Block::Paragraph { inline, .. }) => inline,

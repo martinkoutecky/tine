@@ -45,8 +45,8 @@ const OG_OWNED: Record<string, string> = {
 const PASS_THROUGH: Record<string, [number, string]> = {
   "crates/lsdoc-wasm/src/lib.rs": [1, "the wasm bridge of the one property writer: the window's key"],
   "crates/tine-owner/src/properties.rs": [1, "`tine prop set BLOCK key value`: the key the CLI user names"],
-  "crates/tine-outline/src/page_property_edit.rs": [1, "the shared page-property form/owner writer: the user's key"],
-  "crates/tine-outline/src/editor_text.rs": [2, "paste translation writes the source block's parser-accepted keys in the destination format"],
+  "crates/tine-text/src/page_property_edit.rs": [1, "the shared page-property form/owner writer: the user's key"],
+  "crates/tine-text/src/editor_text.rs": [2, "paste translation writes the source block's parser-accepted keys in the destination format"],
   "src/components/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
   "src/components/FormulaEditor.tsx": [2, "`tine.formula.<name>` for the user's formula name"],
   "src/query/QueryMacro.tsx": [3, "query view keys from its `tine.*` writes table and displayPropertyPatch"],
@@ -154,7 +154,7 @@ function rustSites(): { sites: Site[]; consts: Map<string, string> } {
   for (const file of files) {
     const text = stripRustTests(stripComments(fs.readFileSync(file, "utf8")));
     const rel = path.relative(ROOT, file).split(path.sep).join("/");
-    if (rel === "crates/tine-outline/src/editor_text.rs") {
+    if (rel === "crates/tine-text/src/editor_text.rs") {
       for (const [, md, org] of text.matchAll(/format!\("(?:\{(\w+)\}::|:\{(\w+)\}:) /g))
         sites.push({ file: rel, kind: "paste property row", expr: md ?? org });
     }
