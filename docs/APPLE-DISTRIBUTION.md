@@ -187,6 +187,23 @@ Wait for each run and inspect the exact build between stages. Completion means
 the selected build is available to testers through the public link; a green
 IPA upload or a `VALID` processing state alone is not completion.
 
+## App Store releases
+
+`.github/workflows/app-store-admin.yml` (script `scripts/app-store-connect-release.mjs`)
+drives the App Store version, with the same App Store Connect key:
+
+- `inspect`: the newest iOS versions with their state, release type, build and
+  phased-release state; changes nothing.
+- `submit` (`version`, `build_number`, `whats_new`): creates or reuses that
+  version, attaches the build, sets the release notes, chooses manual release
+  with a 7-day phased release, and submits it for review.
+- `release` (`version`): releases a version Apple approved (Pending Developer
+  Release). The phased release then advances by itself over 7 days.
+- `phased-pause`, `phased-resume`, `phased-complete` (`version`).
+
+Each action refuses, changing nothing, when the version is not in the state it
+needs.
+
 ## Integration gates
 
 Before this branch is merged:

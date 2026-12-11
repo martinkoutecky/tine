@@ -1,7 +1,9 @@
 name: Google Play administration
 
-# Reads the Google Play state of page.tine.app (tracks, releases, rollout) through the
-# Play Developer API. Authentication is Workload Identity Federation from this
+# Reads and changes the Google Play state of page.tine.app (tracks, releases, rollout)
+# through the Play Developer API. inspect changes nothing. rollout sets a release's staged
+# rollout percentage (100 completes it); halt stops a staged rollout. Which version goes
+# to the store, and when, is Martin's decision; this workflow only replaces the clicking. Authentication is Workload Identity Federation from this
 # workflow's OIDC token: no service-account key exists anywhere. The Google side
 # accepts only this repository (by id) in the `google-play` environment, whose
 # deployment policy allows master, release/* and v* tags. docs/ANDROID-RELEASE.md
@@ -11,12 +13,27 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: What to do (inspect reads tracks and releases; it changes nothing)
+        description: inspect (changes nothing), rollout (set the staged rollout %), or halt
         required: true
         default: inspect
         type: choice
         options:
           - inspect
+          - rollout
+          - halt
+      version_code:
+        description: The release's version code, e.g. 9003 (rollout and halt)
+        required: false
+        type: string
+      percent:
+        description: Rollout percentage, 1 to 100; 100 completes the rollout (rollout only)
+        required: false
+        type: string
+      track:
+        description: Track (rollout and halt)
+        required: false
+        default: production
+        type: string
 
 permissions:
   contents: read
@@ -57,7 +74,59 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           access_token_lifetime: 600s
 
+      - name: Change a release's rollout
+        if: inputs.action != 'inspect'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PACKAGE: ${{ vars.PLAY_PACKAGE_NAME }}
+          ACTION: ${{ inputs.action }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          PERCENT: ${{ inputs.percent }}
+          TRACK: ${{ inputs.track }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number, e.g. 9003"; exit 1; }
+          [[ "$TRACK" =~ ^[a-z:-]+$ ]] || { echo "::error::track must be a track name such as production"; exit 1; }
+          if [ "$ACTION" = rollout ]; then
+            [[ "$PERCENT" =~ ^[0-9]+$ ]] && [ "$PERCENT" -ge 1 ] && [ "$PERCENT" -le 100 ] \
+              || { echo "::error::percent must be a whole number from 1 to 100"; exit 1; }
+          fi
+          api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE"
+          auth=(-H "Authorization: Bearer $TOKEN")
+          edit=$(curl -fsS -X POST "${auth[@]}" -H "Content-Type: application/json" -d '{}' "$api/edits" | jq -r .id)
+          committed=
+          trap '[ -n "$committed" ] || curl -fsS -X DELETE "${auth[@]}" "$api/edits/$edit" >/dev/null || true' EXIT
+          curl -fsS "${auth[@]}" "$api/edits/$edit/tracks/$TRACK" > track.json
+          jq -e --arg vc "$VERSION_CODE" '[.releases[]? | select((.versionCodes // []) | index($vc))] | length == 1' track.json >/dev/null \
+            || { echo "::error::$TRACK has no single release with version code $VERSION_CODE"; jq . track.json; exit 1; }
+          # A completed release replaces the track's earlier completed one; a staged or halted
+          # release keeps it, because users outside the rollout stay on it.
+          jq --arg vc "$VERSION_CODE" --arg action "$ACTION" --arg pct "${PERCENT:-0}" '
+            def mine: (.versionCodes // []) | index($vc);
+            if $action == "halt" then
+              .releases |= map(if mine then
+                (if .status == "inProgress" then .status = "halted" else error("release \($vc) is \(.status), not a staged rollout") end)
+              else . end)
+            elif ($pct | tonumber) == 100 then
+              .releases |= map(select(mine) | .status = "completed" | del(.userFraction))
+            else
+              .releases |= map(if mine then
+                (if (.status == "inProgress" or .status == "halted" or .status == "draft")
+                 then .status = "inProgress" | .userFraction = (($pct | tonumber) / 100)
+                 else error("release \($vc) is \(.status); a staged percentage applies only to a draft, staged or halted release") end)
+              else . end)
+            end' track.json > track-new.json
+          echo "Before:"; jq -c '.releases[] | {name, status, versionCodes, userFraction}' track.json
+          echo "After:";  jq -c '.releases[] | {name, status, versionCodes, userFraction}' track-new.json
+          curl -fsS -X PUT "${auth[@]}" -H "Content-Type: application/json" --data @track-new.json "$api/edits/$edit/tracks/$TRACK" >/dev/null
+          curl -fsS -X POST "${auth[@]}" "$api/edits/$edit:validate" >/dev/null
+          curl -fsS -X POST "${auth[@]}" "$api/edits/$edit:commit" >/dev/null
+          committed=1
+          echo "Committed: $ACTION $VERSION_CODE on $TRACK${PERCENT:+ to $PERCENT%}"
+
       - name: Inspect tracks and releases
+        if: always() && steps.auth.outcome == 'success'
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           PACKAGE: ${{ vars.PLAY_PACKAGE_NAME }}
