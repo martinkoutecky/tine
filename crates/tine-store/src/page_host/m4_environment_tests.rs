@@ -1,6 +1,7 @@
 //! C5/C7/C8 and C6 withdraw power witnesses. Hand-written bounded schedules;
 //! no directory model or native power-loss experiment is claimed here.
 use super::*;
+use crate::transaction::WriteEngine;
 use io::Phase;
 use model_fs::{EnvStep, Fold, ModelFs};
 use production::ProductionIo;

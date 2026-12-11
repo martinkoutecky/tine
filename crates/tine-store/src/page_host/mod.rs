@@ -49,8 +49,6 @@ mod tests;
 #[cfg(test)]
 mod writer_census_tests;
 
-use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
-use crate::transaction::WriteEngine;
 use drafts::{Record, Stage, Vehicle};
 #[cfg(test)]
 use holding::Logical;
@@ -61,6 +59,7 @@ use save::SaveJob;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
+use tine_files::storage_diag::StorageCounters;
 
 type Text = Option<Arc<[u8]>>;
 type PageKey = String;
@@ -497,7 +496,7 @@ enum Disposition {
 #[cfg_attr(test, derive(Clone))]
 struct Host<F: HostIo> {
     fs: F,
-    storage_diag: Arc<crate::storage_diag::StorageCounters>,
+    storage_diag: Arc<StorageCounters>,
     keys: Keys,
     /// Handles supplied from Graph::page_lock; this is not another registry.
     locks: BTreeMap<PageKey, Arc<Mutex<()>>>,
@@ -574,7 +573,7 @@ impl<F: HostIo> Host<F> {
         let drafts = drafts::scan(fs.draft_files(true)).files;
         fs.draft_changes();
         let mut host = Self {
-            storage_diag: Arc::new(crate::storage_diag::StorageCounters::default()),
+            storage_diag: Arc::new(StorageCounters::default()),
             keys: Keys(locks.keys().cloned().collect()),
             fs,
             locks,

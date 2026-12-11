@@ -30,6 +30,19 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use tine_base::clock::Instant;
 
+pub(super) trait BindingIo: HostIo {
+    /// The page file's metadata as its last read or own write's publication
+    /// read took it from the read's own handle, before the bytes, with
+    /// their revision (GH #623): the publication's pre-read stamp, which
+    /// spares the watcher another open and hash. Taken once.
+    fn take_stamp(&mut self, _page: &str) -> Option<crate::watch::Stamp> {
+        None
+    }
+}
+
+#[cfg(test)]
+impl BindingIo for super::model_fs::ModelFs {}
+
 /// Where a driver step's results go, called on the driver thread after it
 /// has released the state mutex and every path lock: host events in host
 /// order (the publication consumer, §5) and the mail the host delivered to
@@ -66,7 +79,7 @@ pub(super) struct Observation {
     pub forwarded: bool,
 }
 
-pub(super) struct State<F: HostIo, C: Clock> {
+pub(super) struct State<F: BindingIo, C: Clock> {
     pub progress: Progress<F, C>,
     /// Bumped by every wake source; the driver sleeps only while it is
     /// unchanged since its plan, so no wakeup is lost.
@@ -93,7 +106,7 @@ pub(super) struct State<F: HostIo, C: Clock> {
     pub polls: u64,
 }
 
-impl<F: HostIo, C: Clock> State<F, C> {
+impl<F: BindingIo, C: Clock> State<F, C> {
     /// GH #875: typing can make a conflicted draft equal to disk without
     /// another watcher event. Re-read once after a taken conflicted input;
     /// the host's exact-byte read table decides, never a stale observation
@@ -325,7 +338,7 @@ type Run<F, C> =
     Box<dyn for<'a> FnMut(&'a Shared<F, C>, Guard<'a, F, C>) -> (Guard<'a, F, C>, Again) + Send>;
 
 /// A request or notice from another thread, run on the driver thread.
-struct Command<F: HostIo, C: Clock> {
+struct Command<F: BindingIo, C: Clock> {
     /// Taken before the state mutex (lock order writer → state).
     writer: Option<Arc<Mutex<()>>>,
     /// An admission (a request id the host admits in order): it never
@@ -335,7 +348,7 @@ struct Command<F: HostIo, C: Clock> {
     run: Run<F, C>,
 }
 
-pub(super) struct Shared<F: HostIo, C: Clock> {
+pub(super) struct Shared<F: BindingIo, C: Clock> {
     state: Mutex<State<F, C>>,
     inbox: Mutex<VecDeque<Command<F, C>>>,
     /// Signalled with the inbox mutex: a command arrived or the driver must stop.
@@ -356,7 +369,7 @@ pub(super) struct Shared<F: HostIo, C: Clock> {
     pub plan_pause: std::sync::atomic::AtomicU64,
 }
 
-impl<F: HostIo + 'static, C: Clock + 'static> Shared<F, C> {
+impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     /// Queue `command` and wake the driver; false once it ended.
     fn submit(&self, command: Command<F, C>) -> bool {
         let mut inbox = self.inbox.lock().unwrap_or_else(|e| e.into_inner());
@@ -613,7 +626,7 @@ impl<F: HostIo + 'static, C: Clock + 'static> Shared<F, C> {
     }
 }
 
-impl<F: HostIo, C: Clock> Shared<F, C> {
+impl<F: BindingIo, C: Clock> Shared<F, C> {
     pub fn ended(&self) -> bool {
         self.ended.load(Ordering::SeqCst)
     }
@@ -652,9 +665,9 @@ impl<F: HostIo, C: Clock> Shared<F, C> {
 
 /// Marks the driver ended on every exit, an unwind included, and wakes
 /// every waiting caller.
-struct Ended<'a, F: HostIo, C: Clock>(&'a Shared<F, C>);
+struct Ended<'a, F: BindingIo, C: Clock>(&'a Shared<F, C>);
 
-impl<F: HostIo, C: Clock> Drop for Ended<'_, F, C> {
+impl<F: BindingIo, C: Clock> Drop for Ended<'_, F, C> {
     fn drop(&mut self) {
         // Bench events: the host's event vector at close (a poisoned state,
         // after a panic, reports nothing).
@@ -679,14 +692,14 @@ impl<F: HostIo, C: Clock> Drop for Ended<'_, F, C> {
     }
 }
 
-pub(super) struct Driver<F: HostIo, C: Clock> {
+pub(super) struct Driver<F: BindingIo, C: Clock> {
     pub shared: Arc<Shared<F, C>>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl<F, C> Driver<F, C>
 where
-    F: HostIo + Send + 'static,
+    F: BindingIo + Send + 'static,
     C: Clock + Send + 'static,
 {
     pub fn spawn(mut host: Host<F>, clock: C, mut sink: impl Sink + 'static) -> Self {
@@ -742,7 +755,7 @@ where
     }
 }
 
-impl<F: HostIo, C: Clock> Drop for Driver<F, C> {
+impl<F: BindingIo, C: Clock> Drop for Driver<F, C> {
     fn drop(&mut self) {
         if let Some(thread) = self.thread.take() {
             self.shared.halt();
@@ -765,7 +778,7 @@ fn observation<R>(forwarded: bool, observe: impl FnOnce() -> R) -> R {
 }
 
 /// How a plan, lock, revalidate run ended (§1).
-pub(super) enum Locked<'a, F: HostIo, C: Clock, R> {
+pub(super) enum Locked<'a, F: BindingIo, C: Clock, R> {
     /// A step ran to its end, with the state mutex held, no path lock and
     /// `held` empty; true when it ran under path locks.
     Done(Guard<'a, F, C>, R, bool),
@@ -786,7 +799,7 @@ pub(super) enum Locked<'a, F: HostIo, C: Clock, R> {
 /// driver never blocks on a path lock another thread holds (A4): its own
 /// step marks the key and replans, so other pages' work runs; a request
 /// returns `Held` and is asked again at the key's retry.
-pub(super) fn locked<'a, F: HostIo, C: Clock, R>(
+pub(super) fn locked<'a, F: BindingIo, C: Clock, R>(
     shared: &'a Shared<F, C>,
     mut state: Guard<'a, F, C>,
     driver: bool,
@@ -857,7 +870,7 @@ pub(super) fn locked<'a, F: HostIo, C: Clock, R>(
 }
 
 /// What became of a queued command.
-enum Dispatched<F: HostIo, C: Clock> {
+enum Dispatched<F: BindingIo, C: Clock> {
     /// Answered, a notice, or withdrawn by its caller.
     Done,
     /// It waits on the host, asked again at the instant.
@@ -871,7 +884,7 @@ enum Dispatched<F: HostIo, C: Clock> {
 /// writer another thread holds is deferred, not waited for (A4), unless
 /// `wait` (the driver's stop): it stays queued, and its caller may still
 /// withdraw it.
-fn dispatch<F: HostIo, C: Clock>(
+fn dispatch<F: BindingIo, C: Clock>(
     shared: &Shared<F, C>,
     mut command: Command<F, C>,
     wait: bool,
@@ -930,7 +943,7 @@ fn claim(claim: &AtomicU8, from: u8) -> bool {
 
 /// End an ask: a request that waits is parked, unless its caller left
 /// meanwhile; one that answered is done.
-fn park<F: HostIo, C: Clock>(
+fn park<F: BindingIo, C: Clock>(
     command: Command<F, C>,
     again: Again,
 ) -> Option<(Command<F, C>, Option<Instant>)> {
@@ -949,7 +962,7 @@ fn park<F: HostIo, C: Clock>(
 
 /// Ask every waiting request again (after a step chain, what a condition
 /// broadcast did); a request whose caller left is dropped.
-fn revisit<'a, F: HostIo, C: Clock>(
+fn revisit<'a, F: BindingIo, C: Clock>(
     shared: &'a Shared<F, C>,
     mut state: Guard<'a, F, C>,
     waiting: &mut Vec<(Command<F, C>, Option<Instant>)>,
@@ -971,7 +984,7 @@ fn revisit<'a, F: HostIo, C: Clock>(
 const HOST_STATS_EVERY: Duration = Duration::from_secs(5);
 
 /// Bench events: `host`'s event vector, its length and allocation.
-fn host_stats<F: HostIo>(host: &Host<F>) {
+fn host_stats<F: BindingIo>(host: &Host<F>) {
     tine_base::bench_events::emit(|| tine_base::bench_events::Ev::HostStats {
         events_len: host.events.len(),
         events_bytes: host.events.capacity() * std::mem::size_of::<Event>(),
@@ -982,7 +995,7 @@ fn host_stats<F: HostIo>(host: &Host<F>) {
 /// thread's transaction holds it for a disk write or an index publication.
 const WRITER_RETRY: (Duration, Duration) = (Duration::from_millis(1), Duration::from_millis(20));
 
-fn run<F: HostIo, C: Clock>(shared: &Shared<F, C>, sink: &mut impl Sink) {
+fn run<F: BindingIo, C: Clock>(shared: &Shared<F, C>, sink: &mut impl Sink) {
     // `Store::page` never runs here: a held page's read can wait for us.
     crate::watch::mark_observer_thread();
     let _ended = Ended(shared);
@@ -1112,7 +1125,7 @@ fn run<F: HostIo, C: Clock>(shared: &Shared<F, C>, sink: &mut impl Sink) {
 
 /// Hand `delivery` to the sink and record its index results; the delivery
 /// back when the store writer it needs is held elsewhere and not `wait`.
-fn deliver<F: HostIo, C: Clock>(
+fn deliver<F: BindingIo, C: Clock>(
     shared: &Shared<F, C>,
     sink: &mut impl Sink,
     delivery: Delivery,

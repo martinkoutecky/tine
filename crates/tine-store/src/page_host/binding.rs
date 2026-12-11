@@ -3,13 +3,15 @@
 //! comparison source and admits it, and the page-mail bridge. The app
 //! starts one at every graph-window binding (`load_graph_for_label`); it is
 //! the only writer of a window's page edits.
-use super::driver::{Deadline, Driver, Owner, Sink, State, SystemClock, Unanswered};
+use super::driver::{BindingIo, Deadline, Driver, Owner, Sink, State, SystemClock, Unanswered};
 use super::production::ProductionIo;
 use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
 use crate::model::bytes_hold_block_id;
 #[cfg(test)]
 use crate::model::content_rev;
+use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
+use crate::transaction::WriteEngine;
 use crate::{EditKind, FileRev, Store, Why};
 use std::path::Path;
 use tine_core::doc::Document;
@@ -384,7 +386,7 @@ pub(super) struct Publication {
     pub own: Option<(u64, Option<Document>)>,
     pub writer_session: Option<u64>,
     /// The pre-read stamp of the read these bytes came from, if the host's
-    /// I/O took one (`HostIo::take_stamp`, GH #623).
+    /// I/O took one (`BindingIo::take_stamp`, GH #623).
     pub stamp: Option<crate::watch::Stamp>,
 }
 
@@ -507,7 +509,7 @@ impl Book {
 
     /// Take this step's results: its events (drained once progress has read
     /// them) routed to answers and publications, and every mail.
-    pub fn collect<F: HostIo, C: Clock>(&mut self, progress: &mut Progress<F, C>) -> Delivery {
+    pub fn collect<F: BindingIo, C: Clock>(&mut self, progress: &mut Progress<F, C>) -> Delivery {
         progress.host.held = Some(BTreeSet::new());
         let now = progress.clock.now_ms();
         let events = progress.take_events();
