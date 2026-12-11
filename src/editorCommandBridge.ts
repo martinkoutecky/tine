@@ -1,4 +1,5 @@
 import { createSignal, type Accessor } from "solid-js";
+import type { SheetCellCtx } from "./sheet";
 
 export type MobileEditorCommandId =
   | "editor/outdent"
@@ -20,6 +21,7 @@ export type MobileEditorCommandId =
 
 export interface FocusedEditorCommandBridge {
   blockId: string;
+  cell?: SheetCellCtx;
   dispatch(command: MobileEditorCommandId): boolean;
   blur(): void;
   /** The editor's text and its non-collapsed selection, or null. */
