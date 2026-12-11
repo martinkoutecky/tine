@@ -51,8 +51,10 @@ mod empty_header_tests {
                 walk(&block.children, out);
             }
         }
-        let rows: Vec<Row> =
-            serde_json::from_str(include_str!("reference_evidence/og_opening_refs.json")).unwrap();
+        let rows: Vec<Row> = serde_json::from_str(include_str!(
+            "../../tine-text/src/reference_evidence/og_opening_refs.json"
+        ))
+        .unwrap();
         let mut wrong = Vec::new();
         for row in rows {
             let doc = if row.format == "org" {
@@ -94,8 +96,6 @@ mod empty_header_tests {
         assert!(org.org && document_page_property_block(&org).is_some());
     }
 }
-
-pub use crate::page_header::page_property_lines;
 
 /// Project only parser-owned page properties into native block syntax. Keeping
 /// the whole Org drawer preserves parser ownership for reference evidence.
@@ -192,7 +192,7 @@ pub fn preamble_content_range(pre: &str, is_org: bool) -> Option<std::ops::Range
 pub fn pre_block_parts(pre: &str, is_org: bool) -> (String, Option<std::ops::Range<usize>>) {
     let regions = tine_text::block_regions::parse_document(pre, is_org);
     let mut raw = raw_from_lines(
-        &crate::page_header::page_property_lines_in(&regions, is_org),
+        &tine_text::page_header::page_property_lines_in(&regions, is_org),
         is_org,
     );
     if raw.is_empty() && is_org && regions.find_org_preamble_property_region(pre).is_some() {

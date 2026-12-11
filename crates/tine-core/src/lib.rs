@@ -18,16 +18,21 @@ pub mod local_target;
 pub mod model;
 pub mod org;
 mod outline;
-pub mod page_header;
 pub mod page_properties;
 pub mod projection;
 pub use lsdoc::markdown_property_line;
+#[cfg(test)]
+#[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]
+mod key_ref_tests;
 pub mod query;
 pub mod query_plan;
-pub mod reference_evidence;
+#[cfg(test)]
+mod reference_evidence_doc_tests;
+#[cfg(test)]
+#[path = "reference_evidence/name_slot_tests.rs"]
+mod reference_evidence_name_slot_tests;
 pub mod reference_occurrences;
 pub mod refs;
-pub mod render;
 pub mod render_facets;
 pub mod search_query;
 pub mod template;

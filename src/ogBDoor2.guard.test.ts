@@ -6,17 +6,16 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 
 describe("OG-B-DOOR2 shared-answer boundaries", () => {
   it("keeps page properties and icons behind parser-owned regions (I-12)", () => {
-    // page_property_lines lives in tine-core (one pure answer); the store's
-    // page_properties.rs re-exports it and adds page facets.
+    // The store builds page facets from tine-text's page_property_lines.
     const coreProps = read("crates/tine-core/src/page_properties.rs");
     const props = read("crates/tine-store/src/query/page_properties.rs");
     const icons = read("crates/tine-store/src/model/page_icons.rs");
     expect(coreProps, "I-12: imitate block_regions::parse_document; no page-property raw selector").toContain("block_regions::parse_document");
-    expect(props, "I-12: the store asks tine_core::page_properties, it does not re-derive").toContain("tine_core::page_properties::");
+    expect(props, "I-12: the store asks tine_text::page_header, it does not re-derive").toContain("tine_text::page_header::page_property_lines");
     expect(icons, "I-12: icons use page_property_lines with the actual file format").toContain("page_property_lines");
     for (const source of [coreProps, props, icons]) expect(source).not.toMatch(/\.lines\(|parse_property_line|strip_prefix\(/);
     expect(read("crates/tine-store/src/query.rs")).not.toContain("fn org_property_line");
-    expect(read("crates/tine-core/src/reference_evidence.rs")).not.toContain("fn property_values");
+    expect(read("crates/tine-text/src/reference_evidence.rs")).not.toContain("fn property_values");
     const regions = read("crates/tine-text/src/block_regions.rs");
     const scan = read("crates/tine-text/src/block_regions/scan.rs");
     expect(regions + scan, "I-15: imitate the accepted-key map; do not search a folded property list per entry").not.toContain("props.iter().find");
@@ -46,8 +45,8 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     // The one property-member owner splits comma members at the Rust
     // separator; the reference walk asks it and splits nothing itself.
     expect(read("crates/tine-text/src/property_refs.rs")).toContain("block_regions::is_linkable_property_separator");
-    expect(read("crates/tine-core/src/reference_evidence/walk.rs")).toContain("property_refs::read(");
-    expect(read("crates/tine-core/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
+    expect(read("crates/tine-text/src/reference_evidence/walk.rs")).toContain("property_refs::read(");
+    expect(read("crates/tine-text/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
     expect(read("src/render/block.ts")).not.toContain(".split(/[,，]/)");
     expect(read("src/mock.ts")).not.toContain(".split(/[,，]/)");
     const source = read("crates/tine-core/src/reference_occurrences/plain_match.rs");

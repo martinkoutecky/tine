@@ -106,7 +106,7 @@ export function header_tokens_json(raw: string, is_org: boolean): string;
 
 /**
  * Whether All pages leaves this name out (a UUID, a drawing, an OG built-in
- * page; I-12: the one answerer, `tine_core::reference_evidence::hidden_from_all_pages`, shared
+ * page; I-12: the one answerer, `tine_text::reference_evidence::hidden_from_all_pages`, shared
  * with tine-core).
  */
 export function hidden_from_all_pages(name: string): boolean;
@@ -236,7 +236,7 @@ export function own_numbered(properties: string): boolean;
 
 /**
  * The alias spellings a page declares (census Q7): the store's own answer,
- * `tine_core::page_header::page_alias_spellings` (the pre-block, else a
+ * `tine_text::page_header::page_alias_spellings` (the pre-block, else a
  * properties-only first root; keys `alias`/`aliases`; quoted values skipped;
  * one spelling per page identity). The page header's alias list shows this.
  * O(header bytes).
@@ -291,7 +291,7 @@ export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: 
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_core::render::parse_block` exactly: both call the same read,
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
  * OG-compatible parsing plus Tine's deliberate correction for line-leading
  * Markdown inline code containing `::`.
  */

@@ -511,13 +511,13 @@ fn valid_merge_deduplicates_retained_alias_members() {
                     )
                     .replace('\n', ending);
                     if let Err(error) = valid_merge(&src, &dst, org, |doc, _| {
-                        let header = tine_core::page_header::page_header_text(
+                        let header = tine_text::page_header::page_header_text(
                             doc.pre_block.as_deref(),
                             doc.blocks.first().map(|b| b.raw.as_str()),
                         )
                         .unwrap();
                         let names: Vec<_> =
-                            tine_core::page_header::page_property_lines(header, org)
+                            tine_text::page_header::page_property_lines(header, org)
                                 .into_iter()
                                 .filter(|(k, _)| {
                                     tine_text::property_keys::is_page_alias_property_key(k)
@@ -627,12 +627,12 @@ fn valid_merge_keeps_source_header_children_under_leftover() {
 }
 
 fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
-    tine_core::page_header::page_header_text(
+    tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
+    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()
@@ -1591,7 +1591,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                 };
                 let doc = store.page(&id).unwrap().doc;
                 assert_eq!(doc.blocks.len(), 2);
-                let names = tine_core::page_header::page_alias_spellings(
+                let names = tine_text::page_header::page_alias_spellings(
                     doc.pre_block.as_deref(),
                     doc.blocks.first().map(|b| b.raw.as_str()),
                     org,
@@ -1910,12 +1910,12 @@ pub(crate) fn org_drawer_cases(
 }
 
 fn header_keys(doc: &tine_core::model::PageDto) -> Vec<String> {
-    let mut keys: Vec<_> = tine_core::page_header::page_header_text(
+    let mut keys: Vec<_> = tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_core::page_header::page_property_lines(header, true))
+    .flat_map(|header| tine_text::page_header::page_property_lines(header, true))
     .map(|(k, _)| k)
     .collect();
     keys.sort();

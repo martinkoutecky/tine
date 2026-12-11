@@ -55,8 +55,8 @@ pub(super) enum PlainRanges {
 }
 
 impl PlainRanges {
-    pub(super) fn view(&self) -> crate::reference_evidence::PlainRangeList<'_> {
-        use crate::reference_evidence::PlainRangeList;
+    pub(super) fn view(&self) -> tine_text::reference_evidence::PlainRangeList<'_> {
+        use tine_text::reference_evidence::PlainRangeList;
         match self {
             Self::None => PlainRangeList::Many(&[]),
             Self::One(start, end) => PlainRangeList::One(*start, *end),

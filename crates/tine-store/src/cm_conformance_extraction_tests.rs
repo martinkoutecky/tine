@@ -2,7 +2,7 @@
 //! harness gap H7): the rename's text scanner against the one answer for
 //! "what does this block reference".
 //!
-//! The answerer is `tine_core::reference_evidence` (each block's
+//! The answerer is `tine_text::reference_evidence` (each block's
 //! `projection().reference_source().explicit`, every occurrence with its rule
 //! and source range). The second computer is the rename's rewrite,
 //! `tine_core::refs::rename_rewrite`. Until batch 6 phase B it scanned the

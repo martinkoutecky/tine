@@ -118,7 +118,7 @@ References** panel (unfiltered, as shown when T is opened under its own name).
 The table is built by the panel's own rules, so the two cannot disagree:
 
 - the referring text is any block of S, including its page-properties header
-  (`tine_core::reference_evidence` decides what is an explicit reference:
+  (`tine_text::reference_evidence` decides what is an explicit reference:
   `[[T]]`, `#T`, `#[[T]]`, linkable property values such as `tags::`, task
   markers and enabled property-key pages; a reference to `a/b` is also a
   reference to `a`);

@@ -173,7 +173,7 @@ fn collect_reference_matches<'a, M, T>(
 }
 
 fn crumb_line_label(block: &DocBlock) -> (Cow<'_, str>, &str) {
-    let mut label = tine_core::render::authored::block_crumb(
+    let mut label = tine_text::render::authored::block_crumb(
         block.raw(),
         block.is_org(),
         &block.projection().regions,
@@ -541,10 +541,10 @@ pub(crate) fn document_aliases(doc: &Document) -> Vec<String> {
 
 /// Authored spellings for display/insertion. Identity consumers use
 /// `document_aliases` or `page_key`; case-only edits must refresh this projection.
-/// The answer is `tine_core::page_header::page_alias_spellings`, the same code
+/// The answer is `tine_text::page_header::page_alias_spellings`, the same code
 /// the frontend's page header runs through wasm.
 pub(crate) fn document_alias_spellings(doc: &Document) -> Vec<String> {
-    tine_core::page_header::page_alias_spellings(
+    tine_text::page_header::page_alias_spellings(
         doc.pre_block.as_deref(),
         doc.roots.first().map(|b| b.raw()),
         doc.org,

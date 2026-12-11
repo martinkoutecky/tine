@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Diff oracle: prove the vendored wasm parser (src/render/wasm) and the Rust index
-// parser (tine_core::render::parse_block) produce IDENTICAL ASTs over a real-graph
+// parser (tine_text::render::parse_block) produce IDENTICAL ASTs over a real-graph
 // corpus — i.e. the duplicated bullet re-prepend (plan §3/§7C) has not drifted.
 //
 // For each {raw, format} in a block-raws.json:
 //   wasm side: load the vendored base64 wasm + glue, call parse_block_json.
-//   rust side: cargo run --example parse-corpus (tine_core::render::parse_block).
+//   rust side: cargo run --example parse-corpus (tine_text::render::parse_block).
 // Deep-compare per block (both canonicalized through JS JSON.stringify).
 //
 // Run with cargo on PATH (source scripts/env.sh first):

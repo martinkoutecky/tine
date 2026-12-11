@@ -13,7 +13,7 @@ fn check_block(
     *index += 1;
     *total += 1;
     let regions = parse(b.raw(), b.is_org());
-    let text = tine_core::render::parse_block(b.raw(), b.is_org());
+    let text = tine_text::render::parse_block(b.raw(), b.is_org());
     let old = visible_minus_properties(b.raw(), &text);
     let next = regions.apply(b.raw(), b.is_org(), Edit::Visible).unwrap();
     if next != old {

@@ -118,7 +118,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             let mut blocks = fragment.doc.blocks;
             let mut explicit_header = false;
             if let Some(raw) = fragment.doc.pre_block.filter(|raw| !raw.trim().is_empty()) {
-                explicit_header = !tine_core::page_header::page_property_lines(&raw, org)
+                explicit_header = !tine_text::page_header::page_property_lines(&raw, org)
                     .is_empty()
                     && tine_core::page_properties::preamble_content_range(&raw, org).is_none();
                 blocks.insert(
@@ -137,7 +137,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     || (!org
                         && blocks.first().is_some_and(|b| {
                             b.children.is_empty()
-                                && tine_core::page_header::is_page_header_candidate(
+                                && tine_text::page_header::is_page_header_candidate(
                                     b.raw.trim_end_matches(['\n', '\r']),
                                 )
                         })));
@@ -157,7 +157,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     .iter()
                     .enumerate()
                     .map(|(index, block)| {
-                        for uuid in tine_core::render::block_refs(&block.raw, org).block {
+                        for uuid in tine_text::render::block_refs(&block.raw, org).block {
                             if graph
                                 .preview_block(&uuid, 1)
                                 .map_err(|e| internal(log, Diag::ReadFailed, format!("{e:?}")))?
