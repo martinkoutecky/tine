@@ -132,9 +132,9 @@ reference counts and Find remain unchanged.
   closes the compact surface; deleting its selected thread leaves any remaining
   thread visible and replyable.
 
-- Surface order (GH #891 finding 2). One producer orders a block's thread roots:
-  `groupCommentEntries` sorts by resolved anchor start (file order breaks ties,
-  unresolved last) and groups by passage; `threadOrder` flattens the groups.
+- `groupCommentEntries` groups a block's roots by passage and orders the groups
+  by anchor start, with whole-block and unanchored groups first. File order
+  breaks ties.
   The margin cards and the popover's grouped cards render that order, and the
   arrow keys in a thread consume the same list: past a thread's last message
   the caret moves to the next root in the order, above a root to the previous
@@ -142,11 +142,10 @@ reference counts and Find remain unchanged.
   block after it. The margin walks every group of the block; the popover and
   sheet walk only the group they show. Interleaved A (alpha), B (beta),
   C (alpha) present and navigate as A, C, B.
-- Comment membership has one owner (GH #891 review round 3): the comment index
-  of each resolution scope (page, journal day, sidebar item, reference group,
-  zoomed block; `commentIndex.ts`). It answers which blocks are comments (with
-  their selectors and resolution), which comments are thread roots rather than
-  replies, and which roots lie under a subtree. The "N resolved" control, the
+- The comment index covers each resolution scope (page, journal day, sidebar
+  item, reference group or zoomed block). It retains the comments' selectors
+  and resolution and takes each thread root from the document's ancestry
+  answer. The "N resolved" control, the
   folded "N below" count, and every block's comment children (outline filter,
   highlights, compact entry and popup, margin column) and margin eligibility
   read it. A structural change rescans the scope's trees once with untracked
@@ -181,9 +180,9 @@ reference counts and Find remain unchanged.
 - A collapsed body block shows an outlined “N below” chip for open thread roots
   on descendant body blocks. Own threads and all replies are excluded; a root
   with `tine.resolved:: true` is excluded from this count. The chip expands the
-  existing surface fold. The count reads the comment index's roots
-  (`createFoldedThreadCount`): O(roots × depth) when a root or the structure
-  changes, nothing on a comment-free page. Typing in the folded block
+  existing surface fold. The total and changed counts share one reading of the
+  covering index's open descendant roots (`createFoldedOpenRoots`). This takes
+  O(roots × depth) when a root or the structure changes. Typing in the folded block
   reads none of its hidden descendants (0 foreign raw reads at 4, 16 and 64
   hidden children in the counter test); the native typing p95 budget above 64
   hidden children is 16 ms.
@@ -254,6 +253,8 @@ The root's message enumeration is O(thread blocks), with zero I/O or IPC;
 ordinary rows retain their existing owner and render budgets.
 Arrow navigation uses that message order, visiting each message's visible body
 before the next message, even when a reply is nested by hand under a body block.
+The document supplies the same direct message-body children to rendering and
+arrow navigation.
 Folding a body does not hide an independent dated message in the flat thread.
 
 These properties use the ordinary Markdown property / Org drawer writer and
@@ -321,8 +322,7 @@ Nothing in the graph changes.
 `comment/previous`) are palette commands and rebindable shortcuts with no default
 key. They walk one resolution scope's open threads in the order the margin draws
 them: `commentReview.ts` takes each parent block of the scope's comment index
-in turn and flattens its `groupCommentEntries` groups with `threadOrder` (anchor
-start, file order for ties, unresolved last). Resolved threads join only while the
+in turn and flattens the groups in passage order. Resolved threads join only while the
 page's **N resolved** control reveals them. That one list is also the order the
 cards, popover and sheet use, so no surface derives its own. The scope is a page,
 or one journal day; a step never crosses days, panes or windows. In a journal feed

@@ -1,5 +1,6 @@
-import { Show } from "solid-js";
-import { createFoldedThreadCount, createFoldedChangedThreadCount } from "../commentBelowCount";
+import { createMemo, Show } from "solid-js";
+import { createFoldedOpenRoots } from "../commentIndex";
+import { useSeenThread } from "../../seen/SeenHeader";
 import { commentMarginHidden } from "../commentMarginPref";
 import { t } from "../../i18n";
 
@@ -8,11 +9,10 @@ export function CommentBelowChip(props: { id: string; collapsed: boolean; expand
 }
 
 function FoldedCommentBelowChip(props: Parameters<typeof CommentBelowChip>[0]) {
-  // Reads the comment index: structure and membership, never the text (rounds 2-3).
-  const count = createFoldedThreadCount(() => props.id, () => true);
-  // Threads below with a message changed since the user last looked (DESIGN §12): the page's
-  // existing seen marks, no read of their own; 0 outside a git graph or a tracked page.
-  const changed = createFoldedChangedThreadCount(() => props.id, () => true);
+  const roots = createFoldedOpenRoots(() => props.id);
+  const count = createMemo(() => roots().length);
+  const seenChanged = useSeenThread();
+  const changed = createMemo(() => roots().filter(seenChanged).length);
   return <Show when={count() > 0}>
     <button type="button" class="comment-below-chip" classList={{ "comment-below-changed": changed() > 0 }}
       aria-label={changed() > 0 ? t("comment-below-changed-expand", { count: count(), changed: changed() }) : t("comment-below-expand", { count: count() })}
