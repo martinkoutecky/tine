@@ -6,7 +6,7 @@
 //! v0.5.10 (mldoc has no property parser in block content; the line is text).
 //! Invariant: I-2 (one bad file must not refuse the graph).
 
-use tine_core::doc::parse;
+use tine_text::doc::parse;
 
 const SHAPES: &[&str] = &[
     ">#+BEGIN_:\no::",

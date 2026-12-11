@@ -71,7 +71,7 @@ fn shapes(text: &str, doc: &Document, is_org: bool) -> Vec<&'static str> {
         if fence {
             continue;
         }
-        if tine_core::doc::is_unbulleted_heading_line(line.trim_end_matches('\r')) {
+        if tine_text::doc::is_unbulleted_heading_line(line.trim_end_matches('\r')) {
             heading = true;
         }
         if t.starts_with('|') {

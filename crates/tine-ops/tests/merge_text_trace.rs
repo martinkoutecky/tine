@@ -1626,7 +1626,7 @@ fn org_quote_preserves_clashing_property_reference_occurrences() {
                 panic!()
             };
             let doc = store.page(&id).unwrap().doc;
-            let block = tine_core::page_properties::property_projection(&doc.blocks[1].raw, true);
+            let block = tine_text::page_properties::property_projection(&doc.blocks[1].raw, true);
             for name in ["x", "category"] {
                 assert!(
                     block

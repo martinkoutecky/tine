@@ -560,7 +560,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
             .unwrap()
     };
     let owner = "title:: Owner\n- owner bytes\n";
-    let foreign = tine_core::doc::parse("- foreign document\n");
+    let foreign = tine_text::doc::parse("- foreign document\n");
     {
         let _writer = store.writing();
         let bytes = Some(Arc::from(owner.as_bytes()));
@@ -576,7 +576,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
         "REVIEW-3a4 #5: an owner publication installed a foreign Document"
     );
     let saved_body = "title:: Owner\n- saved\n  - child\n";
-    let mut saved = tine_core::doc::parse(saved_body);
+    let mut saved = tine_text::doc::parse(saved_body);
     saved.roots[0].uuid = "saved-root".into();
     saved.roots[0].children[0].uuid = "saved-child".into();
     {

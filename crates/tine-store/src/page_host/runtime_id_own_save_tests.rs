@@ -14,7 +14,7 @@ fn ids(blocks: &[BlockDto], into: &mut Vec<(String, String)>) {
     }
 }
 
-fn doc_ids(blocks: &[tine_core::doc::DocBlock], into: &mut Vec<(String, String)>) {
+fn doc_ids(blocks: &[tine_text::doc::DocBlock], into: &mut Vec<(String, String)>) {
     for block in blocks {
         into.push((block.uuid.to_string(), block.raw().to_owned()));
         doc_ids(&block.children, into);

@@ -531,11 +531,11 @@ fn preamble_prose_reads_as_the_outlines_block() {
         ];
         for text in &texts {
             let doc = match org {
-                true => crate::org::parse_org(text),
-                false => crate::doc::parse(text),
+                true => tine_text::org::parse_org(text),
+                false => tine_text::doc::parse(text),
             };
             let pre = doc.pre_block.as_deref().expect("prose is a pre-block");
-            let outline = crate::page_properties::preamble_block(pre, org).expect("prose");
+            let outline = tine_text::page_properties::preamble_block(pre, org).expect("prose");
             assert_eq!(outline.raw(), "Intro\nmore", "{text:?}");
             let reading = observe(text, format);
             assert_eq!(
@@ -598,9 +598,9 @@ fn observe_parses_the_document_once() {
         ("- k:: v\n  - kid\n- z\n", Format::Md),
         ("#+title: A\n* h :t:\n** k\n", Format::Org),
     ] {
-        let before = crate::doc::page_parse_calls();
+        let before = tine_text::doc::page_parse_calls();
         assert!(!observe(text, format).blocks.is_empty());
-        assert_eq!(crate::doc::page_parse_calls() - before, 1, "{text:?}");
+        assert_eq!(tine_text::doc::page_parse_calls() - before, 1, "{text:?}");
     }
 }
 

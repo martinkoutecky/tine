@@ -72,7 +72,7 @@ pub(crate) struct HomePage {
 impl HomePage {
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
-        let name = tine_core::doc::normalize_line_endings(name).replace('\n', " ");
+        let name = tine_text::doc::normalize_line_endings(name).replace('\n', " ");
         let mut leaf = tine_names::proposed_page_leaf(config, &name, tine_base::format::Format::Md);
         if leaf.len() > 255 {
             leaf = format!("export-{:x}.md", Sha256::digest(name.as_bytes()));
@@ -614,7 +614,7 @@ mod tests {
             1
         );
         let (_, source) = home.source(&corpus.pages, None).unwrap();
-        let document = tine_core::doc::parse(std::str::from_utf8(&source).unwrap());
+        let document = tine_text::doc::parse(std::str::from_utf8(&source).unwrap());
         let targets = document
             .roots
             .iter()
@@ -734,7 +734,7 @@ mod tests {
                     id: "pages/Public.md".into(),
                     name: "Public".into(),
                     kind: tine_names::PageKind::Page,
-                    document: Arc::new(tine_core::doc::parse(&text)),
+                    document: Arc::new(tine_text::doc::parse(&text)),
                 }],
             };
             let files = vec![("pages/Public.md".into(), Arc::new(text.into_bytes()))];

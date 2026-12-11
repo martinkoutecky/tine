@@ -750,7 +750,7 @@ struct page_host::Reloaded
 struct page_host::Opened
 struct page_host::PageMail
 struct page_host::DraftStatus
-enum page_host::PageRefusal
+enum store::PageRefusal
 enum page_host::DiskToken
 enum page_host::PageOperation
 enum page_host::StopState
@@ -819,17 +819,17 @@ fn host_write::plan
 fn host_write::pages
 # Refusal map (71 -> 74): feature refusals retain typed input and busy causes. The callers own page
 # labels and the command envelope. The store projects its rewrite checks.
-fn host_write::busy
-fn host_write::rename_refusal
-fn host_write::rename_unsaved
+fn feature_refusal::busy
+fn feature_refusal::rename_refusal
+fn feature_refusal::rename_unsaved
 fn host_write::rewrite_check
 fn host_write::rewrite_refusal
 # CLI window and host input failures share this diagnostic.
-fn host_write::unsaved_in_app
-fn host_write::unsaved_page
-fn host_write::draft_failed
+fn feature_refusal::unsaved_in_app
+fn feature_refusal::unsaved_page
+fn feature_refusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 17)
+## Re-exports (ceiling: 18)
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
 use crate::root_binding::BoundDirectory
@@ -837,7 +837,7 @@ use crate::storage_diag::DraftAdoptionReason
 # GX4 S4: typed parameters/results for the existing reader registration door.
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
-use crate::page_host::{ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,HostRead,HostReadError,Opened,PageHost,PageMail,PageOperation,PageRefusal,PublishedRevision,Reloaded,StopMode,StopState,Stopped,}
+use crate::page_host::{ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,HostRead,HostReadError,Opened,PageHost,PageMail,PageOperation,PublishedRevision,Reloaded,StopMode,StopState,Stopped,}
 use crate::edit_kind::EditKind
 use crate::file_kind::{is_asset_sidecar,is_graph_text}
 use crate::model::{not_utf8,parse_input_depth_within_limit,PARSE_INPUT_MAX_BYTES}
@@ -851,7 +851,7 @@ use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
 use transaction::refusal::Refusal
 use crate::publish::{PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
+use crate::store::{Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Day,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryEntry,InventoryScope,IrAnswer,IrRequest,LinkTarget,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # Card hB9Zjw: the inventory types moved beside their implementation in
 # store/inventory.rs (size ratchet seam); the same items, re-exported by store.
 use store::inventory::{Inventory,InventoryEntry,InventoryScope,LinkTarget}
@@ -860,3 +860,5 @@ use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its
 # source enum (size ratchet seam, as hB9Zjw); the same items, re-exported by store.
 use store::page_read::{DayDepth,DayDestination,DaySelection,PageRead,PageReadSource}
+# The same PageRefusal type, re-exported by store beside its producer.
+use store::page_refusal::PageRefusal

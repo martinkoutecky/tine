@@ -7,7 +7,7 @@
 mod binding;
 pub use binding::{
     ApplyRefusal, DiskToken, DraftOwnership, HostRead, HostReadError, Opened, PageHost, PageMail,
-    PageOperation, PageRefusal, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
+    PageOperation, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
 };
 pub use io::DraftStatus;
 #[cfg(test)]

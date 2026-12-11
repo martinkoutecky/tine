@@ -194,7 +194,7 @@ fn publication_evaluates_only_the_changed_journal_once() {
         let rel = "journals/2026_01_01.md";
         let slot = *pages.positions.get(rel).unwrap();
         let entry = pages.get(slot).unwrap().0.clone();
-        pages.set(slot, (entry, Arc::new(tine_core::doc::parse(body))));
+        pages.set(slot, (entry, Arc::new(tine_text::doc::parse(body))));
         take_work();
         let days = CalendarDays::capture(Some(graph), &Arc::new(pages), &[rel.into()]);
         let work = take_work();
@@ -214,7 +214,7 @@ fn publication_evaluates_only_the_changed_journal_once() {
 
 #[test]
 fn synthetic_10k_memory_and_enumeration_budget() {
-    let doc = Arc::new(tine_core::doc::parse("- content\n"));
+    let doc = Arc::new(tine_text::doc::parse("- content\n"));
     let pages = Arc::new(Pages::from(
         (0..10_000)
             .map(|i| {
