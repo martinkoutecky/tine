@@ -3,20 +3,16 @@
 import type { GraphVerificationProgress, GraphVerificationReport } from "./graphVerification";
 import type { ExecutionContext, FriendlyPageMatchScope, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
 import type {
-  BacklinkFilterContext,
   BacklinkFilterTarget,
   GraphMeta,
   PageDto,
   PageKind,
   PageEntry,
-  RefGroup,
-  BlockPreview,
-  TemplateDto,
   MergeDecision,
   PrintOpts,
   QueryExportSpec,
   QueryPublicationRequest,
-  Served,
+  WindowRead,
 } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
 import type { BackupInfo, CloneResult, Commands, DebugInfo, DiagnosticReport, DisplayKnownGraph, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, InstalledPluginRecord, JournalFilenameMigration, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, Orphan, OwnerProtectionIssue, PluginRegistryCacheLoad, Policy, RestoreReply, SyncStatus, TrayStatus } from "./ipc.gen";
@@ -41,6 +37,7 @@ export interface ConfirmOptions {
 export type FacetScope = { keys: true } | { key: string };
 
 type CommandResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
+type GraphReadResult<K extends keyof Commands> = Promise<WindowRead<Commands[K]["result"]>>;
 
 /** A window target before the facade resolves its path and batches the open. */
 export type OpenTarget = Pick<OpenPage, "name"> & {
@@ -133,15 +130,15 @@ export interface Backend {
    *  opens: times the store already holds (no stat, nothing persisted). */
   pageModified(): CommandResult<"page_modified">;
   pageBacklinkCounts(): CommandResult<"page_backlink_counts">;
-  journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): Promise<import("./types").JournalFeedPage>;
+  journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): GraphReadResult<"journal_feed_page">;
   /** Journal date-keys (yyyymmdd) whose page has real content. */
-  journalContentDays(): Promise<number[]>;
+  journalContentDays(): CommandResult<"journal_content_days">;
   /** Without `kind`, `name` is written text: the owner reads it with no kind (a copied address). */
-  getPage(name: string, kind?: "journal" | "page"): Promise<import("./types").PageRead | null>;
+  getPage(name: string, kind?: NonNullable<Commands["get_page"]["args"]["kind"]>): GraphReadResult<"get_page">;
   /** Open the written name's owner, exclusively create its file, or return an unwritten proposal. */
   createWrittenPage(name: Commands["create_written_page"]["args"]["name"]): CommandResult<"create_written_page">;
   /** One ordinal lookup and body read, with bounded path observation on a miss. */
-  journalDay(day: number): Promise<import("./types").JournalDayAnswer>;
+  journalDay(day: number): GraphReadResult<"journal_day">;
   resolvePage(name: string, kind: Commands["resolve_page"]["args"]["kind"]): CommandResult<"resolve_page">;
   /** The page header's alias group of `name` (D-20261019-AL1/AL2): its other
    *  names with no file of their own, and the other names a file claims.
@@ -197,18 +194,18 @@ export interface Backend {
   copyGuideIntoGraph(title: string, kind: "replace-page"): WireResult<"copy_guide_into_graph">;
   /** Persist the graph-local one-time Guide announcement flag. */
   setGuideAnnounced(announced: boolean): WireResult<"set_guide_announced">;
-  getBacklinks(name: string): Promise<Served<RefGroup[]>>;
+  getBacklinks(name: string): GraphReadResult<"get_backlinks">;
   /** Parser-owned visible-subtree/facet index for only the roots in an open
    *  Linked References filter. Ordinary backlink DTOs stay shallow. */
-  getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]): Promise<BacklinkFilterContext>;
-  getUnlinkedRefs(name: string): Promise<Served<RefGroup[]>>;
-  registerUnlinkedReference?(subscription: string, target: string | null, bindingGeneration: number): Promise<void>;
+  getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]): CommandResult<"get_backlink_filter_context">;
+  getUnlinkedRefs(name: string): GraphReadResult<"get_unlinked_refs">;
+  registerUnlinkedReference?(subscription: string, target: string | null, bindingGeneration: number): CommandResult<"register_unlinked_reference">;
   registerQuerySubscription?(subscription: string, request: QuerySubscription | null,
     bindingGeneration: number): CommandResult<"register_query_subscription">;
   /** Map of block uuid → number of blocks that reference it (the count badge). */
-  getBlockRefCounts(): Promise<Served<Record<string, number>>>;
+  getBlockRefCounts(): CommandResult<"block_ref_counts">;
   /** Blocks that reference block `uuid`, grouped by page (the referrers panel). */
-  getBlockReferrers(uuid: string): Promise<Served<RefGroup[]>>;
+  getBlockReferrers(uuid: string): GraphReadResult<"block_referrers">;
   /** Rename a page and update all [[refs]]/#tags across the graph. `mergeInto`
    *  is the confirmed path of the one file that holds `next`; the backend
    *  merges into it in one transaction and refuses if that changed, or if
@@ -422,7 +419,7 @@ export interface Backend {
    *  The optional receiver gets the original read's provenance even for absence;
    *  null means target validation rejected the path before selecting a source.
    *  Uses the same single page-read IPC. */
-  getPageByPath(path: string, source?: (value: import("./types").PageReadSource | null) => void): Promise<import("./types").PageRead | null>;
+  getPageByPath(path: string, source?: (value: Commands["get_page_by_path"]["result"]["source"]) => void): Promise<WindowRead<Commands["get_page_by_path"]["result"]["page"]>>;
   /** Append the blocks of `src` (graph-root-relative path) onto `dst`, then trash
    *  `src`: the file merge of two claimants of one name. */
   mergePages(src: string, dst: string, kinds: EditKinds, saveFirst?: string): CommandResult<"merge_pages">;
@@ -496,7 +493,7 @@ export interface Backend {
   /** Subscribe to the backend's `conflicts-changed` event (the derived
    *  conflict queue changed). Returns an unlisten fn. */
   onConflictsChanged(cb: () => void): Promise<() => void>;
-  search(query: string, limit: number, lane?: string): Promise<RefGroup[]>;
+  search(query: string, limit: number, lane?: string): GraphReadResult<"search">;
   /** One Rust-authoritative graph scan for bounded page and block hits. Page
    * membership defaults to names/aliases; content and both scan block text.
    * Each Display view sorts before its section limit, then sample caps that
@@ -519,13 +516,13 @@ export interface Backend {
   captureQuickSwitch(query: string, limit: number, transliteration?: boolean): Promise<PageEntry[]>;
   /** Every template; with `name`, at most the one graph-wide discovery picks
    * for that exact name, answered early when the graph's files settle it. */
-  listTemplates(name?: string): Promise<TemplateDto[]>;
+  listTemplates(name?: string): GraphReadResult<"list_templates">;
   /** Template names in discovery order, duplicates included; no insertion bodies. */
-  listTemplateNames(): Promise<string[]>;
-  resolveBlock(uuid: string): Promise<RefGroup | null>;
-  resolveBlocks(uuids: string[]): Promise<(RefGroup | null)[]>;
+  listTemplateNames(): CommandResult<"list_template_names">;
+  resolveBlock(uuid: string): GraphReadResult<"resolve_block">;
+  resolveBlocks(uuids: string[]): GraphReadResult<"resolve_blocks">;
   /** Explicit bounded subtree; ordinary resolution is intentionally shallow. */
-  previewBlock(uuid: string, maxNodes: number): Promise<BlockPreview | null>;
+  previewBlock(uuid: string, maxNodes: number): GraphReadResult<"preview_block">;
   readAsset(name: string, maxBytes: number): Promise<Uint8Array>;
   /** Native PDF range reads; browser/published backends retain their byte loader. */
   pdfAssetSource?(name: string, maxBytes: number, bindingGeneration: number): Promise<import("./pdf").PdfAssetSource>;

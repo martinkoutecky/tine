@@ -5184,6 +5184,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tine-base",
+ "ts-rs",
  "uuid",
  "web-time",
 ]

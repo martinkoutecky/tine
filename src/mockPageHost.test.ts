@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { PageMail } from "./document";
 import { RetiredGraph, type MockGraphSession } from "./mockGraph";
 import { mockPageHost, type PageHostGraph } from "./mockPageHost";
-import type { PageDto, PageRead } from "./types";
-import type { ResolvedWire } from "./ipc.gen";
+import type { PageDto } from "./types";
+import type { PageWire, ResolvedWire } from "./ipc.gen";
+import { wireBlockFixture } from "./tests/wireFixtures";
 
-const page = (raw: string): PageRead =>
+const page = (raw: string): PageWire =>
   ({ id: "pages/p.md", name: "p", kind: "page", title: "p", pre_block: null,
-    blocks: [{ id: "b", raw, collapsed: false, children: [] }], rev: "r1" }) as unknown as PageRead;
+    blocks: [{ id: "b", raw, collapsed: false, children: [], breadcrumb: [] }],
+    rev: "r1", format: "md", read_only: false, guide: false });
 
 /** A graph that keeps the last submitted page per path and each file's
  * version, as the core's memory graph does (its page reads carry no
@@ -19,7 +21,7 @@ function host(refuse = false, hold = false) {
   const submits: [number, number][] = [];
   const state = { resolved: { kind: "existing", id: "pages/p.md", others: [] } as ResolvedWire };
   const begin = (session: number) => {
-    const files = new Map<string, PageRead>([["pages/p.md", { ...page("original"), rev: null } as unknown as PageRead]]);
+    const files = new Map<string, PageWire>([["pages/p.md", { ...page("original"), rev: null }]]);
     const versions = new Map<string, number>();
     const version = (key: string) => versions.get(key) ?? 1;
     const wrote = (key: string) => versions.set(key, version(key) + 1);
@@ -34,13 +36,14 @@ function host(refuse = false, hold = false) {
       get retired() { return retired; },
       read: () => Promise.reject(new Error("no reads")),
       page: (path) => use(() => ({ page: files.get(path) ?? null, version: version(path) })),
-      journalDay: day => use(() => ({ page: null, journal: { day, proposed: false, unreadable: null } })),
+      journalDay: day => use(() => ({ source: null, page: null, journal: { day, proposed: false, unreadable: null } })),
       resolve: () => use(() => state.resolved),
       createWrittenPage: () => Promise.reject(new Error("no written creates")),
       submit: (key, dto) => use(() => {
         submits.push([session, version(key)]);
         if (refuse) return { refused: { reason: "read-only" as const, message: "no" } };
-        files.set(key, { ...(dto as PageRead), id: key });
+        files.set(key, { ...dto, id: key, rev: dto.rev ?? null, format: dto.format ?? "md",
+          read_only: dto.read_only ?? false, guide: dto.guide ?? false, blocks: dto.blocks.map(wireBlockFixture) });
         wrote(key);
         return { version: version(key) };
       }, hold),

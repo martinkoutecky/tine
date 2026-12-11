@@ -6,7 +6,8 @@ import { initParser } from "../../render/parse";
 import { resetStore } from "../../document";
 import { closeExportModal, openExportNodesModal } from "../../ui";
 import { clearTransientLayersForTest } from "../../transientLayers";
-import type { BlockDto, RefGroup } from "../../types";
+import type { RefGroup } from "../../types";
+import type { BlockDto } from "../../ipc.gen";
 import { testPublishedBackend } from "../../publishedBackend.methods.test.support";
 import { ReferenceExportChooser } from "./ReferenceExportChooser";
 
@@ -22,9 +23,9 @@ afterEach(() => {
 
 it.each(["embed", "query", "tine-query"].flatMap(macro => [false, true].map(reply => ({ macro, reply }))))("$macro exports a detached thread block (reply=$reply) labelled, and omits it on request", async ({ macro, reply }) => {
   const uuid = "6a1b2c3d-0000-4000-8000-000000000009";
-    const block: BlockDto & { comment: boolean } = {
+    const block: BlockDto = {
       id: uuid, raw: reply ? "REPLYMARKER" : "COMMENTMARKER\ntine.quote:: Body",
-      comment: true, collapsed: false, children: [],
+      comment: true, collapsed: false, children: [], breadcrumb: [],
     };
     const group = { page: "Source", kind: "page" as const, blocks: [block] };
     const query = macro === "tine-query" ? "task = 'TODO'" : "(task TODO)";

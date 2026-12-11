@@ -85,7 +85,7 @@ it.each(["route", "feed"] as const)("Settings Merge replaces the visible stray's
   let merged = false;
   vi.spyOn(backend(), "getPage").mockImplementation(async () => merged ? keeper : stray);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === stray.id ? merged ? null : stray : keeper);
-  vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => ({ pages: [merged ? keeper : stray],
+  vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => ({ upcoming: [], pages: [merged ? keeper : stray],
     next_before_day: null, done: true, as_of_day: localDayKey(), view_rev: "1" }));
   vi.spyOn(backend(), "listJournalConflicts").mockImplementation(async () => merged ? [] : [{ title: name, files: [
     { name: "2026-10-26.md", path: keeper.id, canonical: true, preview: "keeper" },

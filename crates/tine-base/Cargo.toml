@@ -9,6 +9,7 @@ license.workspace = true
 doctest = false
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
@@ -24,6 +25,7 @@ web-time = "1"
 uuid = { workspace = true, features = ["js"] }
 
 [features]
+ts = ["dep:ts-rs"]
 # Test-only hooks for downstream crates' tests: the cost counters, the EDN
 # observation projection and the EDN stream-read count. A shipped build never
 # enables it.

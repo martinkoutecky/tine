@@ -200,7 +200,7 @@ describe("carry chooses source days and persists through host moves", () => {
   const journal = (offset: number, blocks: BlockDto[]) => ({ ...page(title(offset), blocks), day: localDayKey(date(offset)) });
   const serveDays = (...pages: PageRead[]) => vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
     const page = pages.find(p => p.day === day) ?? null;
-    return { page: structuredClone(page), journal: { day, proposed: page?.proposed ?? false, unreadable: null } };
+    return { source: null, page: structuredClone(page), journal: { day, proposed: page?.proposed ?? false, unreadable: null } };
   });
 
   it("carryDaysBack skips absent days and moves every touched day into today", async () => {

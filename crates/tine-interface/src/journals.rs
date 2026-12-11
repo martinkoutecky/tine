@@ -14,10 +14,12 @@ use tine_store::{Area, Day, FileEntry, GraphRev, InventoryScope, Store, StoreErr
 /// A day-based page of the journal feed. The cursor records the last examined
 /// day, including a journal that disappeared between inventory and read.
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FeedPage<T> {
     pub pages: Vec<T>,
     /// Today's physical read or editable proposal when outside the feed window.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub today: Option<T>,
     /// Referenced future days, nearest first, first request only.
     pub upcoming: Vec<T>,
@@ -30,6 +32,7 @@ pub struct FeedPage<T> {
     /// `path: reason` for each journal this request skipped because it could
     /// not be listed or read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub unreadable: Vec<String>,
 }
 

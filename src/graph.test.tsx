@@ -38,7 +38,7 @@ const templateDay = 20260710;
 const templatePath = "journals/2026_07_10.md";
 function templateJournal(page: PageRead | null, title = "Jul 10th, 2026"): JournalDayAnswer {
   return {
-    page: { ...(page ?? { id: templatePath, name: title, kind: "journal", title, pre_block: null, blocks: [] }), day: templateDay },
+    source: null, page: { ...(page ?? { id: templatePath, name: title, kind: "journal", title, pre_block: null, blocks: [] }), day: templateDay },
     journal: { day: templateDay, proposed: page === null, unreadable: null },
   };
 }

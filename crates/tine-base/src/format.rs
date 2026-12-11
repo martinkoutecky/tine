@@ -9,6 +9,7 @@ use std::path::Path;
 /// files through `Config::preferred_format`.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
     /// Markdown page file.
