@@ -285,7 +285,7 @@ impl Store {
                 "export destination is inside the graph",
             )));
         }
-        let _writer = self.writer.lock().unwrap();
+        let _writing = self.writing();
         if self.is_closed() {
             return Err(failed(io::Error::new(
                 io::ErrorKind::BrokenPipe,
@@ -398,7 +398,7 @@ impl Store {
         replace: bool,
         emit: &mut dyn FnMut(&mut SiteWriter) -> Result<(), IoError>,
     ) -> Result<PublishReceipt, PublishFailed> {
-        let _writer = self.writer.lock().unwrap();
+        let _writing = self.writing();
         if self.is_closed() {
             return Err(PublishFailed {
                 cause: io::Error::new(io::ErrorKind::BrokenPipe, "store closed").into(),

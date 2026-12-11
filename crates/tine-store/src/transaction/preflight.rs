@@ -62,7 +62,6 @@ impl<'a> PagePlan<'a> {
                 names.push(id);
             }
         }
-        names.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         Ok(names)
     }
 

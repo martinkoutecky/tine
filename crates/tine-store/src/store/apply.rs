@@ -1,5 +1,6 @@
 //! Install final file observations, advance the index generation and publish
-//! the own change before the outside change, under the writer.
+//! the own change before the outside change. A landing starts from a write
+//! section ([`Writing::landing`]).
 use super::*;
 use crate::model::{content_rev, ModelMark};
 use crate::watch::Stamp;
@@ -7,7 +8,7 @@ use tine_core::doc::Document;
 
 type Landed = (FileId, ChangeKind, Option<FileRev>);
 
-/// One writer section's files on their way into the index. The caller holds the writer.
+/// One write section's files on their way into the index.
 #[must_use = "a landing that is not published leaves rows ahead of the snapshot"]
 pub(crate) struct Landing<'s> {
     store: &'s Store,
@@ -19,13 +20,12 @@ pub(crate) struct Landing<'s> {
     move_paths: Option<&'s [&'s FileId]>,
 }
 
-impl Store {
-    /// Start a landing: the model's position now decides later whether the
-    /// publication still has to move the generation. O(1).
-    pub(crate) fn landing(&self) -> Landing<'_> {
+impl<'s> Landing<'s> {
+    /// [`Writing::landing`]: only a write section starts one. O(1).
+    pub(super) fn start(store: &'s Store) -> Self {
         Landing {
-            store: self,
-            mark: self.graph.model_mark(),
+            store,
+            mark: store.graph.model_mark(),
             own: Vec::new(),
             outside: Vec::new(),
             observations: PublishedObservations::default(),
@@ -33,12 +33,14 @@ impl Store {
             move_paths: None,
         }
     }
+}
 
+impl Writing<'_> {
     /// A holder's publication of its page: its bytes (none: no file), the
     /// Document they were serialized from when it has one, and whether they
     /// are its own save. The index says whether that is a change. Returns
     /// the revision indexed; `Err` when the store has closed. At most one page
-    /// parse and one publication. The caller holds the writer.
+    /// parse and one publication.
     pub(crate) fn land_held(
         &self,
         key: &str,
@@ -48,21 +50,22 @@ impl Store {
         stamp: Option<Stamp>,
         writer_session: Option<u64>,
     ) -> Result<Option<FileRev>, ()> {
-        if self.is_closed() {
+        let store = self.store;
+        if store.is_closed() {
             return Err(());
         }
-        let graph = &self.graph;
+        let graph = &store.graph;
         let path = graph.root.join(id.as_str());
         let now = bytes.as_deref();
         let rev = now.map(FileRev::from_bytes);
         let cached = graph.cached_rev(&path);
         let text = now.and_then(|bytes| std::str::from_utf8(bytes).ok());
-        let pending = self.first_view_pending();
-        let deferred = pending.then(|| self.deferred_rev(&id)).flatten();
+        let pending = store.first_view_pending();
+        let deferred = pending.then(|| store.deferred_rev(&id)).flatten();
         // A new hold retired the page's rows (R1): the published snapshot still
         // knows it. So does a deferred save, and an own removal found it on disk.
         let known = cached.is_some()
-            || self.snapshot_knows(&path)
+            || store.snapshot_knows(&path)
             || deferred.as_ref().is_some_and(Option::is_some)
             || (pending && now.is_none() && own.is_some());
         let kind = match (known, now) {
@@ -78,8 +81,8 @@ impl Store {
         let stamps = stamp.map(|stamp| (id.clone(), stamp)).into_iter().collect();
         let Some(kind) = kind else {
             graph.transaction_clear_page_marker(&path);
-            let raced = self.watch.note_own_observed(&[(id, rev.clone())], &stamps);
-            self.watch.reconcile_raced(&raced);
+            let raced = store.watch.note_own_observed(&[(id, rev.clone())], &stamps);
+            store.watch.reconcile_raced(&raced);
             return Ok(rev);
         };
         // The holder takes its mark after installing the owner's row.
@@ -97,14 +100,14 @@ impl Store {
         // open. An owner's first reading defers and declines a checkpoint.
         if pending && own.is_none() && now.is_some() && deferred.is_none() {
             graph.publication_moved(landing.mark, || vec![path]);
-            self.defer_retired();
+            store.defer_retired();
             if kind == ChangeKind::Created
                 && tine_config::layout::contains(&graph.current_config().journals_dir, id.as_str())
             {
-                self.refresh_journal_names();
+                store.refresh_journal_names();
             }
-            let raced = self.watch.note_own_observed(&[(id, rev.clone())], &stamps);
-            self.watch.reconcile_raced(&raced);
+            let raced = store.watch.note_own_observed(&[(id, rev.clone())], &stamps);
+            store.watch.reconcile_raced(&raced);
             return Ok(rev);
         }
         landing.observations.stamps = stamps;

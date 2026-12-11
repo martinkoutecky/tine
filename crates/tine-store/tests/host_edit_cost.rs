@@ -300,7 +300,7 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
         );
         assert_eq!(large.files_written, 1, "the edit's one save");
         // PC-3 (s3b O6): the delivery's and dispatch's writer sections run
-        // under `driver::under_writer`, whose unwind containment adds no
+        // under `Writing::contain`, whose unwind containment adds no
         // read, write, stat, sync or parse. The exact path, from submit to
         // publication: the save compares its base inside the publication (a
         // read bounded by the base's length, not a full read) and reads the
