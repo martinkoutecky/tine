@@ -269,6 +269,38 @@ pub fn header_tokens_json(raw: &str, is_org: bool) -> String {
     serde_json::to_string(&block_regions::header_tokens(raw, is_org)).unwrap()
 }
 
+/// Authored display lines from the window's already parsed source offsets.
+/// The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
+/// O(block bytes and metadata ranges), no parse.
+#[wasm_bindgen]
+pub fn authored_body_json(
+    raw: &str,
+    is_org: bool,
+    metadata: &[u32],
+    marker_end: usize,
+    priority_start: usize,
+    priority_end: usize,
+) -> String {
+    use block_regions::Range;
+    use tine_core::render::authored::{body_lines, crumb_label};
+    let mut ranges: Vec<_> = metadata
+        .chunks_exact(2)
+        .map(|p| Range(p[0] as usize, p[1] as usize))
+        .collect();
+    ranges.sort_by_key(|range| range.0);
+    let byte = |at| editor_text::utf16_to_byte(raw, at);
+    let lines: Vec<_> = body_lines(
+        raw,
+        is_org,
+        byte(marker_end),
+        Range(byte(priority_start), byte(priority_end)),
+        ranges.into_iter(),
+    )
+    .collect();
+    let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
+    serde_json::to_string(&(&lines, (label != lines[0]).then_some(label))).unwrap()
+}
+
 /// Markdown page header (the parser's page properties, whether they are the
 /// whole text and its first stray line; see `block_regions::page_header`).
 /// O(preamble bytes); no I/O.

@@ -75,6 +75,22 @@ describe("page embed header (GH #439)", () => {
       expect(trail.querySelector(".page-ref")?.textContent).toBe("Source");
     } finally { setKnob(knob, undefined); dispose(); }
   });
+  it("uses the source's inline format for an ancestor before the embed page loads", async () => {
+    vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([
+      { page: "Org source", kind: "page", format: "org", blocks: [
+        { ...leaf("org-embed", "child"), breadcrumb: ["[[https://example.test][Org link]]", "…"] },
+      ] },
+    ] as never);
+    vi.spyOn(backend(), "setAppString").mockResolvedValue(undefined);
+    const knob = KNOBS.find(k => k.id === "embed-breadcrumbs")!;
+    setKnob(knob, true);
+    const { root, dispose } = await mountEmbed("embed ((org-embed))");
+    try {
+      const trail = root.querySelector(".embed-source-breadcrumb")!;
+      expect([...trail.querySelectorAll(".ref-crumb")].map(crumb => crumb.textContent)).toEqual(["Org link", "…"]);
+      expect(trail.querySelector('a[href="https://example.test"]')?.textContent).toBe("Org link");
+    } finally { setKnob(knob, undefined); dispose(); }
+  });
   describe("GH #779: every ancestor crumb of the embed trail opens that block", () => {
     const snapshot = () => ({ tabs: [{ history: [{ kind: "journals" as const }], pos: 0, pinned: false }], activeIndex: 0 });
     const mountTrail = async () => {

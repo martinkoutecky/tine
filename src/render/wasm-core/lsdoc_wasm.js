@@ -1134,6 +1134,35 @@ function __tine_raw_asset_rel_path(url) {
 }
 
 /**
+ * Authored display lines from the window's already parsed source offsets.
+ * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
+ * O(block bytes and metadata ranges), no parse.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {Uint32Array} metadata
+ * @param {number} marker_end
+ * @param {number} priority_start
+ * @param {number} priority_end
+ * @returns {string}
+ */
+function __tine_raw_authored_body_json(raw, is_org, metadata, marker_end, priority_start, priority_end) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray32ToWasm0(metadata, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.authored_body_json(ptr0, len0, is_org, ptr1, len1, marker_end, priority_start, priority_end);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  * @param {string} raw
  * @returns {boolean}
@@ -3069,6 +3098,7 @@ function __tineHandleMethods(Handle, Raw, name) {
 }
 export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
 export const asset_rel_path = __tineGuard("asset_rel_path", __tine_raw_asset_rel_path);
+export const authored_body_json = __tineGuard("authored_body_json", __tine_raw_authored_body_json);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);

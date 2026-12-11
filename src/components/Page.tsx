@@ -6,7 +6,7 @@ import { BlockList } from "../render";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, formatForBlock, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
+import { admitRead, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, rekeyPageIdentityByPath, followPageIdentity, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget } from "../document";
 import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
@@ -46,7 +46,7 @@ import { TodayTaskSummary } from "../references";
 import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
-import { crumbLineLabel, InlineText, PageRef } from "../render";
+import { AncestorCrumb, PageRef } from "../render";
 import { EmojiText } from "../render/emoji";
 import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
@@ -969,7 +969,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
                 onClick={(e) => open(aid, whereOf(e), { router })}
                 onAuxClick={(e) => linkAuxClick(e, () => open(aid, "background"))}
               >
-                <InlineText text={crumbLineLabel(docNode(aid).raw, formatForBlock(aid))} format={formatForBlock(aid)} />
+                <AncestorCrumb id={aid} />
               </a>
             </>
           )}

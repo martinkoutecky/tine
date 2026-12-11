@@ -2,7 +2,7 @@
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
 export { AstBody, BodySourceContext, calloutLead, renderBlocks } from "./body";
-export { crumbLineLabel } from "./block";
+export { AncestorCrumb } from "./AncestorCrumb";
 export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";
 export { PeekPopup } from "./PeekPopup";

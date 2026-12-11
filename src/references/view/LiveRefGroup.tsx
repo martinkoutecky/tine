@@ -19,7 +19,7 @@ import type { BlockDto, Format, PageKind, ReferenceBlockEvidence } from "../../t
 import { graphEpoch, graphMeta } from "../../graphSession";
 import { OccurrenceControls, ReferenceExcerptBlocks, occurrenceSelection } from "./ReferenceEvidence";
 import { editingId, startEditing } from "../../editorController";
-import { crumbLineLabel, InlineText } from "../../render";
+import { AncestorCrumb } from "../../render";
 import { LinkDepthContext } from "../../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
 import { readOr } from "../../resourceRead";
@@ -551,24 +551,19 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const groupedIds = () => displayed().ids;
   /** True when `id` starts a parent group, i.e. its breadcrumb is not a repeat. */
   const startsParentGroup = (id: string): boolean => displayed().starts.has(id);
-  interface Crumb { label: string; id?: string }
+  interface Crumb { label?: string; id?: string }
   // GH #643 (query trails): "…" is the elision marker, not block text.
-  const crumbLabel = (c: Crumb): JSX.Element => c.label === "…" && !c.id
+  const crumbLabel = (c: Crumb): JSX.Element => c.label === undefined && !c.id
     ? <>…</>
-    : <span class="ref-crumb-label"><InlineText text={c.label || "…"} format={sourceFormat()} /></span>;
+    : <span class="ref-crumb-label">{c.id ? <AncestorCrumb id={c.id} /> : <AncestorCrumb text={c.label!} format={sourceFormat()} />}</span>;
   const liveBreadcrumb = (id: string): Crumb[] | null => {
     if (!ready() || !liveNode(id)) return null;
-    const format = sourceFormat();
-    if (!format) return null;
-
     // The loaded source page is authoritative after hydration; never invent
     // ancestor IDs from result-row labels (src/render/blockTrail.ts).
     const trail = nearestAncestors(id);
     if (!trail) return null;
-    // Labels are markup, rendered inline like the block itself (OG block.cljs
-    // `breadcrumb`: `map-inline` over the title, no character cut); CSS caps width.
-    const tail = trail.ids.map((parent): Crumb => ({ id: parent, label: crumbLineLabel(docNode(parent)!.raw, format) }));
-    return trail.more ? [{ label: "…" }, ...tail] : tail;
+    const tail = trail.ids.map((parent): Crumb => ({ id: parent }));
+    return trail.more ? [{}, ...tail] : tail;
   };
   // A ref/query/embed group can render a block that ALSO lives in the main outline
   // of the same page (e.g. the journal agenda re-lists today's scheduled/deadline
@@ -801,7 +796,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
               if (!props.showBreadcrumb) return [];
               const all = liveBreadcrumb(id) ?? (dtoById(id)?.breadcrumb ?? []).map((label) => ({ label } as Crumb));
               const tail = all.slice(-3);
-              const next = all.length > 3 ? [{ label: "…" }, ...tail] : tail;
+              const next = all.length > 3 ? [{}, ...tail] : tail;
               // Identity resolution also observes other working-set loads.
               // Keep unchanged crumbs keyed so their inline bodies stay mounted.
               return previous && previous.length === next.length

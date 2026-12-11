@@ -5,8 +5,8 @@ import type { Format } from "./ast";
 import { MARKERS, headerTokens } from "../markers";
 import { acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy } from "../text";
 import { blockRegions, parserReady, type BlockRegions } from "./parse";
-import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import {
+  authored_body_json,
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
 } from "./wasm/lsdoc_wasm.js";
@@ -74,55 +74,32 @@ export function normalizeImplicitPageName(value: string): string {
   return trimmed.trim();
 }
 
-const authoredBodies = new WeakMap<BlockRegions, readonly string[]>();
+type AuthoredBody = readonly [lines: readonly string[], blankCrumb: string | null];
+const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
 
 /** Authored display lines from one raw block. The core supplies the header tokens and metadata
  * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
  * A one-line body without possible metadata uses the light header read. Other bodies are
  * projected once per retained block parse. */
-export function visibleBody(raw: string, format: Format): readonly string[] {
-  const parsed = parserReady() && (raw.includes("\n") || raw.includes(":")) ? blockRegions(raw, format) : undefined;
+function authoredBody(raw: string, format: Format): AuthoredBody {
+  const needsRegions = raw.includes("\n") || raw.includes(":");
+  const parsed = needsRegions ? blockRegions(raw, format) : undefined;
   const regions = parsed?.quarantined ? undefined : parsed;
   const cached = regions && authoredBodies.get(regions);
   if (cached) return cached;
-  // Recognize against the whole raw, as the source block does. Looking only at
-  // line one mistakes `TODO\nbody` for a task and misses leading blank lines.
   const { marker, priority } = headerTokens(raw, format, regions?.header);
-  const from = marker ? marker.end + (raw[marker.end] === " " ? 1 : 0) : 0;
-  // The accepted priority token (only whitespace can precede it) is facet, not body text.
-  const cut = priority && priority.start >= from
-    ? { start: priority.start, end: priority.end + (/\s/.test(raw[priority.end] ?? "") ? 1 : 0) }
-    : null;
-  let meta: number[][] = [];
-  if (regions) {
-    const toUtf16 = utf8ToUtf16Cursor(raw);
-    meta = [...regions.property_regions, ...regions.planning.map((token) => token.line), ...regions.drawers.map((drawer) => drawer.range)]
-      .sort((a, b) => a[0] - b[0])
-      .map(([start, end]) => [toUtf16(start), toUtf16(end)]);
-  }
-  let region = 0;
-  const lines: string[] = [];
-  let pos = 0;
-  for (const line of raw.split("\n")) {
-    const start = pos;
-    const end = start + line.length;
-    pos = end + 1;
-    if (end < from) continue; // before the header token (a skipped leading line)
-    while (region < meta.length && meta[region][1] <= start) region++;
-    if (start >= from && region < meta.length && meta[region][0] < pos) continue;
-    const head = Math.max(from - start, 0);
-    lines.push(cut && cut.start >= start && cut.start <= end
-      ? line.slice(head, cut.start - start) + line.slice(Math.min(cut.end, end) - start)
-      : line.slice(head));
-  }
-  if (lines.length === 0) lines.push("");
-  // Strip the heading prefix from the first line (`TODO ## x` keeps its heading after the marker).
-  const heading = format === "md" ? /^(#{1,6}) /.exec(lines[0]) : null;
-  if (heading) lines[0] = lines[0].slice(heading[1].length + 1);
-  const first = lines.findIndex((line) => line.trim() !== "");
-  const body = first === 0 ? lines : lines.slice(first);
+  if (!needsRegions && !marker && !priority && !raw.startsWith("#") && raw.trim()) return [[raw], null];
+  const metadata = regions
+    ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
+    : [];
+  const body = JSON.parse(authored_body_json(raw, format === "org", Uint32Array.from(metadata),
+    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0)) as AuthoredBody;
   if (regions) authoredBodies.set(regions, body);
   return body;
+}
+
+export function visibleBody(raw: string, format: Format): readonly string[] {
+  return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n");
 }
 
 /** Trimmed physical first line, retaining all authored syntax. */
@@ -150,4 +127,8 @@ export function authoredBlockExcerpt(raw: string, format: Format | null | undefi
 /** The line that labels a block as an ancestor in a breadcrumb: its first
  * visible body line, with inline markup kept, or `…` when that line is blank.
  * Formats one block body. */
-export function crumbLineLabel(raw: string, format: Format): string { return authoredBlockLine(raw, format, "…"); }
+export function crumbLineLabel(raw: string, format: Format): string {
+  if (!parserReady()) return literalBlockLine(raw) || "…";
+  const [lines, blank] = authoredBody(raw, format);
+  return blank ?? lines[0];
+}

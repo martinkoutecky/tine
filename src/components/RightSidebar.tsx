@@ -15,14 +15,14 @@ import { mobileDrawerMode } from "../viewportClass";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLayers";
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
-import { crumbLineLabel, InlineText } from "../render";
+import { AncestorCrumb } from "../render";
 import { nearestAncestors } from "../render/blockTrail";
 import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
-import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, formatForBlock, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
 import { blockPageTarget, pageTarget, stored, type PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "../render";
@@ -541,7 +541,7 @@ function BlockItem(props: {
                   <span class="crumb-sep">›</span>
                   <a class="rs-crumb" onMouseDown={linkMouseDown} onClick={(e) => openCrumb(aid, whereOf(e))}
                     onAuxClick={(e) => linkAuxClick(e, () => openCrumb(aid, "background"))}>
-                    <InlineText text={crumbLineLabel(docNode(aid)?.raw ?? "", formatForBlock(aid))} format={formatForBlock(aid)} />
+                    <AncestorCrumb id={aid} />
                   </a>
                 </>
               )}

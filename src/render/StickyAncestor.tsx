@@ -2,12 +2,10 @@
  * Only mounted parents register; IO reports boundary crossings, with no scroll
  * listener, page traversal, model-sized cache or per-frame JavaScript. Mount
  * costs O(rendered ancestor depth), label changes O(this block's text). */
-import { ErrorBoundary, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { newIntersectionObserver, windowOf } from "../windowRealm";
 import { revealOutlineBlock } from "../outlineViewport";
-import { crumbLineLabel } from "./block";
-import { InlineText } from "./inline";
-import { formatForBlock } from "../document";
+import { AncestorCrumb } from "./AncestorCrumb";
 import { stickyRow } from "../stickyGeometry";
 
 /** GH #643: above outline content (which stays at z-index 8 or below) and below
@@ -66,7 +64,7 @@ export function StickyAncestor(props: { id: string; raw: string }): JSX.Element 
           breadcrumb renders it (marks, links and block refs, not raw syntax). */}
       <span class="sticky-ancestor-toggle" aria-hidden="true" />
       <span class="sticky-ancestor-bullet" aria-hidden="true"><span class="sticky-ancestor-dot" /></span>
-      <span class="sticky-ancestor-label"><ErrorBoundary fallback={error => <span title={String(error)}>{crumbLineLabel(props.raw, formatForBlock(props.id))}</span>}><InlineText text={crumbLineLabel(props.raw, formatForBlock(props.id))} format={formatForBlock(props.id)} /></ErrorBoundary></span>
+      <span class="sticky-ancestor-label"><AncestorCrumb id={props.id} raw={props.raw} recoverInlineFailure /></span>
     </button>
   </div>;
 }

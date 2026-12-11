@@ -13,6 +13,8 @@ use lsdoc::ast::{Block, Inline, Span, Url};
 use tine_outline::block_text::text_format;
 use tine_text::{bound, BlockText};
 
+pub mod authored;
+
 /// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]):
 /// a line-leading Markdown inline-code span containing `::` is code, not block
 /// metadata. The tree's first node is the bullet/heading carrying the block

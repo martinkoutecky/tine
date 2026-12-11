@@ -6,6 +6,7 @@
 //! clauses are returned as diagnostics in `AdvancedResult`.
 
 use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
+use std::borrow::Cow;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{
@@ -170,12 +171,24 @@ fn collect_reference_matches<'a, M, T>(
     collect_matching_path(blocks, path, false, false, classify, materialize, out);
 }
 
-fn crumb_line_label(block: &DocBlock) -> (&str, &str) {
-    let line = block.visible_text().lines().next().unwrap_or("").trim();
-    match line.char_indices().nth(60) {
-        Some((cut, _)) => (&line[..cut], "…"),
-        None => (line, ""),
+fn crumb_line_label(block: &DocBlock) -> (Cow<'_, str>, &str) {
+    let mut label = tine_core::render::authored::block_crumb(
+        block.raw(),
+        block.is_org(),
+        &block.projection().regions,
+    );
+    // Keep the previous maximum UTF-8 payload before the ranked search
+    // bridge's whole-reply check, including the ellipsis.
+    const MAX_TEXT_BYTES: usize = 240;
+    if label.len() <= MAX_TEXT_BYTES {
+        return (label, "");
     }
+    let cut = label.floor_char_boundary(MAX_TEXT_BYTES);
+    match &mut label {
+        Cow::Borrowed(text) => *text = &text[..cut],
+        Cow::Owned(text) => text.truncate(cut),
+    }
+    (label, "…")
 }
 
 fn shallow_dto_estimated_bytes(block: &DocBlock, ancestors: &[&DocBlock]) -> usize {
@@ -261,7 +274,146 @@ pub(crate) fn crumb_line(b: &DocBlock) -> String {
     #[cfg(test)]
     CRUMB_LINES.with(|count| count.set(count.get().saturating_add(1)));
     let (head, end) = crumb_line_label(b);
-    [head, end].concat()
+    if end.is_empty() {
+        head.into_owned()
+    } else {
+        [head.as_ref(), end].concat()
+    }
+}
+
+#[cfg(test)]
+mod ancestor_crumb_tests {
+    use super::*;
+
+    #[test]
+    fn ancestor_crumbs_use_the_first_visible_authored_line() {
+        let rows = [
+            ("ordinary", false, "Ordinary **bold** [[Some page]]".into()),
+            (
+                "property first line",
+                false,
+                "status:: open\nBody after the property".into(),
+            ),
+            (
+                "only properties",
+                false,
+                "status:: open\npriority:: high".into(),
+            ),
+            ("empty", false, "".into()),
+            ("leading blank line", false, "\nAfter a blank line".into()),
+            ("heading", false, "## Heading text".into()),
+            (
+                "TODO with scheduled",
+                false,
+                "TODO [#A] Task text\nSCHEDULED: <2026-12-07 Mon>".into(),
+            ),
+            (
+                "Org drawer",
+                true,
+                "Org title\n:PROPERTIES:\n:key: value\n:END:".into(),
+            ),
+            ("Org property-like body", true, "Note:: see [[Foo]]".into()),
+            (
+                "code fence first line",
+                false,
+                "```js\nlet x = 1;\n```".into(),
+            ),
+            (
+                "long first line",
+                false,
+                format!("{}\nsecond line", "Long first line word ".repeat(20).trim()),
+            ),
+            (
+                "trailing spaces two lines",
+                false,
+                "Trailing spaces  \nnext".into(),
+            ),
+            ("trailing spaces one line", false, "Parent A  ".into()),
+            ("leading spaces", false, "  Parent A".into()),
+            ("leading and trailing", false, "  Parent A  ".into()),
+            (
+                "leading spaces after marker",
+                false,
+                "TODO   spaced task".into(),
+            ),
+            ("whitespace only", false, "   ".into()),
+            (
+                "whitespace then text line",
+                false,
+                "   \nsecond line".into(),
+            ),
+            ("org whitespace only", true, "   ".into()),
+        ];
+        let mut child = DocBlock::new("child");
+        child.uuid = "crumb-child".into();
+        let labels: std::collections::BTreeMap<_, _> = rows
+            .into_iter()
+            .map(|(name, org, raw): (_, _, String)| {
+                let mut block = DocBlock::new(raw);
+                block.set_org(org);
+                let hit = reference_result_dto(&child, &[&block]);
+                (
+                    name,
+                    (
+                        block.visible_text().to_owned(),
+                        hit.breadcrumb.into_iter().next().unwrap(),
+                    ),
+                )
+            })
+            .collect();
+        if let Some(path) = std::env::var_os("CRUMB_NATIVE_OUT") {
+            std::fs::write(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../..")
+                    .join(path),
+                serde_json::to_string_pretty(&labels).unwrap(),
+            )
+            .unwrap();
+        }
+        for (name, expected) in [
+            ("ordinary", "Ordinary **bold** [[Some page]]"),
+            ("property first line", "Body after the property"),
+            ("only properties", "…"),
+            ("empty", "…"),
+            ("leading blank line", "After a blank line"),
+            ("heading", "Heading text"),
+            ("TODO with scheduled", "Task text"),
+            ("Org drawer", "Org title"),
+            ("Org property-like body", "Note:: see [[Foo]]"),
+            ("code fence first line", "```js"),
+            ("trailing spaces two lines", "Trailing spaces  "),
+            ("trailing spaces one line", "Parent A  "),
+            ("leading spaces", "  Parent A"),
+            ("leading and trailing", "  Parent A  "),
+            ("leading spaces after marker", "  spaced task"),
+            ("whitespace only", "…"),
+            ("whitespace then text line", "second line"),
+            ("org whitespace only", "…"),
+        ] {
+            assert_eq!(labels[name].1, expected, "{name}");
+        }
+        assert_eq!(
+            labels["long first line"].1,
+            format!("{}…", &"Long first line word ".repeat(20)[..240])
+        );
+    }
+
+    #[test]
+    fn ancestor_crumb_bytes_are_charged_at_the_transport_bound() {
+        let mut block = DocBlock::new("child");
+        block.uuid = "crumb-child".into();
+        let title = "Long first line word ".repeat(6);
+        assert_eq!(crumb_line(&DocBlock::new(title.as_str())), title);
+        let ancestor = DocBlock::new(format!("a{}", "🙂".repeat(120)));
+        let dto = reference_result_dto(&block, &[&ancestor]);
+        let label = &dto.breadcrumb[0];
+        assert_eq!(label, &format!("a{}…", "🙂".repeat(59)));
+        assert_eq!(
+            shallow_dto_estimated_bytes(&block, &[&ancestor])
+                - shallow_dto_estimated_bytes(&block, &[]),
+            label.len()
+        );
+    }
 }
 
 /// Collect matching blocks across the graph, grouped by source page. Scans the

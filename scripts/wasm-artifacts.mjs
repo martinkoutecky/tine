@@ -34,7 +34,8 @@ export const wasmArtifacts = [
   // Shared visible tag names and source spans measured 1,697,049 parser bytes on the merge.
   // Page-header placement and replay in the outline kernel measured 1,704,928 parser bytes on the merge.
   // Sheet key identity batches carry the new-line fallback permission for space-named fields.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_713_039 },
+  // The shared authored line projection and its window bridge measured 1,717,895 parser bytes.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_719_895 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
@@ -42,7 +43,8 @@ export const wasmArtifacts = [
   // Page-header placement and replay in the outline kernel measured 4,951,298 core bytes on the merge.
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
   // Written-name Create and sheet key identity measured 4,960,537 core bytes on the merge.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_962_537 },
+  // Shared authored lines and native breadcrumb labels measured 4,970,530 core bytes.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_972_530 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

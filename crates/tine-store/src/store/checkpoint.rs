@@ -172,7 +172,8 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 45 (four-digit journal years): rebuild cached day claims, name indexes and
 // memoized answers that used to accept a short year in a yyyy field.
 // 46 (advanced query scope): rebuild memoized answers using resolved join scopes.
-pub(crate) const FORMAT: u32 = 46;
+// 47 (ancestor labels): rebuild memoized results with the shared breadcrumb.
+pub(crate) const FORMAT: u32 = 47;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.16";

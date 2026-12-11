@@ -379,7 +379,7 @@ impl DocBlock {
     }
 
     /// The block's *visible* text (original case): `raw` minus property/drawer
-    /// ranges. The body a reader sees — for breadcrumb labels and sort keys.
+    /// ranges. Used by search and sort keys.
     pub fn visible_text(&self) -> &str {
         self.projection().visible_text(&self.raw)
     }

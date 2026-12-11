@@ -24,6 +24,13 @@ export function absent_link_is_journal(name: string, file_format: string, title_
 export function asset_rel_path(url: string): string | undefined;
 
 /**
+ * Authored display lines from the window's already parsed source offsets.
+ * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
+ * O(block bytes and metadata ranges), no parse.
+ */
+export function authored_body_json(raw: string, is_org: boolean, metadata: Uint32Array, marker_end: number, priority_start: number, priority_end: number): string;
+
+/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  */
 export function block_may_have_logbook(raw: string): boolean;
@@ -431,6 +438,7 @@ export interface InitOutput {
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly asset_rel_path: (a: number, b: number) => [number, number];
+    readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];

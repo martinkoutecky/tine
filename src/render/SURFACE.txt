@@ -1,3 +1,4 @@
+AncestorCrumb  # why: draw an ancestor from its loaded block or result label; batch-crate-render
 AssetImage
 AstBody
 Block
@@ -21,7 +22,6 @@ RefBlocks
 Rendered
 SurfaceContext
 calloutLead
-crumbLineLabel  # why: the one line every ancestor crumb shows; batch-crate-render-R9
 detectMacro
 renderBlocks
 renderInlines

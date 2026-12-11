@@ -4,10 +4,10 @@ import { backend } from "../backend";
 import { pageIdentityKey } from "../pageIdentity";
 import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
-import { blockHasPageEmbed, formatForBlock, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
+import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { blockDtoExternalId } from "../blockIdentity";
 import { nearestAncestors } from "./blockTrail";
-import { crumbLineLabel } from "./block";
+import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext } from "./BlockView";
 import { bindOutlineSelection, createOutlineOwner } from "../actions";
 import { hostFolded } from "../components/macroFold";
@@ -16,7 +16,7 @@ import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget
 import { changed, pageChangeKey } from "../changeKeys";
 import { LiveRefGroup } from "../references";
 import { PageEmbedHeader } from "./PageEmbedHeader";
-import { InlineText, PageRef } from "./inline";
+import { PageRef } from "./inline";
 import { styleKnobValues } from "../styleKnobs";
 import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
@@ -166,7 +166,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
               <PageRef name={embedded()!.page} alias={embedded()!.page} />
               <Show when={sourceTrail()?.more || (!sourceTrail() && (embedded()!.blocks[0]?.breadcrumb?.length ?? 0) > 3)}><span class="ref-crumb-sep">›</span><span class="ref-crumb">…</span></Show>
               <Show when={sourceTrail()} fallback={
-                <For each={(embedded()!.blocks[0]?.breadcrumb ?? []).slice(-3)}>{(label) => <><span class="ref-crumb-sep">›</span><span class="ref-crumb"><InlineText text={label} /></span></>}</For>
+                <For each={(embedded()!.blocks[0]?.breadcrumb ?? []).slice(-3)}>{(label) => <><span class="ref-crumb-sep">›</span><span class="ref-crumb"><AncestorCrumb text={label} format={embedded()!.format} /></span></>}</For>
               }>
                 {/* GH #779: every ancestor crumb opens that block, at the shared link
                     destination (plain: here/zoom, Shift: sidebar, Ctrl/Cmd: tab, Alt:
@@ -182,7 +182,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                     event.stopPropagation();
                     if (!docNode(id)) return;
                     open(id, whereOf(event), { source: pane?.paneId, show: "ref" });
-                  }}><InlineText text={crumbLineLabel(docNode(id)?.raw ?? "", formatForBlock(id))} format={formatForBlock(id)} /></span></>}</For>
+                  }}><AncestorCrumb id={id} /></span></>}</For>
               </Show>
             </div>
           </Show>

@@ -1892,6 +1892,10 @@ pub fn tine_core::refs::renamed_site_name<'a>(&str, &'a std::collections::hash::
 pub fn tine_core::refs::same_page(&str, &str) -> bool
 pub fn tine_core::refs::url_has_origin(&str) -> bool
 pub mod tine_core::render
+pub mod tine_core::render::authored
+pub fn tine_core::render::authored::block_crumb<'a>(&'a str, bool, &'a tine_outline::block_regions::BlockRegions) -> alloc::borrow::Cow<'a, str>
+pub fn tine_core::render::authored::body_lines(&str, bool, usize, tine_outline::block_regions::Range, impl core::iter::traits::iterator::Iterator<Item = tine_outline::block_regions::Range>) -> impl core::iter::traits::iterator::Iterator<Item = alloc::borrow::Cow<'_, str>>
+pub fn tine_core::render::authored::crumb_label(alloc::borrow::Cow<'_, str>) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::render::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_core::render::builtin_macro(&str) -> &'static str
 pub fn tine_core::render::parse_block(&str, bool) -> tine_text::block::BlockText
