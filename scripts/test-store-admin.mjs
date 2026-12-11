@@ -17,15 +17,14 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const track = {
   track: "production",
   releases: [
-    { name: "0.9.3", status: "inProgress", versionCodes: ["9003"], userFraction: 0.2,
-      countryTargeting: { countries: ["CZ"], includeRestOfWorld: false } },
+    { name: "0.9.3", status: "inProgress", versionCodes: ["9003"], userFraction: 0.2 },
     { name: "0.8.4", status: "completed", versionCodes: ["8004"] },
     { name: "0.9.4", status: "draft", versionCodes: ["9004"] },
   ],
 };
-function rollout(vc, action, pct) {
+function rollout(vc, action, pct, input = track) {
   const r = spawnSync("jq", ["-c", "--arg", "vc", vc, "--arg", "action", action, "--arg", "pct", String(pct),
-    "-f", path.join(root, "scripts/play-rollout.jq")], { input: JSON.stringify(track), encoding: "utf8" });
+    "-f", path.join(root, "scripts/play-rollout.jq")], { input: JSON.stringify(input), encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : { error: r.stderr };
 }
 const byCode = (t) => Object.fromEntries(t.releases.map((r) => [r.versionCodes[0], r]));
@@ -33,24 +32,27 @@ const byCode = (t) => Object.fromEntries(t.releases.map((r) => [r.versionCodes[0
 let t = byCode(rollout("9003", "rollout", 50));
 assert.equal(t["9003"].userFraction, 0.5);
 assert.equal(t["9003"].status, "inProgress");
-assert.deepEqual(t["9003"].countryTargeting, track.releases[0].countryTargeting);
 assert.equal(t["8004"].status, "completed", "users outside a staged rollout keep the completed release");
 assert.equal(t["9004"].status, "draft");
 
 t = byCode(rollout("9003", "rollout", 100));
 assert.equal(t["9003"].status, "completed");
 assert.equal(t["9003"].userFraction, undefined);
-assert.equal(t["9003"].countryTargeting, undefined, "country targeting exists only on a staged release");
 assert.equal(t["8004"], undefined, "a completed release replaces the earlier completed one");
 assert.equal(t["9004"].status, "draft", "completing one release leaves a draft alone");
 
 t = byCode(rollout("9003", "halt", 0));
 assert.equal(t["9003"].status, "halted");
-assert.equal(t["9003"].countryTargeting, undefined);
 assert.equal(t["8004"].status, "completed");
 
 assert.match(rollout("8004", "rollout", 50).error, /is completed/);
 assert.match(rollout("8004", "halt", 0).error, /not a staged rollout/);
+const targeted = structuredClone(track);
+targeted.releases[0].countryTargeting = { countries: ["CZ"], includeRestOfWorld: false };
+assert.match(rollout("9003", "halt", 0, targeted).error, /country-targeted/, "a halt and resume must not widen an audience");
+const newer = structuredClone(track);
+newer.releases[2].status = "completed";
+assert.match(rollout("9003", "rollout", 100, newer).error, /newer release/, "completing must never replace a newer release");
 
 // --- Play and Microsoft Store: credentials never reach a command line or an artifact ------------------
 for (const file of ["play-admin.yml", "ms-store-admin.yml"]) {
@@ -82,7 +84,7 @@ globalThis.fetch = async (url, options) => {
   calls.push(m + " " + p);
   if (p === "/apps") {
     if (u.searchParams.get("filter[bundleId]") !== ${JSON.stringify(release.identifier)}) throw new Error("not the released app");
-    return ok([{ id: ${JSON.stringify(appId)}, attributes: { bundleId: ${JSON.stringify(release.identifier)} } }]);
+    return ok([{ id: ${JSON.stringify(appId)}, attributes: { bundleId: ${JSON.stringify(release.identifier)}, primaryLocale: s.primaryLocale || "en-US" } }]);
   }
   if (p.endsWith("/appStoreVersions") && m === "GET") {
     const want = u.searchParams.get("filter[versionString]");
@@ -94,11 +96,11 @@ globalThis.fetch = async (url, options) => {
   }
   if (p === "/builds") return ok(s.builds || []);
   if (p === "/appStoreVersions" && m === "POST") return ok({ id: "v-new", attributes: {} });
-  if (p.endsWith("/appStoreVersionLocalizations")) return ok([
+  if (p.endsWith("/appStoreVersionLocalizations")) return ok(s.localizations || [
     { id: "l-en", attributes: { locale: "en-US", whatsNew: null } },
     { id: "l-zh", attributes: { locale: "zh-Hans", whatsNew: "已翻译" } },
   ]);
-  if (p === "/reviewSubmissions" && m === "GET") return ok(s.open ? [{ id: "rs-open" }] : []);
+  if (p === "/reviewSubmissions" && m === "GET") return ok(s.open ? [{ id: "rs-open", attributes: { state: s.open === true ? "READY_FOR_REVIEW" : s.open } }] : []);
   if (p === "/reviewSubmissions" && m === "POST") return ok({ id: "rs-new" });
   if (p.endsWith("/items")) return ok(s.items || []);
   return ok({ id: "ok" });
@@ -137,14 +139,27 @@ r = asc("phased-pause", { versions: [{ ...live, phase: "INACTIVE" }] }, { APP_ST
 assert.notEqual(r.status, 0);
 assert.deepEqual(r.calls, reads(1));
 
-const build = [{ id: "b-60", attributes: { version: "0.9.4.60", processingState: "VALID", expired: false } }];
+for (const [command, from, ok] of [["phased-resume", "PAUSED", true], ["phased-resume", "ACTIVE", false],
+  ["phased-complete", "ACTIVE", true], ["phased-complete", "PAUSED", true], ["phased-complete", "COMPLETE", false]]) {
+  r = asc(command, { versions: [{ ...live, phase: from }] }, { APP_STORE_VERSION: "0.9.3" });
+  assert.equal(r.status === 0, ok, `${command} from ${from}: ${r.stderr}`);
+  assert.deepEqual(r.calls, ok ? [...reads(1), "PATCH /appStoreVersionPhasedReleases/p-0.9.3", `GET /apps/${appId}/appStoreVersions`] : reads(1));
+}
+
+r = asc("release", { versions: [{ ...live, state: "PENDING_DEVELOPER_RELEASE", phase: null }] }, { APP_STORE_VERSION: "0.9.3" });
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /no phased release/);
+assert.deepEqual(r.calls, reads(1), "a release without its 7-day phase is refused before the write");
+
+
+const build = [{ id: "b-60", attributes: { version: "0.9.4.60", processingState: "VALID", expired: false, buildAudienceType: "APP_STORE_ELIGIBLE" } }];
 const submitEnv = { APP_STORE_VERSION: "0.9.4", BUILD_NUMBER: "0.9.4.60", WHATS_NEW: "Fixes." };
 r = asc("submit", { versions: [live], builds: build }, submitEnv);
 assert.equal(r.status, 0, r.stderr);
 assert.deepEqual(r.calls, [
   "GET /apps", "GET /builds", `GET /apps/${appId}/appStoreVersions`, "GET /reviewSubmissions",
-  "POST /appStoreVersions", "PATCH /appStoreVersions/v-new/relationships/build",
-  "GET /appStoreVersions/v-new/appStoreVersionLocalizations", "PATCH /appStoreVersionLocalizations/l-en",
+  "POST /appStoreVersions", "GET /appStoreVersions/v-new/appStoreVersionLocalizations",
+  "PATCH /appStoreVersions/v-new/relationships/build", "PATCH /appStoreVersionLocalizations/l-en",
   "POST /appStoreVersionPhasedReleases", "POST /reviewSubmissions", "POST /reviewSubmissionItems",
   "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
 ], "submit: one write per step; a translated locale keeps its release notes");
@@ -159,6 +174,48 @@ assert.deepEqual(r.calls, ["GET /apps", "GET /builds", `GET /apps/${appId}/appSt
 r = asc("submit", { versions: [live, { versionString: "0.9.5", state: "PREPARE_FOR_SUBMISSION", created: "2026-12-01" }], builds: build }, submitEnv);
 assert.notEqual(r.status, 0);
 assert.match(r.stderr, /0\.9\.5 is still editable/);
+
+r = asc("submit", { versions: [live, { versionString: "0.9.4", state: "REJECTED", created: "2026-12-02" }], builds: build }, submitEnv);
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /0\.9\.4 is already REJECTED/, "a rejected version is answered in App Store Connect");
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")), "and nothing is written");
+
+// An existing draft: the notes are planned before any write. The primary language is en-GB; en-US holds
+// a translation, fr a copy of the previous primary notes, de nothing.
+const draft = { versionString: "0.9.4", state: "PREPARE_FOR_SUBMISSION", created: "2026-12-02" };
+const locales = [
+  { id: "l-gb", attributes: { locale: "en-GB", whatsNew: "Old." } },
+  { id: "l-us", attributes: { locale: "en-US", whatsNew: "US translation" } },
+  { id: "l-fr", attributes: { locale: "fr-FR", whatsNew: "Old." } },
+  { id: "l-de", attributes: { locale: "de-DE", whatsNew: "" } },
+];
+r = asc("submit", { versions: [live, draft], builds: build, primaryLocale: "en-GB", localizations: locales }, submitEnv);
+assert.equal(r.status, 0, r.stderr);
+assert.deepEqual(r.calls, [
+  "GET /apps", "GET /builds", `GET /apps/${appId}/appStoreVersions`, "GET /reviewSubmissions",
+  "GET /appStoreVersions/v-0.9.4/appStoreVersionLocalizations",
+  "PATCH /appStoreVersions/v-0.9.4/relationships/build",
+  "PATCH /appStoreVersionLocalizations/l-gb", "PATCH /appStoreVersionLocalizations/l-fr",
+  "PATCH /appStoreVersionLocalizations/l-de",
+  "POST /appStoreVersionPhasedReleases", "POST /reviewSubmissions", "POST /reviewSubmissionItems",
+  "PATCH /reviewSubmissions/rs-new", `GET /apps/${appId}/appStoreVersions`,
+], "notes go to the primary language and to empty or copied locales; the en-US translation is kept");
+
+r = asc("submit", { versions: [live, draft], builds: build, primaryLocale: "en-GB",
+  localizations: locales.filter((l) => l.id !== "l-gb") }, submitEnv);
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /no en-GB localization/);
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")), "a draft without its primary localization is refused before any write");
+
+r = asc("submit", { versions: [live, draft], builds: build, open: "UNRESOLVED_ISSUES" }, submitEnv);
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /UNRESOLVED_ISSUES; answer it in App Store Connect/);
+assert.ok(!r.calls.some((c) => !c.startsWith("GET")), "a submission Apple answered is left to App Store Connect");
+
+r = asc("submit", { versions: [live], builds: [{ ...build[0], attributes: { ...build[0].attributes, buildAudienceType: "INTERNAL_ONLY" } }] }, submitEnv);
+assert.notEqual(r.status, 0);
+assert.match(r.stderr, /INTERNAL_ONLY, not APP_STORE_ELIGIBLE/);
+assert.deepEqual(r.calls, ["GET /apps", "GET /builds"]);
 
 r = asc("submit", { versions: [live], builds: [] }, submitEnv);
 assert.notEqual(r.status, 0);

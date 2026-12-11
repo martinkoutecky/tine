@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "::error::version_code must be a number, e.g. 9003"; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[0-9]{1,10}$ ]] || { echo "::error::version_code must be a number of at most 10 digits, e.g. 9003"; exit 1; }
           VERSION_CODE=$((10#$VERSION_CODE))
           [[ "$TRACK" =~ ^[A-Za-z0-9:_-]+$ ]] || { echo "::error::track must be a track id such as production"; exit 1; }
           if [ "$ACTION" = rollout ]; then
