@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use crate::test_host_writer::HostWriter;
 use tine_names::PageId;
 use tine_pagehost::conflicts;
+use tine_store::WriteEngine;
 use tine_store::{ChangeKind, EditKind, Origin, Store};
 
 const PAGE: &str = "pages/Foo.md";

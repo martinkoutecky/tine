@@ -1463,6 +1463,7 @@ fn watch_external_assets(
 mod tests {
     use super::*;
     use crate::store::{OpenOptions, Store};
+    use crate::transaction::WriteEngine;
 
     #[test]
     fn refresh_reports_an_owner_that_drops_its_observation_reply() {

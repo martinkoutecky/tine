@@ -5,6 +5,7 @@
 //! host gives the host's bytes.
 use super::subgraph_tests::answers;
 use crate::model::file_source::MEMORY_ROOT;
+use crate::transaction::WriteEngine;
 use crate::{ChangeKind, FileRev, OpenOptions, Store, WatchMode, WholeGraph};
 use std::collections::BTreeMap;
 use std::io;

@@ -1,3 +1,4 @@
+use crate::transaction::WriteEngine;
 use crate::{Area, FaultPoint, OpenOptions, RenameMap, SaveBase, Store};
 use std::fs;
 use std::path::{Path, PathBuf};

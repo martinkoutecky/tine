@@ -5,6 +5,7 @@ use tine_names::{PageKind, Request};
 use tine_ops::pages;
 use tine_store::io_error::{MergeRefused, RealizationError};
 use tine_store::Store;
+use tine_store::WriteEngine;
 
 #[path = "cm_merge_body.rs"]
 mod body_redesign;

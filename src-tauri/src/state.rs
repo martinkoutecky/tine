@@ -785,6 +785,7 @@ pub(crate) fn capture_asset_slot(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_store::WriteEngine;
 
     #[test]
     fn off_ui_slow_read_yields_to_its_caller() {

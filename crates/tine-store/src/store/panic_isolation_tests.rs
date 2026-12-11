@@ -11,6 +11,7 @@ use crate::model::index_probe::TEST_ROW_PANIC_PATHS;
 use crate::model::{
     TEST_FULL_INDEX_PANIC_ROOTS, TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL,
 };
+use crate::transaction::WriteEngine;
 use std::fs;
 use std::sync::Arc;
 

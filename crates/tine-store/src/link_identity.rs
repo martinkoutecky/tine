@@ -3,6 +3,7 @@
 //! A concurrent creator wins via no-replace publication where the file system
 //! honours the flag. Crash before rename
 //! leaves no identity; crash after rename leaves the complete reusable identity.
+use crate::transaction::WriteEngine;
 use crate::{Area, Content, Store, StoreError, TxOutcome, Why};
 use std::path::Path;
 

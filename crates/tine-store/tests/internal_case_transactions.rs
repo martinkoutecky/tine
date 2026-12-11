@@ -1,3 +1,4 @@
+use crate::transaction::WriteEngine;
 use crate::{Store, Why};
 use std::fs;
 /// The retained case move on a case-folding volume: a failed step rolls back.

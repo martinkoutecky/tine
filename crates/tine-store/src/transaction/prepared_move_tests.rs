@@ -4,6 +4,7 @@
 //! write time. Threat scenarios: an external editor or sync delivery
 //! changes the page between the rename's plan and its write (base-revision
 //! guard), or a caller hands a proposal for bytes the file no longer holds.
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, MoveRewrite, RenameMap, Store, Why};
 use std::fs;
 use tine_base::format::Format;

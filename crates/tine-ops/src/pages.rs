@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 use tine_names::Request;
+use tine_store::WriteEngine;
 
 use tine_base::format::Format;
 use tine_core::refs;

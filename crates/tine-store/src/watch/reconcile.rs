@@ -774,6 +774,7 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transaction::WriteEngine;
     use tine_names::{PageKind, Request};
 
     #[cfg(unix)]
