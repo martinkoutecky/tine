@@ -1,10 +1,15 @@
-# The track update play-admin.yml commits for `rollout` and `halt` (tested by scripts/test-store-admin.mjs).
-# Input: the track as Play returns it. Arguments: $vc the release's version code, $action rollout|halt,
-# $pct 1..100. Only the named release changes, except that a release completed at 100% replaces the track's
-# earlier completed release. Tine's releases carry no country targeting; one that does is refused, so a halt
-# and resume can never widen its audience.
+# The track update play-admin.yml commits for `rollout` and `halt` (tested by scripts/test-store-admin.mjs), and
+# the one place that decides which releases the update keeps. Input: the track as Play returns it. Arguments: $vc
+# the release's version code, $action rollout|halt, $pct 1..100. Only the named release changes, except that a
+# release completed at 100% replaces the track's earlier completed release. Tine ships one bundle per release, so
+# a track with a multi-bundle release is left to the Play Console (completing could drop a bundle still serving
+# some devices), and so is a named release Play returns with country targeting. Completing retires the earlier
+# completed release, as the Console's completion does: which devices a release serves is settled when it is
+# created, and Tine's Android minSdk has been 24 since its first build.
 def mine: (.versionCodes // []) | index($vc);
 def code: (.versionCodes // []) | map(tonumber) | max // 0;
+if ([.releases[]? | select(mine)] | length) != 1 then error("the track has no single release with version code \($vc)") else . end |
+if any(.releases[]; (.versionCodes // []) | length > 1) then error("a release on this track has several bundles; change it in the Play Console") else . end |
 if any(.releases[]; mine and .countryTargeting != null) then error("release \($vc) is country-targeted; change it in the Play Console") else . end |
 if $action == "halt" then
   .releases |= map(if mine then
@@ -19,8 +24,12 @@ elif ($pct | tonumber) == 100 then
                    elif .status == "completed" then empty
                    else . end)
 else
+  .releases as $all |
   .releases |= map(if mine then
-    (if (.status == "inProgress" or .status == "halted" or .status == "draft")
+    (if .status == "halted" and .userFraction == null
+        and ($all | any(.[]; .status == "inProgress" and code > ($vc | tonumber)))
+     then error("release \($vc) was completed before it was halted and a newer rollout has started; Play resumes it only to 100%")
+     elif (.status == "inProgress" or .status == "halted" or .status == "draft")
      then .status = "inProgress" | .userFraction = (($pct | tonumber) / 100)
      else error("release \($vc) is \(.status); a staged percentage applies only to a draft, staged or halted release") end)
   else . end)

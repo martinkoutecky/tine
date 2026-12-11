@@ -1,19 +1,20 @@
 name: Google Play administration
 
 # Reads and changes the Google Play state of page.tine.app (tracks, releases, rollout)
-# through the Play Developer API. inspect changes nothing. rollout sets a release's staged
+# through the Play Developer API. inspect changes no release. rollout sets a release's staged
 # rollout percentage (100 completes it); halt stops a staged rollout. Which version goes
 # to the store, and when, is Martin's decision; this workflow only replaces the clicking. Authentication is Workload Identity Federation from this
 # workflow's OIDC token: no service-account key exists anywhere. The Google side
 # accepts only this repository (by id) in the `google-play` environment, whose
 # deployment policy allows master, release/* and v* tags. docs/ANDROID-RELEASE.md
-# describes the setup.
+# describes the setup. Every action opens a Play edit, which replaces any edit the service account
+# already had open, so this workflow is the account's only user and its runs never overlap.
 
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: inspect (changes nothing), rollout (set the staged rollout %), or halt
+        description: inspect (changes no release), rollout (set the staged rollout %), or halt
         required: true
         default: inspect
         type: choice
@@ -103,14 +104,13 @@ jobs:
           committed=
           trap '[ -n "$committed" ] || curl -fsS -X DELETE "${auth[@]}" "$api/edits/$edit" >/dev/null || true' EXIT
           curl -fsS "${auth[@]}" "$api/edits/$edit/tracks/$TRACK" > track.json
-          jq -e --arg vc "$VERSION_CODE" '[.releases[]? | select((.versionCodes // []) | index($vc))] | length == 1' track.json >/dev/null \
-            || { echo "::error::$TRACK has no single release with version code $VERSION_CODE"; jq . track.json; exit 1; }
           jq --arg vc "$VERSION_CODE" --arg action "$ACTION" --arg pct "${PERCENT:-0}" -f scripts/play-rollout.jq track.json > track-new.json
           echo "Before:"; jq -c '.releases[] | {name, status, versionCodes, userFraction}' track.json
           echo "After:";  jq -c '.releases[] | {name, status, versionCodes, userFraction}' track-new.json
           curl -fsS -X PUT "${auth[@]}" -H "Content-Type: application/json" --data @track-new.json "$api/edits/$edit/tracks/$TRACK" >/dev/null
           curl -fsS -X POST "${auth[@]}" "$api/edits/$edit:validate" >/dev/null
-          curl -fsS -X POST "${auth[@]}" "$api/edits/$edit:commit" >/dev/null
+          # A review already in progress is never cancelled: Play's default would cancel it and resend everything.
+          curl -fsS -X POST "${auth[@]}" "$api/edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null
           committed=1
           echo "Committed: $ACTION $VERSION_CODE on $TRACK${PERCENT:+ to $PERCENT%}"
 

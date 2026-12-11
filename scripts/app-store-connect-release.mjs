@@ -11,12 +11,14 @@
 //                     pause, resume or finish APP_STORE_VERSION's phased release
 // Every command checks the state it needs before its first write and refuses otherwise; the one
 // exception is a new version, whose localizations exist only once `submit` has created it. Each accepted
-// write is logged as it happens, so a later failure never hides a change the store already took.
+// write is logged as it happens, so a later failure never hides a change the store already took; a request
+// whose answer was lost may still have been taken. Rerunning the same command with the same inputs is the recovery:
+// each one reaches the same state or refuses before its first write.
 // Tested with a stubbed API by scripts/test-store-admin.mjs.
 
 import { appendFile } from "node:fs/promises";
 import { IDENTITIES } from "./lib/app-identity.mjs";
-import { app, list, query, request } from "./lib/app-store-connect.mjs";
+import { app, query, request } from "./lib/app-store-connect.mjs";
 
 const command = process.argv[2] || "inspect";
 const wantedVersion = process.env.APP_STORE_VERSION || "";
@@ -26,10 +28,22 @@ const whatsNew = process.env.WHATS_NEW || "";
 // Apple renamed appStoreState to appVersionState; read whichever the API returns.
 const stateOf = (version) =>
   version.attributes.appVersionState || version.attributes.appStoreState || "UNKNOWN";
-// States in which `submit` prepares and sends a version. READY_FOR_REVIEW: added to a review submission
+// A version is released (one of these states) or unfinished (any other state, unknown ones included).
+// `submit` prepares a version only in an editable state; READY_FOR_REVIEW means added to a review submission
 // that was not sent yet. A version Apple rejected is answered in App Store Connect, where its original
 // submission lives; submit refuses it.
+const RELEASED = new Set([
+  "READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION",
+  "REMOVED_FROM_SALE", "DEVELOPER_REMOVED_FROM_SALE",
+]);
 const EDITABLE = new Set(["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED"]);
+
+// A list a decision rests on is read whole, or the decision is refused.
+async function whole(path, params) {
+  const response = await request("GET", `${path}?${query(params)}`);
+  if (response.links?.next) throw new Error(`${path} has more than one page; cannot decide from part of it`);
+  return response.data;
+}
 
 const accepted = (what) => console.log(`accepted: ${what}`);
 
@@ -152,21 +166,27 @@ async function phased(appId, target) {
   accepted(`phased release of ${wantedVersion}: ${from} -> ${target}`);
 }
 
-// The release notes go to the app's primary language, and to every other locale whose notes are empty
-// or still a copy of the primary's previous notes; a translation keeps its own text.
+// The release notes go to the app's primary language and to every locale whose notes are empty. A locale
+// with its own text keeps it (text cannot tell a translation from a copy); the job lists each one it keeps.
 async function notesTargets(versionId, primaryLocale) {
-  const localizations = await list(`/appStoreVersions/${versionId}/appStoreVersionLocalizations`, {
+  const localizations = await whole(`/appStoreVersions/${versionId}/appStoreVersionLocalizations`, {
     "fields[appStoreVersionLocalizations]": "locale,whatsNew",
-    limit: "50",
+    limit: "200",
   });
-  const primary = localizations.find((item) => item.attributes.locale === primaryLocale);
-  if (!primary) {
+  if (!localizations.some((item) => item.attributes.locale === primaryLocale)) {
     throw new Error(`version ${wantedVersion} has no ${primaryLocale} localization (the app's primary language)`);
   }
-  const previous = primary.attributes.whatsNew || "";
-  return localizations.filter(
-    (item) => item === primary || !item.attributes.whatsNew || item.attributes.whatsNew === previous,
-  );
+  const target = (item) => item.attributes.locale === primaryLocale || !item.attributes.whatsNew;
+  return { targets: localizations.filter(target), kept: localizations.filter((item) => !target(item)) };
+}
+
+// The items of a review submission other than this version (null: not created yet).
+async function otherItems(submissionId, versionId) {
+  const items = await whole(`/reviewSubmissions/${submissionId}/items`, { include: "appStoreVersion", limit: "200" });
+  return {
+    items,
+    others: items.filter((item) => !versionId || item.relationships?.appStoreVersion?.data?.id !== versionId),
+  };
 }
 
 async function submit(appId, primaryLocale) {
@@ -175,7 +195,7 @@ async function submit(appId, primaryLocale) {
   if (!whatsNew.trim()) throw new Error("WHATS_NEW is required: the release notes users see");
 
   // Every check comes before the first write.
-  const builds = await list("/builds", {
+  const builds = await whole("/builds", {
     "filter[app]": appId,
     "filter[version]": wantedBuild,
     "filter[preReleaseVersion.platform]": "IOS",
@@ -192,12 +212,18 @@ async function submit(appId, primaryLocale) {
     throw new Error(`build ${wantedBuild} is ${build.attributes.buildAudienceType || "of unknown audience"}, not APP_STORE_ELIGIBLE`);
   }
 
-  // Apple allows one editable version at a time; reuse it only when it is this version.
+  // An update follows a released version, and only once every other version is released: Apple allows one
+  // unfinished version at a time, and a first version goes through App Store Connect.
   const rows = await versions(appId);
-  const editable = rows.find((row) => EDITABLE.has(stateOf(row.version)));
-  if (editable && editable.version.attributes.versionString !== wantedVersion) {
+  if (!rows.some((row) => RELEASED.has(stateOf(row.version)))) {
+    throw new Error("the app has no released iOS version; send the first version through App Store Connect");
+  }
+  const unfinished = rows.find(
+    (row) => row.version.attributes.versionString !== wantedVersion && !RELEASED.has(stateOf(row.version)),
+  );
+  if (unfinished) {
     throw new Error(
-      `version ${editable.version.attributes.versionString} is still editable (${stateOf(editable.version)}); finish or remove it first`,
+      `version ${unfinished.version.attributes.versionString} is still ${stateOf(unfinished.version)}; release or remove it first`,
     );
   }
   const existing = rows.find((row) => row.version.attributes.versionString === wantedVersion);
@@ -208,22 +234,22 @@ async function submit(appId, primaryLocale) {
   // An unsent review submission is reused, but only when it holds nothing but this version: Apple
   // reviews a submission's items as one group. A submission already sent, or one Apple answered with
   // unresolved issues, is handled in App Store Connect.
-  const open = await list("/reviewSubmissions", {
+  const open = await whole("/reviewSubmissions", {
     "filter[app]": appId,
     "filter[platform]": "IOS",
     "filter[state]": "READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES",
-    limit: "5",
+    limit: "200",
   });
   const busy = open.find((item) => item.attributes?.state !== "READY_FOR_REVIEW");
   if (busy) {
     throw new Error(`review submission ${busy.id} is ${busy.attributes?.state}; answer it in App Store Connect first`);
   }
+  if (open.length > 1) throw new Error(`${open.length} unsent review submissions; keep one in App Store Connect`);
   let items = [];
   if (open[0]) {
-    items = await list(`/reviewSubmissions/${open[0].id}/items`, { include: "appStoreVersion", limit: "20" });
-    const others = items.filter(
-      (item) => !existing || item.relationships?.appStoreVersion?.data?.id !== existing.version.id,
-    );
+    const found = await otherItems(open[0].id, existing?.version.id);
+    items = found.items;
+    const others = found.others;
     if (others.length) {
       throw new Error(
         `review submission ${open[0].id} already holds ${others.length} other item(s); submit or remove them in App Store Connect first`,
@@ -231,7 +257,7 @@ async function submit(appId, primaryLocale) {
     }
   }
 
-  let targets = existing ? await notesTargets(existing.version.id, primaryLocale) : null;
+  let notes = existing ? await notesTargets(existing.version.id, primaryLocale) : null;
 
   let version = existing?.version;
   if (version) {
@@ -252,7 +278,7 @@ async function submit(appId, primaryLocale) {
       })
     ).data;
     accepted(`version ${wantedVersion} created (manual release)`);
-    targets = await notesTargets(version.id, primaryLocale);
+    notes = await notesTargets(version.id, primaryLocale);
   }
 
   await request("PATCH", `/appStoreVersions/${version.id}/relationships/build`, {
@@ -260,7 +286,10 @@ async function submit(appId, primaryLocale) {
   });
   accepted(`build ${wantedBuild} attached`);
 
-  for (const localization of targets) {
+  for (const localization of notes.kept) {
+    console.log(`kept: ${localization.attributes.locale} release notes: ${JSON.stringify(localization.attributes.whatsNew)}`);
+  }
+  for (const localization of notes.targets) {
     await request("PATCH", `/appStoreVersionLocalizations/${localization.id}`, {
       data: {
         type: "appStoreVersionLocalizations",
@@ -306,6 +335,11 @@ async function submit(appId, primaryLocale) {
     });
     accepted(`version ${wantedVersion} added to review submission ${submission.id}`);
   }
+  // Apple submits whatever the submission holds, so check it again right before sending it.
+  const last = await otherItems(submission.id, version.id);
+  if (last.others.length || last.items.length !== 1) {
+    throw new Error(`review submission ${submission.id} no longer holds just version ${wantedVersion}; not submitted`);
+  }
   await request("PATCH", `/reviewSubmissions/${submission.id}`, {
     data: { type: "reviewSubmissions", id: submission.id, attributes: { submitted: true } },
   });
@@ -334,4 +368,10 @@ switch (command) {
   default:
     throw new Error(`unknown command ${command}`);
 }
-await report(appResource.id, `${command}${wantedVersion ? ` ${wantedVersion}` : ""}`);
+// The closing table never fails a command that already succeeded; for `inspect` it is the command.
+try {
+  await report(appResource.id, `${command}${wantedVersion ? ` ${wantedVersion}` : ""}`);
+} catch (error) {
+  if (command === "inspect") throw error;
+  console.log(`report unavailable: ${error.message}`);
+}
