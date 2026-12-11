@@ -10,14 +10,9 @@ import { msg } from "./i18n";
 // It's a per-machine display preference → persisted in localStorage, NOT in
 // config.edn (that's the graph config shared with OG Logseq over Syncthing).
 //
-// Routing: Ctrl +/-/0 zoom the interface whenever the PDF pane is not active,
-// and the PDF (its own render scale) when it is. The split is driven by
-// `activePane` (ui.ts) — this handler bails when the PDF pane is active, and
-// PdfViewer.onKeyZoom bails when it isn't.
 import { createSignal } from "solid-js";
 import { Webview, getCurrentWebview } from "@tauri-apps/api/webview";
 import { isTauri } from "./backend";
-import { activePane } from "./ui";
 import { platformKind } from "./platform";
 import { pushToast } from "./toasts";
 import { onEachWindow, requestFrame } from "./windowRealm";
@@ -126,13 +121,13 @@ export function decideWheelZoomGesture(
   };
 }
 
-/** Install capture-phase Ctrl/Cmd +/-/0 zoom keys whenever activePane is not
- * PDF, regardless of actual notes focus. Matching keys prevent default WebView
- * zoom; the PDF pane owns its keys. Returns an uninstaller. O(1) per event. */
-export function installInterfaceZoomKeys(): () => void {
+/** Install the capture-phase zoom keys across registered windows. In notes
+ * mode, matching keys prevent default WebView zoom. Returns an uninstaller.
+ * O(1) per event. */
+export function installInterfaceZoomKeys(activePane: () => "notes" | "pdf"): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    if (activePane() === "pdf") return; // PDF pane focused → it zooms the PDF
+    if (activePane() === "pdf") return;
     if (e.key === "=" || e.key === "+") {
       e.preventDefault();
       zoomIn();

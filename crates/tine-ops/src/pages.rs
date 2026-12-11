@@ -98,7 +98,7 @@ pub fn source_path_for_os_handoff(
         })
 }
 
-use tine_store::host_write::{busy, rename_refusal};
+use tine_store::feature_refusal::{busy, rename_refusal};
 use tine_store::io_error::{
     commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
 };

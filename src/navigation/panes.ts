@@ -1,26 +1,26 @@
 import { createSignal } from "solid-js";
 import {
   createPaneRouter, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  resolvePageTarget, reusableTab, scheduleSessionSave, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  reusableTab, tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
 } from "./router";
+import { resolvePageTarget } from "../pageTargetResolution";
 import { blockPageTarget, pageTarget, stored, type Route, type PageFollower, type PageLocation, type PdfRoute } from "../routeTypes";
 import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
-import { registerPaneFocusSetter } from "../ui";
 import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
-import { installRouterBridge } from "../routerBridge";
 import { clearSelection } from "../actions";
 import { journalTitle, appNow } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "../viewportClass";
 import {
+  exitPaneSelect,
   nearestPane,
   nearestPaneInDirection,
   takeBlockSelectionForPaneReturn,
   type PaneDirection,
 } from "../paneSelect";
 import { graphScopedSignal } from "../binding";
-import { MAIN_WINDOW_ID, activeWindowId, setActiveWindowId, windowById, windowIdOf } from "../windowRealm";
+import { MAIN_WINDOW_ID, activeWindowId, onEachWindow, setActiveWindowId, windowById, windowIdOf, windowOf } from "../windowRealm";
 
 export type LayoutNode =
   | {
@@ -462,6 +462,42 @@ export function focusPane(paneId: string) {
   paneRouter(paneId).activateCurrentRoute();
 }
 
+const [zoomPane, setZoomPane] = createSignal<"notes" | "pdf">("notes");
+
+/** The last DOM focus target for zoom keys. O(1); defaults to notes. */
+export function activePane(): "notes" | "pdf" {
+  return zoomPane();
+}
+
+/** Track foreground interactions in every registered window. Returns the listener cleanup. */
+export function installPaneFocusTracking(): () => void {
+  const update = (e: Event) => {
+    const target = e.target as Element | null;
+    const container = target?.closest?.("[data-pane-id]") ?? null;
+    // Overlays retain pane focus. An outside pointer press selects that window's default pane.
+    if (e.type === "focusin" && !container) return;
+    const paneId = container?.getAttribute("data-pane-id") ?? null;
+    const windowId = windowIdOf(windowOf(e)) ?? MAIN_WINDOW_ID;
+    focusPane(paneId ?? (windowId === MAIN_WINDOW_ID ? "main" : firstPaneId(layoutRoot(windowId)) ?? "main"));
+    setZoomPane(paneId === "pdf" ? "pdf" : "notes");
+  };
+  const pointerdown = (e: Event) => {
+    exitPaneSelect();
+    // Background-tab presses and global chrome controls keep the pane they target.
+    if ("button" in e && e.button === 1) return;
+    if ((e.target as Element | null)?.closest?.("[data-pane-focus-neutral]")) return;
+    update(e);
+  };
+  return onEachWindow((win) => {
+    win.addEventListener("pointerdown", pointerdown, true);
+    win.addEventListener("focusin", update, true);
+    return () => {
+      win.removeEventListener("pointerdown", pointerdown, true);
+      win.removeEventListener("focusin", update, true);
+    };
+  });
+}
+
 function finishMovedTab(sourcePaneId: string, targetPaneId: string, moved: { emptied: boolean }) {
   focusPane(targetPaneId);
   if (moved.emptied) {
@@ -819,12 +855,6 @@ installHistoryRouteContextAdapter({
   capture: () => ({ paneId: focusedRouter().paneId, route: { ...focusedRouter().route() } }),
   restore: restoreHistoryRouteContext,
 });
-installRouterBridge({
-  route: () => focusedRouter().route(),
-  scheduleSessionSave,
-  openPageTarget: (target) => focusedRouter().openPageTarget(target),
-  resolvePageTarget,
-});
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => {
   if (r.kind !== "journals") return false;
@@ -836,12 +866,3 @@ installNavigationInterceptor((paneId, r) => {
   return false;
 });
 registerPaneRouteProvider(activePaneRoutes);
-// Pointer/focus-driven pane changes are genuine foreground activations. Raw
-// setFocusedPaneId remains for restore/preload/layout construction, which must
-// not rewrite RECENT merely because a saved session was reconstructed.
-registerPaneFocusSetter((paneId, win) => {
-  const windowId = windowIdOf(win) ?? MAIN_WINDOW_ID;
-  // A click outside every pane keeps the window's own default: "main" in the
-  // main window, the window's first pane in a workspace window.
-  focusPane(paneId ?? (windowId === MAIN_WINDOW_ID ? "main" : firstPaneId(layoutRoot(windowId)) ?? "main"));
-});

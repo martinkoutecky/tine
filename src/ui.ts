@@ -8,7 +8,7 @@ import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
 import { isMobilePlatform } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
-import { createEffect, createRoot, createSignal, useContext } from "solid-js";
+import { createEffect, createRoot, createSignal } from "solid-js";
 import type { PageKind } from "./types";
 import type { OwnedPluginBlockSnapshot } from "./plugins";
 import type { OwnedOccurrence } from "./references";
@@ -16,13 +16,11 @@ import { backend } from "./backend";
 import { setFocusFullscreen } from "./focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
-// Zoom is route state; these are call-time only, so the ui↔router cycle is safe.
-import { route, scheduleSessionSave, openPageTarget, resolvePageTarget } from "./routerBridge";
+import { resolvePageTarget } from "./pageTargetResolution";
+import { scheduleSessionSave } from "./sessionPersistence";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { file, pageTarget, parseBlockPos, type PageFollower, type PageLocation, type PageTarget } from "./routeTypes";
-import { PaneContext } from "./paneContext";
-import { exitPaneSelect } from "./paneSelect";
 import { clearDrawerOpener, captureDrawerOpener, restoreDrawerFocus, type DrawerSide } from "./mobileDrawers";
 import { mobileDrawerMode } from "./viewportClass";
 import { forgetDeletedFavorite } from "./favorites";
@@ -32,7 +30,7 @@ import { pref, setPref, type PrefValue } from "./prefs";
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference } from "./themePreference";
 export type { ThemePreference } from "./themePreference";
 import { theme, setAppearancePreference } from "./themePreference";
-import { isHTMLElementNode, onEachWindow, windowOf } from "./windowRealm";
+import { isHTMLElementNode } from "./windowRealm";
 import { sameSidebarQuery, sidebarQueryKey, validSidebarQuery, type SidebarQuery } from "./sidebarQuery";
 export type { SidebarQuery };
 
@@ -197,9 +195,9 @@ export async function refreshJournalConflicts(): Promise<void> {
 // sidebar badge, the Conflicts route and the in-page resolver carry the standing
 // inventory; like master, only a copy that ARRIVES mid-session is announced. ---
 /** Fetch the backend's derived conflict inventory (never stored). With
- *  `notify === "new"`, toast for sync copies that newly arrived. A failed read
+ *  a Review action, toast for sync copies that newly arrived. A failed read
  *  keeps the last successful inventory and reports its failure. */
-export async function refreshSyncConflicts(notify: "new" | false = false): Promise<void> {
+export async function refreshSyncConflicts(review?: (target: PageTarget) => void): Promise<void> {
   const owner = bindingOwner();
   const episode = beginConflictRefresh();
   try {
@@ -209,12 +207,12 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
     setConflictInventory(result.value);
     if (result.value.unreadable?.length) reportUnreadableFiles(result.value.unreadable);
     const arrived = result.value.queue.filter((c) => c.source === "sync-copy" && !previous.has(c.id));
-    if (notify === "new" && arrived.length) {
+    if (review && arrived.length) {
       const first = arrived[0];
       const toastId = pushToast(
         msg("ui-sync-conflicts", { count: arrived.length }),
         "info",
-        { sticky: true, action: { label: msg("ui-review"), run: () => openPageTarget(file(first.page_path, first.page_name, first.kind)) },
+        { sticky: true, action: { label: msg("ui-review"), run: () => review(file(first.page_path, first.page_name, first.kind)) },
           onDismiss: () => forgetArrivalNotice(toastId) }
       );
       trackArrivalNotice(toastId, arrived.map((conflict) => conflict.id));
@@ -224,23 +222,8 @@ export async function refreshSyncConflicts(notify: "new" | false = false): Promi
   }
 }
 
-// --- which content pane is focused. Drives Ctrl+/- zoom routing (notes → whole
-// interface, pdf → the PDF's own scale). Transient session state, not persisted. ---
-export const [activePane, setActivePane] = createSignal<"notes" | "pdf">("notes");
-/** `paneId` null = an interaction outside every pane of `win` (the window it
- * happened in decides the default pane, src/navigation/panes.ts). */
-let paneFocusSetter: ((paneId: string | null, win: Window) => void) | undefined;
-export function registerPaneFocusSetter(setter: (paneId: string | null, win: Window) => void) {
-  paneFocusSetter = setter;
-}
-/** Track the focused pane from clicks / focus moves. Capture-phase so it sees
- *  every interaction regardless of stopPropagation downstream. The notes pane is
- *  the default — anything outside the PDF pane (editor, sidebar, chrome) counts as
- *  "notes" for zoom purposes. Also owns one native launch-backup subscription,
- *  reports only this graph binding's failures, and disposes late registration.
- *  Cost O(1) per event, O(failures during graph open) on binding publication.
- *  Returns an uninstaller for both subscriptions. */
-export function installPaneTracker(): () => void {
+/** Report native launch-backup failures for their owning graph binding. */
+export function installBackupFailureFeedback(): () => void {
   let alive = true;
   let stopBackup: (() => void) | undefined;
   type BackupFailure = { bindingGeneration: number; failure: string };
@@ -268,54 +251,10 @@ export function installPaneTracker(): () => void {
     if (result.kind === "current") { if (alive) stopBackup = result.value; else result.value(); }
   })
     .catch((error) => { if (alive) reportUiFailure("backup-feedback", error); });
-  const update = (e: Event) => {
-    const t = e.target as Element | null;
-    const container = t?.closest?.("[data-pane-id]") ?? null;
-    // Focus landing OUTSIDE any pane (the Ctrl+K / palette input, dialogs —
-    // they are global overlays) must NOT steal pane focus: the overlay is
-    // pane-neutral and the command it runs targets focusedPaneId(). The old
-    // "?? main" default reset pane focus on EVERY switcher open, so palette
-    // splits and Ctrl+K picks always landed in "main" (Martin's Jul 8
-    // wrong-pane report). Deliberate pointer clicks outside keep the old
-    // default: "main" in the main window, the window's own first pane in a
-    // workspace window.
-    if (e.type === "focusin" && !container) return;
-    const paneId = container?.getAttribute("data-pane-id") ?? null;
-    paneFocusSetter?.(paneId, windowOf(e));
-    setActivePane(paneId === "pdf" ? "pdf" : "notes");
-  };
-  const pointerdown = (e: Event) => {
-    // Any click exits pane-select (standard modal behavior); without this the
-    // mode goes stale — the ring lingers and, worse, its keyboard handler
-    // would still be armed after the user clicks off to do something else.
-    exitPaneSelect();
-    // A middle-click is a background-tab gesture, not a pane activation. Keep
-    // the pane that was already active so links in another pane or the sidebar
-    // open their background tab there (GH #87). Target anchors also prevent the
-    // middle-button default focus so a following focusin cannot undo this.
-    if ("button" in e && (e as PointerEvent).button === 1) return;
-    // Global chrome can still target the pane the user last focused. Back,
-    // Forward, Search, and Journals all call the focused-router facade; letting
-    // this capture-phase pointer event fall through would retarget to `main`
-    // before their click handler runs, making right-pane history look dead.
-    // Ordinary outside-pane clicks keep the deliberate main fallback below.
-    const target = e.target as Element | null;
-    if (target?.closest?.("[data-pane-focus-neutral]")) return;
-    update(e);
-  };
-  const stopWindows = onEachWindow((win) => {
-    win.addEventListener("pointerdown", pointerdown, true);
-    win.addEventListener("focusin", update, true);
-    return () => {
-      win.removeEventListener("pointerdown", pointerdown, true);
-      win.removeEventListener("focusin", update, true);
-    };
-  });
   return () => {
     alive = false;
     stopBackup?.();
     stopPending();
-    stopWindows();
   };
 }
 
@@ -761,15 +700,6 @@ export function openFormulaEditor(target: FormulaEditorTarget) {
 }
 export function closeFormulaEditor() {
   setFormulaEditor(null);
-}
-
-// Block zoom: focus a single block's subtree (click its bullet). Zoom is part of
-// the active tab's ROUTE (the block's stable uuid) — so it's per-tab, joins the
-// back/forward history, and a block can be opened pre-zoomed in its own tab
-// (middle-click a bullet). zoomedBlock derives from the current route.
-export function zoomedBlock(): string | null {
-  const r = useContext(PaneContext)?.router.route() ?? route();
-  return r.kind === "page" ? r.block ?? null : null;
 }
 
 // Right sidebar: a stack of items opened for reference (shift-click anything).

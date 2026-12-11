@@ -2,6 +2,13 @@ pub mod tine_store
 pub use tine_store::DraftAdoptionReason -> tine_files::storage_diag::DraftAdoptionReason
 pub use tine_store::EditKind -> tine_outline::edit_kind::EditKind
 pub use tine_store::edit_kind -> tine_outline::edit_kind
+pub mod tine_store::feature_refusal
+pub fn tine_store::feature_refusal::busy(core::option::Option<&'static str>) -> std::io::error::Error
+pub fn tine_store::feature_refusal::draft_failed(&std::io::error::Error) -> bool
+pub fn tine_store::feature_refusal::rename_refusal(std::io::error::Error, impl core::ops::function::FnOnce(&str) -> std::io::error::Error) -> std::io::error::Error
+pub fn tine_store::feature_refusal::rename_unsaved(alloc::string::String) -> std::io::error::Error
+pub fn tine_store::feature_refusal::unsaved_in_app(core::option::Option<&str>) -> alloc::string::String
+pub fn tine_store::feature_refusal::unsaved_page(&std::io::error::Error) -> core::option::Option<&tine_names::identity::PageId>
 pub mod tine_store::file_kind
 pub fn tine_store::file_kind::case_only(&tine_names::identity::FileId, &tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::fold_entry_name(&str) -> alloc::string::String
@@ -10,17 +17,11 @@ pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) ->
 pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
-pub fn tine_store::host_write::busy(core::option::Option<&'static str>) -> std::io::error::Error
-pub fn tine_store::host_write::draft_failed(&std::io::error::Error) -> bool
 pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
 pub fn tine_store::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::HostOp>
-pub fn tine_store::host_write::rename_refusal(std::io::error::Error, impl core::ops::function::FnOnce(&str) -> std::io::error::Error) -> std::io::error::Error
-pub fn tine_store::host_write::rename_unsaved(alloc::string::String) -> std::io::error::Error
 pub fn tine_store::host_write::rewrite_check(&std::io::error::Error) -> core::option::Option<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>>
 pub fn tine_store::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
-pub fn tine_store::host_write::unsaved_in_app(core::option::Option<&str>) -> alloc::string::String
-pub fn tine_store::host_write::unsaved_page(&std::io::error::Error) -> core::option::Option<&tine_names::identity::PageId>
 pub mod tine_store::io_error
 pub enum tine_store::io_error::IncompleteTransaction
 pub tine_store::io_error::IncompleteTransaction::Publication(alloc::string::String)
@@ -356,6 +357,31 @@ impl serde_core::ser::Serialize for tine_store::PageReadSource
 pub fn tine_store::PageReadSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::PageReadSource
 pub fn tine_store::PageReadSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_store::store::PageRefusal
+pub tine_store::store::PageRefusal::Failed
+pub tine_store::store::PageRefusal::Failed::message: alloc::string::String
+pub tine_store::store::PageRefusal::InvalidTarget
+pub tine_store::store::PageRefusal::InvalidTarget::message: alloc::string::String
+pub tine_store::store::PageRefusal::NotAdmitted
+pub tine_store::store::PageRefusal::ReadOnly
+pub tine_store::store::PageRefusal::ReadOnly::message: alloc::string::String
+pub tine_store::store::PageRefusal::Twin
+pub tine_store::store::PageRefusal::Twin::existing: alloc::string::String
+pub tine_store::store::PageRefusal::Undecodable
+pub tine_store::store::PageRefusal::UnreadableOwner
+pub tine_store::store::PageRefusal::UnreadableOwner::file: alloc::string::String
+impl core::clone::Clone for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::clone(&self) -> tine_store::PageRefusal
+impl core::cmp::Eq for tine_store::PageRefusal
+impl core::cmp::PartialEq for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::eq(&self, &tine_store::PageRefusal) -> bool
+impl core::convert::From<tine_store::transaction::Why> for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::from(tine_store::transaction::Why) -> Self
+impl core::fmt::Debug for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_store::PageRefusal
+impl serde_core::ser::Serialize for tine_store::PageRefusal
+pub fn tine_store::PageRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_store::store::QueryError
 pub tine_store::store::QueryError::Cancelled
 pub tine_store::store::QueryError::ExportRequestTooLarge
