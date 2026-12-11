@@ -1,4 +1,4 @@
-use tine_core::doc::DocBlock;
+use tine_text::doc::DocBlock;
 
 #[test]
 fn org_headline_tags_are_page_refs() {

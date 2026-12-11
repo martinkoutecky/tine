@@ -5,7 +5,7 @@ import { authoredBlockId } from "./document";
 import { editingId } from "./editorController";
 import type { CurrentPage } from "./nativeTineLinks";
 import { ownedWhen, readOwned, readOwnedResource } from "./owned";
-import { current as currentRouter } from "./navigation";
+import { current as currentRouter, routedPage } from "./navigation";
 import { activeElement, activeWindowId } from "./windowRealm";
 
 /** Snapshot the most recently focused graph window's active pane, whether or not
@@ -16,18 +16,21 @@ import { activeElement, activeWindowId } from "./windowRealm";
 export function currentPage(graphId: string): CurrentPage {
   const router = currentRouter(activeWindowId());
   const route = router.route();
-  if (route.kind !== "page" && route.kind !== "journals") return { kind: "no-current-page", reason: "not-page" };
+  const page = routedPage(route);
+  if (!page && route.kind !== "journals") return { kind: "no-current-page", reason: "not-page" };
   const element = activeElement();
   const block = element?.closest("[data-block-id]");
   const key = block?.getAttribute("data-block-id");
   const editing = key && key === editingId()
     && element?.closest("[data-pane-id]")?.getAttribute("data-pane-id") === router.paneId;
-  const name = route.kind === "page" ? route.name
+  const name = page ? page.name
     : editing ? element?.closest("[data-page-name]")?.getAttribute("data-page-name") : null;
-  if (!name) return { kind: "no-current-page", reason: "journals" };
-  const authored = editing && key ? authoredBlockId(key) : null;
-  const block_url = authored && isTineLinkId(authored) ? blockLink(authored) : null;
-  return { kind: "current-page", name, url: pageLink(name, graphId), block_url };
+  if (name) {
+    const authored = editing && key ? authoredBlockId(key) : null;
+    const block_url = authored && isTineLinkId(authored) ? blockLink(authored) : null;
+    return { kind: "current-page", name, url: pageLink(name, graphId), block_url };
+  }
+  return { kind: "no-current-page", reason: "journals" };
 }
 
 /** One frontend answer per current binding request. Subscription belongs to

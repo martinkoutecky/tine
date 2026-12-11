@@ -3,8 +3,8 @@
 //! and answers exactly what a scan of every page in page order would.
 use crate::model::ReadSnapshot;
 use crate::store::{Depth, OpenOptions, SaveBase, Store};
-use tine_core::doc::DocBlock;
 use tine_names::PageId;
+use tine_text::doc::DocBlock;
 
 /// Enough pages that any per-call whole-graph pass dwarfs the allowed work.
 const BALLAST: usize = 1_500;
@@ -439,7 +439,7 @@ fn acceptance_resolve_every_reference_in_a_graph() {
         let mut refs = std::collections::BTreeSet::new();
         let mut oracle = std::collections::HashMap::new();
         for (entry, doc) in pages.iter() {
-            refs.extend(tine_core::page_properties::document_block_ref_counts(doc).into_keys());
+            refs.extend(tine_text::page_properties::document_block_ref_counts(doc).into_keys());
             visit(&doc.roots, &entry.name, &mut oracle);
         }
         (refs, oracle)

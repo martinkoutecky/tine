@@ -51,8 +51,8 @@ use validation::{
     validate_page_content, validate_stream,
 };
 
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
+use tine_text::doc::Document;
 
 use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
@@ -396,7 +396,7 @@ struct Prepared {
     /// A page save's new bytes as the serializer parsed them (its round-trip
     /// parse), with the path serialization validated, which `PagePlan::plan`
     /// hands its caller (`HostOp::saved`) without resolving the path again.
-    parsed: Option<(PathBuf, tine_core::doc::Document)>,
+    parsed: Option<(PathBuf, tine_text::doc::Document)>,
 }
 
 enum Expected {

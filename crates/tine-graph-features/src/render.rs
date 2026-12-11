@@ -9,7 +9,6 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::{format::Format, macro_names::is_query_macro_name};
-use tine_core::doc::{self, DocBlock};
 use tine_core::html_sanitize::safe_export_url;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
 use tine_core::model::{BlockPreview, RefGroup};
@@ -19,6 +18,7 @@ use tine_names::{PageKind, Request};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
 use tine_text::block_regions::block_id;
+use tine_text::doc::{self, DocBlock};
 
 #[path = "render_facets.rs"]
 mod render_facets;
@@ -893,7 +893,7 @@ pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
         // every native consumer of the body (HTML, print, search text) drops them too.
         tine_text::block_regions::strip_swallowed_rows(raw, &mut parsed);
     }
-    tine_core::doc::strip_planning_lines(&mut parsed, raw);
+    tine_text::doc::strip_planning_lines(&mut parsed, raw);
     parsed
         .tree_mut()
         .retain(|b| !matches!(b, Block::Properties { .. }));

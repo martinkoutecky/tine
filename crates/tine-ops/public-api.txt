@@ -713,7 +713,7 @@ pub fn tine_ops::pdf::Rect::deserialize<__D>(__D) -> core::result::Result<Self, 
 pub fn tine_ops::pdf::asset_key(&str) -> alloc::string::String
 pub fn tine_ops::pdf::hls_page_name(&str) -> alloc::string::String
 pub fn tine_ops::pdf::legacy_asset_key(&str) -> alloc::string::String
-pub fn tine_ops::pdf::merge_hls_page_for_format(core::option::Option<&tine_core::doc::Document>, &str, &str, &[tine_ops::pdf::Highlight], &std::collections::hash::set::HashSet<alloc::string::String>, tine_base::format::Format) -> tine_core::doc::Document
+pub fn tine_ops::pdf::merge_hls_page_for_format(core::option::Option<&tine_text::doc::Document>, &str, &str, &[tine_ops::pdf::Highlight], &std::collections::hash::set::HashSet<alloc::string::String>, tine_base::format::Format) -> tine_text::doc::Document
 pub fn tine_ops::pdf::parse_highlights(&str) -> alloc::vec::Vec<tine_ops::pdf::Highlight>
 pub fn tine_ops::pdf::parse_pdf_state(&str) -> tine_ops::pdf::PdfState
 pub fn tine_ops::pdf::parse_sidecar(&str) -> core::option::Option<tine_base::edn::Edn>

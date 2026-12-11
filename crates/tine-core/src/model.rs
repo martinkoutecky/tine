@@ -29,7 +29,7 @@ pub fn org_file_link_stem(link: &str) -> Option<std::ops::Range<usize>> {
 /// First nonempty `title::` in the preamble; Org also accepts `#+title:` and
 /// `:title:`. The preamble is exactly the page model's `pre_block`: the text
 /// before the first block-opening line as the outline authority
-/// (`crate::outline`, lsdoc) reads it. A leading unbulleted `# heading` is
+/// (`tine_text::doc`, lsdoc) reads it. A leading unbulleted `# heading` is
 /// a block, so a `title::` under it is that block's property, not the page's
 /// (OG `extract.cljc` `get-page-name` takes `title` only from leading
 /// properties); a bullet-looking line inside a fence is not a boundary.
@@ -134,8 +134,8 @@ struct TitleLine {
 /// first block, else the whole text (as `doc::parse`/`org::parse_org` read it).
 fn preamble_end(content: &str, format: Format) -> usize {
     // Same length as `content` (a lone `\r` becomes `\n`), so offsets carry over.
-    let text = crate::org::lone_cr_to_lf(content);
-    crate::outline::first_header_start(&text, text_format(format.is_org())).unwrap_or(text.len())
+    let text = tine_text::org::lone_cr_to_lf(content);
+    tine_text::doc::first_header_start(&text, text_format(format.is_org())).unwrap_or(text.len())
 }
 
 fn page_title_line(content: &str, format: Format) -> Option<TitleLine> {
@@ -152,11 +152,11 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
     {
         return None;
     }
-    let read = crate::doc::read_native_page(content, format.is_org(), true);
+    let read = tine_text::doc::read_native_page(content, format.is_org(), true);
     let doc = &read.document;
     let raw = tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
-        doc.roots.first().map(crate::doc::DocBlock::raw),
+        doc.roots.first().map(tine_text::doc::DocBlock::raw),
     )?;
     let regions = tine_text::block_regions::parse_document(raw, format == Format::Org);
     let value = title_property_in(&regions)?;
@@ -169,7 +169,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
 }
 
 fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
-    let text = crate::org::lone_cr_to_lf(content);
+    let text = tine_text::org::lone_cr_to_lf(content);
     let regions = tine_text::block_regions::parse_document(&text[..end], format == Format::Org);
     Some(TitleLine {
         value: title_property_in(&regions)?,
@@ -1104,9 +1104,9 @@ mod page_title_tests {
         for v in key_ref_tests::value_cases() {
             let (text, org) = (&v.case.text, v.case.org);
             let doc = if org {
-                crate::org::parse_org(text)
+                tine_text::org::parse_org(text)
             } else {
-                crate::doc::parse(text)
+                tine_text::doc::parse(text)
             };
             let rows = if v.page {
                 let pre = doc.pre_block.as_deref().unwrap();

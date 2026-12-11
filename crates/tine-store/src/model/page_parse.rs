@@ -2,7 +2,7 @@
 //! their block vectors release growth capacity before publication.
 
 use super::*;
-use tine_core::BlockId;
+use tine_text::BlockId;
 
 impl Graph {
     /// Publication eligibility shared by prepared saves and external parses.
@@ -116,7 +116,7 @@ pub(super) fn prime_projections(doc: &Document) {
             walk(&block.children);
         }
     }
-    for block in tine_core::page_properties::document_pre_blocks(doc) {
+    for block in tine_text::page_properties::document_pre_blocks(doc) {
         block.projection();
     }
     walk(&doc.roots);

@@ -30,13 +30,13 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
-use tine_core::doc::{self, DocBlock, Document};
 use tine_core::model::{page_title_from_preamble, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_occurrences::visit_reference_targets;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
+use tine_text::doc::{self, DocBlock, Document};
 use tine_text::property_keys::fold_property_key;
 
 use super::store_crate::{Cancel, InventoryScope, IrAnswer, IrRequest, WholeGraph};
@@ -317,7 +317,7 @@ pub fn file_format(rel: &str) -> Format {
 /// Tine's parse of a fixture file in its format.
 pub fn parse_file(rel: &str, text: &str) -> Document {
     match file_format(rel) {
-        Format::Org => tine_core::org::parse_org(text),
+        Format::Org => tine_text::org::parse_org(text),
         Format::Md => doc::parse(text),
     }
 }
@@ -349,7 +349,7 @@ pub fn file_json(
     let mut blocks = Vec::new();
     let mut pre_block_kinds = Vec::new();
     if let Some(pre) = &parsed.pre_block {
-        use tine_core::page_properties::{pre_block_projections, PreBlockKind};
+        use tine_text::page_properties::{pre_block_projections, PreBlockKind};
         for (kind, block) in pre_block_projections(pre, org) {
             pre_block_kinds.push(match kind {
                 PreBlockKind::Properties => "properties",
@@ -1079,7 +1079,7 @@ fn tine_block_ids(view: &WholeGraph) -> BTreeMap<String, BlockId> {
         let path = page.id.to_string();
         let mut i = 0;
         if let Some(pre) = &page.document.pre_block {
-            use tine_core::page_properties::{pre_block_projections, PreBlockKind};
+            use tine_text::page_properties::{pre_block_projections, PreBlockKind};
             for (kind, _) in pre_block_projections(pre, file_format(&path) == Format::Org) {
                 let prefix = match kind {
                     PreBlockKind::Properties => "page-property",

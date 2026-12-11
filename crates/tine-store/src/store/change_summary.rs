@@ -3,12 +3,12 @@
 use super::*;
 use crate::query::{exec::Plan, index::PageFacts};
 use std::collections::BTreeSet;
-use tine_core::doc::{DocBlock, Document};
 use tine_core::query::atom::ParseConfig;
-use tine_core::BlockId;
 use tine_names::page_key;
 use tine_query::ir::{ExecutionContext, Query};
+use tine_text::doc::{DocBlock, Document};
 use tine_text::property_keys::fold_property_key;
+use tine_text::BlockId;
 
 /// In-memory, binding-owned readers. These never enter a checkpoint.
 #[derive(Clone, serde::Deserialize)]
@@ -493,8 +493,8 @@ impl Snapshot {
         edits: Option<
             &[(
                 PageEntry,
-                Arc<tine_core::doc::Document>,
-                Arc<tine_core::doc::Document>,
+                Arc<tine_text::doc::Document>,
+                Arc<tine_text::doc::Document>,
             )],
         >,
         page_changes: Option<&[(Option<PageSide>, Option<PageSide>)]>,
@@ -828,7 +828,7 @@ fn document_reader_facts(doc: &Document) -> (bool, bool) {
     }
     let mut templates = doc.pre_block.as_deref().is_some_and(|pre| {
         tine_core::template::may_define_template(pre.as_bytes())
-            && tine_core::page_properties::document_page_property_block(doc).is_some_and(|block| {
+            && tine_text::page_properties::document_page_property_block(doc).is_some_and(|block| {
                 block
                     .property("template")
                     .is_some_and(|name| !name.is_empty())

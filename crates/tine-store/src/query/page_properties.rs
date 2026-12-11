@@ -1,4 +1,4 @@
-use tine_core::doc::Document;
+use tine_text::doc::Document;
 use tine_text::page_header::page_property_lines;
 use tine_text::property_keys::fold_property_key;
 

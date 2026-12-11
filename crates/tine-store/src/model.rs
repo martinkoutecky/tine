@@ -23,7 +23,7 @@ mod launch_patch;
 mod layout_retention;
 pub(crate) mod persistent;
 use persistent::{EntryList, Map as SharedMap, Pages};
-use tine_core::doc::parse_page;
+use tine_text::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
 pub(crate) mod file_source;
@@ -84,7 +84,6 @@ use tine_base::{format::Format, io_error::IoError};
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
-use tine_core::doc::{self, DocBlock, Document};
 use tine_core::model::{
     is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, PageDto,
     ReferenceKind,
@@ -97,6 +96,7 @@ use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
 use tine_files::path_identity::canonical_existing_path;
 use tine_names::{compare_page_claimants, PageEntry, PageKind};
+use tine_text::doc::{self, DocBlock, Document};
 
 /// Maximum source bytes admitted to a page/config/EDN parser or renderer.
 pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -351,7 +351,7 @@ fn validate_parse_bytes_format(bytes: &[u8], org: bool) -> io::Result<&str> {
             "outline nesting exceeds 128 levels",
         ));
     }
-    if org && !tine_core::org::headline_levels_within_limit(text, PARSE_INPUT_MAX_DEPTH) {
+    if org && !tine_text::org::headline_levels_within_limit(text, PARSE_INPUT_MAX_DEPTH) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "Org headline nesting exceeds 128 levels",
@@ -424,7 +424,7 @@ mod depth_contract_tests {
         };
         for source in [deep("```", "````\n"), deep("~~~", "````\n")] {
             // Ask the parser: the outline really is 129 deep after the closer.
-            let parsed = tine_core::doc::parse(&source);
+            let parsed = tine_text::doc::parse(&source);
             let mut deepest = 0usize;
             let mut todo: Vec<_> = parsed.roots.iter().map(|b| (b, 1usize)).collect();
             while let Some((block, depth)) = todo.pop() {
@@ -2016,7 +2016,7 @@ fn visit_document_referenced_names(
     }
     // CM step 2, batch 8: the prose before the first block is the page's
     // first block (OG `with-pre-block-if-exists`), so its names count too.
-    if let Some(preamble) = tine_core::page_properties::document_preamble_block(doc) {
+    if let Some(preamble) = tine_text::page_properties::document_preamble_block(doc) {
         visit_block_referenced_names(&preamble, config, f);
     }
     for block in &doc.roots {
@@ -2084,7 +2084,7 @@ fn reference_signatures(entry: &PageEntry, doc: &Document) -> Arc<Vec<BlockSigna
         .pre_block
         .as_deref()
         .map(|pre| {
-            let (mut text, prose) = tine_core::page_properties::pre_block_parts(pre, is_org);
+            let (mut text, prose) = tine_text::page_properties::pre_block_parts(pre, is_org);
             if let Some(range) = prose {
                 text.push('\n');
                 text.push_str(&pre[range]);
@@ -2414,7 +2414,7 @@ impl PageCacheBuild {
     }
 }
 
-pub(crate) use tine_core::page_properties::document_block_ref_counts;
+pub(crate) use tine_text::page_properties::document_block_ref_counts;
 
 fn leaf_fold(path: &Path) -> Option<String> {
     path.file_name().map(entry_identity::fold_leaf)
@@ -4556,7 +4556,7 @@ pub(crate) fn read_only_org(path: &Path, content: &str) -> bool {
     }
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::parse();
-    !tine_core::org::org_editable(content)
+    !tine_text::org::org_editable(content)
 }
 
 /// Stable (deterministic, seed-free) content hash — FNV-1a/64 as hex. Used as a
@@ -5096,19 +5096,19 @@ mod tests {
     fn journal_content_asks_the_parser_which_bytes_are_properties() {
         // OG-C5 L12-S1/S1-14: Org stores properties in drawers, so heading prose
         // shaped like a Markdown property is a written day for calendar and carry.
-        let org = tine_core::org::parse_org("* memo:: keep this sentence\n");
+        let org = tine_text::org::parse_org("* memo:: keep this sentence\n");
         assert!(doc_has_content(&org.roots), "Org prose is content");
-        let drawer = tine_core::org::parse_org("* \n:PROPERTIES:\n:id: 6679-abc\n:END:\n");
+        let drawer = tine_text::org::parse_org("* \n:PROPERTIES:\n:id: 6679-abc\n:END:\n");
         assert!(
             !doc_has_content(&drawer.roots),
             "an Org head drawer alone is not"
         );
-        let md = tine_core::doc::parse("- memo:: only a property\n");
+        let md = tine_text::doc::parse("- memo:: only a property\n");
         assert!(
             !doc_has_content(&md.roots),
             "a Markdown property block is not"
         );
-        let fenced = tine_core::doc::parse("- ```\n  key:: literal\n  ```\n");
+        let fenced = tine_text::doc::parse("- ```\n  key:: literal\n  ```\n");
         assert!(
             doc_has_content(&fenced.roots),
             "a fenced property-shaped line is code"
@@ -8806,7 +8806,7 @@ mod tests {
         assert!(org.contains("* text"), "{org}");
         assert!(org.contains(":PROPERTIES:"), "{org}");
         assert!(org.contains(":hl-page: 3"), "{org}");
-        assert!(tine_core::org::org_round_trips(&org));
+        assert!(tine_text::org::org_round_trips(&org));
 
         // Preferred format changes later must not fork the existing annotation
         // page into a second extension.

@@ -183,9 +183,9 @@ fn case(old: &str, new: &str, before: &str, after: &str, wrong: &str, format: Fo
 
 fn first_raw(text: &str, format: Format) -> String {
     let doc = if format == ORG {
-        crate::org::parse_org(text)
+        tine_text::org::parse_org(text)
     } else {
-        crate::doc::parse(text)
+        tine_text::doc::parse(text)
     };
     doc.roots[0].raw().to_owned()
 }
@@ -221,7 +221,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
     all.sort_unstable();
     assert_eq!(named, all, "a reference rule without an observed kind");
     for (rule, text, kind) in rules {
-        let doc = crate::doc::parse(text);
+        let doc = tine_text::doc::parse(text);
         let evidence = doc.roots[0].projection();
         assert!(
             evidence
@@ -269,9 +269,9 @@ fn every_rewriter_rule_has_an_observed_kind() {
     ] {
         let raw = first_raw(text, format);
         let doc = if format == ORG {
-            crate::org::parse_org(text)
+            tine_text::org::parse_org(text)
         } else {
-            crate::doc::parse(text)
+            tine_text::doc::parse(text)
         };
         let projection = doc.roots[0].projection();
         let mut reported: Vec<String> = projection

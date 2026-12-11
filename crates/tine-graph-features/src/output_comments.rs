@@ -2,7 +2,8 @@
 //! admitted blocks once, dropping a root's entire thread; page roots stay body
 //! blocks. No I/O or live-document mutations. The predicate is the editor's
 //! Rust discriminator, also used by the window through wasm.
-use tine_core::{doc::DocBlock, model::BlockDto, CorpusPage};
+use tine_core::{model::BlockDto, CorpusPage};
+use tine_text::doc::DocBlock;
 
 #[cfg(test)]
 thread_local! { static VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
@@ -140,8 +141,8 @@ pub(crate) fn collect_wanted_doc_blocks<'a, 'w>(
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use tine_core::doc;
     use tine_names::{PageId, PageKind};
+    use tine_text::doc;
 
     #[test]
     fn exclusion_clones_only_changed_pages_and_preserves_the_held_source() {

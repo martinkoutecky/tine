@@ -201,7 +201,7 @@ fn tag_availability_patches_only_changed_pages_and_rebuilds_on_checkpoint_load()
         slot,
         (
             entry,
-            Arc::new(tine_core::doc::parse("- changed [[Next]]\n")),
+            Arc::new(tine_text::doc::parse("- changed [[Next]]\n")),
         ),
     );
     // Exercise the actual snapshot capture, not just this index's patch helper.
@@ -299,7 +299,7 @@ fn spelling_patch_collects_each_document_once_however_many_references_it_holds()
         let slot = *pages.positions.get("pages/A.md").unwrap();
         let entry = pages.get(slot).unwrap().0.clone();
         let edited = format!("{body}- [[Extra]]\n");
-        pages.set(slot, (entry, Arc::new(tine_core::doc::parse(&edited))));
+        pages.set(slot, (entry, Arc::new(tine_text::doc::parse(&edited))));
         crate::model::referenced_names::take_document_collections();
         let patched = ReadSnapshot::capture_rows(
             Arc::new(pages),

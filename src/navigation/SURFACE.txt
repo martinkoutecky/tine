@@ -1,4 +1,3 @@
-BlockTarget
 LayoutNode
 OpenTarget
 PaneRouter
@@ -19,6 +18,7 @@ firstPaneId
 flushSession
 focusPane
 focusedPaneId
+installMouseHistory  # why: install mouse Back and Forward handling per window; batch-crate-wnavigation
 installPaneFocusTracking  # why: track pane focus across registered app windows; batch-pane-focus
 installSessionPersistence
 installWorkspaceWindowCloser
@@ -29,10 +29,8 @@ layoutWindowIds
 linkAuxClick
 linkMouseDown
 mainLayoutEpoch
-mainPaneRouter
 mainRouter
 makeQueryRoute
-middleClickMouseDown
 mintPdfViewId
 moveActiveTabInDirection
 moveTabToPane
@@ -58,6 +56,7 @@ revealOpenJournalsFeed
 rewritePageTargetAcrossPanes
 rewritePagesAcrossPanes
 routeTitle
+routedPage  # why: read the focused pane's page route for query and navigation context; batch-crate-wnavigation
 sameRoute
 scheduleSessionSave
 setSplitRatio
@@ -68,4 +67,3 @@ togglePaneMaximize
 visibleLayoutNode
 whereOf
 windowOfPane
-zoomedBlock  # why: read the pane route's block zoom with its view context; batch-pane-focus

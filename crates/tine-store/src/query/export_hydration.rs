@@ -1,5 +1,5 @@
 //! Source ancestry for detached export roots; no index or DTO tree is built.
-use tine_core::doc::DocBlock;
+use tine_text::doc::DocBlock;
 
 /// Preorder hydration walk with parser-owned thread membership. O(visited
 /// blocks), O(depth) borrowed traversal state, no I/O or document mutation.

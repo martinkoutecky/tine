@@ -1,5 +1,6 @@
 use tine_config::Config;
-use tine_core::{doc::DocBlock, model::ReferenceKind, reference_occurrences as evidence};
+use tine_core::{model::ReferenceKind, reference_occurrences as evidence};
+use tine_text::doc::DocBlock;
 
 #[test]
 fn plain_reference_clients_keep_nfd_graphemes_whole() {

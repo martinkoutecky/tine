@@ -9,13 +9,13 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
-use crate::doc::RenameReadings;
-use crate::doc::{parse_page, DocBlock};
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_text::block_regions::{BlockRegions, Property};
+use tine_text::doc::RenameReadings;
+use tine_text::doc::{parse_page, DocBlock};
 use tine_text::reference_evidence::{RewriteTarget, SlottedPageRef};
 
 /// How one file is read: its format and the graph's file-name codec (an Org
@@ -35,7 +35,7 @@ pub fn observe(text: &str, format: Format, names: FileNameFormat) -> Content {
 /// Observe the caller's whole-document parse (the store parses a candidate
 /// once for this check and its save).
 pub fn observe_parsed(
-    doc: &crate::doc::Document,
+    doc: &tine_text::doc::Document,
     format: Format,
     names: FileNameFormat,
 ) -> Content {
@@ -44,7 +44,7 @@ pub fn observe_parsed(
 
 /// Input observation sharing file-local reader evidence with the span writer.
 pub(crate) fn observe_with_readings(
-    doc: &crate::doc::Document,
+    doc: &tine_text::doc::Document,
     format: Format,
     names: FileNameFormat,
     readings: &RenameReadings,

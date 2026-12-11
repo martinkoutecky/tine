@@ -27,12 +27,12 @@ use serde_json::json;
 use std::cell::Cell as Budget;
 use std::collections::{HashMap, HashSet};
 use tine_base::macro_names::is_query_macro_name;
-use tine_core::doc::DocBlock;
 use tine_core::lsdoc::ast::Inline;
 use tine_core::model::BlockDto;
 use tine_core::Corpus;
 use tine_query::ir::{ViewKind, ViewSettings};
 use tine_query::macro_text::query_macro_extent;
+use tine_text::doc::DocBlock;
 
 /// Sheets accepted per export.
 const MAX_SHEETS: usize = 2_000;

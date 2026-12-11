@@ -45,8 +45,6 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use tine_base::format::Format;
 
-use crate::doc::DocBlock;
-use crate::outline;
 use tine_config::FileNameFormat;
 use tine_names::page_key;
 use tine_query::macro_text::check_macro_argument;
@@ -54,6 +52,7 @@ use tine_query::print::respell_page_operand;
 use tine_query::query_macro_extents;
 use tine_text::block_regions::is_linkable_property_separator;
 use tine_text::block_text::text_format;
+use tine_text::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 use tine_text::reference_evidence::RewriteTarget;
 use tine_text::text_trace::{TextTrace, TraceError};
@@ -345,8 +344,8 @@ pub(crate) fn rewrite_page(
     // edits there and place them in the file's own bytes. Normalizing drops the
     // `\r` of each CRLF and turns a lone `\r` into `\n`, so an LF offset moves
     // by the CRLFs before it.
-    let readings = crate::doc::RenameReadings::default();
-    let lf = crate::doc::normalize_line_endings(text);
+    let readings = tine_text::doc::RenameReadings::default();
+    let lf = tine_text::doc::normalize_line_endings(text);
     let edits = page_edits(&lf, is_org, renames, &readings, None);
     if edits.is_empty() {
         return text.to_owned();
@@ -376,9 +375,14 @@ pub(crate) fn described_proposal(
     text: &str,
     is_org: bool,
     renames: &Renames<'_>,
-) -> Result<(RenameProposal, crate::doc::native::NativeDocument), TraceError> {
+) -> Result<(RenameProposal, tine_text::doc::native::NativeDocument), TraceError> {
     let (mut proposal, mut native) = proposal_read(text, is_org, renames, true, |doc, map| {
-        crate::doc::native::NativeDocument::from_read(text, is_org, doc, map.expect("mapped read"))
+        tine_text::doc::native::NativeDocument::from_read(
+            text,
+            is_org,
+            doc,
+            map.expect("mapped read"),
+        )
     })?;
     if let Some(mapped) = native.title.as_ref().and_then(|title| {
         crate::refs::renamed_page_name(title, renames.pages).map(|n| n.into_owned())
@@ -402,7 +406,7 @@ pub(crate) fn described_proposal(
 /// keeps the document reader's reading in context. Linear in header lines
 /// and read entry bytes; transient entry buffers.
 fn standing_header_references(
-    native: &mut crate::doc::native::NativeDocument,
+    native: &mut tine_text::doc::native::NativeDocument,
     text: &str,
     trace: &tine_text::text_trace::TextTrace,
 ) -> Result<(), TraceError> {
@@ -444,18 +448,18 @@ fn standing_header_references(
         let close = drawer.map(|(_, close)| native.lines[close].content.clone());
         for part in [Some(at..line.content.end), close].into_iter().flatten() {
             raw.push_str(&text[part]);
-            if crate::doc::line_terminator(&raw).is_empty() {
+            if tine_text::doc::line_terminator(&raw).is_empty() {
                 raw.push('\n');
             }
         }
-        let raw = crate::org::lone_cr_to_lf(&raw);
-        let entries = crate::page_properties::pre_block_projections(&raw, true);
+        let raw = tine_text::org::lone_cr_to_lf(&raw);
+        let entries = tine_text::page_properties::pre_block_projections(&raw, true);
         let mut references = Vec::new();
         for (_, block) in entries {
             for r in block.projection().reference_source().explicit {
                 if !matches!(r.rule, "explicit_task_marker" | "explicit_priority") {
                     let (name, rule) = (r.name.clone(), r.rule);
-                    references.push(crate::doc::native::NativeReference { name, rule });
+                    references.push(tine_text::doc::native::NativeReference { name, rule });
                 }
             }
         }
@@ -469,15 +473,15 @@ fn proposal_read<T>(
     is_org: bool,
     renames: &Renames<'_>,
     mapped: bool,
-    carry: impl FnOnce(crate::doc::Document, Option<crate::doc::SourceMap>) -> T,
+    carry: impl FnOnce(tine_text::doc::Document, Option<tine_text::doc::SourceMap>) -> T,
 ) -> Result<(RenameProposal, T), TraceError> {
-    let readings = crate::doc::RenameReadings::default();
-    let crate::doc::Outlined {
+    let readings = tine_text::doc::RenameReadings::default();
+    let tine_text::doc::Outlined {
         lf,
         document: doc,
         headers,
         map,
-    } = crate::doc::read_native_page(text, is_org, mapped);
+    } = tine_text::doc::read_native_page(text, is_org, mapped);
     let format = if is_org { Format::Org } else { Format::Md };
     let observed =
         crate::cm_check::observe_with_readings(&doc, format, renames.file_name_format, &readings);
@@ -554,7 +558,7 @@ pub(crate) fn rewrite_block(
     renames: &Renames<'_>,
     rewritten: Option<&mut HashSet<(String, String)>>,
 ) -> String {
-    let readings = crate::doc::RenameReadings::default();
+    let readings = tine_text::doc::RenameReadings::default();
     let mut block = DocBlock::new(raw);
     block.set_org(is_org);
     splice(
@@ -571,7 +575,7 @@ pub(crate) fn rewrite_pre_block(
     renames: &Renames<'_>,
     rewritten: Option<&mut HashSet<(String, String)>>,
 ) -> String {
-    let readings = crate::doc::RenameReadings::default();
+    let readings = tine_text::doc::RenameReadings::default();
     splice(
         pre,
         settle(pre_block_edits(pre, is_org, renames, &readings)),
@@ -630,8 +634,8 @@ fn page_edits(
     text: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::doc::RenameReadings,
-    parsed: Option<(&[tine_text::Slot], &crate::doc::Document)>,
+    readings: &tine_text::doc::RenameReadings,
+    parsed: Option<(&[tine_text::Slot], &tine_text::doc::Document)>,
 ) -> Vec<Edit> {
     #[cfg(feature = "test-counters")]
     tine_text::text_trace::work::page_walk();
@@ -639,7 +643,7 @@ fn page_edits(
     // whole text as the pre-block (`doc::parse`), and so does the rename.
     let headers = match parsed {
         Some((headers, _)) => headers.to_vec(),
-        None => outline::headers(text, text_format(is_org)).unwrap_or_default(),
+        None => tine_text::doc::headers(text, text_format(is_org)).unwrap_or_default(),
     };
     let mut parsed_blocks = Vec::new();
     if let Some((_, doc)) = parsed {
@@ -673,7 +677,7 @@ fn page_edits(
         let mut raw = first_line.to_string();
         let mut pieces = vec![(0usize, line_starts[header.line] + header.prefix)];
         for (k, line) in lines.iter().enumerate().take(end).skip(header.line + 1) {
-            let kept = crate::doc::continuation_raw(line, header.dedent);
+            let kept = tine_text::doc::continuation_raw(line, header.dedent);
             raw.push('\n');
             pieces.push((raw.len(), line_starts[k] + line.len() - kept.len()));
             raw.push_str(kept);
@@ -718,10 +722,10 @@ fn pre_block_edits(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::doc::RenameReadings,
+    readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
     let mut edits = property_edits(pre, is_org, renames, readings);
-    if let Some(range) = crate::page_properties::preamble_content_range(pre, is_org) {
+    if let Some(range) = tine_text::page_properties::preamble_content_range(pre, is_org) {
         let raw = &pre[range.clone()];
         let mut block = DocBlock::new(raw);
         block.set_org(is_org);
@@ -745,9 +749,9 @@ fn property_edits(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::doc::RenameReadings,
+    readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
-    let raw = crate::page_properties::page_property_raw(pre, is_org);
+    let raw = tine_text::page_properties::page_property_raw(pre, is_org);
     if raw.is_empty() {
         return Vec::new();
     }
@@ -786,7 +790,7 @@ fn property_edits(
             ));
         }
     }
-    let block = crate::page_properties::property_projection(&raw, is_org);
+    let block = tine_text::page_properties::property_projection(&raw, is_org);
     let misses = renames.unrealized.borrow().len();
     let edits = block_edits(&raw, is_org, &block, renames, readings);
     for site in &mut renames.unrealized.borrow_mut()[misses..] {
@@ -822,7 +826,7 @@ fn block_edits(
     is_org: bool,
     block: &DocBlock,
     renames: &Renames<'_>,
-    readings: &crate::doc::RenameReadings,
+    readings: &tine_text::doc::RenameReadings,
 ) -> Vec<Edit> {
     #[cfg(test)]
     BLOCK_WALKS.with(|walks| walks.set(walks.get() + 1));
