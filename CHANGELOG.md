@@ -75,6 +75,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Renaming a page now takes into account pages another program saved or deleted moments before, even when Tine has not shown that change yet. The rename dialog offers to merge into a page saved under the new name, where it used to offer a plain rename that then failed. A page whose save is stuck now blocks a rename that would change it because of a namespace page saved moments before. `tine page rename` renames a page whose duplicate was just deleted, where it used to refuse the name as ambiguous. After a page's title changes, the home page setting stays on the old name while another page saved under that name still exists, and moves when that page was just deleted. Merging a duplicate journal day refuses, writing nothing, when a file saved moments before now opens that day.
 - Query exports (in the window and with `tine export query`) and quick shares now include a page another program saved moments before Tine showed it, with the text on disk, and `tine export query --uuid` or `--page` finds a query block or page saved that way. A query export confirmed after such a save asks you to review it again instead of publishing the reviewed, older text.
 
+### Security
+- Tine no longer offers to approve, and refuses to open, a graph whose `assets` link points to a folder above the graph (its parent, your home folder, the disk). Approving such a folder let asset reads and writes reach the graph's pages and settings. A link to the graph folder itself was already refused at open; both now give one message that names the link and the folder. Point the link at a folder that does not contain the graph, or remove it. The folder is recognized by its path once links are resolved; a second mount of it under another path is not.
+
 ## [0.10.0-beta.2] - 2026-11-28
 
 ### Added
