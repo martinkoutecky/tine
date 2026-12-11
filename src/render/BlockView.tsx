@@ -117,8 +117,8 @@ import {
 import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { followBlockSwipe } from "../components/blockSwipeWiring";
 import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
-import { beginEditGesture, dragId, dropInd, renderedClickOffset } from "../components/blockGestures";
-import { noteInstanceOwner } from "../editor/renderedSelectionDelete";
+import { beginEditGesture, dragId, dropInd } from "../components/blockGestures";
+import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { bodyNeighbor, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";

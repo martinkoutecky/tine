@@ -5,14 +5,11 @@ import { blurFocusedEditor } from "../editorCommandBridge";
 import { editingId, endEdit } from "../editorController";
 import type { SelectionAction } from "../editor/selectionActions";
 import {
-  RENDERED_BLOCK_ATTR,
   applyRenderedSelectionAction,
   renderedSelectionActions,
-  renderedSelectionOwner,
-  renderedSelectionTarget,
   selectRenderedRange,
-  type RenderedSelectionTarget,
 } from "../editor/renderedSelection";
+import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "../render";
 import { selectionActionLabel } from "./SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
 import { trackSelectionToolbarHeight } from "../render/block/selectionToolbarPlacement";
@@ -33,7 +30,7 @@ import { BUILTIN_HIDE, splitProps } from "../text";
 const PRESS_WINDOW_MS = 700;
 
 export function RenderedSelectionToolbar(): JSX.Element {
-  const [target, setTarget] = createSignal<RenderedSelectionTarget | null>(null);
+  const [target, setTarget] = createSignal<LocatedRenderedSelection | null>(null);
   let pressing = false;
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   const endPress = () => {
@@ -45,13 +42,12 @@ export function RenderedSelectionToolbar(): JSX.Element {
 
   // The selection's own document: a workspace window owns its selections.
   const refresh = (doc: Document) => {
-    let next = renderedSelectionTarget(doc.getSelection());
+    const selection = doc.getSelection();
     // D-20261018-LP2 (b): a selection in another block ends the edit in
     // progress through the editor's own exit (blur: commit, normalize, save),
     // whether or not that block offers formatting for it. The commit may
     // change a copy of the selected block, so read again.
-    if (editingId() !== null && renderedSelectionOwner(doc.getSelection())) {
-      const selection = doc.getSelection()!;
+    if (editingId() !== null && selection && renderedSelectionRoot(selection)) {
       const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
       if (!blurFocusedEditor()) endEdit("rendered-selection");
       // An engine may drop the document selection with the text control's
@@ -60,8 +56,8 @@ export function RenderedSelectionToolbar(): JSX.Element {
       if ((selection.rangeCount === 0 || selection.isCollapsed) && anchorNode?.isConnected && focusNode?.isConnected) {
         selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
       }
-      next = renderedSelectionTarget(selection);
     }
+    const next = locateRenderedSelection(selection);
     if (!next && pressing) return;
     setTarget(next);
   };
@@ -83,7 +79,7 @@ export function RenderedSelectionToolbar(): JSX.Element {
     if (!snapshot) return;
     // The live selection wins when it still lies in a rendered block.
     const doc = snapshot.root.ownerDocument;
-    const live = renderedSelectionTarget(selectionOf(snapshot.root)) ?? snapshot;
+    const live = locateRenderedSelection(selectionOf(snapshot.root)) ?? snapshot;
     const row = live.root.closest(".ls-block");
     const edit = applyRenderedSelectionAction(live, action);
     if (!edit) {
@@ -119,7 +115,7 @@ export function RenderedSelectionToolbar(): JSX.Element {
     const snapshot = target();
     endPress();
     if (!snapshot) return;
-    const live = renderedSelectionTarget(selectionOf(snapshot.root)) ?? snapshot;
+    const live = locateRenderedSelection(selectionOf(snapshot.root)) ?? snapshot;
     commentOnRenderedSelection({
       blockId: live.blockId,
       text: splitProps(live.raw, BUILTIN_HIDE, live.format).visible,

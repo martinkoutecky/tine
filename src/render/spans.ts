@@ -207,15 +207,12 @@ function closestSpanElement(root: Element, node: Node): Element | null {
   return null;
 }
 
-/** Whether mapping a range end at `node` onto the text of the block `root`
- *  renders would depend on generated output drawn in it: the end lies in that
- *  output, or the construct the click mapper snaps it to holds some (the snap
- *  picks an edge by rendered length, which then counts generated text). Such
- *  an end names no authored text. O(depth + elements in that construct). */
-export function rangeEndDependsOnGeneratedOutput(root: Element, node: Node): boolean {
-  const output = elementFromNode(node)?.closest(GENERATED_OUTPUT);
-  if (output && root.contains(output)) return true;
-  return !!closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT);
+/** An endpoint must belong to this source. A snapping endpoint also refuses a
+ * construct whose rendered length would count generated output. */
+export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean): boolean {
+  const foreign = elementFromNode(node)?.closest(`[${FOREIGN_SOURCE_ATTR}]`);
+  return !(foreign && root.contains(foreign))
+    && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
 }
 
 /** DOM-text walk used for click mapping. It treats <br> as "\n" and Twemoji
