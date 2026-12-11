@@ -4,7 +4,8 @@ import { For, createRoot, createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { readFileSync } from "node:fs";
 import { editingId, startEditing } from "../editorController";
-import { initParser } from "../render/parse";
+import { cellSel } from "../actions";
+import { blockRegions, initParser } from "../render/parse";
 import { isDirty, node as docNode, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
@@ -97,6 +98,30 @@ const press = (id: string) => {
 const selectedText = () => document.getSelection()!.toString();
 
 describe("rendered-selection toolbar: exact, owned mapping (GH #375 review r1)", () => {
+  it.each([false, true])("edits the new comment inside the selected grid cell (nested=%s)", async nested => {
+    const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto => ({
+      id, raw, children, collapsed: false,
+      properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value]),
+    });
+    const source = block("source", "alpha selected omega");
+    const cell = nested ? block("cell", "Container", [source]) : source;
+    load("md", [block("grid", "Grid\ntine.view:: grid", [block("row", "", [cell])])]);
+    const page = mountPage();
+    try {
+      selectText(page.root.querySelector('.sheet-cell [data-rendered-block="source"]')!, "selected");
+      press("comment");
+      const comment = docNode("source")!.children[0];
+      expect(docNode(comment)?.raw).toContain("tine.quote:: selected");
+      await Promise.resolve();
+      expect(editingId()).toBe(comment);
+      expect(cellSel("grid")).toMatchObject({ row: 0, col: 0 });
+      const editor = maybeEditorIn(page.root);
+      expect(editor?.element.closest("[data-sheet-block-id]")?.getAttribute("data-sheet-block-id")).toBe(comment);
+      expect(document.activeElement).toBe(editor?.element);
+      expect(editor?.selection()).toEqual([0, 0]);
+    } finally { page.dispose(); }
+  });
+
   it.each(["md", "org"] as const)("offers Comment on a rendered %s selection and retains the target through a native selection loss", (format) => {
     load(format, blocks("alpha selected omega"));
     const page = mountPage();

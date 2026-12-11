@@ -19,7 +19,7 @@ export interface MarginApi {
 }
 
 /** A thread drawn on a margin, popover or sheet. `order` is the surface's
- * presented root order (`threadOrder`), shared with arrow-key navigation. */
+ * presented root order, shared with arrow-key navigation. */
 export interface ThreadPlace { root: string; parent: string; order?: () => readonly string[] }
 
 /** Where a block is drawn: the main column (`thread` null) or inside a margin

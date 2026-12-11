@@ -5,6 +5,8 @@ preview, and published exports. The Rust functions registered in
 `src-tauri/src/lib.rs` define the native command names, wire arguments, and
 successful results. The `ipc_types_are_current` test generates `src/ipc.gen.ts`
 from those functions and checks that the checked-in file is current.
+The registry's `#[ordered]`, `#[refresh_read]`, `#[diagnostic]`, and `#[timed]`
+tags generate the window's command policy sets.
 
 An entry marked `=>` generates a positional method in `NativePassThrough`.
 `_` derives the lower-camel-case name. An identifier supplies an existing
@@ -25,11 +27,14 @@ window's stricter inputs, projected reads, browser result variants, and
 optional capabilities. Published exports and the browser preview use the
 same surface with their own answers and refusals.
 
-The window page host carries the window's session and request identity on
-mutations. The ordered lane sequences them, and a resolved refusal means
-that the request was refused admission. Answers and pushes arrive on
-`onPageMail`. The publication wait has a five-second upper bound and can
-return null at the bound. The browser preview implements a single-window
+The ordered lane sequences request-ID-bearing `page_open`, `page_submit`,
+`page_move`, `page_discard`, and `page_close`. A resolved refusal means the
+request was refused admission. Answers and pushes arrive on `onPageMail`.
+`create_written_page` also uses the lane without a session or request ID. `page_delete`,
+`page_delete_file`, `page_save_now`, and `page_drafts_retry` run outside the
+lane without request IDs. The five-second `page_wait` budget caps the
+publication phase before witness checks and the separate liveness-read deadline.
+A pending wait can return null. The browser preview implements a single-window
 host over its memory graph.
 
 `pageInventory` is the graph-wide name inventory, including aliases and
@@ -46,8 +51,9 @@ result rows. Published query preparation binds its reviewed selection with
 a fingerprint. Quick-share preparation keeps its payload native for ten
 minutes, and creation uploads that payload once.
 
-Conflict inventory reads the change-fed queue, with an initial graph-wide
-read. Live conflict review computes a merge without writing. The window
+Conflict inventory runs recoverable-trash cleanup for byte-identical queued sync
+copies before reading the change-fed queue, which starts with a graph-wide read.
+Live conflict review computes a merge without writing. The window
 submits the result against the reviewed disk token through the guarded
 page host. Git attribution and page comparison take the supplied page
 snapshot, including unsaved text, against the bound graph.

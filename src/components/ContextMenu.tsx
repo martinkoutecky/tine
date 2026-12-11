@@ -34,7 +34,7 @@ import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
 import { removeAuthor, removeAuthorTarget } from "../references";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
-import { captureRenderedCommentSelection, collapseComments, commentOnRenderedSelection } from "../comments";
+import { captureRenderedCommentSelection, collapseComments, openSelectedComment } from "../comments";
 import { threadRootOf } from "../document";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
@@ -1210,7 +1210,7 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
     // Margin dialogue (vision §3.7): comment on the words selected in this block.
     ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
     ...(commentSelection && !multi
-      ? [{ label: msg("command-comment-on-selection"), run: () => commentOnRenderedSelection(commentSelection) }]
+      ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }]
       : []),
     // GH #164: in the WRITABLE arm only; the read-only arm returned above.
     { label: msg("context-menu-ui-properties"), run: () => openBlockProps(id, x, y) },

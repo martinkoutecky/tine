@@ -3,12 +3,12 @@
 // 70 s. This module names the numbers that DO show it: how long each page
 // load command took (always, not only when slow), how long it took within ten
 // seconds after a window focus return, and the phase split of one focus
-// rescan. Every name is a source literal mirrored by `TIMING_NAMES` in
-// src-tauri/src/flight.rs (a Rust test keeps the lists equal); the backend
+// rescan. The recorder takes command names from the Rust registry and checks
+// these focus phases against `TIMING_NAMES` in src-tauri/src/flight.rs. The backend
 // keeps one fixed-size histogram per name, so nothing here is unbounded and
 // nothing carries a path, page name or query (I-5).
-// Unit cost: one fire-and-forget IPC of two numbers per timed command call
-// and five per focus rescan; no bytes are written to the graph.
+// Unit cost: one IPC with a closed name and a duration per timed command,
+// a second during the focus window, and five per focus rescan.
 
 /** The phases of one focus rescan, in the order they happen. */
 export const FOCUS_PHASES = ["focus.ipc", "focus.wait", "focus.apply", "focus.total", "focus.banner"] as const;
@@ -28,9 +28,8 @@ export function noteFocusReturn(now = performance.now()): void {
 /** Reset the clock (tests). */
 export function resetFocusClock(): void { lastFocusReturnAt = null; }
 
-/** The timing names one finished call of a timed command is counted under. Which
- *  commands are timed is a closed list in `src/backend.ts` (`TIMED_COMMANDS`):
- *  the command layer is the one place that names commands. */
+/** The timing names one finished call of a command in `COMMAND_POLICY.timed`
+ *  is counted under. */
 export function timingNamesForCommand(command: string, now = performance.now()): string[] {
   const afterFocus = lastFocusReturnAt !== null && now - lastFocusReturnAt <= AFTER_FOCUS_WINDOW_MS;
   return afterFocus ? [command, `${command}.afterFocus`] : [command];

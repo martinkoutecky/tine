@@ -221,6 +221,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     removeCommandBridge?.();
     removeCommandBridge = registerFocusedEditorCommandBridge({
       blockId: props.id,
+      cell: cell ?? undefined,
       blur: () => view?.contentDOM.blur(),
       replaceText: (text, container) => {
         if (!view || !current() || typing.active() || !container.contains(view.contentDOM)) return false;

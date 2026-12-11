@@ -111,8 +111,12 @@ fn render_forward(sig: &CommandSig, method: &str, empty_object: bool) -> String 
     )
 }
 
-/// Render the app's TypeScript declarations and direct forwards from its registered signatures.
-pub fn render_commands(mut signatures: Vec<CommandSig>, known: &[&str]) -> String {
+/// Render the app's TypeScript declarations, direct forwards and command policy.
+pub fn render_commands(
+    mut signatures: Vec<CommandSig>,
+    known: &[&str],
+    policies: &[(&str, &[&str])],
+) -> String {
     let mut declarations = Declarations {
         config: Config::default().with_large_int("number"),
         seen: HashSet::new(),
@@ -171,6 +175,82 @@ pub fn render_commands(mut signatures: Vec<CommandSig>, known: &[&str]) -> Strin
     }
     output.push_str(";\n");
     output.push_str(&forwards);
-    output.push_str("}\n");
+    output.push_str("}\n\nexport const COMMAND_POLICY = {\n");
+    for (policy, members) in policies {
+        writeln!(
+            output,
+            "  {policy}: new Set({members:?}) as ReadonlySet<string>,"
+        )
+        .unwrap();
+    }
+    output.push_str("} as const;\n");
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_policy_for_typed_and_handwritten_commands() {
+        let output = render_commands(
+            vec![CommandSig::new::<()>("page_open")],
+            &["page_open", "save_asset"],
+            &[
+                ("ordered", &["page_open", "save_asset"]),
+                ("refreshRead", &[]),
+                ("diagnostic", &[]),
+                ("timed", &["page_open"]),
+            ],
+        );
+        assert!(output.contains("export type ByHandCommand =\n  \"save_asset\";"));
+        assert_eq!(
+            output
+                .split_once("export const COMMAND_POLICY = ")
+                .unwrap()
+                .1,
+            concat!(
+                "{\n",
+                "  ordered: new Set([\"page_open\", \"save_asset\"]) as ReadonlySet<string>,\n",
+                "  refreshRead: new Set([]) as ReadonlySet<string>,\n",
+                "  diagnostic: new Set([]) as ReadonlySet<string>,\n",
+                "  timed: new Set([\"page_open\"]) as ReadonlySet<string>,\n",
+                "} as const;\n",
+            ),
+        );
+    }
+
+    #[test]
+    fn forward_preserves_wire_keys_and_positional_optionality() {
+        let signature = CommandSig::new::<()>("example")
+            .arg::<Option<String>>("new")
+            .arg::<String>("value")
+            .arg::<Option<String>>("default");
+        assert_eq!(
+            render_forward(&signature, "example", false),
+            concat!(
+                "  example(next: IpcPayload<\"example\">[\"new\"], value: IpcPayload<\"example\">[\"value\"], ",
+                "fallback?: IpcPayload<\"example\">[\"default\"]) { return this.call(\"example\", ",
+                "{ new: next, value, default: fallback }); }\n",
+            ),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "example has a non-empty payload")]
+    fn forward_rejects_an_explicit_empty_object_for_a_nonempty_payload() {
+        let _ = CommandSig::new::<()>("example")
+            .arg::<String>("key")
+            .forward("example", true);
+    }
+
+    #[test]
+    #[should_panic(expected = "duplicate window method: example")]
+    fn rendering_rejects_duplicate_window_methods() {
+        let signatures = vec![
+            CommandSig::new::<()>("first").forward("example", false),
+            CommandSig::new::<()>("second").forward("example", false),
+        ];
+        let _ = render_commands(signatures, &["first", "second"], &[]);
+    }
 }

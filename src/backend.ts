@@ -7,13 +7,13 @@ import { configUnreadableText, errorFamily } from "./errorFamily";
 import { markCommandSlow } from "./slowBackend";
 import { renderStallSnapshot, clearRenderStalls } from "./renderStalls";
 import { orderedLane } from "./orderedWrites";
-import { REFRESH_READ_COMMANDS, trackRefreshRead } from "./refreshReads";
+import { trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
 import type { GraphVerificationProgress } from "./graphVerification";
 import type { PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
 import type { PageKind, MergeDecision } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
-import { NativePassThrough } from "./ipc.gen";
+import { COMMAND_POLICY, NativePassThrough } from "./ipc.gen";
 import type { ByHandCommand, Commands, Highlight, OpenPage, OpenReply } from "./ipc.gen";
 export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
@@ -60,17 +60,6 @@ import { queryPrintRefusal } from "./queryPrintRefusal";
 import { dropDisplayedFor } from "./seen/displayed";
 import { fileConsentAsk, type FileLinkCall, type FilePurpose } from "./fileConsentWire";
 
-/** Commands whose timing would only describe the diagnostics channel. */
-const DIAGNOSTIC_COMMANDS = new Set([
-  "debug_info", "debug_log", "diagnostic_ipc_event", "diagnostic_frontend_event", "diagnostic_report", "clear_diagnostics",
-  "save_diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event",
-]);
-/** GH #623: the page-load commands whose every call is timed (and, apart, the calls
- *  made soon after a focus return). A closed list, so no argument or free text can
- *  become a timing name (I-5); the Rust side registers the same names. */
-const TIMED_COMMANDS: ReadonlySet<string> = new Set([
-  "get_page", "get_page_by_path", "get_backlinks", "journal_feed_page", "page_inventory", "search",
-]);
 /** A command still running after this long is recorded as `slow`. */
 const SLOW_IPC_MS = 500;
 
@@ -130,7 +119,7 @@ class TauriBackend extends NativePassThrough implements Backend {
    *  refresh read is counted until it settles (src/refreshReads.ts). */
   private dispatch<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration = this.bindingGeneration): Promise<T> {
     const issued = this.ordered(cmd, () => this.issue<T>(cmd, args, bindingGeneration));
-    return REFRESH_READ_COMMANDS.has(cmd) ? trackRefreshRead(issued) : issued;
+    return COMMAND_POLICY.refreshRead.has(cmd) ? trackRefreshRead(issued) : issued;
   }
 
   private async issue<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
@@ -138,7 +127,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     const leasedArgs = bindingGeneration
       ? { ...(args ?? {}), bindingGeneration }
       : args;
-    if (DIAGNOSTIC_COMMANDS.has(cmd)) return this.invoke<T, CommandName>(cmd, leasedArgs);
+    if (COMMAND_POLICY.diagnostic.has(cmd)) return this.invoke<T, CommandName>(cmd, leasedArgs);
     const started = performance.now();
     let slow = false;
     let settleSlow: (() => void) | undefined;
@@ -191,7 +180,7 @@ class TauriBackend extends NativePassThrough implements Backend {
   /** GH #623: count every call of a page-load command (not only slow ones),
    *  and apart those made soon after a focus return. Numbers only. */
   private reportCommandTiming(cmd: string, started: number) {
-    if (!TIMED_COMMANDS.has(cmd)) return;
+    if (!COMMAND_POLICY.timed.has(cmd)) return;
     const names = timingNamesForCommand(cmd);
     for (const name of names) this.diagnosticTimingEvent(name, performance.now() - started);
   }

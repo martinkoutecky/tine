@@ -46,6 +46,7 @@ carryUnfinished
 childIds
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
+commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentThreadVisibleOrder  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentsFirst  # why: a block's comments show and navigate right under it, before its other children, when drawn inline (GH #110); batch-fix-margin-comments
@@ -212,6 +213,7 @@ stopOwnNumberedListOnEmptyEnter
 storedFold  # why: the bullet's fold including a query's authored default, read by Block and the query arrow; batch-og-query-fold-arrow
 subscribeOwnerFlush  # why: the window answers its graph owner's flush before a CLI write (CLI slice 2); batch-cli-slice2
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
+threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
 toggleBlockProperty
 toggleCollapse
 toggleListItemAtIndex

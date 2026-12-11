@@ -1,8 +1,7 @@
 // Presentation only: groups never change a thread's persisted parent or selector.
-import { anchorQuote, type QuoteAnchor } from "./comments";
-import { node, threadRootOf } from "../document";
+import { anchorQuote, type QuoteAnchor, type QuoteSelector } from "./comments";
+import { node, type Node } from "../document";
 import type { Format } from "../types";
-import { threadResolved } from "./commentResolution";
 import { commentChildOf, type CommentChild } from "./commentChildren";
 
 export function passageKey(anchor: QuoteAnchor): string | null {
@@ -26,38 +25,14 @@ export function groupCommentEntries(parentRaw: string, entries: readonly Comment
   return [...groups.values()];
 }
 
-/** The one surface order (review finding 2, AR-1): presentation draws these
- * groups in this order and keyboard navigation walks the same flat list. */
-export function threadOrder(groups: readonly (readonly string[])[]): string[] {
-  return groups.flat();
-}
-
-/** Imperative form for actions: scans the children once. */
-export function commentGroups(parentId: string, format: Format, showResolved = false): string[][] {
-  const parent = node(parentId);
-  if (!parent) return [];
-  const entries = parent.children.flatMap(id => {
+/** Last thread on this passage in file order, including resolved threads. */
+export function lastCommentOnPassage(parent: Node, selector: QuoteSelector, format: Format): string | undefined {
+  const key = passageKey(anchorQuote(parent.raw, selector, format));
+  if (key === null) return;
+  for (let index = parent.children.length - 1; index >= 0; index--) {
+    const id = parent.children[index];
     const child = node(id);
     const entry = child && commentChildOf(id, child.raw, format);
-    return entry && (showResolved || !entry.resolved) ? [entry] : [];
-  });
-  return groupCommentEntries(parent.raw, entries, format);
-}
-
-/** Hidden descendant body blocks only. A quoted reply remains one message in
- * its outermost thread and is never counted as another thread. */
-export function descendantOpenThreads(parentId: string, format: Format): number {
-  let count = 0;
-  const visit = (id: string) => {
-    const n = node(id);
-    if (!n) return;
-    const root = threadRootOf(id, format);
-    if (root !== null) {
-      if (root === id && !threadResolved(id)) count++;
-      return;
-    }
-    for (const child of n.children) visit(child);
-  };
-  for (const id of node(parentId)?.children ?? []) if (threadRootOf(id, format) === null) visit(id);
-  return count;
+    if (entry && passageKey(anchorQuote(parent.raw, entry.selector, format)) === key) return id;
+  }
 }

@@ -18,6 +18,7 @@ import { installKeybindings } from "../keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { commentNameRequest, resetCommentNamePromptForTests } from "../comments/commentNamePrompt";
+import { commentOnPaletteSelection, rememberEditorSelectionForPalette } from "../comments";
 import {
   colSeamSel,
   handleCellSelectionKey,
@@ -1140,6 +1141,36 @@ describe("SheetGrid interaction", () => {
     expect(activeEditor(root).element.closest('.sheet-cell[data-row="0"][data-col="0"]')).not.toBeNull();
     expect(doc.byId.r1.children).toEqual(["c1", "c2"]);
     dispose();
+  });
+
+  it.each([false, true])("returns palette comment focus to the grid cell (nested=%s)", async nested => {
+    loadSheetDocWithOutlineChild();
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <Block id="grid" />);
+    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    keydown(window, "Enter");
+    await tick();
+    if (nested) {
+      activeEditor(root).select(5);
+      keydown(activeEditor(root), "ArrowDown");
+      await tick();
+    }
+    const source = nested ? "c1child" : "c1";
+    expect(editingId()).toBe(source);
+    const editor = activeEditor(root);
+    editor.focus();
+    editor.select(0, 3);
+    rememberEditorSelectionForPalette();
+    endEdit("page-navigation");
+    commentOnPaletteSelection();
+    await tick();
+    const comment = doc.byId[source].children.at(-1)!;
+    expect(blockProperty(comment, "tine.quote")).toBe(nested ? "Chi" : "Alp");
+    const opened = activeEditor(root);
+    expect(document.activeElement).toBe(opened.element);
+    expect(opened.element.closest("[data-sheet-block-id]")?.getAttribute("data-sheet-block-id")).toBe(comment);
+    expect(opened.selection()).toEqual([0, 0]);
+    expect(cellSel("grid")).toMatchObject({ row: 0, col: 0 });
   });
 
   it("tabs from an actively edited cell through the block-editor ownership path", async () => {

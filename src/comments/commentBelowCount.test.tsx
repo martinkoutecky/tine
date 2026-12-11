@@ -1,7 +1,4 @@
-// The folded "N below" count reads the comment index (review rounds 2-3, PC-4)
-// and keeps the imperative count's answer through every
-// kind of change: resolve, reopen, a hidden block gaining or losing its quote, a
-// reply, structural moves, and the folded block itself joining a thread.
+// The folded badge's roots follow resolution, membership and structural changes.
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { createRoot, createSignal } from "solid-js";
 import { initParser, blockRegions } from "../render/parse";
@@ -9,8 +6,7 @@ import { loadSingle } from "../document/workingSet";
 import { resetStore, setRaw } from "../document";
 import { indentBlock, outdentBlock, deleteBlock } from "../document/edits/blocks";
 import { setThreadResolved } from "./commentActions";
-import { descendantOpenThreads } from "./commentGroups";
-import { createFoldedThreadCount } from "./commentBelowCount";
+import { createFoldedOpenRoots } from "./commentIndex";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
 import type { BlockDto } from "../types";
@@ -23,7 +19,7 @@ beforeAll(async () => { await initParser(); });
 beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); });
 afterEach(() => { dispose?.(); dispose = undefined; resetStore(); });
 
-it("keeps the imperative answer through text, resolution and structural changes", () => {
+it("keeps the folded count current through text, resolution and structural changes", () => {
   loadSingle({ name: "Below", title: "Below", kind: "page", pre_block: null, format: "md", blocks: [
     b("top", "Top", [b("p", "Folded parent", [
       b("own", "Own thread\ntine.quote:: Folded"),
@@ -32,8 +28,8 @@ it("keeps the imperative answer through text, resolution and structural changes"
     ])]),
   ] });
   const [active, setActive] = createSignal(true);
-  const count = createRoot(root => { dispose = root; return createFoldedThreadCount(() => "p", active); });
-  const same = (expected: number) => { expect(count()).toBe(expected); expect(descendantOpenThreads("p", "md")).toBe(expected); };
+  const roots = createRoot(root => { dispose = root; return createFoldedOpenRoots(() => active() ? "p" : null); });
+  const same = (expected: number) => expect(roots()).toHaveLength(expected);
   same(2);
   setRaw("p", "Folded parent, edited", { timetracking: false }); same(2);
   setRaw("r1", "A reply edited\ntine.quote:: passage", { timetracking: false }); same(2);
@@ -50,7 +46,7 @@ it("keeps the imperative answer through text, resolution and structural changes"
   // The folded block joining a thread counts nothing below it.
   setRaw("p", "Folded parent\ntine.quote:: Top", { timetracking: false }); same(0);
   setRaw("p", "Folded parent", { timetracking: false }); same(1);
-  setActive(false); expect(count()).toBe(0);
+  setActive(false); same(0);
   setActive(true); same(1);
   deleteBlock("deep"); same(0);
 });
