@@ -64,6 +64,7 @@ groupWithPrevious
 isDisabledAt
 isLeafLike
 isLegacyBareColumnList
+isQuerySheetFace  # why: live and static queries share sheet eligibility; batch-export
 journalFilter
 macroTextDialect
 matcherMatches
@@ -87,6 +88,7 @@ propertyLeafTest
 propertyOperatorArity
 propertyOperatorLabel
 propertyOperators
+queryBlockFace  # why: live and static queries share block presentation precedence; batch-export
 queryDisplaySettings
 queryListOptions
 queryScopedDisplayPropertyPatch
