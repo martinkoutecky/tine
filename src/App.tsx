@@ -51,7 +51,7 @@ import { flushCssEditor } from "./cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
-  flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, middleClickMouseDown, open,
+  flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, linkMouseDown, open, routedPage,
   closePane, currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
   type LayoutNode,
@@ -619,8 +619,8 @@ export function App(): JSX.Element {
   }));
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
-    const current = currentRouter().route();
-    return current.kind === "page" && !pageByName(current.name)?.guide ? current.name : null;
+    const page = routedPage();
+    return page && !pageByName(page.name)?.guide ? page.name : null;
   };
   const topbarActions = {
     calendar: () => openCalendarJump(),
@@ -1178,7 +1178,7 @@ export function App(): JSX.Element {
     ),
     "journals": () => (
       <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} data-pane-focus-neutral onClick={topbarActions.journals}
-        onMouseDown={middleClickMouseDown} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
+        onMouseDown={(e) => linkMouseDown(e, false)} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
         <JournalsIcon />
       </button>
     ),
