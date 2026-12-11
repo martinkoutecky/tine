@@ -125,8 +125,11 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
   const checks = readFileSync("crates/tine-store/src/transaction/read_checks.rs", "utf8");
   // Commit and plan both run every step's preflight (`prepare_steps`) after taking the writer.
   const plan = readFileSync("crates/tine-store/src/transaction/plan.rs", "utf8");
-  for (const source of [transaction, plan]) {
-    const writer = source.search(/let _writer = (?:self\.store\.writer\.lock\(\)|planning_lock\(&self\.store\.writer, deadline\)\?)/);
+  for (const [source, acquisition] of [
+    [transaction, "let writing = self.store.writing();"],
+    [plan, "let writing = self.store.writing_by(deadline).ok_or_else(planning_busy)?;"],
+  ]) {
+    const writer = source.indexOf(acquisition);
     expect(writer, RULE).toBeGreaterThan(-1);
     expect(writer, RULE).toBeLessThan(source.indexOf("self.prepare_steps("));
   }

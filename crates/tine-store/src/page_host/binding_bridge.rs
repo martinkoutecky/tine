@@ -41,17 +41,19 @@ impl Sink for Bridge {
             crate::store::pause_at_hook(&store.host_publication_pause);
         }
         // All or nothing: a delivery whose writer is held comes back whole.
-        let writer = match indexes {
+        let writing = match indexes {
             false => None,
-            true if wait => Some(store.writer.lock().unwrap()),
-            true => match store.writer.try_lock() {
-                Ok(writer) => Some(writer),
-                Err(std::sync::TryLockError::WouldBlock) => return Err(delivery),
-                Err(std::sync::TryLockError::Poisoned(error)) => panic!("{error}"),
+            true if wait => Some(store.writing()),
+            true => match store.try_writing() {
+                Ok(writing) => Some(writing),
+                Err(crate::store::NoSection::Busy) => return Err(delivery),
+                Err(crate::store::NoSection::Poisoned(_held)) => {
+                    panic!("poisoned lock: another task failed inside")
+                }
             },
         };
-        if let Some(writer) = writer {
-            crate::page_host::driver::under_writer(writer, || {
+        if let Some(writing) = writing {
+            writing.contain(|writing| {
                 for (key, _, observed) in delivery.claimed {
                     store.watch.hold_observed(key, observed);
                 }
@@ -66,7 +68,7 @@ impl Sink for Bridge {
                     let fault = false;
                     let indexing = match fault {
                         true => Indexing::Failed,
-                        false => index(store, &publication),
+                        false => index(writing, &publication),
                     };
                     if let Some(started) = started {
                         tine_base::bench_events::mark(
@@ -110,13 +112,13 @@ impl Bridge {
     }
 }
 
-/// Index the holder's publication under the writer.
-pub(super) fn index(store: &Store, publication: &Publication) -> Indexing {
+/// Index the holder's publication in the caller's write section.
+pub(super) fn index(writing: &crate::store::Writing<'_>, publication: &Publication) -> Indexing {
     let own = publication
         .own
         .as_ref()
         .map(|(_, document)| document.as_ref());
-    match store.land_held(
+    match writing.land_held(
         &publication.key,
         FileId::from(publication.spelling.clone()),
         publication.bytes.clone(),

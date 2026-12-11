@@ -63,7 +63,7 @@ impl PageHost {
         let store = self.store.clone();
         self.driver
             .shared
-            .call_writer(&self.store.writer, move |state| {
+            .call_writer(&self.store, move |state| {
                 state.progress.host.fs.spell(&key, to.as_str());
                 let lock = store.graph.page_lock(&store.graph.root.join(to.as_str()));
                 state.progress.host.locks.insert(key.clone(), lock);
@@ -193,8 +193,8 @@ impl PageHost {
         // A case move a stopped process left at its temporary entry (GS1)
         // finishes first, so a recovered draft resolves its page's spelling.
         {
-            let _writer = store.writer.lock().unwrap_or_else(|e| e.into_inner());
-            store.page_plan(None).complete_case_moves();
+            let writing = store.writing_after_panic();
+            store.page_plan(None).complete_case_moves(&writing);
         }
         let trash = crate::model::trash_root(&graph.root).join("pages");
         let mut io = ProductionIo::attach_bound(
@@ -285,7 +285,7 @@ impl PageHost {
         // Recovered pages are held before launch reads them (§5), by the
         // host's keys and spelling table (B1).
         let watched = store.clone();
-        let held = this.driver.shared.call_writer(&store.writer, move |state| {
+        let held = this.driver.shared.call_writer(&store, move |state| {
             watched.watch.forward_held(forward, spellings);
             for (key, _) in &recovered {
                 watched.watch.hold(key.clone());

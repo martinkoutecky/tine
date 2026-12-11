@@ -265,7 +265,7 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
     pause.wait("rebuild did not reach the controlled release");
     *hook.lock().unwrap() = None;
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         let generation = store.graph.cache_generation();
         let epoch = store.graph.held.epoch();
         store.watch.release_hold(page.as_str());

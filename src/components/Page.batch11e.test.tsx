@@ -54,7 +54,7 @@ function localDay() {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 function feedResponse(pages: PageDto[]): JournalFeedPage {
-  return { pages: pages as PageRead[], next_before_day: null, done: true, view_rev: "1", as_of_day: localDay() };
+  return { upcoming: [], pages: pages as PageRead[], next_before_day: null, done: true, view_rev: "1", as_of_day: localDay() };
 }
 
 describe("batch 11e page identity and journal continuity", () => {
@@ -97,7 +97,7 @@ describe("batch 11e page identity and journal continuity", () => {
     const failure = new Error("template page unreadable");
     const day = localDay();
     const dayRead = vi.spyOn(backend(), "journalDay").mockRejectedValueOnce(failure).mockResolvedValue({
-      page: { ...journalDto("Today"), blocks: [], id: "journals/today.md", day, proposed: true },
+      source: null, page: { ...journalDto("Today"), blocks: [], id: "journals/today.md", day, proposed: true },
       journal: { day, proposed: true, unreadable: null },
     });
     vi.spyOn(backend(), "listTemplates").mockResolvedValue([]);

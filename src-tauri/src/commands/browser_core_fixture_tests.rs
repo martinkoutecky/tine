@@ -236,3 +236,64 @@ fn browser_core_command_wires() {
 
     assert_eq!(checked, fixture["expected"].as_object().unwrap().len());
 }
+
+#[test]
+fn remaining_native_read_payloads() {
+    let (view, _) = WholeGraph::from_files(
+        vec![
+            ("pages/Recipes.md".into(), b"- Template\n  template:: daily\n  template-including-parent:: false\n\t- First step\n".to_vec()),
+            ("journals/2026_06_26.md".into(), format!("- Journal text\n  id:: {UUID}\n").into_bytes()),
+        ],
+        Vec::new(),
+        true,
+    )
+    .unwrap();
+    let day = page_read_wire::get_journal_day(PageSource::View(&view), tine_store::Day(20260626))
+        .unwrap();
+    let resolved = graph_read_wire::resolve_blocks(&view, &[UUID.into()])
+        .unwrap()
+        .pop()
+        .flatten();
+    let templates = tine_ops::templates::view_templates(&view, Some("daily"));
+    let names = view.template_names();
+    let root = tempfile::tempdir().unwrap();
+    let (store, _, _) = tine_store::Store::open(root.path(), Default::default()).unwrap();
+    let registered = store
+        .register_reader_while_live(
+            "refs".into(),
+            Some(tine_store::QuerySubscription::Unlinked {
+                name: "Recipes".into(),
+            }),
+            &Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        )
+        .map(|_| ())
+        .unwrap();
+    let payloads = serde_json::json!({
+        "journal_day": day,
+        "list_templates": templates,
+        "list_template_names": names,
+        "resolve_block": resolved,
+        "register_unlinked_reference": registered,
+    });
+    assert_eq!(payloads["journal_day"]["source"], Value::Null);
+    assert_eq!(
+        payloads["journal_day"]["journal"],
+        serde_json::json!({
+            "day": 20260626, "proposed": false, "unreadable": null
+        })
+    );
+    assert_eq!(payloads["journal_day"]["page"]["day"], 20260626);
+    assert_eq!(
+        payloads["list_templates"][0]["blocks"][0]["raw"],
+        "First step"
+    );
+    assert_eq!(
+        payloads["list_template_names"],
+        serde_json::json!(["daily"])
+    );
+    assert_eq!(payloads["resolve_block"]["kind"], "journal");
+    assert_eq!(payloads["register_unlinked_reference"], Value::Null);
+    if std::env::var_os("TINE_CAPTURE_NATIVE_READ_PAYLOADS").is_some() {
+        println!("{payloads}");
+    }
+}

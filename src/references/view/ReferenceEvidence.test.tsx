@@ -30,6 +30,7 @@ const occ = (start: number): ReferenceOccurrence => ({
 });
 const evidence = (n: number): ReferenceBlockEvidence => ({
   block_id: "b1",
+  total: n,
   occurrences: Array.from({ length: n }, (_, i) => occ(i * 10)),
 });
 
@@ -185,6 +186,7 @@ describe("occurrence jumps land on a selection, not a collapsed caret", () => {
     const raw = "related:: Alpha，Beta";
     const item: ReferenceBlockEvidence = {
       block_id: "page-property:Page:source",
+      total: 1,
       occurrences: [{ matched_name: "Beta", canonical: "beta", kind: "explicit",
         span: { start: 16, end: 20 }, rule: "implicit_linkable_property" }],
     };
@@ -203,6 +205,7 @@ describe("occurrence jumps land on a selection, not a collapsed caret", () => {
     const raw = "Headline :Plugins:";
     const item: ReferenceBlockEvidence = {
       block_id: "org-headline",
+      total: 1,
       occurrences: [{ matched_name: "Plugins", canonical: "plugins", kind: "explicit",
         span: { start: 10, end: 17 }, rule: "explicit_tag" }],
     };

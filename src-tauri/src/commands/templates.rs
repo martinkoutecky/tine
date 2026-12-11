@@ -8,7 +8,7 @@ use tine_core::model::TemplateDto;
 use tine_ops::templates::{named_template_from_files, view_templates, NamedTemplate};
 
 /// Names only, in discovery order. Same fallible graph load as the full listing.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_template_names(
     state: super::GraphContext<'_>,
 ) -> Result<Vec<String>, String> {
@@ -16,7 +16,7 @@ pub(crate) async fn list_template_names(
 }
 
 /// All insertion DTOs, or the first template with the exact given name.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_templates(
     name: Option<String>,
     state: super::GraphContext<'_>,

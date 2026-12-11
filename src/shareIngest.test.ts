@@ -128,7 +128,7 @@ beforeEach(async () => {
     const name = journalTitle(localDateFromDayKey(ordinal));
     const page = dto(name) as PageRead | null;
     return {
-      page: page ? { ...page, day: ordinal } : { name, title: name, id: `journals/${name}.md`, day: ordinal, rev: null, proposed: true,
+      source: null, page: page ? { ...page, day: ordinal } : { name, title: name, id: `journals/${name}.md`, day: ordinal, rev: null, proposed: true,
         kind: "journal", pre_block: null, blocks: [] },
       journal: { day: ordinal, proposed: !page, unreadable: null },
     };
@@ -169,7 +169,7 @@ it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after 
     const read = vi.mocked(backend().journalDay);
     if (failure === "rejected") read.mockRejectedValueOnce(new Error("first read failed"));
     else read.mockResolvedValueOnce({
-      page: null,
+      source: null, page: null,
       journal: { day: ordinal, proposed: false,
         unreadable: failure === "unreadable" ? ["journals/2026_11_09.md", "unreadable"] : null },
     });
@@ -205,7 +205,7 @@ it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claiman
     const current = changedDay ? null : displaced ? { ...page, id: alternate, format: "org" as const } : page;
     vi.mocked(backend().getPageByPath).mockResolvedValue(page);
     vi.mocked(backend().journalDay).mockResolvedValue({
-      page: current, journal: { day: ordinal, proposed: vacant, unreadable: null },
+      source: null, page: current, journal: { day: ordinal, proposed: vacant, unreadable: null },
     });
     share("pending", "shared block", { prepared: {
       day: "2026-11", graph: "/g", ordinal, destination: { path, proposed: vacant || state === "proposal occupied" },
@@ -609,7 +609,7 @@ function shareIntoPhysicalJournal(ordinal: number, now: Date, files: Map<string,
   const select = vi.mocked(backend().journalDay).mockImplementation(async () => {
     const page = claim();
     if (!page.proposed) selectedBodyReads++;
-    return { page, journal: { day: ordinal, proposed: page.proposed ?? false, unreadable: null } };
+    return { source: null, page, journal: { day: ordinal, proposed: page.proposed ?? false, unreadable: null } };
   });
   return {
     async bind() {

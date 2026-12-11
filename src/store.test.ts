@@ -2600,7 +2600,7 @@ describe("save engine (persistence)", () => {
     const today = journalTitle(new Date());
     const day = localDayKey();
     vi.spyOn(backend(), "journalDay").mockResolvedValue({
-      page: { name: today, title: today, kind: "journal", id: `journals/${today}.md`, day,
+      source: null, page: { name: today, title: today, kind: "journal", id: `journals/${today}.md`, day,
         proposed: true, rev: null, pre_block: null, blocks: [] }, journal: { day, proposed: true, unreadable: null },
     });
     loadFeed([
