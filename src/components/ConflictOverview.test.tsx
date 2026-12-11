@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
 import type { PaneRouter } from "../navigation/router";
-import type { ConflictInventory, ConflictObject, SyncConflict } from "../types";
+import type { ConflictInventory, ConflictObject, SyncConflict } from "../ipc.gen";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
 import { setConflictInventory } from "../conflictQueue";
@@ -32,7 +32,7 @@ const copyObject: ConflictObject = {
 const markerObject: ConflictObject = {
   id: "markers:pages/Merged.md", source: "vcs-markers", page_name: "Merged", page_path: "pages/Merged.md", kind: "page",
   sides: [{ role: "mine", label: "HEAD" }, { role: "theirs", label: "feature" }],
-  block_conflicts: null, markers: ["<<<<<<<", ">>>>>>>"],
+  markers: ["<<<<<<<", ">>>>>>>"],
 };
 const inventory: ConflictInventory = {
   sync_conflicts: [copy, orphan],

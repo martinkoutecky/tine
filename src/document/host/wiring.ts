@@ -7,11 +7,13 @@
 
 import { createComputed, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { backend } from "../../backend";
+import type { AliasOpenRefusal } from "../../backendInterface";
 import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
 import { captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../../clipboard";
-import type { EditKind, EditKinds } from "../../editKind";
+import type { EditKinds } from "../../editKind";
+import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../ipc.gen";
 import { editingId } from "../../editorController";
 import { pagePropertyEntries } from "../../text";
 import { errorFamily } from "../../errorFamily";
@@ -37,7 +39,7 @@ import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
-import type { DiskToken, HostPort, MailNotice, PageMail, PageOperation, PageRefusal, PublishedNeed } from "./protocol";
+import type { HostPort, MailNotice, PageMail } from "./protocol";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
 import { resetRefreshReads } from "../../refreshReads";
@@ -434,7 +436,7 @@ function unreadableOwnerMessage(name: string, owner: string | undefined) {
   return msg("document-create-unreadable", { name, owner: owner ?? "", hasOwner: owner == null ? 0 : 1 });
 }
 
-function refusalMessage(name: string, refusal: PageRefusal | string): import("../../i18n").Msg | null {
+function refusalMessage(name: string, refusal: PageRefusal | AliasOpenRefusal | string): import("../../i18n").Msg | null {
   if (typeof refusal === "string") {
     if (refusal === "read-failed") return msg("document-read-refused", { name });
     if (refusal === "draft-failed") return msg("document-draft-refused", { name });

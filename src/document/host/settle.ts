@@ -3,7 +3,7 @@
 // final synchronous proof that nothing new arrived.
 
 import type { HostClient } from "./client";
-import type { OwedPage, PublishedNeed } from "./protocol";
+import type { OwedPage, PublishedNeed } from "../../ipc.gen";
 
 export interface SettleOptions {
   /** Await tracked asset writes (destructive transitions, print, orphan scan). */

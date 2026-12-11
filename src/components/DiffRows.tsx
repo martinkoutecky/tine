@@ -9,7 +9,8 @@ import { t } from "../i18n";
 // depth, rather than as a recursive component tree: a diff at the outline
 // depth cap must render without a component per nesting level (I-22).
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
-import type { DiffRow, MergeDecision, MergedProposal, RowKind } from "../types";
+import type { MergeDecision } from "../types";
+import type { DiffRow, MergedProposal, RowKind } from "../ipc.gen";
 
 import { appNow } from "../journal";
 /** Why this body is on offer. The two sources carry different guarantees:

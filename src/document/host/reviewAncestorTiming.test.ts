@@ -6,7 +6,7 @@
 // loses no data, but the user gets a two-way review instead of a three-way one.
 import { afterEach, expect, it, vi } from "vitest";
 import { mail, mailPage, opened, setup, tick, took } from "./fakes.test.support";
-import type { PublishedRevision } from "./protocol";
+import type { PublishedRevision } from "../../ipc.gen";
 import { PendingBases } from "./client";
 
 afterEach(() => vi.useRealTimers());
