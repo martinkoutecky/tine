@@ -435,6 +435,8 @@ mod page_lookup;
 #[cfg(test)]
 mod page_open_tests;
 mod page_read;
+mod page_refusal;
+pub use page_refusal::PageRefusal;
 mod plan_view;
 pub use plan_view::PlanView;
 #[cfg(test)]
