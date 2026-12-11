@@ -6,6 +6,7 @@ use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
 use tine_names::Request;
 
+use crate::transaction::WriteEngine;
 use crate::{
     Area, Content, FileRev, OpenOptions, Refusal, RenameMap, RewriteEffect, SaveBase, StepResult,
     Store, TitleRebind, TxOutcome, WatchMode, Why,

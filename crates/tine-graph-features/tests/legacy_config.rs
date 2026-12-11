@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
+use tine_store::WriteEngine;
 
 use tine_base::format::Format;
 use tine_config::Config;

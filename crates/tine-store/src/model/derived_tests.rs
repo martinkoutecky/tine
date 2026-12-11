@@ -4,6 +4,7 @@
 //! are the only calls whose API differs at the pre-A-H2 baseline.
 
 use crate::model::{content_rev, PageKind};
+use crate::transaction::WriteEngine;
 use crate::{Depth, Store};
 use std::fs;
 use std::path::Path;

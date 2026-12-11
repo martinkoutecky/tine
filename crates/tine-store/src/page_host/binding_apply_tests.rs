@@ -1,7 +1,8 @@
 //! A feature's planned write as one host operation (host-only-writer P2,
 //! DESIGN §3.1), against a real Store.
-use super::super::apply::{ApplyRefusal, Effect, Expected, HostOp};
+use super::super::apply::ApplyRefusal;
 use super::*;
+use crate::transaction::host_op::{Effect, Expected, HostOp};
 use tine_names::{PageKind, Request};
 
 #[test]

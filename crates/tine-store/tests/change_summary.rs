@@ -1,6 +1,7 @@
 //! GX4 S1 soundness oracle: compare real immutable host answers, then require
 //! an invalidation key for every changed answer. The oracle does no writes
 //! outside its temporary graph; ordinary edits use the guarded transaction.
+use crate::transaction::WriteEngine;
 use crate::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,6 +1,8 @@
 //! Read-only projection of the transaction's own preflight into a host op.
+use super::host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input};
 use super::*;
-use crate::{HostEffect, HostExpected, HostOp, Input};
+
+const PLANNING_WAIT: std::time::Duration = crate::watch::OBSERVED_WAIT;
 
 fn planning_lock<T>(
     lock: &std::sync::Mutex<T>,
@@ -55,7 +57,7 @@ impl PagePlan<'_> {
     pub fn plan(mut self) -> Result<HostOp, Why> {
         self.for_host = true;
         self.await_reference_publication();
-        let deadline = tine_base::clock::Instant::now() + crate::PageHost::PLANNING_WAIT;
+        let deadline = tine_base::clock::Instant::now() + PLANNING_WAIT;
         let _writer = planning_lock(&self.store.writer, deadline)?;
         let names = self.preflight_names().map_err(|(_, why)| why)?;
         let locks: Vec<_> = names

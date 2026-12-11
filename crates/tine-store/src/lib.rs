@@ -113,10 +113,9 @@ mod root_binding;
 #[cfg(feature = "test-faults")]
 pub use page_host::faults as host_faults;
 pub use page_host::{
-    ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, Effect as HostEffect,
-    Expected as HostExpected, HostInputs, HostOp, HostRead, HostReadError, Input, Opened, PageHost,
-    PageMail, PageOperation, PageRefusal, PublishedRevision, Reloaded, Saved as HostSaved,
-    StopMode, StopState, Stopped,
+    ApplyRefusal, DiskToken, DraftOwnership, DraftStatus, HostRead, HostReadError, Opened,
+    PageHost, PageMail, PageOperation, PageRefusal, PublishedRevision, Reloaded, StopMode,
+    StopState, Stopped,
 };
 pub use root_binding::BoundDirectory;
 #[cfg(test)]
@@ -173,9 +172,13 @@ pub use store::{
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::{QueryDialect, QueryResult};
 pub use transaction::{
+    host_op::{
+        Effect as HostEffect, Expected as HostExpected, HostInputs, HostOp, Input,
+        Saved as HostSaved,
+    },
     CheckPlan, Content, Guarantee, MoveRewrite, OneChange, PagePlan, Refusal, RenameCheck,
     RenameMap, RewriteEffect, Rollback, StepResult, TitleRebind, Transaction, TrashIf, TxOutcome,
-    Why,
+    Why, WriteEngine,
 };
 #[cfg(test)]
 mod block_pages_work_tests;

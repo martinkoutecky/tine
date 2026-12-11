@@ -1,5 +1,6 @@
 //! Checkpoint-3 S findings (content loss), each driven through the public
 //! `Store` entry points a user action reaches.
+use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::{Path, PathBuf};
 

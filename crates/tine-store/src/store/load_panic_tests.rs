@@ -23,6 +23,7 @@
 //!   only the panicking page is lost, a journal day's file included, and it
 //!   stays retired until its bytes change.
 use super::*;
+use crate::transaction::WriteEngine;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_names::Request;
