@@ -113,12 +113,12 @@ fn refs_same(a: &str, b: &str) -> bool {
 
 /// The survivor's alias members as Tine reads them from its header.
 fn aliases(doc: &PageDto, org: bool) -> Vec<String> {
-    tine_core::page_header::page_header_text(
+    tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
+    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()

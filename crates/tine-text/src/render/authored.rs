@@ -1,9 +1,9 @@
 //! Authored display lines from parser-owned byte ranges, shared with the window.
 
+use crate::block_regions::{BlockRegions, Range};
+use crate::bound::trim_block_start;
 use std::borrow::Cow;
 use std::iter::{from_fn, once};
-use tine_text::block_regions::{BlockRegions, Range};
-use tine_text::bound::trim_block_start;
 
 /// Display lines of one block body, with inline markup as authored. Skips
 /// metadata and the blank prefix. The iterator reads only through the lines

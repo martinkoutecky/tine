@@ -623,7 +623,7 @@ pub(crate) fn write_page_in_turn(
                 && planned.doc.pre_block.as_deref().unwrap_or("").is_empty()
                 && planned.doc.blocks.first().is_some_and(|b| {
                     b.children.is_empty()
-                        && tine_core::page_header::is_page_header_candidate(
+                        && tine_text::page_header::is_page_header_candidate(
                             b.raw.trim_end_matches(['\n', '\r']),
                         )
                 })

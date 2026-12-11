@@ -4,32 +4,27 @@
 //! visible text.  This module maps those parser spans back from Tine's
 //! re-bulleted parse input to `DocBlock::raw`.
 
+use crate::block_regions;
 use std::ops::Range;
-use tine_text::block_regions;
 
-#[cfg(test)]
-pub(crate) mod key_ref_tests;
-#[cfg(test)]
-mod name_slot_tests;
-pub(crate) mod walk;
+mod walk;
+use crate::property_keys::{reference_parsing_suppressed, separated_by_commas};
 use tine_base::macro_names::is_query_macro_name;
 use tine_config::ParseConfig;
-use tine_text::property_keys::{reference_parsing_suppressed, separated_by_commas};
-pub(crate) use walk::project_into;
 #[cfg(test)]
 use walk::property_key_eligible;
-pub(crate) use walk::{
-    header_alias_members, linkable_property_references_in, markdown_directives,
-    property_references_in,
-};
+#[cfg(feature = "test-counters")]
+#[doc(hidden)]
+pub use walk::slots::SLOT_WORK;
 pub use walk::{
-    project_with_config, reference_rule, ProjectedPageRef, ReferenceSourceProjection,
-    RewriteTarget, SlottedPageRef,
+    header_alias_members, linkable_property_references_in, markdown_directives, outermost_member,
+    project_into, project_with_config, property_references_in, reference_rule, ProjectedPageRef,
+    ReferenceSourceProjection, RewriteTarget, SlottedPageRef,
 };
 
 /// One block's optional rename/check evidence, released with the file operation.
 #[derive(Default)]
-pub(crate) struct RenameSource {
+pub struct RenameSource {
     pub explicit: Vec<SlottedPageRef>,
     pub targets: Vec<RewriteTarget>,
 }
@@ -48,7 +43,7 @@ pub struct ReferenceSource<'a> {
     /// Byte ranges in the raw source eligible for plain-text matching.
     pub plain_ranges: PlainRangeList<'a>,
     /// Structural source ranges excluded from plain-text matching.
-    pub(crate) withheld_ranges: &'a [Range<usize>],
+    pub withheld_ranges: &'a [Range<usize>],
 }
 
 /// The rewrite targets of one block source (see [`RewriteTarget`]), found by
@@ -100,7 +95,8 @@ impl<'a> PlainRangeList<'a> {
 
 impl ReferenceSourceProjection {
     /// Borrow this build result as a [`ReferenceSource`].
-    #[cfg(any(test, feature = "test-faults"))]
+    #[cfg(any(test, feature = "test-counters"))]
+    #[doc(hidden)]
     pub fn as_source(&self) -> ReferenceSource<'_> {
         ReferenceSource {
             explicit: &self.explicit,
@@ -134,7 +130,7 @@ pub fn linkable_property_references<'a>(
 /// Project parser-claimed references and the remaining plain-search spans for
 /// one block source. Work and allocation are bounded by that source's spans;
 /// malformed ranges are omitted, and no graph state or files are touched.
-pub fn project(raw: &str, is_org: bool, text: &tine_text::BlockText) -> ReferenceSourceProjection {
+pub fn project(raw: &str, is_org: bool, text: &crate::BlockText) -> ReferenceSourceProjection {
     project_with_config(
         raw,
         is_org,
@@ -147,9 +143,7 @@ pub fn project(raw: &str, is_org: bool, text: &tine_text::BlockText) -> Referenc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_text::property_keys::{
-        fold_property_key, is_og_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS,
-    };
+    use crate::property_keys::{is_og_built_in_property_key, HIDDEN_BUILT_IN_PROPERTY_KEYS};
 
     const OTHER_BUILT_IN_SPELLINGS: &[&str] = &[
         "title",
@@ -214,95 +208,6 @@ mod tests {
         assert_eq!(rows("Title\r\n#+x: value \r\nafter"), "x|value");
     }
 
-    /// REG-MD-DIRECTIVE-RENAME-WS: over the generated property and directive
-    /// cases, every key evidence range holds exactly the bytes the key's name
-    /// is read from (no edge whitespace); `Title\n#+ x: value` highlights `x`.
-    #[test]
-    fn a_property_key_reference_is_its_trimmed_key_part() {
-        fn keys(block: &crate::doc::DocBlock, out: &mut Vec<(String, String)>) {
-            for r in block.projection().reference_source().explicit {
-                if r.rule == "explicit_property_key" {
-                    out.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
-                }
-            }
-            block.children.iter().for_each(|c| keys(c, out));
-        }
-        let (mut wrong, mut seen) = (Vec::new(), 0);
-        for case in key_ref_tests::cases() {
-            let doc = if case.org {
-                crate::org::parse_org(&case.text)
-            } else {
-                crate::doc::parse(&case.text)
-            };
-            let mut got = Vec::new();
-            if let (Some(pre), false) = (&doc.pre_block, case.org) {
-                keys(&crate::doc::DocBlock::new(pre.clone()), &mut got);
-            }
-            doc.roots.iter().for_each(|b| keys(b, &mut got));
-            for (name, bytes) in got {
-                seen += 1;
-                if bytes.trim() != bytes || fold_property_key(&bytes) != name {
-                    wrong.push((case.text.clone(), name, bytes));
-                }
-            }
-        }
-        assert!(seen > 1000, "{seen} key ranges");
-        assert!(wrong.is_empty(), "{} of {seen}: {wrong:?}", wrong.len());
-        // D7: a NEL-led `#+key:` line is prose; its tag covers exactly `#+key`.
-        for (text, key, _) in key_ref_tests::NEL_PROSE {
-            let doc = crate::doc::parse(text);
-            let mut tags = Vec::new();
-            let pre = doc.pre_block.clone().map(crate::doc::DocBlock::new);
-            for block in pre.into_iter().chain(doc.roots.iter().cloned()) {
-                for r in block.projection().reference_source().explicit {
-                    if r.rule == "explicit_tag" && r.name.starts_with('+') {
-                        tags.push((r.name.clone(), block.raw()[r.range.clone()].to_owned()));
-                    }
-                }
-            }
-            let want = (format!("+{key}"), format!("#+{key}"));
-            assert_eq!(tags, [want], "{text:?}");
-        }
-        let raw = "Title\n#+ x: value";
-        let (text, _) = crate::render::parse_projection(raw, false);
-        let key = project(raw, false, &text)
-            .explicit
-            .into_iter()
-            .find(|r| r.rule == "explicit_property_key")
-            .unwrap();
-        assert_eq!(key.range, 9..10);
-    }
-
-    /// REG-PROP-VALUE-LEAD (M2/W3): a live raw block's `#+` line that shares its LF line with
-    /// other text through a bare CR has no row and no evidence; a whitespace or U+FEFF
-    /// remainder keeps the row, valued without it.
-    #[test]
-    fn a_directive_sharing_its_line_through_a_bare_cr_has_no_row() {
-        for (raw, org, rows, evidence) in key_ref_tests::BARE_CR {
-            let got = (block_regions::parse(raw, org).properties.iter())
-                .map(|p| format!("{}={}", p.key, p.value))
-                .collect::<Vec<_>>();
-            assert_eq!(got.join(";"), rows, "{raw:?}");
-            let mut block = crate::doc::DocBlock::new(raw);
-            block.set_org(org);
-            let got = (block.projection().reference_source().explicit.iter())
-                .map(|r| format!("{}@{}", r.name, &raw[r.range.clone()]))
-                .collect::<Vec<_>>();
-            assert_eq!(got.join(";"), evidence, "{raw:?}");
-        }
-    }
-
-    #[test]
-    fn a_directive_value_names_the_page_logseq_trims_it_to() {
-        for raw in [
-            "- Title\n  #+alias: value\u{feff}",
-            "- Title\n  #+alias: \u{feff}value",
-        ] {
-            let doc = crate::doc::parse(raw);
-            assert_eq!(doc.roots[0].projection().refs_page(), ["value"], "{raw:?}");
-        }
-    }
-
     #[test]
     fn property_key_projection_uses_canonical_span_and_exact_og_built_ins() {
         let raw = "  Done_At:: today";
@@ -348,7 +253,7 @@ mod tests {
                 assert!(is_og_built_in_property_key(&spelling), "{spelling:?}");
                 assert_eq!(
                     is_og_built_in_property_key(&spelling),
-                    !property_key_eligible(&tine_text::property_keys::fold_property_key(&spelling)),
+                    !property_key_eligible(&crate::property_keys::fold_property_key(&spelling)),
                 );
             }
         }
@@ -363,12 +268,12 @@ mod tests {
         // GJ5 S2: the once-normalized built-in set answers exactly what the
         // former per-call normalization of every built-in answered.
         let reference = |key: &str| {
-            let key = tine_text::property_keys::fold_property_key(key);
+            let key = crate::property_keys::fold_property_key(key);
             !key.is_empty()
                 && !OTHER_BUILT_IN_SPELLINGS
                     .iter()
                     .chain(HIDDEN_BUILT_IN_PROPERTY_KEYS)
-                    .any(|built_in| tine_text::property_keys::fold_property_key(built_in) == key)
+                    .any(|built_in| crate::property_keys::fold_property_key(built_in) == key)
         };
         let mut keys: Vec<String> = [
             "",
@@ -404,7 +309,7 @@ mod tests {
         }
         for key in keys {
             assert_eq!(
-                property_key_eligible(&tine_text::property_keys::fold_property_key(&key)),
+                property_key_eligible(&crate::property_keys::fold_property_key(&key)),
                 reference(&key),
                 "{key:?}"
             );

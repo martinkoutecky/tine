@@ -91,7 +91,7 @@ impl Intended {
         // that output root, outside its literal regions, escaped it.
         let directive = |root: &DocBlock| {
             let is_directive = |b: &Block| matches!(b, Block::Directive { .. });
-            let ast = tine_core::render::parse_text_bounded(root.raw(), true);
+            let ast = tine_text::render::parse_text_bounded(root.raw(), true);
             ast.is_none_or(|ast| ast.blocks.iter().any(is_directive))
         };
         let quoted = read.document.roots.get(target_roots);

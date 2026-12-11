@@ -5,7 +5,7 @@ use tine_core::query::wire_parse::QueryTextDialect;
 
 // The property value table (REG-PROP-VALUE-LEAD), read by the publishing flags' test.
 #[allow(dead_code)]
-#[path = "../../tine-core/src/reference_evidence/key_ref_tests.rs"]
+#[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]
 mod key_ref_tests;
 
 fn no_refs() -> RefIndex {

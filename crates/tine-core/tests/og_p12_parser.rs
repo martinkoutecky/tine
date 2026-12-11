@@ -115,7 +115,7 @@ fn empty_property_refill_preserves_accepted_syntax() {
 fn quick_switch_candidates_include_accepted_alias_and_tag_values() {
     let block = tine_core::doc::DocBlock::new("tags:: ProjectX， [[Linear IP]]\naliases:: LP Survey，Paper Notes\nstatus:: \"Private, Draft\"");
     let projection = block.projection();
-    let names: Vec<_> = tine_core::reference_evidence::linkable_property_names(
+    let names: Vec<_> = tine_text::reference_evidence::linkable_property_names(
         projection.reference_source(),
         &projection.regions,
     )
@@ -127,7 +127,7 @@ fn quick_switch_candidates_include_accepted_alias_and_tag_values() {
     let quoted = tine_core::doc::DocBlock::new("alias:: \"[[Ghost]]\"");
     let projection = quoted.projection();
     assert_eq!(
-        tine_core::reference_evidence::linkable_property_names(
+        tine_text::reference_evidence::linkable_property_names(
             projection.reference_source(),
             &projection.regions
         )

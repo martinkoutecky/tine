@@ -11,12 +11,12 @@ use super::{
 };
 use crate::doc::RenameReadings;
 use crate::doc::{parse_page, DocBlock};
-use crate::reference_evidence::{RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_text::block_regions::{BlockRegions, Property};
+use tine_text::reference_evidence::{RewriteTarget, SlottedPageRef};
 
 /// How one file is read: its format and the graph's file-name codec (an Org
 /// `file:` link's stem names a page through it).
@@ -92,7 +92,7 @@ pub(crate) fn observe_with_readings(
             });
         }
     } else if let Some((first, rest)) = roots.split_first() {
-        if crate::page_header::page_header_text(None, Some(first.raw())).is_some() {
+        if tine_text::page_header::page_header_text(None, Some(first.raw())).is_some() {
             reader.readings.read(first);
             let projection = first.projection();
             let properties = projection.regions.properties.iter().filter(|p| p.primary);
@@ -419,9 +419,11 @@ fn reference_sites(
     r: Reader<'_>,
 ) -> Vec<(Range<usize>, Site)> {
     let values: std::collections::HashSet<*const SlottedPageRef> =
-        crate::reference_evidence::linkable_property_references_in(source.iter(), regions, |p| {
-            &p.reference
-        })
+        tine_text::reference_evidence::linkable_property_references_in(
+            source.iter(),
+            regions,
+            |p| &p.reference,
+        )
         .map(|(_, p)| std::ptr::from_ref(p))
         .collect();
     let mut sites: Vec<(Range<usize>, Site)> = Vec::new();
