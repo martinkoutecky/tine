@@ -19,6 +19,9 @@ export function installMouseHistory(
   let primaryHeld = false;
   let dragging = false;
   const side = (button: number) => button === 3 || button === 4;
+  const gestureBlocked = (cancelled = false, buttons = 0, auxButton?: number) =>
+    cancelled || dragging || primaryHeld || !!(buttons & 7)
+    || (auxButton !== undefined && presses.get(auxButton)?.cancelled === true);
   const cancel = () => { for (const press of presses.values()) press.cancelled = true; };
   const down = (event: MouseEvent) => {
     // A release's auxclick follows it before any other press; a later press ends its eligibility (#948).
@@ -26,7 +29,7 @@ export function installMouseHistory(
     pendingNative = undefined;
     if (!side(event.button)) { primaryHeld = true; cancel(); return; }
     presses.set(event.button, { x: event.clientX, y: event.clientY,
-      cancelled: event.defaultPrevented || primaryHeld || dragging || !!(event.buttons & 7) });
+      cancelled: gestureBlocked(event.defaultPrevented, event.buttons) });
   };
   const move = (event: MouseEvent) => {
     // A release the webview never delivered must not leave a gesture held.
@@ -40,12 +43,11 @@ export function installMouseHistory(
     const current = presses.get(event.button);
     presses.delete(event.button);
     // Suppress Wry's window.history default even for a cancelled gesture.
-    const prevented = event.defaultPrevented;
+    const blocked = gestureBlocked(event.defaultPrevented || current?.cancelled, event.buttons);
     event.preventDefault();
-    const occupied = prevented || dragging || primaryHeld || !!(event.buttons & 7);
     // An unpaired WebView2 release can leave the click to auxclick.
-    if (current || occupied || source !== "webview2") released.set(event.button, event.timeStamp);
-    const releaseCancelled = !current || current.cancelled || occupied
+    if (current || blocked || source !== "webview2") released.set(event.button, event.timeStamp);
+    const releaseCancelled = blocked || !current
       || Math.hypot(event.clientX - current.x, event.clientY - current.y) > 5;
     // Only an explicit DOM press can veto the GTK release (#948).
     pendingNative = gtkOwnsPress && current ? { button: event.button, cancelled: releaseCancelled } : undefined;
@@ -59,7 +61,7 @@ export function installMouseHistory(
     const marker = released.get(event.button);
     released.delete(event.button);
     if (marker !== undefined && marker === event.timeStamp) return;
-    if (!gtkOwnsPress && !prevented && !dragging && !primaryHeld && !(event.buttons & 7) && !presses.get(event.button)?.cancelled)
+    if (!gtkOwnsPress && !gestureBlocked(prevented, event.buttons, event.button))
       navigate(event.button === 3 ? "back" : "forward");
   };
   const dragStart = () => { dragging = true; cancel(); };
@@ -77,15 +79,17 @@ export function installMouseHistory(
   };
   /** Guard a native history command against a selection or drag. A GTK release
    * also consumes matching DOM gesture state. Windows commands are independent. */
-  dispose.acceptNative = (direction: "back" | "forward") => {
-    if (!gtkOwnsPress) return !primaryHeld && !dragging;
-    const button = direction === "back" ? 3 : 4;
-    // The native release ends its gesture: consume the matching press or release, so its verdict never outlives it.
+  function acceptNative(direction: "back" | "forward"): boolean {
     let cancelled = false;
-    const press = presses.get(button);
-    if (press) { cancelled = press.cancelled; presses.delete(button); }
-    else if (pendingNative?.button === button) { cancelled = pendingNative.cancelled; pendingNative = undefined; }
-    return !cancelled && !primaryHeld && !dragging;
-  };
+    if (gtkOwnsPress) {
+      const button = direction === "back" ? 3 : 4;
+      // The native release ends its gesture: consume the matching press or release, so its verdict never outlives it.
+      const press = presses.get(button);
+      if (press) { cancelled = press.cancelled; presses.delete(button); }
+      else if (pendingNative?.button === button) { cancelled = pendingNative.cancelled; pendingNative = undefined; }
+    }
+    return !gestureBlocked(cancelled);
+  }
+  dispose.acceptNative = acceptNative;
   return dispose;
 }

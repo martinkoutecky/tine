@@ -30,8 +30,6 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { useContext } from "solid-js";
-import { PaneContext } from "../paneContext";
 import { resolvePageTarget } from "../pageTargetResolution";
 import type { PaneRouter } from "./router";
 import { blockPageTarget, type PageTarget, type Route } from "../routeTypes";
@@ -69,18 +67,10 @@ function whereOf(e: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKe
   return !opts.allows || opts.allows.includes(where) ? where : "here";
 }
 
-/** The mousedown half of the contract: suppress the browser defaults that the destinations replace —
- *  shift-range text selection when Shift+click opens the sidebar (GH #42), and middle-button autoscroll
- *  (Windows) / PRIMARY-paste (Linux) when middle-click opens a background tab. Every internal-link surface runs
- *  its onMouseDown through this so the suppression cannot drift per surface (GH #207). */
-function linkMouseDown(e: Pick<MouseEvent, "shiftKey" | "button" | "preventDefault">): void {
-  if (e.shiftKey || e.button === 1) e.preventDefault();
-}
-
-/** The mousedown half for a control that takes a page link's middle-click but keeps its own Shift-click (the
- *  Journals toolbar button and overflow row, GH #1050): suppresses only middle-button autoscroll / PRIMARY-paste. */
-function middleClickMouseDown(e: Pick<MouseEvent, "button" | "preventDefault">): void {
-  if (e.button === 1) e.preventDefault();
+/** Suppress middle-button autoscroll and PRIMARY-paste (GH #207). Links also suppress Shift-range
+ *  selection (GH #42). The Journals toolbar controls keep the browser's Shift default (GH #1050). */
+function linkMouseDown(e: Pick<MouseEvent, "shiftKey" | "button" | "preventDefault">, suppressShiftSelection = true): void {
+  if (e.button === 1 || (suppressShiftSelection && e.shiftKey)) e.preventDefault();
 }
 
 /** The auxclick half: a completed middle-click resolves to the background-tab destination on EVERY
@@ -138,19 +128,19 @@ function loadedBlock(id: string): OpenTarget | null {
   return blockPageTarget(ref, ref.uuid);
 }
 
-export { linkAuxClick, linkMouseDown, middleClickMouseDown, open, whereOf, zoomedBlock, type OpenTarget, type Where };
+/** The page route of the focused pane, or of a route snapshot the caller already read. O(1), no I/O. */
+function routedPage(route: Route = focusedRouter().route()): Extract<Route, { kind: "page" }> | undefined {
+  return route.kind === "page" ? route : undefined;
+}
+
+export { linkAuxClick, linkMouseDown, open, routedPage, whereOf, type OpenTarget, type Where };
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
 export { activePane, installPaneFocusTracking } from "./panes";
+export { installMouseHistory } from "./mouseHistory";
 export { resolvePageTarget };
 export { scheduleSessionSave, installSessionPersistence } from "../sessionPersistence";
 
-/** The block zoomed in this pane's route, or in the focused pane outside a view. */
-function zoomedBlock(): string | null {
-  const route = (useContext(PaneContext)?.router ?? focusedRouter()).route();
-  return route.kind === "page" ? route.block ?? null : null;
-}
-
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
-export { type BlockTarget, type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, mainPaneRouter, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
+export { type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
 export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

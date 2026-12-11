@@ -32,7 +32,7 @@ import {
 
 /** One logical page plus its optional concrete graph-relative file owner. */
 
-export type BlockTarget = PageTarget & { block: string };
+type BlockTarget = PageTarget & { block: string };
 
 export function pageTargetFromRoute(route: Route): PageTarget | null {
   if (route.kind !== "page") return null;

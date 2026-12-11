@@ -11,15 +11,28 @@ const api = vi.hoisted(() => ({
   onCurrentPageRequest: vi.fn(), currentPageAnswer: vi.fn(async () => {}),
   identity: vi.fn(),
 }));
-vi.mock("./backend", () => ({ backend: () => ({ tineLinks: api }) }));
-vi.mock("./binding", () => ({ captureBinding: () => ({ backendGeneration: state.generation }) }));
-vi.mock("./navigation", () => ({ current: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })) }));
-vi.mock("./windowRealm", () => ({
+vi.mock("./backend", async (original) => ({
+  ...await original<typeof import("./backend")>(), backend: () => ({ tineLinks: api }),
+}));
+vi.mock("./binding", async (original) => ({
+  ...await original<typeof import("./binding")>(), captureBinding: () => ({ backendGeneration: state.generation }),
+}));
+vi.mock("./navigation", async (original) => ({
+  ...await original<typeof import("./navigation")>(),
+  current: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })),
+}));
+vi.mock("./windowRealm", async (original) => ({
+  ...await original<typeof import("./windowRealm")>(),
   activeWindow: () => ({ document: { hasFocus: () => state.focused } }),
   activeWindowId: () => state.window, activeElement: () => state.element,
 }));
-vi.mock("./editorController", () => ({ editingId: () => state.editing }));
-vi.mock("./document", () => ({ node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored }));
+vi.mock("./editorController", async (original) => ({
+  ...await original<typeof import("./editorController")>(), editingId: () => state.editing,
+}));
+vi.mock("./document", async (original) => ({
+  ...await original<typeof import("./document")>(),
+  node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored,
+}));
 import { currentPage as snapshot, subscribeCurrentPage } from "./currentPage";
 import { current as currentRouter } from "./navigation";
 
