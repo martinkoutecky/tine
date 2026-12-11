@@ -76,7 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Query exports (in the window and with `tine export query`) and quick shares now include a page another program saved moments before Tine showed it, with the text on disk, and `tine export query --uuid` or `--page` finds a query block or page saved that way. A query export confirmed after such a save asks you to review it again instead of publishing the reviewed, older text.
 
 ### Security
-- Tine no longer offers to approve, and refuses to open, a graph whose `assets` link points to a folder above the graph (its parent, your home folder, the disk). Approving such a folder let asset reads and writes reach the graph's pages and settings. A link to the graph folder itself was already refused at open; both now give one message that names the link and the folder. Point the link at a folder that does not contain the graph, or remove it. The folder is recognized by its path once links are resolved; a second mount of it under another path is not.
+- Tine no longer offers to approve, and refuses to open, a graph whose `assets` link points to a folder above the graph (its parent, your home folder, the disk). Approving such a folder let asset reads and writes reach the graph's pages and settings. A link to the graph folder itself was already refused at open; both now give one message that names the link and the folder. Point the link at a folder outside the graph that does not contain it, replace it with an ordinary `assets` folder inside the graph, or remove it (ADR 0039). The folder is recognized by its path once links are resolved; a second mount of it under another path is not.
 
 ## [0.10.0-beta.2] - 2026-11-28
 

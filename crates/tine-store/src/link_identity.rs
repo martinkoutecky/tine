@@ -106,7 +106,8 @@ impl Store {
 // Never reconstruct an established identity or write while inspecting it.
 fn read_identity(root: &Path) -> Result<Option<String>, String> {
     let root = Store::canonical_root(root).map_err(|e| e.to_string())?;
-    Store::inspect(&root).map_err(|e| e.to_string())?;
+    crate::model::Graph::require_disk_directories(&root, [("logseq", "logseq")])
+        .map_err(|e| e.to_string())?;
     let path = root.join("logseq").join(NAME);
     match std::fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -335,5 +336,55 @@ mod tests {
         let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
         assert!(store.ensure_link_identity().is_err());
         assert_eq!(std::fs::read(path).unwrap(), b"torn");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn link_identity_survives_refused_assets_link_and_refuses_escaped_logseq() {
+        use std::os::unix::fs::symlink;
+        let outer = tempfile::tempdir().unwrap();
+        let root = outer.path().join("graph");
+        std::fs::create_dir_all(root.join("pages")).unwrap();
+        let (store, _, _) = Store::open(&root, Default::default()).unwrap();
+        let id = store.ensure_link_identity().unwrap();
+        drop(store);
+
+        for target in [Path::new("."), Path::new(".."), outer.path()] {
+            let assets = root.join("assets");
+            let _ = std::fs::remove_file(&assets);
+            symlink(target, &assets).unwrap();
+            assert!(Store::inspect(&root).is_err());
+            let id_only = Store::read_link_identity_at(&root, LinkProbe::Identity);
+            assert_eq!(id_only.identity.unwrap().as_deref(), Some(id.as_str()));
+            assert!(id_only.target_possible);
+            let page = Store::read_link_identity_at(
+                &root,
+                LinkProbe::Page {
+                    name: "Home",
+                    approved_external_assets: Some(outer.path()),
+                },
+            );
+            assert_eq!(page.identity.unwrap().as_deref(), Some(id.as_str()));
+            assert!(page.target_possible);
+            let block = Store::read_link_identity_at(
+                &root,
+                LinkProbe::Block {
+                    id: "11111111-1111-4111-8111-111111111111",
+                    approved_external_assets: Some(outer.path()),
+                },
+            );
+            assert_eq!(block.identity.unwrap().as_deref(), Some(id.as_str()));
+            assert!(block.target_possible);
+            std::fs::remove_file(&assets).unwrap();
+        }
+
+        let outside_logseq = outer.path().join("outside-logseq");
+        std::fs::create_dir_all(&outside_logseq).unwrap();
+        std::fs::write(outside_logseq.join("tine-graph-id"), format!("{id}\n")).unwrap();
+        std::fs::remove_dir_all(root.join("logseq")).unwrap();
+        symlink(&outside_logseq, root.join("logseq")).unwrap();
+        assert!(Store::read_link_identity_at(&root, LinkProbe::Identity)
+            .identity
+            .is_err());
     }
 }

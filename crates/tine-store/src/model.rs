@@ -2651,13 +2651,25 @@ impl From<io::Error> for CheckedOpenError {
 }
 
 impl Graph {
+    fn directory_stays_managed_at(root: &Path, raw: &str) -> bool {
+        let candidate = root.join(raw);
+        path_stays_within_root(root, &candidate) && !path_uses_managed_alias(root, &candidate)
+    }
+
+    pub(crate) fn require_disk_directories<const N: usize>(
+        root: &Path,
+        dirs: [(&str, &str); N],
+    ) -> io::Result<()> {
+        tine_config::layout::validate_directories(
+            dirs,
+            |raw| FileSource::Disk.lstat_spelled(root, raw).map(drop),
+            |raw| Self::directory_stays_managed_at(root, raw),
+        )
+    }
+
     fn directory_stays_managed(&self, raw: &str) -> bool {
-        if matches!(self.source, FileSource::Memory(_)) {
-            return true;
-        }
-        let candidate = self.root.join(raw);
-        path_stays_within_root(&self.root, &candidate)
-            && !path_uses_managed_alias(&self.root, &candidate)
+        matches!(self.source, FileSource::Memory(_))
+            || Self::directory_stays_managed_at(&self.root, raw)
     }
 
     fn require_directories<const N: usize>(&self, dirs: [(&str, &str); N]) -> io::Result<()> {
