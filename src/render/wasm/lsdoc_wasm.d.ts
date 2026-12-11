@@ -310,6 +310,11 @@ export function parse_inline_json(raw: string, is_org: boolean): string;
 export function parse_journal_format_json(text: string, pattern: string): string;
 
 /**
+ * IDs the nodes may claim, in their source formats. Returns null if quarantined.
+ */
+export function paste_ids_json(nodes: string, is_org: boolean): string;
+
+/**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
  */
 export function pdf_asset_file(path: string): string;
@@ -421,7 +426,7 @@ export function task_checkbox_state(marker: string): boolean | undefined;
 
 /**
  * Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
- * the ONE alias table (`tine_outline::tine_keys`, D-20261102-PNS), so the
+ * the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
  * window reads the stable `tine/…` markers exactly as the backend does.
  */
 export function tine_key_aliases(): string;
@@ -493,6 +498,7 @@ export interface InitOutput {
     readonly parse_block_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly paste_ids_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];

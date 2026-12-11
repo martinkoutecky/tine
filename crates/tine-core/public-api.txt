@@ -1,11 +1,7 @@
 pub mod tine_core
-pub use tine_core::logbook -> tine_outline::logbook
 pub use tine_core::lsdoc -> lsdoc
 pub use tine_core::markdown_property_line -> lsdoc::markdown_property_line
 pub use tine_core::outline_kernel -> tine_outline::outline
-pub use tine_core::page_property_edit -> tine_outline::page_property_edit
-pub use tine_core::property_refs -> tine_outline::property_refs
-pub use tine_core::tine_keys -> tine_outline::tine_keys
 pub mod tine_core::asset_refs
 pub fn tine_core::asset_refs::collect_asset_refs(&str, &mut std::collections::hash::set::HashSet<alloc::string::String>)
 pub fn tine_core::asset_refs::collect_block_asset_refs(&tine_core::doc::DocBlock, &mut std::collections::hash::set::HashSet<alloc::string::String>)
@@ -333,7 +329,7 @@ pub struct tine_core::doc::native::NativeReference
 pub tine_core::doc::native::NativeReference::name: alloc::string::String
 pub tine_core::doc::native::NativeReference::rule: &'static str
 pub struct tine_core::doc::BlockProjection
-pub tine_core::doc::BlockProjection::regions: alloc::sync::Arc<tine_outline::block_regions::BlockRegions>
+pub tine_core::doc::BlockProjection::regions: alloc::sync::Arc<tine_text::block_regions::BlockRegions>
 impl tine_core::doc::BlockProjection
 pub fn tine_core::doc::BlockProjection::block_refs(&self) -> &[alloc::string::String]
 pub fn tine_core::doc::BlockProjection::deadline(&self) -> core::option::Option<&str>
@@ -988,7 +984,7 @@ pub fn tine_core::page_header::is_page_header_candidate(&str) -> bool
 pub fn tine_core::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_core::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
 pub fn tine_core::page_header::page_property_lines(&str, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
-pub fn tine_core::page_header::page_property_lines_in(&tine_outline::block_regions::BlockRegions, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn tine_core::page_header::page_property_lines_in(&tine_text::block_regions::BlockRegions, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub mod tine_core::page_properties
 pub enum tine_core::page_properties::PreBlockKind
 pub tine_core::page_properties::PreBlockKind::Preamble
@@ -1013,7 +1009,7 @@ pub fn tine_core::page_properties::pre_block_projections(&str, bool) -> alloc::v
 pub fn tine_core::page_properties::preamble_block(&str, bool) -> core::option::Option<tine_core::doc::DocBlock>
 pub fn tine_core::page_properties::preamble_block_with_config(&str, bool, &tine_core::query::atom::ParseConfig) -> core::option::Option<tine_core::doc::DocBlock>
 pub fn tine_core::page_properties::preamble_content_range(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
-pub fn tine_core::page_properties::preamble_range_in(&str, bool, &tine_outline::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn tine_core::page_properties::preamble_range_in(&str, bool, &tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::page_properties::property_projection(&str, bool) -> tine_core::doc::DocBlock
 pub fn tine_core::page_properties::property_projection_with_config(&str, bool, &tine_core::query::atom::ParseConfig) -> tine_core::doc::DocBlock
 pub fn tine_core::page_properties::refs_broken_by_removing(&std::collections::hash::map::HashMap<alloc::string::String, usize>, &[(&str, bool)]) -> usize
@@ -1700,7 +1696,7 @@ pub fn tine_core::reference_evidence::BoundedOccurrences::fmt(&self, &mut core::
 pub struct tine_core::reference_evidence::ProjectedPageRef
 pub tine_core::reference_evidence::ProjectedPageRef::name: alloc::string::String
 pub tine_core::reference_evidence::ProjectedPageRef::range: core::ops::range::Range<usize>
-pub tine_core::reference_evidence::ProjectedPageRef::rule: tine_outline::block_regions::StaticStr
+pub tine_core::reference_evidence::ProjectedPageRef::rule: tine_text::block_regions::StaticStr
 impl core::clone::Clone for tine_core::reference_evidence::ProjectedPageRef
 pub fn tine_core::reference_evidence::ProjectedPageRef::clone(&self) -> tine_core::reference_evidence::ProjectedPageRef
 impl core::cmp::Eq for tine_core::reference_evidence::ProjectedPageRef
@@ -1766,17 +1762,15 @@ pub fn tine_core::reference_evidence::has_occurrence_prepared(&str, tine_core::r
 pub fn tine_core::reference_evidence::hidden_from_all_pages(&str) -> bool
 pub fn tine_core::reference_evidence::is_og_built_in_page(&str) -> bool
 pub fn tine_core::reference_evidence::linkable_property_members(&tine_core::doc::DocBlock) -> alloc::vec::Vec<tine_core::reference_evidence::SlottedPageRef>
-pub fn tine_core::reference_evidence::linkable_property_names<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_outline::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a str>
-pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_outline::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_core::reference_evidence::ProjectedPageRef>
+pub fn tine_core::reference_evidence::linkable_property_names<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a str>
+pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_core::reference_evidence::ProjectedPageRef>
 pub fn tine_core::reference_evidence::occurrences(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
 pub fn tine_core::reference_evidence::occurrences_of_kind_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> tine_core::reference_evidence::BoundedOccurrences
 pub fn tine_core::reference_evidence::project(&str, bool, &tine_text::block::BlockText) -> tine_core::reference_evidence::ReferenceSourceProjection
-pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text::block::BlockText, &tine_outline::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
+pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text::block::BlockText, &tine_text::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
 pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs
-pub use tine_core::refs::block_id -> tine_outline::block_regions::block_id
-pub use tine_core::refs::is_linkable_property_separator -> tine_outline::block_regions::is_linkable_property_separator
 pub enum tine_core::refs::SiteKind
 pub tine_core::refs::SiteKind::Embed
 pub tine_core::refs::SiteKind::Link
@@ -1893,8 +1887,8 @@ pub fn tine_core::refs::same_page(&str, &str) -> bool
 pub fn tine_core::refs::url_has_origin(&str) -> bool
 pub mod tine_core::render
 pub mod tine_core::render::authored
-pub fn tine_core::render::authored::block_crumb<'a>(&'a str, bool, &'a tine_outline::block_regions::BlockRegions) -> alloc::borrow::Cow<'a, str>
-pub fn tine_core::render::authored::body_lines(&str, bool, usize, tine_outline::block_regions::Range, impl core::iter::traits::iterator::Iterator<Item = tine_outline::block_regions::Range>) -> impl core::iter::traits::iterator::Iterator<Item = alloc::borrow::Cow<'_, str>>
+pub fn tine_core::render::authored::block_crumb<'a>(&'a str, bool, &'a tine_text::block_regions::BlockRegions) -> alloc::borrow::Cow<'a, str>
+pub fn tine_core::render::authored::body_lines(&str, bool, usize, tine_text::block_regions::Range, impl core::iter::traits::iterator::Iterator<Item = tine_text::block_regions::Range>) -> impl core::iter::traits::iterator::Iterator<Item = alloc::borrow::Cow<'_, str>>
 pub fn tine_core::render::authored::crumb_label(alloc::borrow::Cow<'_, str>) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::render::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_core::render::builtin_macro(&str) -> &'static str

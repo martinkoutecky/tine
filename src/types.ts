@@ -149,24 +149,6 @@ export interface TemplateDto {
 
 export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<CompletionPageEntry, "match_class">>;
 
-/** An orphaned asset file (no block references it) — for the cleanup UI. */
-export interface AssetInfo {
-  name: string;
-  size: number;
-  /** Last-modified time as Unix seconds (≈ when the file entered the graph). */
-  modified: number | null;
-}
-
-/** Asset trash totals plus protected non-asset recovery entries in logseq/.tine-trash. */
-export interface TrashStats {
-  count: number;
-  bytes: number;
-  pages: number;
-  journals: number;
-  conflicts: number;
-  other: number;
-}
-
 /** One file in a journal-day conflict (duplicate files for the same date). */
 export interface JournalFile {
   name: string;

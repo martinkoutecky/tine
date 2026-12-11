@@ -123,6 +123,7 @@ pub fn tine_store::model::parse_input_depth_within_limit(&str) -> bool
 pub mod tine_store::parsed_text
 pub fn tine_store::parsed_text::area_listing(&tine_store::store::Store, tine_store::store::Area) -> std::io::error::Result<(alloc::vec::Vec<tine_store::store::FileEntry>, alloc::vec::Vec<alloc::string::String>)>
 pub fn tine_store::parsed_text::read(&tine_store::store::Store, &tine_names::identity::FileId) -> std::io::error::Result<(alloc::string::String, tine_store::store::FileRev)>
+pub fn tine_store::parsed_text::text_file(&tine_store::store::Store, &str) -> std::io::error::Result<tine_names::identity::FileId>
 pub mod tine_store::publish
 pub enum tine_store::publish::PublishDest<'a>
 pub tine_store::publish::PublishDest::External
@@ -912,6 +913,10 @@ pub tine_store::transaction::CheckPlan::days: tine_config::date::JournalFormat
 pub tine_store::transaction::CheckPlan::destination: alloc::string::String
 pub tine_store::transaction::CheckPlan::names: tine_config::FileNameFormat
 pub tine_store::transaction::CheckPlan::old: core::option::Option<alloc::string::String>
+pub struct tine_store::transaction::OneChange<'a>(_)
+impl tine_store::transaction::OneChange<'_>
+pub fn tine_store::transaction::OneChange<'_>::commit(self) -> tine_store::transaction::TxOutcome
+pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
 pub struct tine_store::transaction::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_store::RenameCheck)
@@ -946,17 +951,15 @@ impl core::default::Default for tine_store::transaction::Rollback
 pub fn tine_store::transaction::Rollback::default() -> tine_store::transaction::Rollback
 impl core::fmt::Debug for tine_store::transaction::Rollback
 pub fn tine_store::transaction::Rollback::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_store::transaction::Transaction<'a>
-impl tine_store::transaction::Transaction<'_>
-pub fn tine_store::transaction::Transaction<'_>::commit(self) -> tine_store::transaction::TxOutcome
-pub fn tine_store::transaction::Transaction<'_>::create(&mut self, &tine_names::identity::FileId, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::create_unique(&mut self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::move_file(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::replace(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
+pub struct tine_store::transaction::Transaction<'a>(_)
+impl<'a> tine_store::transaction::Transaction<'a>
+pub fn tine_store::transaction::Transaction<'a>::create(self, &tine_names::identity::FileId, tine_store::transaction::Content) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::create_unique(self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
+pub fn tine_store::transaction::Transaction<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
+pub fn tine_store::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::replace(self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::trash(self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> tine_store::transaction::OneChange<'a>
 pub enum tine_store::ApplyRefusal
 pub tine_store::ApplyRefusal::Busy
 pub tine_store::ApplyRefusal::Changed
@@ -1759,6 +1762,10 @@ pub tine_store::Listing::files: alloc::vec::Vec<tine_store::store::FileEntry>
 pub tine_store::Listing::unreadable: alloc::vec::Vec<(alloc::string::String, tine_base::io_error::IoError)>
 impl core::default::Default for tine_store::store::Listing
 pub fn tine_store::store::Listing::default() -> tine_store::store::Listing
+pub struct tine_store::OneChange<'a>(_)
+impl tine_store::transaction::OneChange<'_>
+pub fn tine_store::transaction::OneChange<'_>::commit(self) -> tine_store::transaction::TxOutcome
+pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
 pub struct tine_store::OpenOptions
 pub tine_store::OpenOptions::approved_external_assets: core::option::Option<std::path::PathBuf>
 pub tine_store::OpenOptions::launch_checkpoint: core::option::Option<std::path::PathBuf>
@@ -2012,17 +2019,15 @@ impl tine_store::store::Subscription
 pub fn tine_store::store::Subscription::observe_watch_status(&self, impl core::ops::function::Fn(core::option::Option<alloc::string::String>) + core::marker::Send + core::marker::Sync + 'static)
 pub fn tine_store::store::Subscription::recv(&self) -> core::result::Result<tine_store::store::Change, tine_store::store::SubscriptionEnd>
 pub fn tine_store::store::Subscription::start_rev(&self) -> tine_store::store::GraphRev
-pub struct tine_store::Transaction<'a>
-impl tine_store::transaction::Transaction<'_>
-pub fn tine_store::transaction::Transaction<'_>::commit(self) -> tine_store::transaction::TxOutcome
-pub fn tine_store::transaction::Transaction<'_>::create(&mut self, &tine_names::identity::FileId, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::create_unique(&mut self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::move_file(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::replace(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::trash(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> &mut Self
-pub fn tine_store::transaction::Transaction<'_>::validate(&mut self) -> core::result::Result<(), tine_store::transaction::Why>
+pub struct tine_store::Transaction<'a>(_)
+impl<'a> tine_store::transaction::Transaction<'a>
+pub fn tine_store::transaction::Transaction<'a>::create(self, &tine_names::identity::FileId, tine_store::transaction::Content) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::create_unique(self, tine_store::store::Area, &str, &str, tine_store::transaction::Content) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
+pub fn tine_store::transaction::Transaction<'a>::expect_view(&mut self, &tine_store::PlanView) -> &mut Self
+pub fn tine_store::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_store::transaction::RenameMap>) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::replace(self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> tine_store::transaction::OneChange<'a>
+pub fn tine_store::transaction::Transaction<'a>::trash(self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_store::transaction::TrashIf<'_>) -> tine_store::transaction::OneChange<'a>
 pub struct tine_store::WatchBatch
 pub tine_store::WatchBatch::event_paths: usize
 pub tine_store::WatchBatch::first_event_at: core::option::Option<std::time::Instant>

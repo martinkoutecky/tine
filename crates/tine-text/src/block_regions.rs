@@ -45,46 +45,18 @@ pub fn is_linkable_property_separator(ch: char) -> bool {
 }
 
 use crate::block_text::{headline_end, line_end_after, text_format, Coords};
-use crate::page_filename as reference_filename;
 pub use crate::swallowed_rows::{extend_author_facet, strip_swallowed_rows};
-use tine_text::{BlockText, Positions};
+use crate::{BlockText, Positions};
 
-/// Interpret an already accepted link target. Evidence uses File labels;
-/// filename candidates use decoded page filenames, preserving the existing
-/// rename-candidate policy. Unlabeled local assets never name pages. O(target).
-///
-/// `legacy_file_names` is the graph's `:file/name-format` (true = legacy, the
-/// default): a filename candidate decodes the linked file's stem with the same
-/// codec the store names that file with, so `[[file:./a.b.org]]` names the
-/// page `a/b` in a legacy graph and `a.b` in a triple-lowbar one (census Q2,
-/// UI-CM-ORG-FILE-LINK-LEGACY-FORMAT). Unused without filename candidates.
-pub fn reference_target_name(
-    kind: &str,
-    value: &str,
-    label: &str,
-    org: bool,
-    filename_candidates: bool,
-    legacy_file_names: bool,
-) -> Option<String> {
-    let path = value.strip_prefix("file:").unwrap_or(value);
-    let local_asset = local_asset_target(path);
+/// Interpret an already accepted link target. File links use their labels.
+pub fn reference_target_name(kind: &str, value: &str, label: &str, org: bool) -> Option<String> {
+    let local_asset = || local_asset_target(value.strip_prefix("file:").unwrap_or(value));
     match kind {
-        "page_ref" if !local_asset => Some(value.to_owned()),
+        "page_ref" if !local_asset() => Some(value.to_owned()),
         "search" if value.trim().starts_with("[[") && value.trim().ends_with("]]") => {
             Some(unbracket(value).to_owned())
         }
-        "search" if org && !local_asset => Some(value.to_owned()),
-        "file" if filename_candidates && !local_asset => {
-            let file = path.rsplit('/').next().unwrap_or(value);
-            let stem = file
-                .rfind('.')
-                .filter(|&i| i > 0)
-                .map_or(file, |i| &file[..i]);
-            Some(reference_filename::decode_page_name(
-                stem,
-                legacy_file_names,
-            ))
-        }
+        "search" if org && !local_asset() => Some(value.to_owned()),
         "file" if !label.trim().is_empty() && label != value => Some(label.to_owned()),
         _ => None,
     }
@@ -489,7 +461,7 @@ pub fn from_blocks_with_planning(
 /// Parser-owned regions for a whole file or preamble, without a block wrapper.
 /// Refused parser input is quarantined and wholly literal; O(source bytes).
 pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
-    let Some(parsed) = tine_text::bound::parse_text_bounded(raw, if is_org { "org" } else { "md" })
+    let Some(parsed) = crate::bound::parse_text_bounded(raw, if is_org { "org" } else { "md" })
     else {
         return BlockRegions {
             literals: vec![Range(0, raw.len())],
@@ -778,6 +750,24 @@ impl BlockRegions {
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
 
+    pub(crate) fn id_values(&self, primary_only: bool) -> impl Iterator<Item = String> + '_ {
+        self.properties
+            .iter()
+            .filter(move |p| (!primary_only || p.primary) && p.key.eq_ignore_ascii_case("id"))
+            .map(|p| p.value.trim().to_lowercase())
+    }
+
+    // Keep track of an empty first row so a later ID cannot become the move key.
+    pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
+        let mut seen = std::collections::HashSet::new();
+        let mut rows = self.id_values(true).peekable();
+        let first_has_id = rows.peek().is_some_and(|id| !id.is_empty());
+        let ids = rows
+            .filter(|id| !id.is_empty() && seen.insert(id.clone()))
+            .collect();
+        (first_has_id, ids)
+    }
+
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
@@ -827,7 +817,7 @@ impl BlockRegions {
     fn title_end(&self, raw: &str, org: bool) -> usize {
         #[cfg(test)]
         crate::block_text::LEAD_SCANS.with(|n| n.set(n.get() + 1));
-        let lead = tine_text::bound::block_content_start(raw);
+        let lead = crate::bound::block_content_start(raw);
         // If the first thing is a literal container, insert after it, never into it.
         if let Some(r) = self.literals.iter().find(|r| r.0 == lead) {
             whole_line(raw, *r).1
@@ -1000,7 +990,7 @@ impl BlockRegions {
                 !org && !trailer && !self.in_head_chain(raw, org, first.region)
             });
             if matching.is_empty() || legacy {
-                if tine_text::property_keys::block_property_key_formats(&key) & (1 << u8::from(org))
+                if crate::property_keys::block_property_key_formats(&key) & (1 << u8::from(org))
                     == 0
                 {
                     return Err("Invalid property edit".into());
@@ -1131,8 +1121,8 @@ impl BlockRegions {
             Edit::Property {
                 key, exact: true, ..
             } => {
-                use tine_text::property_keys::sheet_property_key_fallback_formats as fallback_formats;
-                use tine_text::property_keys::{fold_property_key, normalized_property_key_eq};
+                use crate::property_keys::sheet_property_key_fallback_formats as fallback_formats;
+                use crate::property_keys::{fold_property_key, normalized_property_key_eq};
                 let folded = fold_property_key(key);
                 let first = self.properties.iter().find(|p| {
                     p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)
@@ -1485,6 +1475,11 @@ pub fn block_id(raw: &str, is_org: bool) -> Option<String> {
     parse(raw, is_org).id.map(|p| p.value.trim().to_string())
 }
 
-pub(crate) fn is_collapsed(raw: &str, is_org: bool) -> bool {
+/// Distinct nonempty primary IDs in source order. O(block bytes).
+pub fn block_ids(raw: &str, is_org: bool) -> Vec<String> {
+    parse(raw, is_org).primary_ids().1
+}
+
+pub fn is_collapsed(raw: &str, is_org: bool) -> bool {
     parse(raw, is_org).collapsed()
 }

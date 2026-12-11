@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 // I-12, twin 13 (outline-kernel DESIGN §10): the editor-text projection has one
-// owner, the kernel's `editor_text` (crates/tine-outline/src/editor_text.rs),
+// owner, the kernel's `editor_text` (crates/tine-text/src/editor_text.rs),
 // which reads lsdoc's own-property regions. The window only delegates.
 const source = readFileSync(new URL("../text/properties.ts", import.meta.url), "utf8");
 const projection = source.slice(source.indexOf("export function splitProps"), source.indexOf("/** First value for"));

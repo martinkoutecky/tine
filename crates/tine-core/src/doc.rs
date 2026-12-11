@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::outline;
 use tine_base::format::Format;
-use tine_outline::block_text::text_format;
+use tine_text::block_text::text_format;
 
 pub mod native;
 mod search;
@@ -335,7 +335,7 @@ impl DocBlock {
 
     /// Numbered-list state from the cached declared properties of this block.
     pub fn own_numbered(&self) -> bool {
-        tine_outline::block_text::own_numbered(
+        tine_text::block_text::own_numbered(
             self.projection()
                 .properties()
                 .iter()
@@ -350,7 +350,7 @@ impl DocBlock {
     /// The first declared property value in the cached projection, borrowed by index readers.
     pub fn property_value(&self, key: &str) -> Option<&str> {
         let properties = self.projection().properties();
-        tine_outline::block_text::declared_property_value(
+        tine_text::block_text::declared_property_value(
             properties
                 .iter()
                 .map(|(key, value)| (key.as_str(), value.as_str())),
@@ -408,11 +408,11 @@ impl DocBlock {
 }
 
 fn shared_regions(
-    mut regions: tine_outline::block_regions::BlockRegions,
-) -> std::sync::Arc<tine_outline::block_regions::BlockRegions> {
-    static EMPTY: std::sync::OnceLock<std::sync::Arc<tine_outline::block_regions::BlockRegions>> =
+    mut regions: tine_text::block_regions::BlockRegions,
+) -> std::sync::Arc<tine_text::block_regions::BlockRegions> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<tine_text::block_regions::BlockRegions>> =
         std::sync::OnceLock::new();
-    if regions == tine_outline::block_regions::BlockRegions::default() {
+    if regions == tine_text::block_regions::BlockRegions::default() {
         std::sync::Arc::clone(EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())))
     } else {
         // Published projections only borrow these buffers. Release parser
@@ -450,7 +450,7 @@ fn inline_is_break(i: &lsdoc::ast::Inline) -> bool {
 }
 
 fn inline_is_blank_text(i: &lsdoc::ast::Inline) -> bool {
-    matches!(i, lsdoc::ast::Inline::Plain { text, .. } if tine_outline::editor_text::js_blank(text))
+    matches!(i, lsdoc::ast::Inline::Plain { text, .. } if tine_text::editor_text::js_blank(text))
 }
 
 fn inline_is_empty(i: &lsdoc::ast::Inline) -> bool {
@@ -467,7 +467,7 @@ pub fn strip_planning_lines(text: &mut tine_text::BlockText, raw: &str) {
         return;
     }
     let positions = text.positions();
-    let planning = tine_outline::block_regions::top_level_render_planning(raw, text);
+    let planning = tine_text::block_regions::top_level_render_planning(raw, text);
     let by_start: std::collections::HashMap<_, _> = planning
         .iter()
         .map(|token| (token.span_start, token))
@@ -1086,9 +1086,9 @@ mod projection_tests;
 
 fn deserialize_shared_regions<'de, D: serde::Deserializer<'de>>(
     d: D,
-) -> Result<std::sync::Arc<tine_outline::block_regions::BlockRegions>, D::Error> {
+) -> Result<std::sync::Arc<tine_text::block_regions::BlockRegions>, D::Error> {
     Ok(shared_regions(
-        tine_outline::block_regions::BlockRegions::deserialize(d)?,
+        tine_text::block_regions::BlockRegions::deserialize(d)?,
     ))
 }
 

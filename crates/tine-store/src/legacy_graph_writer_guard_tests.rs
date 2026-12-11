@@ -305,6 +305,7 @@ fn test_writers_use_store_or_a_production_graph_boundary() {
     for relative in [
         "crates/tine-store/src",
         "crates/tine-graph-features/src",
+        "crates/tine-pagehost/src",
         "crates/tine-interface/src",
         "crates/tine-ops/src",
         "crates/tine-files/src",

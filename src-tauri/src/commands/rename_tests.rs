@@ -69,7 +69,7 @@ fn names_rewrite_replies_keep_their_serde_shapes() {
     }
     for result in [
         pages::merge_pages(&store, &host, "pages/Source.md", "pages/Target.md"),
-        tine_graph_features::conflicts::merge_duplicate_journal_day(
+        tine_ops::pages::merge_duplicate_journal_day(
             &store,
             &host,
             "journals/2026_06_26.md",

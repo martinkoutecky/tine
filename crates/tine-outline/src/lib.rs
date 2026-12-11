@@ -1,24 +1,7 @@
-//! tine-outline: the outline kernel's crate (outline-kernel DESIGN §2).
-//!
-//! It holds the leaf text rules Tine's outline edits need: where a block's
-//! read places its nodes, parser-owned block regions and their structural editor, the
-//! logbook, the Markdown property-line grammar, the page-filename codec and the
-//! closed edit-kind vocabulary. Each compiles to wasm32 with only `lsdoc` and
-//! `serde`, so one source serves the native backend and the window's wasm.
-//! `tine-core`, `tine-store` and `lsdoc-wasm` re-export these modules; nothing
-//! includes these files by `#[path]`.
+//! The outline kernel, its closed edit-kind vocabulary, removal references
+//! and the page-filename codec. The kernel uses tine-text for block text.
 
-pub mod block_regions;
-pub mod block_text;
 pub mod edit_kind;
-pub mod editor_text;
-pub mod logbook;
 pub mod outline;
 pub mod page_filename;
-pub mod page_preamble;
-pub mod page_property_edit;
-pub mod property_refs;
-pub mod property_visibility;
 pub mod removal_refs;
-mod swallowed_rows;
-pub mod tine_keys;

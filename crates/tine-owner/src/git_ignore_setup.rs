@@ -128,12 +128,11 @@ fn append_git_ignore(
         bytes.extend_from_slice(line.as_bytes());
         bytes.extend_from_slice(newline);
     }
-    let mut tx = store.transaction(None);
-    if let Some(base) = base {
-        tx.replace(&id, base, bytes);
-    } else {
-        tx.create(&id, Content::Bytes(bytes));
-    }
+    let tx = store.transaction(None);
+    let tx = match base {
+        Some(base) => tx.replace(&id, base, bytes),
+        None => tx.create(&id, Content::Bytes(bytes)),
+    };
     match tx.commit() {
         TxOutcome::Committed { .. } => Ok(()),
         other => {

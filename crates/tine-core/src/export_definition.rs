@@ -27,7 +27,7 @@ use crate::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 
 /// The destination properties that make a query block an export definition.
-pub const DESTINATION_KEYS: [&str; 2] = [crate::tine_keys::EXPORT, "tine.share"];
+pub const DESTINATION_KEYS: [&str; 2] = [tine_text::tine_keys::EXPORT, "tine.share"];
 
 /// The OG-dialect query listing every export definition block: the exports
 /// page's overview query.

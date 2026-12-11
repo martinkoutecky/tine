@@ -24,10 +24,11 @@ mod merge_many;
 mod outdent;
 mod page_end;
 mod reorder;
-use crate::block_text::own_list_type;
-use crate::editor_text::{self, HidePolicy, Refusal};
 use header::header_root_kept;
 use insert::insert_outline;
+pub use insert::{paste_ids, HostRule, Source};
+use tine_text::block_text::own_list_type;
+use tine_text::editor_text::{self, HidePolicy, Refusal};
 
 /// The deepest outline the kernel builds (the window's `OUTLINE_MAX_DEPTH`,
 /// the store's `PARSE_INPUT_MAX_DEPTH`): a root is depth 0, so the deepest
@@ -188,6 +189,9 @@ pub struct Change {
     /// host's move transfers (STEP3 §8).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     transfers: Vec<(String, String)>,
+    /// The distinct source IDs of an admitted private move, even if it had none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    moved_ids: Option<Vec<String>>,
 }
 
 impl Change {
@@ -250,11 +254,20 @@ pub struct OutlineNode {
     raw: String,
     #[serde(default)]
     children: Vec<OutlineNode>,
+    #[serde(default)]
+    key: Option<Key>,
+    #[serde(default)]
+    format: Option<Format>,
 }
 
 impl OutlineNode {
     pub fn new(raw: String, children: Vec<OutlineNode>) -> Self {
-        OutlineNode { raw, children }
+        OutlineNode {
+            raw,
+            children,
+            key: None,
+            format: None,
+        }
     }
 }
 
@@ -277,9 +290,12 @@ pub enum Verb {
         /// Identities outside the supplied arena, supplied by the graph index.
         #[serde(default)]
         live_ids: Vec<String>,
-        /// Empty-leaf paste keeps its host key and hidden properties.
         #[serde(default)]
-        reuse: Option<Key>,
+        source: Source,
+        #[serde(default)]
+        host: HostRule,
+        #[serde(default)]
+        host_referenced: bool,
     },
     /// Enter at `raw_offset`. `children_visible`: the block's children are
     /// shown in this view; `keep_start_in_scope`: a split at the head of a
@@ -405,19 +421,15 @@ impl Verb {
         match self {
             Verb::InsertPageStart { .. } => vec![],
             Verb::RemovePageHeader { key, .. } => vec![read(key, false)],
-            Verb::InsertOutline { place, reuse, .. } => {
-                let mut reads = match place {
-                    Place::Before { key } | Place::After { key } | Place::LastChild { key } => {
-                        vec![read(key, false)]
-                    }
-                    Place::Slot {
-                        parent: Some(key), ..
-                    } => vec![read(key, false)],
-                    Place::Slot { parent: None, .. } => vec![],
-                };
-                reads.extend(reuse.iter().map(|key| read(key, false)));
-                reads
-            }
+            Verb::InsertOutline { place, .. } => match place {
+                Place::Before { key } | Place::After { key } | Place::LastChild { key } => {
+                    vec![read(key, false)]
+                }
+                Place::Slot {
+                    parent: Some(key), ..
+                } => vec![read(key, false)],
+                Place::Slot { parent: None, .. } => vec![],
+            },
             Verb::Split { key, .. } => vec![read(key, false)],
             Verb::Merge {
                 survivor, absorbed, ..
@@ -720,6 +732,7 @@ struct Cx<'a> {
     focus: Option<Focus>,
     notices: Vec<Notice>,
     transfers: Vec<(String, String)>,
+    moved_ids: Option<Vec<String>>,
 }
 
 impl<'a> Cx<'a> {
@@ -799,6 +812,7 @@ impl<'a> Cx<'a> {
             notices: self.notices,
             keys_used: self.used,
             transfers: self.transfers,
+            moved_ids: self.moved_ids,
         }
     }
 }
@@ -2109,12 +2123,11 @@ mod tests {
             },
             Verb::InsertOutline {
                 place: Place::Before { key: "h".into() },
-                blocks: vec![OutlineNode {
-                    raw: "x".into(),
-                    children: vec![],
-                }],
+                blocks: vec![OutlineNode::new("x".into(), vec![])],
                 live_ids: vec![],
-                reuse: None,
+                source: Source::Imported,
+                host: HostRule::Keep,
+                host_referenced: false,
             },
         ];
         for verb in verbs {

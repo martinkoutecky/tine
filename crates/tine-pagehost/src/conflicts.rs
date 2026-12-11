@@ -4,7 +4,7 @@
 //! here is persisted: the queue is derived from disk once per open graph and
 //! refreshed per published change ([`ConflictQueue`]). A file that cannot be
 //! listed, read or diffed is skipped and reported in
-//! [`ConflictInventory::unreadable`](tine_pagehost::concord_queue::ConflictInventory::unreadable);
+//! [`ConflictInventory::unreadable`](crate::concord_queue::ConflictInventory::unreadable);
 //! it never withholds the healthy conflicts
 //! (I-22). Only a failure of the whole store or area scan fails the inventory.
 
@@ -14,14 +14,14 @@ use tine_store::io_error::{
     after_partial, commit_retry, load_error, retry_on_conflict, store_error, why_error,
 };
 
+use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
+use crate::sync_diff::{self, SyncConflictDiff};
 use tine_base::format::Format;
 use tine_core::doc::parse_page;
 use tine_core::doc::Document;
 use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
-use tine_pagehost::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
-use tine_pagehost::sync_diff::{self, SyncConflictDiff};
 use tine_store::parsed_text::area_listing;
 use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
 
@@ -58,7 +58,7 @@ fn copy_gone() -> io::Error {
 }
 
 pub(crate) fn id(store: &Store, rel: &str) -> io::Result<FileId> {
-    tine_ops::pages::text_file(store, rel).map_err(|_| invalid_path())
+    tine_store::parsed_text::text_file(store, rel).map_err(|_| invalid_path())
 }
 
 pub(crate) fn read_text(store: &Store, id: &FileId) -> io::Result<(String, FileRev)> {
@@ -395,7 +395,7 @@ pub(crate) struct PreRegions {
 
 pub(crate) fn pre_regions(text: &str, fmt: Format) -> PreRegions {
     let org = fmt == Format::Org;
-    let regions = tine_outline::block_regions::parse_document(text, org);
+    let regions = tine_text::block_regions::parse_document(text, org);
     let mut found = PreRegions {
         props: HashMap::new(),
         containers: Vec::new(),
@@ -527,7 +527,7 @@ fn union_pre(mine: Option<&str>, theirs: Option<&str>, fmt: Format) -> io::Resul
                     if tine_text::property_keys::is_og_linkable_property_key(key) =>
                 {
                     let split = |v: &str| -> Vec<String> {
-                        v.split(tine_core::refs::is_linkable_property_separator)
+                        v.split(tine_text::block_regions::is_linkable_property_separator)
                             .map(|m| m.trim().to_owned())
                             .filter(|m| !m.is_empty())
                             .collect()
@@ -931,8 +931,9 @@ fn folded(
 /// `a_sync_copy_is_never_a_page`), so no host operation. `None`: the copy
 /// changed since.
 fn trash_copy(store: &Store, copy: &FileId, rev: FileRev) -> io::Result<Option<()>> {
-    let mut tx = store.transaction(None);
-    tx.trash(copy, rev, tine_store::TrashIf::Any);
+    let tx = store
+        .transaction(None)
+        .trash(copy, rev, tine_store::TrashIf::Any);
     Ok(commit_retry(tx.commit())?.then_some(()))
 }
 
@@ -1027,7 +1028,7 @@ pub fn duplicate_journal_diff(
     sync_conflict_diff(store, canonical, stray, &[])
 }
 
-fn same_file() -> io::Error {
+pub fn same_file() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
         "canonical and stray are the same file",
@@ -1044,7 +1045,7 @@ fn same_file() -> io::Error {
 /// their host operation's plan, after its flush and on every replan, so the
 /// keeper it answers is the one on the disk the plan reads. Cost: one
 /// [`Store::plan_view`] (a stat walk of graph text) and the journal listing.
-fn duplicate_day_keeper(store: &Store, canonical: &str, stray: &str) -> io::Result<()> {
+pub fn duplicate_day_keeper(store: &Store, canonical: &str, stray: &str) -> io::Result<()> {
     let refuse = |kind, why| Err(io::Error::new(kind, why));
     if canonical == stray {
         return Err(same_file());
@@ -1113,25 +1114,6 @@ pub fn resolve_duplicate_journal_day(
         pre_choice,
         || duplicate_day_keeper(store, canonical, stray),
     )
-}
-
-/// Merge one stray of a duplicate journal day into the day's canonical file
-/// whole (blocks appended, aliases united) and trash the stray recoverably,
-/// through the file merge [`tine_ops::pages::merge_pages`]. Refuses what
-/// [`duplicate_day_keeper`] refuses, writing nothing. Cost per plan: the
-/// keeper check and the merge.
-pub fn merge_duplicate_journal_day(
-    store: &Store,
-    host: &PageHost,
-    canonical: &str,
-    stray: &str,
-) -> io::Result<()> {
-    if canonical == stray {
-        return Err(same_file());
-    }
-    tine_ops::pages::merge_pages_checked(store, host, stray, canonical, || {
-        duplicate_day_keeper(store, canonical, stray)
-    })
 }
 
 /// Block diff of a marker-bearing page's own sides: 3-way against the diff3

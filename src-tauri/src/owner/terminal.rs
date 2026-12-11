@@ -756,7 +756,7 @@ fn block_properties(block: &Value) -> Vec<(String, String)> {
 }
 
 fn is_author_key(key: &str) -> bool {
-    tine_text::property_keys::fold_property_key(key) == tine_core::tine_keys::AUTHOR
+    tine_text::property_keys::fold_property_key(key) == tine_text::tine_keys::AUTHOR
 }
 
 /// What the DocBlock projection says a block body's properties are, for

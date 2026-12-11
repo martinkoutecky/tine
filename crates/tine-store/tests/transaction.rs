@@ -1,7 +1,5 @@
 use std::fs::{self, File};
 use std::io::Write;
-#[cfg(feature = "test-faults")]
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Barrier};
@@ -174,8 +172,10 @@ fn guarded_trash_recovers_bytes_from_the_configured_directory_bucket() {
             &[("logseq/config.edn", config.as_bytes()), (source, body)],
         );
         let file = FileId::from(source.to_owned());
-        let mut tx = f.store.transaction(None);
-        tx.trash(&file, f.rev(&file), crate::TrashIf::Any);
+        let tx = f
+            .store
+            .transaction(None)
+            .trash(&file, f.rev(&file), crate::TrashIf::Any);
         let steps = committed(tx.commit());
         let [StepResult::Trashed { trashed, .. }] = steps.as_slice() else {
             panic!("{directory:?}: {steps:?}");
@@ -213,7 +213,7 @@ fn public_asset_move_rewrites_links_and_preserves_its_read_only_page_dependency(
     assert!(f.store.as_page(&dst).is_none());
     let mut tx = f.store.transaction(Some(crate::EditKind::RenamePage));
     tx.expect(&dependency, f.rev(&dependency));
-    tx.move_file(
+    let tx = tx.move_file(
         &src,
         f.rev(&src),
         &dst,
@@ -248,41 +248,39 @@ fn l9_all_transaction_entry_paths_refuse_a_detached_graph() {
             let (_app, host) = f.host();
             let page = f.id(Area::Pages, "A.md");
             let rev = f.rev(&page);
-            let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
+            let tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
             let mut plan = f.store.page_plan(Some(crate::EditKind::ReplacePage));
-            match operation {
+            let change = match operation {
                 "create" => {
                     plan.create(
                         &f.id(Area::Pages, "New.md"),
                         Content::Bytes(b"- new\n".to_vec()),
                     );
+                    None
                 }
                 "replace" => {
                     plan.replace_page_bytes(&PageId::from(page.as_str()), rev, b"- new\n".to_vec());
+                    None
                 }
                 "move" => {
                     plan.move_file(&page, rev, &f.id(Area::Pages, "Moved.md"), None);
+                    None
                 }
                 "trash" => {
                     plan.trash(&page, rev, crate::TrashIf::Any);
+                    None
                 }
-                "asset" => {
-                    tx.create(
-                        &f.id(Area::Assets, "new.bin"),
-                        Content::Bytes(vec![1, 2, 3]),
-                    );
-                }
+                "asset" => Some(tx.create(
+                    &f.id(Area::Assets, "new.bin"),
+                    Content::Bytes(vec![1, 2, 3]),
+                )),
                 "config" => {
                     let file = f.id(Area::Meta, "config.edn");
-                    tx.replace(&file, f.rev(&file), b"{:foo true}\n".to_vec());
+                    Some(tx.replace(&file, f.rev(&file), b"{:foo true}\n".to_vec()))
                 }
                 _ => unreachable!(),
-            }
-            let op = if matches!(operation, "asset" | "config") {
-                None
-            } else {
-                Some(plan.plan().unwrap())
             };
+            let op = change.is_none().then(|| plan.plan().unwrap());
             let moved = f.root.with_extension("moved");
             // The Poll watcher scans the graph on its own cycles. Windows
             // refuses to rename a directory while a scan holds a handle in
@@ -298,7 +296,7 @@ fn l9_all_transaction_entry_paths_refuse_a_detached_graph() {
             // and l9_native_and_model_refuse_the_same_detached_root_phases name the refusal.
             let rejected = match op {
                 Some(op) => host.apply(op).is_err(),
-                None => matches!(tx.commit(), TxOutcome::NotCommitted { .. }),
+                None => matches!(change.unwrap().commit(), TxOutcome::NotCommitted { .. }),
             };
             drop(host);
             let original = fs::read(moved.join("pages/A.md")).unwrap();
@@ -322,14 +320,14 @@ fn l9_all_transaction_entry_paths_refuse_a_detached_graph() {
     }
 }
 
-/// F3: different step orders and payloads at every existing apply/second-guard
+/// F3: different changes and payloads at the apply/second-guard
 /// seam. Baselines displaced by us must survive; a baseline overwritten by the
 /// external actor itself is superseded (not a promise to archive external edits).
 #[cfg(feature = "test-faults")]
 #[test]
 fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
     use crate::test_transactions::conformance_f3::{
-        conserved, fresh, seeds, transaction_recovery, Graph, Rng,
+        conserved, fresh, seeds, transaction_recovery, Graph,
     };
     use crate::{EditKind, FaultPoint, TrashIf};
     use std::collections::BTreeMap;
@@ -337,10 +335,7 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
     let mut cases = 0;
     let mut undo_races = 0;
     for seed in 1..=seeds() {
-        let mut rng = Rng(0x7478_20261023 ^ seed as u64);
-        let mut order = vec![0, 1, 2, 3];
-        rng.shuffle(&mut order);
-        let ext = if rng.below(2) == 0 { "md" } else { "org" };
+        let ext = if seed % 2 == 0 { "md" } else { "org" };
         let bullet = if ext == "md" { "-" } else { "*" };
         let replace = format!("assets/Replace.{ext}");
         let moved = format!("assets/Move.{ext}");
@@ -363,11 +358,11 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
         ]);
         let new = format!("{bullet} new-{seed} [[Shared]]\n").into_bytes();
         let names = [&created, &replace, &moved, &trash];
-        for boundary in 0..4 {
+        for (kind, name) in names.into_iter().enumerate() {
             // I/O after publication, revision mismatch before publication,
-            // plus a writer racing undo (only when a prior create/replace ran).
+            // plus a writer racing undo of a create or replace.
             for fault_kind in 0..3 {
-                let race = fault_kind == 2 && order[..=boundary].iter().any(|i| *i <= 1);
+                let race = fault_kind == 2 && kind <= 1;
                 if fault_kind == 2 && !race {
                     continue;
                 }
@@ -382,43 +377,29 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
                 let recovery = transaction_recovery(&graph.root);
                 let check =
                     |bytes: &[u8], at: &str| conserved(&graph.root, bytes, &live, &recovery, at);
-                let at = format!(
-                    "tx seed {seed} order {order:?} boundary {boundary} fault {fault_kind}"
-                );
+                let at = format!("tx seed {seed} change {name} fault {fault_kind}");
                 fresh(&graph.store, &graph.root, &["Shared"], &at);
-                let mut tx = graph.store.transaction(Some(EditKind::ReplacePage));
-                for kind in &order {
-                    let file = FileId::from(names[*kind].to_owned());
-                    let rev = || graph.store.read(&file, None).unwrap().1;
-                    match kind {
-                        0 => {
-                            tx.create(&file, Content::Bytes(new.clone()));
-                        }
-                        1 => {
-                            tx.replace(&file, rev(), new.clone());
-                        }
-                        2 => {
-                            tx.move_file(&file, rev(), &FileId::from(dest.clone()), None);
-                        }
-                        3 => {
-                            tx.trash(&file, rev(), TrashIf::Any);
-                        }
-                        _ => unreachable!(),
-                    }
-                }
-                let collision = fault_kind == 1 && order[boundary] == 0;
+                let tx = graph.store.transaction(Some(EditKind::ReplacePage));
+                let file = FileId::from(name.to_owned());
+                let rev = || graph.store.read(&file, None).unwrap().1;
+                let tx = match kind {
+                    0 => tx.create(&file, Content::Bytes(new.clone())),
+                    1 => tx.replace(&file, rev(), new.clone()),
+                    2 => tx.move_file(&file, rev(), &FileId::from(dest.clone()), None),
+                    3 => tx.trash(&file, rev(), TrashIf::Any),
+                    _ => unreachable!(),
+                };
+                let collision = fault_kind == 1 && kind == 0;
                 let preflight_image =
                     collision.then(|| graph.store.conformance_image_for_tests(&["Shared"]));
                 if collision {
-                    // Create has no indexed stage-2 hook: an occupied name
-                    // refuses in prepare. NoReplaceCollision is global and
-                    // could hit an earlier move, so do not mislabel that seam.
+                    // The occupied create name is refused in preflight.
                     fs::write(graph.root.join(&created), b"external collision").unwrap();
                 } else {
                     graph.store.inject_fault(if fault_kind == 1 {
-                        FaultPoint::Stage2MismatchAt(boundary)
+                        FaultPoint::Stage2Mismatch
                     } else {
-                        FaultPoint::MidStepIoAt(boundary)
+                        FaultPoint::MidStepIo
                     });
                 }
                 if race {
@@ -435,7 +416,7 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
                 else {
                     panic!("expected step failure at {at}: {outcome:?}");
                 };
-                assert_eq!(step, boundary, "{at}");
+                assert_eq!(step, 0, "{at}");
                 assert!(rollback.undo_failed.is_empty(), "{at}: {rollback:?}");
                 if fault_kind == 1 {
                     assert!(matches!(why, Why::Conflict { .. }), "{at}: {why:?}");
@@ -476,7 +457,7 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
                     );
                 }
                 for (rel, bytes) in &old {
-                    if fault_kind != 1 || names[order[boundary]] != rel {
+                    if fault_kind != 1 || name != rel {
                         check(bytes, &at);
                     }
                 }
@@ -506,7 +487,7 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
                     let cold = Store::open(&graph.root, Default::default()).unwrap().0;
                     fresh(&cold, &graph.root, &["Shared"], &at);
                     for (rel, bytes) in &old {
-                        if fault_kind != 1 || names[order[boundary]] != rel {
+                        if fault_kind != 1 || name != rel {
                             check(bytes, &format!("post-reopen {at}"));
                         }
                     }
@@ -528,8 +509,12 @@ fn generated_transaction_step_failures_conserve_inputs_and_fresh_indexes() {
             }
         }
     }
-    assert!(cases >= seeds() * 8 && undo_races >= seeds());
-    eprintln!("F3 transactions: cases={cases}, undo_races={undo_races}, step_boundaries={}, image_checks={}", seeds()*4, cases*4);
+    assert_eq!(cases, seeds() * 10);
+    assert_eq!(undo_races, seeds() * 2);
+    eprintln!(
+        "F3 transactions: cases={cases}, undo_races={undo_races}, image_checks={}",
+        cases * 4
+    );
 }
 
 #[test]
@@ -546,9 +531,12 @@ fn read_only_expectation_passes_without_touching_file() {
         .unwrap();
     let mut tx = f.store.transaction(None);
     tx.expect(&sidecar, f.rev(&sidecar));
+    let derived = f.id(Area::Assets, "derived.bin");
+    let tx = tx.create(&derived, Content::Bytes(b"derived".to_vec()));
     assert!(matches!(
         committed(tx.commit()).as_slice(),
-        [StepResult::Unchanged { file, .. }] if file == &sidecar
+        [StepResult::Unchanged { file, .. }, StepResult::Written { file: written, .. }]
+            if file == &sidecar && written == &derived
     ));
     assert_eq!(f.bytes("assets/sidecar.edn").unwrap(), b"{:highlights []}");
     assert_eq!(
@@ -572,6 +560,8 @@ fn missing_read_only_expectation_conflicts() {
     fs::remove_file(f.root.join("assets/missing.edn")).unwrap();
     let mut tx = f.store.transaction(None);
     tx.expect(&missing, expected);
+    let derived = f.id(Area::Assets, "derived.bin");
+    let tx = tx.create(&derived, Content::Bytes(b"derived".to_vec()));
     assert!(matches!(
         tx.commit(),
         TxOutcome::NotCommitted {
@@ -581,10 +571,11 @@ fn missing_read_only_expectation_conflicts() {
         } if file == missing
     ));
     assert!(f.bytes("assets/missing.edn").is_none());
+    assert!(f.bytes("assets/derived.bin").is_none());
 }
 
 #[test]
-fn read_only_expectation_conflict_undoes_an_earlier_step() {
+fn read_only_expectation_conflict_refuses_before_writing() {
     let _integration_guard = crate::test_transactions::integration_lock();
     use crate::FaultPoint;
 
@@ -592,20 +583,80 @@ fn read_only_expectation_conflict_undoes_an_earlier_step() {
     let sidecar = f.id(Area::Assets, "sidecar.edn");
     let created = f.id(Area::Assets, "created.bin");
     let mut tx = f.store.transaction(None);
-    tx.create(&created, Content::Bytes(b"created".to_vec()))
-        .expect(&sidecar, f.rev(&sidecar));
-    f.store.inject_fault(FaultPoint::Stage2MismatchAt(1));
+    tx.expect(&sidecar, f.rev(&sidecar));
+    let tx = tx.create(&created, Content::Bytes(b"created".to_vec()));
+    f.store.inject_fault(FaultPoint::Stage2MismatchAt(0));
     let outcome = tx.commit();
     assert!(matches!(
         outcome,
         TxOutcome::NotCommitted {
-            step: 1,
+            step: 0,
             why: Why::Conflict { file, .. },
+            rollback,
             ..
-        } if file == sidecar
+        } if file == sidecar && rollback.undo_failed.is_empty()
     ));
     assert!(f.bytes("assets/created.bin").is_none());
     assert_eq!(f.bytes("assets/sidecar.edn").unwrap(), b"external stage-2");
+    assert!(!f.root.join("logseq/.tine-trash").exists());
+}
+
+#[cfg(feature = "test-faults")]
+#[test]
+fn replace_race_keeps_external_bytes_live_and_base_in_recovery() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    let f = Fixture::with_watch(WatchMode::Poll, &[("assets/a.bin", b"old")]);
+    let file = f.id(Area::Assets, "a.bin");
+    f.store.inject_fault(crate::FaultPoint::AfterTempSync);
+    let change = f
+        .store
+        .transaction(None)
+        .replace(&file, f.rev(&file), b"new".to_vec());
+    let (why, rollback) = refused(change.commit());
+    assert!(matches!(why, Why::Conflict { file: changed, .. } if changed == file));
+    assert_eq!(rollback.kept_external, vec![(file, None)]);
+    assert!(rollback.undo_failed.is_empty());
+    assert_eq!(
+        f.bytes("assets/a.bin").unwrap(),
+        b"external after temp sync"
+    );
+    let mut copies = fs::read_dir(f.root.join("logseq/.tine-trash/conflicts")).unwrap();
+    assert_eq!(
+        fs::read(copies.next().unwrap().unwrap().path()).unwrap(),
+        b"old"
+    );
+    assert!(copies.next().is_none());
+}
+
+#[cfg(feature = "test-faults")]
+#[test]
+fn trash_race_moves_the_external_bytes_back() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    let f = Fixture::with_watch(WatchMode::Poll, &[("assets/a.bin", b"old")]);
+    let file = f.id(Area::Assets, "a.bin");
+    let change = f
+        .store
+        .transaction(None)
+        .trash(&file, f.rev(&file), crate::TrashIf::Any);
+    let path = f.root.join("assets/a.bin");
+    // Trash creates its bucket between the revision check and the move.
+    tine_files::directory_durability::BEFORE_CREATE_CHECK.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || fs::write(path, b"external").unwrap()));
+    });
+    let (why, rollback) = refused(change.commit());
+    assert!(matches!(
+        why,
+        Why::Conflict { file: changed, disk: Some(rev) }
+            if changed == file && rev == FileRev::from_bytes(b"external")
+    ));
+    assert!(rollback.undo_failed.is_empty());
+    assert_eq!(f.bytes("assets/a.bin").unwrap(), b"external");
+    assert_eq!(
+        fs::read_dir(f.root.join("logseq/.tine-trash/assets"))
+            .unwrap()
+            .count(),
+        0
+    );
 }
 
 #[cfg(all(feature = "test-faults", unix))]
@@ -619,8 +670,10 @@ fn move_reports_directory_sync_failure_after_rename() {
     let destination = f.id(Area::Assets, "destination.bin");
     let revision = f.rev(&source);
     f.store.inject_fault(FaultPoint::DirectorySyncIo);
-    let mut tx = f.store.transaction(None);
-    tx.move_file(&source, revision, &destination, None);
+    let tx = f
+        .store
+        .transaction(None)
+        .move_file(&source, revision, &destination, None);
     let outcome = tx.commit();
     assert!(
         matches!(outcome, TxOutcome::NotCommitted { why: Why::Failed(_), .. }),
@@ -637,8 +690,10 @@ fn create_undoes_publication_when_directory_sync_fails() {
     let f = Fixture::new();
     let created = f.id(Area::Assets, "created.bin");
     f.store.inject_fault(FaultPoint::DirectorySyncIo);
-    let mut tx = f.store.transaction(None);
-    tx.create(&created, Content::Bytes(b"created".to_vec()));
+    let tx = f
+        .store
+        .transaction(None)
+        .create(&created, Content::Bytes(b"created".to_vec()));
     let outcome = tx.commit();
     assert!(
         matches!(outcome, TxOutcome::NotCommitted { why: Why::Failed(_), .. }),
@@ -677,20 +732,26 @@ fn step_successes_and_noop() {
         host.apply(plan.plan().unwrap()).unwrap();
         assert_eq!(f.bytes("pages/A.md").unwrap(), b"- after\n");
     }
-    let mut tx = f.store.transaction(None);
-    tx.create(&created, Content::Bytes(b"new".to_vec()));
+    let tx = f
+        .store
+        .transaction(None)
+        .create(&created, Content::Bytes(b"new".to_vec()));
     assert!(matches!(
         committed(tx.commit())[0],
         StepResult::Written { .. }
     ));
-    let mut tx = f.store.transaction(None);
-    tx.replace(&meta, f.rev(&meta), b"replacement".to_vec());
+    let tx = f
+        .store
+        .transaction(None)
+        .replace(&meta, f.rev(&meta), b"replacement".to_vec());
     assert!(matches!(
         committed(tx.commit())[0],
         StepResult::Written { .. }
     ));
-    let mut tx = f.store.transaction(None);
-    tx.replace(&meta, f.rev(&meta), b"replacement".to_vec());
+    let tx = f
+        .store
+        .transaction(None)
+        .replace(&meta, f.rev(&meta), b"replacement".to_vec());
     assert!(matches!(
         committed(tx.commit())[0],
         StepResult::Unchanged { .. }
@@ -710,8 +771,10 @@ fn step_successes_and_noop() {
     host.apply(plan.plan().unwrap()).unwrap();
     assert!(f.bytes("pages/B.md").is_none());
     assert_eq!(f.bytes("pages/C.md").unwrap(), b"- [[C]]\n");
-    let mut tx = f.store.transaction(None);
-    tx.trash(&delete, f.rev(&delete), crate::TrashIf::Any);
+    let tx = f
+        .store
+        .transaction(None)
+        .trash(&delete, f.rev(&delete), crate::TrashIf::Any);
     match &committed(tx.commit())[0] {
         StepResult::Trashed { trashed, .. } => {
             assert!(trashed.as_str().starts_with("logseq/.tine-trash/assets/"));
@@ -746,7 +809,6 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
     f.put("assets/x.bin", b"x");
     let a = f.id(Area::Pages, "A.md");
     let x = f.id(Area::Assets, "x.bin");
-    let y = f.id(Area::Assets, "y.bin");
     let mut tx = f.store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.create(&a, Content::Bytes(b"- new\n".to_vec()));
     let why = tx.plan().unwrap_err();
@@ -758,20 +820,26 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         Why::Refused(Refusal::Undecodable)
     ));
     // Refused for going to a page outside a host plan; the bytes are valid.
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(&a, f.rev(&a), b"bad".to_vec());
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .replace(&a, f.rev(&a), b"bad".to_vec());
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
     ));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.move_file(&x, f.rev(&x), &f.id(Area::Trash, "assets/illegal"), None);
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .move_file(&x, f.rev(&x), &f.id(Area::Trash, "assets/illegal"), None);
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
     ));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create_unique(Area::Assets, "../bad", ".png", Content::Bytes(vec![1]));
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .create_unique(Area::Assets, "../bad", ".png", Content::Bytes(vec![1]));
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
@@ -779,12 +847,14 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
     assert!(f.store.file_id(Area::Meta, ".tine-trash/forged").is_err());
     f.put("logseq/config.edn", b"{}\n");
     let config = f.id(Area::Meta, "config.edn");
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(
-        &config,
-        f.rev(&config),
-        b"{:preferred-format :org}\n".to_vec(),
-    );
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .replace(
+            &config,
+            f.rev(&config),
+            b"{:preferred-format :org}\n".to_vec(),
+        );
     assert!(matches!(
         committed(tx.commit())[0],
         StepResult::Written { .. }
@@ -793,12 +863,14 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         f.bytes("logseq/config.edn").unwrap(),
         b"{:preferred-format :org}\n"
     );
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(
-        &config,
-        f.rev(&config),
-        b"{:pages-directory \"../outside\"}\n".to_vec(),
-    );
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .replace(
+            &config,
+            f.rev(&config),
+            b"{:pages-directory \"../outside\"}\n".to_vec(),
+        );
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
@@ -807,40 +879,45 @@ fn preflight_refusals_leave_disk_and_rollback_empty() {
         f.bytes("logseq/config.edn").unwrap(),
         b"{:preferred-format :org}\n"
     );
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.trash(&config, f.rev(&config), crate::TrashIf::Any);
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .trash(&config, f.rev(&config), crate::TrashIf::Any);
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::InvalidTarget(_))
     ));
     let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(&x, f.rev(&x), b"new".to_vec())
-        .create(&x, Content::Bytes(b"again".to_vec()));
+    tx.expect(&x, f.rev(&x));
+    let tx = tx.replace(&x, f.rev(&x), b"new".to_vec());
     assert!(matches!(
         refused(tx.commit()).0,
         Why::Refused(Refusal::RepeatedFile(_))
     ));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create_unique(
-        Area::Assets,
+    let mut plan = f.store.page_plan(Some(crate::EditKind::ReplacePage));
+    plan.create_unique(
+        Area::Pages,
         "y",
-        ".bin",
-        Content::Bytes(b"unique".to_vec()),
+        ".md",
+        Content::Bytes(b"- unique\n".to_vec()),
     );
-    tx.create(&y, Content::Bytes(b"fixed".to_vec()));
+    plan.create(
+        &f.id(Area::Pages, "y.md"),
+        Content::Bytes(b"- fixed\n".to_vec()),
+    );
     assert!(matches!(
-        refused(tx.commit()).0,
+        plan.plan().unwrap_err(),
         Why::Refused(Refusal::RepeatedFile(_))
     ));
     let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create(&y, Content::Bytes(b"safe".to_vec()));
-    tx.create(
+    tx.expect(&x, f.rev(&x));
+    let tx = tx.create(
         &f.id(Area::Pages, "A.org"),
         Content::Bytes(b"* new\n".to_vec()),
     );
     let (_, rb) = refused(tx.commit());
     assert!(rb.kept_external.is_empty() && rb.undo_failed.is_empty());
-    assert!(f.bytes("assets/y.bin").is_none());
+    assert!(f.bytes("pages/y.md").is_none());
     assert_eq!(f.bytes("assets/x.bin").unwrap(), b"x");
 }
 
@@ -864,8 +941,10 @@ fn raw_non_page_write_needs_no_edit_kind() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let f = Fixture::new();
     let id = f.id(Area::Assets, "note.txt");
-    let mut tx = f.store.transaction(None);
-    tx.create(&id, Content::Bytes(b"asset".to_vec()));
+    let tx = f
+        .store
+        .transaction(None)
+        .create(&id, Content::Bytes(b"asset".to_vec()));
     assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
 }
 
@@ -940,8 +1019,10 @@ fn raw_page_create_refuses_hostile_input() {
     let mut plan = f.store.page_plan(Some(crate::EditKind::RenamePage));
     plan.move_file(&source, rev.clone(), &page, None);
     host.apply(plan.plan().unwrap()).unwrap();
-    let mut tx = f.store.transaction(None);
-    tx.trash(&source, rev, crate::TrashIf::Any);
+    let tx = f
+        .store
+        .transaction(None)
+        .trash(&source, rev, crate::TrashIf::Any);
     committed(tx.commit());
     assert!(f.bytes("assets/deep.txt").is_none());
     assert_eq!(f.bytes("pages/Deep.md"), Some(hostile.into_bytes()));
@@ -972,8 +1053,10 @@ fn stage_one_conflicts_for_guarded_steps() {
         &doc("A", "new"),
     );
     assert!(matches!(tx.plan().unwrap_err(), Why::Conflict { .. }));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(&x, stale.clone(), b"new".to_vec());
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .replace(&x, stale.clone(), b"new".to_vec());
     assert!(matches!(refused(tx.commit()).0, Why::Conflict { .. }));
     let mut tx = f.store.page_plan(Some(crate::EditKind::ReplacePage));
     tx.rewrite_refs(
@@ -984,11 +1067,15 @@ fn stage_one_conflicts_for_guarded_steps() {
         TitleRebind::Keep,
     );
     assert!(matches!(tx.plan().unwrap_err(), Why::Conflict { .. }));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.move_file(&x, stale.clone(), &f.id(Area::Assets, "y.bin"), None);
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .move_file(&x, stale.clone(), &f.id(Area::Assets, "y.bin"), None);
     assert!(matches!(refused(tx.commit()).0, Why::Conflict { .. }));
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.trash(&x, stale, crate::TrashIf::Any);
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .trash(&x, stale, crate::TrashIf::Any);
     assert!(matches!(refused(tx.commit()).0, Why::Conflict { .. }));
     assert_eq!(f.bytes("pages/A.md").unwrap(), b"- a\n");
     assert_eq!(f.bytes("assets/x.bin").unwrap(), b"x");
@@ -1000,13 +1087,10 @@ fn indexed_twin_is_refused_before_any_write() {
     let f = Fixture::new();
     f.put("pages/Twin.org", b"* existing\n");
     f.put("assets/other.bin", b"old");
+    let other = f.id(Area::Assets, "other.bin");
     let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(
-        &f.id(Area::Assets, "other.bin"),
-        f.rev(&f.id(Area::Assets, "other.bin")),
-        b"new".to_vec(),
-    );
-    tx.create(
+    tx.expect(&other, f.rev(&other));
+    let tx = tx.create(
         &f.id(Area::Pages, "Twin.md"),
         Content::Bytes(b"- proposed\n".to_vec()),
     );
@@ -1069,8 +1153,10 @@ fn unique_names_and_stream_limit() {
     let f = Fixture::new();
     f.put("assets/x.png", b"old");
     f.put("assets/x_1.png", b"old1");
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create_unique(Area::Assets, "x", ".png", Content::Bytes(b"new".to_vec()));
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .create_unique(Area::Assets, "x", ".png", Content::Bytes(b"new".to_vec()));
     match &committed(tx.commit())[0] {
         StepResult::Written { file, .. } => assert_eq!(file.as_str(), "assets/x_2.png"),
         other => panic!("{other:?}"),
@@ -1080,16 +1166,18 @@ fn unique_names_and_stream_limit() {
     let mut handle = File::create(&source).unwrap();
     handle.write_all(b"12345").unwrap();
     drop(handle);
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create_unique(
-        Area::Assets,
-        "large",
-        ".bin",
-        Content::Stream {
-            source: File::open(source).unwrap(),
-            max_bytes: 4,
-        },
-    );
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .create_unique(
+            Area::Assets,
+            "large",
+            ".bin",
+            Content::Stream {
+                source: File::open(source).unwrap(),
+                max_bytes: 4,
+            },
+        );
     assert!(matches!(refused(tx.commit()).0, Why::Failed(_)));
     assert!(f.bytes("assets/large.bin").is_none());
     let leftovers: Vec<_> = fs::read_dir(f.root.join("assets"))
@@ -1107,8 +1195,10 @@ fn post_apply_read_failure_cannot_report_complete_publication() {
     use crate::FaultPoint;
     let f = Fixture::with_watch(WatchMode::Poll, &[("assets/x.bin", b"old")]);
     let id = f.id(Area::Assets, "x.bin");
-    let mut tx = f.store.transaction(None);
-    tx.replace(&id, f.rev(&id), b"new".to_vec());
+    let tx = f
+        .store
+        .transaction(None)
+        .replace(&id, f.rev(&id), b"new".to_vec());
     f.store.inject_fault(FaultPoint::PublicationReadIo);
     let outcome = tx.commit();
     assert!(!matches!(outcome, TxOutcome::Committed { .. }),
@@ -1125,8 +1215,10 @@ fn transaction_revision_advances_only_for_disk_change() {
     );
     let x = f.id(Area::Assets, "x.bin");
     let initial = f.store.whole_graph().unwrap().rev();
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.replace(&x, f.rev(&x), b"new".to_vec());
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .replace(&x, f.rev(&x), b"new".to_vec());
     let changed = match tx.commit() {
         TxOutcome::Committed { graph_rev, .. } => graph_rev,
         other => panic!("{other:?}"),
@@ -1134,8 +1226,10 @@ fn transaction_revision_advances_only_for_disk_change() {
     assert!(changed > initial);
     f.store.refresh(crate::Depth::Stamps).unwrap();
     let before_unchanged = f.store.whole_graph().unwrap().rev();
-    let mut tx = f.store.transaction(None);
-    tx.replace(&x, f.rev(&x), b"new".to_vec());
+    let tx = f
+        .store
+        .transaction(None)
+        .replace(&x, f.rev(&x), b"new".to_vec());
     let unchanged = match tx.commit() {
         TxOutcome::Committed {
             steps, graph_rev, ..
@@ -1171,15 +1265,15 @@ mod faults {
         let _integration_guard = crate::test_transactions::integration_lock();
         let f = Fixture::new();
         let changes = f.store.subscribe();
-        let a = f.id(Area::Assets, "A.md");
         let b = f.id(Area::Assets, "B.md");
-        f.store.inject_fault(FaultPoint::MidStepIoAt(1));
+        f.store.inject_fault(FaultPoint::MidStepIo);
         f.store.inject_fault(FaultPoint::UndoWithdrawalIo);
-        let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(&a, Content::Bytes(b"- first\n".to_vec()));
-        tx.create(&b, Content::Bytes(b"- second\n".to_vec()));
+        let tx = f
+            .store
+            .transaction(None)
+            .create(&b, Content::Bytes(b"- second\n".to_vec()));
         let TxOutcome::NotCommitted { rollback, .. } = tx.commit() else {
-            panic!("second step must fail");
+            panic!("create must fail");
         };
         assert!(!rollback.undo_failed.is_empty());
         assert!(
@@ -1189,90 +1283,6 @@ mod faults {
         let change = changes.try_recv().unwrap().expect("leftover publication");
         assert_eq!(change.origin, crate::Origin::Own);
         assert_eq!(f.bytes("assets/B.md"), Some(b"- second\n".to_vec()));
-    }
-
-    fn triple(point: FaultPoint, undo_writer: bool) {
-        let f = Fixture::new();
-        f.put("assets/A.md", b"- old A\n");
-        f.put("assets/B.md", b"- [[A]]\n");
-        f.put("assets/c.bin", b"old C");
-        let a = f.id(Area::Assets, "A.md");
-        let b = f.id(Area::Assets, "B.md");
-        let c = f.id(Area::Assets, "c.bin");
-        let d = f.id(Area::Assets, "D.md");
-        let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.replace(&a, f.rev(&a), b"- new A\n".to_vec());
-        tx.move_file(
-            &b,
-            f.rev(&b),
-            &d,
-            Some(&RenameMap(vec![("A".into(), "D".into())])),
-        );
-        tx.trash(&c, f.rev(&c), crate::TrashIf::Any);
-        f.store.inject_fault(point);
-        if undo_writer {
-            f.store.inject_fault(FaultPoint::UndoLiveWrite);
-        }
-        let (why, rollback) = refused(tx.commit());
-        assert!(matches!(why, Why::Conflict { .. } | Why::Failed(_)));
-        assert!(rollback.undo_failed.is_empty(), "{rollback:?}");
-        if undo_writer
-            || matches!(
-                point,
-                FaultPoint::Stage2Mismatch
-                    | FaultPoint::Stage2MismatchAt(_)
-                    | FaultPoint::NoReplaceCollision
-            )
-        {
-            assert!(!rollback.kept_external.is_empty());
-        } else {
-            assert!(rollback.kept_external.is_empty(), "{rollback:?}");
-        }
-        if point != FaultPoint::Stage2Mismatch && !(undo_writer && point == FaultPoint::MidStepIo) {
-            assert_eq!(f.bytes("assets/A.md").unwrap(), b"- old A\n");
-        }
-        assert_eq!(f.bytes("assets/B.md").unwrap(), b"- [[A]]\n");
-        if point != FaultPoint::Stage2MismatchAt(2) {
-            assert_eq!(f.bytes("assets/c.bin").unwrap(), b"old C");
-        }
-        if f.bytes("assets/D.md").is_some() {
-            assert!(rollback
-                .kept_external
-                .iter()
-                .any(|(file, _)| file.as_str() == "assets/D.md"));
-        }
-        let recovery = f.root.join("logseq/.tine-trash");
-        let mut collected = Vec::new();
-        fn visit(dir: &Path, out: &mut Vec<Vec<u8>>) {
-            if !dir.exists() {
-                return;
-            }
-            for entry in fs::read_dir(dir).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    visit(&path, out);
-                } else {
-                    out.push(fs::read(path).unwrap());
-                }
-            }
-        }
-        visit(&recovery, &mut collected);
-        let old_a_live = f.bytes("assets/A.md").as_deref() == Some(b"- old A\n");
-        assert!(old_a_live || collected.iter().any(|v| v == b"- old A\n"));
-        let old_c_live = f.bytes("assets/c.bin").as_deref() == Some(b"old C");
-        assert!(old_c_live || collected.iter().any(|v| v == b"old C"));
-    }
-
-    #[test]
-    fn injected_three_step_failures_preserve_baselines() {
-        let _integration_guard = crate::test_transactions::integration_lock();
-        triple(FaultPoint::Stage2Mismatch, false);
-        triple(FaultPoint::NoReplaceCollision, false);
-        triple(FaultPoint::MidStepIo, false);
-        triple(FaultPoint::MidStepIo, true);
-        triple(FaultPoint::Stage2MismatchAt(2), false);
-        triple(FaultPoint::MidStepIoAt(2), false);
-        triple(FaultPoint::MidStepIoAt(2), true);
     }
 
     #[test]
@@ -1304,43 +1314,29 @@ mod faults {
             let a = f.id(Area::Assets, "A.md");
             let b = f.id(Area::Assets, "B.md");
             let x = f.id(Area::Assets, "x.bin");
-            let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-            match case {
-                0 => {
-                    tx.replace(&a, f.rev(&a), b"- new\n".to_vec());
-                }
-                1 => {
-                    tx.create(
-                        &f.id(Area::Assets, "new.bin"),
-                        Content::Bytes(b"new".to_vec()),
-                    );
-                }
-                2 => {
-                    tx.create_unique(
-                        Area::Assets,
-                        "unique",
-                        ".bin",
-                        Content::Bytes(b"new".to_vec()),
-                    );
-                }
-                3 => {
-                    tx.replace(&x, f.rev(&x), b"new".to_vec());
-                }
-                4 => {
-                    tx.move_file(
-                        &b,
-                        f.rev(&b),
-                        &f.id(Area::Assets, "Moved.md"),
-                        Some(&RenameMap(vec![("A".into(), "Z".into())])),
-                    );
-                }
-                5 => {
-                    tx.move_file(&b, f.rev(&b), &f.id(Area::Assets, "Moved.md"), None);
-                }
-                _ => {
-                    tx.trash(&x, f.rev(&x), crate::TrashIf::Any);
-                }
-            }
+            let tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
+            let tx = match case {
+                0 => tx.replace(&a, f.rev(&a), b"- new\n".to_vec()),
+                1 => tx.create(
+                    &f.id(Area::Assets, "new.bin"),
+                    Content::Bytes(b"new".to_vec()),
+                ),
+                2 => tx.create_unique(
+                    Area::Assets,
+                    "unique",
+                    ".bin",
+                    Content::Bytes(b"new".to_vec()),
+                ),
+                3 => tx.replace(&x, f.rev(&x), b"new".to_vec()),
+                4 => tx.move_file(
+                    &b,
+                    f.rev(&b),
+                    &f.id(Area::Assets, "Moved.md"),
+                    Some(&RenameMap(vec![("A".into(), "Z".into())])),
+                ),
+                5 => tx.move_file(&b, f.rev(&b), &f.id(Area::Assets, "Moved.md"), None),
+                _ => tx.trash(&x, f.rev(&x), crate::TrashIf::Any),
+            };
             f.store.inject_fault(FaultPoint::MidStepIo);
             let (why, rollback) = refused(tx.commit());
             assert!(matches!(why, Why::Failed(_)), "case {case}: {why:?}");
@@ -1377,15 +1373,15 @@ fn opposite_name_order_serializes_without_deadlock() {
         let (a, b, ar, br) = (a.clone(), b.clone(), ar.clone(), br.clone());
         std::thread::spawn(move || {
             let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-            if reverse {
-                tx.replace(&b, br, b"B".to_vec())
-                    .replace(&a, ar, b"A".to_vec());
-            } else {
+            let change = if reverse {
+                tx.expect(&b, br);
                 tx.replace(&a, ar, b"A".to_vec())
-                    .replace(&b, br, b"B".to_vec());
-            }
+            } else {
+                tx.expect(&a, ar);
+                tx.replace(&b, br, b"B".to_vec())
+            };
             barrier.wait();
-            sender.send(tx.commit()).unwrap();
+            sender.send(change.commit()).unwrap();
         });
     }
     barrier.wait();
@@ -1409,8 +1405,10 @@ fn unchanged_move_is_a_rename_without_trash_copy() {
     f.put("assets/A.md", b"- a\n");
     let a = f.id(Area::Assets, "A.md");
     let b = f.id(Area::Assets, "B.md");
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.move_file(&a, f.rev(&a), &b, None);
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .move_file(&a, f.rev(&a), &b, None);
     let steps = committed(tx.commit());
     assert!(matches!(&steps[0], StepResult::Moved { to, .. } if *to == b));
     assert!(f.bytes("assets/A.md").is_none());
@@ -1423,45 +1421,41 @@ mod rename_faults {
     use super::*;
     use crate::FaultPoint;
 
-    fn two_steps(f: &Fixture) -> TxOutcome {
+    fn move_asset(f: &Fixture) -> TxOutcome {
         f.put("assets/a.bin", b"old a");
-        f.put("assets/c.bin", b"old c");
         let a = f.id(Area::Assets, "a.bin");
         let b = f.id(Area::Assets, "b.bin");
-        let c = f.id(Area::Assets, "c.bin");
-        let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.move_file(&a, f.rev(&a), &b, None);
-        tx.trash(&c, f.rev(&c), crate::TrashIf::Any);
-        tx.commit()
+        f.store
+            .transaction(None)
+            .move_file(&a, f.rev(&a), &b, None)
+            .commit()
     }
 
     #[test]
-    fn later_failure_renames_back() {
+    fn failed_move_renames_back() {
         let _integration_guard = crate::test_transactions::integration_lock();
         let f = Fixture::new();
-        f.store.inject_fault(FaultPoint::MidStepIoAt(1));
-        let (why, rollback) = refused(two_steps(&f));
+        f.store.inject_fault(FaultPoint::MidStepIo);
+        let (why, rollback) = refused(move_asset(&f));
         assert!(matches!(why, Why::Failed(_)), "{why:?}");
         assert!(rollback.kept_external.is_empty() && rollback.undo_failed.is_empty());
         assert_eq!(f.bytes("assets/a.bin").unwrap(), b"old a");
         assert!(f.bytes("assets/b.bin").is_none());
-        assert_eq!(f.bytes("assets/c.bin").unwrap(), b"old c");
     }
 
     #[test]
     fn third_party_write_during_undo_keeps_both_versions() {
         let _integration_guard = crate::test_transactions::integration_lock();
         let f = Fixture::new();
-        f.store.inject_fault(FaultPoint::MidStepIoAt(1));
+        f.store.inject_fault(FaultPoint::MidStepIo);
         f.store.inject_fault(FaultPoint::UndoLiveWrite);
-        let (_, rollback) = refused(two_steps(&f));
+        let (_, rollback) = refused(move_asset(&f));
         assert_eq!(f.bytes("assets/a.bin").unwrap(), b"old a");
         assert_eq!(f.bytes("assets/b.bin").unwrap(), b"external during undo");
         assert!(rollback
             .kept_external
             .iter()
             .any(|(id, _)| id.as_str() == "assets/b.bin"));
-        assert_eq!(f.bytes("assets/c.bin").unwrap(), b"old c");
     }
 
     /// A streamed create that fails at its own step: the undo holds the stage
@@ -1471,14 +1465,16 @@ mod rename_faults {
     fn failed_stream_create(f: &Fixture) -> crate::Rollback {
         let source = f.root.join("stream-source");
         fs::write(&source, b"internal during undo").unwrap();
-        let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(
-            &f.id(Area::Assets, "stream.bin"),
-            Content::Stream {
-                source: File::open(&source).unwrap(),
-                max_bytes: 64,
-            },
-        );
+        let tx = f
+            .store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(
+                &f.id(Area::Assets, "stream.bin"),
+                Content::Stream {
+                    source: File::open(&source).unwrap(),
+                    max_bytes: 64,
+                },
+            );
         let (why, rollback) = refused(tx.commit());
         assert!(matches!(why, Why::Failed(_)), "{why:?}");
         rollback
@@ -1522,8 +1518,10 @@ fn create_over_a_directory_reports_is_a_directory_on_every_platform() {
     let f = Fixture::new();
     fs::create_dir(f.root.join("assets").join("taken.png")).unwrap();
     let id = f.id(Area::Assets, "taken.png");
-    let mut tx = f.store.transaction(Some(crate::EditKind::ReplacePage));
-    tx.create(&id, Content::Bytes(b"new".to_vec()));
+    let tx = f
+        .store
+        .transaction(Some(crate::EditKind::ReplacePage))
+        .create(&id, Content::Bytes(b"new".to_vec()));
     let (why, _) = refused(tx.commit());
     match why {
         Why::Failed(error) => assert_eq!(error.kind, std::io::ErrorKind::IsADirectory, "{error:?}"),
@@ -1559,8 +1557,7 @@ fn unique_asset_name_probe_never_reads_the_occupant() {
     big.set_len(256 * 1024 * 1024).unwrap();
     drop(big);
     let before = thread_read_bytes();
-    let mut tx = f.store.transaction(None);
-    tx.create_unique(
+    let tx = f.store.transaction(None).create_unique(
         Area::Assets,
         "movie",
         ".mp4",
@@ -1595,8 +1592,10 @@ fn trash_into_new_directories_syncs_every_created_entry() {
     let clip = f.id(Area::Assets, "clip.bin");
     assert!(!f.root.join("logseq/.tine-trash").exists());
     tine_files::directory_durability::take_synced_directories();
-    let mut tx = f.store.transaction(None);
-    tx.trash(&clip, f.rev(&clip), crate::TrashIf::Any);
+    let tx = f
+        .store
+        .transaction(None)
+        .trash(&clip, f.rev(&clip), crate::TrashIf::Any);
     let steps = committed(tx.commit());
     let synced = tine_files::directory_durability::take_synced_directories();
     let StepResult::Trashed { trashed, .. } = &steps[0] else {

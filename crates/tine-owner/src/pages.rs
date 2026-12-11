@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::PageDto;
 use tine_names::{PageId, Resolved};
-use tine_outline::block_regions::{self, Edit};
 use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};
+use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::{named_rewrite_page, plan_view};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};

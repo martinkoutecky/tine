@@ -109,17 +109,19 @@ impl PagePlan<'_> {
             (from.as_str().to_owned(), Some(bytes.to_vec())),
             (to.as_str().to_owned(), None),
         ]);
-        let starting = self.store.graph.model_mark();
-        let publication =
-            self.publish_final_files(&[plan], &[], &before, false, &mut Rollback::default(), &[]);
-        if publication.changed_any {
-            let root = &self.store.graph.root;
-            self.store.graph.publication_moved(starting, || {
-                vec![root.join(from.as_str()), root.join(to.as_str())]
-            });
-        }
-        self.store
-            .publish_own(publication.published_own, publication.observations);
+        let paths = [from, to];
+        let mut landing = self.store.landing();
+        landing.moved_paths(&paths);
+        let publication = self.publish_final_files(
+            &[plan],
+            &[],
+            &before,
+            false,
+            &mut Rollback::default(),
+            &[],
+            &mut landing,
+        );
+        landing.publish(true);
         match publication.publication_errors.into_iter().next() {
             Some((_, error)) => Err(Why::Failed(error)),
             None => Ok(()),
@@ -446,22 +448,19 @@ impl PagePlan<'_> {
                 parsed: None,
             };
             let before = BTreeMap::from([(id.as_str().to_owned(), None)]);
-            let starting = self.store.graph.model_mark();
-            let publication = self.publish_final_files(
+            let paths = [id];
+            let mut landing = self.store.landing();
+            landing.moved_paths(&paths);
+            self.publish_final_files(
                 &[plan],
                 &[],
                 &before,
                 false,
                 &mut Rollback::default(),
                 &[],
+                &mut landing,
             );
-            if publication.changed_any {
-                self.store
-                    .graph
-                    .publication_moved(starting, || vec![dst.to_path_buf()]);
-            }
-            self.store
-                .publish_own(publication.published_own, publication.observations);
+            landing.publish(true);
             return Ok(true);
         }
         let name = leaf.to_string_lossy();
@@ -776,6 +775,31 @@ mod spelling_tests {
         assert_eq!(
             store.graph.storage_diag.snapshot()["caseMovesFinishedAtLaunch"]["completed"],
             1
+        );
+        store.close();
+    }
+
+    #[test]
+    fn case_move_completion_indexes_a_held_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("pages")).unwrap();
+        let staging = root.join(CASE_MOVE_DIR).join("pages");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(staging.join("Moved.md"), "- moved bytes\n").unwrap();
+        let store = Store::open(root, Default::default()).unwrap().0;
+        store.whole_graph().unwrap();
+        let spelling = "pages/Moved.md";
+        {
+            let _writer = store.writer.lock().unwrap();
+            store.graph.hold_unhosted(spelling);
+            assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
+            store.page_plan(None).complete_case_moves();
+        }
+        let view = store.whole_graph().unwrap();
+        assert_eq!(
+            view.corpus(None, false).pages[0].document.roots[0].raw(),
+            "moved bytes"
         );
         store.close();
     }

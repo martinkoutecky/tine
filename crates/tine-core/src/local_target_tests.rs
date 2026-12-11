@@ -664,12 +664,13 @@ fn owner_holds_no_decoder_or_whitespace_set() {
     ] {
         assert!(!own.contains(needle), "the owner holds {what}: `{needle}`");
     }
-    assert!(own.contains("use tine_outline::editor_text::js_trim;"));
+    assert!(own.contains("use tine_text::editor_text::js_trim;"));
     assert!(own.contains("use tine_outline::page_filename::decode_uri_component as strict_decode;"));
     // The shared answers still give the owner's rule: strict on malformed,
     // truncated and non-UTF-8 escapes; trim strips CRLF, NBSP and U+FEFF and
     // keeps U+0085.
-    use tine_outline::{editor_text::js_trim, page_filename::decode_uri_component};
+    use tine_outline::page_filename::decode_uri_component;
+    use tine_text::editor_text::js_trim;
     assert_eq!(decode_uri_component("caf%C3%A9").as_deref(), Some("café"));
     for bad in ["50%", "%E", "%zz", "%C3", "%FF"] {
         assert_eq!(decode_uri_component(bad), None, "{bad}");

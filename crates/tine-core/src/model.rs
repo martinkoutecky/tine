@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
-use tine_outline::block_text::text_format;
+use tine_text::block_text::text_format;
 
 /// The stem of an Org `file:` link's path, the part that names a page through
 /// the file-name codec ([`tine_names::decode_page_name`]): its range in `link`, the link's
@@ -127,8 +127,8 @@ pub fn page_title_from_header(content: &str, format: Format) -> Option<String> {
 /// The title field in an already selected and read page header. Coordinate
 /// consumers use the same selection as the existing title/span readers.
 pub(crate) fn title_property_in(
-    regions: &tine_outline::block_regions::BlockRegions,
-) -> Option<&tine_outline::block_regions::Property> {
+    regions: &tine_text::block_regions::BlockRegions,
+) -> Option<&tine_text::block_regions::Property> {
     regions
         .page_properties()
         .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
@@ -167,7 +167,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
         doc.pre_block.as_deref(),
         doc.roots.first().map(crate::doc::DocBlock::raw),
     )?;
-    let regions = tine_outline::block_regions::parse_document(raw, format == Format::Org);
+    let regions = tine_text::block_regions::parse_document(raw, format == Format::Org);
     let value = &title_property_in(&regions)?.value_range;
     let (from, to) = (value.0, value.1);
     // The parser owns the header selection and property recognition; the
@@ -178,7 +178,7 @@ pub(crate) fn title_name_span(content: &str, format: Format) -> Option<std::ops:
 
 fn page_title_line_before(content: &str, format: Format, end: usize) -> Option<TitleLine> {
     let text = crate::org::lone_cr_to_lf(content);
-    let regions = tine_outline::block_regions::parse_document(&text[..end], format == Format::Org);
+    let regions = tine_text::block_regions::parse_document(&text[..end], format == Format::Org);
     let p = title_property_in(&regions)?;
     Some(TitleLine {
         value: p.value_range.0..p.value_range.1,
@@ -583,6 +583,7 @@ pub struct TemplateDto {
 /// last-modified time as Unix seconds (≈ when it entered the graph), or `None`
 /// if the filesystem doesn't report it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AssetInfo {
     pub name: String,
     pub size: u64,
@@ -593,6 +594,7 @@ pub struct AssetInfo {
 /// entries only; the other counters are protected non-asset recovery files that
 /// share `logseq/.tine-trash` for backward compatibility.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TrashStats {
     pub count: u64,
     pub bytes: u64,

@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::iter::{from_fn, once};
-use tine_outline::block_regions::{BlockRegions, Range};
+use tine_text::block_regions::{BlockRegions, Range};
 use tine_text::bound::trim_block_start;
 
 /// Display lines of one block body, with inline markup as authored. Skips

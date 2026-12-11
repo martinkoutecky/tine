@@ -1,6 +1,6 @@
 //! Table and board cells edit the first authored line of a property.
 
-use tine_outline::block_regions::{edit, Edit};
+use tine_text::block_regions::{edit, Edit};
 
 fn cell(key: &str, value: Option<&str>) -> Edit {
     Edit::Property {
@@ -231,7 +231,7 @@ fn a_non_cell_edit_still_folds_case_and_an_invalid_key_keeps_its_error() {
 fn the_gate_reads_only_the_region_the_write_touches() {
     // An Org block's other drawers are not where its properties are written.
     let raw = "Row\n:PROPERTIES:\n:ready: false\n:END:\nBody\n:PROPERTIES:\n:Ready: x\n:END:";
-    let spellings: Vec<_> = tine_outline::block_regions::parse(raw, true)
+    let spellings: Vec<_> = tine_text::block_regions::parse(raw, true)
         .properties
         .iter()
         .map(|p| p.key_range.slice(raw).to_string())

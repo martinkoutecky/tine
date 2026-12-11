@@ -42,12 +42,11 @@ tine-base = { path = "../tine-base" }
 tine-store = { path = "../tine-store", optional = true }
 tine-graph-features = { path = "../tine-graph-features", optional = true }
 tine-interface = { path = "../tine-interface", optional = true }
-# The outline kernel crate (lsdoc + serde only): block regions, logbook, the
-# property-line grammar and the page-filename codec.
+# The outline kernel and page-filename codec.
 tine-outline = { path = "../tine-outline" }
-# A block's read and its positions, and lsdoc's bounded doors (lsdoc only).
+# Block regions and text edits, the logbook, and lsdoc's bounded doors.
 tine-text = { path = "../tine-text" }
-# Keep this pin IN SYNC with crates/tine-core/Cargo.toml's and crates/tine-outline/Cargo.toml's lsdoc pin.
+# Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 serde_json = { version = "1", features = ["unbounded_depth"] }
 serde = { version = "1", features = ["derive"] }

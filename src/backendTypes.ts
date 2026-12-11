@@ -62,9 +62,6 @@ export type PreparedGraphFolder =
 
 
 
-/** Typed result of `trashAsset`: `referenced` = another reference remains, file kept. */
-export type TrashAssetOutcome = "trashed" | "referenced";
-
 /** Native publication delta of a watcher event.
  * Values are final counts for only the changed targets; zero clears a badge. */
 export interface GraphAnswersChange {

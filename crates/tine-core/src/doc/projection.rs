@@ -2,7 +2,7 @@
 //! rename evidence. Only the ordinary projection enters the block's memo.
 
 use super::*;
-use tine_outline::block_regions;
+use tine_text::block_regions;
 
 impl DocBlock {
     /// Build the ordinary projection and, only for this caller, native slots.
@@ -65,7 +65,7 @@ impl DocBlock {
                     *slot = token.value;
                 }
             }
-            let mut properties = tine_outline::block_text::declared_properties(&text)
+            let mut properties = tine_text::block_text::declared_properties(&text)
                 .map(|(key, value)| (key.to_owned(), value.to_owned()))
                 .collect();
             block_regions::extend_author_facet(&mut properties, &regions);

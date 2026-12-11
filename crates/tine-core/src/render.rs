@@ -10,7 +10,7 @@
 //! verified 1:1 against `mldoc@1.5.7` for this re-bulleted form (lsdoc v0.1.1).
 
 use lsdoc::ast::{Block, Inline, Span, Url};
-use tine_outline::block_text::text_format;
+use tine_text::block_text::text_format;
 use tine_text::{bound, BlockText};
 
 pub mod authored;

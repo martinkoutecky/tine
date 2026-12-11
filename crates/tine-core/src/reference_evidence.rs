@@ -9,7 +9,7 @@ use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use crate::refs;
 use std::ops::Range;
 use std::sync::OnceLock;
-use tine_outline::block_regions;
+use tine_text::block_regions;
 
 #[cfg(test)]
 pub(crate) mod key_ref_tests;

@@ -1,6 +1,6 @@
 # Block regions and structural edits
 
-`crates/tine-outline/src/block_regions.rs` owns source structure for one raw
+`crates/tine-text/src/block_regions.rs` owns source structure for one raw
 Markdown or Org block. Native code and `crates/lsdoc-wasm` compile the same
 implementation. lsdoc supplies ownership; it follows mldoc's grammar, including
 Org source blocks on the Markdown path and mldoc's fence-closing behavior.
@@ -24,6 +24,13 @@ an embed's source fold when there is no primary `true`. Native property
 inventories retain the parser's top-level declaration order and value
 spellings for query and ID lookup, with the existing recovery for a final
 quote's author. The first normalized key match supplies the declared value.
+
+Outline paste reads IDs from each block in its source format. `paste_ids`
+returns distinct nonempty accepted IDs, trimmed and lower-cased, for holder
+lookups and the loaded-holder index. Insertion uses the same spelling for
+primary IDs when it decides which IDs to keep and which key to assign on a
+move. An empty first ID row leaves the move key to the cut source's runtime
+key, subject to collisions.
 
 A numbered block has `number` as its own first list-type declaration after
 property-key folding and editor whitespace trimming. The block DTO and draft

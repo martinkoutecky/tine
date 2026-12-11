@@ -12,13 +12,13 @@ use crate::doc::DocBlock;
 /// its format, through the reference walk with and without native slots
 /// (index and rename), the block's page references, the page header's aliases
 /// (comma rows, as `alias` and `aliases`) and the value-only owner
-/// ([`tine_outline::property_refs::read`]); each must give OG's references, as
+/// ([`tine_text::property_refs::read`]); each must give OG's references, as
 /// a set. OG's page-level scalar fallback (`extract.cljc:66-105`:
 /// an alias/tags page value with no member becomes one whole-string name) is
 /// not Tine's and not in the expected sets.
 #[test]
 fn property_members_are_ogs_for_every_oracle_value() {
-    use tine_outline::property_refs::{read, Grammar};
+    use tine_text::property_refs::{read, Grammar};
     #[derive(serde::Deserialize)]
     struct Row {
         org: bool,

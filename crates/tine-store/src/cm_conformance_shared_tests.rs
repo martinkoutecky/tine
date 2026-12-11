@@ -164,7 +164,7 @@ fn stored_queries(raw: &str, org: bool) -> Vec<Value> {
             _ => json!({"given": serde_json::to_string(f).unwrap()}),
         }
     }
-    let regions = tine_outline::block_regions::parse(raw, org);
+    let regions = tine_text::block_regions::parse(raw, org);
     query_macro_extents(raw)
         .into_iter()
         .filter(|extent| !regions.literal_at(extent.start))
@@ -287,7 +287,7 @@ pub fn alias_spellings(doc: &Document) -> Vec<String> {
             if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
                 continue;
             }
-            aliases.extend(tine_core::property_refs::linkable_names(&v, is_org));
+            aliases.extend(tine_text::property_refs::linkable_names(&v, is_org));
         }
     }
     aliases.sort_unstable();
@@ -1706,7 +1706,7 @@ pub fn compare_file_names(view: &WholeGraph, spec: &GraphSpec) -> Vec<Diff> {
             else {
                 continue;
             };
-            let decoded = tine_outline::block_regions::reference_target_name(
+            let decoded = tine_outline::page_filename::reference_target_name(
                 "file",
                 &value,
                 &label,

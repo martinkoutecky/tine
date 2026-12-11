@@ -13,8 +13,8 @@
 //! refilled in place, nothing but its old value removed, no line deleted.
 //! `want` is the output text, or `{"err": message}`.
 use serde_json::Value;
-use tine_outline::block_regions::{self, Edit};
-use tine_outline::page_property_edit;
+use tine_text::block_regions::{self, Edit};
+use tine_text::page_property_edit;
 
 /// The edit's output, its refusal, or `{"panic": true}` (a panic counts as a
 /// wrong row instead of ending the table).

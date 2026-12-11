@@ -32,7 +32,7 @@ fn violations(file: &str, source: &str) -> Vec<String> {
                 && source
                     .contains("tine_store::parsed_text::area_listing(store, Area::Journals)")));
     let uses_configured_text_classifier =
-        file.ends_with("conflicts.rs") && source.contains("tine_ops::pages::text_file(");
+        file.ends_with("conflicts.rs") && source.contains("tine_store::parsed_text::text_file(");
     if ["journals.rs", "pages.rs", "conflicts.rs"]
         .iter()
         .any(|name| file.ends_with(name))
@@ -113,10 +113,10 @@ fn shared_answers_have_one_definition() {
         "crates/tine-store/src/watch.rs",
         "crates/tine-store/src/store.rs",
         "crates/tine-store/src/query_plan.rs",
-        "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-pagehost/src/journals.rs",
         "crates/tine-interface/src/journals.rs",
         "crates/tine-ops/src/journals.rs",
-        "crates/tine-graph-features/src/conflicts.rs",
+        "crates/tine-pagehost/src/conflicts.rs",
         "crates/tine-ops/src/pdf_graph.rs",
     ] {
         let mut source = fs::read_to_string(root.join(file)).unwrap();
@@ -128,11 +128,11 @@ fn shared_answers_have_one_definition() {
                     .unwrap(),
             );
         }
-        if file.ends_with("graph-features/src/conflicts.rs") {
+        if file.ends_with("pagehost/src/conflicts.rs") {
             // The derived conflict queue moved into a child module. Keep the
             // classifier and admission checks over the whole Concord module.
             source.push_str(
-                &fs::read_to_string(root.join("crates/tine-graph-features/src/conflicts/queue.rs"))
+                &fs::read_to_string(root.join("crates/tine-pagehost/src/conflicts/queue.rs"))
                     .unwrap(),
             );
         }
@@ -166,7 +166,7 @@ fn shared_answers_have_one_definition() {
         owner.contains("pub(crate) fn is_graph_text_path(")
             && owner.contains("pub(crate) fn is_asset_sidecar_path(")
     );
-    let configured_text = include_str!("../../tine-ops/src/pages.rs")
+    let configured_text = include_str!("../../tine-store/src/parsed_text.rs")
         .split_once("pub fn text_file(")
         .unwrap()
         .1
@@ -174,7 +174,7 @@ fn shared_answers_have_one_definition() {
         .unwrap()
         .0;
     assert!(
-        configured_text.contains("tine_store::is_graph_text("),
+        configured_text.contains("crate::is_graph_text("),
         "I-12: configured text file admission asks the file-kind owner"
     );
     let model = fs::read_to_string(root.join("crates/tine-store/src/model.rs")).unwrap();
@@ -237,7 +237,7 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |file: &str| fs::read_to_string(root.join(file)).unwrap();
     for file in [
-        "crates/tine-graph-features/src/journals.rs",
+        "crates/tine-pagehost/src/journals.rs",
         "crates/tine-ops/src/journals.rs",
         "crates/tine-ops/src/templates.rs",
     ] {
@@ -251,7 +251,7 @@ fn ops11_shared_days_and_stems_ask_file_kind() {
     }
     for file in [
         "crates/tine-ops/src/journals.rs",
-        "crates/tine-graph-features/src/conflicts.rs",
+        "crates/tine-pagehost/src/conflicts.rs",
     ] {
         let source = read(file);
         assert!(

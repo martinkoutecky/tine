@@ -776,7 +776,7 @@ impl Core {
         }
         if !files.is_empty() {
             self.changes
-                .publish_watched(Origin::External, files, false, Vec::new(), || {}, None);
+                .publish_watched(Origin::External, files, false, || {}, None);
         }
     }
 
@@ -1075,18 +1075,14 @@ impl WatchHandle {
                 let graph = &self.core.graph;
                 let load = &self.core.load;
                 let published = crate::store::contain_index_publication(graph, load, || {
-                    self.core.changes.publish_with(
-                        Origin::External,
-                        Vec::new(),
-                        false,
-                        Vec::new(),
-                        || {
+                    self.core
+                        .changes
+                        .publish_with(Origin::External, Vec::new(), false, || {
                             load.status
                                 .lock()
                                 .unwrap()
                                 .record_ready(graph, publish_began)
-                        },
-                    );
+                        });
                 });
                 if !published {
                     return Err(LoadError::Failed {
@@ -2377,14 +2373,15 @@ mod tests {
         let core = store.watch.core_for_load();
         let before = core.event_full_diffs.load(Ordering::Relaxed);
         let id = store.file_id(crate::Area::Pages, "S.md").unwrap();
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(
-            &id,
-            crate::Content::Stream {
-                source: fs::File::open(&source).unwrap(),
-                max_bytes: 1024,
-            },
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(
+                &id,
+                crate::Content::Stream {
+                    source: fs::File::open(&source).unwrap(),
+                    max_bytes: 1024,
+                },
+            );
         let outcome = tx.commit();
         assert!(
             matches!(

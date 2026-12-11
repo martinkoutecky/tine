@@ -21,8 +21,8 @@ use crate::doc::{DocBlock, Document};
 use crate::local_target::{local_target, Destination, LocalTarget, Origin};
 
 pub use crate::local_target::percent_decode;
-use tine_outline::editor_text::{is_js_whitespace, js_trim};
 use tine_outline::page_filename::decode_escapes_keeping_malformed as lenient_decode;
+use tine_text::editor_text::{is_js_whitespace, js_trim};
 
 #[cfg(test)]
 thread_local! {
@@ -609,7 +609,7 @@ fn widen_text(text: &str, property: bool, into: &mut HashSet<String>) {
     if property {
         for org in [false, true] {
             count!(PROPERTY_PARSES, 1);
-            let regions = tine_outline::block_regions::parse_document(text, org);
+            let regions = tine_text::block_regions::parse_document(text, org);
             for p in &regions.properties {
                 if p.key.eq_ignore_ascii_case("file-path") {
                     widen_one(p.value.trim(), true, true, into);

@@ -1027,7 +1027,7 @@ fn changed_blocks(before: &Document, after: &Document, out: &mut BTreeSet<String
             let descendants = emit(&block.children, changed, out);
             if descendants || changed.contains(&block.uuid) {
                 out.insert(block.uuid.to_string());
-                if let Some(id) = tine_core::refs::block_id(block.raw(), block.is_org()) {
+                if let Some(id) = tine_text::block_regions::block_id(block.raw(), block.is_org()) {
                     out.insert(id);
                 }
                 any = true;

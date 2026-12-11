@@ -11,10 +11,10 @@ fn retained_blocks_keep_edit_regions_out_of_the_inline_read_projection() {
     let second = DocBlock::new("another body");
     assert!(
         std::ptr::eq(
-            std::borrow::Borrow::<tine_outline::block_regions::BlockRegions>::borrow(
+            std::borrow::Borrow::<tine_text::block_regions::BlockRegions>::borrow(
                 &first.projection().regions
             ),
-            std::borrow::Borrow::<tine_outline::block_regions::BlockRegions>::borrow(
+            std::borrow::Borrow::<tine_text::block_regions::BlockRegions>::borrow(
                 &second.projection().regions
             )
         ),

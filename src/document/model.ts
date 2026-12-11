@@ -2,7 +2,7 @@ import { type PageKind, type Format } from "../types";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { batch, createRoot, createMemo, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { acceptedBlockIdentityClaims, existingBlockId } from "../blockIdentity";
+import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { ownerPath, resolvedTarget } from "../pageIndex";
@@ -12,7 +12,7 @@ import { beginResultsChange } from "../queryResultsEpoch";
 import { clearOnBindingInvalidated } from "../binding";
 import { flushFacetOwners } from "../render/seededFacets";
 import { pageIdentityKey } from "../pageIdentity";
-import { initParser, parserReady } from "../render/parse";
+import { blockRegions, initParser, parserReady, pasteIds } from "../render/parse";
 
 export interface Node {
   id: string;
@@ -340,7 +340,8 @@ export function authoredBlockClaims(page: string, identity: string): ReadonlySet
   return index.claims.get(identity);
 }
 
-const holderPages = new Map<string, Map<string, string[]>>();
+const holderPages = new Map<string, Map<string, readonly string[]>>();
+const holderClaims = new WeakMap<ReturnType<typeof blockRegions>, readonly string[]>();
 const holderCounts = new Map<string, number>();
 const pendingHolderBlocks = new Set<string>();
 let pendingHolderPages: Set<string> | null = null;
@@ -373,9 +374,12 @@ function invalidateLoadedHolders(pages: readonly (string | undefined)[] | null):
 }
 
 function indexLoadedHolder(key: string, node: Node): void {
-  const ids = acceptedBlockIdentityClaims(node.raw, formatForPage(node.page)).map(id => id.toLowerCase());
+  const format = formatForPage(node.page);
+  const regions = blockRegions(node.raw, format);
+  let claims = holderClaims.get(regions);
+  if (!claims) holderClaims.set(regions, claims = regions.properties.length ? pasteIds([{ raw: node.raw, children: [] }], format) ?? [] : []);
   const normalized = key.toLowerCase();
-  if (key !== normalized) ids.push(normalized);
+  const ids = key === normalized ? claims : [...claims, normalized];
   let page = holderPages.get(node.page);
   countHolders(page?.get(key) ?? [], -1);
   if (ids.length) {

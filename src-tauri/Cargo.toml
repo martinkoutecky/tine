@@ -99,8 +99,8 @@ tine-store = { path = "../crates/tine-store", features = ["test-faults", "ts"] }
 # The quick-share tests call graph-features test-support helpers.
 tine-graph-features = { path = "../crates/tine-graph-features", features = ["test-faults", "ts"] }
 tine-ops = { path = "../crates/tine-ops", features = ["test-faults", "ts"] }
-tine-outline = { path = "../crates/tine-outline" }
 tine-owner = { path = "../crates/tine-owner", features = ["test-hooks", "ts"] }
+tine-pagehost = { path = "../crates/tine-pagehost", features = ["test-faults"] }
 
 # Mobile + Windows: open http/mailto URLs via the OS — an ACTION_VIEW Intent on
 # Android (GH #49), ShellExecute on Windows (GH #215; `explorer <url>` opens a

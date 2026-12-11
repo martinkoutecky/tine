@@ -18,7 +18,7 @@ pub struct RemovalRefs {
 pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs {
     let mut targets: Vec<String> = removed
         .iter()
-        .filter_map(|(raw, is_org)| crate::block_regions::parse(raw, *is_org).id)
+        .filter_map(|(raw, is_org)| tine_text::block_regions::parse(raw, *is_org).id)
         .map(|property| property.value.trim().to_string())
         .filter(|id| is_block_uuid(id))
         .collect();
@@ -29,7 +29,7 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
             .iter()
             .map(|(raw, is_org)| {
                 // Sorted and de-duplicated: one referrer per target.
-                tine_text::BlockText::projected(raw, crate::block_text::text_format(*is_org))
+                tine_text::BlockText::projected(raw, tine_text::block_text::text_format(*is_org))
                     .1
                     .block
                     .iter()
@@ -46,12 +46,9 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
     }
 }
 
-fn is_block_uuid(id: &str) -> bool {
-    let groups: Vec<&str> = id.split('-').collect();
-    groups.iter().map(|g| g.len()).eq([8, 4, 4, 4, 12])
-        && groups
-            .iter()
-            .all(|g| g.bytes().all(|b| b.is_ascii_hexdigit()))
+pub(crate) fn is_block_uuid(id: &str) -> bool {
+    id.split('-').map(str::len).eq([8, 4, 4, 4, 12])
+        && id.bytes().all(|b| b == b'-' || b.is_ascii_hexdigit())
 }
 
 #[cfg(test)]

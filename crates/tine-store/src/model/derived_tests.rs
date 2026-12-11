@@ -612,7 +612,7 @@ fn a_journal_only_the_capture_names_joins_the_day_index() {
         let _writer = store.writer.lock().unwrap();
         store
             .changes
-            .publish(crate::Origin::External, Vec::new(), false, Vec::new());
+            .publish(crate::Origin::External, Vec::new(), false);
     }
     let view = store.whole_graph().unwrap();
     let listed = (view.list.iter()).find(|entry| entry.date_key == Some(20310601));

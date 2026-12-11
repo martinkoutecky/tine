@@ -823,8 +823,7 @@ fn a_config_write_during_loading_keeps_own_changes_in_save_order() {
     let first = edit(&writer, "C", read.rev, "own C");
     let cfg = FileId::from("logseq/config.edn".to_owned());
     let (_, config_rev) = store.read(&cfg, None).unwrap();
-    let mut tx = store.transaction(None);
-    tx.replace(
+    let tx = store.transaction(None).replace(
         &cfg,
         config_rev,
         b"{:preferred-format :markdown :x 1}\n".to_vec(),
@@ -1094,8 +1093,7 @@ fn a_config_write_during_loading_whose_index_build_panics_keeps_the_writer() {
     let config = FileId::from("logseq/config.edn".to_owned());
     let (_, config_rev) = store.read(&config, None).unwrap();
     let committed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut tx = store.transaction(None);
-        tx.replace(
+        let tx = store.transaction(None).replace(
             &config,
             config_rev,
             b"{:preferred-format :markdown :x 1}\n".to_vec(),

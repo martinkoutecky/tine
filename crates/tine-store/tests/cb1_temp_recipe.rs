@@ -28,8 +28,7 @@ fn a_streamed_create_counts_both_of_its_writes() {
             Content::Bytes(b"streamed bytes".to_vec())
         };
         cost_counters::reset();
-        let mut tx = store.transaction(None);
-        tx.create(&id, content);
+        let tx = store.transaction(None).create(&id, content);
         let outcome = tx.commit();
         let counts = cost_counters::snapshot();
         assert!(

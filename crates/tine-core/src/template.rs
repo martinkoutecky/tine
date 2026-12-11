@@ -107,7 +107,7 @@ pub fn template_copy(b: &DocBlock, strip_template: bool) -> BlockDto {
         .apply(
             b.raw(),
             b.is_org(),
-            tine_outline::block_regions::Edit::StripCopy {
+            tine_text::block_regions::Edit::StripCopy {
                 template: strip_template,
             },
         )

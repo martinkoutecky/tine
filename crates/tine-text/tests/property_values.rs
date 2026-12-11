@@ -1,6 +1,6 @@
 //! A property value is the parse's value less the whitespace Logseq's
 //! (JavaScript) `trim` removes at both ends, for every row kind.
-use tine_outline::block_regions::{self, Edit};
+use tine_text::block_regions::{self, Edit};
 
 fn value(raw: &str, org: bool) -> (String, String) {
     let regions = block_regions::parse(raw, org);

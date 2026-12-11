@@ -34,17 +34,18 @@ export const wasmArtifacts = [
   // Shared visible tag names and source spans measured 1,697,049 parser bytes on the merge.
   // Page-header placement and replay in the outline kernel measured 1,704,928 parser bytes on the merge.
   // Sheet key identity batches carry the new-line fallback permission for space-named fields.
-  // The shared authored line projection and its window bridge measured 1,717,895 parser bytes.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_719_895 },
+  // Outline paste identity measured 1,728,609 parser bytes on the merge.
+  // The shared authored line projection and its window bridge measured 1,734,307 parser bytes on the merge.
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_736_307 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
   // Shared visible tag names and source spans measured 4,943,446 core bytes on the merge.
   // Page-header placement and replay in the outline kernel measured 4,951,298 core bytes on the merge.
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
-  // Written-name Create and sheet key identity measured 4,960,537 core bytes on the merge.
-  // Shared authored lines and native breadcrumb labels measured 4,970,530 core bytes.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_972_530 },
+  // Outline paste identity measured 4,977,785 core bytes on the merge.
+  // Shared authored lines and native breadcrumb labels measured 4,985,018 core bytes on the merge.
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_987_018 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
@@ -54,7 +55,7 @@ export function assertWithinCeiling(dir, bytes, maxBytes) {
 }
 
 export function readLsdocTag() {
-  const manifests = ["tine-core", "tine-outline", "tine-text", "tine-query", "lsdoc-wasm", "tine-graph-features", "tine-ops"];
+  const manifests = ["tine-core", "tine-text", "tine-query", "lsdoc-wasm", "tine-graph-features", "tine-ops"];
   const tags = manifests.map((name) => {
     const rel = `crates/${name}/Cargo.toml`;
     const pin = readFileSync(join(root, rel), "utf8").match(/lsdoc\s*=\s*\{[^}]*\btag\s*=\s*"([^"]+)"/);

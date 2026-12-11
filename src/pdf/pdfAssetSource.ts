@@ -4,5 +4,3 @@ export interface PdfAssetSource {
   length: number;
   read(begin: number, end: number): Promise<Uint8Array>;
 }
-
-export interface PdfAssetInfo { length: number; version: string }

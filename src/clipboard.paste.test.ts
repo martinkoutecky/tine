@@ -7,7 +7,7 @@ import {
   type ClipboardBlock,
   type ClipboardPayloadData,
 } from "./clipboard";
-import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertOutlineAfter, loadFeed, markDirty, pageByName, pasteClipboardPayload, sanitizeOutlineIdsForPaste, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
+import { buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, markDirty, pageByName, pasteClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo } from "./document";
 import { forgetPage, reloadPage } from "./document/workingSet";
 import { historyPageOnlyMode } from "./document/history";
 import { loadSingle } from "./document/workingSet";
@@ -26,6 +26,13 @@ const HOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID1 = "11111111-1111-4111-8111-111111111111";
 const ID2 = "22222222-2222-4222-8222-222222222222";
 const bulkId = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+async function pasteOutline(nodes: ReturnType<typeof parseOutline>) {
+  const lookup = (await lookupOutlinePasteIds(HOST, nodes))!;
+  insertEditorOutline(HOST, nodes, { raw: "host", write() {} }, "paste", {
+    lookup, tooDeep: "too deep" as never, refused: "refused" as never,
+  });
+  return roots("Target").slice(1).map((id) => doc.byId[id].raw);
+}
 
 beforeAll(() => initParser());
 
@@ -170,14 +177,34 @@ describe("clipboard payload insertion and identity validation", () => {
     await flushPage("Target");
     expect(files.get("Target")!.blocks.map(b => b.raw).join("\n")).toContain(drawer);
   });
-  it("keeps the in-memory key of a cut block without id::", async () => {
-    await seed([page("Source", [block("plain-key", "plain")]), page("Target", [block(HOST, "")])]);
+  it.each(["plain", `plain\nid::\nid:: ${ID1}`])("keeps the cut source key when the first row has no ID: %j", async (raw) => {
+    await seed([page("Source", [block("plain-key", raw)]), page("Target", [block(HOST, "")])]);
     const payload = buildClipboardPayload(["plain-key"])!;
     await record("cut", "- plain", payload);
     deleteBlock("plain-key");
     await paste();
     expect(written("Source")).toHaveLength(1);
     expect(roots("Target")).toEqual(["plain-key"]);
+    expect(doc.byId["plain-key"].raw).toBe(raw);
+  });
+
+  it.each([false, true])("preserves a distant same-page holder of a cut ID with U+0085 (authored row: %s)", async (authored) => {
+    const row = `id:: ${ID1}\u0085`;
+    const holder = authored ? "other-key" : ID1;
+    const holderRaw = authored ? `holder\n${row}` : "holder";
+    await seed([page("Source", [block("cut-key", `cut\n${row}`)]),
+      page("Target", [block(HOST, "host"), block("branch", "branch", [block(holder, "holder")])])]);
+    if (authored) setRaw(holder, holderRaw);
+    await record("cut", "- cut", buildClipboardPayload(["cut-key"])!);
+    deleteBlock("cut-key");
+    const pasted = await paste();
+    expect(pasted).toBeTruthy();
+    expect(pasted).not.toBe(ID1);
+    expect(toasts().some((toast) => /references.*will not follow/i.test(toast.message))).toBe(true);
+    expect(await flushPage("Target")).toBe(true);
+    const target = files.get("Target")!.blocks;
+    expect(target[1].raw).toBe("cut");
+    expect(target[2].children[0].raw).toBe(holderRaw);
   });
 
   it("replaces an empty host that only literal code mentions by id (C5 L11 paste.ts:128)", async () => {
@@ -227,15 +254,24 @@ describe("clipboard payload insertion and identity validation", () => {
       { page: "Offscreen", kind: "page", blocks: [] }, null,
     ]);
     const nodes = parseOutline(`- duplicate\n  id:: ${ID1}\n- new\n  id:: ${ID2}`);
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.map((node) => node.raw)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
+    expect(await pasteOutline(nodes)).toEqual(["duplicate", `new\nid:: ${ID2}`]);
     expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
   });
+  it("looks up a later Org drawer before removing the held ID that hides it", async () => {
+    await seed([page("Target", [block(HOST, "host")], { format: "org" })]);
+    vi.mocked(backend().resolveBlocks).mockImplementation(async (ids) =>
+      ids.map(() => ({ page: "Offscreen", kind: "page", blocks: [] })));
+    const planning = "SCHEDULED: <2026-12-09 Wed>";
+    const drawer = (id: string) => `:PROPERTIES:\n:id: ${id}\n:END:`;
+    const nodes = [{ raw: `new\n${drawer(ID1)}\n${planning}\n${drawer(ID2)}`, children: [] }];
+    expect(await pasteOutline(nodes)).toEqual([`new\n${planning}`]);
+    expect(backend().resolveBlocks).toHaveBeenCalledWith([ID1, ID2]);
+  });
+
   it("bounds ordinary paste ID lookup and preserves uncertain IDs only when lookup succeeds", async () => {
     await seed([page("Target", [block(HOST, "host")])]);
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean).toHaveLength(129);
+    expect(await pasteOutline(nodes)).toHaveLength(129);
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
   it("strips all ordinary-paste IDs when a later lookup chunk fails", async () => {
@@ -243,8 +279,7 @@ describe("clipboard payload insertion and identity validation", () => {
     const nodes = Array.from({ length: 129 }, (_, n) => ({ raw: `item\nid:: ${bulkId(n)}`, children: [] }));
     vi.mocked(backend().resolveBlocks).mockImplementationOnce(async (ids) => ids.map(() => null))
       .mockRejectedValueOnce(new Error("lookup failed"));
-    const clean = await sanitizeOutlineIdsForPaste(HOST, nodes);
-    expect(clean?.every((node) => node.raw === "item")).toBe(true);
+    expect(await pasteOutline(nodes)).toEqual(Array(129).fill("item"));
     expect(vi.mocked(backend().resolveBlocks).mock.calls.map(([ids]) => ids.length)).toEqual([128, 1]);
   });
 
@@ -687,9 +722,10 @@ describe("clipboard payload insertion and identity validation", () => {
 });
 
 describe("identity-tagged redo", () => {
-  async function preservedPaste(): Promise<void> {
+  async function preservedPaste(later?: string): Promise<string> {
+    const raw = later ? `source\nid:: ${ID1}\nid:: ${later}` : `source\nid:: ${ID1}`;
     await seed([
-      page("Source", [block(ID1, `source\nid:: ${ID1}`)]),
+      page("Source", [block(ID1, raw)]),
       page("Target", [block(HOST, "")]),
       page("Other", [block("other", "old")]),
     ]);
@@ -698,19 +734,20 @@ describe("identity-tagged redo", () => {
     await record("cut", "- source", payload);
     deleteBlock(ID1);
     await paste();
-    expect(doc.byId[ID1]).toBeDefined();
+    expect(doc.byId[ID1]?.raw).toBe(raw);
+    return raw;
   }
 
-  function introduceCollision(): void {
-    setDoc("byId", ID1, {
-      id: ID1,
-      raw: `collision\nid:: ${ID1}`,
+  function introduceCollision(id = ID1): void {
+    setDoc("byId", id, {
+      id,
+      raw: `collision\nid:: ${id}`,
       collapsed: false,
       parent: null,
       page: "Target",
       children: [],
     });
-    setDoc("pages", (page) => page.name === "Target", "roots", (ids) => [...ids, ID1]);
+    setDoc("pages", (page) => page.name === "Target", "roots", (ids) => [...ids, id]);
   }
 
   it("refuses redo without changing content and clears the full redo stack", async () => {
@@ -735,17 +772,17 @@ describe("identity-tagged redo", () => {
     expect(doc.byId.other.raw).toBe("old");
   });
 
-  it("retains the identity tag through a successful undo/redo round-trip", async () => {
-    await preservedPaste();
+  it.each([undefined, ID1, ID2])("carries every distinct cut ID across undo and redo with later row %s", async (later) => {
+    const raw = await preservedPaste(later);
     undo();
     redo();
-    expect(doc.byId[ID1]).toBeDefined();
+    expect(doc.byId[ID1]?.raw).toBe(raw);
     undo();
-    introduceCollision();
+    introduceCollision(later);
 
     redo();
 
-    expect(doc.byId[ID1].raw).toContain("collision");
+    expect(doc.byId[later ?? ID1].raw).toContain("collision");
     expect(toasts().at(-1)?.message).toContain("Redo skipped");
   });
 
@@ -799,5 +836,21 @@ describe("OG-P11B literal outline insertion", () => {
     const inserted = roots("Target").slice(1);
     expect(inserted.map(id => doc.byId[id].raw)).toEqual([`parent\n${literal}`, "second"]);
     expect(inserted.map(id => doc.byId[id].children)).toEqual([[], []]);
+  });
+
+  it.each([
+    ["md", "id:: \u0085"] as const,
+    ["org", ":PROPERTIES:\n:id: \u0085\n:END:"] as const,
+  ])("preserves a referenced empty host whose id row holds only U+0085 (%s)", async (format, hostRaw) => {
+    await seed([
+      page("Target", [block(HOST, hostRaw), block(ID2, `see ((${HOST}))`)], { format }),
+    ]);
+    await record("copy", "- copied", {
+      blocks: [{ raw: "copied", sourceFormat: "md", children: [] }],
+      sourcePages: [],
+    });
+    await paste(HOST);
+    expect(doc.byId[HOST]?.raw).toBe(hostRaw);
+    expect(roots("Target").length).toBe(3);
   });
 });

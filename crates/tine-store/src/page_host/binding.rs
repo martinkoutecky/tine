@@ -7,10 +7,10 @@ use super::driver::{Deadline, Driver, Owner, Sink, State, SystemClock, Unanswere
 use super::production::ProductionIo;
 use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
-use crate::model::{bytes_hold_block_id, content_rev};
-use crate::store::PublishedObservations;
-use crate::{ChangeKind, EditKind, FileRev, Origin, Store, Why};
-use std::collections::HashMap;
+use crate::model::bytes_hold_block_id;
+#[cfg(test)]
+use crate::model::content_rev;
+use crate::{EditKind, FileRev, Store, Why};
 use std::path::Path;
 use tine_core::doc::Document;
 use tine_core::model::PageDto;

@@ -85,7 +85,7 @@ fn merging_the_new_shape_keeps_the_date_on_its_own_line() {
             "{format:?}"
         );
         let regions =
-            tine_outline::block_regions::parse(&support::raw(&after.blocks["a"]), format.is_org());
+            tine_text::block_regions::parse(&support::raw(&after.blocks["a"]), format.is_org());
         assert!(regions.planning.iter().any(|p| p.kind == "Scheduled"));
     }
 }

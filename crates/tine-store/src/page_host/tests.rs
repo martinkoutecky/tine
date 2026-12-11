@@ -973,7 +973,7 @@ const CENSUS_CALL_SITES: &[&str] = &[
     // `pages::delete_page_expected` and `pages::delete_page_file` (GH #978),
     // split out of pages.rs along the same seam (`#[path]` child of `pages`).
     "crates/tine-ops/src/pages_delete.rs",
-    "crates/tine-graph-features/src/conflicts.rs",
+    "crates/tine-pagehost/src/conflicts.rs",
     "crates/tine-ops/src/journals.rs",
     "crates/tine-ops/src/pdf_graph.rs",
     "crates/tine-ops/src/guide.rs",
@@ -1254,7 +1254,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                         CENSUS_CALL_SITES.contains(&relative.as_str())
                             || relative.starts_with("crates/tine-store/"),
                         "page host name {name} outside the census-writer call sites \
-                         (STEP3 §7; exemplar crates/tine-graph-features/src/conflicts.rs \
+                         (STEP3 §7; exemplar crates/tine-pagehost/src/conflicts.rs \
                          fold_pair): {relative}: {line}"
                     );
                 }

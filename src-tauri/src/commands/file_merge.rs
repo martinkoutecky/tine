@@ -39,7 +39,7 @@ pub(crate) async fn merge_duplicate_journal_day(
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         merge_files(&slot, &stray, &canonical, save_first.as_deref(), || {
-            tine_graph_features::conflicts::merge_duplicate_journal_day(
+            tine_ops::pages::merge_duplicate_journal_day(
                 &slot.store,
                 slot.host_slot()?.running()?,
                 &canonical,

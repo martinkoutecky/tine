@@ -3,14 +3,14 @@ use super::{
     Property, Range,
 };
 use crate::block_text::Coords;
+use crate::BlockText;
 use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
-use tine_text::BlockText;
 
 /// A parser-recognized token used by the date chips and body renderer.
 /// `span_start` is the stored start of the token's node, as the window's tree
-/// writes it ([`tine_text::BlockText::json`]). `line_start` is a raw UTF-8 offset.
+/// writes it ([`crate::BlockText::json`]). `line_start` is a raw UTF-8 offset.
 #[derive(Debug, Serialize)]
 pub struct RenderPlanning {
     pub kind: &'static str,
@@ -437,7 +437,7 @@ mod tests {
     use super::*;
     use crate::block_regions::{from_blocks_with_planning, top_level_render_planning};
     use crate::block_text::text_format;
-    use tine_text::BlockText;
+    use crate::BlockText;
 
     #[test]
     fn export_planning_builds_no_literal_records() {

@@ -118,8 +118,7 @@ fn gh538_asset_create_and_move_work_where_the_flag_is_refused() {
     let a = store.file_id(Area::Assets, "A.txt").unwrap();
     let b = store.file_id(Area::Assets, "B.txt").unwrap();
     let rev = store.read(&a, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.move_file(&a, rev, &b, None);
+    let tx = store.transaction(None).move_file(&a, rev, &b, None);
     assert!(
         matches!(tx.commit(), TxOutcome::Committed { .. }),
         "GH #538: a move must succeed on flag-refusing storage"
@@ -131,8 +130,9 @@ fn gh538_asset_create_and_move_work_where_the_flag_is_refused() {
     assert!(!root.join("assets/A.txt").exists());
 
     let created = store.file_id(Area::Assets, "New.txt").unwrap();
-    let mut tx = store.transaction(None);
-    tx.create(&created, crate::Content::Bytes(b"created".to_vec()));
+    let tx = store
+        .transaction(None)
+        .create(&created, crate::Content::Bytes(b"created".to_vec()));
     assert!(
         matches!(tx.commit(), TxOutcome::Committed { .. }),
         "GH #538: creation must succeed on flag-refusing storage"
@@ -155,8 +155,7 @@ fn gh538_occupied_destination_is_still_refused_where_the_flag_is_refused() {
     let dest = store.file_id(Area::Assets, "dest.txt").unwrap();
     let rev = store.read(&src, None).unwrap().1;
     let _refused = Refused::on();
-    let mut tx = store.transaction(None);
-    tx.move_file(&src, rev, &dest, None);
+    let tx = store.transaction(None).move_file(&src, rev, &dest, None);
     assert!(matches!(tx.commit(), TxOutcome::NotCommitted { .. }));
     assert_eq!(fs::read(root.join("assets/source.txt")).unwrap(), b"source");
     assert_eq!(

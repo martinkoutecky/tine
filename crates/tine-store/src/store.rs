@@ -12,7 +12,7 @@
 //! `Origin::Own`; file observation and explicit refresh use
 //! `Origin::External`. `Origin::Own` does not identify a window or operation.
 //!
-//! The page host and `Transaction::commit` guard against bytes already on
+//! The page host and `OneChange::commit` guard against bytes already on
 //! disk when they check. They serialize writers through the same Store, but
 //! cannot exclude another process replacing a file between check and rename.
 //! Changed writes publish before returning. A changed page write or read can
@@ -443,7 +443,9 @@ pub(crate) use page_read::DayProposal;
 pub use page_read::{DayDepth, DayDestination, DaySelection, PageRead, PageReadSource};
 mod scan_entry;
 mod snapshot;
-pub(crate) use snapshot::PublishedObservations;
+use snapshot::PublishedObservations;
+mod apply;
+pub(crate) use apply::Landing;
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.
@@ -526,9 +528,8 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
     ) -> GraphRev {
-        self.publish_with(origin, files, config_changed, pages, || {})
+        self.publish_with(origin, files, config_changed, || {})
     }
 
     // `before_notify` runs after the new snapshot exists, but before the
@@ -538,10 +539,9 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
     ) -> GraphRev {
-        self.publish_watched(origin, files, config_changed, pages, before_notify, None)
+        self.publish_watched(origin, files, config_changed, before_notify, None)
     }
 
     pub(crate) fn publish_watched(
@@ -549,7 +549,6 @@ impl ChangeFeed {
         origin: Origin,
         files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         config_changed: bool,
-        pages: Vec<(FileId, PageKind, String)>,
         before_notify: impl FnOnce(),
         watch: Option<WatchBatch>,
     ) -> GraphRev {
@@ -557,7 +556,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            pages,
             before_notify,
             watch,
             false,
@@ -579,7 +577,6 @@ impl ChangeFeed {
             origin,
             files,
             config_changed,
-            Vec::new(),
             || {},
             None,
             true,
@@ -1271,7 +1268,6 @@ impl Store {
                                     Origin::External,
                                     found.files,
                                     found.config_changed,
-                                    found.pages,
                                     || {
                                         worker_load
                                             .status
@@ -3461,8 +3457,7 @@ mod rev5_tests {
         let id = store.file_id(Area::Assets, "a.edn").unwrap();
         let rev = FileRev::from_file(&path).unwrap();
         store.inject_fault(crate::FaultPoint::AfterTempSync);
-        let mut tx = store.transaction(None);
-        tx.replace(&id, rev, b"mine".to_vec());
+        let tx = store.transaction(None).replace(&id, rev, b"mine".to_vec());
         assert!(matches!(
             tx.commit(),
             crate::TxOutcome::NotCommitted {
@@ -4341,14 +4336,15 @@ mod rev5_tests {
         let stream_id = store.file_id(Area::Assets, "stream.bin").unwrap();
         let bytes_id = store.file_id(Area::Assets, "bytes.bin").unwrap();
         store.inject_fault(crate::FaultPoint::RemoveStreamStageAfterWrite);
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(
-            &stream_id,
-            crate::Content::Stream {
-                source: File::open(&source).unwrap(),
-                max_bytes: 1024,
-            },
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(
+                &stream_id,
+                crate::Content::Stream {
+                    source: File::open(&source).unwrap(),
+                    max_bytes: 1024,
+                },
+            );
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         let stream_change = changes.try_recv().unwrap().unwrap();
         assert_eq!(stream_change.origin, Origin::Own);
@@ -4362,8 +4358,9 @@ mod rev5_tests {
             "present streamed asset was removed by a full watcher scan"
         );
         store.set_watch_mode(WatchMode::Poll);
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(&bytes_id, crate::Content::Bytes(b"byte content".to_vec()));
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(&bytes_id, crate::Content::Bytes(b"byte content".to_vec()));
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
         store.refresh(crate::Depth::Stamps).unwrap();
@@ -4371,12 +4368,13 @@ mod rev5_tests {
             changes.try_recv().unwrap().is_none(),
             "present byte asset was removed by a full watcher scan"
         );
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.replace(
-            &bytes_id,
-            FileRev::from_file(&root.join("assets/bytes.bin")).unwrap(),
-            b"replaced content".to_vec(),
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .replace(
+                &bytes_id,
+                FileRev::from_file(&root.join("assets/bytes.bin")).unwrap(),
+                b"replaced content".to_vec(),
+            );
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
         store.refresh(crate::Depth::Stamps).unwrap();
@@ -4385,13 +4383,14 @@ mod rev5_tests {
             "present replaced asset was removed by a full watcher scan"
         );
         let moved_id = store.file_id(Area::Assets, "moved.bin").unwrap();
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.move_file(
-            &bytes_id,
-            FileRev::from_file(&root.join("assets/bytes.bin")).unwrap(),
-            &moved_id,
-            None,
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .move_file(
+                &bytes_id,
+                FileRev::from_file(&root.join("assets/bytes.bin")).unwrap(),
+                &moved_id,
+                None,
+            );
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
         store.refresh(crate::Depth::Stamps).unwrap();
@@ -4399,8 +4398,7 @@ mod rev5_tests {
             changes.try_recv().unwrap().is_none(),
             "present moved asset was removed by a full watcher scan"
         );
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.trash(
+        let tx = store.transaction(Some(crate::EditKind::ReplacePage)).trash(
             &moved_id,
             FileRev::from_file(&root.join("assets/moved.bin")).unwrap(),
             crate::TrashIf::Any,
@@ -4495,12 +4493,13 @@ mod rev5_tests {
         store.whole_graph().unwrap();
         let changes = store.subscribe();
         let id = store.file_id(Area::Meta, "config.edn").unwrap();
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.replace(
-            &id,
-            FileRev::from_file(&path).unwrap(),
-            b"{:foo 2}\n".to_vec(),
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .replace(
+                &id,
+                FileRev::from_file(&path).unwrap(),
+                b"{:foo 2}\n".to_vec(),
+            );
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         assert_eq!(changes.try_recv().unwrap().unwrap().origin, Origin::Own);
         store.refresh(crate::Depth::Stamps).unwrap();
@@ -4541,8 +4540,9 @@ mod rev5_tests {
         let id = store.file_id(Area::Assets, "raced.bin").unwrap();
         let writing = Arc::clone(&store);
         let tx = std::thread::spawn(move || {
-            let mut tx = writing.transaction(Some(crate::EditKind::ReplacePage));
-            tx.create(&id, crate::Content::Bytes(b"own".to_vec()));
+            let tx = writing
+                .transaction(Some(crate::EditKind::ReplacePage))
+                .create(&id, crate::Content::Bytes(b"own".to_vec()));
             tx.commit()
         });
         wait_hook(&pause);
@@ -4627,39 +4627,29 @@ mod rev5_tests {
         fs::create_dir_all(root.join("pages")).unwrap();
         fs::create_dir_all(root.join("assets")).unwrap();
         fs::write(root.join("assets/a.edn"), "old A").unwrap();
-        fs::write(root.join("assets/b.edn"), "old B").unwrap();
         let store = Store::open(&root, Default::default()).unwrap().0;
         store.whole_graph().unwrap();
         let changes = store.subscribe();
         let a = store.file_id(Area::Assets, "a.edn").unwrap();
-        let b = store.file_id(Area::Assets, "b.edn").unwrap();
-        let mut tx = store.transaction(None);
-        tx.replace(&a, store.read(&a, Some(1024)).unwrap().1, b"new A".to_vec());
-        tx.replace(&b, store.read(&b, Some(1024)).unwrap().1, b"new B".to_vec());
-        store.inject_fault(crate::FaultPoint::MidStepIoAt(1));
+        let tx = store.transaction(None).replace(
+            &a,
+            store.read(&a, Some(1024)).unwrap().1,
+            b"new A".to_vec(),
+        );
+        store.inject_fault(crate::FaultPoint::MidStepIo);
         store.inject_fault(crate::FaultPoint::UndoLiveWrite);
         assert!(matches!(tx.commit(), crate::TxOutcome::NotCommitted { .. }));
         let found: Vec<_> = std::iter::from_fn(|| changes.try_recv().unwrap()).collect();
-        let external = |file: &FileId| {
+        assert!(
             found.iter().any(|change| {
-                change.origin == Origin::External
-                    && change.files.iter().any(|(id, _, _)| id == file)
-            })
-        };
-        assert!(external(&a) || external(&b), "{found:?}");
-        let live: Vec<_> = [&a, &b]
-            .into_iter()
-            .filter(|file| {
-                store
-                    .read(file, Some(1024))
-                    .unwrap()
-                    .0
-                    .windows(8)
-                    .any(|w| w == b"external")
-            })
-            .collect();
-        assert!(!live.is_empty(), "the outside bytes stay live");
-        assert!(live.iter().all(|file| external(file)), "{found:?}");
+                change.origin == Origin::External && change.files.iter().any(|(id, _, _)| id == &a)
+            }),
+            "{found:?}"
+        );
+        assert_eq!(
+            store.read(&a, Some(1024)).unwrap().0,
+            b"external during undo"
+        );
         drop(store);
         fs::remove_dir_all(root).unwrap();
     }
@@ -5133,11 +5123,14 @@ mod rev5_tests {
         let fresh_after_save = store.whole_graph().unwrap();
         assert_ne!(view_answers(&fresh_after_save), original_answers);
 
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(
-            &FileId::from("logseq/config.edn".to_owned()),
-            crate::transaction::Content::Bytes(b"{:file/name-format :triple-lowbar}\n".to_vec()),
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(
+                &FileId::from("logseq/config.edn".to_owned()),
+                crate::transaction::Content::Bytes(
+                    b"{:file/name-format :triple-lowbar}\n".to_vec(),
+                ),
+            );
         assert!(matches!(
             tx.commit(),
             crate::transaction::TxOutcome::Committed { .. }

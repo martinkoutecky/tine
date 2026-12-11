@@ -213,8 +213,11 @@ mod tests {
                 }));
             });
             let result = if trash {
-                let mut tx = store.transaction(None);
-                tx.trash(&id, rev, crate::TrashIf::UnreferencedAsset(&plan));
+                let tx = store.transaction(None).trash(
+                    &id,
+                    rev,
+                    crate::TrashIf::UnreferencedAsset(&plan),
+                );
                 match tx.commit() {
                     crate::TxOutcome::NotCommitted {
                         why: crate::Why::Failed(error),

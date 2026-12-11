@@ -57,7 +57,7 @@ use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
     replace_if, trash_stamp, Withdrawal,
 };
-use crate::store::{Area, ChangeKind, FileRev, GraphRev, Origin, SaveBase, Store, StoreError};
+use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
 
 /// Content staged for a new file. Streams are bounded while being copied.
@@ -426,7 +426,7 @@ struct Undo {
 
 /// Read-only builder for page changes admitted by [`crate::PageHost`].
 /// Its only public consuming operation is [`Self::plan`]. "Commit" in its
-/// step docs means where the step runs: [`Transaction::commit`] for a non-page
+/// step docs means where the step runs: [`OneChange::commit`] for a non-page
 /// file, the page host for a page, which does not undo across pages.
 ///
 /// A feature crate can plan a page change, but cannot commit it:
@@ -447,7 +447,6 @@ struct Undo {
 /// fn feature_write(store: &Store, page: &PageId, doc: &PageDto) {
 ///     let mut tx = store.transaction(Some(EditKind::ReplacePage));
 ///     tx.save_page(&[EditKind::ReplacePage], page, SaveBase::CreateNew, doc);
-///     tx.commit();
 /// }
 /// ```
 pub struct PagePlan<'a> {
@@ -469,88 +468,96 @@ pub struct PagePlan<'a> {
     view: Option<(crate::GraphRev, std::sync::Arc<tine_config::Config>)>,
 }
 
-/// Guarded non-page file changes. Page saves and reference rewrites belong
-/// on [`PagePlan`]; file steps whose target is determined at runtime refuse
-/// page targets before any mutation.
-pub struct Transaction<'a> {
-    inner: PagePlan<'a>,
-}
+/// Expectations for one guarded non-page change. Adding the change consumes
+/// this builder. File steps refuse page targets before any mutation.
+pub struct Transaction<'a>(PagePlan<'a>);
 
 impl Store {
     /// Begin a guarded non-page transaction. Page changes use [`Self::page_plan`].
     pub fn transaction(&self, kind: Option<crate::EditKind>) -> Transaction<'_> {
         let mut inner = self.page_plan(kind);
         inner.non_page = true;
-        Transaction { inner }
+        Transaction(inner)
     }
 }
 
-impl Transaction<'_> {
+impl<'a> Transaction<'a> {
     /// Queue a no-replace non-page creation.
-    pub fn create(&mut self, file: &FileId, content: Content) -> &mut Self {
-        self.inner.create(file, content);
-        self
+    pub fn create(mut self, file: &FileId, content: Content) -> OneChange<'a> {
+        self.0.create(file, content);
+        OneChange(self.0)
     }
 
     /// Queue a uniquely named non-page creation.
     pub fn create_unique(
-        &mut self,
+        mut self,
         area: Area,
         stem: &str,
         ext: &str,
         content: Content,
-    ) -> &mut Self {
-        self.inner.create_unique(area, stem, ext, content);
-        self
+    ) -> OneChange<'a> {
+        self.0.create_unique(area, stem, ext, content);
+        OneChange(self.0)
     }
 
     /// Queue a guarded non-page replacement, including graph config.
-    pub fn replace(&mut self, file: &FileId, expected: FileRev, bytes: Vec<u8>) -> &mut Self {
-        self.inner.replace(file, expected, bytes);
-        self
+    pub fn replace(mut self, file: &FileId, expected: FileRev, bytes: Vec<u8>) -> OneChange<'a> {
+        self.0.replace(file, expected, bytes);
+        OneChange(self.0)
     }
 
     /// Queue a read-only revision guard; this may inspect a page.
     pub fn expect(&mut self, file: &FileId, expected: FileRev) -> &mut Self {
-        self.inner.expect(file, expected);
+        self.0.expect(file, expected);
         self
     }
 
     /// Require the planning graph and config to remain current.
     pub fn expect_view(&mut self, view: &crate::PlanView) -> &mut Self {
-        self.inner.expect_view(view);
+        self.0.expect_view(view);
         self
     }
 
     /// Queue a move between non-page files.
     pub fn move_file(
-        &mut self,
+        mut self,
         file: &FileId,
         expected: FileRev,
         to: &FileId,
         renames: Option<&RenameMap>,
-    ) -> &mut Self {
-        self.inner.move_file(file, expected, to, renames);
-        self
+    ) -> OneChange<'a> {
+        self.0.move_file(file, expected, to, renames);
+        OneChange(self.0)
     }
 
     /// Queue guarded non-page trash.
-    pub fn trash(&mut self, file: &FileId, expected: FileRev, when: TrashIf<'_>) -> &mut Self {
-        self.inner.trash(file, expected, when);
-        self
+    pub fn trash(mut self, file: &FileId, expected: FileRev, when: TrashIf<'_>) -> OneChange<'a> {
+        self.0.trash(file, expected, when);
+        OneChange(self.0)
     }
+}
 
-    /// Apply the non-page steps through the guarded save and undo path.
+/// A guarded non-page write with exactly one changing step.
+/// ```compile_fail,E0599
+/// use tine_names::FileId;
+/// use tine_store::{Content, FileRev, Transaction, TrashIf};
+/// fn two_changes(mut tx: Transaction<'_>, file: &FileId) {
+///     tx.create(file, Content::Bytes(vec![]))
+///         .trash(file, FileRev::from_bytes(b""), TrashIf::Any);
+/// }
+/// ```
+pub struct OneChange<'a>(PagePlan<'a>);
+
+impl OneChange<'_> {
+    /// Apply the guarded change and attempt undo if it fails.
     pub fn commit(self) -> TxOutcome {
-        self.inner.commit_non_page()
+        self.0.commit_non_page()
     }
 
-    /// Run commit's read-only preflight without writing or reserving paths.
-    /// Commit repeats these checks under its locks; concurrent changes can
-    /// still refuse then. Used to validate a mixed page/non-page batch before
-    /// its first publication.
+    /// Run read-only preflight before a mixed batch publishes. Commit repeats
+    /// the checks under its locks; concurrent changes can still cause refusal.
     pub fn validate(&mut self) -> Result<(), Why> {
-        let plan = &mut self.inner;
+        let plan = &mut self.0;
         plan.await_reference_publication();
         let _writer = plan.store.writer.lock().unwrap();
         let names = plan.preflight_names().map_err(|(_, why)| why)?;
@@ -1682,21 +1689,14 @@ impl<'a> PagePlan<'a> {
         Ok(copy)
     }
 
-    /// Check guards, apply queued steps, then publish final state. Each guard
-    /// hashes its disk file; apply checks preflight bytes even for unchanged
-    /// output (I-2, external-editor race). Changed writes check again after temp
-    /// sync, before rename; the external check-to-rename window remains.
-    /// A changed transaction can scan O(P) page/journal metadata and wait for
-    /// initial parsing. It blocks other writes for its duration without timeout.
-    /// Preflight reports the first failing step. Guard conflicts alone do not
-    /// publish external bytes; apply failure attempts undo and reports remaining
-    /// differences. A process crash can leave partial changes.
-    /// Undo stages live bytes in recoverable conflict trash and uses no-replace
-    /// moves. Racing external bytes may remain live, enter recovery, or be
-    /// overwritten by a later external write: inspect disk state and `rollback`.
-    /// Prior file bytes stay in memory through commit, so undo can require
-    /// O(changed bytes) memory and extra file reads/writes. A clean undo publishes
-    /// no change and leaves the graph revision unchanged.
+    /// Preflight reports the first refusal. Apply rechecks bytes before the
+    /// change, including after a replacement's temp sync, then publishes.
+    /// On crash the change is unapplied or applied. During replace or move
+    /// undo the old name can be empty with its bytes in recovery. See
+    /// [`Self::move_file`] for case-only moves.
+    /// Failure attempts undo and reports remaining differences. Clean undo
+    /// leaves the graph revision unchanged. A write can block without timeout,
+    /// scan O(P) metadata and retain O(changed bytes) for undo.
     fn commit_non_page(mut self) -> TxOutcome {
         self.non_page = true;
         let store = self.store;
@@ -1729,7 +1729,7 @@ impl<'a> PagePlan<'a> {
                 }
             }
         };
-        let starting = self.store.graph.model_mark();
+        let mut landing = self.store.landing();
         let locks: Vec<_> = names
             .iter()
             .map(|id| {
@@ -1885,12 +1885,8 @@ impl<'a> PagePlan<'a> {
         }
         self.spelling_entries.borrow_mut().clear();
         let publication::FilePublication {
-            changed_any,
             spelling_moves,
             publication_errors,
-            published_own,
-            published_external,
-            observations,
         } = self.publish_final_files(
             &plans,
             &done,
@@ -1898,38 +1894,9 @@ impl<'a> PagePlan<'a> {
             failure.is_some(),
             &mut rollback,
             &kept_old,
+            &mut landing,
         );
-        if changed_any {
-            let root = &self.store.graph.root;
-            self.store.graph.publication_moved(starting, || {
-                (published_own.iter().chain(&published_external))
-                    .map(|(id, _, _)| root.join(id.as_str()))
-                    .collect()
-            });
-        }
-        let mut published_rev = self.store.changes.rev();
-        let mut change = None;
-        if !published_own.is_empty() {
-            (published_rev, change) = self.store.publish_own(published_own, observations);
-        }
-        if !published_external.is_empty() {
-            let pages = published_external
-                .iter()
-                .filter_map(|(id, _, _)| {
-                    self.store
-                        .graph
-                        .entry_for_path(&self.store.graph.root.join(id.as_str()))
-                        .map(|entry| (id.clone(), entry.kind, entry.name.clone()))
-                })
-                .collect();
-            let (rev, _) = self.store.publish_transaction_change(
-                Origin::External,
-                published_external,
-                pages,
-                Default::default(),
-            );
-            published_rev = rev;
-        }
+        let (published_rev, change) = landing.publish(false);
         // A clean rollback needs no second copy of bytes written by this
         // transaction. Keep every staged inode if recovery failed or an
         // external writer won; otherwise verify the entire named baseline

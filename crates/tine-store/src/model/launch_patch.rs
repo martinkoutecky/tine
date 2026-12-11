@@ -193,9 +193,9 @@ impl Graph {
             (Option<PageEntry>, Option<io::Error>, Option<bool>),
             PageParseResult,
         )| {
-            if let Ok(Some((entry, _, rev))) = &parsed {
+            if let Ok(Some((_, _, rev))) = &parsed {
                 if let Some(created) = since_open {
-                    announce.push((path.clone(), created, entry.kind, entry.name.clone()));
+                    announce.push((path.clone(), created));
                 }
                 if let Some(stamp) = stamp {
                     let rev = Some(crate::store::FileRev::from(rev.rev.clone()));

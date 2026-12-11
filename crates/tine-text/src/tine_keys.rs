@@ -10,7 +10,7 @@
 //! were renamed with no alias, because a reader for the old name would keep the
 //! collision with users' own `quote::` / `author::` / `export::` properties.
 
-use tine_text::property_keys::fold_property_key;
+use crate::property_keys::fold_property_key;
 
 /// A margin comment's quoted text (ADR 0075; was the Beta-only `quote::`).
 pub const COMMENT_QUOTE: &str = "tine.quote";

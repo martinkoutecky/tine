@@ -4,9 +4,9 @@
 //! parser-comparison sources report what they skipped.
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_graph_features::{conflicts, journals};
 use tine_interface::journals::feed_page;
 use tine_names::FileId;
+use tine_pagehost::{conflicts, journals};
 use tine_store::Store;
 
 fn fixture(label: &str, files: &[(&str, &[u8])]) -> (PathBuf, Store) {

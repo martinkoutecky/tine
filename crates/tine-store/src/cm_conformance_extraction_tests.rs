@@ -438,7 +438,7 @@ fn harvest(text: &str, out: &mut BTreeSet<String>) {
     for line in text.lines() {
         if let Some((key, value)) = line.split_once("::") {
             push(key.trim_start().trim_start_matches(['-', '*', ' ']));
-            for v in value.split(tine_core::refs::is_linkable_property_separator) {
+            for v in value.split(tine_text::block_regions::is_linkable_property_separator) {
                 push(v);
             }
         }

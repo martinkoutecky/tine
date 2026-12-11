@@ -2,6 +2,32 @@
 //! No parsing, filesystem, or graph state; each call costs O(input bytes).
 
 use tine_base::graph_paths::portable_part;
+use tine_text::block_regions;
+
+/// Interpret an accepted link, using the decoded stem for a non-asset file
+/// candidate. The graph's file-name format determines whether `a.b.org`
+/// names `a/b` (legacy) or `a.b` (triple-lowbar). O(target bytes).
+pub fn reference_target_name(
+    kind: &str,
+    value: &str,
+    label: &str,
+    org: bool,
+    filename_candidates: bool,
+    legacy_file_names: bool,
+) -> Option<String> {
+    if kind == "file" && filename_candidates {
+        let path = value.strip_prefix("file:").unwrap_or(value);
+        if !block_regions::local_asset_target(path) {
+            let file = path.rsplit('/').next().unwrap_or(value);
+            let stem = file
+                .rfind('.')
+                .filter(|&i| i > 0)
+                .map_or(file, |i| &file[..i]);
+            return Some(decode_page_name(stem, legacy_file_names));
+        }
+    }
+    block_regions::reference_target_name(kind, value, label, org)
+}
 
 /// Encode a page title as a reversible Windows-safe file stem using the
 /// Logseq format (`legacy = false` selects triple-lowbar). Cost O(title bytes),

@@ -19,8 +19,9 @@ fn transaction_moves_sync_each_distinct_parent_once() {
         let destination = store.file_id(Area::Assets, target).unwrap();
         let rev = store.read(&source, None).unwrap().1;
         cost_counters::reset();
-        let mut tx = store.transaction(None);
-        tx.move_file(&source, rev, &destination, None);
+        let tx = store
+            .transaction(None)
+            .move_file(&source, rev, &destination, None);
         let result = tx.commit();
         let counts = cost_counters::snapshot();
         assert!(matches!(result, TxOutcome::Committed { .. }), "{result:?}");

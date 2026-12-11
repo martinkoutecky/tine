@@ -1,5 +1,5 @@
-//! Block text, the physical layer: which bytes of a page file are which
-//! block's header, layout, text and line break.
+//! Block text, from the physical layout of a page file to the regions and
+//! editable text of one block.
 //!
 //! lsdoc decides where a block starts ([`bound::parse_outline_bounded`]); this
 //! crate owns no Markdown or Org grammar. A line ends at LF, CRLF or any other
@@ -14,8 +14,18 @@
 //! line and per block, no text copied.
 
 mod block;
+pub mod block_regions;
+pub mod block_text;
 pub mod bound;
+pub mod editor_text;
+pub mod logbook;
+pub mod page_preamble;
+pub mod page_property_edit;
 pub mod property_keys;
+pub mod property_refs;
+pub mod property_visibility;
+mod swallowed_rows;
+pub mod tine_keys;
 
 pub use block::{BlockText, Positions};
 

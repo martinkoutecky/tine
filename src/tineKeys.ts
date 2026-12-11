@@ -1,7 +1,7 @@
 // Tine's own property keys (D-20261102-PNS, Discussion #825): every property with
 // a Tine-specific meaning is `tine.<name>`. The page markers stable wrote in a
 // slash form (`tine/favorites:: true` …) are still read, through the ONE alias
-// table, `tine_outline::tine_keys::LEGACY_KEY_ALIASES`, which the window reads
+// table, `tine_text::tine_keys::LEGACY_KEY_ALIASES`, which the window reads
 // from the wasm parser so the backend and the window can never disagree. Tine
 // writes only the canonical spelling. Beta-only keys (`quote::`, `author::`,
 // `export::`) were renamed with no alias: reading the old name would keep the
