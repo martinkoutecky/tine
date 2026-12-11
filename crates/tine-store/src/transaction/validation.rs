@@ -123,7 +123,7 @@ fn rewrite_proposal(
 /// Refuse changing an Org file that does not round-trip. Scenario: malformed
 /// imported Org content that Tine cannot rewrite without losing bytes.
 pub(super) fn refuse_read_only_org(old: &[u8], new: &[u8], is_org: bool) -> Result<(), Why> {
-    if is_org && old != new && !std::str::from_utf8(old).is_ok_and(tine_core::org::org_editable) {
+    if is_org && old != new && !std::str::from_utf8(old).is_ok_and(tine_text::org::org_editable) {
         return Err(Why::Refused(Refusal::ReadOnly(
             "org file is read-only (does not round-trip)".into(),
         )));
@@ -179,7 +179,7 @@ pub(crate) fn rewrite_move(
     proposal
         .rebind_title(format == Format::Org, new_name)
         .map_err(|e| Why::Refused(Refusal::TextRealization(e)))?;
-    if format == Format::Org && !tine_core::org::org_editable(source) {
+    if format == Format::Org && !tine_text::org::org_editable(source) {
         return Err(Why::Refused(Refusal::ReadOnly(
             "org file is read-only (does not round-trip)".into(),
         )));

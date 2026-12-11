@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use tine_base::format::Format;
-use tine_core::doc::{DocBlock, Document};
 use tine_ops::pdf::{self, Highlight};
+use tine_text::doc::{DocBlock, Document};
 
 #[test]
 fn annotation_refresh_keeps_literal_properties() {

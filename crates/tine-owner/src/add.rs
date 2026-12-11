@@ -120,7 +120,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             if let Some(raw) = fragment.doc.pre_block.filter(|raw| !raw.trim().is_empty()) {
                 explicit_header = !tine_text::page_header::page_property_lines(&raw, org)
                     .is_empty()
-                    && tine_core::page_properties::preamble_content_range(&raw, org).is_none();
+                    && tine_text::page_properties::preamble_content_range(&raw, org).is_none();
                 blocks.insert(
                     0,
                     BlockDto {

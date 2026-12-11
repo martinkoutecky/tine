@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::doc::Document;
 use tine_names::{PageId, PageKind};
+use tine_text::doc::Document;
 
 /// One physical page file. Duplicate logical page names stay separate so an
 /// evaluator can decide whether a name has an unambiguous source.
@@ -37,7 +37,8 @@ impl Corpus {
     pub fn block_ref_counts(&self) -> std::collections::HashMap<String, usize> {
         let mut counts = std::collections::HashMap::new();
         for page in &self.pages {
-            for (id, count) in crate::page_properties::document_block_ref_counts(&page.document) {
+            for (id, count) in tine_text::page_properties::document_block_ref_counts(&page.document)
+            {
                 *counts.entry(id).or_default() += count;
             }
         }

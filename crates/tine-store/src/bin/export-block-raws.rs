@@ -9,8 +9,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use tine_base::format::Format;
-use tine_core::doc::parse_page;
-use tine_core::DocBlock;
+use tine_text::doc::parse_page;
+use tine_text::DocBlock;
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };

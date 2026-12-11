@@ -23,7 +23,7 @@
 //! so a selector spelling an alias selects nothing and a rename leaves it
 //! alone.
 
-use crate::doc::DocBlock;
+use tine_text::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 
 /// The destination properties that make a query block an export definition.

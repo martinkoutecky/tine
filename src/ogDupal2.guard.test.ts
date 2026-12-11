@@ -58,7 +58,7 @@ it("I-12: external opening, month stepping and option publication use components
   expect(formula.match(/parseAstText\(value\(\)\)/g)).toHaveLength(1);
   expect(formula.match(/= createAstCommit\(/g)).toHaveLength(2);
   const check = read("crates/tine-store/src/bin/tine-check.rs");
-  expect(check).toContain("use tine_core::org::trailing_newlines;");
+  expect(check).toContain("use tine_text::org::trailing_newlines;");
   expect(check).not.toContain("fn trailing_newlines(");
 });
 it("I-12: board field and formula reference codecs belong to sheet/boardColumns.ts", () => {

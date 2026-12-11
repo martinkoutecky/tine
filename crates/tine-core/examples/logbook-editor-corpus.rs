@@ -1,6 +1,6 @@
 //! Read-only acceptance gate; run against a temporary copy of an anonymized graph.
 use std::path::Path;
-use tine_core::doc;
+use tine_text::doc;
 use tine_text::editor_text::{self, HidePolicy};
 
 fn check(block: &doc::DocBlock, counts: &mut [usize; 3]) {
@@ -68,7 +68,7 @@ fn walk(path: &Path, counts: &mut [usize; 3]) {
         };
         let raw = std::fs::read_to_string(path).unwrap();
         let page = if org {
-            tine_core::org::parse_org(&raw)
+            tine_text::org::parse_org(&raw)
         } else {
             doc::parse(&raw)
         };

@@ -5287,6 +5287,7 @@ dependencies = [
  "tine-core",
  "tine-names",
  "tine-query",
+ "tine-text",
  "ts-rs",
 ]
 
@@ -5513,10 +5514,12 @@ version = "0.10.0-beta.3"
 dependencies = [
  "lsdoc",
  "memchr",
+ "postcard",
  "serde",
  "serde_json",
  "tine-base",
  "tine-config",
+ "uuid",
 ]
 
 [[package]]

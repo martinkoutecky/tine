@@ -233,8 +233,8 @@ pub(super) fn save_content(
             let mut round_trip = None;
             if let Some((e, old)) = existing.zip(old) {
                 counted_serialization();
-                let serialized = tine_core::org::serialize_org_detect(old, Some(e));
-                if serialized != tine_core::doc::normalize_line_endings(e) {
+                let serialized = tine_text::org::serialize_org_detect(old, Some(e));
+                if serialized != tine_text::doc::normalize_line_endings(e) {
                     return Err(io::Error::new(
                         io::ErrorKind::PermissionDenied,
                         "org file is read-only (does not round-trip)",
@@ -247,7 +247,7 @@ pub(super) fn save_content(
             }
             let content = round_trip.unwrap_or_else(|| {
                 counted_serialization();
-                tine_core::org::serialize_org_detect(&doc, existing)
+                tine_text::org::serialize_org_detect(&doc, existing)
             });
             let content = match existing.zip(old) {
                 Some((source, old)) => layout_retention::restore_org(content, &doc, source, old),

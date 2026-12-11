@@ -180,7 +180,7 @@ fn runtime_search_memos_do_not_change_checkpoint_bytes() {
     let _guard = crate::integration_lock();
     for count in [1, 60] {
         let blocks: Vec<_> = (0..count)
-            .map(|_| tine_core::doc::DocBlock::new("Body\nreviewer:: Café\nid:: hiddenidentity"))
+            .map(|_| tine_text::doc::DocBlock::new("Body\nreviewer:: Café\nid:: hiddenidentity"))
             .collect();
         let before =
             postcard::to_stdvec(&blocks.iter().map(|b| b.projection()).collect::<Vec<_>>())

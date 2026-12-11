@@ -4,7 +4,7 @@
 //! TS half. `TINE_REGEN_FACETS=1 cargo test -p tine-core --test integration og_r_facets_fixture::`
 //! rewrites the expectations from Rust (review the diff by eye: Rust is the owner).
 use serde_json::{json, Value};
-use tine_core::doc::DocBlock;
+use tine_text::doc::DocBlock;
 
 const FIXTURE: &str = "tests/fixtures/block-facets.json";
 

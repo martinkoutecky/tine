@@ -17,14 +17,14 @@ use tine_store::io_error::{
 use crate::concord_queue::{parse_vcs_marker_sides, MarkerConflictDiff};
 use crate::sync_diff::{self, SyncConflictDiff};
 use tine_base::format::Format;
-use tine_core::doc::parse_page;
-use tine_core::doc::Document;
 use tine_core::model::{sync_conflict_base, PageDto, SyncConflict};
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_names::{decode_page_name, FileId, PageId, PageKind};
 use tine_store::parsed_text::area_listing;
 use tine_store::WriteEngine;
 use tine_store::{Area, FileRev, Input, PageHost, SaveBase, Store};
+use tine_text::doc::parse_page;
+use tine_text::doc::Document;
 
 mod queue;
 pub use queue::{conflict_inventory, ConflictQueue};
@@ -873,7 +873,7 @@ fn folded(
     }
     let fmt = format(win);
     if fmt == Format::Org
-        && (!tine_core::org::org_editable(&mine) || !tine_core::org::org_editable(&theirs))
+        && (!tine_text::org::org_editable(&mine) || !tine_text::org::org_editable(&theirs))
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
@@ -1259,8 +1259,8 @@ fn marker_resolution(
     // Scenario: malformed imported Org — a side that does not round-trip
     // would be rewritten lossily.
     if fmt == Format::Org
-        && (!tine_core::org::org_editable(&sides.mine)
-            || !tine_core::org::org_editable(&sides.theirs))
+        && (!tine_text::org::org_editable(&sides.mine)
+            || !tine_text::org::org_editable(&sides.theirs))
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,

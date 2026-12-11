@@ -89,7 +89,7 @@ impl Snapshot {
             };
             let (before_name, before) = page(old).unzip();
             let (after_name, after) = page(self).unzip();
-            let counts = |doc: Option<&tine_core::doc::Document>| {
+            let counts = |doc: Option<&tine_text::doc::Document>| {
                 doc.map(crate::model::document_block_ref_counts)
                     .unwrap_or_default()
             };
@@ -107,7 +107,7 @@ impl Snapshot {
             }
             // Each key this page aliases or references, with the page's own
             // spelling of a reference (the spelling the graph-wide table may use).
-            let names = |doc: Option<&tine_core::doc::Document>, config: &tine_config::Config| {
+            let names = |doc: Option<&tine_text::doc::Document>, config: &tine_config::Config| {
                 let mut aliases = BTreeSet::new();
                 let mut references = BTreeMap::new();
                 if let Some(doc) = doc {
@@ -137,7 +137,7 @@ impl Snapshot {
             // A page file's own name seeds its namespace parents only while
             // its content is not blank, so gaining its first text or losing
             // its last starts or ends them (`model::namespace_parents`).
-            let supplies = |doc: Option<&Arc<tine_core::doc::Document>>| {
+            let supplies = |doc: Option<&Arc<tine_text::doc::Document>>| {
                 doc.is_some_and(|doc| {
                     crate::model::namespace_parents::document_supplies_parents(doc)
                 })

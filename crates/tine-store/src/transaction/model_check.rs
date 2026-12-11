@@ -12,7 +12,7 @@ use crate::model::unchanged_save::unchanged_save;
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check::{self, Content as Observed, Expect};
-use tine_core::doc::parse_page;
+use tine_text::doc::parse_page;
 
 /// The rename every step of one rename or merge is checked against, shared
 /// by its steps: the model's `old` and `Plan.destination`, with the planning

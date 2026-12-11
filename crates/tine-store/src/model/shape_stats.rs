@@ -56,10 +56,10 @@ struct PageCounts {
     properties: u64,
 }
 
-fn count_page(doc: &tine_core::doc::Document) -> PageCounts {
+fn count_page(doc: &tine_text::doc::Document) -> PageCounts {
     let mut counts = PageCounts::default();
     // Explicit stack: nesting depth is user data, never recursed on.
-    let mut stack: Vec<(&tine_core::doc::DocBlock, u64)> =
+    let mut stack: Vec<(&tine_text::doc::DocBlock, u64)> =
         doc.roots.iter().map(|root| (root, 1)).collect();
     while let Some((block, depth)) = stack.pop() {
         counts.blocks += 1;
@@ -106,7 +106,7 @@ pub(crate) fn shape(pages: &Pages, facts: FileFacts, crlf_files: Option<u64>) ->
         block_refs.push(counts.block_refs);
         queries.push(counts.queries);
         props.push(counts.properties);
-        let mut stack: Vec<&tine_core::doc::DocBlock> = doc.roots.iter().collect();
+        let mut stack: Vec<&tine_text::doc::DocBlock> = doc.roots.iter().collect();
         while let Some(block) = stack.pop() {
             for key in block.projection().refs_norm() {
                 let slot = referrers.entry(key.as_str()).or_insert((0, usize::MAX));

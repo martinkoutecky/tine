@@ -110,7 +110,7 @@ fn eof_blank_lines_do_not_grow_on_repeated_saves() {
 fn eof_blank_lines_survive_whole_page_serialization() {
     let _integration_guard = crate::integration_lock();
     // The fallback serializer must not double them either.
-    use tine_core::doc;
+    use tine_text::doc;
     for source in ["- a\n- b\n\n\n", "- a\n-\n\n", "x:: y\n\n- a\n\n\n\n"] {
         let parsed = doc::parse(source);
         let opts = doc::SerializeOpts::detect(Some(source));

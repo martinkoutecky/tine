@@ -1,6 +1,6 @@
 {
   "crates/tine-core/src/vcs_markers.rs": 2,
-  "crates/tine-core/src/doc.rs": 1,
+  "crates/tine-text/src/doc.rs": 1,
   "crates/tine-text/src/logbook.rs": 2,
   "crates/tine-query/src/print.rs": 1,
   "crates/tine-store/src/model/parse_depth.rs": 1,

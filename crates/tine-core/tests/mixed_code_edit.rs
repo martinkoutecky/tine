@@ -1,6 +1,6 @@
 //! GH #510 / I-2: the actual editor outputs in the shared fixture must save
 //! without changing surrounding bytes and reparse as the same outline.
-use tine_core::{doc, org, DocBlock, Document};
+use tine_text::{doc, org, DocBlock, Document};
 
 #[test]
 fn mixed_code_editor_outputs_preserve_bytes_and_reparse() {

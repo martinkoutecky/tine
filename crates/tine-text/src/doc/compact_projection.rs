@@ -20,7 +20,7 @@ use super::*;
 pub struct BlockProjection {
     /// Parser-owned raw byte regions from the same cached single-block AST.
     /// Sparse edit data stays out of the inline block; empty regions are shared.
-    pub regions: std::sync::Arc<tine_text::block_regions::BlockRegions>,
+    pub regions: std::sync::Arc<crate::block_regions::BlockRegions>,
     /// The stored visible texts; `None` when both equal their fallbacks.
     pub(super) texts: Option<Box<VisibleTexts>>,
     /// Lazy accent-sensitive fold, populated only when that graph policy is used;
@@ -55,8 +55,8 @@ pub(super) enum PlainRanges {
 }
 
 impl PlainRanges {
-    pub(super) fn view(&self) -> tine_text::reference_evidence::PlainRangeList<'_> {
-        use tine_text::reference_evidence::PlainRangeList;
+    pub(super) fn view(&self) -> crate::reference_evidence::PlainRangeList<'_> {
+        use crate::reference_evidence::PlainRangeList;
         match self {
             Self::None => PlainRangeList::Many(&[]),
             Self::One(start, end) => PlainRangeList::One(*start, *end),
@@ -82,7 +82,7 @@ impl From<Vec<std::ops::Range<usize>>> for PlainRanges {
 #[derive(Deserialize)]
 struct ProjectionWire {
     #[serde(deserialize_with = "deserialize_shared_regions")]
-    regions: std::sync::Arc<tine_text::block_regions::BlockRegions>,
+    regions: std::sync::Arc<crate::block_regions::BlockRegions>,
     visible: Option<Box<str>>,
     visible_lower: Option<Box<str>>,
     visible_literal: Option<Option<Box<str>>>,

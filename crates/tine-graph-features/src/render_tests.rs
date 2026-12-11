@@ -608,7 +608,7 @@ fn publishing_reads_the_page_flags_logseq_reads() {
             name: "P".into(),
             kind: PageKind::Page,
             document: Arc::new(if org {
-                tine_core::org::parse_org(text)
+                tine_text::org::parse_org(text)
             } else {
                 doc::parse(text)
             }),
