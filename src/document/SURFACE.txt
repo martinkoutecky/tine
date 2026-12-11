@@ -1,20 +1,13 @@
 CreatePageRefusal
-DiskToken  # why: backend wire type of the page host protocol; batch-og-s3b
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
 HistoryRouteContext
 Node
 OutlineScope
-OwedPage  # why: backend wire type of the page host protocol; batch-og-s3b
 PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file took its name slot; batchJ1
 PageMail  # why: backend wire type of the page host protocol; batch-og-s3b
-PageOperation  # why: backend wire type of the page host protocol; batch-og-s3b
-PageRefusal  # why: backend wire type of the page host protocol; batch-og-s3b
 PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous paste edit; batch-outline-paste
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
-PublicationRefused  # why: backend wire type: a refused publication wait names the files that refused (tine#1041); batch-fix-1041
-PublishedNeed  # why: backend wire type of the page host protocol; batch-og-s3b
-PublishedRevision  # why: actual host publication evidence returned by the existing wait; batch-fix-964-dev-r3
 ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
 UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 Unsettled  # why: a refused graph switch names what it refused for, stuck pages or develop's reasons (tine#1041); batch-fix-1041

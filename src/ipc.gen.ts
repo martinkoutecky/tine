@@ -10,6 +10,7 @@ reason: RenameBlocked, message: string, opens: DialogPage, component: Array<Dial
 export type AliasEdit = { page: string, path: string, journal: boolean, key: string, before: string, after: string | null, };
 export type AliasGroupWire = { aliases: Array<string>, pages: Array<string>, };
 export type Anchor = "block" | "page";
+export type AppPlatform = "android" | "ios" | "desktop";
 export type AssetInfo = { name: string, size: number, modified: number | null, };
 export type AssetReadInfo = { length: number, version: string, };
 export type Attr = "content" | "task" | "priority" | "scheduled" | "deadline" | "created_at" | "last_modified_at" | "name" | "journal" | "day" | "namespace" | "used_as_tag" | "key" | "value" | "atom_count";
@@ -18,6 +19,19 @@ export type BackupInfo = { id: string, stamp: string, files: number, status: "ok
 export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = import("./types").BlockDto;
+export type BlockView = { 
+/**
+ * Persisted `id::` if the block has one, else empty (display/debug only).
+ */
+uuid: string, 
+/**
+ * The block's full dedented body (`raw`); may be multi-line.
+ */
+text: string, 
+/**
+ * Number of direct children (so the UI can show "+3 sub-blocks").
+ */
+child_count: number, };
 export type BoardCardChips = { priority: string, scheduled: string, deadline: string, tags: Array<string>, };
 export type BoardCardExport = { ix: number, title: string, bg: string | null, chips: BoardCardChips, };
 export type CaptureGraphBindingResult = { binding_generation: number, meta: GraphMeta, };
@@ -47,6 +61,57 @@ date_key: number | null,
  */
 path: string, };
 export type ConfigProblem = { kind: "config-read", message: string, };
+export type ConflictInventory = { sync_conflicts: Array<SyncConflict>, vcs_markers: Array<VcsMarkerConflict>, queue: Array<ConflictObject>, 
+/**
+ * `path: reason` for every page or journal file the walk could not list,
+ * read or diff. Those files are skipped, never a reason to withhold the
+ * healthy conflicts (one bad file must not refuse the graph, I-22).
+ */
+unreadable?: Array<string>, };
+export type ConflictObject = { 
+/**
+ * Stable derived identity — `"copy:<conflict path>"` / `"markers:<path>"`.
+ * Recomputing the queue reproduces the same id for the same on-disk state.
+ */
+id: string, source: ConflictSource, 
+/**
+ * Display name of the page in conflict.
+ */
+page_name: string, 
+/**
+ * Graph-root-relative path of the page to NAVIGATE to (the winner for a
+ * conflict copy, the marker file itself for a VCS conflict).
+ */
+page_path: string, kind: PageKind, 
+/**
+ * Every known version of the page (2 or 3 entries; never assumed to be 2).
+ */
+sides: Array<ConflictSide>, 
+/**
+ * Number of block rows that need a decision, when it was cheap to compute.
+ * `None` means "not computed" — never "zero".
+ */
+block_conflicts?: number, 
+/**
+ * Marker tokens present, for a `VcsMarkers` object (empty otherwise).
+ */
+markers?: Array<string>, };
+export type ConflictSide = { role: SideRole, 
+/**
+ * Human label for the side ("This device", the copy's device/timestamp tag,
+ * or the marker's own label line).
+ */
+label: string, 
+/**
+ * Graph-root-relative path, when the side IS a file of its own. `None` for
+ * sides that live inside a marker-bearing file.
+ */
+path?: string, 
+/**
+ * Physical kind for an exact-file name-conflict link.
+ */
+kind?: PageKind, };
+export type ConflictSource = "sync-copy" | "vcs-markers" | "duplicate-journal" | "duplicate-name";
 export type CreatedGraph = { root: string, display_root: string, };
 export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
@@ -76,6 +141,32 @@ disabled?: boolean, kind: DiagnosticKind, };
 export type DiagnosticKind = "unknown_head" | "syntax" | "unknown_ident" | "not_applicable" | "depth" | "size";
 export type DiagnosticReport = { text: string, suggestedFileName: string, };
 export type DialogPage = { name: string, path: string | null, journal: boolean, aliases: Array<string>, };
+export type Diff3Verdict = "mine-only" | "theirs-only" | "both-changed";
+export type DiffRow = { id: string, kind: RowKind, mine: BlockView | null, theirs: BlockView | null, 
+/**
+ * Aligned children — only for `Modified`/`Unchanged` rows (both sides
+ * present). `Added`/`Removed` subtrees are atomic (one decision for the
+ * whole subtree), so they carry no child rows.
+ */
+children: Array<DiffRow>, 
+/**
+ * 3-way classification against the base (None on 2-way diffs and on rows
+ * where the base gives no signal).
+ */
+verdict?: Diff3Verdict, 
+/**
+ * The pre-selected decision the base justifies: `"mine"`, `"theirs"`, or
+ * `"merged"` (see [`DiffRow::merged`]).
+ * Never auto-applied — the UI only pre-selects it for the user to confirm.
+ */
+suggestion?: "mine" | "theirs" | "merged", 
+/**
+ * A merged body proposed for a `BothChanged` row: composed from two
+ * disjoint edits of one unambiguous base, or lifted from a merge tool's
+ * own suggestion region. Present only on 3-way diffs.
+ */
+merged?: MergedProposal, };
+export type DiskToken = { "kind": "no-file" } | { "kind": "file", "rev": FileRev };
 export type DisplayDraft = { sort?: Array<[Field, SortDir]>, 
 /**
  * `Some(Field(""))` is the durable explicit grouping clear.
@@ -84,6 +175,7 @@ group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sa
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type Disposition = "unspellable" | "normalizedKey";
 export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
+export type EditKind = "insert-blocks" | "save-block" | "move-blocks" | "delete-blocks" | "create-page" | "delete-page" | "rename-page" | "replace-page";
 export type EditorFocusEntry = "enter-split" | "other";
 export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
@@ -135,6 +227,7 @@ names: Array<string>,
  */
 page: string | null, };
 export type Field = string;
+export type FileRev = string;
 export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", items: Array<Filter>, } | { "kind": "not", inner: Filter, } | { "kind": "leaf", leaf: Leaf, } | { "kind": "off", inner: Filter, } | { "kind": "raw", text: string, 
 /**
  * The retained diagnostic kind. **Named `diagnostic_kind` on the wire**
@@ -413,6 +506,18 @@ favorites?: FavoritesAfter,
  */
 config_skipped?: string, };
 export type InstalledPluginRecord = { id: string, version: string, manifest_json: string, sha256: string, selected: boolean, enabled: boolean, };
+export type JournalConflict = { title: string, files: Array<JournalFile>, };
+export type JournalFile = { name: string, path: string, preview: string, 
+/**
+ * The day's keeper: the file the day opens (the claimant order's winner).
+ * Exactly one file of a day carries it, listed first.
+ */
+canonical: boolean, 
+/**
+ * Why this file's preview could not be read (undecodable, oversized, a
+ * disk error). The file stays listed so the day remains reviewable.
+ */
+preview_error?: string, };
 export type JournalFilenameMigration = { from: string, to: string, };
 export type JournalQuery = { 
 /**
@@ -502,6 +607,24 @@ published_rev: GraphRev | null, } | { "kind": "already_current", meta: GraphMeta
  */
 published_rev: GraphRev | null, } | { "kind": "focused_existing", window_label: string, };
 export type LocalClock = { offset_minutes: number, unix_ms: number, };
+export type MarkerConflictDiff = { 
+/**
+ * Label from the `<<<<<<<` line (git: the ref; Fossil: a sentence).
+ */
+mine_label: string, 
+/**
+ * Label from the `>>>>>>>` line.
+ */
+theirs_label: string, 
+/**
+ * How many marker regions the file carries.
+ */
+regions: number, 
+/**
+ * The diff itself — 3-way (with per-row suggestions) whenever the markers
+ * carried a common ancestor.
+ */
+diff: SyncConflictDiff, };
 export type MatchEvidence = { 
 /**
  * Predicate clause that matched.
@@ -547,6 +670,8 @@ path: string | null,
  */
 ext: string | null, };
 export type MergeChoice = { into: string, name: string, journal: boolean, tags: TagUnion | null, effect: Effect, };
+export type MergedProposal = { text: string, source: MergedSource, };
+export type MergedSource = "computed" | "artifact";
 export type MigrationResult = { 
 /**
  * Number of files renamed.
@@ -584,10 +709,70 @@ no_conditions: boolean, date_windows?: boolean,
  */
 rewrites: Array<OgHintRewrite>, };
 export type OgRewrite = "convert" | "open_tasks" | "any_task" | "priorities";
+export type OpenPage = { id: number, path: string, name: string, proposal_day?: number | null, };
+export type OpenReply = Opened | PageRefusal;
+export type Opened = { 
+/**
+ * The host's key for the page (its entry identity, A-H2).
+ */
+key: string, 
+/**
+ * The opened path names the key's entry under the shared entry-identity
+ * rule (B1): the window's text, read from that path, is the key's. False
+ * when the path only collides with a registered entry unproved (the
+ * window then sends its text as stale input, D-b, S5).
+ */
+baselineEntry: boolean, };
 export type Orphan = { id: string, old_root: string | null, };
+export type OwedPage = { key: string, version: number, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
 export type OwnerProtectionIssue = { reason: "permissions" | "namespace" | "lock" | "handover", details: string, repairable: boolean, instructions: "permissions" | "flatpak" | "access" | "windows-access", command: string, };
+export type PageDto = { 
+/**
+ * Display name decoded from the file claim when loaded. On save this
+ * field does not rename the target or inject a `title::` property.
+ */
+name: string, 
+/**
+ * Journal or ordinary page. The target file area determines save identity.
+ */
+kind: PageKind, 
+/**
+ * Display title; not serialized as a `title::` property by the store.
+ */
+title: string, 
+/**
+ * Raw page-property pre-block (if any).
+ */
+pre_block: string | null, 
+/**
+ * Ordered root blocks.
+ */
+blocks: Array<BlockDto>, 
+/**
+ * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
+ * guarded save uses the separate `SaveBase` argument, not this field;
+ * callers should pass the revision they edited from as that base.
+ * `None` for a page with no file yet.
+ */
+rev: string | null, 
+/**
+ * On-disk format for editor display. The save serializer uses the target
+ * file extension, even if this field disagrees. New pages default to Markdown.
+ */
+format: import("./types").Format, 
+/**
+ * True when a loaded Org page cannot round-trip byte-for-byte, for editor
+ * display. Save rechecks current disk bytes; changing this flag cannot
+ * bypass a read-only refusal or make an editable file read-only.
+ */
+read_only: boolean, 
+/**
+ * True for bundled in-app Guide pages. A page plan rejects this DTO
+ * before disk access even if the caller supplies a real `PageId`.
+ */
+guide: boolean, };
 export type PageEntry = { 
 /**
  * Decoded page name or journal title.
@@ -607,6 +792,7 @@ date_key: number | null,
  */
 path: string, };
 export type PageId = string;
+export type PageInput = import("./types").PageDto;
 export type PageInventoryEntryWire = { 
 /**
  * `tine_names::page_key(name)`: the frontend looks names up by this key only.
@@ -662,6 +848,28 @@ unreadable: Array<string>, };
 export type PageKind = "journal" | "page";
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
+export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
+export type PageRefusal = { "reason": "invalid-target", 
+/**
+ * What was refused.
+ */
+message: string, } | { "reason": "read-only", 
+/**
+ * Why.
+ */
+message: string, } | { "reason": "twin", 
+/**
+ * The claiming file.
+ */
+existing: string, } | { "reason": "undecodable" } | { "reason": "unreadable-owner", 
+/**
+ * The owning file.
+ */
+file: string, } | { "reason": "failed", 
+/**
+ * What failed.
+ */
+message: string, } | { "reason": "not-admitted" };
 export type PageRow = { 
 /**
  * Physical graph-relative owner path. Display names are not unique.
@@ -741,6 +949,25 @@ export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
 export type Position = { page: number, bounding: Rect, rects: Array<Rect>, };
 export type PrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 export type PrintOpts = { include_comments?: boolean, expand_collapsed?: boolean, font_px?: number, margin_mm?: number, };
+export type PublishedNeed = { key: string, version: number, witness?: string | null, };
+export type PublishedRevision = { 
+/**
+ * Opaque page-host key.
+ */
+key: string, 
+/**
+ * The key's current graph-relative path at the publication check.
+ */
+path: string, 
+/**
+ * The host version actually published, possibly newer than the wait's need.
+ */
+version: number, 
+/**
+ * Revision of the published bytes; None for a published deletion.
+ */
+rev: FileRev | null, };
+export type PublishedWait = Array<PublishedRevision> | { refused: Array<string>, } | false;
 export type Quant = "any" | "none" | "every";
 export type Query = { anchor: Anchor, filter: Filter, diagnostics?: Array<Diagnostic>, source: Source, };
 export type QueryDiagnostic = { 
@@ -1084,6 +1311,15 @@ histogram: Array<[ObservedType, number]>, mismatch_count: number, declared?: [Ob
 top_values: Array<[string, number]>, };
 export type RegistrySnapshot = { rows: Array<RegistryRow>, generation: number, };
 export type Rel = "refs" | "direct_refs" | "tags" | "props" | "children" | "parent" | "ancestors" | "descendants" | "blocks" | "page" | "links" | "linked_by";
+export type Reloaded = { 
+/**
+ * The session every later command carries.
+ */
+session: number, 
+/**
+ * One past the host's last admitted request id.
+ */
+nextId: number, };
 export type Remote = { name: string, url: string, 
 /**
  * `https://host[:port]` for an HTTPS remote: what a token is kept for.
@@ -1163,6 +1399,7 @@ export type RendererStalls = { thresholdMs: number, capacity: number, supported:
 export type ResolvedWire = { "kind": "existing", id: string, others: Array<string>, } | { "kind": "alias", owners: Array<string>, } | { "kind": "absent", id: string, };
 export type RestoreReply = { error: string | null, reloaded: { session: number; nextId: number } | null, };
 export type Retarget = { name: string, before: string, after: string, pages: Array<string>, pageCount: number, };
+export type RowKind = "unchanged" | "modified" | "added" | "removed";
 export type SeenBlock = { block_path: Array<number>, persisted_id: string | null, };
 export type SeenChanges = { available: boolean, reason: string | null, head_commit: string | null, baseline_commit: string | null, current_text_sha256: string, identity_known: boolean, unattributed: boolean, blocks: Array<SeenBlock>, removed: Array<SeenRemoved>, };
 export type SeenRemoved = { text: string, baseline_block_path: Array<number>, parent_path: Array<number> | null, previous_sibling_path: Array<number> | null, };
@@ -1237,6 +1474,7 @@ export type SheetInput = { page: string, path: Array<number>, fp: string, owner:
 query?: QuerySource, };
 export type SheetScope = { "kind": "live", allPages: boolean, includeComments?: boolean | null, } | { "kind": "print", includeComments?: boolean | null, } | { "kind": "query", request: QueryExportRequest, };
 export type ShortcutBinding = string | Array<string>;
+export type SideRole = "mine" | "theirs" | "base";
 export type SiteException = { 
 /**
  * Graph-relative path of the file before the rename.
@@ -1259,6 +1497,75 @@ modified: number,
  * What the click must still find: the lock's size and times.
  */
 token: string, };
+export type SyncConflict = { 
+/**
+ * Graph-root-relative path of the conflict copy file.
+ */
+path: string, 
+/**
+ * Display name of the page it shadows (decoded page name / journal title).
+ */
+base_name: string, 
+/**
+ * Graph-root-relative path of the winning (base) file, if it still exists.
+ */
+base_path: string | null, 
+/**
+ * Kind of the shadowed page (journal/page).
+ */
+kind: PageKind, 
+/**
+ * The device/timestamp suffix from the conflict filename (best-effort label).
+ */
+tag: string, 
+/**
+ * One-line content preview of the conflict copy.
+ */
+preview: string, };
+export type SyncConflictDiff = { 
+/**
+ * Revision of the exact winner bytes this alignment was computed from.
+ * The merge command requires it, so row decisions can never be applied to
+ * a later, differently aligned winner.
+ */
+base_rev: string, 
+/**
+ * Revision of the exact conflict-copy bytes used for this alignment.
+ */
+conflict_rev: string, rows: Array<DiffRow>, 
+/**
+ * Winner's page-property pre-block, if any.
+ */
+mine_pre: string | null, 
+/**
+ * Conflict copy's page-property pre-block, if any.
+ */
+theirs_pre: string | null, 
+/**
+ * Whether the pre-blocks differ (so the UI can flag a property divergence).
+ */
+pre_differs: boolean, 
+/**
+ * True when the two block trees are identical (only the pre-block, or
+ * nothing, differs) — lets the UI say "no block changes".
+ */
+blocks_identical: boolean, 
+/**
+ * True when the rows carry 3-way verdicts computed against a real base
+ * (so the UI can explain where its pre-selections come from).
+ * Omitted from the wire when false, so a 2-way answer keeps the v0.6.5
+ * shape byte for byte.
+ */
+three_way?: true, 
+/**
+ * Identity (sha256 hex) of the Concord-ledger base a sync-copy 3-way
+ * alignment and its `"merged"` proposals were computed from. The resolve
+ * requires it back, so a base that changed between diff and apply can
+ * never silently substitute a merged body the user was not shown. `None`
+ * on 2-way diffs and on marker diffs, whose base is reconstructed from the
+ * same file `base_rev` already pins.
+ */
+merge_base_rev?: string, };
 export type SyncStatus = { 
 /**
  * A cycle is running now.
@@ -1341,6 +1648,19 @@ conflict: boolean,
  */
 failing: boolean, };
 export type Value = { "kind": "text", text: string, } | { "kind": "number", number: number, } | { "kind": "date", literal: string, } | { "kind": "bool", bool: boolean, } | { "kind": "list", items: Array<Value>, } | { "kind": "none" };
+export type VcsMarkerConflict = { 
+/**
+ * Graph-root-relative path of the marker-bearing file.
+ */
+path: string, 
+/**
+ * Display name of the page (decoded page name / journal title).
+ */
+name: string, kind: PageKind, 
+/**
+ * Distinct marker tokens found, e.g. `["<<<<<<<", "=======", ">>>>>>>"]`.
+ */
+markers: Array<string>, };
 export type ViewKind = "search" | "list" | "table" | "board";
 export type ViewSettings = { view?: ViewKind, sort?: Array<[Field, SortDir]>, group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type WatcherLatencyReceipt = { 
@@ -1387,10 +1707,12 @@ export type WorkspaceSaveOutcome = "durable" | "published-unsynced";
 export interface Commands {
   add_defender_exclusion: { args: Record<string, never>; result: ExclusionOutcome };
   app_architecture: { args: Record<string, never>; result: string };
+  app_platform: { args: Record<string, never>; result: AppPlatform };
   apply_journal_filename_migrations: { args: { migrations: Array<JournalFilenameMigration> }; result: MigrationResult };
   apply_spellcheck: { args: { enabled: boolean; languages: Array<string> }; result: void };
   approve_external_assets: { args: { graphRoot: string; assetsPath: string }; result: void };
   asset_trash_stats: { args: Record<string, never>; result: TrashStats };
+  bench_event: { args: { ev: string; t: number }; result: void };
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
   capture_frontend_ready: { args: Record<string, never>; result: void };
@@ -1405,6 +1727,7 @@ export interface Commands {
   clipboard_files: { args: Record<string, never>; result: ClipboardFileList };
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
+  conflict_inventory: { args: Record<string, never>; result: ConflictInventory };
   copy_asset_file_to_clipboard: { args: { name: string }; result: void };
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
@@ -1423,6 +1746,7 @@ export interface Commands {
   diagnostic_timing_event: { args: { name: string; elapsedMs: number }; result: void };
   diagnostic_workspace_open: { args: { sequence: number; stage: WorkspaceFrontendStage; openElapsedMs: number }; result: void };
   dismiss_defender_hint: { args: Record<string, never>; result: void };
+  duplicate_journal_diff: { args: { canonical: string; stray: string }; result: SyncConflictDiff | null };
   edit_asset_external: { args: { name: string; command: string }; result: void };
   edit_custom_css: { args: Record<string, never>; result: void };
   edit_global_css: { args: Record<string, never>; result: void };
@@ -1463,10 +1787,12 @@ export interface Commands {
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
   list_installed_plugins: { args: Record<string, never>; result: Array<InstalledPluginRecord> };
+  list_journal_conflicts: { args: Record<string, never>; result: Array<JournalConflict> };
   list_journal_filename_migrations: { args: Record<string, never>; result: Array<JournalFilenameMigration> };
   list_known_graphs: { args: Record<string, never>; result: Array<DisplayKnownGraph> };
   list_orphan_assets: { args: Record<string, never>; result: Array<AssetInfo> };
   list_spellcheck_dictionaries: { args: Record<string, never>; result: Array<string> };
+  live_conflict_diff: { args: { path: string; page: PageInput; baseRev?: string | null }; result: SyncConflictDiff };
   load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
@@ -1475,6 +1801,7 @@ export interface Commands {
   mark_graph_seen: { args: Record<string, never>; result: void };
   mark_page_seen: { args: { pageKey: string; path: string }; result: void };
   merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
+  merge_live_conflict: { args: { path: string; page: PageInput; conflictRev: string; mergeBaseRev?: string | null; decisions: { [key in string]: string }; preChoice?: string | null }; result: PageDto };
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
@@ -1485,13 +1812,26 @@ export interface Commands {
   open_pdf: { args: { pdf: string; label: string }; result: PdfState };
   orphan_drafts: { args: Record<string, never>; result: Array<Orphan> };
   owner_current_page_answer: { args: { id: number; page: CurrentPage; bindingGeneration: number }; result: void };
+  owner_flush_answer: { args: { id: number; saved: boolean; bindingGeneration: number }; result: void };
   owner_protection_status: { args: Record<string, never>; result: OwnerProtectionIssue | null };
   page_alias_group: { args: { name: string }; result: AliasGroupWire };
   page_backlink_counts: { args: Record<string, never>; result: Served<[Array<[string, number]>, Array<[string, number]>]> };
+  page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
+  page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
+  page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
+  page_discard: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
+  page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
   page_modified: { args: Record<string, never>; result: Served<Array<[string, number]>> };
+  page_move: { args: { session: number; id: number; source: [string, PageInput, number]; receiver: [string, PageInput, number]; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_open: { args: { session: number; pages: Array<OpenPage> }; result: Array<OpenReply> };
+  page_owed: { args: { session: number; paths?: Array<string> | null }; result: Array<OwedPage> | null };
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
+  page_save_now: { args: { session: number; keys: Array<string> }; result: void };
+  page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version: number; resolve?: DiskToken | null; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
+  page_window_reloaded: { args: Record<string, never>; result: Reloaded };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
@@ -1521,6 +1861,7 @@ export interface Commands {
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
+  read_journal_file: { args: { name: string }; result: string };
   read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
@@ -1530,7 +1871,10 @@ export interface Commands {
   rename_would_change: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
+  resolve_duplicate_journal_day: { args: { canonical: string; stray: string; decisions: { [key in string]: string }; baseRev: string; strayRev: string; preChoice?: string | null }; result: void };
   resolve_page: { args: { name: string; kind: PageKind }; result: ResolvedWire };
+  resolve_sync_conflict: { args: { winner: string; conflict: string; decisions: { [key in string]: string }; baseRev: string; conflictRev: string; mergeBaseRev?: string | null; preChoice?: string | null }; result: void };
+  resolve_vcs_marker_conflict: { args: { path: string; decisions: { [key in string]: string }; baseRev: string; preChoice?: string | null }; result: void };
   restore_backup: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   retry_owner_protection: { args: { repair: boolean }; result: OwnerProtectionIssue | null };
   reveal_export: { args: { path: string }; result: void };
@@ -1579,6 +1923,7 @@ export interface Commands {
   store_plugin_registry_cache: { args: { indexJson: string; signature: string }; result: void };
   stream_asset_path: { args: { name: string }; result: string };
   suggest_graph_name: { args: { dir: string }; result: string };
+  sync_conflict_diff: { args: { winner: string; conflict: string }; result: SyncConflictDiff | null };
   tag_table_available: { args: { name: string }; result: boolean };
   tagged_pages: { args: { name: string }; result: Served<QueryResult> };
   take_data_home_fallback_notice: { args: Record<string, never>; result: DataHomeNotice | null };
@@ -1586,8 +1931,11 @@ export interface Commands {
   take_tine_links: { args: Record<string, never>; result: Array<LinkDelivery> };
   tine_open_devtools: { args: Record<string, never>; result: void };
   trash_asset: { args: { name: string }; result: TrashAssetWire };
+  trash_journal_file: { args: { name: string }; result: void };
+  trash_sync_conflict: { args: { conflict: string }; result: void };
   tray_apply: { args: Record<string, never>; result: TrayStatus };
   uninstall_plugin: { args: { id: string; version: string }; result: void };
+  vcs_marker_conflict_diff: { args: { path: string }; result: MarkerConflictDiff | null };
   verify_plugin_registry: { args: { indexJson: string; signatureB64: string }; result: void };
   watcher_latency_recent: { args: Record<string, never>; result: Array<WatcherLatencyReceipt> };
   workspace_window_destroy: { args: { label: string }; result: void };
@@ -1596,13 +1944,9 @@ export interface Commands {
 }
 
 export type ByHandCommand =
-  "app_platform"
-  | "bench_event"
-  | "block_ref_counts"
+  "block_ref_counts"
   | "block_referrers"
-  | "conflict_inventory"
   | "copy_image_to_clipboard"
-  | "duplicate_journal_diff"
   | "get_backlink_filter_context"
   | "get_backlinks"
   | "get_page"
@@ -1611,41 +1955,17 @@ export type ByHandCommand =
   | "journal_content_days"
   | "journal_day"
   | "journal_feed_page"
-  | "list_journal_conflicts"
   | "list_template_names"
   | "list_templates"
-  | "live_conflict_diff"
-  | "merge_live_conflict"
-  | "owner_flush_answer"
-  | "page_close"
-  | "page_delete"
-  | "page_delete_file"
-  | "page_discard"
-  | "page_drafts_retry"
-  | "page_move"
-  | "page_open"
-  | "page_owed"
-  | "page_save_now"
-  | "page_submit"
-  | "page_wait"
-  | "page_window_reloaded"
   | "prepare_graph_folder"
   | "preview_block"
   | "read_android_clipboard_image"
   | "read_asset"
   | "read_asset_range"
   | "read_external_pdf"
-  | "read_journal_file"
   | "read_local_image"
   | "read_plugin_entry"
   | "register_unlinked_reference"
   | "resolve_block"
   | "resolve_blocks"
-  | "resolve_duplicate_journal_day"
-  | "resolve_sync_conflict"
-  | "resolve_vcs_marker_conflict"
-  | "search"
-  | "sync_conflict_diff"
-  | "trash_journal_file"
-  | "trash_sync_conflict"
-  | "vcs_marker_conflict_diff";
+  | "search";

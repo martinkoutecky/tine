@@ -2,7 +2,8 @@ import { vi } from "vitest";
 import { backend } from "../backend";
 import { applyGraphChangesBulk, ensurePageLoaded, pageByName, node } from "../document";
 import { pageIdentityKey } from "../pageIdentity";
-import type { ConflictObject, PageRead } from "../types";
+import type { PageRead } from "../types";
+import type { ConflictObject } from "../ipc.gen";
 
 /** A loaded resolution target plus the native publication delivered by its
  * guarded write. Tests drive the real resolver and observe its live content. */

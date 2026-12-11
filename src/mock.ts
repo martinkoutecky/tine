@@ -16,7 +16,7 @@ import { mockQuickShareCommands } from "./mockQuickShare";
 import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
-import type { Highlight } from "./ipc.gen";
+import type { Commands, Highlight } from "./ipc.gen";
 import { SAMPLE_PDF_B64 } from "./sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
@@ -108,7 +108,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async forgetKnownGraph() {},
     async revealKnownGraph() {},
-    async appPlatform(): Promise<"android" | "ios" | "desktop"> {
+    async appPlatform() {
       const requested = new URLSearchParams(globalThis.location?.search ?? "").get("platform");
       if (requested === "android" || requested === "ios") return requested;
       return "desktop";
@@ -291,8 +291,8 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return 3;
     },
     ...mockJournalFiles(),
-    async readJournalFile(name: string): Promise<string> {
-      return JSON.parse(await graph.read(["read_journal_file_json", name])) as string;
+    async readJournalFile(name) {
+      return JSON.parse(await graph.read(["read_journal_file_json", name])) as Commands["read_journal_file"]["result"];
     },
     ...mockConflictApi,
     ...mockQuickShareCommands,

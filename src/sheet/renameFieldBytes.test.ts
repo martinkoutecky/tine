@@ -3,7 +3,7 @@ import record from "../../tests/fixtures/rename-bytes.json";
 import { ensurePageLoaded, resetStore, setRaw, withUndoUnit } from "../document";
 import { pageToDto } from "../document/convert";
 import { buildPeer, NativePeer, type NativeReply } from "../document/host/nativeConformance.test.support";
-import type { PublishedRevision } from "../document/host/protocol";
+import type { PublishedRevision } from "../ipc.gen";
 import { facetsOf } from "../render/facets";
 import type { BlockDto } from "../types";
 import { writeField } from "./fields";

@@ -17,7 +17,8 @@ import { paneRouter, splitPane, resetPaneLayoutToSingle } from "../navigation/pa
 import { PaneContext } from "../paneContext";
 import { ContextMenu } from "./ContextMenu";
 import { setConflictInventory } from "../conflictQueue";
-import type { PageRead, ConflictObject, SyncConflictDiff } from "../types";
+import type { PageRead } from "../types";
+import type { ConflictObject, SyncConflictDiff } from "../ipc.gen";
 
 afterEach(() => {
   resetStore(); resetTabsToJournals(); setGraphMeta(null); setConflictPolicyAlwaysAsk(false);

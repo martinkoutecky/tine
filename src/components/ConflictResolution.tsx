@@ -43,7 +43,9 @@ import {
   seedSuggestedOrNoLoss,
   visibleDiffRows,
 } from "./DiffRows";
-import type { ConflictObject, MergeDecision, PageDto, SyncConflictDiff } from "../types";
+import type { MergeDecision, PageDto } from "../types";
+import type { SyncConflictDiff } from "../ipc.gen";
+import type { ReviewConflict } from "../liveConflicts";
 import { listen, newIntersectionObserver, newResizeObserver, windowOf } from "../windowRealm";
 import { claimConflictReview, conflictReviewRequest, pageConflictToResolve } from "../liveConflicts";
 import { conflictForPage } from "../conflictQueue";
@@ -64,7 +66,7 @@ function segLabel(text: string, fallback: string): string {
 }
 
 /** What the two sides of this conflict are called, from the queue object. */
-export function sideLabels(conflict: ConflictObject): { mine: string; theirs: string; theirsTitle?: string; base?: string } {
+export function sideLabels(conflict: ReviewConflict): { mine: string; theirs: string; theirsTitle?: string; base?: string } {
   const of = (role: "mine" | "theirs" | "base") => conflict.sides.find((s) => s.role === role)?.label ?? "";
   const markers = conflict.source === "vcs-markers";
   const theirs = humanizeSideLabel(of("theirs") || (markers ? t("conflicts-prose-merged-side") : t("conflicts-prose-conflict-copy")));
@@ -81,7 +83,7 @@ export function sideLabels(conflict: ConflictObject): { mine: string; theirs: st
  *  errored Solid resource throws inside rendering, which can blank the page. */
 type DiffRead = { diff: SyncConflictDiff | null; error?: string; draft?: PageDto; generation?: number | null };
 
-async function readDiff(c: ConflictObject, alive: () => boolean): Promise<DiffRead> {
+async function readDiff(c: ReviewConflict, alive: () => boolean): Promise<DiffRead> {
   const owner = graphOwner(alive);
   try {
     if (c.source === "live-save") {
@@ -133,7 +135,7 @@ export function PageConflictPanel(props: { name: string; path: string | undefine
 }
 
 /** The in-page conflict resolver for the page currently being viewed. */
-export function PageConflictResolution(props: { conflict: ConflictObject }): JSX.Element {
+export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX.Element {
   const conflict = () => props.conflict;
   // Kept as plain values: cleanup runs while the surrounding <Show> is being
   // disposed, when reading `props.conflict` again is a stale reactive access.
