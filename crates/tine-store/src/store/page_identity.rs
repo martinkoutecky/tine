@@ -141,7 +141,11 @@ impl Store {
 
     /// The write-target boundary for `path`, `file`'s checked OS path: the
     /// approved assets root for `assets/`, the graph root otherwise.
-    pub(crate) fn ensure_write_target(&self, file: &FileId, path: &Path) -> std::io::Result<()> {
+    pub(crate) fn ensure_write_target(
+        &self,
+        file: &FileId,
+        path: &Path,
+    ) -> std::io::Result<crate::model::WriteTarget> {
         if file.as_str().starts_with("assets/") {
             self.graph.ensure_asset_write_target(path)
         } else {
