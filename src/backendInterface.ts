@@ -1,7 +1,6 @@
 /** Backend API shared by native, mock and published implementations.
  * Re-exported by backend.ts as the public entry point. */
-import type { GraphVerificationProgress } from "./graphVerification";
-import type { ExecutionContext, FriendlyPageMatchScope, JournalFilenameMigration, NativePassThrough, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
+import type { Events, ExecutionContext, FriendlyPageMatchScope, JournalFilenameMigration, NativePassThrough, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
 import type {
   BacklinkFilterTarget,
   GraphMeta,
@@ -19,8 +18,7 @@ import type { Commands, DiagnosticReport, GitStatus, GpuEnv, GraphAccessInspecti
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
-import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
-import type { PageMail } from "./document";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields } from "./backendTypes";
 import type { DiskToken, OpenPage, OpenReply, PublishedNeed } from "./ipc.gen";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
@@ -64,6 +62,10 @@ export type LoadGraphResult = NativeLoadGraphResult | BrowserLoadGraph;
 
 /** Native forwards and the window-specific contract shared with browser backends. */
 export interface Backend extends WindowMethods, Omit<NativePassThrough, keyof WindowMethods> {}
+
+type WatchStatus = Events["graph-watch-refused"];
+type WindowWatchStatus = Omit<WatchStatus, "binding_generation">
+  & Partial<Pick<WatchStatus, "binding_generation">> & { refused: boolean };
 
 interface WindowMethods {
   graphBindingGeneration(): number;
@@ -117,12 +119,6 @@ interface WindowMethods {
   /** Desktop semantic lease recovery; absent in browser/mobile backends. */
   ownerProtectionStatus?: NativePassThrough["ownerProtectionStatus"];
   retryOwnerProtection?: NativePassThrough["retryOwnerProtection"];
-  onPageMail(cb: (mail: PageMail) => void): Promise<() => void>;
-  /** The graph being opened overlaps one that is still saving its pages (F6). */
-  onGraphOpenWaiting(cb: (saving: string) => void): Promise<() => void>;
-  /** The graph being opened waits for the command line's owner (`tine serve`)
-   * to finish and hand it over; each call carries serve's changed progress. */
-  onGraphOpenOwnerWaiting(cb: (progress: string) => void): Promise<() => void>;
   /** Copy the bundled Guide into the real graph under `tine-guide/`. */
   copyGuideIntoGraph(title: string, kind: "replace-page"): CommandResult<"copy_guide_into_graph">;
   getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]): CommandResult<"get_backlink_filter_context">;
@@ -307,9 +303,6 @@ interface WindowMethods {
    *  "conflict" when the disk or the reviewed ledger base moved. */
   mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
     decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union"): CommandResult<"merge_live_conflict">;
-  /** Subscribe to the backend's `conflicts-changed` event (the derived
-   *  conflict queue changed). Returns an unlisten fn. */
-  onConflictsChanged(cb: () => void): Promise<() => void>;
   search(query: string, limit: number, lane?: string): GraphReadResult<"search">;
   /** One Rust-authoritative graph scan for bounded page and block hits. Page
    * membership defaults to names/aliases; content and both scan block text.
@@ -456,32 +449,20 @@ interface WindowMethods {
    * Cost O(sidecar + crop bytes) per attempt, up to four attempts. Missing or
    * malformed sidecar, referenced/missing crop, I/O, and conflicts reject. */
   rollbackPdfAreaImage(pdf: string, page: number, id: string, stamp: number, bindingGeneration: number): CommandResult<"rollback_pdf_area_image">;
-  /** Subscribe to external file changes (file watcher). Returns an unsubscribe. */
-  onGraphChanged(cb: (c: GraphChange) => void): Promise<() => void>;
   /** Native only: the graph owner asks the window to save the text typed on
    *  `page` before a command-line write (`src/document/host/ownerFlush.ts`). */
-  onOwnerFlushRequest?(cb: (request: { id: number; page: string; all?: boolean; binding_generation: number }) => void): Promise<() => void>;
-  onOwnerPageRenamed?(cb: (rename: import("./types").OwnerPageRename) => void): Promise<() => void>;
+  onOwnerFlushRequest?: NativePassThrough["onOwnerFlushRequest"];
+  onOwnerPageRenamed?: NativePassThrough["onOwnerPageRenamed"];
   /** The answer to `onOwnerFlushRequest`: whether that text is saved. */
   ownerFlushAnswer?: NativePassThrough["ownerFlushAnswer"];
   /** Watcher freshness (family 10), native only: a checkout-sized batch as one
    *  event, a refused/restored OS watch, and a focus rescan (one full stat
    *  diff) whose returned sequence completes after its page events. */
-  onGraphChangedBulk?(cb: (bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }) => void): Promise<() => void>;
-  onGraphWatchStatus?(cb: (status: { refused: boolean; message: string; binding_generation?: number }) => void): Promise<() => void>;
-  onGraphRescanComplete?(cb: (sequence: number) => void): Promise<() => void>;
+  onGraphChangedBulk?: NativePassThrough["onGraphChangedBulk"];
+  onGraphWatchStatus?: (cb: (status: WindowWatchStatus) => void) => Promise<() => void>;
+  onGraphRescanComplete?: NativePassThrough["onGraphRescanComplete"];
   /** `rebuild` (Settings only) ignores every stamp and re-parses every file. */
   rescanGraphNow?(rebuild?: boolean): CommandResult<"rescan_graph_now">;
-  /** Subscribe to graph assets changed by an outside actor (editor, Syncthing,
-   *  another window): cache observation only, never page or config state. */
-  onAssetChanged(cb: (batch: AssetChangedBatch) => void): Promise<() => void>;
-  /** Subscribe to effective config.edn changes for this window. The event
-   * carries a fresh graph meta snapshot after the store reloaded the file. */
-  onGraphConfigChanged(cb: (change: GraphConfigChange) => void): Promise<() => void>;
-  /** An outside edit of `logseq/custom.css` (editor, Syncthing, another
-   *  window): re-read and re-apply it without reopening the graph. Own writes
-   *  never announce. */
-  onCustomCssChanged(cb: (change: CustomCssChange) => void): Promise<() => void>;
   /** Settings → Graph → Git (ADR 0078): the bound graph's autocommit status. */
   gitAutocommitStatus(): Promise<GitAutocommitStatus>;
   /** Native only: delete snapshots at a revalidated old location under its lock. */
@@ -509,7 +490,6 @@ interface WindowMethods {
   saveDiagnosticReport(buildCommit: string, buildTime: string): Promise<boolean>;
   /** Drop every recorded diagnostic event of this run and the previous one. */
   clearDiagnostics(): Promise<void>;
-  onGraphVerificationProgress(cb: (progress: GraphVerificationProgress) => void): Promise<() => void>;
   /** Record one fixed-kind frontend event. The backend drops the event when a
    *  token is outside its closed vocabulary; fields carry no free text. */
   diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields?: DiagnosticFrontendFields): Promise<void>;

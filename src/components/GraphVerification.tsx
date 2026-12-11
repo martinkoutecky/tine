@@ -14,9 +14,9 @@ import {
   compareGraphVerificationManifests,
   parseGraphVerificationManifest,
   type GraphVerificationComparison,
-  type GraphVerificationProgress,
   type GraphVerificationReport,
 } from "../graphVerification";
+import type { GraphVerificationProgress } from "../ipc.gen";
 import { isMobilePlatform } from "../nativeChrome";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../owned";
 import { pushToast } from "../toasts";

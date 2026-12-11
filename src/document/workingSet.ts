@@ -28,7 +28,7 @@ import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
 import { admitRead, invalidatePageRead } from "./readAdmission";
 import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
-import type { GraphChange } from "../backend";
+import type { GraphChange } from "../graphAnswers";
 import type { Content } from "./host/client";
 
 let publishIdentityNavigation: ((from: PageTarget, to: PageTarget) => void) | null = null;

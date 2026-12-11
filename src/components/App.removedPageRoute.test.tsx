@@ -1,6 +1,7 @@
 import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { backend, type GraphAnswersChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphAnswersChange } from "../graphAnswers";
 import { initParser } from "../render/parse";
 import { applyGraphChangesBulk } from "../document/external";
 import { ensurePageLoaded, resetStore } from "../document/workingSet";

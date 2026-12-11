@@ -1,5 +1,6 @@
 //! Device watch preference and the transport adapter for one graph window.
 
+use crate::event_surface::*;
 use crate::settings::{file_prefs, settings_path, update_settings};
 use crate::state::{AppState, GraphSlot};
 use std::collections::VecDeque;
@@ -147,7 +148,10 @@ fn asset_event_payload(change: &Change, binding_generation: u64) -> Option<serde
     }
     paths.sort_unstable();
     paths.dedup();
-    Some(serde_json::json!({ "paths": paths, "binding_generation": binding_generation }))
+    Some(serde_json::json!(AssetChangedBatch {
+        paths,
+        binding_generation
+    }))
 }
 
 /// The `graph-custom-css-changed` window event: an outside actor created,
@@ -161,7 +165,12 @@ fn custom_css_event_payload(change: &Change, binding_generation: u64) -> Option<
             .files
             .iter()
             .any(|(id, _, _)| id.as_str() == "logseq/custom.css"))
-    .then(|| serde_json::json!({ "binding_generation": binding_generation }))
+    .then(|| {
+        serde_json::json!(CustomCssChange {
+            global: None,
+            binding_generation: Some(binding_generation)
+        })
+    })
 }
 
 /// Concord's share of one publication: the base ledger records it
@@ -293,7 +302,7 @@ pub(crate) struct RescanCursor {
 static RESCAN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn emit_rescan_complete(app: &tauri::AppHandle, label: &str, sequence: u64) {
-    let _ = app.emit_to(label, "graph-rescan-complete", sequence);
+    let _ = app.emit_to(label, GRAPH_RESCAN_COMPLETE, sequence);
 }
 
 impl RescanCursor {
@@ -407,38 +416,48 @@ fn run_rescan(
 
 /// One publication's page events as window events: one `graph-changed` per
 /// page, or a single `graph-changed-bulk` above `BULK_CHANGE_THRESHOLD`.
-pub(crate) fn page_event_payloads(
+fn page_event_payloads(
     events: Vec<GraphChange>,
     binding_generation: u64,
-    answers: Option<serde_json::Value>,
+    answers: Option<GraphAnswersChange<'_>>,
 ) -> Vec<(&'static str, serde_json::Value)> {
-    let payload = |event: GraphChange| {
-        serde_json::json!({
-            "path": event.path,
-            "name": event.name,
-            "kind": event.kind,
-            "created": event.created,
-            "removed": event.removed,
-            "binding_generation": binding_generation,
-        })
+    let payload = |page, answers| GraphChanged {
+        page,
+        binding_generation,
+        answers,
     };
     if events.len() > BULK_CHANGE_THRESHOLD || events.is_empty() && answers.is_some() {
-        // Named `pages`: host_slot_guard_tests matches by name, and git_pull has a function `changes`.
-        let pages: Vec<_> = events.into_iter().map(payload).collect();
-        let bulk = serde_json::json!({ "changes": pages, "binding_generation": binding_generation, "answers": answers });
-        vec![("graph-changed-bulk", bulk)]
+        let changes = events.into_iter().map(|page| payload(page, None)).collect();
+        let bulk = serde_json::json!(GraphChangedBulk {
+            changes,
+            binding_generation,
+            answers
+        });
+        vec![(GRAPH_CHANGED_BULK, bulk)]
     } else {
+        let mut first_answers = Some(answers);
         events
             .into_iter()
-            .enumerate()
-            .map(|(i, event)| {
-                let mut value = payload(event);
-                if i == 0 {
-                    value["answers"] = serde_json::json!(answers);
-                }
-                ("graph-changed", value)
+            .map(|page| {
+                (
+                    GRAPH_CHANGED,
+                    serde_json::json!(payload(page, first_answers.take())),
+                )
             })
             .collect()
+    }
+}
+
+fn publication_answers(change: &Change, binding_generation: u64) -> GraphAnswersChange<'_> {
+    GraphAnswersChange {
+        answers: change.answers_wire(),
+        name_delta: change
+            .name_delta(binding_generation)
+            .map(|delta| serde_json::to_string(&delta).expect("name delta serialization")),
+        inventory_delta: change
+            .inventory_delta()
+            .1
+            .map(crate::commands::discovery::inventory_delta_wire),
     }
 }
 
@@ -449,21 +468,11 @@ fn publication_event_payloads(
     binding_generation: u64,
     change: &Change,
 ) -> Vec<(&'static str, serde_json::Value)> {
-    let mut answers = serde_json::to_value(change).expect("Change answer serialization");
-    if let Some(delta) = change.name_delta(binding_generation) {
-        answers["nameDelta"] = serde_json::Value::String(
-            serde_json::to_string(&delta).expect("name delta serialization"),
-        );
-    }
-    // A name-only inventory change carries its entries, so the window patches
-    // its name maps instead of refetching the inventory (cost-model audit
-    // 2026-11-02, row 1). Absent: the window refetches as before.
-    if let Some(delta) = change.inventory_delta().1 {
-        answers["inventoryDelta"] =
-            serde_json::to_value(crate::commands::discovery::inventory_delta_wire(delta))
-                .expect("inventory delta serialization");
-    }
-    page_event_payloads(events, binding_generation, Some(answers))
+    page_event_payloads(
+        events,
+        binding_generation,
+        Some(publication_answers(change, binding_generation)),
+    )
 }
 
 fn config_event_payload(change: &Change, slot: &GraphSlot) -> Option<serde_json::Value> {
@@ -472,10 +481,10 @@ fn config_event_payload(change: &Change, slot: &GraphSlot) -> Option<serde_json:
         .iter()
         .any(|(id, _, _)| id.as_str() == "logseq/config.edn")
         .then(|| {
-            serde_json::json!({
-                "binding_generation": slot.binding_generation,
-                "meta": crate::state::graph_meta(slot),
-                "config_problem": crate::graph::config_problem(&slot.store),
+            serde_json::json!(GraphConfigChange {
+                binding_generation: slot.binding_generation,
+                meta: crate::state::graph_meta(slot),
+                config_problem: crate::graph::config_problem(&slot.store),
             })
         })
 }
@@ -497,10 +506,10 @@ fn dispatch(app: &tauri::AppHandle, label: &str, slot: &Arc<GraphSlot>, change: 
         let _ = app.emit_to(label, name, payload);
     }
     if let Some(payload) = asset_event_payload(&change, binding_generation) {
-        let _ = app.emit_to(label, "asset-changed", payload);
+        let _ = app.emit_to(label, ASSET_CHANGED, payload);
     }
     if let Some(payload) = custom_css_event_payload(&change, binding_generation) {
-        let _ = app.emit_to(label, "graph-custom-css-changed", payload);
+        let _ = app.emit_to(label, CUSTOM_CSS_CHANGED, payload);
     }
     // Measured once, after the last window event: the flight event and the
     // devtools ring report the same numbers.
@@ -517,17 +526,17 @@ fn dispatch(app: &tauri::AppHandle, label: &str, slot: &Arc<GraphSlot>, change: 
         record_latency_receipt(receipt);
     }
     if conflicts_dirty {
-        let _ = app.emit_to(label, "conflicts-changed", ());
+        let _ = app.emit_to(label, CONFLICTS_CHANGED, ());
     }
     if let Some(payload) = config_event_payload(&change, slot) {
         if change.origin == Origin::External {
-            let _ = app.emit_to(label, "graph-config-changed", &payload);
+            let _ = app.emit_to(label, GRAPH_CONFIG_CHANGED, &payload);
         }
         // The scratch WebView uses this graph's editor preferences too. Its
         // listener rejects publications from any other binding generation.
         // Include own Settings writes: the graph view updates optimistically,
         // but the independent capture view cannot see that local signal.
-        let _ = app.emit_to("capture", "graph-config-changed", &payload);
+        let _ = app.emit_to("capture", GRAPH_CONFIG_CHANGED, &payload);
     }
 }
 
@@ -551,14 +560,17 @@ fn report_watch_status(
     let refused = refusal.is_some();
     crate::flight::record_watch_refused(refused);
     let (event, message) = match refusal {
-        Some(message) => ("graph-watch-refused", message),
-        None => ("graph-watch-restored", String::new()),
+        Some(message) => (GRAPH_WATCH_REFUSED, message),
+        None => (GRAPH_WATCH_RESTORED, String::new()),
     };
     crate::debug::diag_private(event, format!("{event} {message}"));
     let _ = app.emit_to(
         label,
         event,
-        serde_json::json!({ "message": message, "binding_generation": slot.binding_generation }),
+        serde_json::json!(GraphWatchStatus {
+            message: &message,
+            binding_generation: slot.binding_generation
+        }),
     );
 }
 
@@ -700,19 +712,26 @@ mod tests {
 
     #[test]
     fn derived_answers_travel_once_per_single_or_bulk_publication() {
-        let answers =
-            serde_json::json!({"rev":"9", "inventoryChanged":true, "blockRefCounts":{"target":3}});
-        let single = page_event_payloads(vec![page(0), page(1)], 7, Some(answers.clone()));
+        let root = tempfile::tempdir().unwrap();
+        let store = tine_store::Store::open(root.path(), Default::default())
+            .unwrap()
+            .0;
+        store.whole_graph().unwrap();
+        let subscription = store.subscribe();
+        tine_ops::config::set_preferred_workflow(&store, "todo").unwrap();
+        let change = subscription.try_recv().unwrap().expect("publication");
+        let answers = serde_json::to_value(&change).unwrap();
+        let single = publication_event_payloads(vec![page(0), page(1)], 7, &change);
         assert_eq!(single[0].1["answers"], answers);
         assert!(single[1].1.get("answers").is_none());
-        let bulk = page_event_payloads((0..40).map(page).collect(), 7, Some(answers.clone()));
+        let bulk = publication_event_payloads((0..40).map(page).collect(), 7, &change);
         assert_eq!(bulk[0].1["answers"], answers);
         assert!(bulk[0].1["changes"]
             .as_array()
             .unwrap()
             .iter()
             .all(|c| c.get("answers").is_none()));
-        let own = page_event_payloads(vec![], 7, Some(answers.clone()));
+        let own = publication_event_payloads(vec![], 7, &change);
         assert_eq!(own[0].1["answers"], answers);
         assert_eq!(own[0].1["changes"], serde_json::json!([]));
         assert!(page_event_payloads(vec![], 7, None).is_empty());

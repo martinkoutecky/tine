@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { backend, type GraphConfigChange } from "./backend";
+import { backend } from "./backend";
+import type { GraphConfigChange, GraphMeta } from "./ipc.gen";
 import { cycleMarkerSmart } from "./text/repeat";
 import { setWorkflow, workflow } from "./ui";
 import { pushToast, toasts } from "./toasts";
 import { msg } from "./i18n";
-import type { GraphMeta } from "./types";
 import { disposeCapture, mountCapture } from "./tests/captureApp";
 
 const h = vi.hoisted(() => ({
@@ -68,11 +68,11 @@ it("cold Quick Capture uses TODO -> DOING -> DONE -> plain text from its bound g
 
 it("live changes use the same cycle and ignore another graph's config", async () => {
   expect(h.config).toBeTypeOf("function");
-  h.config!({ binding_generation: 17, meta: meta("now") });
+  h.config!({ binding_generation: 17, meta: meta("now"), config_problem: null });
   expect(sequence()).toEqual(["LATER buy milk", "NOW buy milk", "DONE buy milk", "buy milk"]);
-  h.config!({ binding_generation: 18, meta: meta("todo") });
+  h.config!({ binding_generation: 18, meta: meta("todo"), config_problem: null });
   expect(sequence()[0]).toBe("LATER buy milk");
-  h.config!({ binding_generation: 17, meta: meta("todo") });
+  h.config!({ binding_generation: 17, meta: meta("todo"), config_problem: null });
   expect(sequence()).toEqual(["TODO buy milk", "DOING buy milk", "DONE buy milk", "buy milk"]);
 });
 
@@ -87,7 +87,7 @@ it("a delayed show snapshot cannot overwrite a newer live preference", async () 
   vi.mocked(backend().bindCaptureGraph).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
   h.listeners.get("capture-shown")!({ payload: null });
   await vi.waitFor(() => expect(resolve).toBeTypeOf("function"));
-  h.config!({ binding_generation: 17, meta: meta("todo") });
+  h.config!({ binding_generation: 17, meta: meta("todo"), config_problem: null });
   resolve(meta("now"));
   await new Promise(done => setTimeout(done, 0));
   expect(sequence()).toEqual(["TODO buy milk", "DOING buy milk", "DONE buy milk", "buy milk"]);

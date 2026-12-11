@@ -482,6 +482,8 @@ pub tine_store::store::Change::graph_rev: tine_store::store::GraphRev
 pub tine_store::store::Change::origin: tine_store::store::Origin
 pub tine_store::store::Change::watch: core::option::Option<tine_store::store::WatchBatch>
 impl tine_store::store::Change
+pub fn tine_store::store::Change::answers_wire(&self) -> tine_store::store::GraphAnswers<'_>
+impl tine_store::store::Change
 pub fn tine_store::store::Change::inventory_delta(&self) -> (bool, core::option::Option<(&[alloc::string::String], &tine_store::Inventory)>)
 pub fn tine_store::store::Change::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&tine_names::identity::FileId, tine_store::store::ChangeKind, tine_names::identity::PageKind, &str)>
 impl tine_store::store::Change
@@ -565,6 +567,9 @@ pub tine_store::store::GraphAccessInspection::external_assets: core::option::Opt
 pub tine_store::store::GraphAccessInspection::root: std::path::PathBuf
 impl tine_store::store::GraphAccessInspection
 pub fn tine_store::store::GraphAccessInspection::approves_external_assets(&self, &std::path::Path) -> core::result::Result<bool, tine_base::io_error::IoError>
+pub struct tine_store::store::GraphAnswers<'a>
+impl<'a> serde_core::ser::Serialize for tine_store::store::GraphAnswers<'a>
+pub fn tine_store::store::GraphAnswers<'a>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_store::store::GraphRev(_)
 impl core::clone::Clone for tine_store::store::GraphRev
 pub fn tine_store::store::GraphRev::clone(&self) -> tine_store::store::GraphRev
@@ -1580,6 +1585,8 @@ pub tine_store::Change::files: alloc::vec::Vec<(tine_names::identity::FileId, ti
 pub tine_store::Change::graph_rev: tine_store::store::GraphRev
 pub tine_store::Change::origin: tine_store::store::Origin
 pub tine_store::Change::watch: core::option::Option<tine_store::store::WatchBatch>
+impl tine_store::store::Change
+pub fn tine_store::store::Change::answers_wire(&self) -> tine_store::store::GraphAnswers<'_>
 impl tine_store::store::Change
 pub fn tine_store::store::Change::inventory_delta(&self) -> (bool, core::option::Option<(&[alloc::string::String], &tine_store::Inventory)>)
 pub fn tine_store::store::Change::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&tine_names::identity::FileId, tine_store::store::ChangeKind, tine_names::identity::PageKind, &str)>

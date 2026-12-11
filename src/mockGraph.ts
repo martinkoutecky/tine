@@ -7,7 +7,7 @@ import { loadBrowserCore } from "./browserCore";
 import type { GraphRead } from "./publishedGraphRpc";
 import type { BrowserGraph } from "./render/wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
-import type { GraphAnswersChange } from "./backendTypes";
+import type { GraphAnswersChange } from "./graphAnswers";
 import type { PageDto } from "./types";
 import type { Commands, ResolvedWire } from "./ipc.gen";
 import type { PageRefusal } from "./ipc.gen";

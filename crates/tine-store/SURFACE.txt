@@ -85,7 +85,11 @@ struct link_identity::LinkInspection
 field link_identity::LinkInspection.identity
 field link_identity::LinkInspection.target_possible
 
-## Freshness (ceiling: 38)
+## Freshness (ceiling: 40)
+# The event envelope adds native-only fields around this same bounded
+# serializer. Change's full domain data cannot serve as that wire payload.
+struct store::GraphAnswers
+fn store::Change::answers_wire
 # GX4 S2 explicitly requires mounted unlinked targets in the publication host.
 # Store::subscribe owns the one dispatch stream, not the changing set of views;
 # adding a subscribe parameter cannot register/release targets after dispatch
@@ -829,7 +833,8 @@ fn feature_refusal::unsaved_in_app
 fn feature_refusal::unsaved_page
 fn feature_refusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 18)
+## Re-exports (ceiling: 19)
+use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
 use crate::root_binding::BoundDirectory

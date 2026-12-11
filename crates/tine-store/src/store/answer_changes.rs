@@ -1,28 +1,46 @@
 //! I-12/I-25: the publication owns derived-answer deltas. Compare only changed
 //! parsed pages through the existing native answerers; never rebuild inventory.
 use super::*;
-use serde::ser::SerializeStruct;
 use std::collections::BTreeSet;
 
-// Change serializes only its bounded answer signal. This is the save/watcher
-// transport contract: rev orders per-target updates, zero clears a badge, and
-// inventoryChanged invalidates names when their source contributions change.
+/// The bounded save/watcher transport signal. Revisions order per-target
+/// updates, zero clears a badge, and inventoryChanged invalidates names.
+#[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct GraphAnswers<'a> {
+    rev: GraphRev,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    writer_session: Option<u64>,
+    inventory_changed: bool,
+    block_ref_counts: &'a BTreeMap<String, usize>,
+    /// Publication invalidations.
+    summary: &'a change_summary::ChangeSummary,
+    /// Final metric rows, where a null value removes the row.
+    page_modified: &'a [(String, Option<i64>)],
+    /// A null batch means the window must seed from a current snapshot.
+    page_backlink_counts: Option<&'a [(String, Option<u32>)]>,
+}
+
+impl Change {
+    /// Borrow the derived answers for transport.
+    pub fn answers_wire(&self) -> GraphAnswers<'_> {
+        GraphAnswers {
+            rev: self.graph_rev,
+            writer_session: self.writer_session,
+            inventory_changed: self.answers.0,
+            block_ref_counts: &self.answers.1,
+            summary: &self.answers.2,
+            page_modified: &self.answers.4.modified,
+            page_backlink_counts: self.answers.4.counts.as_deref(),
+        }
+    }
+}
+
 impl serde::Serialize for Change {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut wire = serializer.serialize_struct(
-            "GraphAnswers",
-            6 + usize::from(self.writer_session.is_some()),
-        )?;
-        wire.serialize_field("rev", &self.graph_rev.0.to_string())?;
-        if let Some(session) = self.writer_session {
-            wire.serialize_field("writerSession", &session)?;
-        }
-        wire.serialize_field("inventoryChanged", &self.answers.0)?;
-        wire.serialize_field("blockRefCounts", &self.answers.1)?;
-        wire.serialize_field("summary", &self.answers.2)?;
-        wire.serialize_field("pageModified", &self.answers.4.modified)?;
-        wire.serialize_field("pageBacklinkCounts", &self.answers.4.counts)?;
-        wire.end()
+        self.answers_wire().serialize(serializer)
     }
 }
 

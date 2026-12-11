@@ -1,4 +1,4 @@
-import type { PageMail } from "./document";
+import type { PageMail } from "./ipc.gen";
 import type { PageRefusal, PublishedRevision } from "./ipc.gen";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
 import type { Backend } from "./backendInterface";

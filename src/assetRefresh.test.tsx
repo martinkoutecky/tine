@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./render/inline";
 import { initParser } from "./render/parse";
-import { backend, type AssetChangedBatch } from "./backend";
+import { backend } from "./backend";
+import type { AssetChangedBatch } from "./ipc.gen";
 import { __assetCacheStatsForTests, assetVersion, clearAssetBlobCache, seedAssetBlob } from "./assetCache";
 import { subscribeAssetChanges } from "./assetRefresh";
 

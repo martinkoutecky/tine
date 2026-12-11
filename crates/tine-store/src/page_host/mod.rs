@@ -407,6 +407,8 @@ enum Event {
 
 /// Typed reasons for an answer that did not take its request (STEP3 §3.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(rename = "AnswerRefusal"))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Refusal {
     /// A submit or discard for a page the host does not hold.

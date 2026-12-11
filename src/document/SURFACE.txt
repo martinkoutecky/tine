@@ -5,7 +5,6 @@ HistoryRouteContext
 Node
 OutlineScope
 PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file took its name slot; batchJ1
-PageMail  # why: backend wire type of the page host protocol; batch-og-s3b
 PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous paste edit; batch-outline-paste
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
 ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v

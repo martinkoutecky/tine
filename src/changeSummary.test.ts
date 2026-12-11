@@ -3,7 +3,7 @@ import { applyChangeSummary, changeSummary, setChangeSummaryBaseline } from "./c
 import { applyGraphAnswers } from "./graphAnswers";
 import { bumpGraphEpoch } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
-import type { ChangeSummary } from "./backendTypes";
+import type { ChangeSummary } from "./changeSummary";
 import { invalidateBinding } from "./binding";
 import { applyGraphChangesBulk } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";

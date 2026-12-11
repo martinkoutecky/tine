@@ -9,7 +9,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { initParser } from "../render/parse";
-import { backend, type GraphChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphChange } from "../graphAnswers";
 import { appendQueryBlock, applyGraphChange, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
 import { installPageIdentityNavigation, loadSingle, rekeyPageIdentityByPath } from "./workingSet";
 import { baseRevFor, hostHolds, resolveConflict } from "./host/wiring";

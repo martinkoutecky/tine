@@ -1,7 +1,8 @@
 /** Lazy graph-scoped All Pages metrics: one seeded map per metric
  * (seededMap.ts), shared by the panes, seeded while a pane holds it. */
 import { batch, createEffect, createRoot, createSignal, onCleanup } from "solid-js";
-import { backend, type GraphAnswersChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphAnswersChange } from "../graphAnswers";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, readOwned } from "../owned";
 import { observePageMetricsAnswers } from "../graphAnswers";

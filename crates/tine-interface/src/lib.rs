@@ -4,7 +4,7 @@ pub use tine_interface_macros::{command, commands};
 #[cfg(feature = "ts")]
 mod command_types;
 #[cfg(feature = "ts")]
-pub use command_types::{render_commands, CommandSig};
+pub use command_types::{render_ipc, CommandSig, EventSig};
 
 pub mod graph_change_wire;
 pub mod graph_read_wire;

@@ -16,7 +16,8 @@ import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, Publish
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
 import { inFileFormat } from "../convert";
-import { STALE_VERSION, type HostPort, type MailNotice, type MailPage, type PageMail } from "./protocol";
+import { STALE_VERSION, type HostPort } from "./protocol";
+import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
 export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | { kind: "unknown" };

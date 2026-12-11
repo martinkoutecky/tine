@@ -1,69 +1,11 @@
 // Window facade over the page host's commands, and its page-mail event.
 import type { Backend } from "../../backendInterface";
-import type { DiskToken, OwedPage, PublishedNeed, PublishedWait } from "../../ipc.gen";
-import type { PageDto } from "../../types";
+import type { OwedPage, PublishedNeed, PublishedWait } from "../../ipc.gen";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):
  * input sent on it is admitted as stale and becomes a conflict, never a write
  * over text it did not see. Host versions start at 1. */
 export const STALE_VERSION = 0;
-
-export type MailText =
-  /** Exactly the state the window submitted, or a notice-only mail. `rev` (P1)
-   * names the buffer's bytes after a took answer, so the window's baseline can
-   * advance with the text the host took (S5). */
-  | { kind: "unchanged"; rev?: string }
-  | { kind: "no-file" }
-  | { kind: "page"; dto: PageDto }
-  | { kind: "unreadable"; message: string };
-
-export interface MailPage {
-  /** The host version of the buffer. */
-  version: number;
-  conflict: boolean;
-  risk: boolean;
-  /** The last observed disk state (an observation; the DTO's `rev` names the buffer). */
-  disk?: DiskToken | null;
-  text: MailText;
-}
-
-/** Why an admitted request did not take its input (`page_host/mod.rs` `Refusal`). */
-export type AnswerRefusal = "not-held" | "read-failed" | "stale" | "draft-failed";
-
-export interface MailAnswer {
-  id: number;
-  /** The page version the answer leaves. */
-  version: number;
-  /** The request's input became the buffer. */
-  took: boolean;
-  outcome: { kind: "applied" } | { kind: "refused"; reason: AnswerRefusal };
-}
-
-export interface MailNotice {
-  failures: number;
-  saveError: boolean;
-  /** The latest failed save's platform step, a fixed backend literal (never
-   * a path, I-5), and its OS error code, when known (GH #538, Q-P2b-3). */
-  operation: string | null;
-  osError: number | null;
-  draftError: boolean;
-  /** A rename or delete reported as unconfirmed did not happen (Q2). */
-  dropped: boolean;
-  conflictReported: boolean;
-  custodyError: boolean;
-  indexError: boolean;
-  observeError: boolean;
-  twin?: string | null;
-}
-
-export interface PageMail {
-  session: number;
-  key: string;
-  /** None once the host released the page. */
-  page: MailPage | null;
-  answer: MailAnswer | null;
-  notice: MailNotice;
-}
 
 /** The commands the client issues (P1 supplies them as Tauri commands). Every
  * mutating command carries the session and a request id above the host's

@@ -27,7 +27,7 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { installResultsPendingGate } from "../queryResultsEpoch";
 import { onGraphRewriteThaw } from "./graphRewriteState";
-import type { GraphChange } from "../backend";
+import type { GraphChange } from "../graphAnswers";
 import { captureBinding, clearOnBindingInvalidated, bindingCurrent, type Binding } from "../binding";
 import { editingId } from "../editorController";
 import { changed } from "../changeKeys";

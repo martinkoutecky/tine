@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { DiskOrMineChoice } from "./DiskOrMineChoice";
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { holdExternalChange, heldExternalChangeFor, installHeldExternalChangeApplier, clearHeldExternalChanges } from "../conflictPolicy";
-import type { GraphChange } from "../backendTypes";
+import type { GraphChange } from "../graphAnswers";
 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; clearHeldExternalChanges(); document.body.innerHTML = ""; });

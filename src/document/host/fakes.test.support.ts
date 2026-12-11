@@ -5,7 +5,8 @@
 import type { Format, PageDto, PageKind } from "../../types";
 import { HostClient, type AssetWrites, type BaselineRev, type Content, type DocumentPort, type PageFacts } from "./client";
 import type { EditKinds } from "../../editKind";
-import type { HostPort, MailAnswer, MailNotice, MailPage, MailText, PageMail } from "./protocol";
+import type { HostPort } from "./protocol";
+import type { MailAnswer, MailNotice, MailPage, MailText, PageMail } from "../../ipc.gen";
 import type { DiskToken, OwedPage, PageRefusal, PublishedNeed, PublishedRevision } from "../../ipc.gen";
 
 export function page(name: string, text = "", rev?: string | null): PageDto {

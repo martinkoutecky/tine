@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
-import { backend, type GraphAnswersChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphAnswersChange } from "../graphAnswers";
 import { initParser } from "../render/parse";
 import { setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";

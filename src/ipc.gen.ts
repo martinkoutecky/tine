@@ -12,7 +12,18 @@ reason: RenameBlocked, message: string, opens: DialogPage, component: Array<Dial
 export type AliasEdit = { page: string, path: string, journal: boolean, key: string, before: string, after: string | null, };
 export type AliasGroupWire = { aliases: Array<string>, pages: Array<string>, };
 export type Anchor = "block" | "page";
+export type AnswerOutcome = { "kind": "applied" } | { "kind": "refused", 
+/**
+ * Why.
+ */
+reason: AnswerRefusal, };
+export type AnswerRefusal = "not-held" | "read-failed" | "stale" | "draft-failed";
 export type AppPlatform = "android" | "ios" | "desktop";
+export type AssetChangedBatch = { 
+/**
+ * Changed paths relative to the graph's assets directory.
+ */
+paths: Array<string>, binding_generation: number, };
 export type AssetInfo = { name: string, size: number, modified: number | null, };
 export type AssetReadInfo = { length: number, version: string, };
 export type Attr = "content" | "task" | "priority" | "scheduled" | "deadline" | "created_at" | "last_modified_at" | "name" | "journal" | "day" | "namespace" | "used_as_tag" | "key" | "value" | "atom_count";
@@ -183,6 +194,7 @@ export type BoardCardExport = { ix: number, title: string, bg: string | null, ch
 export type CaptureGraphBindingResult = { binding_generation: number, meta: GraphMeta, };
 export type Cardinality = "one" | "many";
 export type CellView = { "k": "none" } | { "k": "marker", raw: string, text: string, } | { "k": "priority", raw: string, text: string, } | { "k": "date", cls: string, text: string, } | { "k": "chips", values: Array<string>, } | { "k": "check", checked: boolean, } | { "k": "inline", text: string, } | { "k": "error", message: string, } | { "k": "plain", text: string, };
+export type ChangeSummary = { rev: string, pages: Array<string>, blocks: Array<string>, linksTo: Array<string>, textTo: Array<string>, tagsTo: Array<string>, tagTableTo: Array<string>, tagTableMembershipTo: Array<string>, refsTo: Array<string>, queryTo: Array<string>, days: boolean, journals: boolean, templates: boolean, props: { [key in string]: Array<string> }, inventoryChanged: boolean, full: boolean, };
 export type Changed = { "kind": "committed", "time": number } | { "kind": "uncommitted" } | { "kind": "history_limit" } | { "kind": "unknown" };
 export type ClipboardAssetFile = { path: string, name: string, size: number, };
 export type ClipboardFileList = { files: Array<ClipboardAssetFile>, skipped: number, truncated: boolean, };
@@ -261,6 +273,7 @@ export type ConflictSource = "sync-copy" | "vcs-markers" | "duplicate-journal" |
 export type CreatedGraph = { root: string, display_root: string, };
 export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
+export type CustomCssChange = { global?: boolean, binding_generation?: number, };
 export type DataHomeNotice = { relocated_to: string | null, volatile: boolean, };
 export type DayMove = { 
 /**
@@ -443,6 +456,54 @@ portable: boolean,
  */
 packaged_by: string | null, };
 export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, };
+export type GraphAnswersChange = { 
+/**
+ * Patchable alias and reference-only inventory entries, when available.
+ */
+inventoryDelta?: PageInventoryDelta, 
+/**
+ * The JSON encoding of the name patch, as accepted by the window's Wasm core.
+ */
+nameDelta?: string, rev: GraphRev, writerSession?: number, inventoryChanged: boolean, blockRefCounts: { [key in string]: number }, 
+/**
+ * Publication invalidations.
+ */
+summary: ChangeSummary, 
+/**
+ * Final metric rows, where a null value removes the row.
+ */
+pageModified: Array<[string, number | null]>, 
+/**
+ * A null batch means the window must seed from a current snapshot.
+ */
+pageBacklinkCounts: Array<[string, number | null]> | null, };
+export type GraphChanged = { binding_generation: number, 
+/**
+ * Omitted on subsequent events from the same publication.
+ */
+answers?: GraphAnswersChange | null, 
+/**
+ * The page file's graph-relative path.
+ */
+path: string, 
+/**
+ * The page's name.
+ */
+name: string, 
+/**
+ * Journal or ordinary page.
+ */
+kind: PageKind, 
+/**
+ * The file is new.
+ */
+created: boolean, 
+/**
+ * The page is gone.
+ */
+removed: boolean, };
+export type GraphChangedBulk = { changes: Array<GraphChanged>, binding_generation: number, answers: GraphAnswersChange | null, };
+export type GraphConfigChange = { config_problem: ConfigProblem | null, binding_generation: number, meta: GraphMeta, };
 export type GraphFolderPickResult = { status: string, path: string | null, };
 export type GraphMeta = { 
 /**
@@ -640,7 +701,9 @@ logbook_enabled_in_all_blocks: boolean,
  */
 guide_announced: boolean, };
 export type GraphRev = string;
+export type GraphVerificationProgress = { operationId: string, processed: number, total: number, };
 export type GraphVerificationReport = { text: string, suggestedFileName: string, totalFiles: number, totalBytes: number, aggregateDigest: string | null, complete: boolean, };
+export type GraphWatchStatus = { message: string, binding_generation: number, };
 export type GuideCopyResult = { name: string, created: boolean, created_pages: Array<string>, skipped_pages: Array<string>, copied_assets: Array<string>, };
 export type GuidePage = { title: string, markdown: string, page: import("./types").PageDto, };
 export type Highlight = { id: string, page: number, position: Position, color: string, 
@@ -774,6 +837,107 @@ published_rev: GraphRev | null, } | { "kind": "already_current", meta: GraphMeta
  */
 published_rev: GraphRev | null, } | { "kind": "focused_existing", window_label: string, };
 export type LocalClock = { offset_minutes: number, unix_ms: number, };
+export type MailAnswer = { 
+/**
+ * The request id answered.
+ */
+id: number, 
+/**
+ * The page version the answer leaves.
+ */
+version: number, 
+/**
+ * The request's input became the buffer.
+ */
+took: boolean, 
+/**
+ * Applied or refused, with the reason.
+ */
+outcome: AnswerOutcome, };
+export type MailNotice = { 
+/**
+ * Consecutive failed saves.
+ */
+failures: number, 
+/**
+ * The latest save failed.
+ */
+saveError: boolean, 
+/**
+ * The latest failed save's platform step, a fixed literal such as
+ * `renameat2(RENAME_NOREPLACE)` (GH #538; never a path, I-5), and its
+ * OS error code, when the filesystem named them. The window shows both
+ * in the save-failure toast (Q-P2b-3).
+ */
+operation: string | null, osError: number | null, 
+/**
+ * The latest draft write failed.
+ */
+draftError: boolean, 
+/**
+ * A rename or delete reported Uncertain to its caller later ended with
+ * its draft durably absent: it did not happen (Q2).
+ */
+dropped: boolean, 
+/**
+ * The conflict has been reported to the window.
+ */
+conflictReported: boolean, 
+/**
+ * A trash payload's custody could not be settled.
+ */
+custodyError: boolean, 
+/**
+ * The page's index publication failed a third time; it keeps retrying
+ * (§5). Search and references may lag the file meanwhile.
+ */
+indexError: boolean, 
+/**
+ * The page's file could not be read three times running after a
+ * watcher change; the driver keeps
+ * retrying, and the notice clears once a read succeeds (§5, §7).
+ */
+observeError: boolean, 
+/**
+ * Another page file claims this page's name or could own it unreadably
+ * (the creating save's owner checks, §3.2, Q9): it failed creation, or appeared beside
+ * it. Cleared once a later save publishes.
+ */
+twin?: string | null, };
+export type MailPage = { 
+/**
+ * The host version of the buffer.
+ */
+version: number, 
+/**
+ * The buffer conflicts with the file on disk.
+ */
+conflict: boolean, 
+/**
+ * The buffer is not known durable on disk.
+ */
+risk: boolean, 
+/**
+ * The last observed disk state: what Keep mine resolves against.
+ */
+disk?: DiskToken | null, 
+/**
+ * The buffer's text.
+ */
+text: MailText, };
+export type MailText = { "kind": "unchanged", 
+/**
+ * The buffer's revision.
+ */
+rev?: FileRev | null, } | { "kind": "no-file" } | { "kind": "page", 
+/**
+ * The parsed page.
+ */
+dto: import("./types").PageDto, } | { "kind": "unreadable", 
+/**
+ * The parse error.
+ */
+message: string, };
 export type MarkerConflictDiff = { 
 /**
  * Label from the `<<<<<<<` line (git: the ref; Fossil: a sentence).
@@ -894,6 +1058,12 @@ export type Orphan = { id: string, old_root: string | null, };
 export type OwedPage = { key: string, version: number, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
+export type OwnerFlushRequest = { id: number, page: string, all: boolean, binding_generation: number, };
+export type OwnerPageRename = { old: string, name: string, 
+/**
+ * Null for reference-only pages and fileless namespace parents.
+ */
+path: string | null, kind: PageKind, report: RenameReport, binding_generation: number, };
 export type OwnerProtectionIssue = { reason: "permissions" | "namespace" | "lock" | "handover", details: string, repairable: boolean, instructions: "permissions" | "flatpak" | "access" | "windows-access", command: string, };
 export type PageDto = { 
 /**
@@ -960,6 +1130,7 @@ date_key: number | null,
 path: string, };
 export type PageId = string;
 export type PageInput = import("./types").PageDto;
+export type PageInventoryDelta = { keys: Array<string>, entries: Array<PageInventoryEntryWire>, };
 export type PageInventoryEntryWire = { 
 /**
  * `tine_names::page_key(name)`: the frontend looks names up by this key only.
@@ -1013,6 +1184,27 @@ export type PageInventoryWire = { entries: Array<PageInventoryEntryWire>,
  */
 unreadable: Array<string>, };
 export type PageKind = "journal" | "page";
+export type PageMail = { 
+/**
+ * The window session it is for (0: none, never current).
+ */
+session: number, 
+/**
+ * The page key.
+ */
+key: string, 
+/**
+ * The page's state, None once the host released it.
+ */
+page: MailPage | null, 
+/**
+ * The answer to the window's latest request, if any.
+ */
+answer: MailAnswer | null, 
+/**
+ * Save and draft status.
+ */
+notice: MailNotice, };
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
 export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
@@ -1961,6 +2153,24 @@ export type WindowGeometry = { x: number, y: number, width: number, height: numb
 export type WorkspaceFrontendStage = "prepare-done" | "open-called" | "open-returned" | "document-ready" | "bootstrap-done" | "focus-called" | "focus-done" | "failed";
 export type WorkspaceSaveOutcome = "durable" | "published-unsynced";
 
+export interface Events {
+  "asset-changed": AssetChangedBatch;
+  "conflicts-changed": null;
+  "graph-changed": GraphChanged;
+  "graph-changed-bulk": GraphChangedBulk;
+  "graph-config-changed": GraphConfigChange;
+  "graph-custom-css-changed": CustomCssChange;
+  "graph-open-owner-waiting": string;
+  "graph-open-waiting": string;
+  "graph-rescan-complete": number;
+  "graph-verification-progress": GraphVerificationProgress;
+  "graph-watch-refused": GraphWatchStatus;
+  "graph-watch-restored": GraphWatchStatus;
+  "owner-flush-request": OwnerFlushRequest;
+  "owner-page-renamed": OwnerPageRename;
+  "page-mail": PageMail;
+}
+
 export interface Commands {
   add_defender_exclusion: { args: Record<string, never>; result: ExclusionOutcome };
   app_architecture: { args: Record<string, never>; result: string };
@@ -2229,6 +2439,9 @@ export type ByHandCommand =
 
 export abstract class NativePassThrough {
   protected abstract call<K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>): Promise<Commands[K]["result"]>;
+  protected async onEvent<E extends keyof Events>(event: E, cb: (payload: Events[E]) => void): Promise<() => void> {
+    return (await import("@tauri-apps/api/event")).listen<Events[E]>(event, (e) => cb(e.payload));
+  }
   addDefenderExclusion() { return this.call("add_defender_exclusion"); }
   appArchitecture() { return this.call("app_architecture"); }
   appPlatform() { return this.call("app_platform"); }
@@ -2405,6 +2618,19 @@ export abstract class NativePassThrough {
   vcsMarkerConflictDiff(path: IpcPayload<"vcs_marker_conflict_diff">["path"]) { return this.call("vcs_marker_conflict_diff", { path }); }
   verifyPluginRegistry(indexJson: IpcPayload<"verify_plugin_registry">["indexJson"], signatureB64: IpcPayload<"verify_plugin_registry">["signatureB64"]) { return this.call("verify_plugin_registry", { indexJson, signatureB64 }); }
   watcherLatencyRecent() { return this.call("watcher_latency_recent"); }
+  onAssetChanged(cb: (payload: Events["asset-changed"]) => void) { return this.onEvent("asset-changed", cb); }
+  onConflictsChanged(cb: () => void) { return this.onEvent("conflicts-changed", () => cb()); }
+  onGraphChanged(cb: (payload: Events["graph-changed"]) => void) { return this.onEvent("graph-changed", cb); }
+  onGraphChangedBulk(cb: (payload: Events["graph-changed-bulk"]) => void) { return this.onEvent("graph-changed-bulk", cb); }
+  onGraphConfigChanged(cb: (payload: Events["graph-config-changed"]) => void) { return this.onEvent("graph-config-changed", cb); }
+  onCustomCssChanged(cb: (payload: Events["graph-custom-css-changed"]) => void) { return this.onEvent("graph-custom-css-changed", cb); }
+  onGraphOpenOwnerWaiting(cb: (payload: Events["graph-open-owner-waiting"]) => void) { return this.onEvent("graph-open-owner-waiting", cb); }
+  onGraphOpenWaiting(cb: (payload: Events["graph-open-waiting"]) => void) { return this.onEvent("graph-open-waiting", cb); }
+  onGraphRescanComplete(cb: (payload: Events["graph-rescan-complete"]) => void) { return this.onEvent("graph-rescan-complete", cb); }
+  onGraphVerificationProgress(cb: (payload: Events["graph-verification-progress"]) => void) { return this.onEvent("graph-verification-progress", cb); }
+  onOwnerFlushRequest(cb: (payload: Events["owner-flush-request"]) => void) { return this.onEvent("owner-flush-request", cb); }
+  onOwnerPageRenamed(cb: (payload: Events["owner-page-renamed"]) => void) { return this.onEvent("owner-page-renamed", cb); }
+  onPageMail(cb: (payload: Events["page-mail"]) => void) { return this.onEvent("page-mail", cb); }
 }
 
 export const COMMAND_POLICY = {

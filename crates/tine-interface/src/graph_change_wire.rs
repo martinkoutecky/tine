@@ -7,6 +7,7 @@ use tine_store::ChangeKind;
 
 /// One active page a publication created, changed or removed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GraphChange {
     /// The page file's graph-relative path.
     pub path: String,

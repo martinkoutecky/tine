@@ -10,7 +10,7 @@ import { currentDayKey, journalTitle, localDayKey } from "../journal";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { pageIdentityKey } from "../pageIdentity";
-import type { ChangeSummary } from "../backendTypes";
+import type { ChangeSummary } from "../changeSummary";
 import type { JournalFeedPage, PageRead } from "../types";
 
 beforeAll(initParser);

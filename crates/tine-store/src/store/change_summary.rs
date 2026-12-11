@@ -300,6 +300,7 @@ impl UnlinkedTarget {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ChangeSummary {
     rev: String,

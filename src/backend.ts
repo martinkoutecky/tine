@@ -9,7 +9,6 @@ import { renderStallSnapshot, clearRenderStalls } from "./renderStalls";
 import { orderedLane } from "./orderedWrites";
 import { trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
-import type { GraphVerificationProgress } from "./graphVerification";
 import type { PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
 import type { PageKind, MergeDecision } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
@@ -47,9 +46,8 @@ import type { AliasOpenRefusal, Backend, ConfirmOptions } from "./backendInterfa
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
-export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange, PreparedGraphFolder } from "./backendTypes";
-import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
-import type { PageMail } from "./document";
+export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, PreparedGraphFolder } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields } from "./backendTypes";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -208,7 +206,8 @@ class TauriBackend extends NativePassThrough implements Backend {
   openGraphWindow(path: string) {
     return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }
-  readonly tineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.on<void>("tine-link-pending", cb));
+  readonly tineLinks = nativeTineLinks(this.call.bind(this), async (cb: (payload: void) => void) =>
+    (await import("@tauri-apps/api/event")).listen<void>("tine-link-pending", (event) => cb(event.payload)));
   async bindCaptureGraph() {
     const result = await this.call("capture_graph_binding");
     this.bindingGeneration = result.binding_generation;
@@ -255,9 +254,6 @@ class TauriBackend extends NativePassThrough implements Backend {
     dropDisplayedFor({ path }); // the name lives on in its other files
     return this.call("page_delete_file", { session, path, baseRev });
   }
-  onPageMail(cb: (mail: PageMail) => void) { return this.on("page-mail", cb); }
-  onGraphOpenWaiting(cb: (saving: string) => void) { return this.on("graph-open-waiting", cb); }
-  onGraphOpenOwnerWaiting(cb: (progress: string) => void) { return this.on("graph-open-owner-waiting", cb); }
   copyGuideIntoGraph(title: string) {
     return this.call("copy_guide_into_graph", { title });
   }
@@ -443,10 +439,6 @@ class TauriBackend extends NativePassThrough implements Backend {
   ) {
     return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
   }
-  async onConflictsChanged(cb: () => void): Promise<() => void> {
-    const { listen } = await import("@tauri-apps/api/event");
-    return listen("conflicts-changed", () => cb());
-  }
   importAsset(path: string, name: string | undefined, bindingGeneration: number) {
     return this.assetCall("import_asset", { path, name }, bindingGeneration);
   }
@@ -546,22 +538,14 @@ class TauriBackend extends NativePassThrough implements Backend {
   rollbackPdfAreaImage(pdf: string, page: number, id: string, stamp: number, bindingGeneration: number) {
     return this.assetCall("rollback_pdf_area_image", { pdf, page, id, stamp }, bindingGeneration);
   }
-  private async on<T>(event: string, cb: (payload: T) => void): Promise<() => void> {
-    return (await import("@tauri-apps/api/event")).listen<T>(event, (e) => cb(e.payload));
-  }
-  onGraphChanged(cb: (c: GraphChange) => void) { return this.on("graph-changed", cb); }
-  onOwnerFlushRequest(cb: (request: { id: number; page: string; all?: boolean; binding_generation: number }) => void) { return this.on("owner-flush-request", cb); }
-  onOwnerPageRenamed(cb: (rename: import("./types").OwnerPageRename) => void) { return this.on("owner-page-renamed", cb); }
-  onGraphChangedBulk(cb: (bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }) => void) { return this.on("graph-changed-bulk", cb); }
-  async onGraphWatchStatus(cb: (status: { refused: boolean; message: string; binding_generation?: number }) => void) {
-    const [a, b] = await Promise.all([true, false].map((refused) => this.on<{ message: string }>(`graph-watch-${refused ? "refused" : "restored"}`, (p) => cb({ ...p, refused }))));
+  async onGraphWatchStatus(cb: Parameters<NonNullable<Backend["onGraphWatchStatus"]>>[0]) {
+    const [a, b] = await Promise.all([
+      this.onEvent("graph-watch-refused", (payload) => cb({ ...payload, refused: true })),
+      this.onEvent("graph-watch-restored", (payload) => cb({ ...payload, refused: false })),
+    ]);
     return () => { a(); b(); };
   }
-  onGraphRescanComplete(cb: (sequence: number) => void) { return this.on("graph-rescan-complete", cb); }
   rescanGraphNow(rebuild?: boolean) { return this.call("rescan_graph_now", rebuild ? { rebuild: true } : undefined); }
-  onAssetChanged(cb: (batch: AssetChangedBatch) => void) { return this.on("asset-changed", cb); }
-  onGraphConfigChanged(cb: (change: GraphConfigChange) => void) { return this.on("graph-config-changed", cb); }
-  onCustomCssChanged(cb: (change: CustomCssChange) => void) { return this.on("graph-custom-css-changed", cb); }
   restoreBackup(id: string, _kind: "replace-page", consumedLastId: number) {
     return this.call(
       "restore_backup", { id, consumedLastId });
@@ -576,7 +560,6 @@ class TauriBackend extends NativePassThrough implements Backend {
     clearRenderStalls();
     return this.call("clear_diagnostics");
   }
-  onGraphVerificationProgress(cb: (progress: GraphVerificationProgress) => void) { return this.on("graph-verification-progress", cb); }
   diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields: DiagnosticFrontendFields = {}) {
     return this.call("diagnostic_frontend_event", { kind, ...fields });
   }

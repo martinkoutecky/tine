@@ -4,7 +4,7 @@
 import { batch, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { clearOnBindingInvalidated } from "./binding";
-import type { ChangeSummary } from "./backendTypes";
+import type { ChangeSummary } from "./changeSummary";
 import { graphEpoch } from "./graphSession";
 import { pageIdentityKey } from "./pageIdentity";
 import { refreshReadsIdle } from "./refreshReads";

@@ -8,7 +8,7 @@ import { applyChangeSummary } from "../../changeSummary";
 import { bumpGraphEpoch } from "../../graphSession";
 import { resetStore } from "../../document";
 import { startEditing, endEdit } from "../../editorController";
-import type { ChangeSummary } from "../../backendTypes";
+import type { ChangeSummary } from "../../changeSummary";
 import type { BlockDto, RefGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";

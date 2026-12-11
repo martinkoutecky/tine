@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 import { InlineText } from "../render/inline";
 import { EmbedMacro } from "../render/EmbedMacro";
 import { SidebarFavorites } from "./SidebarFavorites";
-import type { ChangeSummary } from "../backendTypes";
+import type { ChangeSummary } from "../changeSummary";
 import type { BlockDto, RefGroup } from "../types";
 
 const id = "33333333-3333-4333-8333-333333333333";

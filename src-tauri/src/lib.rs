@@ -30,6 +30,7 @@ mod device_io;
 mod drafts;
 #[cfg(test)]
 mod edit_kind_guard_tests;
+mod event_surface;
 #[cfg(desktop)]
 mod experiment_config_seed;
 mod external_pdf;

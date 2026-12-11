@@ -50,6 +50,13 @@ pub(crate) fn log_edit_kinds(page: &str, kinds: &[EditKind]) {
     }
 }
 
+const PAGE_MAIL: &str = "page-mail";
+
+#[cfg(test)]
+pub(crate) fn page_mail_event_signature() -> tine_interface::EventSig {
+    tine_interface::EventSig::new::<PageMail>(PAGE_MAIL, Some("onPageMail"))
+}
+
 /// Where page mail goes: the window that owns the binding (`label`). An
 /// adopting window retargets it (`PageHost::retarget`, S2).
 pub(crate) fn page_mail_sink(
@@ -58,7 +65,7 @@ pub(crate) fn page_mail_sink(
 ) -> impl FnMut(PageMail) + Send + 'static {
     use tauri::Emitter;
     move |mail| {
-        let _ = app.emit_to(label.as_str(), "page-mail", mail);
+        let _ = app.emit_to(label.as_str(), PAGE_MAIL, mail);
     }
 }
 

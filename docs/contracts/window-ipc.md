@@ -21,11 +21,15 @@ registration ends in `{}`, which forwards an empty object.
 The native methods issue one call and return its promise. Ordering,
 graph-binding leases, refresh tracking, error translation, and diagnostics
 pass through the common native dispatch. Handwritten methods handle window
-policy such as search sequencing, byte limits, provenance callbacks, events,
+policy such as search sequencing, byte limits, provenance callbacks,
 and file consent. The interface declarations in `backendInterface.ts` carry the
 window's stricter inputs, projected reads, browser result variants, and
 optional capabilities. Published exports and the browser preview use the
 same surface with their own answers and refusals.
+
+The Rust registry in `src-tauri/src/event_surface.rs` generates `Events` and
+the direct native listeners in `NativePassThrough`. The page-mail registration
+lives beside its emitter in `page_commands.rs` and joins the same registry.
 
 The ordered lane sequences request-ID-bearing `page_open`, `page_submit`,
 `page_move`, `page_discard`, and `page_close`. A resolved refusal means the

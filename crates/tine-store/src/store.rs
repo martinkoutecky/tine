@@ -392,6 +392,7 @@ struct Snapshot {
 }
 
 mod answer_changes;
+pub use answer_changes::GraphAnswers;
 mod asset_inventory;
 // Unix only: the fixture is a FIFO.
 #[cfg(all(test, unix))]

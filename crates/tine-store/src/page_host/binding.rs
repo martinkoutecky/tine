@@ -124,6 +124,7 @@ impl DiskToken {
 
 /// A page's text in a mail.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum MailText {
     /// Exactly the state the window submitted (R3), or a notice-only mail.
@@ -131,6 +132,7 @@ pub enum MailText {
     /// baseline advances with the text the host took (S5).
     Unchanged {
         /// The buffer's revision.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
         rev: Option<FileRev>,
     },
     /// The page has no file.
@@ -138,6 +140,7 @@ pub enum MailText {
     /// The page's bytes, parsed.
     Page {
         /// The parsed page.
+        #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").PageDto"))]
         dto: Box<PageDto>,
     },
     /// Bytes the parser cannot take (they stay the host's buffer).
@@ -149,6 +152,7 @@ pub enum MailText {
 
 /// The host's state of one page, as mailed.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailPage {
     /// The host version of the buffer.
@@ -158,6 +162,7 @@ pub struct MailPage {
     /// The buffer is not known durable on disk.
     pub risk: bool,
     /// The last observed disk state: what Keep mine resolves against.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub disk: Option<DiskToken>,
     /// The buffer's text.
     pub text: MailText,
@@ -165,6 +170,7 @@ pub struct MailPage {
 
 /// A request's typed outcome.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum AnswerOutcome {
     /// The host applied it (Open and Discard apply without taking input).
@@ -178,6 +184,7 @@ pub enum AnswerOutcome {
 
 /// The answer to the window's latest request on a page.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailAnswer {
     /// The request id answered.
@@ -192,6 +199,7 @@ pub struct MailAnswer {
 
 /// A page's save and draft status for the window's indicators.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailNotice {
     /// Consecutive failed saves.
@@ -223,11 +231,13 @@ pub struct MailNotice {
     /// Another page file claims this page's name or could own it unreadably
     /// (the creating save's owner checks, §3.2, Q9): it failed creation, or appeared beside
     /// it. Cleared once a later save publishes.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub twin: Option<String>,
 }
 
 /// `page-mail` (§3.3). The window checks `session` before applying anything.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PageMail {
     /// The window session it is for (0: none, never current).

@@ -1,9 +1,13 @@
 /** Per-graph publication evidence. Receiving stages keys; the existing refresh
  * gates release them after publication. */
 import { clearOnBindingInvalidated, graphScopedSignal } from "./binding";
-import type { ChangeSummary } from "./backendTypes";
+import type { ChangeSummary as NativeChangeSummary } from "./ipc.gen";
 import { graphEpoch } from "./graphSession";
 import { stageChangeKeys } from "./changeKeys";
+
+type SummaryHints = "textTo" | "tagsTo" | "tagTableTo" | "tagTableMembershipTo" | "refsTo" | "queryTo" | "days" | "journals" | "templates";
+/** Readers can conservatively invalidate a family when its publication omits a hint. */
+export type ChangeSummary = Omit<NativeChangeSummary, SummaryHints> & Partial<Pick<NativeChangeSummary, SummaryHints>>;
 
 let epoch = -1;
 let revision: bigint | undefined;

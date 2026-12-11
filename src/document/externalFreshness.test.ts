@@ -4,13 +4,14 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEffect, createRoot } from "solid-js";
 import { initParser } from "../render/parse";
-import { backend, type GraphChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphChange } from "../graphAnswers";
 import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, resetStore, setRaw } from "./index";
 import { doc } from "./model";
 import { flushChangeKeys, fullChangeKeyFlushCount, changed as changedKey } from "../changeKeys";
 import { applyGraphAnswers } from "../graphAnswers";
 import { resultsEpoch } from "../queryResultsEpoch";
-import type { GraphAnswersChange } from "../backend";
+import type { GraphAnswersChange } from "../graphAnswers";
 import { setToasts, toasts } from "../toasts";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import type { BlockDto, PageDto } from "../types";

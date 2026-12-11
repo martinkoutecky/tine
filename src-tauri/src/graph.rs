@@ -564,7 +564,7 @@ fn claim_owner(
             told = Some(progress.to_string());
             let _ = app.emit_to(
                 window_label,
-                "graph-open-owner-waiting",
+                crate::event_surface::GRAPH_OPEN_OWNER_WAITING,
                 progress.to_string(),
             );
         },
@@ -628,7 +628,7 @@ fn load_graph_with_relocation(
             crate::debug::diag("graph-open-waits-for-a-retiring-graph");
             let _ = app.emit_to(
                 window_label,
-                "graph-open-waiting",
+                crate::event_surface::GRAPH_OPEN_WAITING,
                 saving.display().to_string(),
             );
         },

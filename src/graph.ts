@@ -6,7 +6,8 @@ import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./re
 import { askAliasDialog } from "./renameAliasDialog";
 import { applyHelperEdits, mergeContested, moveDayNotes, type AppliedEdits, type HelperEdit, type MovedDayNotes } from "./renameHelpers";
 import { refreshRootRecovery } from "./rootRecoveryState";
-import { backend, type CustomCssChange, type GraphConfigChange } from "./backend";
+import { backend } from "./backend";
+import type { CustomCssChange, GraphConfigChange } from "./ipc.gen";
 import { captureBinding, bindingCurrent } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch } from "./graphSession";
@@ -83,7 +84,8 @@ export async function changeJournalTitleFormat(format: string): Promise<void> {
  * data refresh: readers of settings read
  * `graphMeta` reactively, and the store's publication of the same change
  * carries the change summary (full when a build-relevant setting moved). */
-export function applyGraphConfigChange(change: GraphConfigChange): void {
+export function applyGraphConfigChange(change: Pick<GraphConfigChange, "binding_generation">
+  & Partial<Pick<GraphConfigChange, "config_problem">> & { meta: GraphMeta }): void {
   const previous = graphMeta();
   if (!previous || previous.root !== change.meta.root
       || captureBinding().backendGeneration !== change.binding_generation) return;

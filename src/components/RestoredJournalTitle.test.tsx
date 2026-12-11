@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { flushPage, resetStore } from "../document";
-import type { PageMail } from "../document/host/protocol";
+import type { PageMail } from "../ipc.gen";
 import { bindHost } from "../document/host/wiring";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";

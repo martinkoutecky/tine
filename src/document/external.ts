@@ -1,9 +1,9 @@
 import { msg } from "../i18n";
-import { applyGraphAnswers } from "../graphAnswers";
+import { applyGraphAnswers, type GraphChange, type GraphChangesBulk } from "../graphAnswers";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
 import { releaseOutsideChange } from "../changeKeys";
-import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
+import { backend } from "../backend";
 import { captureBinding, bindingCurrent } from "../binding";
 import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
@@ -80,7 +80,7 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
  *  or holds are applied (each through the same per-page decision), the journal
  *  feed restarts at most once, and one summary toast replaces per-page work.
  *  Cost O(changes) plus one page read per loaded or shown page. */
-export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }): Promise<void> {
+export async function applyGraphChangesBulk(bulk: GraphChangesBulk): Promise<void> {
   const binding = captureBinding();
   if (bulk.binding_generation !== undefined && bulk.binding_generation !== binding.backendGeneration) return;
   const previous = changeSummary();

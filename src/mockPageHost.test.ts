@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PageMail } from "./document";
+import type { PageMail } from "./ipc.gen";
 import { RetiredGraph, type MockGraphSession } from "./mockGraph";
 import { mockPageHost, type PageHostGraph } from "./mockPageHost";
 import type { PageDto } from "./types";

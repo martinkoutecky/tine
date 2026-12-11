@@ -26,10 +26,11 @@ mod tests {
 
     #[test]
     fn ipc_types_are_current() {
-        let file = tine_interface::render_commands(
+        let file = tine_interface::render_ipc(
             crate::command_signatures(),
             KNOWN_COMMANDS,
             crate::COMMAND_POLICY,
+            crate::event_surface::signatures(),
         );
         let (_, commands) = file.split_once("export interface Commands {\n").unwrap();
         let (typed, by_hand) = commands

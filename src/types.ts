@@ -1,6 +1,6 @@
 // Window models and shared wire type exports.
 
-import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageInventoryEntryWire, PageKind, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, RenameReport, TemplateDto as NativeTemplateDto } from "./ipc.gen";
+import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, TemplateDto as NativeTemplateDto } from "./ipc.gen";
 export type {
   BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, Format, PageKind,
   PageReadSource, ReferenceBlockEvidence, ReferenceKind, ReferenceOccurrence, Served,
@@ -26,17 +26,6 @@ export type PageRead = Omit<PageWire, keyof NativePageDto | "proposed"> & PageDt
 export type JournalDayAnswer = WindowRead<Commands["journal_day"]["result"]>;
 export type JournalFeedPage = WindowRead<Commands["journal_feed_page"]["result"]>;
 
-/** An owner-side rename uses the same refresh as the window's own rename. */
-export interface OwnerPageRename {
-  old: string;
-  name: string;
-  /** Null for a reference-only source or fileless namespace parent. */
-  path: string | null;
-  kind: PageKind;
-  report: RenameReport;
-  binding_generation: number;
-}
-
 /** Rewrite refusals read by the window's recovery and notice handlers. */
 export type RenameRefusal =
   | RenameBlocked
@@ -52,15 +41,6 @@ export type RenameRefusal =
 export type AliasDialogOffer = Extract<RenameOffer, { kind: "alias" }>;
 export type DayMoveOffer = Extract<RenameOffer, { kind: "dayMove" }>;
 export type ContestedOffer = Extract<RenameOffer, { kind: "contested" }>;
-
-/** What one publication changed in the `page_inventory` answer when no page
- *  file claimed or released a name (cost-model audit 2026-11-02, row 1): drop
- *  the alias and reference-only entries of `keys`, then add `entries` (only
- *  alias and reference-only entries; `existing` ones never travel here). */
-export interface PageInventoryDelta {
-  keys: string[];
-  entries: PageInventoryEntryWire[];
-}
 
 export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<CompletionPageEntry, "match_class">>;
 

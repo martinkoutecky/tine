@@ -92,7 +92,7 @@ export async function renamePageOnDisk(
 
 /** A CLI rename is already published by this window's page host. Reuse the
  * same working-set and navigation refresh as a rename initiated here. */
-export async function applyOwnerPageRename(rename: import("../types").OwnerPageRename): Promise<void> {
+export async function applyOwnerPageRename(rename: import("../ipc.gen").OwnerPageRename): Promise<void> {
   await refreshAfterRename(rename.old, undefined, rename.report);
 }
 

@@ -18,7 +18,7 @@ import { redo, undo } from "../history";
 import { runSequence } from "./planner";
 import { createMemo, createRoot } from "solid-js";
 import type { PageDto } from "../../types";
-import type { PageMail } from "./protocol";
+import type { PageMail } from "../../ipc.gen";
 import type { PageRefusal, PublishedRevision } from "../../ipc.gen";
 import { buildPeer, NativePeer, random, semantics, TARGET, type NativeImage, type NativeReply } from "./nativeConformance.test.support";
 
