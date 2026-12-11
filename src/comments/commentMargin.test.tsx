@@ -12,7 +12,7 @@ import type { BlockDto } from "../types";
 import { endEdit } from "../editorController";
 import { commentMarginHidden, forceCommentMarginShown } from "./commentMarginPref";
 import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
-import { commentAndEdit, createComment } from "./commentActions";
+import { createComment } from "./commentActions";
 import { setToasts, toasts } from "../toasts";
 import { PageView } from "../components/Page";
 import { paneRouter } from "../navigation/panes";
@@ -81,7 +81,7 @@ describe("a comment is never written into something invisible", () => {
     expect(commentMarginHidden()).toBe(false);
     expect(localStorage.getItem(KEY)).toBeNull();
     setCommentMarginVisible(false);
-    expect(commentAndEdit("p", "Discuss these words", 0, 7)).not.toBeNull();
+    expect(createComment("p", "Discuss these words", 0, 7, { surface: null })).not.toBeNull();
     expect(commentMarginHidden()).toBe(false);
   });
 

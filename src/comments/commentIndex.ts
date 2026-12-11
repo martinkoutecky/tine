@@ -17,7 +17,7 @@
 // page holds, and subscribes nothing per block.
 
 import { createContext, createMemo, createRoot, createSignal, onCleanup, untrack, useContext, type Accessor } from "solid-js";
-import { formatForPage, node as docNode, onPageRawChanged, someBlockInTrees, threadRootOf } from "../document";
+import { formatForPage, node as docNode, onPageRawChanged, someBlockInTrees, threadRootsOf } from "../document";
 import { commentChildOf, NO_COMMENT_CHILDREN, sameChild, type CommentChild, type CommentChildren } from "./commentChildren";
 import type { Format } from "../types";
 
@@ -36,12 +36,6 @@ export interface CommentIndex {
   /** Parents of thread roots, in source outline order. Shares the membership
    * scan; reading is O(1), including parents hidden by collapsed ancestors. */
   parents(): readonly string[];
-  /** Open thread roots strictly below `id`'s direct children (a direct child's
-   * thread is the block's own entry). 0 when `id` is itself in a thread, since
-   * nothing below a comment is a root. O(roots × depth). */
-  openBelow(id: string): number;
-  /** The same roots as `openBelow`, in file order (the unread count reads their threads). */
-  openRootsBelow(id: string): readonly string[];
 }
 
 interface Watcher { notify: () => void; value: Accessor<CommentChildren>; dispose: () => void; leases: number }
@@ -118,8 +112,8 @@ export function createCommentIndex(trees: Accessor<readonly string[]>): CommentI
       const previousParents = byParent;
       if (previous.size !== found.size || [...found.keys()].some(id => !previous.has(id))) membersChanged();
       comments = found; byParent = parents; treeRoots = new Set(ids); above = ancestors;
-      // The one root predicate (`threadRootOf`), asked once per comment.
-      rootList = [...found.values()].filter(entry => threadRootOf(entry.id, formatOf(docNode(entry.id)!.page)) === entry.id);
+      const roots = threadRootsOf(found.keys());
+      rootList = [...found.values()].filter(({ id }) => roots.get(id) === id);
       rootParents = [...new Set(rootList.map(entry => docNode(entry.id)!.parent!))]
         .sort((a, b) => positions.get(a)! - positions.get(b)!);
       for (const [parent, entries] of previousParents) {
@@ -150,21 +144,6 @@ export function createCommentIndex(trees: Accessor<readonly string[]>): CommentI
     });
   });
 
-  /** Open thread roots strictly below `id`'s direct children, in file order. O(roots × depth). */
-  const openRootsBelow = (id: string): readonly string[] => {
-    scan(); scanned(); revision();
-    return untrack(() => {
-      const roots: string[] = [];
-      for (const root of rootList) {
-        if (root.resolved) continue;
-        const parent = docNode(root.id)?.parent ?? null;
-        if (parent === id) continue;
-        for (let at = parent; at !== null; at = docNode(at)?.parent ?? null) if (at === id) { roots.push(root.id); break; }
-      }
-      return roots;
-    });
-  };
-
   return {
     covers,
     childrenOf(parentId) {
@@ -190,8 +169,6 @@ export function createCommentIndex(trees: Accessor<readonly string[]>): CommentI
     isComment: id => { scan(); members(); return untrack(() => comments.has(id)); },
     roots: () => { scan(); scanned(); revision(); return rootList; },
     parents: () => { scan(); scanned(); return rootParents; },
-    openBelow: id => openRootsBelow(id).length,
-    openRootsBelow,
   };
 }
 
@@ -236,6 +213,26 @@ export function createCommentIndexFor(id: Accessor<string | null>): Accessor<Com
   return createMemo(() => {
     const k = key();
     return k === null ? null : k === SCOPE ? scope! : treeIndex(k);
+  });
+}
+
+/** Open roots strictly below the block's direct threads, in file order.
+ * One O(roots × depth) read per folded badge, shared by both counts. */
+export function createFoldedOpenRoots(id: Accessor<string | null>): Accessor<readonly string[]> {
+  const index = createCommentIndexFor(id);
+  return createMemo(() => {
+    const folded = id();
+    const roots = folded === null ? [] : index()?.roots() ?? [];
+    return untrack(() => {
+      const open: string[] = [];
+      for (const root of roots) {
+        if (root.resolved) continue;
+        const parent = docNode(root.id)?.parent ?? null;
+        if (parent === folded) continue;
+        for (let at = parent; at !== null; at = docNode(at)?.parent ?? null) if (at === folded) { open.push(root.id); break; }
+      }
+      return open;
+    });
   });
 }
 

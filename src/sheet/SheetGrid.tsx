@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
+import { noteRenderedCommentCell } from "../comments";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { sheetClickOffset, sheetCellMenu } from "./interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
@@ -809,6 +810,7 @@ function SheetBlock(props: {
   };
   const bodyRef = (el: HTMLDivElement) => {
     contentRef = el;
+    noteRenderedCommentCell(el, () => props.cell);
     props.bodyRef?.(el);
   };
   const onNestedMouseDown = (e: MouseEvent) => {

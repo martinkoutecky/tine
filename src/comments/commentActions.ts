@@ -5,11 +5,11 @@
 // undo step: no new write path.
 
 import { batch } from "solid-js";
-import { blockWritable, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, setCollapsedBlocks, withUndoUnit } from "../document";
+import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, setCollapsedBlocks, threadRootOf, withUndoUnit, type Node } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
-import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY } from "./comments";
+import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY, type QuoteSelector } from "./comments";
 import { locateRenderedSelection, type LocatedRenderedSelection } from "../render";
 import { facetsOf } from "../render/facets";
 import { splitProps, BUILTIN_HIDE } from "../text";
@@ -19,17 +19,18 @@ import { revealCommentMargin, hasPendingReplyDraft } from "./commentMargin";
 import { commentAuthorName } from "./commentIdentity";
 import { runWithCommentName } from "./commentNamePrompt";
 import { selectionOf } from "../windowRealm";
+import { cellOwner, cellSel } from "../actions";
+import { editsLikeOutline, setCellSel, type SheetCellCtx } from "../sheet";
+import type { Format } from "../types";
+import { lastCommentOnPassage } from "./commentGroups";
+import { focusCommentReply } from "./commentReplyFocus";
+import { threadResolved } from "./commentResolution";
 
 /** Fold the passage's thread roots in one existing document transaction. */
 export function collapseComments(id: string): void {
   const parent = docNode(id);
   if (parent) setCollapsedBlocks(parent.children.filter(child => threadRootOf(child) === child), true);
 }
-import { threadRootOf } from "./margin";
-import { deleteBlock } from "../document";
-import { commentGroups, passageKey } from "./commentGroups";
-import { focusCommentReply } from "./commentReplyFocus";
-import { threadResolved } from "./commentResolution";
 
 /** Resolution belongs to the outermost root and the ordinary property door. */
 export function setThreadResolved(commentId: string, resolved: boolean): void {
@@ -43,73 +44,56 @@ export function setThreadResolved(commentId: string, resolved: boolean): void {
   }));
 }
 
-/** Append a comment on [start, end) of `editorText` (the parent editor's
- * text) under `parentId` and return its id, or null when the parent cannot be
- * written (read-only page, Guide page, depth cap). The caller has committed
- * `editorText` to the parent already. */
-export function createComment(parentId: string, editorText: string, start: number, end: number): string | null {
-  const parent = docNode(parentId);
-  if (!parent || !blockWritable(parentId)) return null;
-  const raw = commentRaw(quoteSelectorFor(editorText, start, end, parent.raw, formatForBlock(parentId)), formatForBlock(parentId), commentAuthorName());
-  const root = threadRootOf(parentId, formatForBlock(parentId));
-  const destination = docNode(root ?? parentId)!;
-  let id: string | null = null;
-  // Publish structure and quote metadata together. Inline ordering deliberately
-  // reads text untracked on structural changes; exposing the empty child first
-  // made it mount after the subtree and sent the caret there (GH #110).
-  batch(() => {
-    withUndoUnit("comment:create", [parent.page], () => {
-      id = insertEmptyChildBlock(destination.id, destination.children.length);
-      if (id) {
-        setRaw(id, stampCommentDate(raw, formatForBlock(parentId)), { timetracking: false });
-        if (root && threadResolved(root)) setBlockProperty(root, COMMENT_RESOLVED_KEY, null);
-      }
-    });
-    if (id) {
-      // GH #845: a comment is never written into a hidden margin.
-      revealCommentMargin();
-    }
-  });
-  return id;
-}
+interface CommentFocus { surface: string | null; cell?: SheetCellCtx | null }
 
-/** Create the comment and put the caret on its empty body line. */
-export function commentAndEdit(parentId: string, editorText: string, start: number, end: number, surface: string | null = null, owner: string | null = null): string | null {
+/** Publish structure and quote metadata together before opening the editor. */
+function appendQuotedComment(destination: Node, selector: QuoteSelector, format: Format, focus: CommentFocus | undefined, reopen: boolean): string | null {
   return batch(() => {
-    const parent = docNode(parentId);
-    if (parent && blockWritable(parentId) && threadRootOf(parentId) === null) {
-      const format = formatForBlock(parentId);
-      const selector = quoteSelectorFor(editorText, start, end, parent.raw, format);
-      const key = passageKey(anchorQuote(parent.raw, selector, format));
-      const group = key === null ? undefined : commentGroups(parentId, format, true).find(ids => {
-        const selector = quoteSelectorOf(facetsOf(docNode(ids[0])!.raw, format).properties)!;
-        return passageKey(anchorQuote(parent.raw, selector, format)) === key;
-      });
-      if (group) {
-        endEdit("page-navigation");
-        revealCommentMargin();
-        focusCommentReply(group.at(-1)!, surface, false, true);
-        return group.at(-1)!;
-      }
+    const id = withUndoUnit("comment:create", [destination.page], () => {
+      const id = insertEmptyChildBlock(destination.id, destination.children.length);
+      if (!id) return null;
+      setRaw(id, stampCommentDate(commentRaw(selector, format, commentAuthorName()), format), { timetracking: false });
+      if (reopen && threadResolved(destination.id)) setBlockProperty(destination.id, COMMENT_RESOLVED_KEY, null);
+      return id;
+    });
+    if (!id) return null;
+    revealCommentMargin();
+    if (focus) {
+      const grid = focus.cell && editsLikeOutline(focus.cell) ? focus.cell : null;
+      const owner = grid && cellOwner(grid);
+      const selected = grid && cellSel(grid.gridId);
+      if (grid && (selected?.kind !== "cell" || cellOwner(selected) !== owner)) setCellSel(grid);
+      startEditing(id, 0, owner, focus.surface);
     }
-    const id = createComment(parentId, editorText, start, end);
-    if (id) startEditing(id, 0, owner, surface);
     return id;
   });
 }
 
+/** Append the quoted selection, or focus the last reply composer on its passage. */
+export function createComment(parentId: string, text: string, start: number, end: number, focus?: CommentFocus): string | null {
+  const parent = docNode(parentId);
+  if (!parent || !blockWritable(parentId)) return null;
+  const format = formatForBlock(parentId);
+  const root = threadRootOf(parentId, format);
+  const selector = quoteSelectorFor(text, start, end, parent.raw, format);
+  if (focus && !root) {
+    const last = lastCommentOnPassage(parent, selector, format);
+    if (last) return batch(() => {
+      endEdit("page-navigation");
+      revealCommentMargin();
+      focusCommentReply(last, focus.surface, false, true);
+      return last;
+    });
+  }
+  return appendQuotedComment(root ? docNode(root)! : parent, selector, format, focus, root !== null);
+}
+
 /** Ctrl/Cmd+R in the block editor `ref`: commit its text, then comment on the
  * selection (the whole block when nothing is selected). */
-export function commentFromEditor(id: string, ref: Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd">, commit: (text: string) => void, surface: string | null, owner: string | null = null): void {
+export function commentFromEditor(id: string, ref: Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd">, commit: (text: string) => void, surface: string | null, cell?: SheetCellCtx | null): void {
   const { value, selectionStart, selectionEnd } = ref;
   commit(value);
-  const rawBefore = docNode(id)?.raw;
-  // The first comment of a person with no name asks for one first (tine#841);
-  // the block may have changed while the dialog was open.
-  runWithCommentName(() => {
-    if (docNode(id)?.raw !== rawBefore) return pushToast(msg("comment-block-changed"), "warn");
-    if (!commentAndEdit(id, value, selectionStart, selectionEnd, surface, owner)) pushToast(msg("comment-block-cannot-take"), "warn");
-  });
+  openSelectedComment({ blockId: id, text: value, start: selectionStart, end: selectionEnd, cell, committed: { raw: docNode(id)?.raw, surface } });
 }
 
 /** Explicit New thread preserves the group's passage and appends a separate
@@ -128,14 +112,10 @@ export function appendThreadForPassage(commentId: string, surface: string | null
   const parentRaw = parent.raw;
   const sourceRaw = comment.raw;
   let id: string | null = null;
-  runWithCommentName(() => batch(() => {
+  runWithCommentName(() => {
     if (docNode(parent.id) !== parent || parent.raw !== parentRaw || docNode(commentId) !== comment || comment.raw !== sourceRaw) return pushToast(msg("comment-block-changed"), "warn");
-    withUndoUnit("comment:create", [parent.page], () => {
-      id = insertEmptyChildBlock(parent.id, parent.children.length);
-      if (id) setRaw(id, stampCommentDate(commentRaw(freshSelector, format, commentAuthorName()), format), { timetracking: false });
-    });
-    if (id) { revealCommentMargin(); startEditing(id, 0, null, surface); }
-  }));
+    id = appendQuotedComment(parent, freshSelector, format, { surface }, false);
+  });
   return id;
 }
 
@@ -167,7 +147,7 @@ export function commentFromReplyDraft(commentId: string, text: string, start: nu
   let reply: string | null = null;
   withUndoUnit("comment:reply", [comment.page], () => {
     reply = submitReply(commentId, text);
-    if (reply && !commentAndEdit(reply, text, start, end, surface)) startEditing(reply, start, null, surface);
+    if (reply && !createComment(reply, text, start, end, { surface })) startEditing(reply, start, null, surface);
   });
   return reply;
 }
@@ -186,8 +166,15 @@ export function deleteComment(commentId: string): void {
 // The palette closes the editor before its command runs (opening it blurs the
 // textarea), so the selection is taken when the palette opens. Graph-scoped: a
 // graph switch clears it, and the command refuses a block whose text changed.
-interface PaletteSelection { blockId: string; text: string; start: number; end: number }
-const [paletteSelection, setPaletteSelection] = graphScopedSignal<PaletteSelection>();
+interface CommentSelection {
+  blockId: string;
+  text: string;
+  start: number;
+  end: number;
+  cell?: SheetCellCtx | null;
+  committed?: { raw: string | undefined; surface: string | null };
+}
+const [paletteSelection, setPaletteSelection] = graphScopedSignal<CommentSelection>();
 // Whether a selection was remembered at all (names no graph content), so a
 // selection that a graph switch cleared is refused rather than reported missing.
 let selectionRemembered = false;
@@ -197,7 +184,7 @@ export function rememberEditorSelectionForPalette(): void {
   const bridge = focusedEditorCommandBridge();
   const selection = bridge?.textSelection?.();
   selectionRemembered = !!(bridge && selection);
-  setPaletteSelection(bridge && selection ? { blockId: bridge.blockId, ...selection } : null);
+  setPaletteSelection(bridge && selection ? { blockId: bridge.blockId, ...selection, cell: bridge.cell } : null);
 }
 
 /** "Comment on selection" from the palette. */
@@ -209,14 +196,8 @@ export function commentOnPaletteSelection(): void {
   if (remembered && paletteSelection() === null) return refuseStaleWrite(t("comment-stale-write-what"));
   const held = paletteSelection();
   setPaletteSelection(null);
-  if (!held) {
-    pushToast(msg("comment-select-first"), "warn");
-    return;
-  }
-  // Refusal scenario: the block's text changed while the palette was open (an
-  // external editor or a synced copy landed), so the remembered offsets no
-  // longer name the selected words. Nothing is written; selecting again works.
-  commentOnRenderedSelection(held);
+  if (held) openSelectedComment(held);
+  else pushToast(msg("comment-select-first"), "warn");
 }
 
 // --- the right-click route: text selected in a block's rendered view --------
@@ -224,25 +205,31 @@ export function commentOnPaletteSelection(): void {
 // when words of that block are selected. The editor keeps its native text menu
 // (cut, copy, paste, spelling), so there Ctrl/Cmd+R and the palette are the routes.
 
+const renderedCells = new WeakMap<Element, () => SheetCellCtx | undefined>();
+
+/** Associate a grid body's rendered selection with its mounted cell. */
+export function noteRenderedCommentCell(body: Element, cell: () => SheetCellCtx | undefined): void {
+  renderedCells.set(body, cell);
+}
+
 /** Keep selected rendered words through the comment name prompt. A block ID
  * restricts capture to the live selection in that block's context menu. */
-export function captureRenderedCommentSelection(selection: string | LocatedRenderedSelection | null): PaletteSelection | null {
+export function captureRenderedCommentSelection(selection: string | LocatedRenderedSelection | null): CommentSelection | null {
   const target = typeof selection === "string" ? locateRenderedSelection(selectionOf(), { blockId: selection }) : selection;
   if (!target?.hasSelectedText) return null;
   const { blockId, raw, format, start, end } = target;
   const { visible: text } = splitProps(raw, BUILTIN_HIDE, format);
-  return normalizeQuoteText(text.slice(start, end)) ? { blockId, text, start, end } : null;
+  const body = target.root.parentElement;
+  return normalizeQuoteText(text.slice(start, end)) ? { blockId, text, start, end, cell: body ? renderedCells.get(body)?.() : undefined } : null;
 }
 
-/** Run "Comment on selection" if the captured editor text still matches. */
-export function commentOnRenderedSelection(held: PaletteSelection): void {
-  // The check runs after the name dialog (tine#841), which may stay open a while.
+/** Open a comment only while the captured range still names the source text. */
+export function openSelectedComment({ blockId, text, start, end, cell, committed }: CommentSelection): void {
   runWithCommentName(() => {
-    const parent = docNode(held.blockId);
-    if (!parent || splitProps(parent.raw, BUILTIN_HIDE, formatForBlock(held.blockId)).visible !== held.text) {
-      pushToast(msg("comment-block-changed"), "warn");
-      return;
-    }
-    if (!commentAndEdit(held.blockId, held.text, held.start, held.end)) pushToast(msg("comment-block-cannot-take"), "warn");
+    const raw = docNode(blockId)?.raw;
+    const current = committed ? raw === committed.raw
+      : raw !== undefined && splitProps(raw, BUILTIN_HIDE, formatForBlock(blockId)).visible === text;
+    if (!current) return pushToast(msg("comment-block-changed"), "warn");
+    if (!createComment(blockId, text, start, end, { surface: committed?.surface ?? null, cell })) pushToast(msg("comment-block-cannot-take"), "warn");
   });
 }

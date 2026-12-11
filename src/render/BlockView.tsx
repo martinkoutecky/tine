@@ -1165,7 +1165,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const registerFocusedEditorBridge = () => {
     unregisterFocusedEditorBridge?.();
     unregisterFocusedEditorBridge = registerFocusedEditorCommandBridge({
-      blockId: props.id,
+      blockId: props.id, cell: sheetCell ?? undefined,
       dispatch: dispatchMobileEditorCommand,
       blur: () => ref.blur(),
       textSelection: () => (ref && ref.selectionStart !== ref.selectionEnd
