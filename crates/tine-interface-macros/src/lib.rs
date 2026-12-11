@@ -126,15 +126,32 @@ fn groups(input: ParseStream) -> syn::Result<(Entries, Entries)> {
     Ok((typed_entries, group(input)?))
 }
 
-/// Declare the registered handler and the sorted diagnostic names for all targets.
+/// Declare the handler, registered names, and policy memberships for all targets.
 #[proc_macro]
 pub fn commands(input: TokenStream) -> TokenStream {
-    let (typed, by_hand) = parse_macro_input!(input with groups);
+    let (mut typed, mut by_hand) = parse_macro_input!(input with groups);
     if let Some(entry) = by_hand.iter().find(|entry| entry.forward.is_some()) {
         return syn::Error::new_spanned(&entry.path, "a forwarded command needs a wire signature")
             .into_compile_error()
             .into();
     }
+    let policies = ["ordered", "refresh_read", "diagnostic", "timed"];
+    let [ordered, refresh_read, diagnostic, timed] = policies.map(|policy| {
+        let is_policy = |attr: &mut Attribute| {
+            matches!(&attr.meta, syn::Meta::Path(path) if path.is_ident(policy))
+        };
+        let entries = typed.iter_mut().chain(&mut by_hand);
+        entries
+            .filter_map(|Entry { attrs, path, .. }| {
+                attrs.extract_if(.., is_policy).next()?;
+                Some(path.segments.last().unwrap().ident.to_string())
+            })
+            .collect::<BTreeSet<_>>()
+    });
+    let timing_names = timed
+        .iter()
+        .flat_map(|name| [name.clone(), format!("{name}.afterFocus")])
+        .collect::<BTreeSet<_>>();
     let entries = typed.iter().chain(&by_hand);
     let names = entries
         .clone()
@@ -159,6 +176,18 @@ pub fn commands(input: TokenStream) -> TokenStream {
     );
     quote! {
         pub(crate) const KNOWN_COMMANDS: &[&str] = &[#(#names),*];
+        #[cfg(test)]
+        const ORDERED_COMMANDS: &[&str] = &[#(#ordered),*];
+        #[cfg(test)]
+        const TIMED_COMMANDS: &[&str] = &[#(#timed),*];
+        const COMMAND_TIMING_NAMES: &[&str] = &[#(#timing_names),*];
+        #[cfg(test)]
+        const COMMAND_POLICY: &[(&str, &[&str])] = &[
+            ("ordered", ORDERED_COMMANDS),
+            ("refreshRead", &[#(#refresh_read),*]),
+            ("diagnostic", &[#(#diagnostic),*]),
+            ("timed", TIMED_COMMANDS),
+        ];
 
         fn command_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
             tauri::generate_handler![#(#handlers),*]

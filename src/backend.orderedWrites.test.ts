@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 // R3 (og-flow3 finding 3): write commands now run on the native blocking pool,
 // where two concurrent calls are not ordered. The frontend issues each
-// ORDERED_COMMANDS call only after the previous one settled, so a page submitted
+// ordered command only after the previous one settled, so a page submitted
 // and then closed is closed after its submit, and a setter toggled twice ends at
 // the second value, exactly as when the main thread ran them one at a time.
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));

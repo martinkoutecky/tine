@@ -706,8 +706,8 @@ pub(crate) fn slot_for_context(ctx: &GraphContext<'_>) -> Result<Arc<GraphSlot>,
 /// painting and serving IPC. A synchronous Tauri command runs on the main
 /// thread and every other synchronous command queues behind it. Ordering: a
 /// synchronous command was ordered by the main thread; an async one is not, so
-/// the frontend issues these commands through its ordered lane (`ORDERED_COMMANDS`
-/// in src/orderedWrites.ts) and the shared state each touches keeps its own lock
+/// the frontend issues commands tagged `ordered` through its ordered lane,
+/// and the shared state each touches keeps its own lock
 /// (store writer, SETTINGS_LOCK, DRAFTS_LOCK, NOTICES_LOCK, WORKSPACES_LOCK).
 /// Exemplar: commands/concord.rs `resolve_sync_conflict`. A panicking job returns its join error.
 pub(crate) async fn off_ui<T: Send + 'static>(

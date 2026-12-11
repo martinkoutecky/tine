@@ -64,6 +64,19 @@ function generatedInventoryForward(node: ts.StringLiteralLike): boolean {
     && ts.isClassDeclaration(method.parent) && method.parent.name?.text === "NativePassThrough";
 }
 
+function generatedPolicyMember(node: ts.StringLiteralLike): boolean {
+  const members = node.parent;
+  const set = members.parent;
+  if (!ts.isArrayLiteralExpression(members) || !ts.isNewExpression(set)
+    || set.expression.getText() !== "Set" || set.arguments?.[0] !== members
+    || !ts.isAsExpression(set.parent)) return false;
+  const property = set.parent.parent;
+  if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return false;
+  const policy = property.parent.parent;
+  return ts.isAsExpression(policy) && ts.isVariableDeclaration(policy.parent)
+    && policy.parent.name.getText() === "COMMAND_POLICY";
+}
+
 export function nameAnswererViolations(file: string, source: string): string[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
     file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -83,7 +96,8 @@ export function nameAnswererViolations(file: string, source: string): string[] {
       report(node, `deleted command "${node.text}"`);
     }
     if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/backend.ts" &&
-        !ts.isLiteralTypeNode(node.parent) && !(file === "src/ipc.gen.ts" && generatedInventoryForward(node))) {
+        !ts.isLiteralTypeNode(node.parent) && !(file === "src/ipc.gen.ts" &&
+          (generatedInventoryForward(node) || generatedPolicyMember(node)))) {
       report(node, "page_inventory invoked outside the native backend");
     }
     // CM step 2 (I-12): which file an alias opens is the backend's first owner,
@@ -145,6 +159,8 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
     expect(nameAnswererViolations("src/ipc.gen.ts", 'type Command = "page_inventory";')).toEqual([]);
     expect(nameAnswererViolations("src/ipc.gen.ts", 'class NativePassThrough { pageInventory() { return this.call("page_inventory"); } }')).toEqual([]);
     expect(nameAnswererViolations("src/ipc.gen.ts", 'class NativePassThrough { other() { return this.call("page_inventory"); } }')).toHaveLength(1);
+    expect(nameAnswererViolations("src/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set(["page_inventory"]) as ReadonlySet<string> } as const;')).toEqual([]);
+    expect(nameAnswererViolations("src/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set([invoke("page_inventory")]) as ReadonlySet<string> } as const;')).toHaveLength(1);
     expect(nameAnswererViolations("src/components/Planted.tsx", 'invoke("page_inventory");')).toHaveLength(1);
   });
 
