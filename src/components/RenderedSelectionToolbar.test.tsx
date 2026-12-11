@@ -116,6 +116,55 @@ describe("rendered-selection toolbar: exact, owned mapping (GH #375 review r1)",
     } finally { page.dispose(); }
   });
 
+  it.each([
+    ["md", "left **word** right", "left ", "word", 0],
+    ["org", "left *word* right", "left ", "word", 0],
+    ["md", "left right", "left right", "left right", 5],
+  ] as const)("does not comment on a %s rendered space in %s after native selection loss", (format, raw, start, end, endOffset) => {
+    load(format, blocks(raw));
+    const page = mountPage();
+    try {
+      const content = row(page.root, "second").querySelector(".block-content")!;
+      const selection = document.getSelection()!;
+      selection.setBaseAndExtent(textNode(content, start), 4, textNode(content, end), endOffset);
+      expect(selection.toString()).toBe(" ");
+      document.dispatchEvent(new Event("selectionchange"));
+      // Formatting still has its exact source range.
+      expect(toolbar()?.querySelector('[data-selection-action="bold"]')).toBeTruthy();
+      const button = toolbar()?.querySelector<HTMLButtonElement>('[data-selection-action="comment"]');
+      button?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      selection.removeAllRanges();
+      document.dispatchEvent(new Event("selectionchange"));
+      button?.click();
+      expect(docNode("second")!.children).toHaveLength(0);
+      expect(docNode("second")!.raw).toBe(raw);
+    } finally { page.dispose(); }
+  });
+
+  it.each([false, true])("can quote an emoji rendered as an image when the native selection string is blank (emoji only=%s)", (emojiOnly) => {
+    load("md", blocks("left 😀 right"));
+    const page = mountPage();
+    try {
+      const content = row(page.root, "second").querySelector(".block-content")!;
+      const emoji = content.querySelector("img.emoji")!;
+      expect(emoji).toBeTruthy();
+      const selection = document.getSelection()!;
+      if (emojiOnly) {
+        const range = document.createRange();
+        range.selectNode(emoji);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        selection.setBaseAndExtent(textNode(content, "left "), 4, textNode(content, " right"), 1);
+      }
+      expect(selection.toString()).toBe(emojiOnly ? "" : "  ");
+      document.dispatchEvent(new Event("selectionchange"));
+      press("comment");
+      const comment = docNode(docNode("second")!.children[0])!;
+      expect(comment.raw).toContain("tine.quote:: 😀");
+    } finally { page.dispose(); }
+  });
+
   it("never rewrites a code block when its code is selected", () => {
     const raw = "```js\nconst answer = 42\n```";
     load("md", blocks(raw));

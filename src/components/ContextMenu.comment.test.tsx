@@ -119,6 +119,37 @@ describe("block menu: Comment on selection", () => {
     expect(doc.byId[doc.byId.p.children[0]].raw).toContain(raw);
   });
 
+  it.each([
+    ["md", "**word**", "strong"], ["md", "*word*", "em"], ["md", "~~word~~", "del"],
+    ["md", "`word`", "code"], ["md", "==word==", "mark"], ["md", "[word](https://example.org)", "a"],
+    ["org", "*word*", "strong"], ["org", "/word/", "em"], ["org", "+word+", "del"],
+    ["org", "~word~", "code"], ["org", "=word=", "code"], ["org", "^^word^^", "mark"], ["org", "[[https://example.org][word]]", "a"],
+  ] as const)("omits the %s comment action for boundary spaces around %s", async (format, markup, tag) => {
+    const raw = `left ${markup} right`;
+    const root = mount([block("p", raw)], format);
+    const content = root.querySelector('[data-rendered-block="p"]')!;
+    const leaves = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    const text = new Map<string, Node>();
+    for (let leaf = leaves.nextNode(); leaf; leaf = leaves.nextNode()) text.set(leaf.textContent!, leaf);
+    const first = text.get("left ")!, word = text.get("word")!, last = text.get(" right")!;
+    expect(content.querySelector(tag)!.contains(word)).toBe(true);
+    const selection = window.getSelection()!;
+    const readMenu = async () => {
+      expect(selection.toString()).toBe(" ");
+      openContextMenu(10, 10, "p");
+      await vi.waitFor(() => expect(items().length).toBeGreaterThan(3));
+      const offered = !!commentItem();
+      closeContextMenu();
+      return offered;
+    };
+    selection.setBaseAndExtent(first, 4, word, 0);
+    const before = await readMenu();
+    selection.setBaseAndExtent(last, 1, word, 4);
+    const after = await readMenu();
+    expect([before, after]).toEqual([false, false]);
+    expect(doc.byId.p.children).toHaveLength(0);
+  });
+
   it.each(["block reference", "user macro"])("keeps a repeated host word separate from a %s expansion", async (source) => {
     const uuid = "46111357-6e45-4a63-b860-dc0602dbce8c";
     const prefix = source === "block reference" ? `((${uuid}))` : "{{same}}";
