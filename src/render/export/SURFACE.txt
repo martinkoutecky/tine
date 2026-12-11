@@ -4,6 +4,7 @@ ExportNode
 ExportOptions
 IndentStyle
 MaxDepth
+dashedOutlineBlockLines  # why: clipboard and text export share the Logseq Markdown block spelling; batch-export
 exportHtml
 exportOpml
 exportOutline

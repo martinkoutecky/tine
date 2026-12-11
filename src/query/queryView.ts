@@ -6,6 +6,13 @@ import type { ViewKind } from "../ipc.gen";
 export const VIEW_KINDS = ["search", "list", "table", "board"] as const satisfies readonly ViewKind[];
 export type { AggFn, DisplayDraft as QueryDisplayDraft, Field, FriendlyPageMatchScope, ViewKind, ViewSettings } from "../ipc.gen";
 
+/** A query's scoped block presentation takes precedence over the surface's fallback. */
+export const queryBlockFace = <T extends ViewKind | "grid" | null>(presentation: ViewKind | null | undefined, fallback: T): ViewKind | T =>
+  presentation ?? fallback;
+
+export const isQuerySheetFace = (face: ViewKind | "grid" | null): face is "table" | "board" =>
+  face === "table" || face === "board";
+
 /** The value shown for a page field in cards and tables. `fallbackDay` is the
  * catalog's `date_key` for a page whose hydrated row is absent. O(properties on the row). */
 export function pageRowFieldValue(

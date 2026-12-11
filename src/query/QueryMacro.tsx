@@ -44,7 +44,9 @@ import {
   savedDslToFriendlySearch,
   displayPropertyPatch,
   isLegacyBareColumnList,
+  isQuerySheetFace,
   mergeQueryAggregateValue,
+  queryBlockFace,
 } from "./index";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
@@ -354,8 +356,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const detachedOwnerId = createUniqueId();
   const sheetOwnerId = () => props.blockId ?? detachedOwnerId;
   const currentView = (): QueryView => reading()?.view.view ?? "list";
-  const blockFace = (): QueryView => runnable()?.block_presentation ?? currentView();
-  const sheetFace = () => blockFace() === "table" || blockFace() === "board";
+  const blockFace = (): QueryView => queryBlockFace(runnable()?.block_presentation, currentView());
+  const sheetFace = () => isQuerySheetFace(blockFace());
   const legacyTable = () => blockFace() === "list"
     && hostProperty("tine.view") === null
     && (reading()?.legacy_table ?? false);

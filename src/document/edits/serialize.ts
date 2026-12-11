@@ -3,7 +3,7 @@ import { hideKeys, splitProps } from "../../text";
 import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../../clipboard";
 import { pageInstanceGeneration } from "../instance";
 import { stampCutSource } from "../host/wiring";
-import { type ExportNode } from "../../render/export";
+import { dashedOutlineBlockLines, type ExportNode } from "../../render/export";
 import { type BlockDto } from "../../types";
 import { threadRootsOf } from "../commentThreads";
 
@@ -31,7 +31,7 @@ export function blockSubtreeMarkdown(
         format,
       ).visible
     : n.raw;
-  const out = markdownBlockLines(raw, level);
+  const out = [...dashedOutlineBlockLines(raw, level)];
   for (const c of n.children) {
     out.push(blockSubtreeMarkdown(c, level + 1, stripId, stripCollapsed));
   }
@@ -124,20 +124,9 @@ export function exportNodesFor(ids: string[], retainCheckedDescendants = false):
 /** Serialize a fetched BlockDto subtree to Logseq markdown (for pages not in the
  *  working set, e.g. copy-page-as-markdown). */
 export function dtoSubtreeMarkdown(b: BlockDto, level = 0): string {
-  const out = markdownBlockLines(b.raw, level);
+  const out = [...dashedOutlineBlockLines(b.raw, level)];
   for (const c of b.children) out.push(dtoSubtreeMarkdown(c, level + 1));
   return out.join("\n");
-}
-
-/** Clipboard outline formatting, shared by live and fetched inputs; O(raw).
- * OG copies Org blocks as Markdown; metadata stripping above uses the SOURCE
- * format so Org drawers are removed before this portable outline is emitted. */
-function markdownBlockLines(raw: string, level: number): string[] {
-  const tabs = "\t".repeat(level);
-  const lines = raw.split("\n");
-  const out = [`${tabs}- ${lines[0] ?? ""}`.replace(/\s+$/, "")];
-  for (const line of lines.slice(1)) out.push(line === "" ? "" : `${tabs}  ${line}`);
-  return out;
 }
 
 function selectionRoots(ids: string[], selected: ReadonlySet<string>): string[] {
