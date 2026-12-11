@@ -1,4 +1,5 @@
 pub mod tine_store
+pub use tine_store::DraftAdoptionReason -> tine_files::storage_diag::DraftAdoptionReason
 pub use tine_store::EditKind -> tine_outline::edit_kind::EditKind
 pub use tine_store::edit_kind -> tine_outline::edit_kind
 pub mod tine_store::file_kind
@@ -674,7 +675,7 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
-pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_store::DraftAdoptionReason)
+pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_files::storage_diag::DraftAdoptionReason)
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store
@@ -1069,12 +1070,6 @@ impl serde_core::ser::Serialize for tine_store::DiskToken
 pub fn tine_store::DiskToken::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::DiskToken
 pub fn tine_store::DiskToken::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub enum tine_store::DraftAdoptionReason
-pub tine_store::DraftAdoptionReason::AppContainerMove
-pub tine_store::DraftAdoptionReason::UserRecovery
-impl core::clone::Clone for tine_store::DraftAdoptionReason
-pub fn tine_store::DraftAdoptionReason::clone(&self) -> tine_store::DraftAdoptionReason
-impl core::marker::Copy for tine_store::DraftAdoptionReason
 pub enum tine_store::DraftOwnership
 pub tine_store::DraftOwnership::Owned
 pub tine_store::DraftOwnership::Unowned
@@ -1991,7 +1986,7 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::diagnostics(&self) -> serde_json::value::Value
-pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_store::DraftAdoptionReason)
+pub fn tine_store::store::Store::record_draft_namespace_adoption(&self, tine_files::storage_diag::DraftAdoptionReason)
 impl tine_store::store::Store
 pub fn tine_store::store::Store::ensure_link_identity(&self) -> core::result::Result<alloc::string::String, alloc::string::String>
 impl tine_store::store::Store

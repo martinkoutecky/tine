@@ -174,6 +174,55 @@ impl tine_files::root_binding::RootBinding
 pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
 pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
 pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
+pub mod tine_files::storage_diag
+pub enum tine_files::storage_diag::DraftAdoptionReason
+pub tine_files::storage_diag::DraftAdoptionReason::AppContainerMove
+pub tine_files::storage_diag::DraftAdoptionReason::UserRecovery
+impl core::clone::Clone for tine_files::storage_diag::DraftAdoptionReason
+pub fn tine_files::storage_diag::DraftAdoptionReason::clone(&self) -> tine_files::storage_diag::DraftAdoptionReason
+impl core::marker::Copy for tine_files::storage_diag::DraftAdoptionReason
+pub enum tine_files::storage_diag::UncertainProof
+pub tine_files::storage_diag::UncertainProof::DirectorySync
+pub tine_files::storage_diag::UncertainProof::PublicationChanged(tine_files::storage_diag::StampChange)
+pub tine_files::storage_diag::UncertainProof::PublicationMissing
+pub tine_files::storage_diag::UncertainProof::PublicationUnread
+impl core::clone::Clone for tine_files::storage_diag::UncertainProof
+pub fn tine_files::storage_diag::UncertainProof::clone(&self) -> tine_files::storage_diag::UncertainProof
+impl core::marker::Copy for tine_files::storage_diag::UncertainProof
+pub struct tine_files::storage_diag::StampChange
+pub tine_files::storage_diag::StampChange::change_time_ns: core::option::Option<i64>
+pub tine_files::storage_diag::StampChange::identity_device: bool
+pub tine_files::storage_diag::StampChange::identity_file: bool
+pub tine_files::storage_diag::StampChange::modified_ns: core::option::Option<i64>
+pub tine_files::storage_diag::StampChange::size: core::option::Option<i64>
+impl core::clone::Clone for tine_files::storage_diag::StampChange
+pub fn tine_files::storage_diag::StampChange::clone(&self) -> tine_files::storage_diag::StampChange
+impl core::cmp::Eq for tine_files::storage_diag::StampChange
+impl core::cmp::PartialEq for tine_files::storage_diag::StampChange
+pub fn tine_files::storage_diag::StampChange::eq(&self, &tine_files::storage_diag::StampChange) -> bool
+impl core::default::Default for tine_files::storage_diag::StampChange
+pub fn tine_files::storage_diag::StampChange::default() -> tine_files::storage_diag::StampChange
+impl core::fmt::Debug for tine_files::storage_diag::StampChange
+pub fn tine_files::storage_diag::StampChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_files::storage_diag::StampChange
+impl core::marker::StructuralPartialEq for tine_files::storage_diag::StampChange
+pub struct tine_files::storage_diag::StorageCounters
+pub tine_files::storage_diag::StorageCounters::case_moves_completed: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::case_moves_kept_in_trash: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::drafts_recovered: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::drafts_written: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::failed: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::published: core::sync::atomic::AtomicU64
+pub tine_files::storage_diag::StorageCounters::uncertain: core::sync::atomic::AtomicU64
+impl tine_files::storage_diag::StorageCounters
+pub fn tine_files::storage_diag::StorageCounters::adopted(&self, tine_files::storage_diag::DraftAdoptionReason)
+pub fn tine_files::storage_diag::StorageCounters::snapshot(&self) -> serde_json::value::Value
+pub fn tine_files::storage_diag::StorageCounters::source_witness_failed(&self, usize)
+pub fn tine_files::storage_diag::StorageCounters::uncertain_proof(&self, tine_files::storage_diag::UncertainProof)
+impl core::default::Default for tine_files::storage_diag::StorageCounters
+pub fn tine_files::storage_diag::StorageCounters::default() -> tine_files::storage_diag::StorageCounters
+pub const tine_files::storage_diag::SOURCE_WITNESS_STEPS: [&str; 8]
+pub fn tine_files::storage_diag::for_graph(&std::path::Path) -> alloc::sync::Arc<tine_files::storage_diag::StorageCounters>
 pub struct tine_files::GraphPath<'a>(_)
 impl<'a> tine_files::GraphPath<'a>
 pub fn tine_files::GraphPath<'a>::as_path(&self) -> &'a std::path::Path
