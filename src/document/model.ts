@@ -11,8 +11,9 @@ import { sheetConfigFromRaw } from "../sheet/config";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { clearOnBindingInvalidated } from "../binding";
 import { flushFacetOwners } from "../render/seededFacets";
+import { knownIdentityAbsent } from "../render/facets";
 import { pageIdentityKey } from "../pageIdentity";
-import { blockRegions, initParser, parserReady, pasteIds } from "../render/parse";
+import { blockRegions, initParser, parserReady, pasteIds, primaryBlockIds } from "../render/parse";
 
 export interface Node {
   id: string;
@@ -242,7 +243,7 @@ export function isLoaded(name?: string): boolean { return name === undefined ? d
 // This is scoped to reachable outline nodes, just like the former resolver walk
 // (pre-blocks and orphan store entries are not authored claimants).
 interface AuthoredIdentityPage {
-  byNode: Map<string, string | null>;
+  byNode: Map<string, readonly string[]>;
   claims: Map<string, Set<string>>;
   changes: ChangeKeyRegistry;
 }
@@ -286,26 +287,84 @@ export function someBlockInTrees(roots: readonly string[], test: (n: ReadonlyNod
   });
 }
 
+const EMPTY_IDENTITY_KEYS: readonly string[] = [];
+const primaryIdentityCache = new WeakMap<ReturnType<typeof blockRegions>, readonly string[]>();
+
+function hasLoneCr(raw: string): boolean {
+  for (let i = raw.indexOf("\r"); i !== -1; i = raw.indexOf("\r", i + 1)) {
+    if (raw.charCodeAt(i + 1) !== 0x0a) return true;
+  }
+  return false;
+}
+
+function canonicalSingleAsciiId(value: string): string | null {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (value.charCodeAt(start) === 0x20 || value.charCodeAt(start) === 0x09)) start++;
+  while (end > start && (value.charCodeAt(end - 1) === 0x20 || value.charCodeAt(end - 1) === 0x09)) end--;
+  if (start === end) return null;
+  for (let i = start; i < end; i++) {
+    const c = value.charCodeAt(i);
+    if (c < 0x21 || c > 0x7e || (c >= 0x41 && c <= 0x5a)) return null;
+  }
+  return value.slice(start, end);
+}
+
+function authoredIdentityKeys(raw: string, format: Format): readonly string[] {
+  const loneCr = hasLoneCr(raw);
+  if (!loneCr && knownIdentityAbsent(raw, format)) return EMPTY_IDENTITY_KEYS;
+  const regions = blockRegions(raw, format);
+  if (!loneCr) {
+    const cached = primaryIdentityCache.get(regions);
+    if (cached) return cached;
+  }
+  let primaryIds = 0;
+  for (const p of regions.properties) if (p.primary && p.key.toLowerCase() === "id") primaryIds++;
+  if (primaryIds === 0 && !loneCr) {
+    primaryIdentityCache.set(regions, EMPTY_IDENTITY_KEYS);
+    return EMPTY_IDENTITY_KEYS;
+  }
+  if (primaryIds === 1 && !loneCr && regions.id) {
+    const canonical = canonicalSingleAsciiId(regions.id.value);
+    if (canonical !== null) {
+      const keys = [canonical];
+      primaryIdentityCache.set(regions, keys);
+      return keys;
+    }
+  }
+  const exact = existingBlockId(raw, format);
+  const normalized = primaryBlockIds(raw, format);
+  const keys = exact !== null && !normalized.includes(exact)
+    ? [exact, ...normalized]
+    : normalized.length ? normalized : EMPTY_IDENTITY_KEYS;
+  if (!loneCr) primaryIdentityCache.set(regions, keys);
+  return keys;
+}
+
 function updateAuthoredIdentity(id: string): void {
   const node = doc.byId[id];
   const index = node && authoredIdentityPages.get(node.page);
   if (!index || !index.byNode.has(id)) return;
   const before = index.byNode.get(id)!;
-  const after = existingBlockId(node.raw, formatForBlock(id));
-  if (before === after) return;
-  if (before !== null) {
-    const claims = index.claims.get(before)!;
-    claims.delete(id);
-    if (claims.size === 0) index.claims.delete(before);
+  const after = authoredIdentityKeys(node.raw, formatForBlock(id));
+  if (before.length === after.length && before.every((k, i) => k === after[i])) return;
+  for (const key of before) {
+    if (after.includes(key)) continue;
+    const claims = index.claims.get(key);
+    if (claims) {
+      claims.delete(id);
+      if (claims.size === 0) index.claims.delete(key);
+    }
+    index.changes.advance(key);
   }
-  if (after !== null) {
-    const claims = index.claims.get(after) ?? new Set<string>();
+  for (const key of after) {
+    if (before.includes(key)) continue;
+    const claims = index.claims.get(key) ?? new Set<string>();
     claims.add(id);
-    index.claims.set(after, claims);
+    index.claims.set(key, claims);
+    index.changes.advance(key);
   }
   index.byNode.set(id, after);
-  if (before !== null) index.changes.advance(before);
-  if (after !== null) index.changes.advance(after);
 }
 
 /** All reachable authored claimants, including duplicates. Reactive to ID and
@@ -323,12 +382,12 @@ export function authoredBlockClaims(page: string, identity: string): ReadonlySet
         if (next.byNode.has(id)) continue;
         const node = doc.byId[id];
         if (!node || node.page !== page) continue;
-        const authored = existingBlockId(node.raw, formatForBlock(id));
+        const authored = authoredIdentityKeys(node.raw, formatForBlock(id));
         next.byNode.set(id, authored);
-        if (authored !== null) {
-          const claims = next.claims.get(authored) ?? new Set<string>();
+        for (const key of authored) {
+          const claims = next.claims.get(key) ?? new Set<string>();
           claims.add(id);
-          next.claims.set(authored, claims);
+          next.claims.set(key, claims);
         }
         stack.push(...node.children);
       }

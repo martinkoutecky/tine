@@ -480,6 +480,12 @@ export function pdf_asset_file(path: string): string;
 export function pdf_asset_key(filename: string, preview: boolean): string;
 
 /**
+ * Non-empty normalized primary block IDs (`BlockRegions::id_values(true)`),
+ * presenting lone CR line breaks as LF so loaded drafts match the store index.
+ */
+export function primary_block_ids_json(raw: string, is_org: boolean): string;
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  */
@@ -696,6 +702,7 @@ export interface InitOutput {
     readonly paste_ids_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
+    readonly primary_block_ids_json: (a: number, b: number, c: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];

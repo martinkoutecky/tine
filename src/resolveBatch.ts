@@ -220,5 +220,7 @@ export function blockRefTarget(
 ): { uuid: string; page: string; pageKind: RefGroup["kind"]; path?: string } {
   const ref = { uuid, page: g.page, pageKind: g.kind, ...(g.path ? { path: g.path } : {}) };
   const id = resolveBlockRef(ref);
-  return id ? blockRef(id) : ref;
+  if (!id) return ref;
+  const live = blockRef(id);
+  return resolveBlockRef(live) === id ? live : { ...live, uuid };
 }

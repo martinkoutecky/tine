@@ -835,6 +835,30 @@ pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     Ok(serde_json::to_string(&outline::paste_ids(&nodes, is_org)).unwrap())
 }
 
+/// Non-empty normalized primary block IDs (`BlockRegions::id_values(true)`),
+/// presenting lone CR line breaks as LF so loaded drafts match the store index.
+#[wasm_bindgen]
+pub fn primary_block_ids_json(raw: &str, is_org: bool) -> String {
+    let lf = if raw.contains('\r') {
+        raw.split("\r\n")
+            .map(|line| line.replace('\r', "\n"))
+            .collect::<Vec<_>>()
+            .join("\r\n")
+    } else {
+        String::new()
+    };
+    let text = if lf.is_empty() { raw } else { &lf };
+    let regions = block_regions::parse(text, is_org);
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<String> = regions
+        .id_values(true)
+        .filter(|id| !id.is_empty())
+        .map(std::borrow::Cow::into_owned)
+        .filter(|id| seen.insert(id.clone()))
+        .collect();
+    serde_json::to_string(&ids).unwrap()
+}
+
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {
     serde_json::from_str(policy).map_err(|_| JsValue::from_str("Invalid hide policy"))
 }

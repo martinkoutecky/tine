@@ -2240,6 +2240,28 @@ function __tine_raw_pdf_asset_key(filename, preview) {
 }
 
 /**
+ * Non-empty normalized primary block IDs (`BlockRegions::id_values(true)`),
+ * presenting lone CR line breaks as LF so loaded drafts match the store index.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @returns {string}
+ */
+function __tine_raw_primary_block_ids_json(raw, is_org) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.primary_block_ids_json(ptr0, len0, is_org);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  * @param {string} line
@@ -3179,6 +3201,7 @@ export const parse_journal_format_json = __tineGuard("parse_journal_format_json"
 export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
+export const primary_block_ids_json = __tineGuard("primary_block_ids_json", __tine_raw_primary_block_ids_json);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);

@@ -14,7 +14,7 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_max_depth, paste_ids_json, primary_block_ids_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "./wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "../text";
@@ -292,6 +292,12 @@ export function outlineMaxDepth(): number | null {
 export function pasteIds(nodes: readonly OutlineNode[], format: "md" | "org"): string[] | null {
   if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
   return JSON.parse(paste_ids_json(JSON.stringify(nodes), format === "org"));
+}
+
+/** Non-empty normalized primary block IDs (`BlockRegions::id_values(true)`), normalizing lone CRs. */
+export function primaryBlockIds(raw: string, format: "md" | "org"): string[] {
+  if (!parserReady()) throw new Error("Structural edit refused: parser is not ready");
+  return JSON.parse(primary_block_ids_json(raw, format === "org"));
 }
 
 /** Sole visible macro from the native AST policy (standalone_macro::sole_macro).

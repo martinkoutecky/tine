@@ -464,3 +464,82 @@ it.each(["md", "org"] as const)("reads a %s id with a 64K whitespace run in line
   expect(claims).toEqual(new Set([id]));
   expect(elapsed).toBeLessThan(250);
 });
+
+it.each(["md", "org"] as const)(
+  "locates unique normalized or secondary %s ID holders for reference navigation and task toggles, and refuses ambiguous competing holders",
+  async (format) => {
+    const { resolveBlockRef } = await import("./edits/identity");
+    const { blockRefTarget } = await import("../resolveBatch");
+    const { toggleTaskAtSource } = await import("../render/SourceTaskCheckbox");
+    const { backend } = await import("../backend");
+
+    const upper = ID.toUpperCase();
+    const variants: [string, string][] = format === "md"
+      ? [
+          ["uppercase", `TODO first\nid:: ${upper}`],
+          ["U+0085 padded", `TODO first\nid:: \u0085${ID}`],
+          ["blank first row", `TODO first\nid::\nid:: ${ID}`],
+          ["secondary row after other id", `TODO first\nid:: ${OTHER}\nid:: ${ID}`],
+        ]
+      : [
+          ["uppercase", `TODO first\n:PROPERTIES:\n:ID: ${upper}\n:END:`],
+          ["U+0085 padded", `TODO first\n:PROPERTIES:\n:id: \u0085${ID}\n:END:`],
+          ["blank first row", `TODO first\n:PROPERTIES:\n:id:\n:id: ${ID}\n:END:`],
+          ["secondary row after other id", `TODO first\n:PROPERTIES:\n:id: ${OTHER}\n:id: ${ID}\n:END:`],
+        ];
+
+    for (const [label, firstRaw] of variants) {
+      // 1. Unique holder on page (including when another block holds OTHER): both navigation and checkbox toggle act on first.
+      resetStore();
+      const uniqueBlocks = label.includes("other id")
+        ? [dto("first", firstRaw), dto("other-holder", claim("TODO other", OTHER, format))]
+        : [dto("first", firstRaw)];
+      const uniquePage = filed("Source", format, uniqueBlocks);
+      vi.spyOn(backend(), "getPageByPath").mockResolvedValue(uniquePage);
+      vi.spyOn(backend(), "getPage").mockResolvedValue(uniquePage);
+      const group = { page: "Source", kind: "page" as const, format, blocks: [uniqueBlocks[0]] };
+
+      // Unloaded -> toggleTaskAtSource loads and toggles `first`.
+      expect(await toggleTaskAtSource(blockRefTarget(ID, group), false)).toBe("toggled");
+      expect(doc.byId["first"].raw.startsWith("DONE first"), `${format} ${label} unloaded toggle`).toBe(true);
+
+      // Already loaded -> blockRefTarget preserves resolvable claim and resolveBlockRef locates `first`.
+      const loadedTarget = blockRefTarget(ID, group);
+      expect(resolveBlockRef(loadedTarget), `${format} ${label} loaded target`).toBe("first");
+      expect(resolveBlockRef(loadedTarget, { navigation: true }), `${format} ${label} navigation`).toBe("first");
+      expect(await toggleTaskAtSource(loadedTarget, true)).toBe("toggled");
+      expect(doc.byId["first"].raw.startsWith("LATER first"), `${format} ${label} loaded toggle`).toBe(true);
+
+      // 2. Competing lowercase holder `second` on the same page: ambiguous, must refuse and never toggle `second`.
+      resetStore();
+      const secondRaw = claim("TODO second", ID, format);
+      const dupPage = filed("Source", format, [dto("first", firstRaw), dto("second", secondRaw)]);
+      vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dupPage);
+      vi.spyOn(backend(), "getPage").mockResolvedValue(dupPage);
+      const dupGroup = { page: "Source", kind: "page" as const, format, blocks: [dupPage.blocks[0]] };
+
+      // Unloaded page -> toggleTaskAtSource refuses ("missing") and leaves `second` untouched.
+      expect(await toggleTaskAtSource(blockRefTarget(ID, dupGroup), false)).toBe("missing");
+      expect(doc.byId["first"].raw.startsWith("TODO first"), `${format} ${label} dup unloaded first`).toBe(true);
+      expect(doc.byId["second"].raw.startsWith("TODO second"), `${format} ${label} dup unloaded second`).toBe(true);
+
+      // Already-loaded page -> blockRefTarget + toggleTaskAtSource also refuses and leaves `second` untouched.
+      const loadedDupTarget = blockRefTarget(ID, dupGroup);
+      expect(resolveBlockRef(loadedDupTarget), `${format} ${label} dup loaded resolve`).toBeNull();
+      expect(await toggleTaskAtSource(loadedDupTarget, false)).toBe("missing");
+      expect(doc.byId["second"].raw.startsWith("TODO second"), `${format} ${label} dup loaded second`).toBe(true);
+
+      // Live edit removing `second`'s ID makes `first` unique and resolvable via updateAuthoredIdentity.
+      setRaw("second", "TODO second");
+      expect(resolveBlockRef({ uuid: ID, page: "Source", pageKind: "page", path: dupPage.id })).toBe("first");
+    }
+
+    // Org #+id: directive must NOT become an authored reference target (C2095).
+    if (format === "org") {
+      resetStore();
+      const dirPage = filed("Directive", "org", [dto("dir", `TODO dir\n#+id: ${ID}`)]);
+      expect(loadRoutedPage(dirPage)).toBeNull();
+      expect(resolveBlockRef({ uuid: ID, page: "Directive", pageKind: "page", path: dirPage.id })).toBeNull();
+    }
+  },
+);
