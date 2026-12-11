@@ -6,6 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use tine_names::PageId;
 use tine_ops::pages::{self, RenameOutcome};
+use tine_store::WriteEngine;
 use tine_store::{RenameMap, Store, TitleRebind};
 
 fn hosted<T>(

@@ -6,6 +6,7 @@
 //! ENAMETOOLONG, so the import, delete, marker resolution or create refused.
 use std::fs;
 use std::path::{Path, PathBuf};
+use tine_store::WriteEngine;
 
 use crate::test_host_writer::HostWriter;
 use tine_base::format::Format;

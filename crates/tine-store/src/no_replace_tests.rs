@@ -3,6 +3,7 @@
 //! renames through the store, and an occupied destination is still refused
 //! with nothing moved. Uses this crate's own `Store` so the `cfg(test)` flag
 //! reaches the one no-replace owner.
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, SaveBase, Store, TxOutcome};
 use std::fs;
 use tine_base::format::Format;

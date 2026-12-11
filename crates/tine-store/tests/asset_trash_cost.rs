@@ -4,6 +4,7 @@
 //! D-10). The orphan answer keeps every reference the full scan counted: an
 //! edit that adds a reference refuses the next trash, one that drops the last
 //! reference allows it, and a set-aside duplicate-day file still protects.
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why};
 use std::fs;
 use tine_base::cost_counters;

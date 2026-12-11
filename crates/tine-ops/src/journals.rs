@@ -11,6 +11,7 @@ use tine_names::{PageKind, Request};
 use tine_store::io_error::{
     commit_retry, retry_on_conflict, store_error, tx_error, why_error, ConfigUnreadable,
 };
+use tine_store::WriteEngine;
 use tine_store::{Area, Day, FileEntry, Input, PageHost, Store, StoreError, WholeGraph, Why};
 
 /// The file a journal day no file claims would be created as, answered

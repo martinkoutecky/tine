@@ -30,7 +30,7 @@ impl PagePlan<'_> {
         text: (String, String),
         renames: Option<&Arc<RenameMap>>,
         format: FileNameFormat,
-        certificate: tine_core::text_trace::TextTrace,
+        certificate: tine_text::text_trace::TextTrace,
     ) {
         self.record_kinds(kinds);
         self.steps.push(Step::Rewrite {
@@ -95,7 +95,7 @@ pub(super) struct PreparedRewrite {
     old: String,
     new: String,
     name_format: FileNameFormat,
-    certificate: tine_core::text_trace::TextTrace,
+    certificate: tine_text::text_trace::TextTrace,
     strict: bool,
 }
 
@@ -109,7 +109,7 @@ impl PreparedRewrite {
         old: String,
         new: String,
         name_format: FileNameFormat,
-        certificate: tine_core::text_trace::TextTrace,
+        certificate: tine_text::text_trace::TextTrace,
         strict: bool,
     ) -> Self {
         PreparedRewrite {
@@ -135,13 +135,13 @@ impl PreparedRewrite {
         file: &FileId,
         old: &[u8],
         name_format: FileNameFormat,
-    ) -> Result<Option<(String, tine_core::text_trace::TextTrace)>, Why> {
+    ) -> Result<Option<(String, tine_text::text_trace::TextTrace)>, Why> {
         let matches =
             self.file == *file && self.old.as_bytes() == old && self.name_format == name_format;
         if !matches {
             if self.strict {
                 return Err(Why::Refused(Refusal::TextRealization(
-                    tine_core::text_trace::TraceError::Partition,
+                    tine_text::text_trace::TraceError::Partition,
                 )));
             }
             return Ok(None);
@@ -149,7 +149,7 @@ impl PreparedRewrite {
         let trace = &self.certificate;
         if trace.inputs.first().map(String::as_str) != Some(self.old.as_str()) {
             return Err(Why::Refused(Refusal::TextRealization(
-                tine_core::text_trace::TraceError::Partition,
+                tine_text::text_trace::TraceError::Partition,
             )));
         }
         trace

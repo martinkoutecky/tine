@@ -19,6 +19,9 @@ serde_json = "1"
 # Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
 lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.16" }
 
+[features]
+test-counters = []
+
 [[test]]
 name = "interface"
 path = "tests/interface.rs"

@@ -262,7 +262,7 @@ impl NativeDocument {
                         .get(cursor)
                         .filter(|&&(open, _)| at.is_some_and(|at| open <= at))
                         .map(|_| cursor),
-                    blank: crate::text_trace::blank(&text[content.clone()]),
+                    blank: tine_text::text_trace::blank(&text[content.clone()]),
                     unterminated_end: map.end(i),
                     declaration: content.start
                         ..content.start + text[content.clone()].trim_end().len(),

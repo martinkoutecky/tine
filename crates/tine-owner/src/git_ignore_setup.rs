@@ -5,6 +5,7 @@
 
 use std::path::Path;
 use std::sync::Mutex;
+use tine_store::WriteEngine;
 
 use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
 

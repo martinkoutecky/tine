@@ -12,7 +12,7 @@ import {
   requestBlockReferences, setQueryBuilderAutoOpen, journalConflicts, setJournalConflicts, syncConflicts, setSyncConflicts,
 } from "./ui";
 import { renderedBlocks } from "./lazyObserve";
-import type { SyncConflict } from "./types";
+import type { SyncConflict } from "./ipc.gen";
 
 // og 15a (K14a): a popup, editor or menu target mounted at the app root outlives
 // the page it was opened on. Runtime block ids are (page path, sibling position),

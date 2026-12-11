@@ -12,6 +12,7 @@ use super::*;
 use tine_base::format::Format;
 use tine_store::io_error::CheckRefused;
 use tine_store::Guarantee;
+use tine_store::WriteEngine;
 
 const BUG: &str = tine_store::model::TEST_RENAME_WRITER_BUG_SENTINEL;
 

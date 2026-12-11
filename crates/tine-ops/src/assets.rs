@@ -9,6 +9,7 @@
 use std::io;
 use std::time::UNIX_EPOCH;
 use tine_core::model::{AssetInfo, TrashStats};
+use tine_store::WriteEngine;
 use tine_store::{Area, Content, StepResult, Store, StoreError, TrashKind};
 
 use tine_store::io_error::{

@@ -1,7 +1,4 @@
-/** Edit intent sent with a page write. Mirrors tine-store::EditKind. */
-export type EditKind =
-  | "insert-blocks" | "save-block" | "move-blocks" | "delete-blocks"
-  | "create-page" | "delete-page" | "rename-page" | "replace-page";
+import type { EditKind } from "./ipc.gen";
 
 export type EditKinds = readonly [EditKind, ...EditKind[]];
 

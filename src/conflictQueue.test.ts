@@ -4,7 +4,7 @@ import { toasts, setToasts } from "./toasts";
 import { conflictInventory, conflictQueue, setConflictInventory, settleArtifactConflict, syncConflicts } from "./conflictQueue";
 import { refreshSyncConflicts } from "./ui";
 import { render } from "./i18n";
-import type { ConflictInventory, ConflictObject } from "./types";
+import type { ConflictInventory, ConflictObject } from "./ipc.gen";
 
 // og 8c: the derived conflict queue. Recomputed from disk, never persisted.
 

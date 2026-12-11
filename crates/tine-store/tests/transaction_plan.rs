@@ -1,4 +1,5 @@
 //! DESIGN §3.1c: planning shares commit's preflight and writes nothing.
+use crate::transaction::WriteEngine;
 use crate::{
     Area, Content, EditKind, HostEffect, HostExpected, PageHost, Refusal, SaveBase, Store, TrashIf,
     Why,

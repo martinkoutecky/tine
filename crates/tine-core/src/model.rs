@@ -610,6 +610,7 @@ pub struct TrashStats {
 /// preview, and whether its name is the canonical date stem (`yyyy_MM_dd`, the
 /// one normally kept).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalFile {
     pub name: String,
     pub path: String,
@@ -620,6 +621,7 @@ pub struct JournalFile {
     /// Why this file's preview could not be read (undecodable, oversized, a
     /// disk error). The file stays listed so the day remains reviewable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub preview_error: Option<String>,
 }
 
@@ -628,6 +630,7 @@ pub struct JournalFile {
 /// twin). These can't be auto-merged, so they're surfaced for the user to
 /// reconcile (delete the redundant one / copy content across).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalConflict {
     pub title: String,
     pub files: Vec<JournalFile>,
@@ -638,6 +641,7 @@ pub struct JournalConflict {
 /// real page. Surfaced so the user can review + reconcile it instead of it
 /// rotting as a garbage page. See [`sync_conflict_base`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SyncConflict {
     /// Graph-root-relative path of the conflict copy file.
     pub path: String,

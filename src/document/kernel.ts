@@ -5,7 +5,8 @@
 // toasts stay with the caller, in the order DESIGN §6 fixes: on refusal stop
 // (no undo entry), pushUndo, apply, markDirty, startEditing.
 import { unwrap } from "solid-js/store";
-import type { EditKind, EditKinds } from "../editKind";
+import type { EditKinds } from "../editKind";
+import type { EditKind } from "../ipc.gen";
 import type { PageDto } from "../types";
 import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";

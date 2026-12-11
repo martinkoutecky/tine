@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
-import type { ShortcutBinding } from "./ipc.gen";
+import type { JournalConflict, ShortcutBinding } from "./ipc.gen";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
@@ -9,7 +9,7 @@ import { pushToast } from "./toasts";
 import { isMobilePlatform } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal, useContext } from "solid-js";
-import type { JournalConflict, PageKind } from "./types";
+import type { PageKind } from "./types";
 import type { OwnedPluginBlockSnapshot } from "./plugins";
 import type { OwnedOccurrence } from "./references";
 import { backend } from "./backend";

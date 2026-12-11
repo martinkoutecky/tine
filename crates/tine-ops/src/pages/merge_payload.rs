@@ -12,9 +12,9 @@ use tine_core::{
     doc::native::{NativeDocument as Header, NativeLine as Line},
     model::PageDto,
     refs,
-    text_trace::{self, Placement, Role, TextTrace, TraceError},
 };
 use tine_store::io_error::RealizationError;
+use tine_text::text_trace::{self, Placement, Role, TextTrace, TraceError};
 mod acceptance;
 
 /// Provenance of each output block; a combined header can have two origins.

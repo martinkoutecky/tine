@@ -11,6 +11,7 @@
 
 use std::io;
 use tine_base::format::Format;
+use tine_store::WriteEngine;
 
 use tine_config::edit::{self, check_root};
 

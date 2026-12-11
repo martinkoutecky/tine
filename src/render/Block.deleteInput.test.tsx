@@ -5,7 +5,7 @@ import { deletePage } from "../document";
 import { doc } from "../document/model";
 import { loadRoutedPage } from "../document/workingSet";
 import { bindTestHost, mailPage } from "../document/host/wiring.test.support";
-import type { PageOperation } from "../document/host/protocol";
+import type { PageOperation } from "../ipc.gen";
 import { startEditing } from "../editorController";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import { Block } from "./BlockView";

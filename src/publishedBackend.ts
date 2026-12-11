@@ -190,7 +190,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const constant = {
     graphBindingGeneration: () => 1,
-    async appPlatform(): Promise<"android" | "ios" | "desktop"> {
+    async appPlatform() {
       return "desktop";
     },
     async listKnownGraphs() {
@@ -425,7 +425,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async quickShareList(): Promise<never> {
       throw { kind: "disabled" };
     },
-  };
+  } satisfies Partial<Backend> & Record<string, unknown>;
 
   const explicit: Record<string, unknown> = { ...answered, ...constant };
   return new Proxy(explicit, {

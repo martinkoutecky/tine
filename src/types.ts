@@ -1,6 +1,6 @@
 // TS mirrors of the Rust DTOs (crates/logseq-core/src/model.rs).
 
-import type { CompletionPageEntry, GraphMeta as NativeGraphMeta, JournalTitleSetting, MatchSpan, PageInventoryEntryWire, PageKind, RenameBlocked, RenameOffer, RenameReport } from "./ipc.gen";
+import type { CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, MatchSpan, PageDto as NativePageDto, PageInventoryEntryWire, PageKind, RenameBlocked, RenameOffer, RenameReport } from "./ipc.gen";
 export type { PageKind, Served } from "./ipc.gen";
 
 export interface BlockDto {
@@ -50,24 +50,9 @@ export type {
 /** On-disk page format: markdown (default) or org. */
 export type Format = "md" | "org";
 
-export interface PageDto {
-  name: string;
-  kind: PageKind;
-  title: string;
-  pre_block: string | null;
-  blocks: BlockDto[];
-  /** Hash of the on-disk file at load time — the save baseline. `null`/absent for
-   *  a page with no file yet. Sent back on save to detect external changes. */
-  rev?: string | null;
-  /** Format this page is stored in (drives org vs markdown inline rendering). */
-  format?: Format;
-  /** True for an org page Tine can't round-trip byte-for-byte: shown but not
-   *  editable, so Tine never rewrites (and risks corrupting) it. */
-  read_only?: boolean;
-  /** Bundled in-app Guide page: read-only, ephemeral, and excluded from normal
-   *  graph persistence/search/reference surfaces. */
-  guide?: boolean;
-}
+/** Editable page input, where serde fills the omitted revision and defaults. */
+type PageInputDefaults = "rev" | "format" | "read_only" | "guide";
+export type PageDto = Omit<NativePageDto, PageInputDefaults> & Partial<Pick<NativePageDto, PageInputDefaults>>;
 
 /** A page loaded from one concrete file. Its identity is returned unchanged on save. */
 export interface PageRead extends PageDto {
@@ -149,165 +134,8 @@ export interface TemplateDto {
 
 export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<CompletionPageEntry, "match_class">>;
 
-/** One file in a journal-day conflict (duplicate files for the same date). */
-export interface JournalFile {
-  name: string;
-  /** Graph-root-relative path — lets the UI navigate straight to THIS file even
-   *  when it shares a date with the canonical one (#21). */
-  path: string;
-  preview: string;
-  canonical: boolean; // the file the day opens (claimant order) — the one to keep; exactly one per day
-  /** Why the preview could not be read; the file stays listed. */
-  preview_error?: string;
-}
-
-/** A journal day that resolves to >1 file (e.g. a date-stem file + a title-named
- *  one), surfaced so the user can reconcile them. */
-export interface JournalConflict {
-  title: string;
-  files: JournalFile[];
-}
-
-/** A sync-tool conflict copy (Syncthing/Dropbox) shadowing a real page — a
- *  `*.sync-conflict-*.md` (or Dropbox `(conflicted copy)`) file. Excluded from
- *  the page list; surfaced here so the user can review + merge it. */
-export interface SyncConflict {
-  /** Graph-root-relative path of the conflict copy. */
-  path: string;
-  /** Display name of the page it shadows (decoded page name / journal title). */
-  base_name: string;
-  /** Graph-root-relative path of the winning file, if it still exists. */
-  base_path: string | null;
-  kind: PageKind;
-  /** Device/timestamp suffix from the conflict filename (best-effort label). */
-  tag: string;
-  /** One-line content preview of the conflict copy. */
-  preview: string;
-}
-
-/** How one aligned block differs between the winner and the conflict copy. */
-export type RowKind = "unchanged" | "modified" | "added" | "removed";
-
-/** One side of a diff row. */
-export interface BlockView {
-  /** Persisted `id::`, or empty. */
-  uuid: string;
-  /** The block's full dedented body (may be multi-line); UI shows the first line. */
-  text: string;
-  child_count: number;
-}
-
-/** One aligned position in the two block trees. `id` is a stable path ("2.1")
- *  that the resolve step reproduces, so a decision maps back to the same block. */
-export interface DiffRow {
-  id: string;
-  kind: RowKind;
-  mine: BlockView | null;
-  theirs: BlockView | null;
-  children: DiffRow[];
-  /** 3-way classification against the base (absent on 2-way diffs). */
-  verdict?: Diff3Verdict | null;
-  /** Decision the base justifies; only pre-selected, never applied unconfirmed. */
-  suggestion?: MergeDecision | null;
-  /** Merged body offered for a `both-changed` row. Display only: the resolve
-   *  re-derives it from the same inputs and never trusts this echo. */
-  merged?: MergedProposal | null;
-}
-
-/** How a 3-way row relates to the common base. */
-export type Diff3Verdict = "mine-only" | "theirs-only" | "both-changed";
-
-/** "computed": two disjoint edits composed here; "artifact": the merge tool's
- *  own suggested resolution (Fossil), which Tine does not vouch for. */
-export interface MergedProposal {
-  text: string;
-  source: "computed" | "artifact";
-}
-
-/** The full block-level diff of a conflict's two sides. */
-export interface SyncConflictDiff {
-  base_rev: string;
-  conflict_rev: string;
-  rows: DiffRow[];
-  mine_pre: string | null;
-  theirs_pre: string | null;
-  pre_differs: boolean;
-  blocks_identical: boolean;
-  /** True when rows carry 3-way verdicts against a real base (absent = false). */
-  three_way?: boolean;
-  /** Identity of the Concord-ledger base a sync-copy 3-way diff used; the
-   *  resolve sends it back so a "merged" row is applied only against the base
-   *  the user reviewed. Absent on 2-way and marker diffs. */
-  merge_base_rev?: string;
-}
-
-/** A user's per-row merge decision. */
-export type MergeDecision = "mine" | "theirs" | "both" | "merged";
-
-/** Where a conflict object came from: a sync tool's copy, VCS markers, an
- *  editor draft whose save was refused because the file changed (og 8e), or a
- *  journal day with more than one file (master 9dc54e4a7). */
-export type ConflictSource = "sync-copy" | "vcs-markers" | "live-save" | "duplicate-journal" | "duplicate-name";
-
-/** The editor draft of a `live-save` conflict object. */
-export interface LiveConflictDraft {
-  /** Revision the open draft was installed from; selects the ledger base. */
-  base_rev: string | null;
-}
-
-/** One version of a page participating in a conflict. */
-export interface ConflictSide {
-  role: "mine" | "theirs" | "base";
-  label: string;
-  /** Graph-root-relative path, when the side is a file of its own. */
-  path?: string | null;
-  /** Physical kind for an exact-file name conflict link. */
-  kind?: PageKind | null;
-}
-
-/** One item of the conflict queue: DERIVED from disk on every refresh and never
- *  persisted, so it survives a restart by being recomputed. */
-export interface ConflictObject {
-  /** Stable derived id: `copy:<copy path>` / `markers:<path>` / `journal:<keeper path>`. */
-  id: string;
-  source: ConflictSource;
-  page_name: string;
-  /** Path of the page to open: the winner, or the marker-bearing file. */
-  page_path: string;
-  kind: PageKind;
-  sides: ConflictSide[];
-  /** Rows needing a decision, when computed (absent is not zero). */
-  block_conflicts?: number | null;
-  /** Marker tokens present, for a `vcs-markers` object. */
-  markers?: string[];
-  /** The draft, for a `live-save` object (derived from the editor or a capsule). */
-  live?: LiveConflictDraft;
-}
-
-/** A page file carrying unresolved VCS merge conflict markers. */
-export interface VcsMarkerConflict {
-  path: string;
-  name: string;
-  kind: PageKind;
-  markers: string[];
-}
-
-/** One answer from one walk: the listings and the queue cannot disagree. */
-export interface ConflictInventory {
-  sync_conflicts: SyncConflict[];
-  vcs_markers: VcsMarkerConflict[];
-  queue: ConflictObject[];
-  /** Files the walk could not list, read or diff (`path: reason`); absent when none. */
-  unreadable?: string[];
-}
-
-/** A marker-bearing page's own conflict, parsed from its marker sections. */
-export interface MarkerConflictDiff {
-  mine_label: string;
-  theirs_label: string;
-  regions: number;
-  diff: SyncConflictDiff;
-}
+/** Row choices the conflict resolver offers for manual confirmation. */
+export type MergeDecision = NonNullable<DiffRow["suggestion"]> | "both";
 
 export interface RefGroup {
   page: string;

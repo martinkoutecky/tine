@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::test_host_writer::HostWriter;
+use crate::transaction::WriteEngine;
 use crate::{EditKind, SaveBase, Store};
 use tine_core::doc::page_parse_calls;
 use tine_names::PageId;

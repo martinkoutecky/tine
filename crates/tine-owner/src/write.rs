@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant};
+use tine_store::WriteEngine;
 
 use serde::Deserialize;
 use serde_json::{json, Value};

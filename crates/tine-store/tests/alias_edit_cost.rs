@@ -3,6 +3,7 @@
 //! page, never rebuilt by walking the graph. Counts the pages the alias
 //! relation examines to serve the first alias-reading query after one edit,
 //! on a small and on a 10k-page graph; the bound is the same for both.
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, SaveBase, Store, TrashIf};
 use std::fs;
 use std::time::Instant;

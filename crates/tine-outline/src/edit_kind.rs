@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// The user's page-content intent. Composite edits carry several values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum EditKind {
     /// Insert new blocks or a copied subtree.

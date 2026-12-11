@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 use tine_owner::git_autocommit::{commit_now, test_hooks, GitSettings, Outcome, Policy, MESSAGE};
 use tine_owner::git_ignore_setup::prepare_git_ignore;
+use tine_store::WriteEngine;
 
 #[path = "../../../crates/tine-owner/src/git_autocommit_tests/fixture.rs"]
 mod fixtures;

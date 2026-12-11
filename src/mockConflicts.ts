@@ -2,7 +2,8 @@ import { msg, render } from "./i18n";
 // Browser-mock Concord surface (host state, ADR 0081): sync-conflict copies and
 // the derived conflict queue. The copy and its page are fixture files
 // (`src/mock/flags/conflicts/`); nothing here writes.
-import type { ConflictInventory, ConflictObject, MarkerConflictDiff, SyncConflict, SyncConflictDiff } from "./types";
+import type { Backend } from "./backendInterface";
+import type { ConflictObject } from "./ipc.gen";
 
 // Gated on the `?conflicts` flag, like the journal-day demo, so the reconcile
 // surfaces stay out of the marketing screenshots by default.
@@ -10,7 +11,7 @@ function conflictsDemo(): boolean {
   return typeof location !== "undefined" && /[?&]conflicts\b/.test(location.search);
 }
 
-function listSyncConflicts(): SyncConflict[] {
+function listSyncConflicts() {
   if (!conflictsDemo()) return [];
   return [
     {
@@ -24,7 +25,7 @@ function listSyncConflicts(): SyncConflict[] {
   ];
 }
 
-function syncConflictDiff(): SyncConflictDiff {
+function syncConflictDiff() {
   const v = (text: string) => ({ uuid: "", text, child_count: 0 });
   return {
     base_rev: "mock-sync-diff-rev",
@@ -42,7 +43,7 @@ function syncConflictDiff(): SyncConflictDiff {
   };
 }
 
-function conflictInventory(): ConflictInventory {
+function conflictInventory() {
   const sync_conflicts = listSyncConflicts();
   const queue: ConflictObject[] = sync_conflicts.flatMap((copy) => copy.base_path ? [{
     id: `copy:${copy.path}`,
@@ -65,13 +66,13 @@ export const mockConflictApi = {
   async syncConflictDiff() {
     return syncConflictDiff();
   },
-  async duplicateJournalDiff(): Promise<SyncConflictDiff | null> {
+  async duplicateJournalDiff() {
     return null;
   },
-  async conflictInventory(): Promise<ConflictInventory> {
+  async conflictInventory() {
     return conflictInventory();
   },
-  async vcsMarkerConflictDiff(): Promise<MarkerConflictDiff | null> {
+  async vcsMarkerConflictDiff() {
     return null;
   },
-};
+} satisfies Pick<Backend, "syncConflictDiff" | "duplicateJournalDiff" | "conflictInventory" | "vcsMarkerConflictDiff">;

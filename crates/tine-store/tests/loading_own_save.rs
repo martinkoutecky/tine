@@ -3,6 +3,7 @@
 //! block (the daily template); the host's open, save and publication finish
 //! without the whole-graph build, and the first complete view holds the
 //! page once with the saved text, from the launch pass's own install.
+use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::Path;
 use std::sync::{mpsc, Arc};

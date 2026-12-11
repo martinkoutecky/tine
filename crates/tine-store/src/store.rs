@@ -2280,13 +2280,12 @@ fn invalid_data_io_error_is_not_a_page_decode_error() {
     assert!(matches!(StoreError::from_io(error), StoreError::Io(_)));
 }
 
-/// Opaque FNV-1a/64 raw-byte revision. Constructing one from a string does not
-/// validate it; a value unlike the current disk hash conflicts, while an
-/// arbitrary value that happens to equal that hash passes. Guarded writes
-/// compare it with a newly computed hash in
-/// O(file bytes). This is a conflict marker, not a cryptographic digest.
+/// Opaque FNV-1a/64 raw-byte revision for guarded writes. The guard compares it
+/// to the current file's hash in O(file bytes). Constructing a revision from a
+/// string does not validate it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FileRev(String);
 
 impl FileRev {
@@ -3327,6 +3326,7 @@ mod graph_name_tests {
 #[cfg(test)]
 mod rev5_tests {
     use super::*;
+    use crate::transaction::WriteEngine;
     use std::sync::mpsc;
     use std::time::Duration;
 
