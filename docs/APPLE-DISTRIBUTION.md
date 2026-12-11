@@ -204,9 +204,14 @@ with the same App Store Connect key:
 - `phased-pause`, `phased-resume`, `phased-complete` (`version`).
 
 Each action checks the state it needs before its first write and refuses
-otherwise; `submit` also refuses when the open review submission holds anything
-but this version, and keeps a translated locale's release notes. Every accepted
-write is logged as it happens. `scripts/test-store-admin.mjs` pins each action's
+otherwise. The one exception is a new version: its localizations exist only
+after `submit` creates it. `submit` needs an App Store eligible build. It refuses
+in two cases: when the open review submission holds anything but this version,
+and when a submission is already with Apple or has unresolved issues. A rejected
+version is answered in App Store Connect. The release notes go to the app's
+primary language, and to every locale whose notes are empty or still copy the
+primary's previous notes; a translation keeps its own text. Every accepted write
+is logged as it happens. `scripts/test-store-admin.mjs` pins each action's
 requests against a stubbed API.
 
 ## Integration gates
