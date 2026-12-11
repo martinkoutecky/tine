@@ -23,16 +23,10 @@
 //! term / operator / regex switches both pages and blocks to this grammar.
 
 use std::ops::Range;
-use std::sync::OnceLock;
-use unicode_normalization::char::canonical_combining_class;
-use unicode_normalization::UnicodeNormalization;
-use unicode_segmentation::UnicodeSegmentation;
-
-fn is_search_whitespace(ch: char) -> bool {
-    matches!(ch, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}'
-        | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}'
-        | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
+use tine_base::search_fold::{
+    canonical_fold, canonical_fold_with_map, exact_text, is_search_whitespace, literal_fold,
+    literal_fold_with_map,
+};
 
 /// Maximum regex program and lazy DFA cache bytes, for every search/TQL engine.
 pub const REGEX_PROGRAM_MAX_BYTES: usize = 1 << 20;
@@ -44,170 +38,6 @@ pub fn compile_regex(pattern: &str) -> Result<regex::Regex, regex::Error> {
         .size_limit(REGEX_PROGRAM_MAX_BYTES)
         .dfa_size_limit(REGEX_PROGRAM_MAX_BYTES)
         .build()
-}
-
-fn is_nonspacing_mark(ch: char) -> bool {
-    if ch.is_ascii() {
-        return false;
-    }
-    static MN: OnceLock<regex::Regex> = OnceLock::new();
-    MN.get_or_init(|| regex::Regex::new(r"\A\p{Mn}\z").unwrap())
-        .is_match(ch.encode_utf8(&mut [0; 4]))
-}
-
-fn is_ignorable_mark(ch: char) -> bool {
-    matches!(ch, '\u{034f}' | '\u{17b4}'..='\u{17b5}' | '\u{180b}'..='\u{180d}'
-        | '\u{180f}' | '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
-}
-
-fn is_cyrillic(ch: char) -> bool {
-    matches!(ch, '\u{0400}'..='\u{052f}' | '\u{1c80}'..='\u{1c8f}'
-        | '\u{2de0}'..='\u{2dff}' | '\u{a640}'..='\u{a69f}')
-}
-
-fn unstroke(ch: char) -> char {
-    match ch {
-        'ł' => 'l',
-        'ø' => 'o',
-        'đ' => 'd',
-        'ħ' => 'h',
-        'ŧ' => 't',
-        other => other,
-    }
-}
-
-fn fold_lowered(lowered: &str) -> String {
-    let mut out = String::with_capacity(lowered.len());
-    let mut base = None;
-    for ch in lowered.nfkd().map(unstroke) {
-        let mn = is_nonspacing_mark(ch);
-        let class = canonical_combining_class(ch);
-        let retained = !mn
-            || (!is_ignorable_mark(ch)
-                && (class == 0
-                    || matches!(class, 8 | 9 | 84 | 91 | 103 | 118 | 129 | 130 | 132)
-                    || base.is_some_and(|b| is_cyrillic(b) && !(b == 'е' && ch == '\u{0308}'))));
-        if retained {
-            out.push(ch);
-        }
-        if class == 0 && !mn {
-            base = Some(ch);
-        }
-    }
-    out.nfc().collect()
-}
-
-/// The one comparison form for non-regex search. It matches master's accent,
-/// compatibility and letter-making-mark policy without changing stored text.
-pub fn canonical_fold(value: &str) -> String {
-    if value.is_ascii() {
-        return value.to_ascii_lowercase();
-    }
-    fold_lowered(&value.to_lowercase())
-}
-
-/// OG's explicit `:feature/enable-search-remove-accents? false` behavior:
-/// compatibility forms still fold, but accents remain significant.
-pub fn literal_fold(value: &str) -> String {
-    if value.is_ascii() {
-        return value.to_ascii_lowercase();
-    }
-    value.to_lowercase().nfkc().collect()
-}
-
-/// Content for [`Matcher::parse_exact`]: NFC only, borrowed when already NFC.
-pub fn exact_text(value: &str) -> std::borrow::Cow<'_, str> {
-    if unicode_normalization::is_nfc(value) {
-        std::borrow::Cow::Borrowed(value)
-    } else {
-        std::borrow::Cow::Owned(value.nfc().collect())
-    }
-}
-
-/// Fold with original UTF-16 spans for search evidence. Each output scalar
-/// points to its whole source grapheme, including discarded combining marks.
-pub fn canonical_fold_with_map(value: &str) -> (String, Vec<Range<usize>>) {
-    fold_with_map(value, true)
-}
-
-/// Mapped comparison form when the graph disables accent removal.
-pub fn literal_fold_with_map(value: &str) -> (String, Vec<Range<usize>>) {
-    fold_with_map(value, false)
-}
-
-#[cfg(test)]
-thread_local! {
-    static MAPPED_UNICODE_GRAPHEMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-fn fold_with_map(value: &str, remove_accents: bool) -> (String, Vec<Range<usize>>) {
-    if value.is_ascii() {
-        // CRLF is one source grapheme: both scalars keep its whole span.
-        let spans = value
-            .grapheme_indices(true)
-            .flat_map(|(at, grapheme)| std::iter::repeat_n(at..at + grapheme.len(), grapheme.len()))
-            .collect();
-        return (value.to_ascii_lowercase(), spans);
-    }
-    let lowered = value.to_lowercase();
-    let mut sources = Vec::new();
-    let mut at = 0;
-    for ch in value.chars() {
-        let start = at;
-        at += ch.len_utf16();
-        for _ in ch.to_lowercase() {
-            sources.push(start..at);
-        }
-    }
-    let mut output = String::new();
-    let mut spans = Vec::new();
-    let mut source_at = 0;
-    for grapheme in lowered.graphemes(true) {
-        #[cfg(test)]
-        MAPPED_UNICODE_GRAPHEMES.with(|count| count.set(count.get() + 1));
-        let count = grapheme.chars().count();
-        let contributors = &sources[source_at..source_at + count];
-        source_at += count;
-        let span =
-            contributors.first().map_or(0, |s| s.start)..contributors.last().map_or(0, |s| s.end);
-        let folded = if remove_accents {
-            fold_lowered(grapheme)
-        } else {
-            grapheme.nfkc().collect()
-        };
-        for ch in folded.chars() {
-            output.push(ch);
-            spans.push(span.clone());
-        }
-    }
-    // Compatibility decomposition can make adjacent raw graphemes compose:
-    // `ㄱㅏ` becomes the Hangul L+V pair and then one syllable. Compose the
-    // complete output and union the contributing original spans.
-    let mut composed = String::new();
-    let mut composed_spans = Vec::new();
-    let mut at = 0;
-    for grapheme in output.graphemes(true) {
-        let count = grapheme.chars().count();
-        let contributors = &spans[at..at + count];
-        at += count;
-        let span =
-            contributors.first().map_or(0, |s| s.start)..contributors.last().map_or(0, |s| s.end);
-        for ch in grapheme.nfc() {
-            composed.push(ch);
-            composed_spans.push(span.clone());
-        }
-    }
-    let output = composed;
-    let spans = composed_spans;
-    debug_assert_eq!(
-        output,
-        if remove_accents {
-            canonical_fold(value)
-        } else {
-            literal_fold(value)
-        }
-    );
-    (output, spans)
 }
 
 /// One AND-term: a substring folded according to the matcher policy, plus whether it is
@@ -442,7 +272,11 @@ pub fn substring_spans(
     limit: usize,
     remove_accents: bool,
 ) -> Vec<Range<usize>> {
-    let (folded, map) = fold_with_map(text, remove_accents);
+    let (folded, map) = if remove_accents {
+        canonical_fold_with_map(text)
+    } else {
+        literal_fold_with_map(text)
+    };
     let hay: Vec<_> = folded.chars().collect();
     let needle: Vec<_> = if remove_accents {
         canonical_fold(needle)
@@ -572,7 +406,11 @@ mod tests {
     fn substring_spans_keep_monotone_unique_utf16_ranges() {
         for remove_accents in [false, true] {
             let text = "😀ﬃ ﬃ ㄱㅏ İ e\u{301}\r\n";
-            let (_, map) = super::fold_with_map(text, remove_accents);
+            let (_, map) = if remove_accents {
+                super::canonical_fold_with_map(text)
+            } else {
+                super::literal_fold_with_map(text)
+            };
             assert!(map
                 .windows(2)
                 .all(|s| s[0].start <= s[1].start && s[0].end <= s[1].end));
@@ -594,21 +432,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn ascii_search_evidence_skips_unicode_normalization_and_keeps_crlf_spans() {
-        for fold in [canonical_fold_with_map, literal_fold_with_map] {
-            MAPPED_UNICODE_GRAPHEMES.with(|count| count.set(0));
-            let (folded, spans) = fold("AB\r\nCd");
-            assert_eq!(folded, "ab\r\ncd");
-            assert_eq!(spans, vec![0..1, 1..2, 2..4, 2..4, 4..5, 5..6]);
-            assert_eq!(
-                MAPPED_UNICODE_GRAPHEMES.with(|count| count.get()),
-                0,
-                "I-25: ASCII search evidence must skip per-grapheme Unicode normalization; see fold_with_map"
-            );
-        }
-    }
 
     fn m(q: &str) -> Matcher {
         Matcher::parse(q)
@@ -780,84 +603,6 @@ mod tests {
         assert!(!hit("कु", "क"));
         // Regular expressions retain their original-text semantics.
         assert!(!hit("/café/", "cafe\u{301}"));
-    }
-
-    #[test]
-    fn master_accent_fold_policy_keeps_letter_making_marks() {
-        // a3e7bfda9: Latin/Greek/RTL accents, strokes, ignorable marks,
-        // Cyrillic ё, and compatibility width fold; letter-making marks stay.
-        for (raw, plain) in [
-            ("café", "cafe"),
-            ("Příliš žluťoučký kůň", "prilis zlutoucky kun"),
-            ("γειά", "γεια"),
-            ("שָׁלוֹם", "שלום"),
-            ("مَرْحَبًا", "مرحبا"),
-            ("ёлка", "елка"),
-            ("Łódź", "lodz"),
-            ("Øresund", "oresund"),
-            ("Đà Nẵng", "da nang"),
-            ("Ħal", "hal"),
-            ("Ŧ", "t"),
-            ("Ｔｉｎｅ", "tine"),
-            ("a\u{034f}b", "ab"),
-        ] {
-            assert_eq!(canonical_fold(raw), canonical_fold(plain), "{raw:?}");
-        }
-        for (raw, plain) in [
-            ("が", "か"),
-            ("ぱ", "は"),
-            ("क्", "क"),
-            ("कु", "क"),
-            ("กุ", "ก"),
-            ("ກຸ", "ກ"),
-            ("ཀི", "ཀ"),
-            ("й", "и"),
-            ("ї", "і"),
-            ("ў", "у"),
-            ("ѐ", "е"),
-        ] {
-            assert_ne!(canonical_fold(raw), canonical_fold(plain), "{raw:?}");
-        }
-        let (folded, spans) = canonical_fold_with_map("🧠 cafe\u{301} café");
-        assert_eq!(folded, "🧠 cafe cafe");
-        assert_eq!(spans[5], 6..8);
-        assert_eq!(spans[6], 8..9);
-    }
-
-    #[test]
-    fn master_a6_compatibility_fixtures_keep_source_ranges() {
-        // 48321626a/6370058fa fold.rs accepted_a6_fixtures: ligatures,
-        // width, Jamo composition, dotted I and contextual sigma.
-        for (raw, folded, span_at) in [
-            ("ofﬁce", "office", (2, 2..3)),
-            ("😀Ｔｉｎｅ", "😀tine", (1, 2..3)),
-            ("ㄱㅏ", "가", (0, 0..2)),
-            ("İstanbul", "istanbul", (0, 0..1)),
-            ("ΟΣ Σ", "ος σ", (1, 1..2)),
-        ] {
-            let (mapped, spans) = canonical_fold_with_map(raw);
-            assert_eq!(canonical_fold(raw), folded, "{raw:?}");
-            assert_eq!(mapped, folded, "{raw:?}");
-            assert_eq!(spans[span_at.0], span_at.1, "{raw:?}");
-        }
-        assert_ne!(canonical_fold("Straße"), canonical_fold("STRASSE"));
-    }
-
-    #[test]
-    fn master_a6_reordering_and_hangul_fixtures_match_mapped_text() {
-        for (raw, expected) in [
-            ("prefix ㄱ\u{301}ㅏ suffix", "prefix 가 suffix"),
-            ("한글", "한글"),
-            ("Kelvin", "kelvin"),
-            ("Ｐｒｏｊｅｃｔ ｶﾞｲﾄﾞ 豈", "project ガイド 豈"),
-            ("a\u{301}", "a"),
-            ("ΟΣ Σ", "ος σ"),
-        ] {
-            let (mapped, spans) = canonical_fold_with_map(raw);
-            assert_eq!(canonical_fold(raw), expected, "{raw:?}");
-            assert_eq!(mapped, expected, "{raw:?}");
-            assert_eq!(spans.len(), mapped.chars().count(), "{raw:?}");
-        }
     }
 
     #[test]

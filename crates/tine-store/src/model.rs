@@ -92,7 +92,7 @@ use tine_core::model::{
     sync_conflict_base, AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict,
 };
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
-use tine_core::reference_evidence::{BlockSignature, ReferenceFilter};
+use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
 use tine_files::path_identity::canonical_existing_path;
 use tine_names::{compare_page_claimants, PageEntry, PageKind};
 
@@ -1917,7 +1917,7 @@ fn collect_document_referenced_names_with_baseline(
 /// allocated: its page refs, its linkable property values, and the pages its
 /// reference evidence names by a task marker, a priority or a property key
 /// (D-20261102-CM4 CM-REFONLY, conformance S9). The last three are read
-/// through `reference_evidence::visit_reference_targets`, the one rule behind
+/// through `reference_occurrences::visit_reference_targets`, the one rule behind
 /// the Linked References panel and the link table, so a page is listed
 /// exactly when its panel can have a block for that reason: built-in and
 /// built-in property keys never project, and
@@ -1971,7 +1971,7 @@ fn visit_block_property_and_evidence_names(
             reference.rule,
             "explicit_task_marker" | "explicit_priority" | "explicit_property_key"
         ) {
-            tine_core::reference_evidence::visit_reference_targets(reference, config, |_| {
+            tine_core::reference_occurrences::visit_reference_targets(reference, config, |_| {
                 f(reference.name.trim());
                 true
             });

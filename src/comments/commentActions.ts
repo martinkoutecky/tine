@@ -10,7 +10,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
 import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, quoteSelectorOf, stampCommentDate, COMMENT_RESOLVED_KEY } from "./comments";
-import { locateRenderedSelection } from "../render";
+import { locateRenderedSelection, type LocatedRenderedSelection } from "../render";
 import { facetsOf } from "../render/facets";
 import { splitProps, BUILTIN_HIDE } from "../text";
 import { pushToast } from "../toasts";
@@ -79,10 +79,11 @@ export function commentAndEdit(parentId: string, editorText: string, start: numb
     const parent = docNode(parentId);
     if (parent && blockWritable(parentId) && threadRootOf(parentId) === null) {
       const format = formatForBlock(parentId);
-      const key = passageKey(parent.raw, quoteSelectorFor(editorText, start, end, parent.raw, format), format);
+      const selector = quoteSelectorFor(editorText, start, end, parent.raw, format);
+      const key = passageKey(anchorQuote(parent.raw, selector, format));
       const group = key === null ? undefined : commentGroups(parentId, format, true).find(ids => {
         const selector = quoteSelectorOf(facetsOf(docNode(ids[0])!.raw, format).properties)!;
-        return passageKey(parent.raw, selector, format) === key;
+        return passageKey(anchorQuote(parent.raw, selector, format)) === key;
       });
       if (group) {
         endEdit("page-navigation");
@@ -223,11 +224,12 @@ export function commentOnPaletteSelection(): void {
 // when words of that block are selected. The editor keeps its native text menu
 // (cut, copy, paste, spelling), so there Ctrl/Cmd+R and the palette are the routes.
 
-/** Keep the block menu's selected words through the comment name prompt. */
-export function captureRenderedCommentSelection(blockId: string): PaletteSelection | null {
-  const target = locateRenderedSelection(selectionOf(), { blockId });
-  if (!target) return null;
-  const { raw, format, start, end } = target;
+/** Keep selected rendered words through the comment name prompt. A block ID
+ * restricts capture to the live selection in that block's context menu. */
+export function captureRenderedCommentSelection(selection: string | LocatedRenderedSelection | null): PaletteSelection | null {
+  const target = typeof selection === "string" ? locateRenderedSelection(selectionOf(), { blockId: selection }) : selection;
+  if (!target?.hasSelectedText) return null;
+  const { blockId, raw, format, start, end } = target;
   const { visible: text } = splitProps(raw, BUILTIN_HIDE, format);
   return normalizeQuoteText(text.slice(start, end)) ? { blockId, text, start, end } : null;
 }

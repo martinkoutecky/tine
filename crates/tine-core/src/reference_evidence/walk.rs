@@ -67,9 +67,9 @@ pub struct ReferenceSourceProjection {
     pub explicit: Vec<ProjectedPageRef>,
     /// Byte ranges in the raw source left after explicit links and structural
     /// bookkeeping are removed; literal code, math, and HTML remain eligible.
-    pub plain_ranges: Vec<Range<usize>>,
+    pub(crate) plain_ranges: Vec<Range<usize>>,
     /// Structural source ranges excluded from plain-text matching.
-    pub withheld_ranges: Vec<Range<usize>>,
+    pub(crate) withheld_ranges: Vec<Range<usize>>,
     /// Collected only for a rename ([`rename_targets`]); never stored.
     #[serde(skip)]
     pub(crate) rewrite_targets: Option<Vec<RewriteTarget>>,

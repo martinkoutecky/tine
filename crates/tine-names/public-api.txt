@@ -1,4 +1,5 @@
 pub mod tine_names
+pub use tine_names::page_key -> tine_base::key_fold::page_key
 pub mod tine_names::claims
 pub fn tine_names::claims::matches_page_claim(&tine_config::date::JournalFormat, &str, &tine_names::PageEntry) -> bool
 pub fn tine_names::claims::page_file_claim(&tine_config::date::JournalFormat, alloc::string::String) -> (alloc::string::String, tine_names::PageKind, core::option::Option<i64>)
@@ -301,7 +302,6 @@ pub fn tine_names::compare_page_claimants(&str, &tine_names::PageEntry, &tine_na
 pub fn tine_names::decode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_names::encode_page_name(&str, tine_config::FileNameFormat) -> alloc::string::String
 pub fn tine_names::fold_file_name(&str) -> alloc::string::String
-pub fn tine_names::page_key(&str) -> alloc::string::String
 pub fn tine_names::proposed_day_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_config::date::JournalDate) -> tine_names::PageId
 pub fn tine_names::proposed_file(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::Request<'_>) -> core::option::Option<tine_names::PageId>
 pub fn tine_names::proposed_page_leaf(&tine_config::Config, &str, tine_base::format::Format) -> alloc::string::String

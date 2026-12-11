@@ -136,7 +136,7 @@ pub fn property_projection(raw: &str, is_org: bool) -> DocBlock {
 pub fn property_projection_with_config(
     raw: &str,
     is_org: bool,
-    config: &crate::query::atom::ParseConfig,
+    config: &tine_config::ParseConfig,
 ) -> DocBlock {
     let mut block = property_projection(raw, is_org);
     block.set_property_ref_config(config);
@@ -225,7 +225,7 @@ pub fn preamble_block(pre: &str, is_org: bool) -> Option<DocBlock> {
 pub fn preamble_block_with_config(
     pre: &str,
     is_org: bool,
-    config: &crate::query::atom::ParseConfig,
+    config: &tine_config::ParseConfig,
 ) -> Option<DocBlock> {
     let mut block = preamble_block(pre, is_org)?;
     block.set_property_ref_config(config);
@@ -300,18 +300,4 @@ pub fn document_block_ref_counts(doc: &Document) -> HashMap<String, usize> {
     }
     walk(&doc.roots, &mut counts);
     counts
-}
-
-/// References a deletion leaves broken: the graph's referrers (`counts`, from
-/// [`document_block_ref_counts`]) of the removed `id::`s, less those removed
-/// with them. The one rule behind the app's reference notice and
-/// `tine delete`.
-pub fn refs_broken_by_removing(counts: &HashMap<String, usize>, removed: &[(&str, bool)]) -> usize {
-    let refs = tine_outline::removal_refs::removal_refs(removed, true);
-    let referrers: usize = refs
-        .targets
-        .iter()
-        .map(|t| counts.get(t).copied().unwrap_or(0))
-        .sum();
-    referrers.saturating_sub(refs.removed_with)
 }

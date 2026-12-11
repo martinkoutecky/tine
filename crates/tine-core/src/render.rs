@@ -133,7 +133,7 @@ pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
 /// configuration. The empty result means the renderer can look up the name.
 /// O(name bytes).
 pub fn builtin_macro(name: &str) -> &'static str {
-    if tine_query::is_query_macro_name(name.trim_end_matches('}')) {
+    if tine_base::macro_names::is_query_macro_name(name.trim_end_matches('}')) {
         return "query";
     }
     for (prefix, kind) in [
