@@ -213,14 +213,14 @@ only after `submit` creates it, and the final check of the review submission
 - `submit` needs an App Store eligible build.
 - `submit` refuses when there is more than one unsent review submission, when the
   unsent one holds anything but this version, and when a submission is already
-  with Apple or has unresolved issues. A version Apple rejected is answered in
-  App Store Connect.
+  with Apple, has unresolved issues, or is still being cancelled or completed. A
+  version Apple rejected is answered in App Store Connect.
 - Just before sending, `submit` reads the submission's items again and stops
   unless they are exactly this version.
-- Any list a decision rests on must fit in one page.
+- Any list a decision rests on, the app lookup included, must fit in one page.
 - The release notes go to the app's primary language and to every locale whose
-  notes are empty. A locale with its own text keeps it, and the job lists each
-  one it kept.
+  notes are empty. A locale with its own text keeps it, and the job log names
+  each locale it kept, never its text.
 - Apple's own validation (metadata, export compliance, note length) can still
   refuse after earlier writes.
 - Every accepted write is logged as it happens. A failed run may still have

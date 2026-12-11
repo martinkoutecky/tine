@@ -18,7 +18,7 @@
 
 import { appendFile } from "node:fs/promises";
 import { IDENTITIES } from "./lib/app-identity.mjs";
-import { app, query, request } from "./lib/app-store-connect.mjs";
+import { app, query, request, whole } from "./lib/app-store-connect.mjs";
 
 const command = process.argv[2] || "inspect";
 const wantedVersion = process.env.APP_STORE_VERSION || "";
@@ -38,13 +38,6 @@ const RELEASED = new Set([
 ]);
 const EDITABLE = new Set(["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED"]);
 
-// A list a decision rests on is read whole, or the decision is refused.
-async function whole(path, params) {
-  const response = await request("GET", `${path}?${query(params)}`);
-  if (response.links?.next) throw new Error(`${path} has more than one page; cannot decide from part of it`);
-  return response.data;
-}
-
 const accepted = (what) => console.log(`accepted: ${what}`);
 
 async function versions(appId, { versionString, report = false } = {}) {
@@ -54,9 +47,9 @@ async function versions(appId, { versionString, report = false } = {}) {
     limit: "200",
   };
   if (versionString) params["filter[versionString]"] = versionString;
-  const response = await request("GET", `/apps/${appId}/appStoreVersions?${query(params)}`);
   // A decision needs every version; the closing report shows what one page holds and never fails a write.
-  if (response.links?.next && !report) throw new Error("more than 200 App Store versions; cannot read them in one page");
+  const path = `/apps/${appId}/appStoreVersions`;
+  const response = report ? await request("GET", `${path}?${query(params)}`) : await whole(path, params);
   const included = new Map(
     (response.included || []).map((item) => [`${item.type}/${item.id}`, item]),
   );
@@ -169,10 +162,10 @@ async function phased(appId, target) {
 // The release notes go to the app's primary language and to every locale whose notes are empty. A locale
 // with its own text keeps it (text cannot tell a translation from a copy); the job lists each one it keeps.
 async function notesTargets(versionId, primaryLocale) {
-  const localizations = await whole(`/appStoreVersions/${versionId}/appStoreVersionLocalizations`, {
+  const localizations = (await whole(`/appStoreVersions/${versionId}/appStoreVersionLocalizations`, {
     "fields[appStoreVersionLocalizations]": "locale,whatsNew",
     limit: "200",
-  });
+  })).data;
   if (!localizations.some((item) => item.attributes.locale === primaryLocale)) {
     throw new Error(`version ${wantedVersion} has no ${primaryLocale} localization (the app's primary language)`);
   }
@@ -182,7 +175,7 @@ async function notesTargets(versionId, primaryLocale) {
 
 // The items of a review submission other than this version (null: not created yet).
 async function otherItems(submissionId, versionId) {
-  const items = await whole(`/reviewSubmissions/${submissionId}/items`, { include: "appStoreVersion", limit: "200" });
+  const items = (await whole(`/reviewSubmissions/${submissionId}/items`, { include: "appStoreVersion", limit: "200" })).data;
   return {
     items,
     others: items.filter((item) => !versionId || item.relationships?.appStoreVersion?.data?.id !== versionId),
@@ -195,14 +188,14 @@ async function submit(appId, primaryLocale) {
   if (!whatsNew.trim()) throw new Error("WHATS_NEW is required: the release notes users see");
 
   // Every check comes before the first write.
-  const builds = await whole("/builds", {
+  const builds = (await whole("/builds", {
     "filter[app]": appId,
     "filter[version]": wantedBuild,
     "filter[preReleaseVersion.platform]": "IOS",
     "filter[preReleaseVersion.version]": wantedVersion,
     "fields[builds]": "version,processingState,expired,buildAudienceType",
     limit: "5",
-  });
+  })).data;
   const build = builds.find((item) => item.attributes.version === wantedBuild);
   if (!build) throw new Error(`no iOS build ${wantedBuild} in the ${wantedVersion} train`);
   if (build.attributes.processingState !== "VALID" || build.attributes.expired) {
@@ -232,14 +225,14 @@ async function submit(appId, primaryLocale) {
   }
 
   // An unsent review submission is reused, but only when it holds nothing but this version: Apple
-  // reviews a submission's items as one group. A submission already sent, or one Apple answered with
-  // unresolved issues, is handled in App Store Connect.
-  const open = await whole("/reviewSubmissions", {
+  // reviews a submission's items as one group. A submission already sent, one Apple answered with
+  // unresolved issues, or one still being cancelled or completed is handled in App Store Connect.
+  const open = (await whole("/reviewSubmissions", {
     "filter[app]": appId,
     "filter[platform]": "IOS",
-    "filter[state]": "READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES",
+    "filter[state]": "READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES,CANCELING,COMPLETING",
     limit: "200",
-  });
+  })).data;
   const busy = open.find((item) => item.attributes?.state !== "READY_FOR_REVIEW");
   if (busy) {
     throw new Error(`review submission ${busy.id} is ${busy.attributes?.state}; answer it in App Store Connect first`);
@@ -287,7 +280,7 @@ async function submit(appId, primaryLocale) {
   accepted(`build ${wantedBuild} attached`);
 
   for (const localization of notes.kept) {
-    console.log(`kept: ${localization.attributes.locale} release notes: ${JSON.stringify(localization.attributes.whatsNew)}`);
+    console.log(`kept: ${localization.attributes.locale} release notes (its own text, unchanged)`);
   }
   for (const localization of notes.targets) {
     await request("PATCH", `/appStoreVersionLocalizations/${localization.id}`, {
