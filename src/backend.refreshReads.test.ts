@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { REFRESH_READ_COMMANDS } from "./refreshReads";
+import { COMMAND_POLICY } from "./ipc.gen";
 
 // UI-GH746-REFRESH-ROUNDS-DO-NOT-PILE-UP: the save-driven dataRev bump waits
 // for the refresh reads the native backend has in flight, so those reads must
@@ -46,7 +46,7 @@ it("counts a refresh read until it answers or fails, and not a page load", async
 it("every counted command is one the native backend issues", () => {
   const source = ["./backend.ts", "./ipc.gen.ts"]
     .map(file => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
-  for (const cmd of REFRESH_READ_COMMANDS) expect(source).toMatch(new RegExp(`this\\.call(?:<.*?>)?\\("${cmd}"`));
+  for (const cmd of COMMAND_POLICY.refreshRead) expect(source).toMatch(new RegExp(`this\\.call(?:<.*?>)?\\("${cmd}"`));
 });
 
 it("counts the reads the block-referrer panel, the reference filter and All pages refetch after a save", async () => {

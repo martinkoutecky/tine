@@ -372,60 +372,6 @@ fn leaves_main_thread(body: &str, helpers: &[String]) -> bool {
         || (body.contains(".await") && helpers.iter().any(|helper| calls(body, helper)))
 }
 
-/// The commands made async by og-flow3 (R3). Each was ordered by the main
-/// thread; the frontend now issues it through its ordered lane, so this list
-/// must equal `ORDERED_COMMANDS` in src/orderedWrites.ts.
-const ORDERED_WRITES: &[&str] = &[
-    "page_open",
-    "page_submit",
-    "page_move",
-    "page_discard",
-    "page_close",
-    "save_workspaces",
-    "create_written_page",
-    "set_preferred_workflow",
-    "set_timetracking_enabled",
-    "set_show_brackets",
-    "set_enable_tooltip",
-    "set_doc_mode_enter_for_new_block",
-    "set_logical_outdenting",
-    "set_guide_announced",
-    "set_default_journal_template",
-    "set_start_of_week",
-    "set_preferred_format",
-    "set_journal_title_format",
-    "set_favorites",
-    "set_default_home",
-    "import_asset",
-    "import_native_capture",
-    "capture_import_asset",
-    "capture_save_asset",
-    "empty_asset_trash",
-    "trash_journal_file",
-    "save_asset",
-    "save_pdf_area_image",
-    "rollback_pdf_area_image",
-    "resolve_sync_conflict",
-    "trash_sync_conflict",
-    "set_app_bool",
-    "set_app_string",
-    "set_capture_enter_files",
-    "set_smooth_scroll",
-    "forget_known_graph",
-    "set_backup_keep",
-    "set_watch_mode",
-    "dismiss_defender_hint",
-    "approve_external_assets",
-    "create_graph",
-    "install_plugin",
-    "uninstall_plugin",
-    "set_plugin_enabled",
-    "store_plugin_registry_cache",
-    "diagnostic_session_active",
-    "clear_diagnostics",
-    "set_ui_locale",
-];
-
 fn all_commands() -> Vec<(String, String, bool, String)> {
     let mut sources = Vec::new();
     tauri_sources(
@@ -469,7 +415,7 @@ fn writer_and_fsync_tauri_commands_leave_the_ui_thread() {
         .filter(|(_, _, _, body)| takes_writer_or_fsyncs(body).is_some())
         .count();
     assert!(
-        checked >= ORDERED_WRITES.len(),
+        checked >= crate::ORDERED_COMMANDS.len(),
         "the writer/fsync commands were found ({checked})"
     );
     let helpers = off_thread_helpers();
@@ -480,8 +426,8 @@ fn writer_and_fsync_tauri_commands_leave_the_ui_thread() {
          synchronous command queues behind it. Taking the store writer waits behind a watcher \
          cycle or a checkpoint capture, and an fsync took 2-3 s on a slow Windows disk (GH #623). \
          Make it async and run the write through crate::state::off_ui; exemplar \
-         page_commands.rs::page_submit. If it was ordered by the main thread, add it to ORDERED_WRITES \
-         here and ORDERED_COMMANDS in src/orderedWrites.ts. Offenders: {offenders:?}"
+         page_commands.rs::page_submit. If it was ordered by the main thread, tag it \
+         #[ordered] in the command registry. Offenders: {offenders:?}"
     );
     for exemplar in ["with_config_store", "save_workspaces"] {
         assert!(
@@ -489,7 +435,7 @@ fn writer_and_fsync_tauri_commands_leave_the_ui_thread() {
             "off-thread helper {exemplar} was found: {helpers:?}"
         );
     }
-    for name in ORDERED_WRITES {
+    for &name in crate::ORDERED_COMMANDS {
         assert!(
             commands
                 .iter()
@@ -503,18 +449,19 @@ fn writer_and_fsync_tauri_commands_leave_the_ui_thread() {
 
 #[test]
 fn ordered_writes_match_the_frontend_ordered_lane() {
-    let lane = include_str!("../../src/orderedWrites.ts");
-    let start = lane
-        .find("const ORDERED_COMMANDS")
-        .expect("src/orderedWrites.ts declares ORDERED_COMMANDS");
-    let block = &lane[start..start + lane[start..].find("]);").expect("ORDERED_COMMANDS ends")];
-    let listed: std::collections::BTreeSet<&str> = block.split('"').skip(1).step_by(2).collect();
-    let expected: std::collections::BTreeSet<&str> = ORDERED_WRITES.iter().copied().collect();
+    let (_, policy) = include_str!("../../src/ipc.gen.ts")
+        .split_once("export const COMMAND_POLICY = {")
+        .expect("the generated IPC declares COMMAND_POLICY");
+    let (_, ordered) = policy
+        .split_once("ordered: new Set([")
+        .expect("COMMAND_POLICY declares ordered commands");
+    let (members, _) = ordered.split_once(']').expect("the ordered list ends");
+    let listed: Vec<_> = members.split('"').skip(1).step_by(2).collect();
     assert_eq!(
-        listed, expected,
+        listed,
+        crate::ORDERED_COMMANDS,
         "R3: every write command moved off the main thread keeps the main thread's issue order \
-         through the frontend's ordered lane; ORDERED_WRITES (here) and ORDERED_COMMANDS \
-         (src/orderedWrites.ts) must name the same commands"
+         through the frontend's ordered lane"
     );
 }
 

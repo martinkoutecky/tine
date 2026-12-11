@@ -6,15 +6,6 @@
 // here until none is in flight. Frontend-only bookkeeping: no IPC, no persisted
 // state.
 
-/** Commands invoked by refresh readers (backend.ts counts each call). A
- * closed list: a command left out only loses the wait, never a refresh. Page
- * loads (`get_page`) and the search panel (`search`) are not refresh reads. */
-export const REFRESH_READ_COMMANDS: ReadonlySet<string> = new Set([
-  "get_backlinks", "get_unlinked_refs", "page_icons", "resolve_blocks", "preview_block", "query_parse", "query_run",
-  "query_registry", "run_graph_search", "journal_feed_page", "journal_content_days", "list_templates", "list_template_names",
-  "block_referrers", "get_backlink_filter_context", "page_backlink_counts", "page_modified",
-]);
-
 let inFlight = 0;
 let generation = 0;
 let idle: (() => void)[] = [];
