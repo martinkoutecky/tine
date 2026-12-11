@@ -106,6 +106,14 @@ Full-trust desktop networking needs no `internetClient` capability. Both
 installs register `tine:`; Windows chooses its handler. The GitHub installation
 still manages its own updates.
 
+## Store administration
+
+`.github/workflows/ms-store-admin.yml` reads the published and pending
+submissions through the Microsoft Store submission API, with an Entra app that
+has the Partner Center Manager role (repository variables `MSSTORE_TENANT_ID`,
+`MSSTORE_CLIENT_ID`, `MSSTORE_SELLER_ID`, `MSSTORE_PRODUCT_ID`; secret
+`MSSTORE_CLIENT_SECRET`). `inspect` changes nothing.
+
 ## Open acceptance items
 
 - Resubmit with the flexible-virtualization justification (D-20261031-MSV); the first submission's blanket opt-out was refused.

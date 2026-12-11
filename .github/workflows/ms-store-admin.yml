@@ -1,0 +1,85 @@
+name: Microsoft Store administration
+
+# Reads Tine's Microsoft Store state (published and pending submissions) through the
+# Microsoft Store submission API, with the Entra app "Tine Store CI" (Partner Center
+# Manager role). inspect changes nothing. Submissions are added once inspect has run
+# against the real account; never create or delete a submission while one is in
+# certification.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: inspect reads the published and pending submissions; it changes nothing
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: microsoft-store-administration
+  cancel-in-progress: false
+
+jobs:
+  ms-store-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TENANT_ID: ${{ vars.MSSTORE_TENANT_ID }}
+      CLIENT_ID: ${{ vars.MSSTORE_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+      PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+    steps:
+      - name: Require the Partner Center credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in TENANT_ID CLIENT_ID CLIENT_SECRET PRODUCT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name is missing (repository variable MSSTORE_* or secret MSSTORE_CLIENT_SECRET)"
+              exit 1
+            fi
+          done
+
+      - name: Inspect submissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -X POST "https://login.microsoftonline.com/$TENANT_ID/oauth2/token" \
+            --data-urlencode grant_type=client_credentials \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "client_secret=$CLIENT_SECRET" \
+            --data-urlencode resource=https://manage.devcenter.microsoft.com | jq -r .access_token)
+          echo "::add-mask::$token"
+          api="https://manage.devcenter.microsoft.com/v1.0/my/applications/$PRODUCT_ID"
+          auth=(-H "Authorization: Bearer $token")
+          curl -fsS "${auth[@]}" "$api" > application.json
+          submission() {
+            local id=$1
+            [ -n "$id" ] && [ "$id" != null ] || { echo null; return; }
+            curl -fsS "${auth[@]}" "$api/submissions/$id" \
+              | jq '{id, status, statusDetails: {errors: .statusDetails.errors, warnings: .statusDetails.warnings, certificationReports: .statusDetails.certificationReports}, packages: [(.applicationPackages // [])[] | {fileName, fileStatus, version, architecture, minimumDirectXVersion}], targetPublishMode, targetPublishDate, packageDeliveryOptions}'
+          }
+          jq -n \
+            --argjson app "$(jq '{id, primaryName, packageFamilyName, publisherName}' application.json)" \
+            --argjson published "$(submission "$(jq -r '.lastPublishedApplicationSubmission.id // empty' application.json)")" \
+            --argjson pending "$(submission "$(jq -r '.pendingApplicationSubmission.id // empty' application.json)")" \
+            '{app: $app, published: $published, pending: $pending}' | tee ms-store-state.json
+          {
+            echo "## Microsoft Store: $PRODUCT_ID"
+            echo
+            echo '| Submission | Id | Status | Packages |'
+            echo '|---|---|---|---|'
+            jq -r '["published", "pending"][] as $k | .[$k] as $s
+              | "| \($k) | \($s.id // "") | \($s.status // "(none)") | \(($s.packages // []) | map(.version // .fileName) | join(", ")) |"' ms-store-state.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ms-store-state
+          path: ms-store-state.json
+          retention-days: 7
