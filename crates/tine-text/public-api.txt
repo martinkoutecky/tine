@@ -65,6 +65,7 @@ pub tine_text::block_regions::BlockRegions::property_regions: alloc::vec::Vec<ti
 pub tine_text::block_regions::BlockRegions::quarantined: bool
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::apply(&self, &str, bool, tine_text::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_text::block_regions::BlockRegions::id_values(&self, bool) -> impl core::iter::traits::iterator::Iterator<Item = alloc::borrow::Cow<'_, str>>
 pub fn tine_text::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::literal_at(&self, usize) -> bool
 pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>

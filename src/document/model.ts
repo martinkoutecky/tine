@@ -377,7 +377,15 @@ function indexLoadedHolder(key: string, node: Node): void {
   const format = formatForPage(node.page);
   const regions = blockRegions(node.raw, format);
   let claims = holderClaims.get(regions);
-  if (!claims) holderClaims.set(regions, claims = regions.properties.length ? pasteIds([{ raw: node.raw, children: [] }], format) ?? [] : []);
+  if (!claims) {
+    const raw = node.raw.includes("\r")
+      ? node.raw.split("\r\n").map(line => line.replaceAll("\r", "\n")).join("\r\n")
+      : node.raw;
+    claims = regions.properties.length || raw !== node.raw
+      ? pasteIds([{ raw, children: [] }], format) ?? []
+      : [];
+    holderClaims.set(regions, claims);
+  }
   const normalized = key.toLowerCase();
   const ids = key === normalized ? claims : [...claims, normalized];
   let page = holderPages.get(node.page);

@@ -20,6 +20,7 @@
 
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 mod fold;
 mod preservation;
@@ -750,17 +751,26 @@ impl BlockRegions {
             .find(|p| p.key.eq_ignore_ascii_case(key))
     }
 
-    pub(crate) fn id_values(&self, primary_only: bool) -> impl Iterator<Item = String> + '_ {
+    /// Accepted ID values, trimmed and lowercased, in source order. Scans
+    /// this block's parsed rows without reparsing, borrowing canonical values.
+    pub fn id_values(&self, primary_only: bool) -> impl Iterator<Item = Cow<'_, str>> {
         self.properties
             .iter()
             .filter(move |p| (!primary_only || p.primary) && p.key.eq_ignore_ascii_case("id"))
-            .map(|p| p.value.trim().to_lowercase())
+            .map(|p| {
+                let id = p.value.trim();
+                if id.bytes().all(|b| b.is_ascii() && !b.is_ascii_uppercase()) {
+                    Cow::Borrowed(id)
+                } else {
+                    Cow::Owned(id.to_lowercase())
+                }
+            })
     }
 
     // Keep track of an empty first row so a later ID cannot become the move key.
     pub(crate) fn primary_ids(&self) -> (bool, Vec<String>) {
         let mut seen = std::collections::HashSet::new();
-        let mut rows = self.id_values(true).peekable();
+        let mut rows = self.id_values(true).map(Cow::into_owned).peekable();
         let first_has_id = rows.peek().is_some_and(|id| !id.is_empty());
         let ids = rows
             .filter(|id| !id.is_empty() && seen.insert(id.clone()))

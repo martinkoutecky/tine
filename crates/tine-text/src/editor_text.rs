@@ -1143,7 +1143,9 @@ impl<'a> Pasted<'a> {
 
     /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
     pub fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
-        self.regions.id_values(false)
+        self.regions
+            .id_values(false)
+            .map(std::borrow::Cow::into_owned)
     }
 
     /// Whether the first primary ID row has a value, and distinct nonempty primary IDs in source order.

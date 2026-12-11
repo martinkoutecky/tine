@@ -1,5 +1,6 @@
 //! Compact owner rows, emitted directly from immutable checkpoint pages.
 use super::*;
+use crate::model::block_index::authored_block_keys;
 use serde::ser::SerializeSeq;
 
 struct RuntimeBytes(Vec<u8>);
@@ -78,9 +79,7 @@ impl serde::Serialize for BlockIndexState {
                         entry.rel_path_str(),
                         |block, id| {
                             runtime.0.extend_from_slice(id.as_bytes());
-                            if let Some(id) = SnapshotBlockIndex::authored_id(block) {
-                                authored.push(id);
-                            }
+                            authored.extend(authored_block_keys(block));
                         },
                     );
                     seq.serialize_element(&(slot, runtime, authored))?;

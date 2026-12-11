@@ -77,6 +77,64 @@ fn parse_passes(store: &Store) -> u64 {
 }
 
 #[test]
+fn committed_paste_claims_resolve_with_or_without_a_checkpoint() {
+    let root = graph();
+    let cp = root.path().join("launch.bin");
+    let md = "aaaaaaaa-0000-4000-8000-000000000001";
+    let org = "aaaaaaaa-0000-4000-8000-000000000002";
+    let directive = "aaaaaaaa-0000-4000-8000-000000000003";
+    for (file, raw) in [
+        ("A.md", format!("- markdown\n  id:: \u{85}{md}\n")),
+        (
+            "Holder.org",
+            format!(
+                "* directive\n#+id: {directive}\n* org\n:PROPERTIES:\n:ID: {}\n:END:\n",
+                org.to_ascii_uppercase()
+            ),
+        ),
+    ] {
+        let path = root.path().join("pages").join(file);
+        fs::write(&path, raw).unwrap();
+        set_mtime(&path, old());
+    }
+
+    for outcome in ["missing", "loaded"] {
+        let store = open_cp(root.path(), &cp);
+        let view = store.whole_graph_reconciled().unwrap();
+        assert_eq!(load_outcome(&store), outcome);
+        let ids = [
+            md.to_owned(),
+            org.to_owned(),
+            org.to_ascii_uppercase(),
+            directive.to_owned(),
+        ];
+        let before = crate::query::resolve_pages_touched();
+        let groups = view.blocks(&ids, true).unwrap();
+        assert_eq!(
+            groups
+                .iter()
+                .map(|g| g.as_ref().map(|g| g.page.as_str()))
+                .collect::<Vec<_>>(),
+            [Some("A"), Some("Holder"), Some("Holder"), None],
+        );
+        assert_eq!(crate::query::resolve_pages_touched() - before, 2);
+        assert_eq!(
+            view.preview_block(md, 1)
+                .unwrap()
+                .map(|preview| preview.group.page),
+            Some("A".to_owned())
+        );
+        if outcome == "missing" {
+            assert!(matches!(
+                store.write_checkpoint_now(),
+                Some(CheckpointWrite::Written { .. })
+            ));
+        }
+        store.close();
+    }
+}
+
+#[test]
 fn a_moved_block_keeps_its_exact_owner_across_warm_launch() {
     let root = graph();
     let cp = root.path().join("launch.bin");
@@ -1632,7 +1690,7 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (47, GOLDEN),
+        (48, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }

@@ -5,7 +5,9 @@
 //! references, properties, priority, and Boolean clauses. Unsupported
 //! clauses are returned as diagnostics in `AdvancedResult`.
 
-use crate::model::{referenced_names::explicit_reference_spellings, ReadSnapshot};
+use crate::model::{
+    block_index::authored_block_keys, referenced_names::explicit_reference_spellings, ReadSnapshot,
+};
 use std::borrow::Cow;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_core::doc::{DocBlock, Document};
@@ -2455,7 +2457,7 @@ pub(crate) fn preview_block_with_budget(
     let (_, (entry, doc)) = graph.block_owner_page(uuid, true)?;
     touch_page();
     let (block, comment) = export_hydration::blocks_with_comment_context(&doc.roots)
-        .find(|(block, _)| block.uuid == uuid || block.property("id").as_deref() == Some(uuid))?;
+        .find(|(block, _)| block.uuid == uuid || authored_block_keys(block).any(|id| id == uuid))?;
     let total = subtree_node_count(block);
     let mut remaining_nodes = max_nodes;
     let mut remaining_bytes = max_bytes;
@@ -2543,12 +2545,10 @@ fn resolve_ids_in_page<'a>(
 ) {
     touch_page();
     walk(&doc.roots, &mut |b| {
-        // A block's identity is its uuid AND its persisted `id::`: one block
-        // can answer two requested ids. O(1) lookups, no per-id rescan.
-        let property = b.property("id");
+        // One block can answer several requested IDs without a per-ID rescan.
         let uuid = b.uuid.text();
-        for key in [Some(&*uuid), property.as_deref()].into_iter().flatten() {
-            let Some(&id) = want.get(key) else {
+        for key in std::iter::once(Cow::Borrowed(&*uuid)).chain(authored_block_keys(b)) {
+            let Some(&id) = want.get(key.as_ref()) else {
                 continue;
             };
             if resolved.contains_key(id) {

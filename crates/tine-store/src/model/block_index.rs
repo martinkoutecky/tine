@@ -1,16 +1,36 @@
 //! The snapshot block index, including exact and case-insensitive candidates.
 use super::*;
+use std::borrow::Cow;
+
+pub(super) fn exact_authored_block_id(block: &DocBlock) -> Option<&str> {
+    block.property_value("id").filter(|id| !id.is_empty())
+}
+
+/// Exact parser-owned `id` property plus non-empty normalized primary ID rows as the paste reader spells them.
+pub(crate) fn authored_block_keys(block: &DocBlock) -> impl Iterator<Item = Cow<'_, str>> {
+    let exact = exact_authored_block_id(block);
+    exact.into_iter().map(Cow::Borrowed).chain(
+        block
+            .projection()
+            .regions
+            .id_values(true)
+            .filter(move |id| !id.is_empty() && exact != Some(id.as_ref())),
+    )
+}
 
 /// One key of [`SnapshotBlockIndex`]: binary when its text is a canonical UUID.
-#[derive(Clone, Copy)]
 pub(super) enum BlockKey<'a> {
     Uuid(u128),
-    Text(&'a str),
+    Text(Cow<'a, str>),
 }
 
 impl<'a> BlockKey<'a> {
     pub(super) fn of(id: &'a str) -> Self {
-        SnapshotBlockIndex::compact_uuid(id).map_or(Self::Text(id), Self::Uuid)
+        Self::from_text(Cow::Borrowed(id))
+    }
+
+    fn from_text(id: Cow<'a, str>) -> Self {
+        SnapshotBlockIndex::compact_uuid(&id).map_or(Self::Text(id), Self::Uuid)
     }
 }
 
@@ -18,7 +38,7 @@ impl PartialEq<&str> for BlockKey<'_> {
     fn eq(&self, other: &&str) -> bool {
         match (self, BlockKey::of(other)) {
             (Self::Uuid(a), BlockKey::Uuid(b)) => *a == b,
-            (Self::Text(a), BlockKey::Text(b)) => *a == b,
+            (Self::Text(a), BlockKey::Text(b)) => a == &b,
             _ => false,
         }
     }
@@ -45,10 +65,6 @@ impl SnapshotBlockIndex {
     // Persistent roots share untouched ids; folding N/8 changed ids into the
     // base updates those tree paths without copying all N base entries.
 
-    pub(super) fn authored_id(block: &DocBlock) -> Option<&str> {
-        block.property_value("id").filter(|id| !id.is_empty())
-    }
-
     pub(super) fn for_each_block_id<'a>(doc: &'a Document, mut visit: impl FnMut(BlockKey<'a>)) {
         pub(super) fn walk<'a>(blocks: &'a [DocBlock], visit: &mut dyn FnMut(BlockKey<'a>)) {
             for block in blocks {
@@ -57,8 +73,8 @@ impl SnapshotBlockIndex {
                 } else if let Some(id) = block.uuid.unpacked_text() {
                     visit(BlockKey::of(id));
                 }
-                if let Some(id) = SnapshotBlockIndex::authored_id(block) {
-                    visit(BlockKey::of(id));
+                for id in authored_block_keys(block) {
+                    visit(BlockKey::from_text(id));
                 }
                 walk(&block.children, visit);
             }
@@ -72,7 +88,7 @@ impl SnapshotBlockIndex {
         Self::for_each_block_id(doc, |id| {
             ids.insert(match id {
                 BlockKey::Uuid(id) => uuid::Uuid::from_u128(id).to_string(),
-                BlockKey::Text(id) => id.to_owned(),
+                BlockKey::Text(id) => id.into_owned(),
             });
         });
         ids
@@ -120,17 +136,17 @@ impl SnapshotBlockIndex {
     }
 
     pub(super) fn owners(&self, id: &str) -> Option<&BlockOwners> {
-        self.owners_of(BlockKey::of(id))
+        self.owners_of(&BlockKey::of(id))
     }
 
-    fn owners_of(&self, id: BlockKey<'_>) -> Option<&BlockOwners> {
+    fn owners_of(&self, id: &BlockKey<'_>) -> Option<&BlockOwners> {
         match id {
-            BlockKey::Uuid(id) => match self.uuid_overlay.get(&id) {
+            BlockKey::Uuid(id) => match self.uuid_overlay.get(id) {
                 Some(changed) => changed.as_ref(),
-                None => self.uuids.get(&id),
+                None => self.uuids.get(id),
             },
             BlockKey::Text(id) => {
-                let key = (id.trim().to_ascii_lowercase(), id.to_owned());
+                let key = (id.trim().to_ascii_lowercase(), id.to_string());
                 match self.overlay.get(&key) {
                     Some(changed) => changed.as_ref(),
                     None => self.base.get(&key),
@@ -141,7 +157,7 @@ impl SnapshotBlockIndex {
 
     /// Apply `change` to `id`'s ascending owner slots, recording only a change.
     pub(super) fn edit(&mut self, id: BlockKey<'_>, change: impl FnOnce(&mut Vec<usize>)) {
-        let prior = self.owners_of(id);
+        let prior = self.owners_of(&id);
         let mut slots = prior.map_or_else(Vec::new, |owners| owners.slots().to_vec());
         change(&mut slots);
         let next = BlockOwners::from_slots(slots);
@@ -150,7 +166,7 @@ impl SnapshotBlockIndex {
                 BlockKey::Uuid(id) => self.uuid_overlay.insert(id, next),
                 BlockKey::Text(id) => {
                     Arc::make_mut(&mut self.overlay)
-                        .insert((id.trim().to_ascii_lowercase(), id.to_owned()), next);
+                        .insert((id.trim().to_ascii_lowercase(), id.into_owned()), next);
                 }
             }
         }

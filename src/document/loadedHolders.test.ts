@@ -65,6 +65,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each(["md", "org"] as const)("reserves unsaved %s ID rows across lone CRs", async (format) => {
+  setGraphMeta({ root: "/graph" } as never);
+  expect(loadRoutedPage(filed("Target", format))).toBeNull();
+  expect(loadRoutedPage(filed("Holder", format))).toBeNull();
+  vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([null]);
+  const raw = claim("Holder", ID, format).replaceAll("\n", "\r") + "\r";
+  setRaw("Holder", raw, { timetracking: false });
+  const incoming = claim("Pasted", `${ID}\u0085`, format);
+  const lookup = await lookupOutlinePasteIds("Target", [block(incoming)]);
+  expect(lookup).toEqual({ asked: [ID], held: [] });
+  expect(doc.byId[paste("Target", incoming, lookup)].raw).toBe("Pasted");
+  expect(doc.byId.Holder.raw).toBe(raw);
+});
+
 it("rechecks the loaded claim even after its page settled during the indexed lookup", async () => {
   const { BrowserGraph } = await loadBrowserCore();
   const files = ["pages/Target.md", "pages/Holder.md"];

@@ -550,8 +550,9 @@ pub(crate) fn bytes_hold_block_id(path: &Path, bytes: &[u8], id: &str) -> bool {
     };
     let mut found = false;
     let (doc, _) = parse_page(Format::from_path(path), content, false);
-    SnapshotBlockIndex::for_each_block_id(&doc, |block| {
-        found |= block == id;
+    crate::query::walk(&doc.roots, &mut |block| {
+        found |= (!block.uuid.is_empty() && block.uuid == id)
+            || block_index::exact_authored_block_id(block) == Some(id);
     });
     found
 }
@@ -2205,7 +2206,7 @@ pub(crate) fn page_list_reads() -> usize {
     PAGE_LIST_READS.with(std::cell::Cell::get)
 }
 
-mod block_index;
+pub(crate) mod block_index;
 #[cfg(test)]
 use block_index::BlockKey;
 use block_index::SnapshotBlockIndex;

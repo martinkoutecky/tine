@@ -728,8 +728,9 @@ with no held-file preamble reads once those owners publish.
 A held `WholeGraph` view does not wait for later writers. Acquiring the first
 view with `whole_graph()` can wait for the initial parse; with a launch
 checkpoint (ADR 0070) it answers from the checkpoint until the launch diff ends.
-The block-id index is exact for its published generation: every runtime UUID
-and parser-owned `id` property maps to all owning page slots in page order.
+The block-id index is exact for its published generation. Runtime UUIDs,
+exact parser-owned `id` properties and the text reader's non-empty normalized
+primary ID rows map to all owning page slots in page order.
 Saves and watcher publications remove a changed page's previous ids and add
 its current ids. A missing id is dangling without a page scan; duplicate ids
 resolve on the first owning page. Block previews use the same owner lookup.
@@ -737,8 +738,8 @@ Cold builds construct this index with the generation. The idle checkpoint
 writer writes the exact index in the structural runtime-id space assigned
 by `assign_doc_runtime_ids` at load, using the captured documents rather than
 live editor ids. Runtime ids use 16-byte UUIDs grouped by owning page slot;
-authored ids retain their exact spelling. The writer borrows cached projections
-and derives structural ids without cloning documents or building a temporary
+authored keys include both exact parser-owned `id` spellings and non-empty normalized primary ID rows.
+The writer borrows cached projections and derives structural ids without cloning documents or building a temporary
 owner tree. Cold build sorts borrowed ids once and bulk-builds the persistent B+tree;
 incremental publication keeps persistent updates over changed ids.
 Resident canonical lowercase UUID keys use a separate u128-keyed persistent
