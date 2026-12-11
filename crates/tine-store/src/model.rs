@@ -51,7 +51,9 @@ pub(crate) mod write_target;
 #[cfg(test)]
 pub(crate) use write_target::assert_checked_target;
 use write_target::path_uses_managed_alias;
-pub(crate) use write_target::{canonical_existing_ancestor, checked_write_target};
+pub(crate) use write_target::{
+    canonical_existing_ancestor, checked_write_target, Unprobed, WriteTarget,
+};
 pub(crate) mod shape_stats;
 mod transaction_publish;
 #[cfg(test)]
@@ -2816,14 +2818,14 @@ impl Graph {
 
     /// `InvalidInput`: the target is outside the graph (a refusal). Any other
     /// error: it could not be inspected (a failure the save retries).
-    pub(crate) fn ensure_write_target(&self, target: &Path) -> io::Result<()> {
+    pub(crate) fn ensure_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
         checked_write_target(&self.root, target, "graph root", Some(&self.root_binding))
     }
 
     /// Asset writes have their own capability boundary. Keeping this separate
     /// from `ensure_write_target` means approving external assets cannot widen a
     /// page/config/publish write into the same directory.
-    pub(crate) fn ensure_asset_write_target(&self, target: &Path) -> io::Result<()> {
+    pub(crate) fn ensure_asset_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
         if self.assets_root == self.root.join("assets") {
             return self.ensure_write_target(target);
         }
@@ -3885,7 +3887,7 @@ impl Graph {
             self.ensure_write_target(path)?;
         }
         let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
-        self.ensure_write_target(&trash)?;
+        let trash = self.ensure_write_target(&trash)?;
         tine_files::directory_durability::create_dir_all_durable(
             &trash,
             &self.root,
@@ -3895,7 +3897,7 @@ impl Graph {
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or("file");
-        let staged = trash.join(tine_files::atomic_file::prefixed_name(
+        let staged = trash.below(tine_files::atomic_file::prefixed_name(
             &format!("{}__{reason}__", trash_stamp()),
             name,
         ));
@@ -3919,18 +3921,18 @@ impl Graph {
         // A comparison can run arbitrary I/O; recheck the original target
         // before restoring displaced bytes through it.
         let restore = || {
-            if path.starts_with(&self.assets_root) {
-                self.ensure_asset_write_target(path)?;
+            let back = if path.starts_with(&self.assets_root) {
+                self.ensure_asset_write_target(path)?
             } else {
-                self.ensure_write_target(path)?;
-            }
-            move_file_noreplace(&staged, path)?;
+                self.ensure_write_target(path)?
+            };
+            move_file_noreplace(&staged, &back)?;
             // Best effort: the bytes are back at `path`, and an error here must
             // not name the trash as their recovery.
-            let _ = sync_dirs(source, Some(trash.as_path()));
+            let _ = sync_dirs(source, Some(&trash));
             Ok::<(), io::Error>(())
         };
-        let compared = sync_dirs(Some(trash.as_path()), source).and_then(|()| matches(&staged));
+        let compared = sync_dirs(Some(&trash), source).and_then(|()| matches(&staged));
         let equal = compared.map_err(|error| match restore() {
             Ok(()) => error,
             Err(restore) => io::Error::new(
@@ -3942,11 +3944,11 @@ impl Graph {
             ),
         })?;
         if equal {
-            return Ok(Withdrawal::Exact(staged));
+            return Ok(Withdrawal::Exact(staged.into_path()));
         }
         match restore() {
             Ok(()) => Ok(Withdrawal::ExternalLive),
-            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(staged)),
+            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(staged.into_path())),
             Err(error) => Err(io::Error::new(
                 error.kind(),
                 format!("restore failed: {error}; recovery: {}", staged.display()),
@@ -4746,42 +4748,30 @@ pub(crate) fn trash_stamp() -> String {
 /// Atomically move one file without ever replacing an existing destination.
 /// Platform-native no-replace rename semantics ensure the source name and inode
 /// cannot be swapped between a check and an unlink.
-pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dest);
+pub(crate) fn move_file_noreplace(src: &Path, dest: &WriteTarget) -> io::Result<()> {
     tine_files::no_replace::move_file_noreplace(src, dest)
 }
 
-pub(crate) fn remove_graph_file(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn remove_graph_file(path: &WriteTarget) -> io::Result<()> {
     fs::remove_file(path)
 }
 
-pub(crate) fn remove_graph_dir(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn remove_graph_dir(path: &WriteTarget) -> io::Result<()> {
     fs::remove_dir(path)
 }
 
-pub(crate) fn create_graph_dir(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn create_graph_dir(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir(path)
 }
 
-pub(crate) fn create_graph_dir_all(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn create_graph_dir_all(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir_all(path)
 }
 
 /// Atomically publish a newly-created file without clobbering a destination that
 /// appeared after the caller's collision check. The payload is fsynced in a
 /// same-directory temp, then atomically renamed into the final name only if absent.
-pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn atomic_write_new(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
     tine_files::atomic_file::atomic_write_new(path, bytes)
 }
 
@@ -4790,9 +4780,7 @@ pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// the same path (e.g. an autosave and a highlight/rename rewrite) can't truncate
 /// each other's temp; the rename is still atomic. The temp is removed if the
 /// write fails, so a unique name never leaks an orphan behind.
-pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn atomic_write(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
     tine_files::atomic_file::atomic_write(path, bytes)
 }
 
@@ -4802,15 +4790,13 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// failure follows a completed rename (`is_directory_sync_failure`). A
 /// changed file is the caller's `changed(absent)` error.
 pub(crate) fn replace_if(
-    path: &Path,
+    path: &WriteTarget,
     bytes: &[u8],
     old: &[u8],
     after_temp_sync: impl FnOnce() -> io::Result<()>,
     changed: impl FnOnce(bool) -> io::Error,
 ) -> io::Result<()> {
     use tine_files::atomic_file::{Mode, PreparedWrite, Published, Source, TempTag};
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
     let mut prepared =
         PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
     after_temp_sync()?;
@@ -4827,9 +4813,7 @@ pub(crate) fn replace_if(
 /// concurrently (temp tag `.restore`). Used by restore after the previous live
 /// inode has been moved to recovery: a sync writer that recreates the live name
 /// wins and the restore aborts instead of clobbering it.
-pub(crate) fn atomic_copy_new(src: &Path, dst: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dst);
+pub(crate) fn atomic_copy_new(src: &Path, dst: &WriteTarget) -> io::Result<()> {
     use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     let input = fs::File::open(src)?;
     PreparedWrite::prepare(
@@ -4847,11 +4831,9 @@ pub(crate) fn atomic_copy_new(src: &Path, dst: &Path) -> io::Result<()> {
 /// pathname and avoids whole-value Android/IPC/base64 amplification.
 pub(crate) fn atomic_copy_file_new(
     input: &mut fs::File,
-    dst: &Path,
+    dst: &WriteTarget,
     max_bytes: u64,
 ) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dst);
     use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     PreparedWrite::prepare(
         dst,

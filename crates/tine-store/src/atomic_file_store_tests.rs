@@ -25,12 +25,18 @@ fn helpers(source: &Path) -> Vec<Helper<'_>> {
         ("atomic_write", Box::new(|p| atomic_write(p, b"payload"))),
         (
             "atomic_copy_new",
-            Box::new(move |p| crate::model::atomic_copy_new(source, p)),
+            Box::new(move |p| {
+                crate::model::atomic_copy_new(source, &crate::model::WriteTarget::for_tests(p))
+            }),
         ),
         (
             "atomic_copy_file_new",
             Box::new(move |p| {
-                crate::model::atomic_copy_file_new(&mut fs::File::open(source)?, p, 64)
+                crate::model::atomic_copy_file_new(
+                    &mut fs::File::open(source)?,
+                    &crate::model::WriteTarget::for_tests(p),
+                    64,
+                )
             }),
         ),
     ]
@@ -61,7 +67,6 @@ fn every_write_helper_syncs_its_file_and_directory_once() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.bin");
     fs::write(&source, b"payload").unwrap();
-    crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
     for (name, write) in helpers(&source) {
         let target = root.path().join(format!("{name}.bin"));
         FILE_SYNCS.with(|count| count.set(0));
@@ -97,7 +102,6 @@ fn a_failed_file_sync_leaves_no_temp_and_an_unchanged_target() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.bin");
     fs::write(&source, b"payload").unwrap();
-    crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
     for (name, write) in helpers(&source) {
         let target = root.path().join(format!("{name}.bin"));
         let replaces = matches!(name, "atomic_write_private" | "atomic_write");
@@ -128,11 +132,13 @@ fn an_over_cap_capture_leaves_nothing() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.bin");
     fs::write(&source, b"payload").unwrap();
-    crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
     let target = root.path().join("capture.bin");
-    let error =
-        crate::model::atomic_copy_file_new(&mut fs::File::open(&source).unwrap(), &target, 3)
-            .unwrap_err();
+    let error = crate::model::atomic_copy_file_new(
+        &mut fs::File::open(&source).unwrap(),
+        &crate::model::WriteTarget::for_tests(&target),
+        3,
+    )
+    .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     assert_eq!(entries(root.path()), ["source.bin"]);
 }
@@ -165,21 +171,32 @@ fn a_streamed_copy_keeps_the_file_to_file_fast_path() {
     let source = root.path().join("source.bin");
     let payload: Vec<u8> = (0..LEN).map(|i| (i % 251) as u8).collect();
     fs::write(&source, &payload).unwrap();
-    crate::model::checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
     let len = LEN as u64;
     let copies: [(&str, Box<dyn Fn(&Path) -> io::Result<()>>); 3] = [
         (
             "atomic_copy_new",
-            Box::new(|p| crate::model::atomic_copy_new(&source, p)),
+            Box::new(|p| {
+                crate::model::atomic_copy_new(&source, &crate::model::WriteTarget::for_tests(p))
+            }),
         ),
         (
             "atomic_copy_file_new at cap",
-            Box::new(|p| crate::model::atomic_copy_file_new(&mut fs::File::open(&source)?, p, len)),
+            Box::new(|p| {
+                crate::model::atomic_copy_file_new(
+                    &mut fs::File::open(&source)?,
+                    &crate::model::WriteTarget::for_tests(p),
+                    len,
+                )
+            }),
         ),
         (
             "atomic_copy_file_new over cap",
             Box::new(|p| {
-                crate::model::atomic_copy_file_new(&mut fs::File::open(&source)?, p, len - 1)
+                crate::model::atomic_copy_file_new(
+                    &mut fs::File::open(&source)?,
+                    &crate::model::WriteTarget::for_tests(p),
+                    len - 1,
+                )
             }),
         ),
     ];
