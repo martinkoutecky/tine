@@ -13,7 +13,7 @@ pub(crate) fn visit_macro_calls(
         return;
     }
     let mut blocks = if property {
-        tine_core::render::parse_text_bounded(raw, org)
+        tine_text::render::parse_text_bounded(raw, org)
             .map(|parsed| parsed.blocks)
             .unwrap_or_default()
     } else {
@@ -40,7 +40,7 @@ pub(crate) fn visit_document_calls(
         .filter(|pre| pre.contains("{{"))
     {
         let regions = tine_text::block_regions::parse_document(pre, org);
-        for (_, value) in tine_core::page_header::page_property_lines_in(&regions, org) {
+        for (_, value) in tine_text::page_header::page_property_lines_in(&regions, org) {
             visit_macro_calls(&value, org, true, &mut call);
         }
         if let Some(opening) = tine_core::page_properties::preamble_range_in(pre, org, &regions) {

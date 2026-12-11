@@ -4,16 +4,14 @@
 //!
 //! The window's swipe check reads the same answer through lsdoc-wasm.
 
+use crate::bound::parse_inline_bounded;
+use crate::{block_regions, property_refs};
+use crate::{BlockText, Positions};
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 use std::ops::Range;
-use tine_text::bound::parse_inline_bounded;
-use tine_text::{block_regions, property_refs};
-use tine_text::{BlockText, Positions};
 
-mod slots;
+pub(super) mod slots;
 pub use slots::NameSlot;
-#[cfg(test)]
-pub(super) use slots::SLOT_WORK;
 
 /// One parser-recognized page reference and its source span.
 #[deny(missing_docs)]
@@ -67,12 +65,12 @@ pub struct ReferenceSourceProjection {
     pub explicit: Vec<ProjectedPageRef>,
     /// Byte ranges in the raw source left after explicit links and structural
     /// bookkeeping are removed; literal code, math, and HTML remain eligible.
-    pub(crate) plain_ranges: Vec<Range<usize>>,
+    pub plain_ranges: Vec<Range<usize>>,
     /// Structural source ranges excluded from plain-text matching.
-    pub(crate) withheld_ranges: Vec<Range<usize>>,
+    pub withheld_ranges: Vec<Range<usize>>,
     /// Collected only for a rename ([`rename_targets`]); never stored.
     #[serde(skip)]
-    pub(crate) rewrite_targets: Option<Vec<RewriteTarget>>,
+    pub rewrite_targets: Option<Vec<RewriteTarget>>,
 }
 
 /// A reference and its native name coordinates, requested only while rewriting
@@ -425,7 +423,7 @@ fn walk_list_item(
 /// Whether a normalized property key names a page (OG: every nonempty key
 /// except built-ins). Reuses the same cached union as query-table discovery.
 pub(super) fn property_key_eligible(norm: &str) -> bool {
-    !norm.is_empty() && !tine_text::property_keys::is_folded_og_built_in_property_key(norm)
+    !norm.is_empty() && !crate::property_keys::is_folded_og_built_in_property_key(norm)
 }
 
 fn project_property_key(
@@ -434,7 +432,7 @@ fn project_property_key(
     key_range: Range<usize>,
     raw_len: usize,
 ) {
-    let norm = tine_text::property_keys::fold_property_key(key);
+    let norm = crate::property_keys::fold_property_key(key);
     if property_key_eligible(&norm) {
         push_explicit_range(
             projection,
@@ -456,7 +454,7 @@ pub(super) fn quoted_linkable_value(value: &str) -> bool {
 /// members, read by the page index, the model observation, the merge and the
 /// page header's aliases. `references` and `regions` are the same block's, in
 /// source order. O(properties + references), no parse or allocation.
-pub(crate) fn linkable_property_references_in<'a, R: 'a>(
+pub fn linkable_property_references_in<'a, R: 'a>(
     references: impl Iterator<Item = &'a R>,
     regions: &'a block_regions::BlockRegions,
     reference: impl Fn(&R) -> &ProjectedPageRef,
@@ -465,7 +463,7 @@ pub(crate) fn linkable_property_references_in<'a, R: 'a>(
         references,
         regions.properties.iter().filter(|p| {
             p.applicable
-                && tine_text::property_keys::is_untrimmed_og_linkable_property_key(&p.key)
+                && crate::property_keys::is_untrimmed_og_linkable_property_key(&p.key)
                 && !quoted_linkable_value(&p.value)
         }),
         reference,
@@ -474,7 +472,7 @@ pub(crate) fn linkable_property_references_in<'a, R: 'a>(
 
 /// The references inside the values of `properties`, each with its property.
 /// Both are one block's, in source order. O(properties + references).
-pub(crate) fn property_references_in<'a, R: 'a>(
+pub fn property_references_in<'a, R: 'a>(
     references: impl Iterator<Item = &'a R>,
     properties: impl Iterator<Item = &'a block_regions::Property>,
     reference: impl Fn(&R) -> &ProjectedPageRef,
@@ -499,7 +497,7 @@ pub(crate) fn property_references_in<'a, R: 'a>(
 
 /// A selected reference that is a member itself: not nested in another
 /// reference and not the link a tag encodes.
-pub(crate) fn outermost_member(reference: &SlottedPageRef) -> bool {
+pub fn outermost_member(reference: &SlottedPageRef) -> bool {
     !reference.slot.encoding && !reference.slot.nested
 }
 
@@ -512,10 +510,10 @@ pub(crate) fn outermost_member(reference: &SlottedPageRef) -> bool {
 /// no header. O(header bytes): one document parse; only with an alias page
 /// property, one block parse of the text before its prose, one
 /// inline parse and, for a linkable value, one document parse per property.
-pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
+pub fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     let page = block_regions::parse_document(raw, is_org);
     let mut aliases = (page.page_properties())
-        .filter(|p| tine_text::property_keys::is_page_alias_property_key(&p.key))
+        .filter(|p| crate::property_keys::is_page_alias_property_key(&p.key))
         .map(|p| p.line.0)
         .peekable();
     if aliases.peek().is_none() {
@@ -523,14 +521,14 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
     }
     // The bytes before the prose (an Org drawer's `:END:` included), so the
     // block parse's offsets are the document's.
-    let prose = tine_text::page_preamble::preamble_content_range_in(raw, is_org, &page);
+    let prose = crate::page_preamble::preamble_content_range_in(raw, is_org, &page);
     // An Org page property after the prose (REG-CM-ORG-TEXT-BETWEEN-DIRECTIVES)
     // is read from the header without the prose, as the model observation reads it.
     if let Some(p) = prose.filter(|p| !raw[p.1..].trim().is_empty()) {
         return header_alias_members(&format!("{}{}", &raw[..p.0], &raw[p.1..]), is_org);
     }
     let raw = &raw[..prose.map_or(raw.len(), |p| p.0)];
-    let text = BlockText::titled(raw, tine_text::block_text::text_format(is_org));
+    let text = BlockText::titled(raw, crate::block_text::text_format(is_org));
     let regions = block_regions::from_blocks(raw, is_org, &text);
     let mut projection = ReferenceSourceProjection::default();
     let mut slots = Vec::new();
@@ -555,7 +553,7 @@ pub(crate) fn header_alias_members(raw: &str, is_org: bool) -> Vec<String> {
 
 /// How OG reads the value of `key` (`text.cljs` `parse-property`).
 fn property_grammar(key: &str, config: &super::ParseConfig) -> property_refs::Grammar {
-    let key = tine_text::property_keys::fold_property_key(key);
+    let key = crate::property_keys::fold_property_key(key);
     if super::reference_parsing_suppressed(&key, config) {
         property_refs::Grammar::Literal
     } else if super::separated_by_commas(&key, config) {
@@ -649,12 +647,12 @@ fn project_property_value(
 /// so its key and value are references as a property's are; Tine keeps the
 /// line where it is written, shown as text and no property, and reads those
 /// references there (REG-CM-MD-DIRECTIVE-LINK). Ranges in `raw`; O(blocks).
-pub(crate) fn markdown_directives(
+pub fn markdown_directives(
     raw: &str,
     is_org: bool,
     text: &BlockText,
 ) -> Vec<block_regions::Property> {
-    let at = tine_text::block_text::Coords::Block(text.positions());
+    let at = crate::block_text::Coords::Block(text.positions());
     let blocks = text.tree().iter().filter(|_| !is_org);
     (blocks.filter_map(|b| match b {
         Block::Directive {
@@ -833,7 +831,7 @@ pub fn project_with_config(
 }
 
 /// One evidence walk; only rename/check callers request native name slots.
-pub(crate) fn project_into(
+pub fn project_into(
     projection: &mut ReferenceSourceProjection,
     raw: &str,
     is_org: bool,
