@@ -22,7 +22,7 @@ fn a_stationary_title_refusal_names_its_file_as_data() {
     assert_eq!(refusal.file, "pages/child.md");
     assert_eq!(
         refusal.reason,
-        RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)
+        RealizationError::Trace(tine_text::text_trace::TraceError::TitleIdentity)
     );
     assert_eq!(snapshot(&root), before);
 }

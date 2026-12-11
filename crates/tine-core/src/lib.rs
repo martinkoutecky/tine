@@ -30,7 +30,6 @@ pub mod render;
 pub mod render_facets;
 pub mod search_query;
 pub mod template;
-pub mod text_trace;
 pub mod vcs_markers;
 
 /// Re-export the lsdoc parser so the Tauri shell can name its AST types
@@ -41,7 +40,5 @@ pub use block_id::BlockId;
 pub use corpus::{Corpus, CorpusPage};
 pub use doc::{DocBlock, Document};
 pub use model::{BlockDto, BlockPreview, GraphMeta, PageDto, RefGroup};
-
-pub mod standalone_macro;
 
 pub mod ordinal;

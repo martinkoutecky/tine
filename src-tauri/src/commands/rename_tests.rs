@@ -325,7 +325,7 @@ fn merge_input_trace_failures_keep_their_own_file() {
         .unwrap_err();
         assert_eq!(
             error.reason,
-            RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)
+            RealizationError::Trace(tine_text::text_trace::TraceError::TitleIdentity)
         );
         assert_eq!(
             error.part,
@@ -670,7 +670,7 @@ fn rewrite_boundary_preserves_both_check_failures_and_all_named_merge_refusals()
             "aliasSpelling",
         ),
         (
-            M::Trace(tine_core::text_trace::TraceError::TitleIdentity),
+            M::Trace(tine_text::text_trace::TraceError::TitleIdentity),
             "titleIdentity",
         ),
     ] {
@@ -694,11 +694,11 @@ fn rewrite_boundary_preserves_both_check_failures_and_all_named_merge_refusals()
 fn rewrite_boundary_reports_internal_merge_writer_faults_as_tines_failed_check() {
     use tine_store::io_error::{MergeRefused, RealizationError as M};
     for reason in [
-        M::Trace(tine_core::text_trace::TraceError::Partition),
-        M::Trace(tine_core::text_trace::TraceError::Substitution),
-        M::Trace(tine_core::text_trace::TraceError::Output),
-        M::Trace(tine_core::text_trace::TraceError::Multiplicity),
-        M::Trace(tine_core::text_trace::TraceError::Consumption),
+        M::Trace(tine_text::text_trace::TraceError::Partition),
+        M::Trace(tine_text::text_trace::TraceError::Substitution),
+        M::Trace(tine_text::text_trace::TraceError::Output),
+        M::Trace(tine_text::text_trace::TraceError::Multiplicity),
+        M::Trace(tine_text::text_trace::TraceError::Consumption),
         M::FusedLineEnding,
     ] {
         let error = std::io::Error::new(

@@ -6,11 +6,11 @@ use tine_base::io_error::IoError;
 #[derive(Debug)]
 pub enum Refusal {
     /// Malformed writer evidence could lose imported/externally edited text.
-    TextRealization(tine_core::text_trace::TraceError),
+    TextRealization(tine_text::text_trace::TraceError),
     /// A preflight text failure with the on-disk input file preserved.
     FileTextRealization {
         /// The writer's exact certificate failure.
-        reason: tine_core::text_trace::TraceError,
+        reason: tine_text::text_trace::TraceError,
         /// The input file, before any move.
         file: FileId,
     },
