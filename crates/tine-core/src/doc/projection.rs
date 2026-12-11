@@ -2,13 +2,69 @@
 //! rename evidence. Only the ordinary projection enters the block's memo.
 
 use super::*;
+use crate::reference_evidence::{
+    linkable_property_references_in, walk, RenameSource, SlottedPageRef,
+};
+use tine_config::ParseConfig;
 use tine_text::block_regions;
+
+/// File-local readings shared by the writer and its input observation. Equal
+/// raw blocks with the same syntax and property policy share one reading.
+#[derive(Default)]
+pub(crate) struct RenameReadings(
+    std::cell::RefCell<std::collections::HashMap<String, Vec<BlockReading>>>,
+);
+
+struct BlockReading {
+    org: bool,
+    config: Option<Box<ParseConfig>>,
+    source: std::rc::Rc<RenameSource>,
+}
+
+impl RenameReadings {
+    pub(crate) fn read(&self, block: &crate::doc::DocBlock) -> std::rc::Rc<RenameSource> {
+        let mut readings = self.0.borrow_mut();
+        if let Some(reading) = readings.get(block.raw()).and_then(|entries| {
+            entries
+                .iter()
+                .find(|r| r.org == block.is_org() && r.config == block.property_ref_config)
+        }) {
+            return reading.source.clone();
+        }
+        let source = std::rc::Rc::new(block.read_for_rename());
+        readings
+            .entry(block.raw().to_owned())
+            .or_default()
+            .push(BlockReading {
+                org: block.is_org(),
+                config: block.property_ref_config.clone(),
+                source: source.clone(),
+            });
+        source
+    }
+}
+
+/// Outermost linkable-property members with their native name slots and token
+/// ranges in `block.raw()`. Uses the same selection as the page index and the
+/// model observation and the page header's aliases ([`crate::reference_evidence::header_alias_members`]),
+/// and wholly quoted values. A missing name run is explicit in `slot.run()`;
+/// callers must not search for decoded names in source text. O(block bytes),
+/// one header projection, no I/O.
+pub fn linkable_property_members(block: &crate::doc::DocBlock) -> Vec<SlottedPageRef> {
+    let source = block.read_for_rename();
+    linkable_property_references_in(source.explicit.iter(), &block.projection().regions, |r| {
+        &r.reference
+    })
+    .filter(|(_, r)| walk::outermost_member(r))
+    .map(|(_, r)| r.clone())
+    .collect()
+}
 
 impl DocBlock {
     /// Build the ordinary projection and, only for this caller, native slots.
     /// A warm block needs a fresh AST; a fresh block shares its one parse.
-    pub(crate) fn read_for_rename(&self) -> crate::reference_evidence::RenameSource {
-        let mut source = crate::reference_evidence::RenameSource::default();
+    pub(crate) fn read_for_rename(&self) -> RenameSource {
+        let mut source = RenameSource::default();
         if self.proj.get().is_some() {
             let (parsed, _) = crate::render::parse_projection(&self.raw, self.is_org);
             let mut projection = crate::reference_evidence::ReferenceSourceProjection {
@@ -23,7 +79,7 @@ impl DocBlock {
                 &self.projection().regions,
                 self.property_ref_config
                     .as_deref()
-                    .unwrap_or_else(|| crate::query::atom::ParseConfig::default_ref()),
+                    .unwrap_or_else(|| ParseConfig::default_ref()),
                 Some(&mut source.explicit),
             );
             source.targets = projection.rewrite_targets.unwrap_or_default();
@@ -35,7 +91,7 @@ impl DocBlock {
 
     pub(super) fn projection_with_slots(
         &self,
-        slots: Option<&mut crate::reference_evidence::RenameSource>,
+        slots: Option<&mut RenameSource>,
     ) -> &BlockProjection {
         self.proj.get_or_init(|| {
             // Test-only fault: a block projection (the lsdoc parse every index
@@ -73,11 +129,11 @@ impl DocBlock {
                 .apply(&self.raw, self.is_org, block_regions::Edit::Visible)
                 .expect("parsed regions");
             let regions = shared_regions(regions);
-            let visible_lower = crate::search_query::canonical_fold(&visible);
+            let visible_lower = tine_base::search_fold::canonical_fold(&visible);
             let config = self
                 .property_ref_config
                 .as_deref()
-                .unwrap_or_else(|| crate::query::atom::ParseConfig::default_ref());
+                .unwrap_or_else(|| ParseConfig::default_ref());
             let reference_source = if let Some(slots) = slots {
                 let mut projection = crate::reference_evidence::ReferenceSourceProjection {
                     rewrite_targets: Some(Vec::new()),
@@ -141,14 +197,14 @@ impl DocBlock {
             // does not offer a page per marker or priority letter.
             let mut refs_norm: Vec<String> = refs_page
                 .iter()
-                .map(|r| crate::refs::normalize(r))
+                .map(|r| tine_base::key_fold::page_key(r))
                 .collect();
             for r in reference_source
                 .explicit
                 .iter()
                 .filter(|r| r.rule == "explicit_task_marker" || r.rule == "explicit_priority")
             {
-                let key = crate::refs::normalize(&r.name);
+                let key = tine_base::key_fold::page_key(&r.name);
                 if !refs_norm.contains(&key) {
                     refs_norm.push(key);
                 }

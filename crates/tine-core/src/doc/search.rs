@@ -13,7 +13,7 @@ pub(super) struct SearchProjection {
 
 impl SearchProjection {
     fn new(mut text: String) -> Self {
-        let folded = crate::search_query::canonical_fold(&text);
+        let folded = tine_base::search_fold::canonical_fold(&text);
         let fold_offset = if folded == text {
             0
         } else {
@@ -43,7 +43,7 @@ impl SearchProjection {
         } else {
             self.literal
                 .get_or_init(|| {
-                    let literal = crate::search_query::literal_fold(self.text());
+                    let literal = tine_base::search_fold::literal_fold(self.text());
                     (literal != canonical).then(|| literal.into_boxed_str())
                 })
                 .as_deref()

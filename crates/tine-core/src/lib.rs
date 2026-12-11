@@ -25,6 +25,7 @@ pub use lsdoc::markdown_property_line;
 pub mod query;
 pub mod query_plan;
 pub mod reference_evidence;
+pub mod reference_occurrences;
 pub mod refs;
 pub mod render;
 pub mod render_facets;

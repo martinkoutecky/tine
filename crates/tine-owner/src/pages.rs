@@ -148,7 +148,7 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         &mut removed,
     );
     let broken = page_refs
-        + tine_core::page_properties::refs_broken_by_removing(&graph.block_ref_counts(), &removed);
+        + tine_outline::removal_refs::refs_broken_by_removing(&graph.block_ref_counts(), &removed);
     let result = slot.with_host(|host| host.delete(None, &page, Some(&bytes)))?;
     host_deleted(result, &page)?;
     let mut reply = ok(

@@ -4,8 +4,6 @@
 // arrow keys go when part of the outline is drawn beside it. Everything is
 // derived from the outline at render time, with a device-local display policy.
 
-import { anchorQuote, type QuoteSelector } from "./comments";
-import { commentChildOf } from "./commentChildren";
 import { nextVisible, prevVisible, visibleNeighbor, node as docNode, type OutlineScope } from "../document";
 import type { Format } from "../render/ast";
 import { bodyNeighbor } from "../document";
@@ -44,26 +42,6 @@ export function marginColumnWidth(paneWidth: number, content: number | null): nu
 }
 /** Vertical space between two stacked threads, px. */
 export const MARGIN_THREAD_GAP = 8;
-
-/** Stable passage order, independent of creation/file order. Unanchored threads
- * stay reachable at the block's start; replies never contribute a thread.
- * `entries` are comment roots in file order (`createCommentChildren`). */
-export function orderCommentEntries(parentRaw: string, entries: readonly { id: string; selector: QuoteSelector }[], format: Format): string[] {
-  return entries.map(({ id, selector }) => {
-    const anchor = anchorQuote(parentRaw, selector, format);
-    return { id, at: anchor.kind === "range" ? anchor.start : -1 };
-  }).sort((a, b) => a.at - b.at).map(item => item.id);
-}
-
-/** Imperative form for actions: scans the children once. */
-export function orderedCommentIds(parentId: string, format: Format): string[] {
-  const parent = docNode(parentId);
-  if (!parent) return [];
-  return orderCommentEntries(parent.raw, parent.children.flatMap(id => {
-    const child = docNode(id);
-    return (child && commentChildOf(id, child.raw, format)) || [];
-  }), format);
-}
 
 /** Top offsets for threads already sorted in document order: each sits at its
  * anchor unless the previous one is still in the way, then directly below it.

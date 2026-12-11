@@ -6,6 +6,16 @@
 //! the merge (`tine-graph-features` `pages/merge_payload.rs`) call these;
 //! `lsdoc-wasm` `page_alias_spellings` serves the page header's alias list.
 
+/// The title field in an already selected and read page header. Coordinate
+/// consumers use the same selection as the existing title/span readers.
+pub(crate) fn title_property_in(
+    regions: &tine_text::block_regions::BlockRegions,
+) -> Option<&tine_text::block_regions::Property> {
+    regions
+        .page_properties()
+        .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
+}
+
 /// Properties that describe the block they sit on, never a page. A first
 /// bullet carrying one is an outline block even when it has no text yet: an
 /// empty numbered-list item is `logseq.order-list-type:: number` and nothing
@@ -114,7 +124,7 @@ pub fn header_alias_spellings(text: &str, is_org: bool) -> Vec<String> {
     let mut aliases = crate::reference_evidence::header_alias_members(text, is_org);
     aliases.sort_unstable();
     let mut seen = std::collections::HashSet::new();
-    aliases.retain(|alias| seen.insert(tine_names::page_key(alias)));
+    aliases.retain(|alias| seen.insert(tine_base::key_fold::page_key(alias)));
     aliases
 }
 
