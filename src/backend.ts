@@ -14,13 +14,11 @@ import type { ExecutionContext, PrintDialect as QueryPrintDialect, Query, QueryP
 import type {
   BacklinkFilterContext,
   BacklinkFilterTarget,
-  AssetInfo,
   PageDto,
   PageKind,
   RefGroup,
   BlockPreview,
   TemplateDto,
-  TrashStats,
   JournalConflict,
   SyncConflictDiff,
   MergeDecision,
@@ -65,8 +63,8 @@ import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
-export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange, PreparedGraphFolder } from "./backendTypes";
-import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, TrashAssetOutcome, GraphAnswersChange } from "./backendTypes";
+export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange, PreparedGraphFolder } from "./backendTypes";
+import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
 import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
 
 export function isTauri(): boolean {
@@ -216,7 +214,7 @@ class TauriBackend implements Backend {
     });
   }
 
-  private assetCall<K extends keyof Commands>(cmd: K, args: OneName<K> extends true ? Payload<K> : never, bindingGeneration: number): Promise<Commands[K]["result"]>;
+  private assetCall<K extends keyof Commands>(cmd: K, args: Args<K>[0], bindingGeneration: number): Promise<Commands[K]["result"]>;
   private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T>;
   private assetCall<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
     if (!Number.isSafeInteger(bindingGeneration) || bindingGeneration <= 0)
@@ -602,28 +600,28 @@ class TauriBackend implements Backend {
   }
   openExternal(url: string, confirmedScheme?: string, file?: FileLinkCall) {
     const args = { url, confirmedScheme: confirmedScheme ?? null, purpose: file?.purpose ?? null, show: file?.show ?? null };
-    return file ? this.call<void>("open_external", args, file.bindingGeneration) : this.call<void>("open_external", args);
+    return file ? this.call("open_external", args, file.bindingGeneration) : this.call("open_external", args);
   }
   openAsset(name: string, bindingGeneration: number) {
-    return this.assetCall<void>("open_asset", { name }, bindingGeneration);
+    return this.assetCall("open_asset", { name }, bindingGeneration);
   }
   openGraphFile(path: string, bindingGeneration: number, purpose: FilePurpose) {
-    return this.assetCall<void>("open_graph_file", { path, purpose }, bindingGeneration);
+    return this.assetCall("open_graph_file", { path, purpose }, bindingGeneration);
   }
-  openPageFile(name: string, kind: "page" | "journal", path: string | undefined, reveal: boolean) {
-    return this.call<void>("open_page_file", { name, kind, path: path || null, reveal });
+  openPageFile(name: string, kind: Payload<"open_page_file">["kind"], path: string | undefined, reveal: boolean) {
+    return this.call("open_page_file", { name, kind, path: path || null, reveal });
   }
   editAssetExternal(name: string, command: string, bindingGeneration: number) {
-    return this.assetCall<void>("edit_asset_external", { name, command }, bindingGeneration);
+    return this.assetCall("edit_asset_external", { name, command }, bindingGeneration);
   }
   detectMediaEditor(id: string) {
-    return this.call<string>("detect_media_editor", { id });
+    return this.call("detect_media_editor", { id });
   }
   listOrphanAssets() {
-    return this.call<AssetInfo[]>("list_orphan_assets");
+    return this.call("list_orphan_assets");
   }
   trashAsset(name: string, bindingGeneration: number) {
-    return this.assetCall<TrashAssetOutcome>("trash_asset", { name }, bindingGeneration);
+    return this.assetCall("trash_asset", { name }, bindingGeneration);
   }
   search(query: string, limit: number, lane?: string) {
     return this.call<RefGroup[]>("search", { query, limit, lane, laneSeq: ++this.laneSeq });
@@ -660,7 +658,7 @@ class TauriBackend implements Backend {
     return new Uint8Array(buf);
   }
   async pdfAssetSource(name: string, maxBytes: number, bindingGeneration: number) {
-    const info = await this.assetCall<import("./pdf").PdfAssetInfo>("stat_asset", { name, maxBytes }, bindingGeneration);
+    const info = await this.assetCall("stat_asset", { name, maxBytes }, bindingGeneration);
     return { length: info.length, read: async (begin: number, end: number) => new Uint8Array(
       await this.assetCall<ArrayBuffer>("read_asset_range", { name, maxBytes, begin, end, version: info.version }, bindingGeneration)) };
   }
@@ -668,7 +666,7 @@ class TauriBackend implements Backend {
     return new Uint8Array(await this.assetCall<ArrayBuffer>("read_external_pdf", { url, purpose }, bindingGeneration));
   }
   async streamAsset(name: string) {
-    const path = await this.call<string>("stream_asset_path", { name });
+    const path = await this.call("stream_asset_path", { name });
     return this.convertFileSrc(path, "tine-media");
   }
   async readLocalImage(path: string) {
@@ -677,7 +675,7 @@ class TauriBackend implements Backend {
   }
   saveAsset(name: string, bytes: Uint8Array, bindingGeneration: number) {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("asset exceeds 64 MiB ingress limit"));
-    return this.assetCall<string>("save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
+    return this.assetCall("save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
   async readClipboardImage(): Promise<Uint8Array | null> {
     try {
@@ -694,10 +692,10 @@ class TauriBackend implements Backend {
     }
   }
   assetTrashStats() {
-    return this.call<TrashStats>("asset_trash_stats");
+    return this.call("asset_trash_stats");
   }
   emptyAssetTrash(bindingGeneration: number) {
-    return this.assetCall<number>("empty_asset_trash", undefined, bindingGeneration);
+    return this.assetCall("empty_asset_trash", undefined, bindingGeneration);
   }
   listJournalConflicts() {
     return this.call<JournalConflict[]>("list_journal_conflicts");
@@ -802,7 +800,7 @@ class TauriBackend implements Backend {
     return listen("conflicts-changed", () => cb());
   }
   importAsset(path: string, name: string | undefined, bindingGeneration: number) {
-    return this.assetCall<string>("import_asset", { path, name }, bindingGeneration);
+    return this.assetCall("import_asset", { path, name }, bindingGeneration);
   }
   captureImportAsset(path: string, name: string | undefined, bindingGeneration: number) {
     return this.assetCall("capture_import_asset", { path, name }, bindingGeneration);
@@ -812,13 +810,13 @@ class TauriBackend implements Backend {
     return this.assetCall("capture_save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
   importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string) {
-    return this.assetCall<string>("import_native_capture", { path, name, graphRoot }, bindingGeneration);
+    return this.assetCall("import_native_capture", { path, name, graphRoot }, bindingGeneration);
   }
   clipboardFiles() {
     return this.call("clipboard_files");
   }
   readTextFile(path: string) {
-    return this.call<string>("read_text_file", { path });
+    return this.call("read_text_file", { path });
   }
   async confirm(message: string, options: ConfirmOptions): Promise<boolean> {
     const { ask } = await import("@tauri-apps/plugin-dialog");
@@ -888,11 +886,11 @@ class TauriBackend implements Backend {
     }
     await this.writeText(text);
   }
-  async copyAssetFileToClipboard(name: string): Promise<boolean> {
+  async copyAssetFileToClipboard(name: string) {
     const generation = this.bindingGeneration;
     const platform = await this.appPlatform();
     if (platform === "android" || platform === "ios") return false;
-    await this.assetCall<void>("copy_asset_file_to_clipboard", { name }, generation);
+    await this.assetCall("copy_asset_file_to_clipboard", { name }, generation);
     return true;
   }
   async copyImageToClipboard(bytes: Uint8Array): Promise<void> {
@@ -1064,7 +1062,7 @@ class TauriBackend implements Backend {
     return this.call("diagnostic_frontend_event", { kind, ...fields });
   }
   localClock() {
-    return this.call<{ offset_minutes: number; unix_ms: number }>("local_clock");
+    return this.call("local_clock");
   }
   appArchitecture() {
     return this.call("app_architecture");

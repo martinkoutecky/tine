@@ -119,15 +119,16 @@ fn idents(tokens: impl quote::ToTokens) -> Vec<String> {
 }
 
 /// A free function (or a method of another type) whose parameters take a
-/// `Store` or `Transaction` is an operation of the store: it is counted with
-/// Store + Transaction methods (honest-ratchet rule 1, H2).
+/// `Store` or a store write builder is a store operation (honest-ratchet rule 1, H2).
 fn takes_store(sig: &syn::Signature) -> bool {
     sig.inputs.iter().any(|input| match input {
-        syn::FnArg::Typed(t) => idents(&t.ty)
-            .iter()
-            .any(|t| t == "Store" || t == "Transaction" || t == "PagePlan"),
+        syn::FnArg::Typed(t) => idents(&t.ty).iter().any(|t| store_operation_type(t)),
         syn::FnArg::Receiver(_) => false,
     })
+}
+
+fn store_operation_type(ty: &str) -> bool {
+    matches!(ty, "Store" | "Transaction" | "OneChange" | "PagePlan")
 }
 
 /// One parsed module of the crate, with where it sits in the module tree.
@@ -313,8 +314,7 @@ fn item_ident(item: &Item) -> Option<(String, &Visibility, &[Attribute])> {
 /// operations, and which carry an OS path in their signature.
 struct Surface {
     items: BTreeSet<String>,
-    /// Keys (without the `fn ` prefix) of every operation: methods of `Store`
-    /// and `Transaction`, plus every reachable function taking either.
+    /// Methods of the store and its write builders, and functions taking them.
     ops: BTreeSet<String>,
     /// Keys of path-carrying signatures (rule 1 allow-list).
     paths: BTreeSet<String>,
@@ -406,11 +406,7 @@ fn surface(src: &Path) -> Surface {
                         match it {
                             ImplItem::Fn(f) if is_pub(&f.vis) && !is_cfg_test(&f.attrs) => {
                                 let key = format!("{module}::{ty}::{}", f.sig.ident);
-                                if ty == "Store"
-                                    || ty == "Transaction"
-                                    || ty == "PagePlan"
-                                    || takes_store(&f.sig)
-                                {
+                                if store_operation_type(&ty) || takes_store(&f.sig) {
                                     s.ops.insert(key.clone());
                                 }
                                 if carries_path(&f.sig) {
@@ -842,8 +838,8 @@ fn derived_totals_match_the_storage_contract() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let surface = surface(&root.join("src"));
     let items = &surface.items;
-    // Honest count (rule 1): every Store/Transaction method, plus every
-    // reachable function that takes a Store or Transaction, wherever it lives.
+    // Honest count (rule 1): methods of the store and its write builders,
+    // plus every reachable function that takes them.
     let operations = surface.ops.len();
     let questions = items
         .iter()
@@ -873,7 +869,7 @@ fn derived_totals_match_the_storage_contract() {
     assert_eq!(
         stated, operations,
         "docs/storage-contract.md says the store has {stated} operations; the scan counts \
-         {operations} (Store + Transaction methods plus functions taking either). Update the \
+         {operations} (store and write builder methods plus functions taking them). Update the \
          contract in the same commit"
     );
 }

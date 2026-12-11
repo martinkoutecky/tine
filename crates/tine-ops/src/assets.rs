@@ -207,9 +207,8 @@ pub fn asset_trash_stats(store: &Store) -> Result<TrashStats, StoreError> {
 fn create_unique(store: &Store, name: &str, content: Content) -> io::Result<String> {
     validate_name(name)?;
     let (stem, ext) = split_name(name);
-    let mut tx = store.transaction(None);
-    tx.create_unique(Area::Assets, stem, ext, content);
-    let steps = tx_error(tx.commit())?;
+    let tx = store.transaction(None);
+    let steps = tx_error(tx.create_unique(Area::Assets, stem, ext, content).commit())?;
     match &steps[0] {
         StepResult::Written { file, .. } => Ok(file
             .as_str()
@@ -298,8 +297,8 @@ pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
             Err(error) => return Err(store_error(error)),
         };
         let plan = store.plan_view().map_err(load_error)?;
-        let mut tx = store.transaction(None);
-        tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
+        let tx = store.transaction(None);
+        let tx = tx.trash(&id, rev, tine_store::TrashIf::UnreferencedAsset(&plan));
         Ok(commit_retry(tx.commit())?.then_some(()))
     });
     match moved {

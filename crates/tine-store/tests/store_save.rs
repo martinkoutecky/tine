@@ -1067,18 +1067,17 @@ fn a_transaction_rollback_failure_names_recovery_location() {
     let _integration_guard = crate::test_transactions::integration_lock();
     let fixture = Fixture::new();
     let store = Store::open(&fixture.0, Default::default()).unwrap().0;
-    let a = store.file_id(Area::Assets, "A.txt").unwrap();
     let b = store.file_id(Area::Assets, "B.txt").unwrap();
-    store.inject_fault(FaultPoint::MidStepIoAt(1));
+    store.inject_fault(FaultPoint::MidStepIo);
     store.inject_fault(FaultPoint::UndoWithdrawalIo);
-    let mut tx = store.transaction(None);
-    tx.create(&a, Content::Bytes(b"first".to_vec()));
-    tx.create(&b, Content::Bytes(b"second".to_vec()));
+    let tx = store
+        .transaction(None)
+        .create(&b, Content::Bytes(b"second".to_vec()));
     let outcome = tx.commit();
     assert!(
         matches!(&outcome, TxOutcome::NotCommitted {
-        step: 1, why: Why::Failed(_), rollback, ..
-    } if format!("{:?}", rollback.undo_failed).contains("assets/B.txt")),
+        step: 0, why: Why::Failed(_), rollback, ..
+    } if rollback.undo_failed.iter().any(|(file, _)| file == &b)),
         "{outcome:?}"
     );
 }
@@ -1129,8 +1128,7 @@ fn an_unchanged_non_page_replace_makes_the_equal_bytes_durable() {
     let id = store.file_id(Area::Assets, "equal.txt").unwrap();
     let (_, rev) = store.read(&id, None).unwrap();
     tine_files::directory_durability::take_synced_directories();
-    let mut tx = store.transaction(None);
-    tx.replace(&id, rev, b"same".to_vec());
+    let tx = store.transaction(None).replace(&id, rev, b"same".to_vec());
     assert!(matches!(
         tx.commit(),
         TxOutcome::Committed { steps, .. } if matches!(steps[0], crate::StepResult::Unchanged { .. })

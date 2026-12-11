@@ -1782,12 +1782,13 @@ mod tests {
         // A concurrent config publication changes eligibility as well as the
         // generation. Its writer must not wait for a directory-read guard.
         let config = dir.path().join("logseq/config.edn");
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.replace(
-            &FileId::from("logseq/config.edn".to_owned()),
-            FileRev::from_file(&config).unwrap(),
-            b"{:hidden [\"pages/P2.md\"]}\n".to_vec(),
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .replace(
+                &FileId::from("logseq/config.edn".to_owned()),
+                FileRev::from_file(&config).unwrap(),
+                b"{:hidden [\"pages/P2.md\"]}\n".to_vec(),
+            );
         assert!(matches!(tx.commit(), crate::TxOutcome::Committed { .. }));
         // Include changes delivered after the stale directory observation.
         fs::write(dir.path().join("pages/New.md"), "- late external\n").unwrap();

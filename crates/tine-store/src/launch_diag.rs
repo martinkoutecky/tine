@@ -271,7 +271,7 @@ struct SaveStats {
     committed: bool,
 }
 
-/// Timing of one `Transaction::commit`, finished by `DiagRecorder::save`.
+/// Timing of one `OneChange::commit`, finished by `DiagRecorder::save`.
 pub(crate) struct SaveTiming {
     began: Instant,
     publication_wait: Duration,

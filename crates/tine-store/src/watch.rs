@@ -2373,14 +2373,15 @@ mod tests {
         let core = store.watch.core_for_load();
         let before = core.event_full_diffs.load(Ordering::Relaxed);
         let id = store.file_id(crate::Area::Pages, "S.md").unwrap();
-        let mut tx = store.transaction(Some(crate::EditKind::ReplacePage));
-        tx.create(
-            &id,
-            crate::Content::Stream {
-                source: fs::File::open(&source).unwrap(),
-                max_bytes: 1024,
-            },
-        );
+        let tx = store
+            .transaction(Some(crate::EditKind::ReplacePage))
+            .create(
+                &id,
+                crate::Content::Stream {
+                    source: fs::File::open(&source).unwrap(),
+                    max_bytes: 1024,
+                },
+            );
         let outcome = tx.commit();
         assert!(
             matches!(

@@ -10,6 +10,8 @@ reason: RenameBlocked, message: string, opens: DialogPage, component: Array<Dial
 export type AliasEdit = { page: string, path: string, journal: boolean, key: string, before: string, after: string | null, };
 export type AliasGroupWire = { aliases: Array<string>, pages: Array<string>, };
 export type Anchor = "block" | "page";
+export type AssetInfo = { name: string, size: number, modified: number | null, };
+export type AssetReadInfo = { length: number, version: string, };
 export type Attr = "content" | "task" | "priority" | "scheduled" | "deadline" | "created_at" | "last_modified_at" | "name" | "journal" | "day" | "namespace" | "used_as_tag" | "key" | "value" | "atom_count";
 export type AutocompleteFacetScope = { keys?: boolean | null, key?: string | null, };
 export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
@@ -499,6 +501,7 @@ published_rev: GraphRev | null, } | { "kind": "already_current", meta: GraphMeta
  * As for `Loaded`.
  */
 published_rev: GraphRev | null, } | { "kind": "focused_existing", window_label: string, };
+export type LocalClock = { offset_minutes: number, unix_ms: number, };
 export type MatchEvidence = { 
 /**
  * Predicate clause that matched.
@@ -1304,6 +1307,8 @@ path: string,
  * was rewritten in place.
  */
 moved: boolean, };
+export type TrashAssetWire = "trashed" | "referenced";
+export type TrashStats = { count: number, bytes: number, pages: number, journals: number, conflicts: number, other: number, };
 export type TrayStatus = { 
 /**
  * This build can show a tray icon at all (desktop).
@@ -1385,6 +1390,7 @@ export interface Commands {
   apply_journal_filename_migrations: { args: { migrations: Array<JournalFilenameMigration> }; result: MigrationResult };
   apply_spellcheck: { args: { enabled: boolean; languages: Array<string> }; result: void };
   approve_external_assets: { args: { graphRoot: string; assetsPath: string }; result: void };
+  asset_trash_stats: { args: Record<string, never>; result: TrashStats };
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
   capture_frontend_ready: { args: Record<string, never>; result: void };
@@ -1399,6 +1405,7 @@ export interface Commands {
   clipboard_files: { args: Record<string, never>; result: ClipboardFileList };
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
+  copy_asset_file_to_clipboard: { args: { name: string }; result: void };
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
   create_graph_verification: { args: { operationId: string }; result: GraphVerificationReport };
@@ -1408,6 +1415,7 @@ export interface Commands {
   default_graph_parent: { args: Record<string, never>; result: string };
   defender_hint: { args: Record<string, never>; result: DefenderHint };
   delete_old_backups: { args: { id: string }; result: void };
+  detect_media_editor: { args: { id: string }; result: string };
   diagnostic_frontend_event: { args: { kind: string; line?: number | null; column?: number | null; delayMs?: number | null; updaterStage?: string | null; updaterCause?: string | null; closeReason?: string | null; pages?: number | null; journalFeedReason?: string | null; journalFeedCause?: string | null; pageOpen?: PageOpenRefusal | null; editorFocus?: EditorFocusMissed | null }; result: void };
   diagnostic_ipc_event: { args: { command: string; phase: string; elapsedMs: number }; result: void };
   diagnostic_report: { args: { buildCommit: string; buildTime: string; renderer?: RendererStalls | null }; result: DiagnosticReport };
@@ -1415,8 +1423,10 @@ export interface Commands {
   diagnostic_timing_event: { args: { name: string; elapsedMs: number }; result: void };
   diagnostic_workspace_open: { args: { sequence: number; stage: WorkspaceFrontendStage; openElapsedMs: number }; result: void };
   dismiss_defender_hint: { args: Record<string, never>; result: void };
+  edit_asset_external: { args: { name: string; command: string }; result: void };
   edit_custom_css: { args: Record<string, never>; result: void };
   edit_global_css: { args: Record<string, never>; result: void };
+  empty_asset_trash: { args: Record<string, never>; result: number };
   export_query_subtrees: { args: { specs: Array<QueryExportSpec> }; result: QueryExportBatch };
   follow_page_identity: { args: { path: string; old: string }; result: IdentityFollow };
   forget_known_graph: { args: { path: string }; result: void };
@@ -1446,6 +1456,8 @@ export interface Commands {
   graph_link_identity: { args: { path?: string | null }; result: string };
   guide_pages: { args: Record<string, never>; result: Array<GuidePage> };
   handoff_tine_link: { args: { target: LinkTarget }; result: boolean };
+  import_asset: { args: { path: string; name?: string | null }; result: string };
+  import_native_capture: { args: { path: string; name: string; graphRoot?: string | null }; result: string };
   inspect_graph_access: { args: { path: string }; result: GraphAccessInspection };
   install_plugin: { args: { manifestJson: string; wasmB64: string }; result: InstalledPluginRecord };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
@@ -1453,17 +1465,23 @@ export interface Commands {
   list_installed_plugins: { args: Record<string, never>; result: Array<InstalledPluginRecord> };
   list_journal_filename_migrations: { args: Record<string, never>; result: Array<JournalFilenameMigration> };
   list_known_graphs: { args: Record<string, never>; result: Array<DisplayKnownGraph> };
+  list_orphan_assets: { args: Record<string, never>; result: Array<AssetInfo> };
   list_spellcheck_dictionaries: { args: Record<string, never>; result: Array<string> };
   load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
   load_workspaces: { args: Record<string, never>; result: string };
+  local_clock: { args: Record<string, never>; result: LocalClock };
   mark_graph_seen: { args: Record<string, never>; result: void };
   mark_page_seen: { args: { pageKey: string; path: string }; result: void };
   merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
   name_snapshot: { args: Record<string, never>; result: string };
+  open_asset: { args: { name: string }; result: void };
+  open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: string | null; show?: number | null }; result: void };
+  open_graph_file: { args: { path: string; purpose?: string | null }; result: void };
   open_graph_window: { args: { path: string }; result: LoadGraphResult };
+  open_page_file: { args: { name: string; kind: PageKind; path?: string | null; reveal: boolean }; result: void };
   open_pdf: { args: { pdf: string; label: string }; result: PdfState };
   orphan_drafts: { args: Record<string, never>; result: Array<Orphan> };
   owner_current_page_answer: { args: { id: number; page: CurrentPage; bindingGeneration: number }; result: void };
@@ -1503,6 +1521,7 @@ export interface Commands {
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
+  read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
@@ -1518,6 +1537,7 @@ export interface Commands {
   reveal_known_graph: { args: { path: string }; result: void };
   rollback_pdf_area_image: { args: { pdf: string; page: number; id: string; stamp: number }; result: void };
   run_graph_search: { args: { source: string; pageLimit: number; blockLimit: number; lane?: string | null; laneSeq?: number | null; explain: boolean; scope?: QueryPageScope | null; pageMatchScope?: FriendlyPageMatchScope | null; pageView?: ViewSettings | null; blockView?: ViewSettings | null; transliteration?: boolean | null }; result: Served<QueryExecution> };
+  save_asset: { args: { name: string; bytesB64: string }; result: string };
   save_css_file: { args: { global: boolean; text: string; revision?: string | null }; result: string };
   save_diagnostic_report: { args: { buildCommit: string; buildTime: string; renderer?: RendererStalls | null }; result: boolean };
   save_graph_verification_report: { args: { text: string }; result: boolean };
@@ -1554,8 +1574,10 @@ export interface Commands {
   sheet_export_inputs: { args: { pages?: Array<string> | null; scope?: SheetScope | null }; result: Array<SheetInput> };
   start_recording: { args: Record<string, never>; result: MediaCaptureResult };
   startup_graph_path: { args: Record<string, never>; result: string | null };
+  stat_asset: { args: { name: string; maxBytes: number }; result: AssetReadInfo };
   stop_recording: { args: Record<string, never>; result: MediaCaptureResult };
   store_plugin_registry_cache: { args: { indexJson: string; signature: string }; result: void };
+  stream_asset_path: { args: { name: string }; result: string };
   suggest_graph_name: { args: { dir: string }; result: string };
   tag_table_available: { args: { name: string }; result: boolean };
   tagged_pages: { args: { name: string }; result: Served<QueryResult> };
@@ -1563,6 +1585,7 @@ export interface Commands {
   take_identifier_migration_notice: { args: Record<string, never>; result: boolean };
   take_tine_links: { args: Record<string, never>; result: Array<LinkDelivery> };
   tine_open_devtools: { args: Record<string, never>; result: void };
+  trash_asset: { args: { name: string }; result: TrashAssetWire };
   tray_apply: { args: Record<string, never>; result: TrayStatus };
   uninstall_plugin: { args: { id: string; version: string }; result: void };
   verify_plugin_registry: { args: { indexJson: string; signatureB64: string }; result: void };
@@ -1574,38 +1597,25 @@ export interface Commands {
 
 export type ByHandCommand =
   "app_platform"
-  | "asset_trash_stats"
   | "bench_event"
   | "block_ref_counts"
   | "block_referrers"
   | "conflict_inventory"
-  | "copy_asset_file_to_clipboard"
   | "copy_image_to_clipboard"
-  | "detect_media_editor"
   | "duplicate_journal_diff"
-  | "edit_asset_external"
-  | "empty_asset_trash"
   | "get_backlink_filter_context"
   | "get_backlinks"
   | "get_page"
   | "get_page_by_path"
   | "get_unlinked_refs"
-  | "import_asset"
-  | "import_native_capture"
   | "journal_content_days"
   | "journal_day"
   | "journal_feed_page"
   | "list_journal_conflicts"
-  | "list_orphan_assets"
   | "list_template_names"
   | "list_templates"
   | "live_conflict_diff"
-  | "local_clock"
   | "merge_live_conflict"
-  | "open_asset"
-  | "open_external"
-  | "open_graph_file"
-  | "open_page_file"
   | "owner_flush_answer"
   | "page_close"
   | "page_delete"
@@ -1628,19 +1638,14 @@ export type ByHandCommand =
   | "read_journal_file"
   | "read_local_image"
   | "read_plugin_entry"
-  | "read_text_file"
   | "register_unlinked_reference"
   | "resolve_block"
   | "resolve_blocks"
   | "resolve_duplicate_journal_day"
   | "resolve_sync_conflict"
   | "resolve_vcs_marker_conflict"
-  | "save_asset"
   | "search"
-  | "stat_asset"
-  | "stream_asset_path"
   | "sync_conflict_diff"
-  | "trash_asset"
   | "trash_journal_file"
   | "trash_sync_conflict"
   | "vcs_marker_conflict_diff";

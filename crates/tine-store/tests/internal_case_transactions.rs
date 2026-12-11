@@ -29,8 +29,7 @@ fn transaction_case_move_failures() {
         let src = store.file_id(crate::Area::Assets, "old.md").unwrap();
         let dst = store.file_id(crate::Area::Assets, "Old.md").unwrap();
         let rev = store.read(&src, None).unwrap().1;
-        let mut tx = store.transaction(None);
-        tx.move_file(
+        let tx = store.transaction(None).move_file(
             &src,
             rev,
             &dst,
@@ -67,8 +66,7 @@ fn a_competing_destination_before_case_move_is_never_overwritten() {
     // and the original bytes survive under the one requested spelling.
     let folding = dir.path().join("assets/Old.md").exists();
     store.inject_fault(FaultPoint::NoReplaceCollision);
-    let mut tx = store.transaction(None);
-    tx.move_file(&src, rev, &dst, None);
+    let tx = store.transaction(None).move_file(&src, rev, &dst, None);
     let outcome = tx.commit();
     if folding {
         assert!(
@@ -122,8 +120,7 @@ fn separately_listed_hardlinked_case_destination_is_not_an_alias_spelling() {
     let src = store.file_id(Area::Assets, "old.md").unwrap();
     let dst = store.file_id(Area::Assets, "Old.md").unwrap();
     let rev = store.read(&src, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.move_file(&src, rev, &dst, None);
+    let tx = store.transaction(None).move_file(&src, rev, &dst, None);
     assert!(matches!(tx.commit(), TxOutcome::NotCommitted { .. }));
     assert_eq!(fs::read_dir(dir.path().join("assets")).unwrap().count(), 2);
     store.close();
@@ -140,8 +137,7 @@ fn unchanged_case_move_has_one_live_name_and_creates_no_staging_directory() {
     let src = store.file_id(Area::Assets, "old.md").unwrap();
     let dst = store.file_id(Area::Assets, "Old.md").unwrap();
     let rev = store.read(&src, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.move_file(&src, rev, &dst, None);
+    let tx = store.transaction(None).move_file(&src, rev, &dst, None);
     assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
     assert_eq!(
         fs::read(dir.path().join("assets/Old.md")).unwrap(),
@@ -182,8 +178,7 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
         if temp_fails {
             store.inject_fault(FaultPoint::CaseMoveTemporaryIo);
         }
-        let mut tx = store.transaction(None);
-        tx.move_file(&src, rev, &dst, None);
+        let tx = store.transaction(None).move_file(&src, rev, &dst, None);
         let outcome = tx.commit();
         assert_eq!(
             matches!(outcome, TxOutcome::Committed { .. }),
@@ -252,8 +247,7 @@ fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
         }
         store.inject_fault(FaultPoint::MidStepIoAt(0));
         store.inject_fault(FaultPoint::UndoWithdrawalIo);
-        let mut tx = store.transaction(None);
-        tx.move_file(&src, rev, &dst, None);
+        let tx = store.transaction(None).move_file(&src, rev, &dst, None);
         let TxOutcome::NotCommitted { rollback, .. } = tx.commit() else {
             panic!("must fail");
         };
@@ -287,8 +281,7 @@ fn gs1_case_move_kill_worker() {
     store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
     store.inject_fault(FaultPoint::CaseMoveAliasNoop);
     store.inject_fault(FaultPoint::AbortBetweenCaseMoveSteps);
-    let mut tx = store.transaction(None);
-    tx.move_file(&src, rev, &dst, None);
+    let tx = store.transaction(None).move_file(&src, rev, &dst, None);
     let _ = tx.commit();
     panic!("the case move did not reach its abort point");
 }

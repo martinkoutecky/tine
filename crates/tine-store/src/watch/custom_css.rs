@@ -193,8 +193,9 @@ mod tests {
         // The store's own create through a guarded transaction stamps the file
         // as its own: the watcher must not publish it again as external.
         let id = store.file_id(Area::Meta, "custom.css").unwrap();
-        let mut tx = store.transaction(None);
-        tx.create(&id, Content::Bytes(b"/* own */\n".to_vec()));
+        let tx = store
+            .transaction(None)
+            .create(&id, Content::Bytes(b"/* own */\n".to_vec()));
         assert!(matches!(tx.commit(), TxOutcome::Committed { .. }));
         assert!(
             css_change(&subscription).is_none(),

@@ -56,9 +56,9 @@ fn graph(pages: usize, spare: usize) -> (std::path::PathBuf, std::sync::Arc<Stor
 fn trash(store: &Store, name: &str) -> Result<bool, String> {
     let id = store.file_id(Area::Assets, name).unwrap();
     let (_, rev) = store.read(&id, None).unwrap();
-    let mut tx = store.transaction(None);
+    let tx = store.transaction(None);
     let plan = store.plan_view().unwrap();
-    tx.trash(&id, rev, TrashIf::UnreferencedAsset(&plan));
+    let tx = tx.trash(&id, rev, TrashIf::UnreferencedAsset(&plan));
     match tx.commit() {
         TxOutcome::Committed { .. } => Ok(true),
         TxOutcome::NotCommitted {

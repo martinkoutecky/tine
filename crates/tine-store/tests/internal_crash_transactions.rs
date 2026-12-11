@@ -63,8 +63,8 @@ fn child(root: &Path, worker: &str, boundary: usize) {
         .env("TINE_CRASH_BOUNDARY", boundary.to_string())
         .output()
         .unwrap();
-    assert!(!output.status.success(),
-        "I-2: child must abort at durable boundary {boundary}; exemplar Transaction::commit / Store::restore: {}",
+    assert!(!output.status.success() && output.status.code() != Some(101),
+        "I-2: child must abort at durable boundary {boundary}; exemplar OneChange::commit / Store::restore: {}",
         String::from_utf8_lossy(&output.stdout));
 }
 
@@ -86,16 +86,18 @@ fn crash_transaction_worker() {
     let b = store.file_id(Area::Assets, "B.md").unwrap();
     let d = store.file_id(Area::Assets, "D.md").unwrap();
     let c = store.file_id(Area::Assets, "c.bin").unwrap();
-    let a_rev = store.read(&a, None).unwrap().1;
-    let b_rev = store.read(&b, None).unwrap().1;
-    let c_rev = store.read(&c, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.replace(&a, a_rev, b"- new A\n".to_vec());
-    tx.move_file(&b, b_rev, &d, None);
-    tx.trash(&c, c_rev, crate::TrashIf::Any);
-    store.inject_fault(FaultPoint::AbortAfterStep(boundary.parse().unwrap()));
-    let _ = tx.commit();
-    panic!("I-2: transaction fault did not abort; exemplar Transaction::commit");
+    let tx = store.transaction(None);
+    let change = match boundary.as_str() {
+        "0" => tx.replace(&a, store.read(&a, None).unwrap().1, b"- new A\n".to_vec()),
+        "1" => tx.move_file(&b, store.read(&b, None).unwrap().1, &d, None),
+        "2" => tx.trash(&c, store.read(&c, None).unwrap().1, crate::TrashIf::Any),
+        _ => panic!("unknown crash test case: {boundary}"),
+    };
+    store.inject_fault(FaultPoint::AbortAfterStep(0));
+    panic!(
+        "I-2: transaction fault did not abort: {:?}",
+        change.commit()
+    );
 }
 
 #[test]
@@ -114,17 +116,30 @@ fn transaction_kill_reopen_preserves_each_old_or_new_file() {
         let reopened = open(&root);
         reopened.whole_graph().unwrap();
         let a = fs::read(root.join("assets/A.md")).unwrap();
-        assert!(a == b"- old A\n" || a == b"- new A\n",
-            "I-2: no torn page after commit crash; exemplar Transaction::commit at {boundary}: {a:?}");
+        assert_eq!(
+            a,
+            if boundary == 0 {
+                b"- new A\n"
+            } else {
+                b"- old A\n"
+            }
+        );
         let b = fs::read(root.join("assets/B.md")).ok();
         let d = fs::read(root.join("assets/D.md")).ok();
-        assert!(
-            b.as_deref() == Some(b"- old B\n") || d.as_deref() == Some(b"- old B\n"),
-            "I-2: moved page survives at boundary {boundary}; exemplar Transaction::commit"
-        );
-        assert!(fs::read(root.join("assets/c.bin")).is_ok_and(|bytes| bytes == b"old C")
-            || recovery_has(&root, b"old C"),
-            "I-2: trashed asset remains live or recoverable at boundary {boundary}; exemplar Transaction::commit");
+        if boundary == 1 {
+            assert!(b.is_none());
+            assert_eq!(d.unwrap(), b"- old B\n");
+        } else {
+            assert_eq!(b.unwrap(), b"- old B\n");
+            assert!(d.is_none());
+        }
+        let c = root.join("assets/c.bin");
+        if boundary == 2 {
+            assert!(!c.exists());
+            assert!(recovery_has(&root, b"old C"));
+        } else {
+            assert_eq!(fs::read(c).unwrap(), b"old C");
+        }
         drop(reopened);
         fs::remove_dir_all(root).unwrap();
     }
@@ -218,8 +233,7 @@ fn crash_rewritten_move_worker() {
     let source = store.file_id(Area::Assets, &format!("Old.{ext}")).unwrap();
     let destination = store.file_id(Area::Assets, &format!("New.{ext}")).unwrap();
     let rev = store.read(&source, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.move_file(
+    let tx = store.transaction(None).move_file(
         &source,
         rev,
         &destination,
@@ -272,8 +286,7 @@ fn failed_rewritten_move_removes_its_trash_copy_during_rollback() {
     let source = store.file_id(Area::Assets, "Old.md").unwrap();
     let destination = store.file_id(Area::Assets, "New.md").unwrap();
     let rev = store.read(&source, None).unwrap().1;
-    let mut tx = store.transaction(None);
-    tx.move_file(
+    let tx = store.transaction(None).move_file(
         &source,
         rev,
         &destination,

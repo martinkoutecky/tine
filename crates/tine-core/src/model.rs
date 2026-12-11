@@ -583,6 +583,7 @@ pub struct TemplateDto {
 /// last-modified time as Unix seconds (≈ when it entered the graph), or `None`
 /// if the filesystem doesn't report it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AssetInfo {
     pub name: String,
     pub size: u64,
@@ -593,6 +594,7 @@ pub struct AssetInfo {
 /// entries only; the other counters are protected non-asset recovery files that
 /// share `logseq/.tine-trash` for backward compatibility.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TrashStats {
     pub count: u64,
     pub bytes: u64,

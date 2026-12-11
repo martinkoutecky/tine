@@ -7273,8 +7273,7 @@ mod tests {
         let rev = store.read(&from, None).unwrap().1;
         store.inject_fault(crate::FaultPoint::MidStepIo);
         store.inject_fault(crate::FaultPoint::UndoLiveWrite);
-        let mut tx = store.transaction(None);
-        tx.move_file(&from, rev, &to, None);
+        let tx = store.transaction(None).move_file(&from, rev, &to, None);
         assert!(matches!(tx.commit(), crate::TxOutcome::NotCommitted { .. }));
         assert_eq!(
             fs::read_to_string(dir.join("assets/Alpha.txt")).unwrap(),
