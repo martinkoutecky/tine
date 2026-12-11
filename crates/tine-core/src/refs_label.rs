@@ -20,7 +20,7 @@ impl FileLabel {
     /// name their target instead and return `None`. O(link bytes).
     pub fn read(
         raw: &str,
-        reference: &crate::reference_evidence::SlottedPageRef,
+        reference: &tine_text::reference_evidence::SlottedPageRef,
         org: bool,
     ) -> Option<Self> {
         reference.slot.label.as_ref()?;
@@ -119,11 +119,11 @@ pub(crate) fn file_stem_spelling(
     if reading(node) != reading(&candidate) {
         return None;
     }
-    let targets = crate::reference_evidence::rename_targets(&candidate, true);
+    let targets = tine_text::reference_evidence::rename_targets(&candidate, true);
     targets
         .into_iter()
         .any(|target| match target {
-            crate::reference_evidence::RewriteTarget::FileLink(range)
+            tine_text::reference_evidence::RewriteTarget::FileLink(range)
                 if range == (0..candidate.len()) =>
             {
                 crate::model::org_file_link_stem(&candidate)

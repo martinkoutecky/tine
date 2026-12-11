@@ -92,7 +92,7 @@ struct ProjectionExtra {
     scheduled: Option<Box<str>>,
     deadline: Option<Box<str>>,
     tags: Box<[String]>,
-    explicit: Box<[crate::reference_evidence::ProjectedPageRef]>,
+    explicit: Box<[tine_text::reference_evidence::ProjectedPageRef]>,
     withheld_ranges: Box<[std::ops::Range<usize>]>,
 }
 
@@ -234,9 +234,9 @@ impl BlockProjection {
     /// Parser-owned source byte spans used by linked and unlinked reference
     /// surfaces. Browser-facing reference spans instead use UTF-16 offsets.
     // Kept on the memoized projection so reference queries avoid reparsing.
-    pub fn reference_source(&self) -> crate::reference_evidence::ReferenceSource<'_> {
+    pub fn reference_source(&self) -> tine_text::reference_evidence::ReferenceSource<'_> {
         let extra = self.extra();
-        crate::reference_evidence::ReferenceSource {
+        tine_text::reference_evidence::ReferenceSource {
             explicit: extra.map_or(&[], |e| &e.explicit),
             plain_ranges: self.plain_ranges.view(),
             withheld_ranges: extra.map_or(&[], |e| &e.withheld_ranges),
@@ -435,7 +435,7 @@ fn shared_regions(
 fn tags_from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    crate::render::visit_visible_tags(blocks, false, |name, _| {
+    tine_text::render::visit_visible_tags(blocks, false, |name, _| {
         let name = name.trim();
         if !name.is_empty() && seen.insert(name.to_lowercase()) {
             out.push(name.to_owned());

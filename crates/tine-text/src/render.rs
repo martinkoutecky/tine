@@ -9,9 +9,9 @@
 //! We do exactly that so the AST carries the block-header semantics natively —
 //! verified 1:1 against `mldoc@1.5.7` for this re-bulleted form (lsdoc v0.1.1).
 
+use crate::block_text::text_format;
+use crate::{bound, BlockText};
 use lsdoc::ast::{Block, Inline, Span, Url};
-use tine_text::block_text::text_format;
-use tine_text::{bound, BlockText};
 
 pub mod authored;
 
@@ -39,14 +39,15 @@ pub fn block_refs(raw: &str, is_org: bool) -> lsdoc::ast::Refs {
 /// parses once and the caller takes the tree (facets / visible / body) and the
 /// refs (backlinks).
 pub fn parse_projection(raw: &str, is_org: bool) -> (BlockText, lsdoc::ast::Refs) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-counters"))]
     BLOCK_PARSES.with(|n| n.set(n.get() + 1));
     BlockText::projected(raw, text_format(is_org))
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-counters"))]
 thread_local! {
-    pub(crate) static BLOCK_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    #[doc(hidden)]
+    pub static BLOCK_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Free text that is not a block body (a property value), parsed without

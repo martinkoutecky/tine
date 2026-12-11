@@ -1960,7 +1960,7 @@ fn visit_block_property_and_evidence_names(
     f: &mut dyn FnMut(&str),
 ) {
     let projection = block.projection();
-    for name in tine_core::reference_evidence::linkable_property_names(
+    for name in tine_text::reference_evidence::linkable_property_names(
         projection.reference_source(),
         &projection.regions,
     ) {
@@ -4218,7 +4218,7 @@ impl Graph {
     }
 }
 
-pub(crate) use tine_core::page_header::is_page_header_candidate;
+pub(crate) use tine_text::page_header::is_page_header_candidate;
 
 fn first_root_is_promotable_page_header(doc: &Document) -> bool {
     let Some(first) = doc.roots.first() else {
