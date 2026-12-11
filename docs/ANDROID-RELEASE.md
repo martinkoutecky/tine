@@ -128,7 +128,10 @@ machine, and we sign there:
 rollout) with `action: inspect`, which changes nothing. `action: rollout` sets a
 release's staged rollout (`version_code`, `percent`; 100 completes it), and
 `action: halt` stops one. Play never advances a staged rollout by itself: a
-release left at 20% stays at 20%. It authenticates with
+release left at 20% stays at 20%. Only the named release changes (completing it
+replaces the earlier completed release; `scripts/play-rollout.jq`, tested by
+`scripts/test-store-admin.mjs`), but the commit, like the Console's own, also
+sends any other change already waiting in the Console. It authenticates with
 **Workload Identity Federation**: GitHub's OIDC token for the job is exchanged
 for a short-lived Google token, so no service-account key exists anywhere.
 

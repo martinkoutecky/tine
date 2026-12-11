@@ -190,7 +190,9 @@ IPA upload or a `VALID` processing state alone is not completion.
 ## App Store releases
 
 `.github/workflows/app-store-admin.yml` (script `scripts/app-store-connect-release.mjs`)
-drives the App Store version, with the same App Store Connect key:
+drives the App Store version of the released app (the `release` identity of
+`src-tauri/app-identity.json`, whichever ship the dispatched branch selects),
+with the same App Store Connect key:
 
 - `inspect`: the newest iOS versions with their state, release type, build and
   phased-release state; changes nothing.
@@ -201,8 +203,11 @@ drives the App Store version, with the same App Store Connect key:
   Release). The phased release then advances by itself over 7 days.
 - `phased-pause`, `phased-resume`, `phased-complete` (`version`).
 
-Each action refuses, changing nothing, when the version is not in the state it
-needs.
+Each action checks the state it needs before its first write and refuses
+otherwise; `submit` also refuses when the open review submission holds anything
+but this version, and keeps a translated locale's release notes. Every accepted
+write is logged as it happens. `scripts/test-store-admin.mjs` pins each action's
+requests against a stubbed API.
 
 ## Integration gates
 

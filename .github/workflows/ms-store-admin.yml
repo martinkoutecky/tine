@@ -49,20 +49,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Secrets reach curl through private files, never its argument list.
+          (umask 077; printf '%s' "$CLIENT_SECRET" > "$RUNNER_TEMP/ms-secret")
           token=$(curl -fsS -X POST "https://login.microsoftonline.com/$TENANT_ID/oauth2/token" \
             --data-urlencode grant_type=client_credentials \
             --data-urlencode "client_id=$CLIENT_ID" \
-            --data-urlencode "client_secret=$CLIENT_SECRET" \
+            --data-urlencode "client_secret@$RUNNER_TEMP/ms-secret" \
             --data-urlencode resource=https://manage.devcenter.microsoft.com | jq -r .access_token)
           echo "::add-mask::$token"
           api="https://manage.devcenter.microsoft.com/v1.0/my/applications/$PRODUCT_ID"
-          auth=(-H "Authorization: Bearer $token")
+          (umask 077; printf 'Authorization: Bearer %s\n' "$token" > "$RUNNER_TEMP/ms-auth")
+          auth=(-H @"$RUNNER_TEMP/ms-auth")
           curl -fsS "${auth[@]}" "$api" > application.json
           submission() {
             local id=$1
             [ -n "$id" ] && [ "$id" != null ] || { echo null; return; }
             curl -fsS "${auth[@]}" "$api/submissions/$id" \
-              | jq '{id, status, statusDetails: {errors: .statusDetails.errors, warnings: .statusDetails.warnings, certificationReports: .statusDetails.certificationReports}, packages: [(.applicationPackages // [])[] | {fileName, fileStatus, version, architecture, minimumDirectXVersion}], targetPublishMode, targetPublishDate, packageDeliveryOptions}'
+              | jq '{id, status, statusDetails: {errors: .statusDetails.errors, warnings: .statusDetails.warnings, certificationReports: ((.statusDetails.certificationReports // []) | length)}, packages: [(.applicationPackages // [])[] | {fileName, fileStatus, version, architecture, minimumDirectXVersion}], targetPublishMode, targetPublishDate, packageDeliveryOptions}'
           }
           jq -n \
             --argjson app "$(jq '{id, primaryName, packageFamilyName, publisherName}' application.json)" \

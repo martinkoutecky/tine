@@ -77,23 +77,23 @@ export function query(params) {
   return new URLSearchParams(params).toString();
 }
 
-export async function app() {
+export async function app(wanted = bundleId) {
   const response = await request(
     "GET",
     `/apps?${query({
-      "filter[bundleId]": bundleId,
+      "filter[bundleId]": wanted,
       "fields[apps]": "name,bundleId,primaryLocale",
       limit: "200",
     })}`,
   );
   // The filter also matches longer bundle ids (page.tine.Tine finds page.tine.TineBeta), so keep the exact one.
-  const matches = response.data.filter((candidate) => candidate.attributes?.bundleId === bundleId);
+  const matches = response.data.filter((candidate) => candidate.attributes?.bundleId === wanted);
   if (matches.length !== 1) {
     throw new Error(
-      `expected one App Store Connect app for ${bundleId}, found ${matches.length}`,
+      `expected one App Store Connect app for ${wanted}, found ${matches.length}`,
     );
   }
-  const identity = Object.values(IDENTITIES).find((value) => value.identifier === bundleId);
+  const identity = Object.values(IDENTITIES).find((value) => value.identifier === wanted);
   if (identity && matches[0].id !== iosIdentity(identity).appStoreAppleId) {
     throw new Error("App Store Connect app ID disagrees with app-identity.json");
   }

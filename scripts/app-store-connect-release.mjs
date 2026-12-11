@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 
-// App Store (not TestFlight) administration through the App Store Connect API:
+// App Store (not TestFlight) administration through the App Store Connect API, always for the
+// released app (the `release` identity of src-tauri/app-identity.json, whichever ship a branch selects):
 //   inspect           the newest iOS versions: state, release type, build, phased release
 //   submit            create or reuse the version APP_STORE_VERSION, attach build BUILD_NUMBER,
 //                     set WHATS_NEW, manual release with a 7-day phased release, submit for review
 //   release           release APP_STORE_VERSION once Apple approved it (Pending Developer Release)
 //   phased-pause | phased-resume | phased-complete
 //                     pause, resume or finish APP_STORE_VERSION's phased release
-// Every command prints the resulting state; a command that finds the store in another state than
-// it needs refuses and changes nothing.
+// Every command checks the state it needs before its first write and refuses otherwise. Each accepted
+// write is logged as it happens, so a later failure never hides a change the store already took.
+// Tested with a stubbed API by scripts/test-store-admin.mjs.
 
 import { appendFile } from "node:fs/promises";
+import { IDENTITIES } from "./lib/app-identity.mjs";
 import { app, list, query, request } from "./lib/app-store-connect.mjs";
 
 const command = process.argv[2] || "inspect";
@@ -21,23 +24,28 @@ const whatsNew = process.env.WHATS_NEW || "";
 // Apple renamed appStoreState to appVersionState; read whichever the API returns.
 const stateOf = (version) =>
   version.attributes.appVersionState || version.attributes.appStoreState || "UNKNOWN";
+// States in which a version can still be changed and submitted. READY_FOR_REVIEW: added to a review
+// submission that was not sent yet.
 const EDITABLE = new Set([
   "PREPARE_FOR_SUBMISSION",
+  "READY_FOR_REVIEW",
   "DEVELOPER_REJECTED",
   "REJECTED",
   "METADATA_REJECTED",
   "INVALID_BINARY",
 ]);
 
-async function versions(appId) {
-  const response = await request(
-    "GET",
-    `/apps/${appId}/appStoreVersions?${query({
-      "filter[platform]": "IOS",
-      include: "build,appStoreVersionPhasedRelease",
-      limit: "10",
-    })}`,
-  );
+const accepted = (what) => console.log(`accepted: ${what}`);
+
+async function versions(appId, versionString) {
+  const params = {
+    "filter[platform]": "IOS",
+    include: "build,appStoreVersionPhasedRelease",
+    limit: "200",
+  };
+  if (versionString) params["filter[versionString]"] = versionString;
+  const response = await request("GET", `/apps/${appId}/appStoreVersions?${query(params)}`);
+  if (response.links?.next) throw new Error("more than 200 App Store versions; cannot read them in one page");
   const included = new Map(
     (response.included || []).map((item) => [`${item.type}/${item.id}`, item]),
   );
@@ -75,7 +83,7 @@ function summary(rows) {
 }
 
 async function report(appId, note) {
-  const rows = summary(await versions(appId));
+  const rows = summary((await versions(appId)).slice(0, 5));
   console.log(JSON.stringify(rows, null, 2));
   if (process.env.GITHUB_STEP_SUMMARY) {
     const lines = [
@@ -103,7 +111,7 @@ function needVersion() {
 
 async function find(appId) {
   needVersion();
-  const row = (await versions(appId)).find(
+  const row = (await versions(appId, wantedVersion)).find(
     (item) => item.version.attributes.versionString === wantedVersion,
   );
   if (!row) throw new Error(`no iOS App Store version ${wantedVersion}`);
@@ -111,18 +119,20 @@ async function find(appId) {
 }
 
 async function release(appId) {
-  const { version } = await find(appId);
+  const { version, phased: phase } = await find(appId);
   if (stateOf(version) !== "PENDING_DEVELOPER_RELEASE") {
     throw new Error(
       `version ${wantedVersion} is ${stateOf(version)}; only PENDING_DEVELOPER_RELEASE can be released`,
     );
   }
+  if (!phase) console.log(`note: version ${wantedVersion} has no phased release; it goes to every user at once`);
   await request("POST", "/appStoreVersionReleaseRequests", {
     data: {
       type: "appStoreVersionReleaseRequests",
       relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } },
     },
   });
+  accepted(`release of ${wantedVersion}`);
 }
 
 async function phased(appId, target) {
@@ -140,6 +150,7 @@ async function phased(appId, target) {
       attributes: { phasedReleaseState: target },
     },
   });
+  accepted(`phased release of ${wantedVersion}: ${from} -> ${target}`);
 }
 
 async function submit(appId) {
@@ -147,14 +158,17 @@ async function submit(appId) {
   if (!wantedBuild) throw new Error("BUILD_NUMBER is required, e.g. 0.9.3.59");
   if (!whatsNew.trim()) throw new Error("WHATS_NEW is required: the release notes users see");
 
+  // Every check comes before the first write.
   const builds = await list("/builds", {
     "filter[app]": appId,
     "filter[version]": wantedBuild,
+    "filter[preReleaseVersion.platform]": "IOS",
+    "filter[preReleaseVersion.version]": wantedVersion,
     "fields[builds]": "version,processingState,expired",
     limit: "5",
   });
   const build = builds.find((item) => item.attributes.version === wantedBuild);
-  if (!build) throw new Error(`no uploaded build ${wantedBuild}`);
+  if (!build) throw new Error(`no iOS build ${wantedBuild} in the ${wantedVersion} train`);
   if (build.attributes.processingState !== "VALID" || build.attributes.expired) {
     throw new Error(`build ${wantedBuild} is ${build.attributes.processingState}${build.attributes.expired ? ", expired" : ""}`);
   }
@@ -172,11 +186,35 @@ async function submit(appId) {
     throw new Error(`version ${wantedVersion} is already ${stateOf(existing.version)}`);
   }
 
+  // An unsent review submission is reused, but only when it holds nothing but this version: Apple
+  // reviews a submission's items as one group.
+  const open = await list("/reviewSubmissions", {
+    "filter[app]": appId,
+    "filter[platform]": "IOS",
+    "filter[state]": "READY_FOR_REVIEW",
+    limit: "5",
+  });
+  let items = [];
+  if (open[0]) {
+    items = await list(`/reviewSubmissions/${open[0].id}/items`, { include: "appStoreVersion", limit: "20" });
+    const others = items.filter(
+      (item) => !existing || item.relationships?.appStoreVersion?.data?.id !== existing.version.id,
+    );
+    if (others.length) {
+      throw new Error(
+        `review submission ${open[0].id} already holds ${others.length} other item(s); submit or remove them in App Store Connect first`,
+      );
+    }
+  }
+
   let version = existing?.version;
   if (version) {
-    await request("PATCH", `/appStoreVersions/${version.id}`, {
-      data: { type: "appStoreVersions", id: version.id, attributes: { releaseType: "MANUAL" } },
-    });
+    if (version.attributes.releaseType !== "MANUAL") {
+      await request("PATCH", `/appStoreVersions/${version.id}`, {
+        data: { type: "appStoreVersions", id: version.id, attributes: { releaseType: "MANUAL" } },
+      });
+      accepted(`version ${wantedVersion}: manual release`);
+    }
   } else {
     version = (
       await request("POST", "/appStoreVersions", {
@@ -187,18 +225,24 @@ async function submit(appId) {
         },
       })
     ).data;
+    accepted(`version ${wantedVersion} created (manual release)`);
   }
 
   await request("PATCH", `/appStoreVersions/${version.id}/relationships/build`, {
     data: { type: "builds", id: build.id },
   });
+  accepted(`build ${wantedBuild} attached`);
 
+  // The release notes go to the primary locale, and to any other locale that has none yet, so a
+  // translated text is never overwritten.
   const localizations = await list(`/appStoreVersions/${version.id}/appStoreVersionLocalizations`, {
     "fields[appStoreVersionLocalizations]": "locale,whatsNew",
     limit: "50",
   });
   if (!localizations.length) throw new Error(`version ${wantedVersion} has no localizations`);
   for (const localization of localizations) {
+    const primary = localization.attributes.locale === "en-US";
+    if (!primary && localization.attributes.whatsNew) continue;
     await request("PATCH", `/appStoreVersionLocalizations/${localization.id}`, {
       data: {
         type: "appStoreVersionLocalizations",
@@ -206,6 +250,7 @@ async function submit(appId) {
         attributes: { whatsNew },
       },
     });
+    accepted(`release notes for ${localization.attributes.locale}`);
   }
 
   if (!existing?.phased) {
@@ -216,15 +261,9 @@ async function submit(appId) {
         relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: version.id } } },
       },
     });
+    accepted("7-day phased release");
   }
 
-  // An unsubmitted review submission is reused; Apple refuses a second one.
-  const open = await list("/reviewSubmissions", {
-    "filter[app]": appId,
-    "filter[platform]": "IOS",
-    "filter[state]": "READY_FOR_REVIEW",
-    limit: "5",
-  });
   const submission =
     open[0] ||
     (
@@ -236,12 +275,7 @@ async function submit(appId) {
         },
       })
     ).data;
-  const items = await list(`/reviewSubmissions/${submission.id}/items`, {
-    include: "appStoreVersion",
-    limit: "20",
-  });
-  const hasItem = items.some((item) => item.relationships?.appStoreVersion?.data?.id === version.id);
-  if (!hasItem) {
+  if (!items.length) {
     await request("POST", "/reviewSubmissionItems", {
       data: {
         type: "reviewSubmissionItems",
@@ -251,13 +285,15 @@ async function submit(appId) {
         },
       },
     });
+    accepted(`version ${wantedVersion} added to review submission ${submission.id}`);
   }
   await request("PATCH", `/reviewSubmissions/${submission.id}`, {
     data: { type: "reviewSubmissions", id: submission.id, attributes: { submitted: true } },
   });
+  accepted(`submitted for review`);
 }
 
-const appResource = await app();
+const appResource = await app(IDENTITIES.release.identifier);
 switch (command) {
   case "inspect":
     break;
