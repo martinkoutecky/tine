@@ -1,7 +1,6 @@
 import type { PageMail } from "./document";
-import type { Commands, PageRefusal, PublishedNeed, PublishedRevision } from "./ipc.gen";
+import type { PageRefusal, PublishedRevision } from "./ipc.gen";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
-import type { PageDto } from "./types";
 import type { Backend } from "./backendInterface";
 
 /** The graph a mock page host writes: the browser core's memory graph (`mockGraph.ts`). */
@@ -51,7 +50,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   const admit = (id: number) => { nextId = Math.max(nextId, id + 1); };
   const deleted = (ok: boolean) => ok ? "applied" as const : "refused" as const;
   return {
-    async createWrittenPage(name: string) {
+    async createWrittenPage(name) {
       const session = graph.current();
       const { applyGraphAnswers } = await import("./graphAnswers");
       const [page, change] = await session.createWrittenPage(name);
@@ -60,7 +59,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       return page;
     },
     async pageWindowReloaded() { graph.reset(); dayProposals.clear(); return { session: graph.current().session, nextId }; },
-    async pageOpen(_session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
+    async pageOpen(_session, id, page) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
         let path = page.path;
@@ -78,7 +77,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         return { key: path, baselineEntry: true };
       });
     },
-    async pageSubmit(_session: number, id: number, key: string, dto: PageDto) {
+    async pageSubmit(_session, id, key, dto) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
         const took = await s.submit(key, dto, dayProposals.get(key));
@@ -90,29 +89,29 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       });
     },
     // Refused before either submit, so no half of a move is ever written.
-    async pageMove(_session: number, id: number, _source: Commands["page_move"]["args"]["source"], _receiver: Commands["page_move"]["args"]["receiver"]) {
+    async pageMove(_session, id, _source, _receiver) {
       admit(id);
       return { reason: "failed", message: refusal() } satisfies PageRefusal;
     },
-    async pageDiscard(_session: number, id: number, key: string) {
+    async pageDiscard(_session, id, key) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => await send(s, key, await view(s, key), id) ? null : NOT_ADMITTED);
     },
     // A close is never answered (model upClose), as on the native host.
-    async pageClose(_session: number, id: number, key: string) { admit(id); dayProposals.delete(key); return null; },
+    async pageClose(_session, id, key) { admit(id); dayProposals.delete(key); return null; },
     // The core resolves and deletes in one call: only the name's one claimant,
     // so another file of the same name (a Markdown and an Org page, a day's
     // two journals) is never taken.
-    async pageDelete(_session: number, name: string, kind: "journal" | "page", expectedPath: string | null) {
+    async pageDelete(_session, name, kind, expectedPath) {
       return request("refused" as const, async (s) => deleted(await s.deleteName(name, kind, expectedPath)));
     },
-    async pageDeleteFile(_session: number, path: string, baseRev: string) {
+    async pageDeleteFile(_session, path, baseRev) {
       const [, session, version] = /^preview-(\d+)-(\d+)$/.exec(baseRev) ?? [];
       return request("refused" as const, async (s) =>
         Number(session) === s.session ? deleted(await s.deleteFile(path, Number(version))) : "refused");
     },
-    async pageWait(_session: number, needs: readonly PublishedNeed[]) {
-      return request<Commands["page_wait"]["result"]>(false, async (s) => {
+    async pageWait(_session, needs) {
+      return request<Awaited<ReturnType<Backend["pageWait"]>>>(false, async (s) => {
         const published: PublishedRevision[] = [];
         for (const { key, version: needed } of needs) {
           const { page, version } = await s.page(key);
@@ -131,8 +130,8 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     async externalWrite(path: string, text: string) {
       await request(false, async (s) => { await s.write(path, text); return send(s, path, await view(s, path), null); });
     },
-    async onPageMail(cb: (mail: PageMail) => void) { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    async onPageMail(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async onGraphOpenWaiting() { return () => {}; },
     async onGraphOpenOwnerWaiting() { return () => {}; },
-  };
+  } satisfies Partial<Backend> & Record<"externalWrite", unknown>;
 }

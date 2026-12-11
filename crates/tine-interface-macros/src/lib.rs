@@ -6,7 +6,7 @@ use syn::ext::IdentExt;
 use syn::parse::{Nothing, Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{
-    parse_macro_input, Attribute, FnArg, GenericArgument, ItemFn, Pat, Path, PathArguments,
+    parse_macro_input, Attribute, FnArg, GenericArgument, Ident, ItemFn, Pat, Path, PathArguments,
     ReturnType, Token, Type,
 };
 
@@ -70,13 +70,39 @@ pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
 struct Entry {
     attrs: Vec<Attribute>,
     path: Path,
+    forward: Option<Forward>,
+}
+
+struct Forward {
+    name: Ident,
+    empty_object: bool,
 }
 
 impl Parse for Entry {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        let attrs = input.call(Attribute::parse_outer)?;
+        let path: Path = input.parse()?;
+        let forward = if input.parse::<Option<Token![=>]>>()?.is_some() {
+            let name = if input.parse::<Option<Token![_]>>()?.is_some() {
+                let command = &path.segments.last().unwrap().ident;
+                format_ident!("{}", command.to_string().to_lower_camel_case())
+            } else {
+                input.parse()?
+            };
+            let empty_object = input.peek(syn::token::Brace);
+            if empty_object {
+                let empty;
+                syn::braced!(empty in input);
+                empty.parse::<Nothing>()?;
+            }
+            Some(Forward { name, empty_object })
+        } else {
+            None
+        };
         Ok(Self {
-            attrs: input.call(Attribute::parse_outer)?,
-            path: input.parse()?,
+            attrs,
+            path,
+            forward,
         })
     }
 }
@@ -104,19 +130,33 @@ fn groups(input: ParseStream) -> syn::Result<(Entries, Entries)> {
 #[proc_macro]
 pub fn commands(input: TokenStream) -> TokenStream {
     let (typed, by_hand) = parse_macro_input!(input with groups);
+    if let Some(entry) = by_hand.iter().find(|entry| entry.forward.is_some()) {
+        return syn::Error::new_spanned(&entry.path, "a forwarded command needs a wire signature")
+            .into_compile_error()
+            .into();
+    }
     let entries = typed.iter().chain(&by_hand);
     let names = entries
         .clone()
         .map(|entry| entry.path.segments.last().unwrap().ident.to_string())
         .collect::<BTreeSet<_>>();
     let names = names.iter();
-    let handlers = entries.map(|Entry { attrs, path }| quote!(#(#attrs)* #path));
-    let signatures = typed.iter().map(|Entry { attrs, path }| {
-        let mut path = path.clone();
-        let last = path.segments.last_mut().unwrap();
-        last.ident = format_ident!("__sig__{}", last.ident);
-        quote!(#(#attrs)* #path())
-    });
+    let handlers = entries.map(|Entry { attrs, path, .. }| quote!(#(#attrs)* #path));
+    let signatures = typed.iter().map(
+        |Entry {
+             attrs,
+             path,
+             forward,
+         }| {
+            let mut path = path.clone();
+            let last = path.segments.last_mut().unwrap();
+            last.ident = format_ident!("__sig__{}", last.ident);
+            let forward = forward.as_ref().map(
+                |Forward { name, empty_object }| quote!(.forward(stringify!(#name), #empty_object)),
+            );
+            quote!(#(#attrs)* #path() #forward)
+        },
+    );
     quote! {
         pub(crate) const KNOWN_COMMANDS: &[&str] = &[#(#names),*];
 
