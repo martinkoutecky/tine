@@ -345,7 +345,7 @@ pub fn alias_key(s: &str) -> bool {
 pub fn alias_syntax(s: &str) -> bool {
     s.chars().all(|c| {
         c.is_whitespace()
-            || tine_text::block_regions::is_linkable_property_separator(c)
+            || crate::block_regions::is_linkable_property_separator(c)
             || matches!(c, '#' | '[' | ']')
     })
 }
@@ -396,8 +396,8 @@ pub fn layout(s: &str) -> bool {
         || t == "-"
         || t == "+"
         || t.bytes().all(|b| b == b'*')
-        || tine_text::block_regions::is_property_drawer_marker(body, true)
-        || tine_text::block_regions::is_property_drawer_marker(body, false)
+        || crate::block_regions::is_property_drawer_marker(body, true)
+        || crate::block_regions::is_property_drawer_marker(body, false)
 }
 
 /// Process-global counts of rename text work, for downstream cost tests of a
@@ -409,7 +409,7 @@ pub mod work {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     static PAGE_WALKS: AtomicU64 = AtomicU64::new(0);
     static CERTIFICATE_CHECKS: AtomicU64 = AtomicU64::new(0);
-    pub(crate) fn page_walk() {
+    pub fn page_walk() {
         PAGE_WALKS.fetch_add(1, Relaxed);
     }
     pub(super) fn certificate_check() {

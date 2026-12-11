@@ -7,9 +7,16 @@ import { msg, render } from "./i18n";
 import { createSignal, untrack } from "solid-js";
 import { conflicts, liveConflictDraft, pageByName } from "./document";
 import { conflictForPage, conflictQueue, syncConflicts } from "./conflictQueue";
-import type { ConflictObject, LiveConflictDraft, PageKind } from "./types";
+import type { ConflictObject, PageKind } from "./ipc.gen";
 
-function liveObject(name: string, path: string, kind: PageKind, live: LiveConflictDraft): ConflictObject {
+type LiveConflict = Omit<ConflictObject, "source"> & {
+  source: "live-save";
+  live: { base_rev: string | null };
+};
+
+export type ReviewConflict = (ConflictObject & { live?: never }) | LiveConflict;
+
+function liveObject(name: string, path: string, kind: PageKind, live: LiveConflict["live"]): LiveConflict {
   return {
     id: `live:${path}`,
     source: "live-save",
@@ -28,7 +35,7 @@ function liveObject(name: string, path: string, kind: PageKind, live: LiveConfli
  *  any. Tracks only the conflict state, never the page's blocks, so typing does
  *  not re-derive it. O(1) plus one page projection when the page is in a
  *  reported conflict. */
-export function liveConflictForPage(name: string, path: string | undefined): ConflictObject | undefined {
+export function liveConflictForPage(name: string, path: string | undefined): LiveConflict | undefined {
   if (!path || !conflicts().includes(name)) return undefined;
   const draft = untrack(() => liveConflictDraft(name));
   return draft ? liveObject(name, path, draft.page.kind, { base_rev: draft.baseRev }) : undefined;
@@ -43,13 +50,13 @@ export function liveConflictForPage(name: string, path: string | undefined): Con
  *  artifact first left its Apply refusing forever, the save conflict's review
  *  unreachable. Nothing is written by choosing; every version stays where it
  *  is (the draft in the host's drafts, the copy beside the page). */
-export function pageConflictToResolve(name: string, path: string | undefined): ConflictObject | undefined {
+export function pageConflictToResolve(name: string, path: string | undefined): ReviewConflict | undefined {
   return liveConflictForPage(name, path) ?? conflictForPage(path);
 }
 
 /** Every live-draft conflict, for the overview's "Unsaved drafts" group
  *  (master ConflictOverview). O(conflicts). */
-export function liveConflictObjects(): ConflictObject[] {
+export function liveConflictObjects(): LiveConflict[] {
   return conflicts().flatMap((name) => {
     const live = liveConflictForPage(name, pageByName(name)?.id);
     return live ? [live] : [];

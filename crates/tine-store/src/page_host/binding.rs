@@ -37,6 +37,7 @@ pub struct PageHost {
 /// keeps its text and shows the reason (§3.2, B′).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PageRefusal {
     /// Not a page path, unsafe nesting, or a virtual Guide page.
     InvalidTarget {
@@ -86,6 +87,7 @@ fn next_session() -> u64 {
 /// request id the host can admit (ids never restart below its watermark).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Reloaded {
     /// The session every later command carries.
     pub(crate) session: u64,
@@ -96,6 +98,7 @@ pub struct Reloaded {
 /// `page_open`'s reply.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Opened {
     /// The host's key for the page (its entry identity, A-H2).
     pub(crate) key: String,
@@ -168,6 +171,7 @@ pub enum StopState {
 /// submit's resolve token (§3.2, Q1).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "rev", rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum DiskToken {
     /// The page had no file.
     NoFile,
@@ -307,6 +311,7 @@ pub struct PageMail {
 /// A host page operation's disposition (delete, rename).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PageOperation {
     /// Done.
     Applied,
@@ -329,6 +334,7 @@ pub enum PageOperation {
 
 /// The newest indexed own publication of a requested page, witnessed by the host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PublishedRevision {
     /// Opaque page-host key.
     pub(crate) key: String,

@@ -5372,6 +5372,7 @@ dependencies = [
  "serde_json",
  "tine-base",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5423,6 +5424,7 @@ dependencies = [
  "tine-pagehost",
  "tine-store",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]

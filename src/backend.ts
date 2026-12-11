@@ -19,18 +19,14 @@ import type {
   RefGroup,
   BlockPreview,
   TemplateDto,
-  JournalConflict,
-  SyncConflictDiff,
   MergeDecision,
-  ConflictInventory,
-  MarkerConflictDiff,
   PrintOpts,
   QueryExportSpec,
   QueryPublicationRequest,
   Served,
 } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
-import type { ByHandCommand, Commands, Highlight, JournalFilenameMigration, Policy } from "./ipc.gen";
+import type { ByHandCommand, Commands, DiskToken, Highlight, JournalFilenameMigration, OpenPage, OpenReply, Policy, PublishedNeed } from "./ipc.gen";
 export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
@@ -59,13 +55,13 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export type { Backend, GitAutocommitStatus } from "./backendInterface";
-import type { Backend, ConfirmOptions, FacetScope } from "./backendInterface";
+import type { AliasOpenRefusal, Backend, ConfirmOptions, FacetScope } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
 export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange, PreparedGraphFolder } from "./backendTypes";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
-import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
+import type { PageMail } from "./document";
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -97,7 +93,9 @@ function graphOpenFailure(error: unknown): never {
 
 type CommandName = ByHandCommand | keyof Commands;
 type OneName<K, All = K> = K extends unknown ? ([All] extends [K] ? true : false) : never;
-type Payload<K extends keyof Commands> = Commands[K]["args"];
+type WireArg<T> = T extends unknown[] ? Readonly<T> : T;
+type WireArgs<T> = { [P in keyof T]: WireArg<T[P]> };
+type Payload<K extends keyof Commands> = WireArgs<Commands[K]["args"]>;
 type Args<K extends keyof Commands> = OneName<K> extends true
   ? ({} extends Payload<K> ? [args?: Payload<K>, bindingGeneration?: number] : [args: Payload<K>, bindingGeneration?: number])
   : [never];
@@ -269,7 +267,7 @@ class TauriBackend implements Backend {
     return this.call("reveal_known_graph", { path });
   }
   appPlatform() {
-    return this.call<"android" | "ios" | "desktop">("app_platform");
+    return this.call("app_platform");
   }
   listInstalledPlugins() {
     return this.call("list_installed_plugins");
@@ -362,59 +360,58 @@ class TauriBackend implements Backend {
     return this.call("page_alias_group", { name });
   }
   pageWindowReloaded() {
-    return this.call<{ session: number; nextId: number }>("page_window_reloaded");
+    return this.call("page_window_reloaded");
   }
   pageOpen(session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
     const generation = this.bindingGeneration;
-    type Reply = { key: string; baselineEntry: boolean } | PageRefusal;
     // PERF-FIXES D3: opens issued back to back (a carry-over's sources) share
     // one `page_open` call, still in id order and in their lane place.
-    return this.ordered.joined(`page_open:${session}:${generation}`, { id, page }, async (items): Promise<Reply[]> => {
-      const paths = await Promise.all(items.map(async ({ page }): Promise<string | PageRefusal> => {
+    return this.ordered.joined(`page_open:${session}:${generation}`, { id, page }, async (items): Promise<(OpenReply | AliasOpenRefusal)[]> => {
+      const paths = await Promise.all(items.map(async ({ page }): Promise<string | AliasOpenRefusal> => {
         if (page.path !== null) return page.path;
         const resolved = await this.issue<Commands["resolve_page"]["result"]>("resolve_page", { name: page.name, kind: page.kind } satisfies Payload<"resolve_page">, generation);
         return resolved.kind === "alias" ? { reason: "alias", owners: resolved.owners } : resolved.id;
       }));
-      const sent = items.flatMap(({ id, page }, i) => {
+      const sent = items.flatMap<OpenPage>(({ id, page }, i) => {
         const path = paths[i];
         return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
       });
-      const answers = sent.length ? await this.issue<Reply[]>("page_open", { session, pages: sent }, generation) : [];
+      const answers = sent.length ? await this.issue<Commands["page_open"]["result"]>("page_open", { session, pages: sent } satisfies Payload<"page_open">, generation) : [];
       let next = 0;
       return paths.map((path) => typeof path === "string" ? answers[next++] : path);
     });
   }
   pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null, kinds: EditKinds) {
-    return this.call<PageRefusal | null>("page_submit", { session, id, key, dto, version, resolve, kinds });
+    return this.call("page_submit", { session, id, key, dto, version, resolve, kinds });
   }
-  pageMove(session: number, id: number, source: [string, PageDto, number], receiver: [string, PageDto, number], kinds: EditKinds) {
-    return this.call<PageRefusal | null>("page_move", { session, id, source, receiver, kinds });
+  pageMove(session: number, id: number, source: Commands["page_move"]["args"]["source"], receiver: Commands["page_move"]["args"]["receiver"], kinds: EditKinds) {
+    return this.call("page_move", { session, id, source, receiver, kinds });
   }
   pageDiscard(session: number, id: number, key: string) {
-    return this.call<PageRefusal | null>("page_discard", { session, id, key });
+    return this.call("page_discard", { session, id, key });
   }
   pageClose(session: number, id: number, key: string) {
-    return this.call<PageRefusal | null>("page_close", { session, id, key });
+    return this.call("page_close", { session, id, key });
   }
   pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null) {
     dropDisplayedFor({ name }); // the backend drops the page's seen record; a mark on leave would recreate it
-    return this.call<PageOperation>("page_delete", { session, name, kind, expectedPath });
+    return this.call("page_delete", { session, name, kind, expectedPath });
   }
   pageDeleteFile(session: number, path: string, baseRev: string) {
     dropDisplayedFor({ path }); // the name lives on in its other files
-    return this.call<PageOperation>("page_delete_file", { session, path, baseRev });
+    return this.call("page_delete_file", { session, path, baseRev });
   }
   pageWait(session: number, needs: readonly PublishedNeed[], boundMs: number, departure: boolean) {
-    return this.call<PublishedRevision[] | PublicationRefused | false | null>("page_wait", { session, needs, boundMs, departure });
+    return this.call("page_wait", { session, needs, boundMs, departure });
   }
   pageSaveNow(session: number, keys: readonly string[]) {
-    return this.call<void>("page_save_now", { session, keys });
+    return this.call("page_save_now", { session, keys });
   }
   pageOwed(session: number, paths: readonly string[] | null) {
-    return this.call<OwedPage[] | null>("page_owed", { session, paths });
+    return this.call("page_owed", { session, paths });
   }
   pageDraftsRetry() {
-    return this.call<void>("page_drafts_retry");
+    return this.call("page_drafts_retry");
   }
   onPageMail(cb: (mail: PageMail) => void) { return this.on("page-mail", cb); }
   onGraphOpenWaiting(cb: (saving: string) => void) { return this.on("graph-open-waiting", cb); }
@@ -698,7 +695,7 @@ class TauriBackend implements Backend {
     return this.assetCall("empty_asset_trash", undefined, bindingGeneration);
   }
   listJournalConflicts() {
-    return this.call<JournalConflict[]>("list_journal_conflicts");
+    return this.call("list_journal_conflicts");
   }
   listJournalFilenameMigrations() {
     return this.call("list_journal_filename_migrations");
@@ -707,10 +704,10 @@ class TauriBackend implements Backend {
     return this.call("apply_journal_filename_migrations", { migrations });
   }
   trashJournalFile(name: string) {
-    return this.call<void>("trash_journal_file", { name });
+    return this.call("trash_journal_file", { name });
   }
   readJournalFile(name: string) {
-    return this.call<string>("read_journal_file", { name });
+    return this.call("read_journal_file", { name });
   }
   async getPageByPath(path: string, source?: (value: import("./types").PageReadSource | null) => void) {
     const answer = await this.call<{ page: import("./types").PageRead | null; source: import("./types").PageReadSource | null }>("get_page_by_path", { path });
@@ -732,7 +729,7 @@ class TauriBackend implements Backend {
     return this.call("rename_file_to_page", { path, newName });
   }
   syncConflictDiff(winner: string, conflict: string) {
-    return this.call<SyncConflictDiff | null>("sync_conflict_diff", { winner, conflict });
+    return this.call("sync_conflict_diff", { winner, conflict });
   }
   resolveSyncConflict(
     winner: string,
@@ -744,7 +741,7 @@ class TauriBackend implements Backend {
     preChoice?: "mine" | "theirs" | "union",
     mergeBaseRev?: string
   ) {
-    return this.call<void>("resolve_sync_conflict", {
+    return this.call("resolve_sync_conflict", {
       winner,
       conflict,
       decisions,
@@ -755,7 +752,7 @@ class TauriBackend implements Backend {
     });
   }
   duplicateJournalDiff(canonical: string, stray: string) {
-    return this.call<SyncConflictDiff | null>("duplicate_journal_diff", { canonical, stray });
+    return this.call("duplicate_journal_diff", { canonical, stray });
   }
   resolveDuplicateJournalDay(
     canonical: string,
@@ -766,18 +763,18 @@ class TauriBackend implements Backend {
     _kinds: EditKinds,
     preChoice?: "mine" | "theirs" | "union"
   ) {
-    return this.call<void>("resolve_duplicate_journal_day", {
+    return this.call("resolve_duplicate_journal_day", {
       canonical, stray, decisions, baseRev, strayRev, preChoice: preChoice ?? "union",
     });
   }
   trashSyncConflict(conflict: string) {
-    return this.call<void>("trash_sync_conflict", { conflict });
+    return this.call("trash_sync_conflict", { conflict });
   }
   conflictInventory() {
-    return this.call<ConflictInventory>("conflict_inventory");
+    return this.call("conflict_inventory");
   }
   vcsMarkerConflictDiff(path: string) {
-    return this.call<MarkerConflictDiff | null>("vcs_marker_conflict_diff", { path });
+    return this.call("vcs_marker_conflict_diff", { path });
   }
   resolveVcsMarkerConflict(
     path: string,
@@ -786,14 +783,14 @@ class TauriBackend implements Backend {
     _kinds: EditKinds,
     preChoice?: "mine" | "theirs" | "union"
   ) {
-    return this.call<void>("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
+    return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
   }
   liveConflictDiff(path: string, page: PageDto, baseRev: string | null) {
-    return this.call<SyncConflictDiff>("live_conflict_diff", { path, page, baseRev });
+    return this.call("live_conflict_diff", { path, page, baseRev });
   }
   mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
     decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union") {
-    return this.call<PageDto>("merge_live_conflict", { path, page, conflictRev, mergeBaseRev, decisions, preChoice });
+    return this.call("merge_live_conflict", { path, page, conflictRev, mergeBaseRev, decisions, preChoice });
   }
   async onConflictsChanged(cb: () => void): Promise<() => void> {
     const { listen } = await import("@tauri-apps/api/event");
@@ -931,7 +928,7 @@ class TauriBackend implements Backend {
   onGraphChanged(cb: (c: GraphChange) => void) { return this.on("graph-changed", cb); }
   onOwnerFlushRequest(cb: (request: { id: number; page: string; all?: boolean; binding_generation: number }) => void) { return this.on("owner-flush-request", cb); }
   onOwnerPageRenamed(cb: (rename: import("./types").OwnerPageRename) => void) { return this.on("owner-page-renamed", cb); }
-  ownerFlushAnswer(id: number, saved: boolean, bindingGeneration: number) { return this.call<void>("owner_flush_answer", { id, saved, bindingGeneration }); }
+  ownerFlushAnswer(id: number, saved: boolean, bindingGeneration: number) { return this.call("owner_flush_answer", { id, saved, bindingGeneration }); }
   onGraphChangedBulk(cb: (bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }) => void) { return this.on("graph-changed-bulk", cb); }
   async onGraphWatchStatus(cb: (status: { refused: boolean; message: string; binding_generation?: number }) => void) {
     const [a, b] = await Promise.all([true, false].map((refused) => this.on<{ message: string }>(`graph-watch-${refused ? "refused" : "restored"}`, (p) => cb({ ...p, refused }))));

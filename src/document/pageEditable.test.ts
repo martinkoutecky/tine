@@ -10,7 +10,7 @@ import { deletePage, pageEditable, propertyHomeEditable, resetStore, tryFreezeGr
 import { pageWritable } from "./edits/properties";
 import { loadGuidePages, loadRoutedPage } from "./workingSet";
 import { bindTestHost } from "./host/wiring.test.support";
-import type { PageOperation } from "./host/protocol";
+import type { PageOperation } from "../ipc.gen";
 
 type Kind = "ordinary" | "journal" | "guide" | "read-only file" | "config.edn unreadable" | "not loaded" | "delete in flight" | "graph rewrite";
 

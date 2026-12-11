@@ -1003,15 +1003,41 @@ pub(crate) fn local_clock() -> LocalClock {
     }
 }
 
-#[tauri::command]
-pub(crate) fn app_platform() -> &'static str {
-    if cfg!(target_os = "android") {
+#[derive(serde::Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(type = "\"android\" | \"ios\" | \"desktop\"")
+)]
+pub(crate) struct AppPlatform(&'static str);
+
+impl std::fmt::Debug for AppPlatform {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+#[tine_interface::command]
+pub(crate) fn app_platform() -> AppPlatform {
+    AppPlatform(if cfg!(target_os = "android") {
         "android"
     } else if cfg!(target_os = "ios") {
         "ios"
     } else {
         "desktop"
-    }
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn platform_initialization_and_ipc_use_the_same_literal() {
+    let platform = app_platform();
+    let json = serde_json::to_string(&platform).unwrap();
+    assert!(matches!(
+        json.as_str(),
+        r#""android""# | r#""ios""# | r#""desktop""#
+    ));
+    assert_eq!(json, format!("{platform:?}"));
 }
 
 #[tine_interface::command]

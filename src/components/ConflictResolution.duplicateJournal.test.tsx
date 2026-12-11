@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { setToasts, toasts } from "../toasts";
-import type { ConflictObject, JournalConflict, SyncConflictDiff } from "../types";
+import type { ConflictObject, JournalConflict, SyncConflictDiff } from "../ipc.gen";
 
 // Master 9dc54e4a7, ported in meaning: a duplicate journal day (a date-stem
 // file plus a title-named one) is a conflict-queue object resolved on the day's

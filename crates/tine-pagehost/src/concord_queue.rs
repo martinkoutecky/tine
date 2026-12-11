@@ -33,6 +33,7 @@ use tine_names::PageKind;
 /// resolve through different backend paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ConflictSource {
     /// A sync transport left a conflict copy beside the winner page.
     SyncCopy,
@@ -51,6 +52,7 @@ pub enum ConflictSource {
 /// first-class side wherever one exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum SideRole {
     /// The version Tine/this device has (the winner page, or the `<<<<<<<` half).
     Mine,
@@ -62,6 +64,7 @@ pub enum SideRole {
 
 /// One version of the page participating in a conflict.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConflictSide {
     pub role: SideRole,
     /// Human label for the side ("This device", the copy's device/timestamp tag,
@@ -70,14 +73,17 @@ pub struct ConflictSide {
     /// Graph-root-relative path, when the side IS a file of its own. `None` for
     /// sides that live inside a marker-bearing file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub path: Option<String>,
     /// Physical kind for an exact-file name-conflict link.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub kind: Option<PageKind>,
 }
 
 /// One item in the conflict queue.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConflictObject {
     /// Stable derived identity — `"copy:<conflict path>"` / `"markers:<path>"`.
     /// Recomputing the queue reproduces the same id for the same on-disk state.
@@ -94,15 +100,18 @@ pub struct ConflictObject {
     /// Number of block rows that need a decision, when it was cheap to compute.
     /// `None` means "not computed" — never "zero".
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub block_conflicts: Option<usize>,
     /// Marker tokens present, for a `VcsMarkers` object (empty otherwise).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub markers: Vec<String>,
 }
 
 /// A page whose file carries unresolved VCS merge conflict markers. It stays
 /// a real, readable page; the store refuses to rewrite it (R-VCS-MARKERS).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct VcsMarkerConflict {
     /// Graph-root-relative path of the marker-bearing file.
     pub path: String,
@@ -117,6 +126,7 @@ pub struct VcsMarkerConflict {
 /// derived from them come from ONE walk, so they cannot disagree and the page
 /// files are read once per refresh.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConflictInventory {
     pub sync_conflicts: Vec<tine_core::model::SyncConflict>,
     pub vcs_markers: Vec<VcsMarkerConflict>,
@@ -125,12 +135,14 @@ pub struct ConflictInventory {
     /// read or diff. Those files are skipped, never a reason to withhold the
     /// healthy conflicts (one bad file must not refuse the graph, I-22).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<_>", optional))]
     pub unreadable: Vec<String>,
 }
 
 /// A marker-bearing page's own conflict, ready for the in-page resolver: the
 /// ordinary block diff plus the labels the VCS wrote on the marker lines.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MarkerConflictDiff {
     /// Label from the `<<<<<<<` line (git: the ref; Fossil: a sentence).
     pub mine_label: String,

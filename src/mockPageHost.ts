@@ -1,4 +1,5 @@
-import type { PageMail, PageRefusal, PublishedNeed, PublishedRevision } from "./document";
+import type { PageMail } from "./document";
+import type { Commands, PageRefusal, PublishedNeed, PublishedRevision } from "./ipc.gen";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
 import type { PageDto } from "./types";
 import type { Backend } from "./backendInterface";
@@ -89,9 +90,9 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       });
     },
     // Refused before either submit, so no half of a move is ever written.
-    async pageMove(_session: number, id: number, _source: [string, PageDto, number], _receiver: [string, PageDto, number]): Promise<PageRefusal> {
+    async pageMove(_session: number, id: number, _source: Commands["page_move"]["args"]["source"], _receiver: Commands["page_move"]["args"]["receiver"]) {
       admit(id);
-      return { reason: "failed", message: refusal() };
+      return { reason: "failed", message: refusal() } satisfies PageRefusal;
     },
     async pageDiscard(_session: number, id: number, key: string) {
       admit(id);
@@ -111,7 +112,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         Number(session) === s.session ? deleted(await s.deleteFile(path, Number(version))) : "refused");
     },
     async pageWait(_session: number, needs: readonly PublishedNeed[]) {
-      return request<PublishedRevision[] | false>(false, async (s) => {
+      return request<Commands["page_wait"]["result"]>(false, async (s) => {
         const published: PublishedRevision[] = [];
         for (const { key, version: needed } of needs) {
           const { page, version } = await s.page(key);

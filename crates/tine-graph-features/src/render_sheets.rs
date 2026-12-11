@@ -391,7 +391,7 @@ pub(super) fn sole_query_macro(block: &DocBlock) -> Option<(String, String)> {
         return None;
     }
     let blocks = body_blocks(block.raw(), block.is_org());
-    let Inline::Macro { name, .. } = tine_core::standalone_macro::sole_macro(&blocks)? else {
+    let Inline::Macro { name, .. } = tine_text::standalone_macro::sole_macro(&blocks)? else {
         return None;
     };
     is_query_macro_name(name).then_some(())?;

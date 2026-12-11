@@ -9,15 +9,14 @@
 //
 // Wired by `wiring.ts` (step 3b P2b): the only page persistence of the window.
 
+import type { AliasOpenRefusal } from "../../backendInterface";
 import type { ClipboardSourcePage } from "../../clipboard";
-import type { EditKind, EditKinds } from "../../editKind";
+import type { EditKinds } from "../../editKind";
+import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait } from "../../ipc.gen";
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
 import { inFileFormat } from "../convert";
-import {
-  STALE_VERSION, type DiskToken, type HostPort, type MailNotice, type MailPage, type OwedPage, type PageMail,
-  type PageRefusal, type PublicationRefused, type PublishedNeed, type PublishedRevision,
-} from "./protocol";
+import { STALE_VERSION, type HostPort, type MailNotice, type MailPage, type PageMail } from "./protocol";
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
 export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | { kind: "unknown" };
@@ -70,7 +69,9 @@ type Phase =
   | { kind: "sending"; id: number; request: Request; editSeq: number; instance: number | null }
   | { kind: "inFlight"; id: number; request: Request; editSeq: number; instance: number | null };
 
-export interface Answered { took: boolean; refusal: PageRefusal | string | null }
+type Refusal = PageRefusal | AliasOpenRefusal | string;
+
+export interface Answered { took: boolean; refusal: Refusal | null }
 
 /** Whether Tine's own save wrote a version of a page whose sent text held given
  * blocks (`HostClient.watchBlocks`). `proved` turns true once and stays. */
@@ -152,7 +153,7 @@ interface Page {
   retry: ReturnType<typeof setTimeout> | null;
   /** The kind a page not loaded yet is created as (`createPage`). */
   hint?: PageKind;
-  refusal: PageRefusal | string | null;
+  refusal: Refusal | null;
   refs: Set<Acquisition>;
   kinds: EditKind[];
   timer: ReturnType<typeof setTimeout> | null;
@@ -384,7 +385,7 @@ export class HostClient {
   }
 
   /** Why the page's last command or request was refused, if it was. */
-  refusal(name: string): PageRefusal | string | null {
+  refusal(name: string): Refusal | null {
     return this.pages.get(name)?.refusal ?? null;
   }
 
@@ -588,7 +589,7 @@ export class HostClient {
   async createPage(name: string, dto: PageDto,
     options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number } } = {}):
     Promise<{ kind: "created"; key: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
-      | { kind: "refused"; refusal: PageRefusal | string | null }> {
+      | { kind: "refused"; refusal: Refusal | null }> {
     if (options.at && !this.creationSlotMatches(name, options.at.path, true))
       return { kind: "refused", refusal: "conflict" };
     this.state(name).hint = dto.kind;
@@ -715,7 +716,7 @@ export class HostClient {
     return Array.isArray(answer) ? true : answer.refused;
   }
 
-  private async hostWait(needs: readonly PublishedNeed[], departure: boolean): Promise<PublishedRevision[] | PublicationRefused> {
+  private async hostWait(needs: readonly PublishedNeed[], departure: boolean): Promise<Exclude<PublishedWait, false>> {
     const session = this.session;
     const covered = new Map(needs.map(({ key, version }) => {
       const page = this.byKey.get(key);
@@ -1039,7 +1040,7 @@ export class HostClient {
 
   /** The command returned: admitted (the captured input is now the host's), or
    * refused (nothing was sent; the text stays and the reason is shown). */
-  private admitted(page: Page, id: number, refusal: PageRefusal | null): void {
+  private admitted(page: Page, id: number, refusal: PageRefusal | AliasOpenRefusal | null): void {
     if (page.phase.kind !== "sending" || page.phase.id !== id) return;
     if (refusal) {
       page.phase = { kind: "idle" };

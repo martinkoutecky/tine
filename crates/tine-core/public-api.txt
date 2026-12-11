@@ -1848,10 +1848,10 @@ pub struct tine_core::refs::RenameProposal
 pub tine_core::refs::RenameProposal::observed: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
 pub tine_core::refs::RenameProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
 pub tine_core::refs::RenameProposal::text: alloc::string::String
-pub tine_core::refs::RenameProposal::trace: tine_core::text_trace::TextTrace
+pub tine_core::refs::RenameProposal::trace: tine_text::text_trace::TextTrace
 pub tine_core::refs::RenameProposal::unrealized: alloc::vec::Vec<tine_core::refs::Site>
 impl tine_core::refs::RenameProposal
-pub fn tine_core::refs::RenameProposal::rebind_title(&mut self, bool, &str) -> core::result::Result<(), tine_core::text_trace::TraceError>
+pub fn tine_core::refs::RenameProposal::rebind_title(&mut self, bool, &str) -> core::result::Result<(), tine_text::text_trace::TraceError>
 impl core::clone::Clone for tine_core::refs::RenameProposal
 pub fn tine_core::refs::RenameProposal::clone(&self) -> tine_core::refs::RenameProposal
 impl core::fmt::Debug for tine_core::refs::RenameProposal
@@ -1874,9 +1874,9 @@ pub fn tine_core::refs::namespace_refs(&str) -> impl core::iter::traits::iterato
 pub fn tine_core::refs::normalize(&str) -> alloc::string::String
 pub fn tine_core::refs::pinned_site<T>(&str, core::option::Option<&tine_config::date::JournalFormat>, impl core::ops::function::FnOnce() -> core::option::Option<T>) -> core::option::Option<T>
 pub fn tine_core::refs::rename_block_raw<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
-pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_core::text_trace::TraceError>
+pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_pre_block<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
-pub fn tine_core::refs::rename_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_core::refs::RenameProposal, tine_core::text_trace::TraceError>
+pub fn tine_core::refs::rename_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_core::refs::RenameProposal, tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_rewrite<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
 pub fn tine_core::refs::rename_rewrite_keyed<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
 pub fn tine_core::refs::rename_rewrite_recording<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
@@ -1903,8 +1903,6 @@ pub fn tine_core::render_facets::is_render_hidden_property_identity(&str, &[allo
 pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search
-pub mod tine_core::standalone_macro
-pub fn tine_core::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_core::template
 pub fn tine_core::template::may_define_template(&[u8]) -> bool
 pub fn tine_core::template::template_copy(&tine_core::doc::DocBlock, bool) -> tine_core::model::BlockDto
@@ -1912,83 +1910,6 @@ pub fn tine_core::template::template_definitions_in_document(&tine_core::doc::Do
 pub fn tine_core::template::template_of(&tine_core::doc::DocBlock) -> core::option::Option<(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>)>
 pub fn tine_core::template::templates_in(&[tine_core::doc::DocBlock], &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
 pub fn tine_core::template::templates_in_document(&tine_core::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
-pub mod tine_core::text_trace
-pub enum tine_core::text_trace::Placement
-pub tine_core::text_trace::Placement::Insert(alloc::string::String)
-pub tine_core::text_trace::Placement::Original(usize)
-impl core::clone::Clone for tine_core::text_trace::Placement
-pub fn tine_core::text_trace::Placement::clone(&self) -> tine_core::text_trace::Placement
-impl core::fmt::Debug for tine_core::text_trace::Placement
-pub fn tine_core::text_trace::Placement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_core::text_trace::Role
-pub tine_core::text_trace::Role::AliasDelimiter
-pub tine_core::text_trace::Role::AliasKey
-pub tine_core::text_trace::Role::AliasName
-pub tine_core::text_trace::Role::Layout
-pub tine_core::text_trace::Role::Opaque
-impl core::clone::Clone for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::clone(&self) -> tine_core::text_trace::Role
-impl core::cmp::Eq for tine_core::text_trace::Role
-impl core::cmp::PartialEq for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::eq(&self, &tine_core::text_trace::Role) -> bool
-impl core::fmt::Debug for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::text_trace::Role
-pub enum tine_core::text_trace::TraceError
-pub tine_core::text_trace::TraceError::Consumption
-pub tine_core::text_trace::TraceError::Multiplicity
-pub tine_core::text_trace::TraceError::Output
-pub tine_core::text_trace::TraceError::Partition
-pub tine_core::text_trace::TraceError::Substitution
-pub tine_core::text_trace::TraceError::TitleIdentity
-impl core::clone::Clone for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::clone(&self) -> tine_core::text_trace::TraceError
-impl core::cmp::Eq for tine_core::text_trace::TraceError
-impl core::cmp::PartialEq for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::eq(&self, &tine_core::text_trace::TraceError) -> bool
-impl core::error::Error for tine_core::text_trace::TraceError
-impl core::fmt::Debug for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::text_trace::TraceError
-pub struct tine_core::text_trace::Piece
-pub tine_core::text_trace::Piece::editable: bool
-pub tine_core::text_trace::Piece::file: usize
-pub tine_core::text_trace::Piece::range: core::ops::range::Range<usize>
-pub tine_core::text_trace::Piece::role: tine_core::text_trace::Role
-impl core::clone::Clone for tine_core::text_trace::Piece
-pub fn tine_core::text_trace::Piece::clone(&self) -> tine_core::text_trace::Piece
-impl core::fmt::Debug for tine_core::text_trace::Piece
-pub fn tine_core::text_trace::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::text_trace::TextTrace
-pub tine_core::text_trace::TextTrace::consumed: alloc::vec::Vec<usize>
-pub tine_core::text_trace::TextTrace::inputs: alloc::vec::Vec<alloc::string::String>
-pub tine_core::text_trace::TextTrace::output: alloc::vec::Vec<tine_core::text_trace::Placement>
-pub tine_core::text_trace::TextTrace::pieces: alloc::vec::Vec<tine_core::text_trace::Piece>
-pub tine_core::text_trace::TextTrace::readings: std::collections::hash::map::HashMap<usize, alloc::string::String>
-pub tine_core::text_trace::TextTrace::scope: std::collections::hash::set::HashSet<usize>
-pub tine_core::text_trace::TextTrace::substitution: std::collections::hash::map::HashMap<usize, alloc::string::String>
-pub tine_core::text_trace::TextTrace::wrappers: std::collections::hash::set::HashSet<usize>
-impl tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::add_input(&mut self, &str, &[(core::ops::range::Range<usize>, alloc::string::String)], &[usize]) -> core::result::Result<usize, tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::check(&self, &str, &std::collections::hash::map::HashMap<usize, alloc::string::String>) -> core::result::Result<(), tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::check_shadow(&self, &str) -> core::result::Result<(), tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::interval(&self, usize, core::ops::range::Range<usize>) -> core::result::Result<alloc::vec::Vec<usize>, tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::ordered_output(&mut self)
-pub fn tine_core::text_trace::TextTrace::original(&self, usize) -> &str
-pub fn tine_core::text_trace::TextTrace::render(&self) -> core::result::Result<alloc::string::String, tine_core::text_trace::TraceError>
-impl core::clone::Clone for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::clone(&self) -> tine_core::text_trace::TextTrace
-impl core::default::Default for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::default() -> tine_core::text_trace::TextTrace
-impl core::fmt::Debug for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn tine_core::text_trace::alias_key(&str) -> bool
-pub fn tine_core::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usize>, usize, &[core::ops::range::Range<usize>]) -> alloc::vec::Vec<core::ops::range::Range<usize>>
-pub fn tine_core::text_trace::alias_syntax(&str) -> bool
-pub fn tine_core::text_trace::blank(&str) -> bool
-pub fn tine_core::text_trace::layout(&str) -> bool
 pub mod tine_core::vcs_markers
 pub enum tine_core::vcs_markers::ConflictMarkerKind
 pub tine_core::vcs_markers::ConflictMarkerKind::Base
