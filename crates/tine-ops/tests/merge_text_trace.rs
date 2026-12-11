@@ -1573,8 +1573,8 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                 );
                 assert!(
                     proof.trace.output.iter().all(|p| match p {
-                        tine_core::text_trace::Placement::Original(_) => true,
-                        tine_core::text_trace::Placement::Insert(s) => s
+                        tine_text::text_trace::Placement::Original(_) => true,
+                        tine_text::text_trace::Placement::Insert(s) => s
                             .replace("#+BEGIN_QUOTE", "")
                             .replace("#+END_QUOTE", "")
                             .chars()

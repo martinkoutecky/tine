@@ -39,14 +39,14 @@ pub tine_store::io_error::RealizationError::IndentedBody
 pub tine_store::io_error::RealizationError::MissingNativeNameRange
 pub tine_store::io_error::RealizationError::MissingNativeNameRange::declaration: alloc::string::String
 pub tine_store::io_error::RealizationError::SurvivorIdentity
-pub tine_store::io_error::RealizationError::Trace(tine_core::text_trace::TraceError)
+pub tine_store::io_error::RealizationError::Trace(tine_text::text_trace::TraceError)
 impl core::clone::Clone for tine_store::io_error::RealizationError
 pub fn tine_store::io_error::RealizationError::clone(&self) -> tine_store::io_error::RealizationError
 impl core::cmp::Eq for tine_store::io_error::RealizationError
 impl core::cmp::PartialEq for tine_store::io_error::RealizationError
 pub fn tine_store::io_error::RealizationError::eq(&self, &tine_store::io_error::RealizationError) -> bool
-impl core::convert::From<tine_core::text_trace::TraceError> for tine_store::io_error::RealizationError
-pub fn tine_store::io_error::RealizationError::from(tine_core::text_trace::TraceError) -> Self
+impl core::convert::From<tine_text::text_trace::TraceError> for tine_store::io_error::RealizationError
+pub fn tine_store::io_error::RealizationError::from(tine_text::text_trace::TraceError) -> Self
 impl core::error::Error for tine_store::io_error::RealizationError
 impl core::fmt::Debug for tine_store::io_error::RealizationError
 pub fn tine_store::io_error::RealizationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -90,7 +90,7 @@ pub tine_store::io_error::MergeRefused::reason: tine_store::io_error::Realizatio
 impl tine_store::io_error::MergeRefused
 pub fn tine_store::io_error::MergeRefused::check_refused(&self) -> core::option::Option<tine_store::io_error::CheckRefused>
 pub fn tine_store::io_error::MergeRefused::of(&std::io::error::Error) -> core::option::Option<&Self>
-pub fn tine_store::io_error::MergeRefused::trace(tine_core::text_trace::TraceError, &str) -> std::io::error::Error
+pub fn tine_store::io_error::MergeRefused::trace(tine_text::text_trace::TraceError, &str) -> std::io::error::Error
 impl core::error::Error for tine_store::io_error::MergeRefused
 impl core::fmt::Debug for tine_store::io_error::MergeRefused
 pub fn tine_store::io_error::MergeRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -821,14 +821,14 @@ pub tine_store::transaction::Refusal::Closed
 pub tine_store::transaction::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
 pub tine_store::transaction::Refusal::FileTextRealization
 pub tine_store::transaction::Refusal::FileTextRealization::file: tine_names::identity::FileId
-pub tine_store::transaction::Refusal::FileTextRealization::reason: tine_core::text_trace::TraceError
+pub tine_store::transaction::Refusal::FileTextRealization::reason: tine_text::text_trace::TraceError
 pub tine_store::transaction::Refusal::InvalidTarget(alloc::string::String)
 pub tine_store::transaction::Refusal::ModelCheck
 pub tine_store::transaction::Refusal::ModelCheck::file: tine_names::identity::FileId
 pub tine_store::transaction::Refusal::ModelCheck::guarantee: tine_store::Guarantee
 pub tine_store::transaction::Refusal::ReadOnly(alloc::string::String)
 pub tine_store::transaction::Refusal::RepeatedFile(tine_names::identity::FileId)
-pub tine_store::transaction::Refusal::TextRealization(tine_core::text_trace::TraceError)
+pub tine_store::transaction::Refusal::TextRealization(tine_text::text_trace::TraceError)
 pub tine_store::transaction::Refusal::Twin
 pub tine_store::transaction::Refusal::Twin::existing: tine_names::identity::PageId
 pub tine_store::transaction::Refusal::Undecodable
@@ -920,7 +920,7 @@ pub fn tine_store::transaction::OneChange<'_>::validate(&mut self) -> core::resu
 pub struct tine_store::transaction::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_store::RenameCheck)
-pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_core::text_trace::TextTrace)
+pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>
@@ -1359,14 +1359,14 @@ pub tine_store::Refusal::Closed
 pub tine_store::Refusal::ConfigUnreadable(tine_base::io_error::IoError)
 pub tine_store::Refusal::FileTextRealization
 pub tine_store::Refusal::FileTextRealization::file: tine_names::identity::FileId
-pub tine_store::Refusal::FileTextRealization::reason: tine_core::text_trace::TraceError
+pub tine_store::Refusal::FileTextRealization::reason: tine_text::text_trace::TraceError
 pub tine_store::Refusal::InvalidTarget(alloc::string::String)
 pub tine_store::Refusal::ModelCheck
 pub tine_store::Refusal::ModelCheck::file: tine_names::identity::FileId
 pub tine_store::Refusal::ModelCheck::guarantee: tine_store::Guarantee
 pub tine_store::Refusal::ReadOnly(alloc::string::String)
 pub tine_store::Refusal::RepeatedFile(tine_names::identity::FileId)
-pub tine_store::Refusal::TextRealization(tine_core::text_trace::TraceError)
+pub tine_store::Refusal::TextRealization(tine_text::text_trace::TraceError)
 pub tine_store::Refusal::Twin
 pub tine_store::Refusal::Twin::existing: tine_names::identity::PageId
 pub tine_store::Refusal::Undecodable
@@ -1828,7 +1828,7 @@ pub fn tine_store::PageMail::serialize<__S>(&self, __S) -> core::result::Result<
 pub struct tine_store::PagePlan<'a>
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_store::RenameCheck)
-pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_core::text_trace::TextTrace)
+pub fn tine_store::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_store::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
 impl tine_store::transaction::PagePlan<'_>
 pub fn tine_store::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_store::HostOp, tine_store::transaction::Why>
 impl<'a> tine_store::transaction::PagePlan<'a>

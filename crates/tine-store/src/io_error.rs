@@ -2,7 +2,7 @@
 
 use crate::{Refusal, StoreError, TxOutcome, Why};
 use std::io;
-use tine_core::text_trace::TraceError;
+use tine_text::text_trace::TraceError;
 
 /// Convert a store operation failure to an I/O error.
 pub fn store_error(error: StoreError) -> io::Error {
@@ -298,7 +298,7 @@ pub struct MergeRefused {
 
 impl MergeRefused {
     /// Carry a text-trace refusal with the affected file's path.
-    pub fn trace(reason: tine_core::text_trace::TraceError, file: &str) -> io::Error {
+    pub fn trace(reason: tine_text::text_trace::TraceError, file: &str) -> io::Error {
         io::Error::new(
             io::ErrorKind::InvalidData,
             Self {
@@ -326,7 +326,7 @@ impl MergeRefused {
             | M::IndentedBody
             | M::DirectiveEscape
             | M::MissingNativeNameRange { .. }
-            | M::Trace(tine_core::text_trace::TraceError::TitleIdentity) => None,
+            | M::Trace(tine_text::text_trace::TraceError::TitleIdentity) => None,
             M::Trace(_) | M::FusedLineEnding => Some(CheckRefused {
                 guarantee: crate::Guarantee::P2,
                 file: self.file.clone(),
@@ -346,7 +346,7 @@ impl std::fmt::Display for MergeRefused {
             M::HeaderChildren => write!(f, "cannot merge: blocks under the header in {file} would lose their parent; move them out from under the header and try again; nothing was merged"),
             M::HiddenOccurrence => write!(f, "cannot merge: references in the page properties of {file} would stop working in the merged page; move those references into ordinary blocks and try again; nothing was merged"),
             M::SurvivorIdentity => write!(f, "cannot merge: the title in the first block of {file} would give the remaining page a different name; save that file once with its intended page title and try again; nothing was merged"),
-            M::Trace(tine_core::text_trace::TraceError::TitleIdentity) => write!(f, "cannot rename or merge: changing the references inside the title of {file} would give the page a different name; edit that title so its references do not name the page being renamed, then try again; nothing was renamed or merged"),
+            M::Trace(tine_text::text_trace::TraceError::TitleIdentity) => write!(f, "cannot rename or merge: changing the references inside the title of {file} would give the page a different name; edit that title so its references do not name the page being renamed, then try again; nothing was renamed or merged"),
             M::BodyLaw => write!(f, "cannot merge: Tine cannot preserve the block structure of {file} when joining the files; align the top-level blocks with the left edge in that file, save it and try again; nothing was merged"),
             M::IndentedBody => write!(f, "cannot merge: the first block of {file} is indented, so Tine cannot keep its blocks at the top level when joining the files; align the top-level blocks with the left edge in that file, save it and try again; nothing was merged"),
             M::DirectiveEscape => write!(f, "cannot merge: {file} contains a #+END_QUOTE line outside a quote, which would end the merged page's quote early; move that line into a quote or remove it in that file, then try again; nothing was merged"),
