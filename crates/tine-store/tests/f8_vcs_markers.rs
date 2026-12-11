@@ -9,6 +9,7 @@
 //! `tine-graph-features/tests/host_op_conflicts.rs`.
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
+use crate::transaction::WriteEngine;
 use crate::{EditKind, OpenOptions, Refusal, SaveBase, Store, Why};
 use std::fs;
 use std::path::{Path, PathBuf};

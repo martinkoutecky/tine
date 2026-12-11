@@ -156,6 +156,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transaction::WriteEngine;
 
     #[test]
     fn a_replaced_stray_cannot_authorize_listing_or_trash() {

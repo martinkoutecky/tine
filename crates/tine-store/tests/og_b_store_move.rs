@@ -1,6 +1,7 @@
 //! I-15: one namespace change syncs each affected parent directory once.
 use std::{fs, sync::Mutex};
 use tine_base::cost_counters;
+use tine_store::WriteEngine;
 use tine_store::{Area, Store, TxOutcome};
 
 static CASE_LOCK: Mutex<()> = Mutex::new(());

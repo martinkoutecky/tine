@@ -1,4 +1,5 @@
 //! Save matrix against values captured from v0.6.5 Graph at 9c3d7c376.
+use crate::transaction::WriteEngine;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

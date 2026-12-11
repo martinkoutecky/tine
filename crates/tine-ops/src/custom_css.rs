@@ -3,6 +3,7 @@
 //! editor's save.
 
 use std::io;
+use tine_store::WriteEngine;
 
 use tine_names::FileId;
 use tine_store::{Area, Content, FileRev, Store, StoreError};

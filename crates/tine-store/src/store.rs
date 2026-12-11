@@ -3326,6 +3326,7 @@ mod graph_name_tests {
 #[cfg(test)]
 mod rev5_tests {
     use super::*;
+    use crate::transaction::WriteEngine;
     use std::sync::mpsc;
     use std::time::Duration;
 

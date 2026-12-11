@@ -1,4 +1,5 @@
 //! I-12/I-25: every publisher uses the same bounded native answer signal.
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::{json, Value};
 use std::fs;

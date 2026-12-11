@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use tine_store::WriteEngine;
 
 use crate::test_host_writer::HostWriter;
 use tine_names::PageId;

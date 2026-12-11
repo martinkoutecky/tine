@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_base::cost_counters;
 use tine_names::PageId;
+use tine_store::WriteEngine;
 use tine_store::{Area, EditKind, Refusal, SaveBase, Store, TrashIf, TxOutcome, Why};
 
 use tine_store as store_crate;

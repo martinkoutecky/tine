@@ -1,6 +1,7 @@
 //! I-13/I-15/I-25: one page edit must not inherit a graph-sized disk bill.
 use std::fs;
 use std::sync::Mutex;
+use tine_store::WriteEngine;
 
 use tine_base::cost_counters::{self, Counts};
 use tine_names::PageId;

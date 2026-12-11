@@ -1,3 +1,4 @@
+use tine_store::WriteEngine;
 use tine_store::{Area, Content, FileRev, Refusal, Store, TrashIf, TxOutcome, Why};
 
 #[test]

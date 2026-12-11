@@ -1,5 +1,6 @@
 use super::*;
 use tine_core::model::{BlockDto, PageDto};
+use tine_store::WriteEngine;
 use tine_store::{host_write, Day, EditKind, PageRead, SaveBase, WholeGraph};
 
 pub struct WrittenProposal {

@@ -6,6 +6,7 @@
 //! unknown; a second file for that name would give one name two owners once
 //! the bad file is repaired.
 
+use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::PathBuf;
 use tine_names::Request;

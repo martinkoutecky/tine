@@ -4,7 +4,9 @@
 //! only, each naming its own build of tine-store as `store_crate`.
 #![allow(dead_code)]
 
-use super::store_crate::{ApplyRefusal, EditKind, FileRev, PageHost, SaveBase, Store, Why};
+use super::store_crate::{
+    ApplyRefusal, EditKind, FileRev, PageHost, SaveBase, Store, Why, WriteEngine,
+};
 use std::sync::Arc;
 use tine_core::model::PageDto;
 use tine_names::PageId;

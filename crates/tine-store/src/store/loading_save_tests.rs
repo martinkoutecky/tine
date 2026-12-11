@@ -6,6 +6,7 @@
 //! launch's own install.
 use super::*;
 use crate::test_host_writer::HostWriter;
+use crate::transaction::WriteEngine;
 use std::time::Duration;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::Request;
