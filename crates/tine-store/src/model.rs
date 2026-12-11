@@ -5025,6 +5025,7 @@ mod explicit_index_diff_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transaction::WriteEngine;
 
     use crate::test_fixture_io::hosted;
 

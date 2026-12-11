@@ -3,6 +3,7 @@
 use super::*;
 use tine_store::io_error::{store_error, MergeRefused};
 use tine_store::parsed_text::text_file;
+use tine_store::WriteEngine;
 
 /// Pre-write refusals shared by name renames and physical file merges.
 /// The file context and legal next step survive both window and CLI boundaries;

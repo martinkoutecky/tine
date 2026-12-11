@@ -5,6 +5,7 @@
 //! copy helpers' four fsyncs and two payloads were invisible to these counters.
 use std::fs;
 use tine_base::cost_counters;
+use tine_store::WriteEngine;
 use tine_store::{Area, Content, Store, TxOutcome};
 
 #[test]

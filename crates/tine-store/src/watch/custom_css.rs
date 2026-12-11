@@ -75,6 +75,7 @@ impl Core {
 mod tests {
     use super::*;
     use crate::store::{OpenOptions, Store};
+    use crate::transaction::WriteEngine;
     use crate::{Area, Content, TxOutcome};
 
     fn temp_root(tag: &str) -> PathBuf {

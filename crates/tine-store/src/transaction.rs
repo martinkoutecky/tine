@@ -20,6 +20,7 @@ use tine_base::io_error::IoError;
 
 use crate::store::faults::{fault, FaultPoint};
 
+pub(crate) mod host_op;
 mod io_helpers;
 mod model_check;
 pub use model_check::{CheckPlan, Guarantee, RenameCheck};
@@ -431,7 +432,7 @@ struct Undo {
 ///
 /// A feature crate can plan a page change, but cannot commit it:
 /// ```compile_fail,E0599
-/// use tine_store::{Area, Content, Store};
+/// use tine_store::{Area, Content, Store, WriteEngine};
 /// fn feature_write(store: &Store) {
 ///     let page = store.file_id(Area::Pages, "example.md").unwrap();
 ///     let mut plan = store.page_plan(Some(tine_store::EditKind::ReplacePage));
@@ -442,7 +443,7 @@ struct Undo {
 /// The commit builder cannot acquire page-save capability either:
 /// ```compile_fail,E0599
 /// use tine_names::PageId;
-/// use tine_store::{EditKind, SaveBase, Store};
+/// use tine_store::{EditKind, SaveBase, Store, WriteEngine};
 /// use tine_core::model::PageDto;
 /// fn feature_write(store: &Store, page: &PageId, doc: &PageDto) {
 ///     let mut tx = store.transaction(Some(EditKind::ReplacePage));
@@ -472,12 +473,49 @@ pub struct PagePlan<'a> {
 /// this builder. File steps refuse page targets before any mutation.
 pub struct Transaction<'a>(PagePlan<'a>);
 
-impl Store {
+/// Entry points for guarded graph writes.
+pub trait WriteEngine {
     /// Begin a guarded non-page transaction. Page changes use [`Self::page_plan`].
-    pub fn transaction(&self, kind: Option<crate::EditKind>) -> Transaction<'_> {
+    fn transaction(&self, kind: Option<crate::EditKind>) -> Transaction<'_>;
+
+    /// Begin a read-only page plan using the transaction preflight. This Store
+    /// does not lock other Store instances or external processes. Two stores
+    /// on one graph have separate `GraphRev` sequences and can observe one
+    /// another's writes as external changes; both still use revision guards.
+    fn page_plan(&self, kind: Option<crate::EditKind>) -> PagePlan<'_>;
+
+    /// Stage a byte-exact copy of `old`, the bytes of a conflicted page file
+    /// `file`, under `logseq/.tine-trash/conflicts/<stamp>__markers__<name>`
+    /// (no-replace, fsync'd), before a host operation resolves them (DESIGN
+    /// §3.4 pre): a crash leaves the old file plus its copy, or the resolved
+    /// file plus the copy, never a lost side. A refused operation leaves the
+    /// copy in trash. One write + fsync of `old`.
+    fn stage_marker_copy(&self, file: &FileId, old: &[u8]) -> Result<FileId, crate::Why>;
+}
+
+impl WriteEngine for Store {
+    fn transaction(&self, kind: Option<crate::EditKind>) -> Transaction<'_> {
         let mut inner = self.page_plan(kind);
         inner.non_page = true;
         Transaction(inner)
+    }
+
+    fn page_plan(&self, kind: Option<crate::EditKind>) -> PagePlan<'_> {
+        PagePlan {
+            store: self,
+            non_page: false,
+            for_host: false,
+            steps: Vec::new(),
+            kinds: kind.into_iter().collect(),
+            spelling_entries: Default::default(),
+            view: None,
+        }
+    }
+
+    fn stage_marker_copy(&self, file: &FileId, old: &[u8]) -> Result<FileId, crate::Why> {
+        #[cfg(test)]
+        crate::store::pause_at_hook(&self.marker_copy_pause);
+        self.page_plan(None).stage_marker_file(file, old)
     }
 }
 
@@ -595,24 +633,6 @@ pub(crate) fn alternate_extension_twin(path: &Path) -> io::Result<Option<PathBuf
 enum ClaimStage {
     Transaction { absent: bool },
     HostSave,
-}
-
-impl Store {
-    /// Begin a read-only page plan using the transaction preflight. This Store
-    /// does not lock other Store instances or external processes. Two stores
-    /// on one graph have separate `GraphRev` sequences and can observe one
-    /// another's writes as external changes; both still use revision guards.
-    pub fn page_plan(&self, kind: Option<crate::EditKind>) -> PagePlan<'_> {
-        PagePlan {
-            store: self,
-            non_page: false,
-            for_host: false,
-            steps: Vec::new(),
-            kinds: kind.into_iter().collect(),
-            spelling_entries: Default::default(),
-            view: None,
-        }
-    }
 }
 
 impl<'a> PagePlan<'a> {

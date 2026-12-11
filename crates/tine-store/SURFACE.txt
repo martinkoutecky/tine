@@ -152,7 +152,7 @@ field store::WatchBatch.poll
 field store::WatchBatch.reconcile_started
 # og-surface step 1: surface the old scan never saw (H3, a method defined in the
 # private transaction module).
-fn transaction::Store::read_is_current
+fn store::Store::read_is_current
 
 ## Identity (ceiling: 15)
 # CM step 2 (CM-DAYFILE, D-20261111-CMR14): a date-named pages file is its day,
@@ -301,7 +301,10 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 75)
+## Transaction steps (ceiling: 76)
+# The three existing write verbs share one trait so the engine names no host
+# above it. The trait adds no operation.
+trait transaction::WriteEngine
 # GS-FIX: commit cannot validate a mixed host/non-page pull without writing.
 # validate runs its read-only preflight before the first host publication;
 # commit still repeats the checks under its own locks at publication time.
@@ -351,7 +354,7 @@ fn transaction::PagePlan::save_page
 # transaction to commit. `Transaction::trash` moves an existing file (removing it);
 # no item writes a given byte copy into the conflict trash and keeps the source, and
 # a mode parameter on `trash` would give one step two opposite effects.
-fn store::Store::stage_marker_copy
+fn transaction::Store::stage_marker_copy
 fn transaction::Transaction::trash
 struct transaction::RenameMap
 struct transaction::Rollback
@@ -758,7 +761,7 @@ fn page_host::PageHost::start_for_tests
 fn page_host::PageHost::respell_for_tests
 # test-oracle: retirement and admission fixtures pause host work without a page writer.
 fn page_host::PageHost::pause_for_tests
-enum page_host::Input
+enum transaction::Input
 enum page_host::StopMode
 struct page_host::Stopped
 fn page_host::Stopped::relaunch
@@ -768,30 +771,30 @@ fn page_host::Stopped::relaunch
 # R5/D4R: held-input selection moves out of the deleted rename binding;
 # HostOp guards buffers excluded from writes as well as its expected pages.
 # apply's effect-byte guards cannot observe excluded/new held referrers.
-struct page_host::HostInputs
-fn page_host::HostInputs::pages
+struct transaction::HostInputs
+fn transaction::HostInputs::pages
 fn page_host::PageHost::inputs
-struct page_host::HostOp
-field page_host::HostOp.inputs
-field page_host::HostOp.separate_case_entries
-field page_host::HostOp.pages
+struct transaction::HostOp
+field transaction::HostOp.inputs
+field transaction::HostOp.separate_case_entries
+field transaction::HostOp.pages
 # A written Create carries the interpreted day so apply can reuse the calendar's
 # vacancy check. The path alone cannot recover that day under crossed formats.
-field page_host::HostOp.journal_create
-field page_host::HostOp.moves
+field transaction::HostOp.journal_create
+field transaction::HostOp.moves
 # GS-FIX: apply's return cannot report publications after an Uncertain/Late
 # answer. Its optional in-memory sink records matching bytes at publication.
-field page_host::HostOp.publications
-field page_host::HostOp.policy
-field page_host::HostOp.kinds
-field page_host::HostOp.saved
-struct page_host::Saved
-field page_host::Saved.name
-field page_host::Saved.kind
-field page_host::Saved.document
+field transaction::HostOp.publications
+field transaction::HostOp.policy
+field transaction::HostOp.kinds
+field transaction::HostOp.saved
+struct transaction::Saved
+field transaction::Saved.name
+field transaction::Saved.kind
+field transaction::Saved.document
 fn page_host::PageHost::apply
-enum page_host::Expected
-enum page_host::Effect
+enum transaction::Expected
+enum transaction::Effect
 enum page_host::ApplyRefusal
 # P2 review (47 -> 48): `flush_input`, the save-first half of `apply`'s `Input::Flush` before the
 # feature plans. Store reads answer saved bytes, so a page that exists only as typed input reads
@@ -835,12 +838,12 @@ use crate::storage_diag::DraftAdoptionReason
 # GX4 S4: typed parameters/results for the existing reader registration door.
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
-use crate::page_host::{ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,EffectasHostEffect,ExpectedasHostExpected,HostInputs,HostOp,HostRead,HostReadError,Input,Opened,PageHost,PageMail,PageOperation,PageRefusal,PublishedRevision,Reloaded,SavedasHostSaved,StopMode,StopState,Stopped,}
+use crate::page_host::{ApplyRefusal,DiskToken,DraftOwnership,DraftStatus,HostRead,HostReadError,Opened,PageHost,PageMail,PageOperation,PageRefusal,PublishedRevision,Reloaded,StopMode,StopState,Stopped,}
 use crate::edit_kind::EditKind
 use crate::file_kind::{is_asset_sidecar,is_graph_text}
 use crate::model::{not_utf8,parse_input_depth_within_limit,PARSE_INPUT_MAX_BYTES}
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
-use crate::transaction::{CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,}
+use crate::transaction::{host_op::{EffectasHostEffect,ExpectedasHostExpected,HostInputs,HostOp,Input,SavedasHostSaved,},CheckPlan,Content,Guarantee,MoveRewrite,OneChange,PagePlan,Refusal,RenameCheck,RenameMap,RewriteEffect,Rollback,StepResult,TitleRebind,Transaction,TrashIf,TxOutcome,Why,WriteEngine,}
 # CM step 2 P2/P3 (15 -> 16): the check's carriers live beside the check in
 # transaction/model_check.rs (size ratchet seam); the same items, re-exported by transaction.
 use transaction::model_check::{CheckPlan,Guarantee,RenameCheck}
