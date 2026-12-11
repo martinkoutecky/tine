@@ -5185,6 +5185,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tine-base",
+ "ts-rs",
  "unicode-normalization",
  "unicode-segmentation",
  "uuid",

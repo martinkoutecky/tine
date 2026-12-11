@@ -3,7 +3,7 @@ use super::*;
 use tine_interface::journals::FeedPage;
 use tine_interface::page_read_wire::{get_journal_day, PagePathAnswer};
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn journal_day(
     day: i64,
     state: GraphContext<'_>,
@@ -16,7 +16,7 @@ pub(crate) async fn journal_day(
 }
 
 /// Feed-only pagination by ordinal day. Viewing virtual days writes no files.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn journal_feed_page(
     limit: usize,
     before_day: Option<i64>,

@@ -60,7 +60,7 @@ describe("QuickSwitcher search syntax help", () => {
       const name = kind === "create" ? `Fresh pointer page ${pointerType}` : "Alpha";
       const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
         hits: kind === "block" ? [{ entity: "block", page: name, kind: "page", path: `pages/${name}.md`,
-          block: { id: "pointer-block", raw: "Pointer block", children: [], collapsed: false },
+          block: { id: "pointer-block", raw: "Pointer block", children: [], collapsed: false, breadcrumb: [] },
           is_comment: false, score: 0, display_text: "Pointer block", evidence: [], match_class: "body_evidence" }] : [],
         diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
       } });
@@ -165,7 +165,7 @@ describe("QuickSwitcher search syntax help", () => {
   it.each(["main", "sidebar", "background"])("opens a page-property search hit as its owning page in %s", async (destination) => {
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{ entity: "block", page: "Property Host", kind: "page", path: "pages/Property Host.md",
-        block: { id: "page-property:Page:property host", raw: "reviewer:: Avery", page_property: true, children: [], collapsed: false },
+        block: { id: "page-property:Page:property host", raw: "reviewer:: Avery", page_property: true, children: [], collapsed: false, breadcrumb: [] },
         is_comment: false, score: 0, display_text: "reviewer:: Avery", evidence: [{ clause_id: 1, field: "visible_content", mode: "contains", spans: [{ start: 11, end: 16 }] }],
         match_class: "body_evidence" }],
       diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
@@ -916,7 +916,7 @@ describe("QuickSwitcher search syntax help", () => {
     const path = "pages/Owner proposed page.md";
     const proposal: PageWire = { id: path, proposed: true, name, title: name, kind: "page", pre_block: null,
       rev: null, format: "md", read_only: false, guide: false,
-      blocks: [{ id: "first", raw: "", collapsed: false, children: [] }] };
+      blocks: [{ id: "first", raw: "", collapsed: false, children: [], breadcrumb: [] }] };
     const create = vi.spyOn(backend(), "createWrittenPage").mockResolvedValue(proposal);
     const submit = vi.spyOn(backend(), "pageSubmit");
     if (refused) submit.mockResolvedValueOnce({ reason: "twin", existing: "pages/Claimant.md" });

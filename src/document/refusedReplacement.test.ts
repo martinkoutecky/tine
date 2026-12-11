@@ -28,7 +28,7 @@ const file = (name: string, id: string, raws: string[], kind: PageKind = "journa
 const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const refusalToast = () => toasts().find((toast) => toast.kind === "error" && toast.message.includes("pages/stray.md"));
 const dayAnswer = (page: PageRead): JournalDayAnswer => ({
-  page: { ...page, day: localDayKey() },
+  source: null, page: { ...page, day: localDayKey() },
   journal: { day: localDayKey(), proposed: false, unreadable: null },
 });
 

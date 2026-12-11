@@ -52,13 +52,13 @@ function dayDestination(name: string, pageKind: PageKind, path: string, day: num
 
 /** Decode the day owner's direct answer, keeping the file's own ordinal. */
 export function selectedJournalDay(answer: JournalDayAnswer) {
-  if (answer.journal.unreadable) {
-    const [path, reason] = answer.journal.unreadable;
+  if (answer.journal!.unreadable) {
+    const [path, reason] = answer.journal!.unreadable;
     throw new Error(`${path}: ${reason}`);
   }
   const page = answer.page;
-  if (!page || page.day !== answer.journal.day) return null;
-  return { page, target: dayDestination(page.name, page.kind, page.id, page.day, answer.journal.proposed) };
+  if (!page || page.day !== answer.journal!.day) return null;
+  return { page, target: dayDestination(page.name, page.kind, page.id, page.day, answer.journal!.proposed) };
 }
 
 /** Decode a feed row produced by the day owner. */

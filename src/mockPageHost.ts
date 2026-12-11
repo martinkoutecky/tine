@@ -66,7 +66,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         let path = page.path;
         if (page.proposalDay !== undefined) {
           const answer = await s.journalDay(page.proposalDay);
-          if (!answer.journal.proposed || answer.page?.id !== path) return NOT_ADMITTED;
+          if (!answer.journal!.proposed || answer.page?.id !== path) return NOT_ADMITTED;
         }
         if (path === null) {
           const resolved = await s.resolve(page.name, page.kind);

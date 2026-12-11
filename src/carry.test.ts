@@ -39,7 +39,7 @@ const journal = (date: Date, id: string, raw?: string): PageRead => {
     blocks: raw ? [{ id, raw, children: [], collapsed: false }] : [] };
 };
 const answer = (day: number, page: PageRead | null, proposed = false): JournalDayAnswer => ({
-  page, journal: { day, proposed, unreadable: null },
+  source: null, page, journal: { day, proposed, unreadable: null },
 });
 const dateBefore = (date: Date, days: number) => {
   const result = new Date(date);

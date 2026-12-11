@@ -6,7 +6,7 @@ use tine_interface::graph_read_wire::{self, BlockRefCounts};
 /// Counts of referrers by durable block ID over the whole graph, and the
 /// publication they were read at, fetched once per binding for badges and
 /// edits that depend on those counts.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn block_ref_counts(state: GraphContext<'_>) -> Result<BlockRefCounts, String> {
     counts_for_slot(slot_for_context(&state)?).await
 }

@@ -7,6 +7,7 @@ import { resetStore } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { setDoc } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";
+import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { Block } from "../render/BlockView";
 import { inspectBeginQuery, wholeBeginQueryPayload } from "../render/beginQuery";
 import containerGolden from "../../tests/fixtures/i12-begin-query-container-golden.json";
@@ -30,8 +31,7 @@ function stubAdvancedEngine(groups: RefGroup[], report: { ran: string[]; ignored
       view: {},
     };
   });
-  const total = groups.reduce((sum, group) => sum + group.blocks.length, 0);
-  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { anchor: "block", groups, diagnostics: [], report, total, exceeded: false } });
+  return vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups, report) });
 }
 
 const BEGIN_QUERY = `#+BEGIN_QUERY

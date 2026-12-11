@@ -2,9 +2,10 @@
  * commands (ADR 0081). The published export and the browser mock both spread
  * it, so a question the core answers has exactly one browser adapter. */
 import type { Backend } from "./backendInterface";
-import type { ConfigProblem, GraphMeta } from "./ipc.gen";
+import type { Commands, ConfigProblem, GraphMeta } from "./ipc.gen";
 import type { GraphRead } from "./publishedGraphRpc";
-import type { PageRead, PageReadSource, RefGroup } from "./types";
+
+type Reply<K extends keyof Commands> = Commands[K]["result"];
 
 /** The graph's effective metadata and config read problem, as the desktop `load_graph` answers them. */
 export async function graphIdentity(graphRead: GraphRead) {
@@ -26,31 +27,31 @@ export function graphReads(graphRead: GraphRead) {
     pageBacklinkCounts: () => read("page_backlink_counts_json"),
     resolvePage: (name, kind) => read("resolve_page_json", name, kind === "journal"),
     pageAliasGroup: name => read("page_alias_group_json", name),
-    getPage: (name, kind) => read("get_page_json", name, kind === undefined ? undefined : kind === "journal"),
-    journalDay: day => read("get_page_by_path_json", "", BigInt(day)),
+    getPage: (name, kind) => read<Reply<"get_page">>("get_page_json", name, kind === undefined ? undefined : kind === "journal"),
+    journalDay: day => read<Reply<"journal_day">>("get_page_by_path_json", "", BigInt(day)),
     async getPageByPath(path, source) {
-      const answer = await read<{ page: PageRead | null; source: PageReadSource | null }>("get_page_by_path_json", path);
+      const answer = await read<Reply<"get_page_by_path">>("get_page_by_path_json", path);
       source?.(answer.source);
       return answer.page;
     },
     journalFeedPage: (limit, before, waitForReferences = false, through = null) =>
-      read("journal_feed_page_json", limit, before === null ? undefined : BigInt(before),
+      read<Reply<"journal_feed_page">>("journal_feed_page_json", limit, before === null ? undefined : BigInt(before),
         waitForReferences, through === null ? undefined : BigInt(through)),
-    journalContentDays: () => read("journal_content_days_json"),
+    journalContentDays: () => read<Reply<"journal_content_days">>("journal_content_days_json"),
     pageIcons: names => read("page_icons_json", JSON.stringify(names)),
-    getBacklinks: name => read("get_backlinks_json", name),
+    getBacklinks: name => read<Reply<"get_backlinks">>("get_backlinks_json", name),
     getBacklinkFilterContext: (name, targets) =>
-      read("get_backlink_filter_context_json", name, JSON.stringify(targets)),
-    getUnlinkedRefs: name => read("get_unlinked_refs_json", name),
-    getBlockRefCounts: () => read("get_block_ref_counts_json"),
-    getBlockReferrers: uuid => read("get_block_referrers_json", uuid),
+      read<Reply<"get_backlink_filter_context">>("get_backlink_filter_context_json", name, JSON.stringify(targets)),
+    getUnlinkedRefs: name => read<Reply<"get_unlinked_refs">>("get_unlinked_refs_json", name),
+    getBlockRefCounts: () => read<Reply<"block_ref_counts">>("get_block_ref_counts_json"),
+    getBlockReferrers: uuid => read<Reply<"block_referrers">>("get_block_referrers_json", uuid),
     async resolveBlock(uuid) {
-      const [group] = await read<(RefGroup | null)[]>("resolve_blocks_json", JSON.stringify([uuid]));
+      const [group] = await read<Reply<"resolve_blocks">>("resolve_blocks_json", JSON.stringify([uuid]));
       return group;
     },
-    resolveBlocks: uuids => read("resolve_blocks_json", JSON.stringify(uuids)),
-    previewBlock: (uuid, maxNodes) => read("preview_block_json", uuid, maxNodes),
-    search: (query, limit) => read("search_json", query, limit),
+    resolveBlocks: uuids => read<Reply<"resolve_blocks">>("resolve_blocks_json", JSON.stringify(uuids)),
+    previewBlock: (uuid, maxNodes) => read<Reply<"preview_block">>("preview_block_json", uuid, maxNodes),
+    search: (query, limit) => read<Reply<"search">>("search_json", query, limit),
     quickSwitch: (query, limit, _editor, transliteration = false) =>
       read("capture_quick_switch_json", query, limit, transliteration),
     captureQuickSwitch: (query, limit, transliteration = false) =>
@@ -72,8 +73,8 @@ export function graphReads(graphRead: GraphRead) {
 export function graphStoreReads(graphRead: GraphRead) {
   const read = async <T>(...call: Parameters<GraphRead>[0]): Promise<T> => JSON.parse(await graphRead(call));
   return {
-    listTemplateNames: () => read("list_template_names_json"),
-    listTemplates: name => read("list_templates_json", name),
+    listTemplateNames: () => read<Reply<"list_template_names">>("list_template_names_json"),
+    listTemplates: name => read<Reply<"list_templates">>("list_templates_json", name),
     exportQuerySubtrees: specs => read("export_query_subtrees_json", JSON.stringify(specs)),
     taggedPages: name => read("tagged_pages_json", name),
     queryExplainEmpty: (query, view, context) =>

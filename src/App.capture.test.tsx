@@ -38,7 +38,7 @@ it.each(["Destination", ""])("L9-08: retries a landed capture without inserting 
   vi.spyOn(backend(), "getPage").mockResolvedValue(page);
   if (!title) {
     const day = localDayKey();
-    vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: { ...page, day }, journal: { day, proposed: false, unreadable: null } });
+    vi.spyOn(backend(), "journalDay").mockResolvedValue({ source: null, page: { ...page, day }, journal: { day, proposed: false, unreadable: null } });
   }
   const wait = vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
   const dispose = await installQuickCaptureReceiver();
@@ -64,7 +64,7 @@ it("keeps the original day's file when a capture read is retried after midnight"
   loadSingle(page);
   answerOpensFromDocument(await bindTestHost());
   const read = vi.spyOn(backend(), "journalDay").mockRejectedValueOnce(new Error("unavailable"))
-    .mockResolvedValue({ page, journal: { day, proposed: false, unreadable: null } });
+    .mockResolvedValue({ source: null, page, journal: { day, proposed: false, unreadable: null } });
   const dispose = await installQuickCaptureReceiver();
   try {
     const payload = { id: "capture-across-midnight", target: "main", bindingGeneration: 11, title: "", text: "- retained day" };

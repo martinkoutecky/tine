@@ -15,10 +15,154 @@ export type AssetInfo = { name: string, size: number, modified: number | null, }
 export type AssetReadInfo = { length: number, version: string, };
 export type Attr = "content" | "task" | "priority" | "scheduled" | "deadline" | "created_at" | "last_modified_at" | "name" | "journal" | "day" | "namespace" | "used_as_tag" | "key" | "value" | "atom_count";
 export type AutocompleteFacetScope = { keys?: boolean | null, key?: string | null, };
+export type BacklinkFilterContext = { 
+/**
+ * Returned root entries.
+ */
+entries: Array<BacklinkFilterEntry>, 
+/**
+ * Whether entries were omitted.
+ */
+truncated?: true, };
+export type BacklinkFilterEntry = { 
+/**
+ * Source page name.
+ */
+page: string, 
+/**
+ * Source page kind.
+ */
+kind: PageKind, 
+/**
+ * Runtime structural root block identity, not a persisted `id::` value.
+ */
+block_id: string, 
+/**
+ * Projected visible text.
+ */
+text: string, 
+/**
+ * Co-reference facet names.
+ */
+facets: Array<string>, 
+/**
+ * Whether the projection omitted content.
+ */
+truncated?: true, };
+export type BacklinkFilterTarget = { 
+/**
+ * Source page name.
+ */
+page: string, 
+/**
+ * Source page kind.
+ */
+kind: PageKind, 
+/**
+ * Runtime structural root block identity, not a persisted `id::` value.
+ */
+block_id: string, };
 export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
 export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
-export type BlockDto = import("./types").BlockDto;
+export type BlockDto = { 
+/**
+ * Runtime block identity; a persisted `id::` remains in `raw`. Structural
+ * edits can change this identity across graph publications, so reacquire
+ * it after a page changes. A new block may use an empty id; saves derive
+ * identity from the physical page and structural sibling-index path, not
+ * this field or the raw text.
+ */
+id: string, 
+/**
+ * Parser-owned presence of an authored block id; omitted for unprojected drafts.
+ * Read-only wire fact: saves derive identity from raw, never this field.
+ * Unit cost: 14–15 compact JSON bytes per projected block; no persisted change.
+ */
+has_id?: boolean, 
+/**
+ * Derived own numbered-list facet. Unit cost: 20 JSON bytes when true.
+ */
+own_numbered?: true, 
+/**
+ * Raw block text, including properties. Page saves serialize this body;
+ * derived facets and `breadcrumb` do not add text. The `page_property`
+ * flag does not suppress serialization of this raw body.
+ */
+raw: string, 
+/**
+ * Whether child blocks are collapsed in the outline. This display facet
+ * alone does not write `collapsed::`; edit `raw` to persist that property.
+ */
+collapsed: boolean, 
+/**
+ * Ordered child blocks.
+ */
+children: Array<BlockDto>, 
+/**
+ * Ancestor first-lines (page-relative path) for search/reference results;
+ * empty for normal page loads. Lets the UI show a "parent › child" trail.
+ */
+breadcrumb: Array<string>, 
+/**
+ * Synthetic, read-only result row representing references from the source
+ * page's property pre-block rather than an editable outline block. Do not
+ * put such a result row in an editable `PageDto`: save would serialize its
+ * `raw` as an outline block because this flag is only result metadata.
+ */
+page_property?: true, 
+/**
+ * Synthetic, read-only result row representing the source page's prose
+ * before its first block (`page_properties::preamble_content_range`), which
+ * every reference question reads as the page's first block (CM step 2
+ * batch 8). It has no outline identity until the page promotes it (GH #85):
+ * the window opens the source page for it. Same save caveat as
+ * `page_property`.
+ */
+page_preamble?: true, 
+/**
+ * Source thread membership for a detached root: preview/query export
+ * hydration and shallow reference rows (linked, unlinked, block referrers).
+ * Descendants inherit it during export; ordinary page DTOs omit it.
+ */
+comment?: true, 
+/**
+ * Derived task marker, if present.
+ */
+marker?: string, 
+/**
+ * Derived priority, if present.
+ */
+priority?: string, 
+/**
+ * Derived heading level, if present.
+ */
+heading_level?: number, 
+/**
+ * Derived scheduled date, if present.
+ */
+scheduled?: string, 
+/**
+ * Derived deadline, if present.
+ */
+deadline?: string, 
+/**
+ * Derived tags.
+ */
+tags?: Array<string>, 
+/**
+ * Derived property names and values.
+ */
+properties?: Array<[string, string]>, };
+export type BlockPreview = { 
+/**
+ * Source page and projected subtree.
+ */
+group: RefGroup, 
+/**
+ * Number of nodes omitted after either construction budget was reached.
+ */
+truncated: number, };
 export type BlockView = { 
 /**
  * Persisted `id::` if the block has one, else empty (display/debug only).
@@ -226,6 +370,25 @@ names: Array<string>,
  * `:tine/favorites-page`, when the graph has one.
  */
 page: string | null, };
+export type FeedPage<T> = { pages: Array<T>, 
+/**
+ * Today's physical read or editable proposal when outside the feed window.
+ */
+today?: T, 
+/**
+ * Referenced future days, nearest first, first request only.
+ */
+upcoming: Array<T>, next_before_day: number | null, done: boolean, as_of_day: number, 
+/**
+ * Publication used for the indexed part of this window. Live file-only
+ * reads have no view revision.
+ */
+view_rev: GraphRev | null, 
+/**
+ * `path: reason` for each journal this request skipped because it could
+ * not be listed or read.
+ */
+unreadable?: Array<string>, };
 export type Field = string;
 export type FileRev = string;
 export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", items: Array<Filter>, } | { "kind": "not", inner: Filter, } | { "kind": "leaf", leaf: Leaf, } | { "kind": "off", inner: Filter, } | { "kind": "raw", text: string, 
@@ -235,6 +398,7 @@ export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", 
  * which §3.1 fixes and a lane may not change.
  */
 diagnostic_kind: DiagnosticKind, span?: Span, } | { "kind": "true" } | { "kind": "false" };
+export type Format = "md" | "org";
 export type FriendlyPageMatchScope = "names" | "content" | "both";
 export type GitStatus = { 
 /**
@@ -507,6 +671,7 @@ favorites?: FavoritesAfter,
 config_skipped?: string, };
 export type InstalledPluginRecord = { id: string, version: string, manifest_json: string, sha256: string, selected: boolean, enabled: boolean, };
 export type JournalConflict = { title: string, files: Array<JournalFile>, };
+export type JournalDayRead = { day: number, proposed: boolean, unreadable: [PageId, string] | null, };
 export type JournalFile = { name: string, path: string, preview: string, 
 /**
  * The day's keeper: the file the day opens (the claimant order's winner).
@@ -761,7 +926,7 @@ rev: string | null,
  * On-disk format for editor display. The save serializer uses the target
  * file extension, even if this field disagrees. New pages default to Markdown.
  */
-format: import("./types").Format, 
+format: Format, 
 /**
  * True when a loaded Org page cannot round-trip byte-for-byte, for editor
  * display. Save rechecks current disk bytes; changing this flag cannot
@@ -849,6 +1014,8 @@ export type PageKind = "journal" | "page";
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
 export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
+export type PagePathAnswer = { page: PageWire | null, source: PageReadSource | null, journal?: JournalDayRead, };
+export type PageReadSource = "disk" | "held-bytes" | "held-absent" | "held-unindexed";
 export type PageRefusal = { "reason": "invalid-target", 
 /**
  * What was refused.
@@ -912,7 +1079,7 @@ rev: string | null,
  * On-disk format for editor display. The save serializer uses the target
  * file extension, even if this field disagrees. New pages default to Markdown.
  */
-format: import("./types").Format, 
+format: Format, 
 /**
  * True when a loaded Org page cannot round-trip byte-for-byte, for editor
  * display. Save rechecks current disk bytes; changing this flag cannot
@@ -1298,7 +1465,77 @@ export type Rect = { top: number, left: number, width: number, height: number,
  * (the shape written by older Tine versions).
  */
 source_width?: number, source_height?: number, };
-export type RefGroup = import("./types").RefGroup;
+export type RefGroup = { 
+/**
+ * Source page name.
+ */
+page: string, 
+/**
+ * Source page kind.
+ */
+kind: PageKind, 
+/**
+ * Source file format, when available.
+ */
+format?: Format, 
+/**
+ * Matching blocks or projected subtrees.
+ */
+blocks: Array<BlockDto>, 
+/**
+ * Result-only source evidence keyed by block id. Empty for ordinary query
+ * groups and when deserializing older values without this field; never
+ * crosses the block write boundary.
+ */
+evidence?: Array<ReferenceBlockEvidence>, };
+export type ReferenceBlockEvidence = { 
+/**
+ * Source block identity.
+ */
+block_id: string, 
+/**
+ * Bounded matched occurrences.
+ */
+occurrences: Array<ReferenceOccurrence>, 
+/**
+ * Total parser-owned matches before the bounded evidence cap.
+ */
+total: number, 
+/**
+ * Whether occurrences were omitted by the evidence cap.
+ */
+truncated?: true, };
+export type ReferenceKind = "explicit" | "plain";
+export type ReferenceOccurrence = { 
+/**
+ * Source spelling matched.
+ */
+matched_name: string, 
+/**
+ * Canonical target page name.
+ */
+canonical: string, 
+/**
+ * Parsed or plain-text reference.
+ */
+kind: ReferenceKind, 
+/**
+ * Match position.
+ */
+span: ReferenceSpan, 
+/**
+ * Matching rule identifier.
+ */
+rule: string, };
+export type ReferenceSpan = { 
+/**
+ * UTF-16 code-unit offsets into the matching `BlockDto.raw`.
+ */
+start: number, 
+/**
+ * Exclusive end offset.
+ */
+end: number, };
 export type RefusedMerge = { name: string, path: string, reason: RenameBlocked, };
 export type RegistryRow = { normalized_name: string, cardinality: Cardinality, observed_type: ObservedType, count_blocks: number, count_pages: number, 
 /**
@@ -1602,6 +1839,24 @@ line_endings: LineEndingsProbe | null,
 stale_lock?: StaleLock, };
 export type TableRowExport = { ix: number, title: string, bg: string | null, cells: Array<CellView>, };
 export type TagUnion = { survivor: string, source: string, united: string, };
+export type TemplateDto = { 
+/**
+ * Template name as written by `template::`. Callers match a configured
+ * default journal template by exact, case-sensitive string equality.
+ */
+name: string, 
+/**
+ * Blocks to insert.
+ */
+blocks: Array<BlockDto>, 
+/**
+ * Page the template's defining block lives on (so the UI can jump to edit it).
+ */
+page: string, 
+/**
+ * Kind of that page (journal/page), for navigation.
+ */
+kind: PageKind, };
 export type TextField = "page_name" | "visible_content";
 export type TextMatchMode = "contains" | "phrase" | "regex" | "fuzzy" | "fragments" | "words";
 export type TouchedPage = { 
@@ -1713,6 +1968,8 @@ export interface Commands {
   approve_external_assets: { args: { graphRoot: string; assetsPath: string }; result: void };
   asset_trash_stats: { args: Record<string, never>; result: TrashStats };
   bench_event: { args: { ev: string; t: number }; result: void };
+  block_ref_counts: { args: Record<string, never>; result: Served<{ [key in string]: number }> };
+  block_referrers: { args: { uuid: string }; result: Served<Array<RefGroup>> };
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
   capture_frontend_ready: { args: Record<string, never>; result: void };
@@ -1757,12 +2014,17 @@ export interface Commands {
   forget_seen_state: { args: Record<string, never>; result: void };
   get_app_bool: { args: { key: string; default: boolean }; result: boolean };
   get_app_string: { args: { key: string; default: string }; result: string };
+  get_backlink_filter_context: { args: { name: string; targets: Array<BacklinkFilterTarget> }; result: BacklinkFilterContext };
+  get_backlinks: { args: { name: string }; result: Served<Array<RefGroup>> };
   get_backup_keep: { args: Record<string, never>; result: number };
   get_capture_enter_files: { args: Record<string, never>; result: boolean };
   get_link_first_match: { args: Record<string, never>; result: boolean };
+  get_page: { args: { name: string; kind?: PageKind | null }; result: PageWire | null };
+  get_page_by_path: { args: { path: string }; result: PagePathAnswer };
   get_page_changes: { args: { pageKey: string; path: string; currentText: string }; result: SeenChanges };
   get_page_last_changed: { args: { path: string; currentText: string }; result: Array<BlockChanged> };
   get_smooth_scroll: { args: Record<string, never>; result: boolean };
+  get_unlinked_refs: { args: { name: string }; result: Served<Array<RefGroup>> };
   get_watch_mode: { args: Record<string, never>; result: string };
   git_app_lifecycle: { args: { foreground: boolean }; result: void };
   git_autocommit_status: { args: Record<string, never>; result: GitStatus };
@@ -1784,6 +2046,9 @@ export interface Commands {
   import_native_capture: { args: { path: string; name: string; graphRoot?: string | null }; result: string };
   inspect_graph_access: { args: { path: string }; result: GraphAccessInspection };
   install_plugin: { args: { manifestJson: string; wasmB64: string }; result: InstalledPluginRecord };
+  journal_content_days: { args: Record<string, never>; result: Array<number> };
+  journal_day: { args: { day: number }; result: PagePathAnswer };
+  journal_feed_page: { args: { limit: number; beforeDay?: number | null; waitForReferences?: boolean | null; throughDay?: number | null }; result: FeedPage<PageWire> };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
   list_installed_plugins: { args: Record<string, never>; result: Array<InstalledPluginRecord> };
@@ -1792,6 +2057,8 @@ export interface Commands {
   list_known_graphs: { args: Record<string, never>; result: Array<DisplayKnownGraph> };
   list_orphan_assets: { args: Record<string, never>; result: Array<AssetInfo> };
   list_spellcheck_dictionaries: { args: Record<string, never>; result: Array<string> };
+  list_template_names: { args: Record<string, never>; result: Array<string> };
+  list_templates: { args: { name?: string | null }; result: Array<TemplateDto> };
   live_conflict_diff: { args: { path: string; page: PageInput; baseRev?: string | null }; result: SyncConflictDiff };
   load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
@@ -1833,6 +2100,7 @@ export interface Commands {
   page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
   page_window_reloaded: { args: Record<string, never>; result: Reloaded };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
+  preview_block: { args: { uuid: string; maxNodes: number }; result: BlockPreview | null };
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query_plan: { args: { request: QueryExportRequest }; result: QueryExportPlan };
@@ -1865,12 +2133,15 @@ export interface Commands {
   read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
+  register_unlinked_reference: { args: { subscription: string; target?: string | null }; result: void };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
   rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null }; result: RenameReport };
   rename_would_change: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
+  resolve_block: { args: { uuid: string }; result: RefGroup | null };
+  resolve_blocks: { args: { uuids: Array<string> }; result: Array<RefGroup | null> };
   resolve_duplicate_journal_day: { args: { canonical: string; stray: string; decisions: { [key in string]: string }; baseRev: string; strayRev: string; preChoice?: string | null }; result: void };
   resolve_page: { args: { name: string; kind: PageKind }; result: ResolvedWire };
   resolve_sync_conflict: { args: { winner: string; conflict: string; decisions: { [key in string]: string }; baseRev: string; conflictRev: string; mergeBaseRev?: string | null; preChoice?: string | null }; result: void };
@@ -1889,6 +2160,7 @@ export interface Commands {
   save_session: { args: { data: string }; result: void };
   save_workspaces: { args: { data: string }; result: WorkspaceSaveOutcome };
   scan_known_graphs_for_link: { args: { request: LinkRequest }; result: Array<LinkTarget> };
+  search: { args: { query: string; limit: number; lane?: string | null; laneSeq?: number | null }; result: Array<RefGroup> };
   set_app_bool: { args: { key: string; value: boolean }; result: void };
   set_app_string: { args: { key: string; value?: string | null }; result: void };
   set_backup_keep: { args: { keep: number }; result: void };
@@ -1944,28 +2216,11 @@ export interface Commands {
 }
 
 export type ByHandCommand =
-  "block_ref_counts"
-  | "block_referrers"
-  | "copy_image_to_clipboard"
-  | "get_backlink_filter_context"
-  | "get_backlinks"
-  | "get_page"
-  | "get_page_by_path"
-  | "get_unlinked_refs"
-  | "journal_content_days"
-  | "journal_day"
-  | "journal_feed_page"
-  | "list_template_names"
-  | "list_templates"
+  "copy_image_to_clipboard"
   | "prepare_graph_folder"
-  | "preview_block"
   | "read_android_clipboard_image"
   | "read_asset"
   | "read_asset_range"
   | "read_external_pdf"
   | "read_local_image"
-  | "read_plugin_entry"
-  | "register_unlinked_reference"
-  | "resolve_block"
-  | "resolve_blocks"
-  | "search";
+  | "read_plugin_entry";

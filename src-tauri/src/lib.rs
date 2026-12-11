@@ -100,12 +100,7 @@ mod webview2_args;
 mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
-use commands::{
-    block_referrers, get_backlink_filter_context, get_backlinks, get_page, get_page_by_path,
-    get_unlinked_refs, journal_content_days, journal_day, journal_feed_page, list_template_names,
-    list_templates, preview_block, read_asset, read_local_image, register_unlinked_reference,
-    resolve_block, resolve_blocks, search,
-};
+use commands::{read_asset, read_local_image};
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::open_graph_window;
 use platform::copy_image_to_clipboard;
@@ -810,29 +805,29 @@ tine_interface::commands! {
         page_commands::page_owed,
         page_commands::page_drafts_retry,
         page_commands::bench_event,
+        commands::journals_feed::journal_feed_page,
+        commands::journals_feed::journal_day,
+        commands::get_page,
+        commands::get_backlink_filter_context,
+        commands::get_backlinks,
+        commands::get_unlinked_refs,
+        commands::register_unlinked_reference,
+        commands::block_reference_counts::block_ref_counts,
+        commands::block_referrers,
+        commands::get_page_by_path,
+        commands::search,
+        commands::templates::list_templates,
+        commands::templates::list_template_names,
+        commands::journal_content_days,
+        commands::resolve_block,
+        commands::resolve_blocks,
+        commands::preview_block,
     ],
     by_hand: [
         #[cfg(target_os = "ios")]
         ios_folder_picker::prepare_graph_folder,
-        journal_feed_page,
-        journal_day,
-        get_page,
-        get_backlink_filter_context,
-        get_backlinks,
-        get_unlinked_refs,
-        register_unlinked_reference,
-        commands::block_reference_counts::block_ref_counts,
-        block_referrers,
         copy_image_to_clipboard,
         platform::read_android_clipboard_image,
-        get_page_by_path,
-        search,
-        list_templates,
-        list_template_names,
-        journal_content_days,
-        resolve_block,
-        resolve_blocks,
-        preview_block,
         read_asset,
         commands::asset_ranges::read_asset_range,
         read_local_image,

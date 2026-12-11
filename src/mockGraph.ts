@@ -8,7 +8,7 @@ import type { GraphRead } from "./publishedGraphRpc";
 import type { BrowserGraph } from "./render/wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
 import type { GraphAnswersChange } from "./backendTypes";
-import type { PageDto, PageRead } from "./types";
+import type { PageDto } from "./types";
 import type { Commands, ResolvedWire } from "./ipc.gen";
 import type { PageRefusal } from "./ipc.gen";
 
@@ -89,9 +89,9 @@ function openSession(files: Map<string, string>, session: number) {
     get retired() { return retired; },
     read: (([method, ...args]) => use(graph => Reflect.apply(graph[method], graph, args) as string)) as GraphRead,
     /** The page at `path` (null: none) and the core's version of the file, read together. */
-    page: (path: string) => use(graph => ({ page: JSON.parse(graph.get_page_by_path_json(path)).page as PageRead | null,
+    page: (path: string) => use<{ page: Commands["get_page_by_path"]["result"]["page"]; version: number }>(graph => ({ page: JSON.parse(graph.get_page_by_path_json(path)).page,
       version: Number(graph.version(path)) })),
-    journalDay: (day: number) => use(graph => JSON.parse(graph.get_page_by_path_json("", BigInt(day))) as import("./types").JournalDayAnswer),
+    journalDay: (day: number) => use<Commands["journal_day"]["result"]>(graph => JSON.parse(graph.get_page_by_path_json("", BigInt(day)))),
     resolve: (name: string, kind: "journal" | "page") =>
       use<ResolvedWire>(graph => JSON.parse(graph.resolve_page_json(name, kind === "journal"))),
     createWrittenPage: (name: Commands["create_written_page"]["args"]["name"]) =>
@@ -100,8 +100,8 @@ function openSession(files: Map<string, string>, session: number) {
     /** Submit at the file's current version: its new version, or the desktop host's refusal. */
     submit: (key: string, dto: PageDto, proposalDay?: number) => use((graph): { version: number } | { refused: PageRefusal } => {
       if (proposalDay !== undefined) {
-        const answer = JSON.parse(graph.get_page_by_path_json("", BigInt(proposalDay))) as import("./types").JournalDayAnswer;
-        if (!answer.journal.proposed || answer.page?.id !== key) return { refused: { reason: "not-admitted" } };
+        const answer: Commands["journal_day"]["result"] = JSON.parse(graph.get_page_by_path_json("", BigInt(proposalDay)));
+        if (!answer.journal!.proposed || answer.page?.id !== key) return { refused: { reason: "not-admitted" } };
       }
       const answer = JSON.parse(graph.submit_page_json(key, JSON.stringify(dto), graph.version(key)));
       return "written" in answer ? { version: answer.written.version } : answer;
