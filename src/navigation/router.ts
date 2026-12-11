@@ -9,7 +9,9 @@ import { revealCommentMarginFor } from "../comments/commentMargin";
 
 import { createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import { pushRecent } from "../ui";
-import { navigationTarget, ownerPath, resolvedTarget } from "../pageIndex";
+import { ownerPath, resolvedTarget } from "../pageIndex";
+import { GUIDE_DISPLAY_PREFIX, isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
+import { scheduleSessionSave as persist, sessionPersistence } from "../sessionPersistence";
 import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from "../document";
 import { backend } from "../backend";
 import { captureBinding, stillBound } from "../binding";
@@ -241,7 +243,6 @@ export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | un
 
 const CLOSED_CAP = 10;
 const MOBILE_HISTORY_STATE = { tineRouter: true };
-const GUIDE_DISPLAY_PREFIX = "Tine-guide/";
 let queryRouteCounter = 0;
 let pdfViewCounter = 0;
 
@@ -281,25 +282,6 @@ export function makeQueryRoute(
   };
 }
 
-function isGuideRouteName(name: string): boolean {
-  return name.startsWith(GUIDE_DISPLAY_PREFIX);
-}
-
-/** The page a page target opens: a logical page name (kind page, no path, not a
- *  `Tine-guide/` page) becomes the name and kind it navigates to, so an alias
- *  opens as its page; an exact physical owner (a path) is authoritative. The one
- *  answer for a page-target open, and a fixed point (resolving its answer again
- *  gives the same); never applied to a block target.
- *  O(1) in-memory inventory lookup. */
-export function resolvePageTarget(target: PageTarget): PageTarget {
-  if (target.pageKind !== "page" || target.path || isGuideRouteName(target.name)) return target;
-  // An alias's link names its declarer, whose own entry gives the owner's spelling; one more lookup makes the
-  // answer a fixed point, so a caller that resolved first opens the same name (develop's double lookup).
-  let { name, kind } = navigationTarget(target.name);
-  if (kind === "page" && name !== target.name) ({ name, kind } = navigationTarget(name));
-  return pageTarget({ name, pageKind: kind });
-}
-
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
@@ -308,23 +290,9 @@ function promoteRecentRoute(r: Route): void {
   pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
 }
 
-let sessionPersistence = {
-  schedule: () => {},
-  flush: async () => {},
-  restore: async () => {},
-};
-
 let lastTabCloseHandler: (paneId: string) => boolean = () => false;
 let navigationInterceptor: (paneId: string, route: Route, opts: { sticky?: boolean }) => boolean =
   () => false;
-
-export function installSessionPersistence(handlers: {
-  schedule: () => void;
-  flush: () => Promise<void>;
-  restore: () => Promise<void>;
-}) {
-  sessionPersistence = handlers;
-}
 
 export function installLastTabCloseHandler(handler: (paneId: string) => boolean) {
   lastTabCloseHandler = handler;
@@ -1083,12 +1051,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     };
   }
 
-  function persist() {
-    sessionPersistence.schedule();
-  }
-
-  const scheduleSessionSave = persist;
-
   async function flushSession(): Promise<void> {
     await sessionPersistence.flush();
   }
@@ -1147,7 +1109,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     snapshot,
     restoreSnapshot,
     duplicateActiveSnapshot,
-    scheduleSessionSave,
+    scheduleSessionSave: persist,
     flushSession,
     restoreSession,
   };
@@ -1157,10 +1119,6 @@ export const mainPaneRouter = createPaneRouter("main");
 
 export function resetTabsToJournals() {
   mainPaneRouter.resetTabsToJournals();
-}
-
-export function scheduleSessionSave() {
-  mainPaneRouter.scheduleSessionSave();
 }
 
 export function flushSession(): Promise<void> {
