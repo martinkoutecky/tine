@@ -597,17 +597,10 @@ impl OneChange<'_> {
     pub fn validate(&mut self) -> Result<(), Why> {
         let plan = &mut self.0;
         plan.await_reference_publication();
-        let _writer = plan.store.writer.lock().unwrap();
+        let writing = plan.store.writing();
         let names = plan.preflight_names().map_err(|(_, why)| why)?;
-        let locks: Vec<_> = names
-            .iter()
-            .map(|file| {
-                plan.store
-                    .graph
-                    .page_lock(&plan.store.graph.root.join(file.as_str()))
-            })
-            .collect();
-        let _guards: Vec<_> = locks.iter().map(|lock| lock.lock().unwrap()).collect();
+        let pages = writing.pages(&names);
+        let _guards = pages.lock();
         let result = plan.prepare_steps().map(|_| ()).map_err(|(_, why)| why);
         plan.spelling_entries.borrow_mut().clear();
         result
@@ -1734,7 +1727,7 @@ impl<'a> PagePlan<'a> {
     fn commit_timed(mut self, timing: &mut crate::launch_diag::SaveTiming) -> TxOutcome {
         self.await_reference_publication();
         timing.publication_waited();
-        let _writer = self.store.writer.lock().unwrap();
+        let writing = self.store.writing();
         timing.writer_acquired();
         let rev = || self.store.changes.rev();
         let names = match self.preflight_names() {
@@ -1749,16 +1742,9 @@ impl<'a> PagePlan<'a> {
                 }
             }
         };
-        let mut landing = self.store.landing();
-        let locks: Vec<_> = names
-            .iter()
-            .map(|id| {
-                self.store
-                    .graph
-                    .page_lock(&self.store.graph.root.join(id.as_str()))
-            })
-            .collect();
-        let _guards: Vec<_> = locks.iter().map(|lock| lock.lock().unwrap()).collect();
+        let pages = writing.pages(&names);
+        let mut landing = writing.landing();
+        let _guards = pages.lock();
         let plans = match self.prepare_steps() {
             Ok(plans) => plans,
             Err((step, why)) => {

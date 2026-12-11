@@ -339,8 +339,9 @@ type Run<F, C> =
 
 /// A request or notice from another thread, run on the driver thread.
 struct Command<F: BindingIo, C: Clock> {
-    /// Taken before the state mutex (lock order writer → state).
-    writer: Option<Arc<Mutex<()>>>,
+    /// Its write section is taken before the state mutex (lock order
+    /// writer → state).
+    writer: Option<Arc<crate::Store>>,
     /// An admission (a request id the host admits in order): it never
     /// overtakes an earlier admission deferred on the writer.
     ordered: bool,
@@ -388,7 +389,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     fn request<R: Send + 'static>(
         &self,
         deadline: Deadline,
-        writer: Option<Arc<Mutex<()>>>,
+        writer: Option<Arc<crate::Store>>,
         run: impl FnOnce(SyncSender<R>) -> Run<F, C>,
     ) -> Result<R, Unanswered> {
         self.request_with(deadline, writer, false, run)
@@ -397,7 +398,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     fn request_with<R: Send + 'static>(
         &self,
         deadline: Deadline,
-        writer: Option<Arc<Mutex<()>>>,
+        writer: Option<Arc<crate::Store>>,
         ordered: bool,
         run: impl FnOnce(SyncSender<R>) -> Run<F, C>,
     ) -> Result<R, Unanswered> {
@@ -488,23 +489,23 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
         self.call_with(None, true, action)
     }
 
-    /// [`Self::call`] under the store `writer`, which the driver takes
+    /// [`Self::call`] in a write section of `writer`, which the driver takes
     /// before the state mutex: a caller never waits for the driver holding
     /// the writer its publication step takes.
     pub fn call_writer<R: Send + 'static>(
         &self,
-        writer: &Arc<Mutex<()>>,
+        writer: &Arc<crate::Store>,
         action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
         self.call_with(Some(writer.clone()), false, action)
     }
 
-    /// [`Self::admission`] under the store `writer`, which the driver takes
-    /// before the state mutex: a caller never waits for the driver holding
-    /// the writer its publication step takes.
+    /// [`Self::admission`] in a write section of `writer`, which the driver
+    /// takes before the state mutex: a caller never waits for the driver
+    /// holding the writer its publication step takes.
     pub fn admission_writer<R: Send + 'static>(
         &self,
-        writer: &Arc<Mutex<()>>,
+        writer: &Arc<crate::Store>,
         action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
         self.call_with(Some(writer.clone()), true, action)
@@ -512,7 +513,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
 
     fn call_with<R: Send + 'static>(
         &self,
-        writer: Option<Arc<Mutex<()>>>,
+        writer: Option<Arc<crate::Store>>,
         ordered: bool,
         action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
@@ -890,13 +891,15 @@ fn dispatch<F: BindingIo, C: Clock>(
     wait: bool,
 ) -> Dispatched<F, C> {
     let writer = command.writer.clone();
-    let writer = match writer.as_deref() {
+    let writing = match writer.as_deref() {
         None => None,
-        Some(writer) if wait => Some(writer.lock().unwrap()),
-        Some(writer) => match writer.try_lock() {
-            Ok(guard) => Some(guard),
-            Err(std::sync::TryLockError::WouldBlock) => return Dispatched::Deferred(command),
-            Err(std::sync::TryLockError::Poisoned(error)) => panic!("{error}"),
+        Some(store) if wait => Some(store.writing()),
+        Some(store) => match store.try_writing() {
+            Ok(writing) => Some(writing),
+            Err(crate::store::NoSection::Busy) => return Dispatched::Deferred(command),
+            Err(crate::store::NoSection::Poisoned(_held)) => {
+                panic!("poisoned lock: another task failed inside")
+            }
         },
     };
     let run = move || {
@@ -915,21 +918,13 @@ fn dispatch<F: BindingIo, C: Clock>(
             None => Dispatched::Done,
         }
     };
-    match writer {
-        Some(writer) => under_writer(writer, run),
+    // Unwind containment releases the writer before the driver exits on a
+    // command panic (s3b O6). The host's drop hands its pages back to the
+    // watcher, which rereads them from disk.
+    match writing {
+        Some(writing) => writing.contain(|_| run()),
         None => run(),
     }
-}
-
-/// Run `work` holding the store writer `guard`, and release it before a
-/// panic in `work` (a host bug) unwinds on: the driver still ends, but an
-/// unpoisoned writer lets the Store's other writers and `Store::close` go on
-/// (s3b O6). The host's drop hands its pages back to the watcher, which
-/// rereads them from disk.
-pub(super) fn under_writer<R>(guard: std::sync::MutexGuard<'_, ()>, work: impl FnOnce() -> R) -> R {
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
-    drop(guard);
-    result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// Start an ask of a request that is `from` (queued or parked); false when

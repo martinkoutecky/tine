@@ -102,7 +102,7 @@ pub struct Store {
     #[cfg(test)]
     pub(crate) held_read_wait: Mutex<Option<std::time::Duration>>,
     pub(crate) graph: Arc<Graph>,
-    pub(crate) writer: Arc<Mutex<()>>,
+    writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     config_state: Arc<RwLock<ConfigState>>,
     journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
@@ -446,6 +446,8 @@ mod snapshot;
 use snapshot::PublishedObservations;
 mod apply;
 pub(crate) use apply::Landing;
+mod writing;
+pub(crate) use writing::{NoSection, Writing};
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.

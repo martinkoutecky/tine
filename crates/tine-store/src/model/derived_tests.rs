@@ -69,14 +69,14 @@ fn active_page_list_materialization_survives_body_only_edits() {
 
 /// Hold `key` with no host running and nothing published yet.
 fn hold(store: &Store, key: &str) {
-    let _writer = store.writer.lock().unwrap();
+    let _writer = store.writing();
     store.graph.hold_unhosted(key);
 }
 
 /// Hold `key` as a page open does ([`super::Graph::hold_current`]), after
 /// `edit` ran under the same writer (no watcher reconcile in between).
 fn hold_open(store: &Store, key: &str, edit: impl FnOnce()) {
-    let _writer = store.writer.lock().unwrap();
+    let _writer = store.writing();
     edit();
     store.graph.held.spellings().spell(key, key);
     store.graph.hold_current(key.into());
@@ -85,7 +85,7 @@ fn hold_open(store: &Store, key: &str, edit: impl FnOnce()) {
 
 /// The owner's publication of held `key` (None: no file).
 fn publish(store: &Store, key: &str, bytes: Option<&str>) {
-    let _writer = store.writer.lock().unwrap();
+    let _writer = store.writing();
     let bytes = bytes.map(|bytes| Arc::from(bytes.as_bytes()));
     assert!(store.graph.publish_owned(key, bytes, None).is_ok());
 }
@@ -320,7 +320,7 @@ fn an_opens_hold_of_a_changed_file_installs_no_row() {
 
 /// Claim `key` (an operation's page) whose owner observed `observed`.
 fn hold_claimed(store: &Store, key: &str, observed: Option<&str>) {
-    let _writer = store.writer.lock().unwrap();
+    let _writer = store.writing();
     store.graph.held.spellings().spell(key, key);
     let observed = observed.map(|bytes| Arc::from(bytes.as_bytes()));
     store.graph.hold_observed(key.into(), observed);
@@ -513,7 +513,7 @@ fn a_discovery_error_never_lands_after_a_hold() {
         std::thread::spawn(move || {
             hold(&store, "pages/a.md");
             publish(&store, "pages/a.md", Some("title:: Owner\n- owner\n"));
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             store.publish_retired();
         })
     };
@@ -562,7 +562,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
     let owner = "title:: Owner\n- owner bytes\n";
     let foreign = tine_core::doc::parse("- foreign document\n");
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         let bytes = Some(Arc::from(owner.as_bytes()));
         assert!(store
             .graph
@@ -580,7 +580,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
     saved.roots[0].uuid = "saved-root".into();
     saved.roots[0].children[0].uuid = "saved-child".into();
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         let bytes = Some(Arc::from(saved_body.as_bytes()));
         assert!(store
             .graph
@@ -610,7 +610,7 @@ fn a_journal_only_the_capture_names_joins_the_day_index() {
     hold(&store, key);
     publish(&store, key, Some("- the day\n"));
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         store
             .changes
             .publish(crate::Origin::External, Vec::new(), false);
@@ -668,7 +668,7 @@ fn a_name_walk_during_a_release_keeps_the_released_page() {
         wait_paused(&pause);
         *store.graph.certify_pause.lock().unwrap() = None;
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             store.graph.release("pages/a.md");
         }
         pause.0.lock().unwrap().1 = true;

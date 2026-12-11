@@ -1095,7 +1095,7 @@ mutations = "atomic_file::atomic_write=1, fs::create_dir_all=1"
 
 [[site]]
 file = "crates/tine-store/src/store/apply.rs"
-fn = "Store::land_held"
+fn = "Writing::land_held"
 domain = "primitive"
 guard = ""
 test = "crates/tine-store/src/page_host/binding_tests.rs#a_journal_file_delivered_on_a_held_path_during_load_names_its_day"
