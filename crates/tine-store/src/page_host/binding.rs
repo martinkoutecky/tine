@@ -12,7 +12,7 @@ use crate::model::bytes_hold_block_id;
 use crate::model::content_rev;
 use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
 use crate::transaction::WriteEngine;
-use crate::{EditKind, FileRev, Store, Why};
+use crate::{EditKind, FileRev, PageRefusal, Store, Why};
 use std::path::Path;
 use tine_core::doc::Document;
 use tine_core::model::PageDto;
@@ -31,46 +31,6 @@ pub struct PageHost {
     /// Index publications to fail before the next success (tests).
     #[cfg(test)]
     index_faults: Arc<std::sync::atomic::AtomicU32>,
-}
-
-/// Why a command did not admit its request. Nothing was sent: the window
-/// keeps its text and shows the reason (§3.2, B′).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "reason", rename_all = "kebab-case")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub enum PageRefusal {
-    /// Not a page path, unsafe nesting, or a virtual Guide page.
-    InvalidTarget {
-        /// What was refused.
-        message: String,
-    },
-    /// The file cannot be rewritten safely (an Org file that does not
-    /// round-trip, unresolved VCS markers, a read-only file).
-    ReadOnly {
-        /// Why.
-        message: String,
-    },
-    /// Another file already claims the page's name (`.md` ↔ `.org`).
-    Twin {
-        /// The claiming file.
-        existing: String,
-    },
-    /// The page's bytes are not decodable.
-    Undecodable,
-    /// An unreadable file owns the name.
-    UnreadableOwner {
-        /// The owning file.
-        file: String,
-    },
-    /// A content firewall or read failed (the GH #163 page-header check,
-    /// parse validation, an I/O error).
-    Failed {
-        /// What failed.
-        message: String,
-    },
-    /// The host did not admit the request: admission closed (a switch), a
-    /// stale session, an id out of order, or a stopped host.
-    NotAdmitted,
 }
 
 /// A window session (plan v3 §5, R8): process-unique, drawn at every host
@@ -107,32 +67,6 @@ pub struct Opened {
     /// when the path only collides with a registered entry unproved (the
     /// window then sends its text as stale input, D-b, S5).
     pub(crate) baseline_entry: bool,
-}
-
-impl From<Why> for PageRefusal {
-    fn from(why: Why) -> Self {
-        use crate::Refusal as R;
-        match why {
-            Why::Refused(R::ReadOnly(message)) => Self::ReadOnly { message },
-            Why::Refused(R::Twin { existing }) => Self::Twin {
-                existing: existing.as_str().into(),
-            },
-            Why::Refused(R::Undecodable) => Self::Undecodable,
-            Why::Refused(R::UnreadableOwner { file }) => Self::UnreadableOwner {
-                file: file.as_str().into(),
-            },
-            Why::Refused(R::InvalidTarget(message)) => Self::InvalidTarget { message },
-            Why::Refused(other) => Self::InvalidTarget {
-                message: format!("{other:?}"),
-            },
-            Why::Failed(error) => Self::Failed {
-                message: error.to_string(),
-            },
-            Why::Conflict { file, .. } => Self::Failed {
-                message: format!("{} changed on disk", file.as_str()),
-            },
-        }
-    }
 }
 
 /// How the host stops (§6, §7).

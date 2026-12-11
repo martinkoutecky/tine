@@ -796,11 +796,13 @@ fn fold_pair(
         EXHAUSTED,
         plan,
     )
-    .map_err(|error| match tine_store::host_write::unsaved_page(&error) {
-        Some(participant) if copy.as_ref() == Some(participant) => changed("conflict copy"),
-        Some(_) => changed("winner"),
-        None => error,
-    });
+    .map_err(
+        |error| match tine_store::feature_refusal::unsaved_page(&error) {
+            Some(participant) if copy.as_ref() == Some(participant) => changed("conflict copy"),
+            Some(_) => changed("winner"),
+            None => error,
+        },
+    );
     // Set by a plan only for a sync copy, which is no page of the operation.
     let Some(rev) = copy_rev else {
         return applied;
@@ -1229,7 +1231,7 @@ pub fn resolve_vcs_marker_conflict(
         plan,
     )
     .map_err(|error| {
-        if tine_store::host_write::unsaved_page(&error).is_some() {
+        if tine_store::feature_refusal::unsaved_page(&error).is_some() {
             changed("file")
         } else {
             error

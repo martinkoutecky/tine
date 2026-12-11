@@ -8,7 +8,7 @@ const PLANNING_WAIT: std::time::Duration = crate::watch::OBSERVED_WAIT;
 /// mapping for every PagePlan caller, including preflights that do not go
 /// through retained feature writes.
 fn planning_busy() -> Why {
-    failed(crate::host_write::busy(None))
+    failed(crate::feature_refusal::busy(None))
 }
 
 #[cfg(test)]
