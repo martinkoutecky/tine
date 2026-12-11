@@ -4,6 +4,7 @@
 //! The two physical censuses retain observed bytes and successful metadata
 //! witnesses, not logical drafts. Only drafts::scan selects logical records.
 //! Reconstruct this adapter after a process crash to enumerate actual survivors.
+use super::driver::BindingIo;
 use super::io::{
     DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
     SourceWitness, Witness, WitnessStep,
@@ -36,7 +37,7 @@ pub(super) struct ProductionIo {
     unsynced: std::collections::BTreeSet<String>,
     changes: Vec<(String, Option<Vec<u8>>)>,
     paths: BTreeMap<String, PathBuf>,
-    /// `HostIo::take_stamp`'s stamps, per page key until taken.
+    /// `BindingIo::take_stamp`'s stamps, per page key until taken.
     stamps: BTreeMap<String, crate::watch::Stamp>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
     /// the publication read's handle stamps before and after its bytes
@@ -790,6 +791,12 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
+impl BindingIo for ProductionIo {
+    fn take_stamp(&mut self, page: &str) -> Option<crate::watch::Stamp> {
+        self.stamps.remove(page)
+    }
+}
+
 impl HostIo for ProductionIo {
     fn spelling(&self, key: &str) -> String {
         #[cfg(test)]
@@ -998,10 +1005,6 @@ impl HostIo for ProductionIo {
         self.stamp(page, stamps.as_ref().map(|(before, _)| before.clone()));
         self.publications.insert(page.into(), stamps);
         Ok(PagePublished::Done)
-    }
-
-    fn take_stamp(&mut self, page: &str) -> Option<crate::watch::Stamp> {
-        self.stamps.remove(page)
     }
 
     fn page_sync(&mut self, page: &str) -> IoResult<Witness> {

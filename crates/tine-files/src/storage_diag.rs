@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 
 // Retain counts when a graph closes and reopens during this process. The path
 // is only an in-memory lookup key and never enters the exported snapshot.
-pub(crate) fn for_graph(root: &std::path::Path) -> std::sync::Arc<StorageCounters> {
+pub fn for_graph(root: &std::path::Path) -> std::sync::Arc<StorageCounters> {
     use std::sync::{Arc, Mutex, OnceLock};
     static GRAPHS: OnceLock<
         Mutex<std::collections::BTreeMap<std::path::PathBuf, Arc<StorageCounters>>>,
@@ -31,7 +31,7 @@ pub enum DraftAdoptionReason {
 /// (GH #811: every save of one Android 16 phone was Uncertain and its toast
 /// named no step). Closed tokens; no names, paths or stamp values.
 #[derive(Clone, Copy)]
-pub(crate) enum UncertainProof {
+pub enum UncertainProof {
     /// The parent directory's sync failed (its step and errno are in the toast).
     DirectorySync,
     /// The post-rename read established no stamp for the published file.
@@ -46,7 +46,7 @@ pub(crate) enum UncertainProof {
 /// How the post-sync stamp differs from the publication stamp: which fields,
 /// and the time and size deltas (actual minus published), never the values.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct StampChange {
+pub struct StampChange {
     pub modified_ns: Option<i64>,
     pub size: Option<i64>,
     pub identity_device: bool,
@@ -136,7 +136,7 @@ impl UncertainProofs {
 
 /// The custody source witness's steps, in `page_host::io::WitnessStep`'s
 /// order: closed tokens, no names or paths.
-pub(crate) const SOURCE_WITNESS_STEPS: [&str; 8] = [
+pub const SOURCE_WITNESS_STEPS: [&str; 8] = [
     "containment",
     "open",
     "read",
@@ -148,7 +148,7 @@ pub(crate) const SOURCE_WITNESS_STEPS: [&str; 8] = [
 ];
 
 #[derive(Default)]
-pub(crate) struct StorageCounters {
+pub struct StorageCounters {
     pub published: AtomicU64,
     pub uncertain: AtomicU64,
     pub failed: AtomicU64,
@@ -166,7 +166,7 @@ pub(crate) struct StorageCounters {
 }
 
 impl StorageCounters {
-    pub(crate) fn adopted(&self, reason: DraftAdoptionReason) {
+    pub fn adopted(&self, reason: DraftAdoptionReason) {
         let counter = match reason {
             DraftAdoptionReason::AppContainerMove => &self.container_adoptions,
             DraftAdoptionReason::UserRecovery => &self.user_adoptions,
@@ -175,17 +175,17 @@ impl StorageCounters {
     }
 
     /// Which proof a page save that ended Uncertain could not make (GH #811).
-    pub(crate) fn uncertain_proof(&self, proof: UncertainProof) {
+    pub fn uncertain_proof(&self, proof: UncertainProof) {
         self.uncertain_proofs.record(proof);
     }
 
     /// A custody source witness failed at step `step` (an index into
     /// `SOURCE_WITNESS_STEPS`): one record per failed witness.
-    pub(crate) fn source_witness_failed(&self, step: usize) {
+    pub fn source_witness_failed(&self, step: usize) {
         self.source_witness_failed[step].fetch_add(1, Relaxed);
     }
 
-    pub(crate) fn snapshot(&self) -> serde_json::Value {
+    pub fn snapshot(&self) -> serde_json::Value {
         let witness_failures: serde_json::Map<String, serde_json::Value> = (SOURCE_WITNESS_STEPS
             .iter())
         .zip(&self.source_witness_failed)
@@ -222,14 +222,14 @@ impl StorageCounters {
         {
             report["androidMtimeReset"] = serde_json::json!({
                 "scope": "process-since-launch",
-                "succeeded": tine_files::atomic_file::ANDROID_MTIME_RESET_SUCCEEDED.load(Relaxed),
-                "failed": tine_files::atomic_file::ANDROID_MTIME_RESET_FAILED.load(Relaxed),
+                "succeeded": crate::atomic_file::ANDROID_MTIME_RESET_SUCCEEDED.load(Relaxed),
+                "failed": crate::atomic_file::ANDROID_MTIME_RESET_FAILED.load(Relaxed),
             });
         }
         #[cfg(target_os = "windows")]
         let report = {
             let mut report = report;
-            let (succeeded, failed) = tine_files::directory_durability::windows_directory_flushes();
+            let (succeeded, failed) = crate::directory_durability::windows_directory_flushes();
             report["windowsDirectoryFlush"] = serde_json::json!({
                 "scope": "process-since-launch",
                 "apiSucceeded": succeeded,
@@ -255,9 +255,9 @@ mod windows_flush_report_tests {
         };
         let before = total(&super::StorageCounters::default().snapshot());
         let dir = tempfile::tempdir().unwrap();
-        tine_files::directory_durability::sync_private_directory(dir.path()).unwrap();
+        crate::directory_durability::sync_private_directory(dir.path()).unwrap();
         let after = total(&super::StorageCounters::default().snapshot());
-        let (succeeded, failed) = tine_files::directory_durability::windows_directory_flushes();
+        let (succeeded, failed) = crate::directory_durability::windows_directory_flushes();
         assert!(after >= before + 1);
         assert!(after <= succeeded + failed);
     }

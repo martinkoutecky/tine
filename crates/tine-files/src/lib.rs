@@ -20,6 +20,7 @@ pub mod path_identity;
 pub mod platform_step;
 pub mod regular_file;
 pub mod root_binding;
+pub mod storage_diag;
 
 /// A native suffix and its slash-separated spelling. Lexical only: no I/O
 /// and no statement about whether the name is admitted for a read or write.
