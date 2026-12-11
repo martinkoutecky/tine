@@ -2,7 +2,6 @@ import { pageTarget } from "./routeTypes";
 import { requestAppQuit } from "./appQuit";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { ShortcutBinding } from "./ipc.gen";
-import { installMouseHistory } from "./mouseHistory";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
 import { seenStepAvailable, stepSeenChange } from "./seen/stepper";
@@ -29,7 +28,7 @@ import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTh
 import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
-  splitRootAtEdge, togglePaneMaximize,
+  splitRootAtEdge, togglePaneMaximize, installMouseHistory, routedPage,
 } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
@@ -185,10 +184,7 @@ function enterPaneSelectFromFocus() {
   enterPaneSelect(ids.includes(focused) ? focused : ids[0] ?? "main");
 }
 
-function seenRoutedPage(): string | null {
-  const route = currentRouter().route();
-  return route.kind === "page" ? route.name : null;
-}
+const seenRoutedPage = () => routedPage()?.name ?? null;
 
 /** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
