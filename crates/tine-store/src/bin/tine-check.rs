@@ -14,8 +14,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use tine_core::doc;
-use tine_core::org::trailing_newlines;
+use tine_text::doc;
+use tine_text::org::trailing_newlines;
 
 fn main() {
     let mut args = std::env::args().skip(1);

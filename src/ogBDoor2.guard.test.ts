@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 describe("OG-B-DOOR2 shared-answer boundaries", () => {
   it("keeps page properties and icons behind parser-owned regions (I-12)", () => {
     // The store builds page facets from tine-text's page_property_lines.
-    const coreProps = read("crates/tine-core/src/page_properties.rs");
+    const coreProps = read("crates/tine-text/src/page_properties.rs");
     const props = read("crates/tine-store/src/query/page_properties.rs");
     const icons = read("crates/tine-store/src/model/page_icons.rs");
     expect(coreProps, "I-12: imitate block_regions::parse_document; no page-property raw selector").toContain("block_regions::parse_document");

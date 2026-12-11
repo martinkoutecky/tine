@@ -209,7 +209,7 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                 } else {
                     HashMap::new()
                 };
-                tine_core::doc::native::take_outline_reads();
+                tine_text::doc::native::take_outline_reads();
                 propose(
                     &dst,
                     &target,
@@ -220,7 +220,7 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                     store.config().file_name_format,
                 )
                 .unwrap();
-                let reads = tine_core::doc::native::take_outline_reads();
+                let reads = tine_text::doc::native::take_outline_reads();
                 eprintln!("org={org}, titled={titled}, {count} roots: {reads} outline reads");
                 assert_eq!(reads, 3, "one read per input and one output");
             }

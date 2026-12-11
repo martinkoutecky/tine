@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use tine_core::doc::DocBlock;
+use tine_text::doc::DocBlock;
 
 #[test]
 fn keep_both_command_preserves_literal_id() {

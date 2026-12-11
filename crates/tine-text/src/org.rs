@@ -24,7 +24,7 @@
 
 use crate::doc::{normalize_line_endings, DocBlock, Document};
 use crate::outline;
-use tine_text::Format;
+use crate::Format;
 
 /// Whether every Org headline the outline authority reads is at or below
 /// `max_level`. A page with no representable outline has no headlines.

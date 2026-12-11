@@ -19,12 +19,12 @@ fn preamble_titles_exclude_literal_source() {
 #[test]
 fn reference_evidence_excludes_unlabeled_local_assets_and_keeps_nested_pages() {
     let asset = {
-        let mut block = tine_core::doc::DocBlock::new("[[file:../assets/paper.pdf]]");
+        let mut block = tine_text::doc::DocBlock::new("[[file:../assets/paper.pdf]]");
         block.set_org(true);
         block
     };
     assert!(asset.projection().reference_source().explicit.is_empty());
-    let nested = tine_core::doc::DocBlock::new("[[Outer [[Inner]]]]");
+    let nested = tine_text::doc::DocBlock::new("[[Outer [[Inner]]]]");
     let names: Vec<_> = nested
         .projection()
         .reference_source()
@@ -113,7 +113,7 @@ fn empty_property_refill_preserves_accepted_syntax() {
 
 #[test]
 fn quick_switch_candidates_include_accepted_alias_and_tag_values() {
-    let block = tine_core::doc::DocBlock::new("tags:: ProjectX， [[Linear IP]]\naliases:: LP Survey，Paper Notes\nstatus:: \"Private, Draft\"");
+    let block = tine_text::doc::DocBlock::new("tags:: ProjectX， [[Linear IP]]\naliases:: LP Survey，Paper Notes\nstatus:: \"Private, Draft\"");
     let projection = block.projection();
     let names: Vec<_> = tine_text::reference_evidence::linkable_property_names(
         projection.reference_source(),
@@ -124,7 +124,7 @@ fn quick_switch_candidates_include_accepted_alias_and_tag_values() {
         names,
         vec!["ProjectX", "Linear IP", "LP Survey", "Paper Notes"]
     );
-    let quoted = tine_core::doc::DocBlock::new("alias:: \"[[Ghost]]\"");
+    let quoted = tine_text::doc::DocBlock::new("alias:: \"[[Ghost]]\"");
     let projection = quoted.projection();
     assert_eq!(
         tine_text::reference_evidence::linkable_property_names(

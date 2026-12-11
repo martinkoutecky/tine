@@ -44,7 +44,8 @@ it("counts a refresh read until it answers or fails, and not a page load", async
 });
 
 it("every counted command is one the native backend issues", () => {
-  const source = readFileSync(new URL("./backend.ts", import.meta.url), "utf8");
+  const source = ["./backend.ts", "./ipc.gen.ts"]
+    .map(file => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
   for (const cmd of REFRESH_READ_COMMANDS) expect(source).toMatch(new RegExp(`this\\.call(?:<.*?>)?\\("${cmd}"`));
 });
 

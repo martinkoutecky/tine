@@ -9,8 +9,8 @@
 //! daily-template lookup (`tine-graph-features`) both call this, so the two
 //! cannot disagree about a block (BqbeQ).
 
-use crate::doc::{DocBlock, Document};
 use crate::model::BlockDto;
+use tine_text::doc::{DocBlock, Document};
 
 /// The template `b` defines, if any: its name as written (the projected
 /// `template::` value) and the blocks it inserts. Roots are included unless
@@ -37,7 +37,7 @@ fn template_blocks(b: &DocBlock) -> Vec<BlockDto> {
 
 /// Every template of one page: its property header first (see the module
 /// docs), then `doc.roots` as [`templates_in`]. The header is the one projection
-/// [`crate::page_properties::document_page_property_block`] gives every other
+/// [`tine_text::page_properties::document_page_property_block`] gives every other
 /// pre-block answerer, so only parser-owned property lines count. It has no
 /// children, so with `template-including-parent:: false` it inserts nothing,
 /// as in OG (`(drop 1 sorted-blocks)` of a one-block tree). The header is
@@ -53,7 +53,7 @@ pub fn template_definitions_in_document(doc: &Document, each: &mut impl FnMut(St
     template_work::document();
     if let Some(pre) = doc.pre_block.as_deref() {
         if may_define_template(pre.as_bytes()) {
-            if let Some(block) = crate::page_properties::document_page_property_block(doc) {
+            if let Some(block) = tine_text::page_properties::document_page_property_block(doc) {
                 template_definition(&block, each);
             }
         }
@@ -221,7 +221,7 @@ mod tests {
     }
 
     fn names_and_raws(text: &str) -> Vec<(String, Vec<String>)> {
-        names_and_raws_of(&crate::doc::parse(text))
+        names_and_raws_of(&tine_text::doc::parse(text))
     }
 
     fn names_and_raws_of(doc: &Document) -> Vec<(String, Vec<String>)> {
@@ -271,7 +271,7 @@ mod tests {
     fn org_header_templates_insert_the_header_without_the_template_key() {
         // `#+KEY:` directives and the head drawer are the Org page properties
         // of an Org file (parsed as one: a page's format is its file's).
-        let org = |text: &str| names_and_raws_of(&crate::org::parse_org(text));
+        let org = |text: &str| names_and_raws_of(&tine_text::org::parse_org(text));
         assert_eq!(
             org("#+TITLE: T\n#+TEMPLATE: Org one\n\n* Row\n"),
             [(

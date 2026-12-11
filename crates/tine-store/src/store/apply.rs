@@ -4,7 +4,7 @@
 use super::*;
 use crate::model::{content_rev, ModelMark};
 use crate::watch::Stamp;
-use tine_core::doc::Document;
+use tine_text::doc::Document;
 
 type Landed = (FileId, ChangeKind, Option<FileRev>);
 

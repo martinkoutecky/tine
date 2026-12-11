@@ -472,7 +472,7 @@ pub fn linkable_property_references_in<'a, R: 'a>(
 
 /// The references inside the values of `properties`, each with its property.
 /// Both are one block's, in source order. O(properties + references).
-pub fn property_references_in<'a, R: 'a>(
+pub(crate) fn property_references_in<'a, R: 'a>(
     references: impl Iterator<Item = &'a R>,
     properties: impl Iterator<Item = &'a block_regions::Property>,
     reference: impl Fn(&R) -> &ProjectedPageRef,
@@ -647,7 +647,7 @@ fn project_property_value(
 /// so its key and value are references as a property's are; Tine keeps the
 /// line where it is written, shown as text and no property, and reads those
 /// references there (REG-CM-MD-DIRECTIVE-LINK). Ranges in `raw`; O(blocks).
-pub fn markdown_directives(
+pub(crate) fn markdown_directives(
     raw: &str,
     is_org: bool,
     text: &BlockText,
@@ -831,7 +831,7 @@ pub fn project_with_config(
 }
 
 /// One evidence walk; only rename/check callers request native name slots.
-pub fn project_into(
+pub(crate) fn project_into(
     projection: &mut ReferenceSourceProjection,
     raw: &str,
     is_org: bool,

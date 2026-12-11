@@ -77,7 +77,7 @@ fn published_tree_matches_written_bytes_when_the_dto_does_not_round_trip() {
         )
         .unwrap();
     let bytes = fs::read_to_string(dir.path().join(id.as_str())).unwrap();
-    let parsed = tine_core::doc::parse(&bytes);
+    let parsed = tine_text::doc::parse(&bytes);
     let view = store.whole_graph().unwrap().corpus(None, false);
     assert_eq!(*view.pages[0].document, parsed);
     assert_eq!(view.pages[0].document.roots[0].uuid, live_id);

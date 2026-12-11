@@ -26,13 +26,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use tine_base::format::Format;
 use tine_config::Config;
-use tine_core::doc::{DocBlock, Document};
 use tine_core::query::atom::{AtomFormat, ParseConfig};
 use tine_core::query::registry::{
     build_registry, is_internal_key, patch_registry, OwnerRow, OwnerType, PageMeta, Registry,
     DECLARED_TYPE_KEY,
 };
 use tine_names::PageEntry;
+use tine_text::doc::{DocBlock, Document};
 use tine_text::property_keys::fold_property_key;
 
 #[path = "index_checkpoint.rs"]
@@ -921,7 +921,7 @@ mod tests {
 
     fn page(name: &str, rng: &mut Rng) -> (PageEntry, Arc<Document>) {
         let entry = entry(name);
-        let mut doc = tine_core::doc::parse(&text(rng));
+        let mut doc = tine_text::doc::parse(&text(rng));
         // The store gives every block its runtime identity; owners are keyed by it.
         tine_core::projection::assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         (entry, Arc::new(doc))

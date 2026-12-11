@@ -31,6 +31,9 @@ mod tests {
         let (typed, by_hand) = commands
             .split_once("}\n\nexport type ByHandCommand =\n")
             .unwrap();
+        let (by_hand, _) = by_hand
+            .split_once("\nexport abstract class NativePassThrough")
+            .unwrap();
         let typed: BTreeSet<_> = typed
             .lines()
             .map(|line| line.trim().split_once(':').unwrap().0)

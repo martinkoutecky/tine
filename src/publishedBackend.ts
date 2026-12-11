@@ -3,8 +3,7 @@
  * owns publication identity, session state, assets and handoff policy.
  */
 import { filePref } from "./prefs";
-import type { Backend, LoadGraphResult } from "./backendInterface";
-import type { ConfirmOptions } from "./backendInterface";
+import type { Backend } from "./backendInterface";
 import { graphIdentity, graphReads } from "./graphForwards";
 import type { GraphRead } from "./publishedGraphRpc";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
@@ -133,7 +132,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const answered = {
     // ---- graph identity ----
-    async loadGraph(): Promise<LoadGraphResult> {
+    async loadGraph(): ReturnType<Backend["loadGraph"]> {
       const { name } = await load();
       const { meta, config_problem } = await graphIdentity(graphRead);
       return {
@@ -161,29 +160,29 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       if (!response.ok) throw new Error(`asset ${name}: HTTP ${response.status}`);
       return readBounded(response, maxBytes, `asset ${name}`);
     },
-    async streamAsset(name: string) {
+    async streamAsset(name) {
       await load();
       const url = assetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       return url;
     },
-    async openExternal(url: string, confirmedScheme?: string) {
+    async openExternal(url, confirmedScheme?) {
       checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       window.open(url, "_blank", "noopener");
     },
-    async openAsset(name: string) {
+    async openAsset(name) {
       const url = assetUrl(name);
       if (url) await answered.openExternal(url);
     },
-    async writeText(text: string) {
+    async writeText(text) {
       const { writeClipboardTextStrict } = await import("./clipboard");
       await writeClipboardTextStrict(text);
     },
-    async writeRich(text: string) {
+    async writeRich(text) {
       const { writeClipboardTextStrict } = await import("./clipboard");
       await writeClipboardTextStrict(text);
     },
-    async confirm(message: string, _options: ConfirmOptions) {
+    async confirm(message, _options) {
       return window.confirm(message);
     },
   } satisfies Partial<Backend>;
@@ -217,16 +216,16 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async diagnosticFrontendEvent() {},
     async diagnosticTimingEvent() {},
     async diagnosticSessionActive() {},
-    async getAppBool(key: string, fallback: boolean) {
+    async getAppBool(key, fallback) {
       return appBools.get(key) ?? fallback;
     },
-    async setAppBool(key: string, value: boolean) {
+    async setAppBool(key, value) {
       appBools.set(key, value);
     },
-    async getAppString(key: string, fallback: string) {
+    async getAppString(key, fallback) {
       return appStrings.get(key) ?? fallback;
     },
-    async setAppString(key: string, value: string | null) {
+    async setAppString(key, value) {
       if (value === null) appStrings.delete(key);
       else appStrings.set(key, value);
     },
@@ -234,13 +233,13 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async loadSession() {
       return session;
     },
-    async saveSession(data: string) {
+    async saveSession(data) {
       session = data;
     },
     async loadWorkspaces() {
       return workspaces;
     },
-    async saveWorkspaces(data: string) {
+    async saveWorkspaces(data) {
       workspaces = data;
       return "durable" as const;
     },
@@ -256,7 +255,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async getSmoothScroll() {
       return smoothScroll;
     },
-    async setSmoothScroll(value: boolean) {
+    async setSmoothScroll(value) {
       smoothScroll = value;
     },
     async indexingProgress() {
@@ -271,7 +270,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async readLocalImage() {
       return new Uint8Array();
     },
-    async listTemplates(_name?: string) {
+    async listTemplates(_name?) {
       return [];
     },
     async listTemplateNames() { return []; },
@@ -302,7 +301,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async queryOgExpressible() {
       return false;
     },
-    async printQuery(): Promise<never> {
+    async printQuery(): ReturnType<Backend["printQuery"]> {
       const { QueryPrintRefusedError } = await import("./backend");
       throw new QueryPrintRefusedError("not_applicable", null);
     },

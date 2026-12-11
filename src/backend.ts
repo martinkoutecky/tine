@@ -10,18 +10,11 @@ import { orderedLane } from "./orderedWrites";
 import { REFRESH_READ_COMMANDS, trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
 import type { GraphVerificationProgress } from "./graphVerification";
-import type { ExecutionContext, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
-import type {
-  BacklinkFilterTarget,
-  PageDto,
-  PageKind,
-  MergeDecision,
-  PrintOpts,
-  QueryExportSpec,
-  QueryPublicationRequest,
-} from "./types";
+import type { PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
+import type { PageKind, MergeDecision } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
-import type { ByHandCommand, Commands, DiskToken, Highlight, JournalFilenameMigration, OpenPage, OpenReply, Policy, PublishedNeed } from "./ipc.gen";
+import { NativePassThrough } from "./ipc.gen";
+import type { ByHandCommand, Commands, Highlight, OpenPage, OpenReply } from "./ipc.gen";
 export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
@@ -50,7 +43,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export type { Backend, GitAutocommitStatus } from "./backendInterface";
-import type { AliasOpenRefusal, Backend, ConfirmOptions, FacetScope } from "./backendInterface";
+import type { AliasOpenRefusal, Backend, ConfirmOptions } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
@@ -90,17 +83,19 @@ type CommandName = ByHandCommand | keyof Commands;
 type OneName<K, All = K> = K extends unknown ? ([All] extends [K] ? true : false) : never;
 type WireArg<T> = T extends unknown[] ? Readonly<T> : T;
 type WireArgs<T> = { [P in keyof T]: WireArg<T[P]> };
-type Payload<K extends keyof Commands> = WireArgs<Commands[K]["args"]>;
-type Args<K extends keyof Commands> = OneName<K> extends true
-  ? ({} extends Payload<K> ? [args?: Payload<K>, bindingGeneration?: number] : [args: Payload<K>, bindingGeneration?: number])
+/** Wire values accepted by the window transport. It reads arrays without mutating them. */
+export type IpcPayload<K extends keyof Commands> = WireArgs<Commands[K]["args"]>;
+/** Arguments for one typed IPC command, with the optional graph-binding lease. */
+export type IpcCallArgs<K extends keyof Commands> = OneName<K> extends true
+  ? ({} extends IpcPayload<K> ? [args?: IpcPayload<K>, bindingGeneration?: number] : [args: IpcPayload<K>, bindingGeneration?: number])
   : [never];
 
 /** A generated native call passed to a module that owns its request flow. */
-export type TypedCall = <K extends keyof Commands>(cmd: K, ...args: Args<K>) => Promise<Commands[K]["result"]>;
+export type TypedCall = <K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>) => Promise<Commands[K]["result"]>;
 
-class TauriBackend implements Backend {
+class TauriBackend extends NativePassThrough implements Backend {
   private invoke!: {
-    <K extends keyof Commands>(cmd: K, args: Payload<K>): Promise<Commands[K]["result"]>;
+    <K extends keyof Commands>(cmd: K, args: IpcPayload<K>): Promise<Commands[K]["result"]>;
     <T, K extends CommandName = ByHandCommand>(cmd: K, args?: Record<string, unknown>): Promise<T>;
   };
   private convertFileSrc!: (path: string, protocol?: string) => string;
@@ -116,6 +111,7 @@ class TauriBackend implements Backend {
   private laneSeq = Date.now() * 1000;
 
   constructor() {
+    super();
     this.ready = import("@tauri-apps/api/core").then((m) => {
       this.invoke = m.invoke;
       this.convertFileSrc = m.convertFileSrc;
@@ -124,9 +120,9 @@ class TauriBackend implements Backend {
 
   graphBindingGeneration() { return this.bindingGeneration; }
 
-  private call<K extends keyof Commands>(cmd: K, ...args: Args<K>): Promise<Commands[K]["result"]>;
-  private call<T>(cmd: ByHandCommand, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T>;
-  private call<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T> {
+  protected call<K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>): Promise<Commands[K]["result"]>;
+  protected call<T>(cmd: ByHandCommand, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T>;
+  protected call<T>(cmd: CommandName, args?: Record<string, unknown>, bindingGeneration?: number): Promise<T> {
     return this.dispatch<T>(cmd, args, bindingGeneration);
   }
 
@@ -207,7 +203,7 @@ class TauriBackend implements Backend {
     });
   }
 
-  private assetCall<K extends keyof Commands>(cmd: K, args: Args<K>[0], bindingGeneration: number): Promise<Commands[K]["result"]>;
+  private assetCall<K extends keyof Commands>(cmd: K, args: IpcCallArgs<K>[0], bindingGeneration: number): Promise<Commands[K]["result"]>;
   private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T>;
   private assetCall<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
     if (!Number.isSafeInteger(bindingGeneration) || bindingGeneration <= 0)
@@ -220,52 +216,14 @@ class TauriBackend implements Backend {
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
-  ownerProtectionStatus() { return this.call("owner_protection_status"); }
-  retryOwnerProtection(repair: boolean) { return this.call("retry_owner_protection", { repair }); }
-  orphanDrafts() {
-    return this.call("orphan_drafts");
-  }
-  recoverOrphanDrafts(id: string, consumedLastId: number) {
-    return this.call("recover_orphan_drafts", { id, consumedLastId });
-  }
-  inspectGraphAccess(path: string) {
-    return this.call("inspect_graph_access", { path });
-  }
-  approveExternalAssets(graphRoot: string, assetsPath: string) {
-    return this.call("approve_external_assets", { graphRoot, assetsPath });
-  }
   openGraphWindow(path: string) {
     return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }
   readonly tineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.on<void>("tine-link-pending", cb));
-  startupGraphPath() {
-    return this.call("startup_graph_path");
-  }
-  captureTarget() {
-    return this.call("capture_target");
-  }
-  captureReceipt(id: string, action: Payload<"capture_receipt">["action"], receiptGeneration: number) {
-    return this.call("capture_receipt", { id, action, receiptGeneration });
-  }
   async bindCaptureGraph() {
     const result = await this.call("capture_graph_binding");
     this.bindingGeneration = result.binding_generation;
     return result.meta;
-  }
-  listKnownGraphs() {
-    return this.call("list_known_graphs");
-  }
-  forgetKnownGraph(path: string) {
-    return this.call("forget_known_graph", { path });
-  }
-  revealKnownGraph(path: string) {
-    return this.call("reveal_known_graph", { path });
-  }
-  appPlatform() {
-    return this.call("app_platform");
-  }
-  listInstalledPlugins() {
-    return this.call("list_installed_plugins");
   }
   installPlugin(manifestJson: string, wasm: Uint8Array) {
     return this.call("install_plugin", {
@@ -273,89 +231,13 @@ class TauriBackend implements Backend {
       wasmB64: bytesToBase64(wasm),
     });
   }
-  uninstallPlugin(id: string, version: string) {
-    return this.call("uninstall_plugin", { id, version });
-  }
   async readPluginEntry(id: string, version: string) {
     const buffer = await this.call<ArrayBuffer>("read_plugin_entry", { id, version });
     return new Uint8Array(buffer);
   }
-  setPluginEnabled(id: string, version: string, enabled: boolean) {
-    return this.call("set_plugin_enabled", { id, version, enabled });
-  }
-  verifyPluginRegistry(indexJson: string, signatureB64: string) {
-    return this.call("verify_plugin_registry", { indexJson, signatureB64 });
-  }
-  loadPluginRegistryCache() {
-    return this.call("load_plugin_registry_cache");
-  }
-  storePluginRegistryCache(
-    indexJson: string,
-    signature: string
-  ) {
-    return this.call("store_plugin_registry_cache", {
-      indexJson,
-      signature,
-    });
-  }
-  setSystemBarAppearance(dark: boolean, background?: string) {
-    return this.call("set_system_bar_appearance", { dark, background });
-  }
-  closeGraphWindow() {
-    return this.call("close_graph_window");
-  }
-  trayApply() {
-    return this.call("tray_apply");
-  }
-  openDevtools() {
-    return this.call("tine_open_devtools");
-  }
-  defaultGraphParent() {
-    return this.call("default_graph_parent");
-  }
-  createGraph(dir: string, name: string) {
-    return this.call("create_graph", { dir, name });
-  }
-  gitCloneGraph(dir: string, url: string) { return this.call("git_clone_graph", { dir, url }); }
-  gitSetupSignIn(url: string, username: string, token: string) { return this.call("git_setup_sign_in", { url, username, token }); }
   gitInitGraph(remoteUrl?: string) { return this.call("git_init_graph", { remoteUrl: remoteUrl || null }); }
-  gitFinishSetup(remoteUrl: string) { return this.call("git_finish_setup", { remoteUrl }); }
-  suggestGraphName(dir: string) { return this.call("suggest_graph_name", { dir }); }
-  pageInventory() {
-    return this.call("page_inventory");
-  }
-  nameSnapshot() {
-    return this.call("name_snapshot");
-  }
-  createWrittenPage(name: Commands["create_written_page"]["args"]["name"]) {
-    return this.call("create_written_page", { name });
-  }
-  pageModified() {
-    return this.call("page_modified");
-  }
-  pageBacklinkCounts() {
-    return this.call("page_backlink_counts");
-  }
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences = false, throughDay: number | null = null) {
     return this.call("journal_feed_page", { limit, beforeDay, waitForReferences, throughDay });
-  }
-  journalContentDays() {
-    return this.call("journal_content_days");
-  }
-  getPage(name: string, kind?: NonNullable<Commands["get_page"]["args"]["kind"]>) {
-    return this.call("get_page", { name, kind });
-  }
-  journalDay(day: number) {
-    return this.call("journal_day", { day });
-  }
-  resolvePage(name: string, kind: Commands["resolve_page"]["args"]["kind"]) {
-    return this.call("resolve_page", { name, kind });
-  }
-  pageAliasGroup(name: string) {
-    return this.call("page_alias_group", { name });
-  }
-  pageWindowReloaded() {
-    return this.call("page_window_reloaded");
   }
   pageOpen(session: number, id: number, page: Parameters<Backend["pageOpen"]>[2]) {
     const generation = this.bindingGeneration;
@@ -364,29 +246,17 @@ class TauriBackend implements Backend {
     return this.ordered.joined(`page_open:${session}:${generation}`, { id, page }, async (items): Promise<(OpenReply | AliasOpenRefusal)[]> => {
       const paths = await Promise.all(items.map(async ({ page }): Promise<string | AliasOpenRefusal> => {
         if (page.path !== null) return page.path;
-        const resolved = await this.issue<Commands["resolve_page"]["result"]>("resolve_page", { name: page.name, kind: page.kind } satisfies Payload<"resolve_page">, generation);
+        const resolved = await this.issue<Commands["resolve_page"]["result"]>("resolve_page", { name: page.name, kind: page.kind } satisfies IpcPayload<"resolve_page">, generation);
         return resolved.kind === "alias" ? { reason: "alias", owners: resolved.owners } : resolved.id;
       }));
       const sent = items.flatMap<OpenPage>(({ id, page }, i) => {
         const path = paths[i];
         return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
       });
-      const answers = sent.length ? await this.issue<Commands["page_open"]["result"]>("page_open", { session, pages: sent } satisfies Payload<"page_open">, generation) : [];
+      const answers = sent.length ? await this.issue<Commands["page_open"]["result"]>("page_open", { session, pages: sent } satisfies IpcPayload<"page_open">, generation) : [];
       let next = 0;
       return paths.map((path) => typeof path === "string" ? answers[next++] : path);
     });
-  }
-  pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null, kinds: EditKinds) {
-    return this.call("page_submit", { session, id, key, dto, version, resolve, kinds });
-  }
-  pageMove(session: number, id: number, source: Commands["page_move"]["args"]["source"], receiver: Commands["page_move"]["args"]["receiver"], kinds: EditKinds) {
-    return this.call("page_move", { session, id, source, receiver, kinds });
-  }
-  pageDiscard(session: number, id: number, key: string) {
-    return this.call("page_discard", { session, id, key });
-  }
-  pageClose(session: number, id: number, key: string) {
-    return this.call("page_close", { session, id, key });
   }
   pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null) {
     dropDisplayedFor({ name }); // the backend drops the page's seen record; a mark on leave would recreate it
@@ -396,41 +266,11 @@ class TauriBackend implements Backend {
     dropDisplayedFor({ path }); // the name lives on in its other files
     return this.call("page_delete_file", { session, path, baseRev });
   }
-  pageWait(session: number, needs: readonly PublishedNeed[], boundMs: number, departure: boolean) {
-    return this.call("page_wait", { session, needs, boundMs, departure });
-  }
-  pageSaveNow(session: number, keys: readonly string[]) {
-    return this.call("page_save_now", { session, keys });
-  }
-  pageOwed(session: number, paths: readonly string[] | null) {
-    return this.call("page_owed", { session, paths });
-  }
-  pageDraftsRetry() {
-    return this.call("page_drafts_retry");
-  }
   onPageMail(cb: (mail: PageMail) => void) { return this.on("page-mail", cb); }
   onGraphOpenWaiting(cb: (saving: string) => void) { return this.on("graph-open-waiting", cb); }
   onGraphOpenOwnerWaiting(cb: (progress: string) => void) { return this.on("graph-open-owner-waiting", cb); }
-  legacyDraftsFile() {
-    return this.call("legacy_drafts_file");
-  }
-  guidePages() {
-    return this.call("guide_pages");
-  }
   copyGuideIntoGraph(title: string) {
     return this.call("copy_guide_into_graph", { title });
-  }
-  setGuideAnnounced(announced: boolean) {
-    return this.call("set_guide_announced", { announced });
-  }
-  getBacklinks(name: string) {
-    return this.call("get_backlinks", { name });
-  }
-  getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]) {
-    return this.call("get_backlink_filter_context", { name, targets });
-  }
-  getUnlinkedRefs(name: string) {
-    return this.call("get_unlinked_refs", { name });
   }
   registerUnlinkedReference(subscription: string, target: string | null, bindingGeneration: number) {
     return this.call("register_unlinked_reference", { subscription, target }, bindingGeneration);
@@ -438,86 +278,20 @@ class TauriBackend implements Backend {
   registerQuerySubscription(subscription: string, request: QuerySubscription | null, bindingGeneration: number) {
     return this.call("register_query_subscription", { subscription, request }, bindingGeneration);
   }
-  getBlockRefCounts() {
-    return this.call("block_ref_counts", {});
-  }
-  getBlockReferrers(uuid: string) {
-    return this.call("block_referrers", { uuid });
-  }
   renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string) {
     dropDisplayedFor({ name: old });
     if (mergeInto) dropDisplayedFor({ name: mergeInto });
     return this.call("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst });
   }
-  renameOffer(old: string, next: string, expectedPath?: string) {
-    return this.call("rename_offer", { old, new: next, expectedPath });
-  }
-  renameWouldChange(old: string, next: string, texts: Commands["rename_would_change"]["args"]["texts"]) {
-    return this.call("rename_would_change", { old, new: next, texts });
-  }
-  followPageIdentity(path: string, old: string) {
-    return this.call("follow_page_identity", { path, old });
-  }
-  publishQueryPlan(request: QueryPublicationRequest) {
-    return this.call("publish_query_plan", { request });
-  }
-  publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]) {
-    return this.call("publish_query", { request, fingerprint, sheets });
-  }
   publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments = true) {
     return this.call("publish_live", { destination, name, allPages, sheets, includeComments });
-  }
-  quickSharePrepare(request: QueryPublicationRequest, shareId?: string) {
-    return this.call("quick_share_prepare", { request, shareId });
-  }
-  quickShareCreate(prepareId: string) {
-    return this.call("quick_share_create", { prepareId });
-  }
-  quickShareDiscard(prepareId: string) {
-    return this.call("quick_share_discard", { prepareId });
-  }
-  quickShareList() {
-    return this.call("quick_share_list");
-  }
-  quickShareTestConnection() {
-    return this.call("quick_share_test_connection");
-  }
-  quickShareCheck(shareId: string) {
-    return this.call("quick_share_check", { shareId });
-  }
-  quickShareFind() {
-    return this.call("quick_share_find");
   }
   quickShareDelete(target: { shareId: string } | { gistId: string }) {
     return this.call("quick_share_delete", {
       shareId: "shareId" in target ? target.shareId : null, gistId: "gistId" in target ? target.gistId : null });
   }
-  quickShareForget(shareId: string) {
-    return this.call("quick_share_forget", { shareId });
-  }
-  quickShareCopyLink(shareId: string) {
-    return this.call("quick_share_copy_link", { shareId });
-  }
-  quickShareConnectStart() {
-    return this.call("quick_share_connect_start");
-  }
-  quickShareConnectStatus(attemptId: string) {
-    return this.call("quick_share_connect_status", { attemptId });
-  }
-  quickShareConnectCancel(attemptId: string) {
-    return this.call("quick_share_connect_cancel", { attemptId });
-  }
-  quickShareDisconnect() {
-    return this.call("quick_share_disconnect");
-  }
   sheetExportInputs(pages?: string[], scope?: SheetScope) {
     return this.call("sheet_export_inputs", { pages: pages ?? null, scope: scope ?? null });
-  }
-  pagePrintHtml(name: string, opts: PrintOpts, sheets: SheetExport[]) {
-    return this.call("page_print_html", { name, opts, sheets });
-  }
-  exportQuerySubtrees(specs: QueryExportSpec[]) {
-    return this.call("export_query_subtrees", { specs });
   }
   parseQuery(text: string, dialect: QueryTextDialect, blockProperties?: [string, string][]) {
     return this.call("query_parse", { text, dialect, blockProperties });
@@ -527,68 +301,11 @@ class TauriBackend implements Backend {
       throw queryPrintRefusal(error) ?? error;
     });
   }
-  queryOgExpressible(query: Query, view: ViewSettings) {
-    return this.call("query_og_expressible", { query, view });
-  }
-  queryRegistry() {
-    return this.call("query_registry");
-  }
-  queryRun(query: Query, view: ViewSettings, context?: ExecutionContext) {
-    return this.call("query_run", { query, view, context });
-  }
-  taggedPages(name: string) {
-    return this.call("tagged_pages", { name });
-  }
-  tagTableAvailable(name: string) {
-    return this.call("tag_table_available", { name });
-  }
-  queryExplainEmpty(query: Query, view: ViewSettings, context?: ExecutionContext) {
-    return this.call("query_explain_empty", { query, view, context });
-  }
-  queryFacets(scope: FacetScope) {
-    return this.call("query_facets", { scope });
-  }
-  pageIcons(names: string[]) {
-    return this.call("page_icons", { names });
-  }
   setFavorites(names: string[], page: string | null = null) {
     return this.call("set_favorites", { names, page });
   }
-  setDefaultHome(name: string | null) {
-    return this.call("set_default_home", { name });
-  }
-  setPreferredWorkflow(workflow: "now" | "todo") {
-    return this.call("set_preferred_workflow", { workflow });
-  }
-  setTimetrackingEnabled(enabled: boolean) {
-    return this.call("set_timetracking_enabled", { enabled });
-  }
-  setShowBrackets(enabled: boolean) {
-    return this.call("set_show_brackets", { enabled });
-  }
-  setEnableTooltip(enabled: boolean) {
-    return this.call("set_enable_tooltip", { enabled });
-  }
-  setDocModeEnterForNewBlock(enabled: boolean) {
-    return this.call("set_doc_mode_enter_for_new_block", { enabled });
-  }
-  setLogicalOutdenting(enabled: boolean) {
-    return this.call("set_logical_outdenting", { enabled });
-  }
-  setPreferredFormat(format: "md" | "org") {
-    return this.call("set_preferred_format", { format });
-  }
   setJournalTitleFormat(format: string) {
     return this.call("set_journal_title_format", { format });
-  }
-  setDefaultJournalTemplate(name: string | null) {
-    return this.call("set_default_journal_template", { name });
-  }
-  setStartOfWeek(n: number) {
-    return this.call("set_start_of_week", { n });
-  }
-  readCustomCss() {
-    return this.call("read_custom_css");
   }
   openExternal(url: string, confirmedScheme?: string, file?: FileLinkCall) {
     const args = { url, confirmedScheme: confirmedScheme ?? null, purpose: file?.purpose ?? null, show: file?.show ?? null };
@@ -600,17 +317,11 @@ class TauriBackend implements Backend {
   openGraphFile(path: string, bindingGeneration: number, purpose: FilePurpose) {
     return this.assetCall("open_graph_file", { path, purpose }, bindingGeneration);
   }
-  openPageFile(name: string, kind: Payload<"open_page_file">["kind"], path: string | undefined, reveal: boolean) {
+  openPageFile(name: string, kind: IpcPayload<"open_page_file">["kind"], path: string | undefined, reveal: boolean) {
     return this.call("open_page_file", { name, kind, path: path || null, reveal });
   }
   editAssetExternal(name: string, command: string, bindingGeneration: number) {
     return this.assetCall("edit_asset_external", { name, command }, bindingGeneration);
-  }
-  detectMediaEditor(id: string) {
-    return this.call("detect_media_editor", { id });
-  }
-  listOrphanAssets() {
-    return this.call("list_orphan_assets");
   }
   trashAsset(name: string, bindingGeneration: number) {
     return this.assetCall("trash_asset", { name }, bindingGeneration);
@@ -632,16 +343,6 @@ class TauriBackend implements Backend {
   }
   listTemplates(name?: string) {
     return this.call("list_templates", name === undefined ? undefined : { name });
-  }
-  listTemplateNames() { return this.call("list_template_names"); }
-  resolveBlock(uuid: string) {
-    return this.call("resolve_block", { uuid });
-  }
-  resolveBlocks(uuids: string[]) {
-    return this.call("resolve_blocks", { uuids });
-  }
-  previewBlock(uuid: string, maxNodes: number) {
-    return this.call("preview_block", { uuid, maxNodes });
   }
   async readAsset(name: string, maxBytes: number) {
     // read_asset now returns raw bytes (tauri::ipc::Response) → an ArrayBuffer,
@@ -683,26 +384,11 @@ class TauriBackend implements Backend {
       return null; // no image in clipboard, or plugin unavailable
     }
   }
-  assetTrashStats() {
-    return this.call("asset_trash_stats");
-  }
   emptyAssetTrash(bindingGeneration: number) {
     return this.assetCall("empty_asset_trash", undefined, bindingGeneration);
   }
-  listJournalConflicts() {
-    return this.call("list_journal_conflicts");
-  }
-  listJournalFilenameMigrations() {
-    return this.call("list_journal_filename_migrations");
-  }
-  applyJournalFilenameMigrations(migrations: JournalFilenameMigration[]) {
-    return this.call("apply_journal_filename_migrations", { migrations });
-  }
   trashJournalFile(name: string) {
     return this.call("trash_journal_file", { name });
-  }
-  readJournalFile(name: string) {
-    return this.call("read_journal_file", { name });
   }
   async getPageByPath(path: string, source?: (value: Commands["get_page_by_path"]["result"]["source"]) => void) {
     const answer = await this.call("get_page_by_path", { path });
@@ -722,9 +408,6 @@ class TauriBackend implements Backend {
   renameFileToPage(path: string, newName: string) {
     dropDisplayedFor({ path });
     return this.call("rename_file_to_page", { path, newName });
-  }
-  syncConflictDiff(winner: string, conflict: string) {
-    return this.call("sync_conflict_diff", { winner, conflict });
   }
   resolveSyncConflict(
     winner: string,
@@ -746,9 +429,6 @@ class TauriBackend implements Backend {
       preChoice: preChoice ?? "union",
     });
   }
-  duplicateJournalDiff(canonical: string, stray: string) {
-    return this.call("duplicate_journal_diff", { canonical, stray });
-  }
   resolveDuplicateJournalDay(
     canonical: string,
     stray: string,
@@ -765,12 +445,6 @@ class TauriBackend implements Backend {
   trashSyncConflict(conflict: string) {
     return this.call("trash_sync_conflict", { conflict });
   }
-  conflictInventory() {
-    return this.call("conflict_inventory");
-  }
-  vcsMarkerConflictDiff(path: string) {
-    return this.call("vcs_marker_conflict_diff", { path });
-  }
   resolveVcsMarkerConflict(
     path: string,
     decisions: Record<string, MergeDecision>,
@@ -779,13 +453,6 @@ class TauriBackend implements Backend {
     preChoice?: "mine" | "theirs" | "union"
   ) {
     return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
-  }
-  liveConflictDiff(path: string, page: PageDto, baseRev: string | null) {
-    return this.call("live_conflict_diff", { path, page, baseRev });
-  }
-  mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
-    decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union") {
-    return this.call("merge_live_conflict", { path, page, conflictRev, mergeBaseRev, decisions, preChoice });
   }
   async onConflictsChanged(cb: () => void): Promise<() => void> {
     const { listen } = await import("@tauri-apps/api/event");
@@ -804,12 +471,6 @@ class TauriBackend implements Backend {
   importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string) {
     return this.assetCall("import_native_capture", { path, name, graphRoot }, bindingGeneration);
   }
-  clipboardFiles() {
-    return this.call("clipboard_files");
-  }
-  readTextFile(path: string) {
-    return this.call("read_text_file", { path });
-  }
   async confirm(message: string, options: ConfirmOptions): Promise<boolean> {
     const { ask } = await import("@tauri-apps/plugin-dialog");
     return ask(message, { title: options.title ?? t("backend-backend-tine"), kind: "warning", okLabel: options.okLabel, cancelLabel: options.cancelLabel });
@@ -819,26 +480,8 @@ class TauriBackend implements Backend {
     const res = await open({ directory: true, multiple: false, title: title ?? t("backend-backend-open-graph-folder"), defaultPath });
     return typeof res === "string" ? res : null;
   }
-  revealExport(path: string) { return this.call("reveal_export", { path }); }
-  readCssFile(global: boolean) { return this.call("read_css_file", { global }); }
-  saveCssFile(global: boolean, text: string, revision: string | null) { return this.call("save_css_file", { global, text, revision }); }
-  pickGraphFolder() {
-    return this.call("pick_graph_folder");
-  }
   prepareGraphFolder(path: string): Promise<PreparedGraphFolder> {
     return this.call<PreparedGraphFolder>("prepare_graph_folder", { path });
-  }
-  capturePhoto() {
-    return this.call("capture_photo");
-  }
-  startRecording() {
-    return this.call("start_recording");
-  }
-  stopRecording() {
-    return this.call("stop_recording");
-  }
-  cancelRecording() {
-    return this.call("cancel_recording");
   }
   async pickFile(): Promise<string | null> {
     const { open } = await import("@tauri-apps/plugin-dialog");
@@ -895,9 +538,6 @@ class TauriBackend implements Backend {
     }
     return invoke<void>("copy_image_to_clipboard", bytes);
   }
-  readHighlights(pdf: string) {
-    return this.call("read_highlights", { pdf });
-  }
   openPdf(pdf: string, label: string, bindingGeneration: number) {
     return this.assetCall("open_pdf", { pdf, label }, bindingGeneration);
   }
@@ -923,7 +563,6 @@ class TauriBackend implements Backend {
   onGraphChanged(cb: (c: GraphChange) => void) { return this.on("graph-changed", cb); }
   onOwnerFlushRequest(cb: (request: { id: number; page: string; all?: boolean; binding_generation: number }) => void) { return this.on("owner-flush-request", cb); }
   onOwnerPageRenamed(cb: (rename: import("./types").OwnerPageRename) => void) { return this.on("owner-page-renamed", cb); }
-  ownerFlushAnswer(id: number, saved: boolean, bindingGeneration: number) { return this.call("owner_flush_answer", { id, saved, bindingGeneration }); }
   onGraphChangedBulk(cb: (bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }) => void) { return this.on("graph-changed-bulk", cb); }
   async onGraphWatchStatus(cb: (status: { refused: boolean; message: string; binding_generation?: number }) => void) {
     const [a, b] = await Promise.all([true, false].map((refused) => this.on<{ message: string }>(`graph-watch-${refused ? "refused" : "restored"}`, (p) => cb({ ...p, refused }))));
@@ -934,104 +573,9 @@ class TauriBackend implements Backend {
   onAssetChanged(cb: (batch: AssetChangedBatch) => void) { return this.on("asset-changed", cb); }
   onGraphConfigChanged(cb: (change: GraphConfigChange) => void) { return this.on("graph-config-changed", cb); }
   onCustomCssChanged(cb: (change: CustomCssChange) => void) { return this.on("graph-custom-css-changed", cb); }
-  editCustomCss() { return this.call("edit_custom_css"); }
-  editGlobalCss() { return this.call("edit_global_css"); }
-  gitAutocommitStatus() {
-    return this.call("git_autocommit_status");
-  }
-  getPageChanges(pageKey: string, path: string, currentText: string) {
-    return this.call("get_page_changes", { pageKey, path, currentText });
-  }
-  getPageLastChanged(path: string, currentText: string) {
-    return this.call("get_page_last_changed", { path, currentText });
-  }
-  markPageSeen(pageKey: string, path: string) {
-    return this.call("mark_page_seen", { pageKey, path });
-  }
-  markGraphSeen() {
-    return this.call("mark_graph_seen");
-  }
-  forgetSeenState() {
-    return this.call("forget_seen_state");
-  }
-  setGitAutocommit(policy: Policy, intervalMinutes: number) {
-    return this.call("set_git_autocommit", { policy, intervalMinutes });
-  }
-  gitSyncNow() {
-    return this.call("git_sync_now");
-  }
-  gitDisableLineEndings() {
-    return this.call("git_disable_line_endings");
-  }
-  gitRemoveStaleLock(token: string) {
-    return this.call("git_remove_stale_lock", { token });
-  }
-  gitSyncNotice() {
-    return this.call("git_sync_notice");
-  }
-  gitSignIn(username: string, token: string) {
-    return this.call("git_sign_in", { username, token });
-  }
-  gitSignOut() {
-    return this.call("git_sign_out");
-  }
-  gitAppLifecycle(foreground: boolean) {
-    return this.call("git_app_lifecycle", { foreground });
-  }
-  getBackupKeep() {
-    return this.call("get_backup_keep");
-  }
-  setBackupKeep(keep: number) {
-    return this.call("set_backup_keep", { keep });
-  }
-  getCaptureEnterFiles() {
-    return this.call("get_capture_enter_files");
-  }
-  setCaptureEnterFiles(value: boolean) {
-    return this.call("set_capture_enter_files", { value });
-  }
-  getLinkFirstMatch() {
-    return this.call("get_link_first_match");
-  }
-  getWatchMode() {
-    return this.call("get_watch_mode");
-  }
-  setWatchMode(mode: string) {
-    return this.call("set_watch_mode", { mode });
-  }
-  listBackups() {
-    return this.call("list_backups");
-  }
-  deleteOldBackups(id: string) {
-    return this.call("delete_old_backups", { id });
-  }
   restoreBackup(id: string, _kind: "replace-page", consumedLastId: number) {
     return this.call(
       "restore_backup", { id, consumedLastId });
-  }
-  loadSession() {
-    return this.call("load_session");
-  }
-  saveSession(data: string) {
-    return this.call("save_session", { data });
-  }
-  loadWorkspaces() {
-    return this.call("load_workspaces");
-  }
-  saveWorkspaces(data: string) {
-    return this.call("save_workspaces", { data });
-  }
-  gpuEnv() {
-    return this.call("gpu_env");
-  }
-  takeDataHomeFallbackNotice() {
-    return this.call("take_data_home_fallback_notice");
-  }
-  debugInfo() {
-    return this.call("debug_info");
-  }
-  debugLog(line: string) {
-    return this.call("debug_log", { line });
   }
   diagnosticReport(buildCommit: string, buildTime: string) {
     return this.call("diagnostic_report", { buildCommit, buildTime, renderer: renderStallSnapshot() });
@@ -1043,60 +587,9 @@ class TauriBackend implements Backend {
     clearRenderStalls();
     return this.call("clear_diagnostics");
   }
-  createGraphVerification(operationId: string) { return this.call("create_graph_verification", { operationId }); }
-  cancelGraphVerification(operationId: string) { return this.call("cancel_graph_verification", { operationId }); }
-  saveGraphVerificationReport(text: string) { return this.call("save_graph_verification_report", { text }); }
   onGraphVerificationProgress(cb: (progress: GraphVerificationProgress) => void) { return this.on("graph-verification-progress", cb); }
-  diagnosticSessionActive(active: boolean) {
-    return this.call("diagnostic_session_active", { active });
-  }
   diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields: DiagnosticFrontendFields = {}) {
     return this.call("diagnostic_frontend_event", { kind, ...fields });
-  }
-  localClock() {
-    return this.call("local_clock");
-  }
-  appArchitecture() {
-    return this.call("app_architecture");
-  }
-  watcherLatencyRecent() {
-    return this.call("watcher_latency_recent");
-  }
-  getSmoothScroll() {
-    return this.call("get_smooth_scroll");
-  }
-  getAppBool(key: string, fallback: boolean) {
-    return this.call("get_app_bool", { key, default: fallback });
-  }
-  setAppBool(key: string, value: boolean) {
-    return this.call("set_app_bool", { key, value });
-  }
-  defenderHint() {
-    return this.call("defender_hint");
-  }
-  dismissDefenderHint() {
-    return this.call("dismiss_defender_hint");
-  }
-  addDefenderExclusion() {
-    return this.call("add_defender_exclusion");
-  }
-  getAppString(key: string, fallback: string) {
-    return this.call("get_app_string", { key, default: fallback });
-  }
-  setAppString(key: string, value: string | null) {
-    return this.call("set_app_string", { key, value });
-  }
-  setUiLocale(locale: string) {
-    return this.call("set_ui_locale", { locale });
-  }
-  applySpellcheck(enabled: boolean, languages: string[]) {
-    return this.call("apply_spellcheck", { enabled, languages });
-  }
-  listSpellcheckDictionaries() {
-    return this.call("list_spellcheck_dictionaries", {});
-  }
-  setSmoothScroll(value: boolean) {
-    return this.call("set_smooth_scroll", { value });
   }
 }
 

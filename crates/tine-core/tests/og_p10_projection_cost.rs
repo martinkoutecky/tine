@@ -1,5 +1,5 @@
 //! I-25: parser-owned edit regions must not enlarge every retained block.
-use tine_core::doc::{DocBlock, Document};
+use tine_text::doc::{DocBlock, Document};
 
 #[test]
 fn retained_blocks_keep_edit_regions_out_of_the_inline_read_projection() {
@@ -31,7 +31,7 @@ fn retained_blocks_keep_edit_regions_out_of_the_inline_read_projection() {
 
 #[test]
 fn region_storage_does_not_change_document_serialization() {
-    let document = tine_core::doc::parse("- body\n  status:: present\n- plain\n");
+    let document = tine_text::doc::parse("- body\n  status:: present\n- plain\n");
     let bytes = serde_json::to_vec(&document).unwrap();
     for block in &document.roots {
         block.projection();

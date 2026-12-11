@@ -7,7 +7,6 @@
 // store's write paths beyond one page's text are refused.
 import { filePref } from "./prefs";
 import type { Backend, DiagnosticFrontendKind, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
-import type { ConfirmOptions } from "./backendInterface";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";
@@ -116,7 +115,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async listInstalledPlugins() {
       return mockPlugins.map((plugin) => ({ ...plugin }));
     },
-    async installPlugin(manifestJson: string, wasm: Uint8Array) {
+    async installPlugin(manifestJson, wasm) {
       const manifest = JSON.parse(manifestJson) as { id: string; version: string };
       const key = `${manifest.id}@${manifest.version}`;
       mockPluginEntries.set(key, wasm.slice());
@@ -131,7 +130,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockPlugins.push(record);
       return { ...record };
     },
-    async uninstallPlugin(id: string, version: string) {
+    async uninstallPlugin(id, version) {
       const index = mockPlugins.findIndex((record) => {
         const manifest = JSON.parse(record.manifest_json) as { id: string; version: string };
         return manifest.id === id && manifest.version === version;
@@ -143,12 +142,12 @@ export function mockBackend(options: MockOptions = {}): Backend {
         delete mockAppStrings[filePref("pluginSettings", id).key];
       }
     },
-    async readPluginEntry(id: string, version: string) {
+    async readPluginEntry(id, version) {
       const entry = mockPluginEntries.get(`${id}@${version}`);
       if (!entry) throw new Error("plugin version is not installed");
       return entry.slice();
     },
-    async setPluginEnabled(id: string, version: string, enabled: boolean) {
+    async setPluginEnabled(id, version, enabled) {
       for (const record of mockPlugins) {
         const manifest = JSON.parse(record.manifest_json) as { id: string; version: string };
         if (manifest.id === id) {
@@ -221,7 +220,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async queryOgExpressible() {
       return false;
     },
-    async printQuery(): Promise<never> {
+    async printQuery(): ReturnType<Backend["printQuery"]> {
       const { QueryPrintRefusedError } = await import("./queryPrintRefusal");
       throw new QueryPrintRefusedError("not_applicable", null);
     },
@@ -238,7 +237,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       const type = name.toLowerCase().endsWith(".wav") ? "audio/wav" : "application/octet-stream";
       return URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type }));
     },
-    async readLocalImage(_path: string): Promise<Uint8Array> {
+    async readLocalImage(_path) {
       // The mock has no filesystem; local-file images never resolve here.
       return new Uint8Array();
     },
@@ -246,7 +245,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockAssets[name] = bytes;
       return name;
     },
-    async readClipboardImage(): Promise<Uint8Array | null> {
+    async readClipboardImage() {
       return null; // no OS clipboard in the browser mock
     },
     async importAsset(path, name) {
@@ -297,29 +296,29 @@ export function mockBackend(options: MockOptions = {}): Backend {
     ...mockConflictApi,
     ...mockQuickShareCommands,
     ...mockGitCommands,
-    async onConflictsChanged(): Promise<() => void> {
+    async onConflictsChanged() {
       return () => {};
     },
-    async confirm(message: string, _options: ConfirmOptions): Promise<boolean> {
+    async confirm(message, _options) {
       // The browser/test env has a working global confirm (unlike the WebKitGTK
       // app), so defer to it. Read it off globalThis so test stubs (vi.stubGlobal)
       // are honoured.
       const c = (globalThis as { confirm?: (m?: string) => boolean }).confirm;
       return typeof c === "function" ? c(message) : true;
     },
-    async revealExport(_path: string) {},
+    async revealExport(_path) {},
     async readCssFile(_global) { return { text: "", revision: null }; },
     async saveCssFile(_global, text, _revision) { return text; },
-    async pickFolder(_title?: string, _defaultPath?: string): Promise<string | null> {
+    async pickFolder(_title?, _defaultPath?) {
       return null; // no native dialog in the browser mock
     },
     async pickGraphFolder() {
       return { status: "cancelled" as const };
     },
-    async prepareGraphFolder(_path: string) {
+    async prepareGraphFolder(_path) {
       return { status: "ready" as const, location: "local" as const };
     },
-    async pickFile(): Promise<string | null> {
+    async pickFile() {
       return null;
     },
     async capturePhoto() {
@@ -334,14 +333,14 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async cancelRecording() {
       return { status: "cancelled" as const };
     },
-    async writeText(text: string): Promise<void> {
+    async writeText(text) {
       try {
         await navigator.clipboard.writeText(text);
       } catch {
         // ignore
       }
     },
-    async writeRich(text: string, _html: string): Promise<void> {
+    async writeRich(text, _html) {
       try {
         await navigator.clipboard.writeText(text);
       } catch {
@@ -349,24 +348,24 @@ export function mockBackend(options: MockOptions = {}): Backend {
       }
     },
     async copyAssetFileToClipboard() { return false; },
-    async copyImageToClipboard(): Promise<void> {},
-    async onGraphChanged(): Promise<() => void> {
+    async copyImageToClipboard() {},
+    async onGraphChanged() {
       return () => {}; // no external watcher in the browser mock
     },
-    async onAssetChanged(): Promise<() => void> { return () => {}; },
-    async onGraphConfigChanged(): Promise<() => void> { return () => {}; },
-    async onCustomCssChanged(): Promise<() => void> { return () => {}; },
+    async onAssetChanged() { return () => {}; },
+    async onGraphConfigChanged() { return () => {}; },
+    async onCustomCssChanged() { return () => {}; },
     async editGlobalCss() {},
     async editCustomCss() {},
     async getBackupKeep() {
       return filePref("backup_keep").defaultValue;
     },
     async setBackupKeep() {},
-    async getCaptureEnterFiles(): Promise<boolean> {
+    async getCaptureEnterFiles() {
       return filePref("capture_enter_files").defaultValue;
     },
-    async setCaptureEnterFiles(): Promise<void> {},
-    async getLinkFirstMatch(): Promise<boolean> {
+    async setCaptureEnterFiles() {},
+    async getLinkFirstMatch() {
       return filePref("link_first_match").defaultValue;
     },
     async getWatchMode() {
@@ -411,15 +410,15 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async takeDataHomeFallbackNotice() {
       return null;
     },
-    async getSmoothScroll(): Promise<boolean> {
+    async getSmoothScroll() {
       return filePref("smooth_scroll").defaultValue;
     },
-    async setSmoothScroll(_value: boolean): Promise<void> {},
-    async getAppBool(key: string, fallback: boolean): Promise<boolean> {
+    async setSmoothScroll(_value) {},
+    async getAppBool(key, fallback) {
       const v = mockAppBools[key];
       return v === undefined ? fallback : v;
     },
-    async setAppBool(key: string, value: boolean): Promise<void> {
+    async setAppBool(key, value) {
       mockAppBools[key] = value;
     },
     async defenderHint() {
@@ -429,7 +428,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async addDefenderExclusion() {
       return { outcome: "declined" as const };
     },
-    async getAppString(key: string, fallback: string): Promise<string> {
+    async getAppString(key, fallback) {
       const v = mockAppStrings[key];
       return v === undefined ? fallback : v;
     },
@@ -452,7 +451,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async cancelGraphVerification() {},
     async saveGraphVerificationReport() { return false; },
-    async onGraphVerificationProgress(): Promise<() => void> { return () => {}; },
+    async onGraphVerificationProgress() { return () => {}; },
     async diagnosticSessionActive() { /* no session marker in the mock */ },
     async diagnosticFrontendEvent(kind) { mockDiagnostics.push(kind); },
     async localClock() {

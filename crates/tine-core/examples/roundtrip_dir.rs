@@ -2,7 +2,7 @@
 //! mismatches. Usage: cargo run -p tine-core --example roundtrip_dir -- <dir>
 
 use std::path::Path;
-use tine_core::doc;
+use tine_text::doc;
 
 fn main() {
     let dir = std::env::args().nth(1).expect("usage: roundtrip_dir <dir>");

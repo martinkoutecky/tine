@@ -15,7 +15,7 @@
 use super::*;
 use persistent::EntryListParts;
 use tine_base::format::Format;
-use tine_core::doc::{CheckpointBlock, CheckpointBlocks};
+use tine_text::doc::{CheckpointBlock, CheckpointBlocks};
 mod block_index;
 use block_index::BlockIndexState;
 
