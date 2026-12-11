@@ -129,7 +129,7 @@ for the recursive grid).
 Geometry lives in **`property::` lines on the parent + the outline structure
 itself.** OG renders these as harmless properties (Tine already hides selected
 props, `Block.tsx:92-98`). The on-disk format expresses only a tree
-(`crates/tine-core/src/doc.rs:434-453`); we never exceed that.
+(`crates/tine-text/src/doc.rs`); we never exceed that.
 
 ### 3.1 Config property names (DECIDED — OG-safe, from the OG-source study)
 See `subagent-tasks/notes/brainstorm-og-property-safety.md`. All grid config lives
@@ -558,7 +558,7 @@ Grounded facts (code study, Jul 3 2026):
 | lazy load + paced warm | `model.rs:373-400` (`Graph::open`), `:1322-1347` (`with_pages`), `:1351-1411` (`warm_cache`) | layer-A cost model; first query pays the cache build |
 | scoped query invalidation | `query.rs:286-300` | the reuse point for incremental facet indices (v2-if-measured) |
 | store mutation choke point | `store.ts` mutators (~10 fns, all via `setDoc`+`markDirty`) | clean hook for any frontend-side index maintenance |
-| serialize (tree-only) | `crates/tine-core/src/doc.rs:434-453` | the round-trip boundary |
+| serialize (tree-only) | `crates/tine-text/src/doc.rs` | the round-trip boundary |
 | build flag | `--features custom-protocol` | release build (see `tine-release-build` memory) |
 
 ---

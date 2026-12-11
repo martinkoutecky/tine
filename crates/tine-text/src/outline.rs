@@ -1,8 +1,8 @@
 //! The page-outline authority: which physical lines of a Markdown or Org page
 //! open a block, and at which structural level.
 //!
-//! The physical layer of the page is `tine_text::Layout` (lsdoc's outline
-//! read once, under the bound of `tine_text::bound`): which bytes are which
+//! The physical layer of the page is `crate::Layout` (lsdoc's outline
+//! read once, under the bound of `crate::bound`): which bytes are which
 //! block's layout, text and breaks. This module builds the block forest and
 //! the reader's [`SourceMap`] from it; a refused page has no blocks (the
 //! whole text is the pre-block). `doc::parse` and `org::parse_org` build every
@@ -12,7 +12,7 @@
 //! Cost: one lsdoc outline parse of the page, O(page bytes), plus O(lines).
 
 use crate::doc::DocBlock;
-use tine_text::{Format, Layout, Refusal, Slot};
+use crate::{Format, Layout, Refusal, Slot};
 
 #[cfg(feature = "test-counters")]
 thread_local! {
@@ -20,20 +20,20 @@ thread_local! {
 }
 
 /// Where the reader took its answer from (`doc::read_native_page`): the
-/// physical layer it read ([`tine_text::Layout`], whose answers it derefs to)
+/// physical layer it read ([`crate::Layout`], whose answers it derefs to)
 /// and how many of its lines are the pre-block. LF, CRLF and lone-CR lines
 /// share line indices, so offsets in the reader's LF text map to native bytes
 /// by line.
 #[derive(Debug)]
 pub struct SourceMap {
-    page: tine_text::Layout,
+    page: crate::Layout,
     /// Lines of the pre-block.
     pre_block: usize,
 }
 
 impl std::ops::Deref for SourceMap {
-    type Target = tine_text::Layout;
-    fn deref(&self) -> &tine_text::Layout {
+    type Target = crate::Layout;
+    fn deref(&self) -> &crate::Layout {
         &self.page
     }
 }
@@ -59,7 +59,7 @@ impl SourceMap {
 /// The physical layer of `text` with one block per header line, or why the
 /// page has none. One bounded lsdoc outline parse, O(page bytes).
 pub(crate) fn page(text: &str, format: Format) -> Result<Layout, Refusal> {
-    page_lf(text, &tine_text::lf_form(text), format)
+    page_lf(text, &crate::lf_form(text), format)
 }
 
 /// [`page`] for a caller holding `lf`, the LF form of `text`.
@@ -84,7 +84,7 @@ pub(crate) fn page_or_preamble(text: &str, lf: &str, format: Format) -> Layout {
 
 /// The block-opening lines of `text`, in source order. `Err` names why no
 /// outline is representable.
-pub(crate) fn headers(text: &str, format: Format) -> Result<Vec<Slot>, Refusal> {
+pub fn headers(text: &str, format: Format) -> Result<Vec<Slot>, Refusal> {
     page(text, format).map(|page| page.slots().to_vec())
 }
 
@@ -92,13 +92,13 @@ pub(crate) fn headers(text: &str, format: Format) -> Result<Vec<Slot>, Refusal> 
 /// there is none or the outline is not representable: `doc::parse`/
 /// `org::parse_org` then read the whole text as the preamble. Silent (the
 /// page parse reports refusals).
-pub(crate) fn first_header_start(text: &str, format: Format) -> Option<usize> {
+pub fn first_header_start(text: &str, format: Format) -> Option<usize> {
     page(text, format).ok()?.block_start(0)
 }
 
 /// Headers, or none (with a diagnostic) when the outline is not representable.
 pub(crate) fn headers_or_none(text: &str, format: Format) -> Vec<Slot> {
-    page_or_preamble(text, &tine_text::lf_form(text), format)
+    page_or_preamble(text, &crate::lf_form(text), format)
         .slots()
         .to_vec()
 }
@@ -140,7 +140,7 @@ fn build_tree(flat: Vec<(u32, DocBlock)>) -> Vec<DocBlock> {
 /// Whether lsdoc reads `line`, alone, as an unbulleted Markdown heading.
 pub(crate) fn is_unbulleted_heading_line(line: &str) -> bool {
     !line.contains(['\n', '\r'])
-        && tine_text::bound::parse_outline_bounded(line, false).is_some_and(|events| {
+        && crate::bound::parse_outline_bounded(line, false).is_some_and(|events| {
             matches!(events.as_slice(), [only]
                 if only.kind == lsdoc::OutlineHeaderKind::MarkdownUnbulletedAtxHeading
                     && only.header_start == 0)

@@ -46,7 +46,7 @@ impl MemoryGraph {
 type MemoryFile = (String, Arc<Vec<u8>>);
 
 /// A file change and, for a write, the document its bytes serialize.
-type PreparedChange = (String, Option<Vec<u8>>, Option<tine_core::doc::Document>);
+type PreparedChange = (String, Option<Vec<u8>>, Option<tine_text::doc::Document>);
 
 impl WholeGraph {
     /// The whole-graph view of only `pages` under this view's effective config,
@@ -57,7 +57,7 @@ impl WholeGraph {
     /// Refuses invalid memory-graph paths with `InvalidInput`.
     pub fn subgraph(
         &self,
-        pages: Vec<(String, Arc<tine_core::doc::Document>)>,
+        pages: Vec<(String, Arc<tine_text::doc::Document>)>,
         retain_sources: bool,
     ) -> io::Result<(WholeGraph, tine_core::model::GraphMeta, Vec<MemoryFile>)> {
         let times = self.graph.observed_page_mtimes();
@@ -245,9 +245,9 @@ impl WholeGraph {
                 let document = prepared.or_else(|| {
                     let text = std::str::from_utf8(bytes?).ok()?;
                     let (parsed, _) =
-                        tine_core::doc::parse_page(Format::from_path(&path), text, false);
+                        tine_text::doc::parse_page(Format::from_path(&path), text, false);
                     let kept = graph.kept_row(&path, &parsed).flatten();
-                    Some(kept.map_or(parsed, |row| tine_core::doc::Document::clone(&row)))
+                    Some(kept.map_or(parsed, |row| tine_text::doc::Document::clone(&row)))
                 });
                 let file_set_changed = kind != ChangeKind::Modified;
                 let entry = graph.transaction_publish_page_inner(

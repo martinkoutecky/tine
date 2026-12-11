@@ -104,7 +104,7 @@ pub(crate) fn file_stem_spelling(
     let spelling = tine_names::encode_page_name(to, names);
     let candidate = format!("{}{}{}", &node[..run.start], spelling, &node[run.end..]);
     let reading = |text: &str| {
-        let mut block = crate::doc::DocBlock::new(text);
+        let mut block = tine_text::doc::DocBlock::new(text);
         block.set_org(true);
         block
             .projection()
@@ -165,7 +165,7 @@ fn reads_reference_inner(
     range: Option<Range<usize>>,
     inner: Option<&[(&str, &str)]>,
 ) -> bool {
-    let mut block = crate::doc::DocBlock::new(node);
+    let mut block = tine_text::doc::DocBlock::new(node);
     block.set_org(org);
     let source = block.read_for_rename();
     let mut references = source.explicit.iter().filter(|r| {

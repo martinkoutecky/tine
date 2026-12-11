@@ -1,6 +1,6 @@
 use super::*;
 use crate::page_host::drafts;
-use crate::{host_write, Day, SaveBase};
+use crate::{feature_refusal, host_write, Day, SaveBase};
 
 const PATH: &str = "pages/Planning.md";
 const BASE: &str = "- previously saved\n";
@@ -237,8 +237,11 @@ fn assert_recovered_text_is_preserved(existing: bool, ownership: DraftOwnership)
         || Ok(Some(op.clone())),
     )
     .unwrap_err();
-    assert_eq!(host_write::unsaved_page(&error), Some(&PageId::from(PATH)));
-    assert!(!host_write::draft_failed(&error));
+    assert_eq!(
+        feature_refusal::unsaved_page(&error),
+        Some(&PageId::from(PATH))
+    );
+    assert!(!feature_refusal::draft_failed(&error));
     assert!(!live.root.join(PATH).exists());
     let after = physical_drafts(&live);
     assert_eq!(

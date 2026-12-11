@@ -5,17 +5,37 @@
 //! Ephemeral, one outline read, O(file bytes + reader projections), no I/O or
 //! retained cache.
 use super::{Document, SourceMap};
+use crate::block_regions;
 use crate::page_properties;
+use crate::property_keys::{fold_property_key, is_page_alias_property_key};
+use crate::{page_header, reference_evidence};
 use std::{collections::HashMap, ops::Range};
-use tine_text::block_regions;
-use tine_text::property_keys::{fold_property_key, is_page_alias_property_key};
-use tine_text::{page_header, reference_evidence};
 
 /// Reset and return actual outline-reader calls on this thread, for downstream
 /// operation cost tests (including reads outside the native adapter).
 #[cfg(feature = "test-counters")]
 pub fn take_outline_reads() -> usize {
     crate::outline::READS.with(|n| n.replace(0))
+}
+
+/// Test oracle for native ranges from the outline authority. Merge inputs use
+/// their already-read native description; this independent entry remains for
+/// reader-coordinate tests. Tuples are (block, content start, level, indent).
+#[cfg(any(test, feature = "test-faults"))]
+pub fn physical_outline(
+    text: &str,
+    is_org: bool,
+) -> Vec<(std::ops::Range<usize>, usize, u32, usize)> {
+    let format = crate::block_text::text_format(is_org);
+    let page = crate::outline::page(text, format)
+        .unwrap_or_else(|_| crate::Layout::preamble_only(text, format));
+    (page.slots().iter().enumerate())
+        .map(|(i, h)| {
+            let start = page.block_start(i).unwrap();
+            let end = page.block_start(i + 1).unwrap_or(text.len());
+            (start..end, start + h.prefix, h.level, h.dedent)
+        })
+        .collect()
 }
 
 /// One physical file: the reader's document, its source map and its header.
@@ -97,7 +117,8 @@ impl NativeDocument {
         )
     }
 
-    pub(crate) fn from_read(text: &str, org: bool, document: Document, map: SourceMap) -> Self {
+    /// Build native header coordinates from an existing document and source map.
+    pub fn from_read(text: &str, org: bool, document: Document, map: SourceMap) -> Self {
         Self::from_read_members(text, org, document, map, false)
     }
 
@@ -265,7 +286,7 @@ impl NativeDocument {
                         .get(cursor)
                         .filter(|&&(open, _)| at.is_some_and(|at| open <= at))
                         .map(|_| cursor),
-                    blank: tine_text::text_trace::blank(&text[content.clone()]),
+                    blank: crate::text_trace::blank(&text[content.clone()]),
                     unterminated_end: map.end(i),
                     declaration: content.start
                         ..content.start + text[content.clone()].trim_end().len(),

@@ -1,8 +1,8 @@
 //! `line_terminator` reads a line's terminator where the one line lexer
-//! (`tine_text::Layout`) ends the line, and the reader's normalization keeps
+//! (`crate::Layout`) ends the line, and the reader's normalization keeps
 //! the same lines.
 use super::{line_terminator, normalize_line_endings};
-use tine_text::{Format, Layout};
+use crate::{Format, Layout};
 
 #[test]
 fn line_terminators_are_the_lexers_breaks() {

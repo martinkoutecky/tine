@@ -3,14 +3,12 @@
 //! Each refusal's in-scope scenario: `docs/storage-contract.md` I-8, row
 //! `tine-store::host_write`.
 
+use crate::feature_refusal::{busy, capitalized, feature_refusal, FeatureRefusal};
 use crate::io_error::{retry_on_conflict, why_error, CheckRefused, MergeRefused, RealizationError};
 use crate::{ApplyRefusal, HostOp, Input, PageHost};
 use std::borrow::Cow;
 use std::io;
 use tine_names::PageId;
-
-#[path = "host_write_messages.gen.rs"]
-mod messages;
 
 /// The pages among `files`, for a writer whose key set is its arguments.
 pub fn pages<'a>(
@@ -21,84 +19,6 @@ pub fn pages<'a>(
         .into_iter()
         .filter_map(|file| store.as_page(file))
         .collect()
-}
-
-/// The host is busy. Supply the operation's name when the caller knows it.
-pub fn busy(operation: Option<&'static str>) -> io::Error {
-    io::Error::new(io::ErrorKind::WouldBlock, FeatureRefusal::Busy(operation))
-}
-
-/// An unsaved-input diagnostic for the CLI. A graph-wide flush may have
-/// no page label. Formats the supplied label without reading the graph.
-pub fn unsaved_in_app(page: Option<&str>) -> String {
-    std::fmt::from_fn(|f| messages::unsaved_in_app(f, page)).to_string()
-}
-
-/// Unsaved input refused a rename; keep the chosen page label for the window.
-pub fn rename_unsaved(name: String) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::WouldBlock,
-        FeatureRefusal::RenameUnsaved(name),
-    )
-}
-
-/// Keep the feature refusal's type for callers that know more about the page.
-#[derive(Debug)]
-enum FeatureRefusal {
-    Replan,
-    Busy(Option<&'static str>),
-    PlanningBusy(String),
-    Unsaved {
-        participant: PageId,
-        spelling: PageId,
-    },
-    RenameUnsaved(String),
-    DraftFailed(&'static str),
-}
-
-impl std::fmt::Display for FeatureRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Replan => f.write_str("concurrent graph write"),
-            Self::Busy(operation) => messages::busy(f, *operation),
-            Self::PlanningBusy(message) => f.write_str(message),
-            Self::Unsaved { spelling, .. } => messages::unsaved(f, spelling.as_str(), false),
-            Self::RenameUnsaved(page) => messages::unsaved(f, page, true),
-            Self::DraftFailed(what) => write!(
-                f,
-                "{} could not be recorded; nothing changed.",
-                capitalized(what)
-            ),
-        }
-    }
-}
-impl std::error::Error for FeatureRefusal {}
-
-fn feature_refusal(error: &io::Error) -> Option<&FeatureRefusal> {
-    error.get_ref()?.downcast_ref()
-}
-
-/// The operation was refused because its draft could not be recorded.
-pub fn draft_failed(error: &io::Error) -> bool {
-    matches!(feature_refusal(error), Some(FeatureRefusal::DraftFailed(_)))
-}
-
-/// The feature operation's own page ID for the refused participant.
-pub fn unsaved_page(error: &io::Error) -> Option<&PageId> {
-    match feature_refusal(error) {
-        Some(FeatureRefusal::Unsaved { participant, .. }) => Some(participant),
-        _ => None,
-    }
-}
-
-/// Contextualize a rename's host refusal. Fetch the page label only when the
-/// host reports unsaved input. All other errors pass through.
-pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
-    match feature_refusal(&error) {
-        Some(FeatureRefusal::Busy(_) | FeatureRefusal::PlanningBusy(_)) => busy(Some("rename")),
-        Some(FeatureRefusal::Unsaved { spelling, .. }) => unsaved(spelling.as_str()),
-        _ => error,
-    }
 }
 
 /// Preflight conflicts consume the same bounded retry as admission's Changed.
@@ -282,17 +202,10 @@ pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
     Some(json!({"kind": kind, "file": merge.file}))
 }
 
-fn capitalized(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::feature_refusal::{rename_refusal, rename_unsaved, unsaved_page};
 
     #[test]
     fn incomplete_spelling_reports_entry_first_changes_and_an_ordinary_retry() {

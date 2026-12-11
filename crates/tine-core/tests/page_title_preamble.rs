@@ -87,8 +87,8 @@ fn title_follows_the_model_preamble_and_a_streamed_prefix_agrees() {
             "streamed prefix {prefix:?} of {text:?}"
         );
         let model_pre = match format {
-            Format::Md => tine_core::doc::parse(text).pre_block,
-            Format::Org => tine_core::org::parse_org(text).pre_block,
+            Format::Md => tine_text::doc::parse(text).pre_block,
+            Format::Org => tine_text::org::parse_org(text).pre_block,
         };
         if expected.is_some() {
             assert!(

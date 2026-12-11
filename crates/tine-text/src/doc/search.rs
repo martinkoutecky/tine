@@ -53,14 +53,14 @@ impl SearchProjection {
 }
 
 fn hidden(key: &str, configured: &[String]) -> bool {
-    let key = tine_text::property_keys::fold_property_key(key);
+    let key = crate::property_keys::fold_property_key(key);
     // OG 6e7afa8eb: util/property.cljs built-in-properties aliases the HIDDEN
     // set, not editable-built-in-properties. Tine additionally hides tine.*.
     key.starts_with("tine.")
-        || tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
+        || crate::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
         || configured
             .iter()
-            .any(|k| tine_text::property_keys::fold_property_key(k.trim_start_matches(':')) == key)
+            .any(|k| crate::property_keys::fold_property_key(k.trim_start_matches(':')) == key)
 }
 
 impl DocBlock {
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn search_hides_og_registered_builtins_and_keeps_editable_ones() {
-        for key in tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS
+        for key in crate::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS
             .iter()
             .chain(
                 [

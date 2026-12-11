@@ -7,7 +7,7 @@
 //! app's `orderedListMarker` (`src/document/edits/properties.ts`).
 
 use super::esc;
-use tine_core::doc::DocBlock;
+use tine_text::doc::DocBlock;
 
 /// The header-line facet chrome that precedes a block's body text: the task
 /// checkbox + marker badge and the `[#A]` priority badge (matches the app's Block header).

@@ -1,7 +1,7 @@
 //! Search subscriptions classify only changed parsed documents, with the same
 //! compiled name/visible-content predicates as execution. No graph scan or I/O.
 use super::*;
-use tine_core::doc::Document;
+use tine_text::doc::Document;
 
 impl QueryPlan {
     /// A matching page can change its displayed properties/order; a document

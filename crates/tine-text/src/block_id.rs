@@ -263,46 +263,4 @@ mod tests {
     fn a_block_id_stays_three_words_with_no_heap_for_a_uuid() {
         assert!(std::mem::size_of::<BlockId>() <= 24);
     }
-
-    #[test]
-    fn authored_ids_keep_exact_bytes_through_document_and_dto_round_trips() {
-        for id in [
-            "aaaaaaaa-0000-4000-8000-000000000001",
-            "AAAAAAAA-0000-4000-8000-000000000001",
-            "aaaaaaaa000040008000000000000001",
-            "urn:uuid:aaaaaaaa-0000-4000-8000-000000000001",
-            "authored-key-é",
-        ] {
-            for org in [false, true] {
-                let source = if org {
-                    format!("* body\n:PROPERTIES:\n:ID: {id}\n:END:\n")
-                } else {
-                    format!("- body\n  id:: {id}\n")
-                };
-                for source in [source.clone(), source.replace('\n', "\r\n")] {
-                    let mut doc = if org {
-                        crate::org::parse_org(&source)
-                    } else {
-                        crate::doc::parse(&source)
-                    };
-                    doc.roots[0].uuid = BlockId::from(id);
-                    let dto = crate::projection::block_to_dto(&doc.roots[0]);
-                    assert_eq!(dto.id, id);
-                    doc.roots[0] = crate::projection::dto_block_to_doc(&dto, org);
-                    assert_eq!(doc.roots[0].property("id").as_deref(), Some(id));
-                    let output = if org {
-                        crate::org::serialize_org_detect(&doc, Some(&source))
-                    } else {
-                        crate::doc::serialize_with(
-                            &doc,
-                            &crate::doc::SerializeOpts::detect(Some(&source)),
-                        )
-                    };
-                    // This canonical serializer emits LF; guarded saves restore
-                    // the original per-block endings at the store boundary.
-                    assert_eq!(output.as_bytes(), source.replace("\r\n", "\n").as_bytes());
-                }
-            }
-        }
-    }
 }

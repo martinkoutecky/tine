@@ -256,26 +256,6 @@ pub fn rename_rewrite_recording<'f>(
 
 pub use rename::{RenameProposal, Site, SiteKind, Unrealized};
 
-/// Test oracle for native ranges from the outline authority. Merge inputs use
-/// their already-read native description; this independent entry remains for
-/// reader-coordinate tests. Tuples are (block, content start, level, indent).
-#[cfg(any(test, feature = "test-faults"))]
-pub fn physical_outline(
-    text: &str,
-    is_org: bool,
-) -> Vec<(std::ops::Range<usize>, usize, u32, usize)> {
-    let format = tine_text::block_text::text_format(is_org);
-    let page = crate::outline::page(text, format)
-        .unwrap_or_else(|_| tine_text::Layout::preamble_only(text, format));
-    (page.slots().iter().enumerate())
-        .map(|(i, h)| {
-            let start = page.block_start(i).unwrap();
-            let end = page.block_start(i + 1).unwrap_or(text.len());
-            (start..end, start + h.prefix, h.level, h.dedent)
-        })
-        .collect()
-}
-
 /// Prepare the physical span rewrite with its checked complete-text certificate
 /// and covered sites that could not be realized. O(page bytes), no I/O.
 pub fn rename_proposal<'f>(
@@ -299,8 +279,10 @@ pub fn rename_described_proposal<'f>(
     is_org: bool,
     renames: &std::collections::HashMap<String, String>,
     format: impl Into<RenameFormat<'f>>,
-) -> Result<(RenameProposal, crate::doc::native::NativeDocument), tine_text::text_trace::TraceError>
-{
+) -> Result<
+    (RenameProposal, tine_text::doc::native::NativeDocument),
+    tine_text::text_trace::TraceError,
+> {
     rename::described_proposal(
         text,
         is_org,

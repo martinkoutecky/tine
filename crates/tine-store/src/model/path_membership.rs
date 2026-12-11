@@ -26,7 +26,7 @@ fn page_names(entry: &PageEntry, doc: &Document, config: &ParseConfig) -> BTreeS
     PAGES.with(|count| count.set(count.get() + 1));
     let page = tine_core::refs::normalize(&entry.name);
     let mut names = BTreeSet::new();
-    let mut add = |block: &tine_core::doc::DocBlock, _: &PathRefCounts| {
+    let mut add = |block: &tine_text::doc::DocBlock, _: &PathRefCounts| {
         names.extend(closure_names(
             &page,
             &block.projection().refs_norm(),

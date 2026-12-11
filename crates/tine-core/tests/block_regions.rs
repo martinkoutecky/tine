@@ -458,7 +458,7 @@ fn a_swallowed_row_never_becomes_a_frontend_only_block_id() {
         format!("> quoted\ncollapsed:: true\nid:: {uuid}"),
     ] {
         let kernel = parse(&raw, false).id.map(|p| p.value);
-        let facet = tine_core::DocBlock::new(raw.clone()).property("id");
+        let facet = tine_text::DocBlock::new(raw.clone()).property("id");
         assert_eq!(kernel, facet, "{raw:?}");
     }
 }
@@ -536,7 +536,7 @@ fn fold_edits_round_trip_without_rewriting_other_rows() {
                 lines.join(nl)
             };
             let read = |raw: &str| {
-                let mut block = tine_core::DocBlock::new(raw);
+                let mut block = tine_text::DocBlock::new(raw);
                 block.set_org(org);
                 block.collapsed()
             };
@@ -580,7 +580,7 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
             .unwrap()
     };
     let swallowed = "Outside\n> Something\ncollapsed:: true";
-    let loaded = tine_core::DocBlock::new(swallowed);
+    let loaded = tine_text::DocBlock::new(swallowed);
     assert!(loaded.collapsed());
     assert_eq!(loaded.property("collapsed"), None);
     for (raw, expected) in [
@@ -605,7 +605,7 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
     ] {
         let out = set(raw, "collapsed", Some("true"));
         assert_eq!(out, expected, "{raw:?}");
-        let reopened = tine_core::DocBlock::new(out.clone());
+        let reopened = tine_text::DocBlock::new(out.clone());
         assert!(reopened.collapsed(), "{raw:?}");
         assert_eq!(
             reopened.property("collapsed").as_deref(),
@@ -635,7 +635,7 @@ fn collapsing_a_block_with_a_swallowed_row_writes_a_parser_accepted_row() {
     // A row the parser already accepts (after an id node that ends the quote) and
     // quoted/ordinary lines are not swallowed: nothing moves.
     let accepted = "> a\nid:: 11111111-1111-4111-8111-111111111111\ncollapsed:: true";
-    assert!(tine_core::DocBlock::new(accepted.to_string()).collapsed());
+    assert!(tine_text::DocBlock::new(accepted.to_string()).collapsed());
     assert_eq!(set(accepted, "collapsed", Some("true")), accepted);
     let quoted = "> a\n> collapsed:: true";
     assert_eq!(
@@ -704,7 +704,7 @@ fn a_property_added_to_a_quote_block_goes_before_the_quote() {
         let out = set(raw, key, "1");
         assert_eq!(out, expected, "{raw:?} + {key}");
         // The parser accepts the new row, and the quote text is untouched.
-        let doc = tine_core::DocBlock::new(out.clone());
+        let doc = tine_text::DocBlock::new(out.clone());
         assert_eq!(doc.property(key).as_deref(), Some("1"), "{out:?}");
     }
 }
@@ -738,7 +738,7 @@ fn a_property_added_to_a_block_opening_with_a_logbook_stays_outside_the_drawer()
             .collect()
     };
     let accepted = |raw: &str, org: bool, key: &str| {
-        let mut b = tine_core::DocBlock::new(raw.to_string());
+        let mut b = tine_text::DocBlock::new(raw.to_string());
         b.set_org(org);
         b.property(key)
     };
@@ -892,7 +892,7 @@ fn planning_never_enters_an_opening_logbook() {
         // After an empty first line: the block has no title text (GH #1012).
         assert_eq!(out, format!("{nl}SCHEDULED: <2026-10-03 Sat>{nl}{lb}"));
         // Read back as the block's schedule (inside the drawer it was not).
-        let block = tine_core::doc::DocBlock::new(out.replace("\r\n", "\n"));
+        let block = tine_text::doc::DocBlock::new(out.replace("\r\n", "\n"));
         assert!(
             block
                 .scheduled()
@@ -915,7 +915,7 @@ fn edit_exit_planning_tidy_up_hoists_above_an_opening_logbook() {
             .apply(&raw, false, Edit::NormalizePlanning)
             .unwrap();
         assert_eq!(out, format!("{nl}SCHEDULED: <2026-10-03 Sat>{nl}{lb}"));
-        let block = tine_core::doc::DocBlock::new(out.replace("\r\n", "\n"));
+        let block = tine_text::doc::DocBlock::new(out.replace("\r\n", "\n"));
         assert!(block
             .scheduled()
             .is_some_and(|date| date.contains("2026-10-03")));

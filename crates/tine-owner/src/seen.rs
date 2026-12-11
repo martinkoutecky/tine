@@ -8,8 +8,8 @@ use git2::{ErrorCode, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tine_base::format::Format;
-use tine_core::doc::{DocBlock, Document};
 use tine_pagehost::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
+use tine_text::doc::{DocBlock, Document};
 
 pub mod last_changed;
 
@@ -604,7 +604,7 @@ impl<'r> History<'r> {
             let text = self.snapshot_text(i)?;
             #[cfg(test)]
             last_changed::count(3);
-            let (mut doc, _) = tine_core::doc::parse_page(format, text, false);
+            let (mut doc, _) = tine_text::doc::parse_page(format, text, false);
             normalize(&mut doc.roots, format.is_org());
             self.docs[i] = Some(doc);
             #[cfg(test)]
@@ -1029,7 +1029,7 @@ fn changes_in(
     } else {
         #[cfg(test)]
         last_changed::count(3);
-        let (mut current, _) = tine_core::doc::parse_page(format, current_text, false);
+        let (mut current, _) = tine_text::doc::parse_page(format, current_text, false);
         normalize(&mut current.roots, format.is_org());
         let latest = &history.docs[last].as_ref().unwrap().roots;
         let working = align(latest, &current.roots, &mut history.ids);
