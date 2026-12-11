@@ -56,7 +56,7 @@ use tine_core::model::PageDto;
 
 use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
-    replace_if, trash_stamp, Withdrawal,
+    replace_if, trash_stamp, Withdrawal, WriteTarget,
 };
 use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
@@ -985,7 +985,7 @@ impl<'a> PagePlan<'a> {
         if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
             return Ok(());
         }
-        let path = self.path(file)?;
+        let path = self.path(file)?.into_path();
         let graph = &self.store.graph;
         let text = match stage {
             ClaimStage::Transaction { absent: false } => None,
@@ -1252,14 +1252,13 @@ impl<'a> PagePlan<'a> {
             .map_err(|error| failed_trash_dir(error, parent))?;
         }
         atomic_write_new(&path, old).map_err(failed)?;
-        Ok(path)
+        Ok(path.into_path())
     }
 
     fn fault_collision(&self, path: &Path) {
         if fault(self.store, FaultPoint::NoReplaceCollision) {
-            // An external writer, not a Tine mutation: like fault_twin, it
-            // bypasses the cfg(test) checked-target assertion (on a folding
-            // volume `Old.md` names the checked `old.md` in another spelling).
+            // Simulate an external writer at the requested spelling, which
+            // can be an alias of the checked spelling on a folding volume.
             let _ = tine_files::atomic_file::atomic_write_new(path, b"external collision");
         }
     }
@@ -1397,7 +1396,7 @@ impl<'a> PagePlan<'a> {
                     if unique {
                         self.twin(&file, None, false)?;
                     }
-                    let path = self.path(&file)?;
+                    let mut path = self.path(&file)?;
                     if let Some(parent) = path.parent() {
                         tine_files::directory_durability::create_dir_all_durable(
                             parent,
@@ -1415,7 +1414,7 @@ impl<'a> PagePlan<'a> {
                                     tine_files::atomic_file::FixedTempKind::Tx,
                                     &trash_stamp(),
                                 ));
-                            self.check_write_target(&stage).map_err(failed)?;
+                            let stage = self.check_write_target(&stage).map_err(failed)?;
                             if let Err(error) = atomic_copy_file_new(source, &stage, *max_bytes) {
                                 if tine_files::directory_durability::is_directory_sync_failure(
                                     &error,
@@ -1424,9 +1423,9 @@ impl<'a> PagePlan<'a> {
                                 }
                                 return Err(failed(error));
                             }
-                            temps.push(stage.clone());
-                            self.check_write_target(&path).map_err(failed)?;
-                            Expected::File(stage)
+                            temps.push(stage.to_path_buf());
+                            path = self.check_write_target(&path).map_err(failed)?;
+                            Expected::File(stage.into_path())
                         }
                     };
                     undo.src = file.clone();
@@ -1517,7 +1516,7 @@ impl<'a> PagePlan<'a> {
         let live = match if spelling_move {
             self.spelled_path(&record.src)
         } else {
-            self.path(&record.src)
+            self.path(&record.src).map(WriteTarget::into_path)
         } {
             Ok(path) => path,
             Err(error) => {
@@ -1530,7 +1529,7 @@ impl<'a> PagePlan<'a> {
         if record.created {
             let (id, path) = match &record.dst {
                 Some(dst) => match self.path(dst) {
-                    Ok(path) => (dst, path),
+                    Ok(path) => (dst, path.into_path()),
                     Err(error) => {
                         rollback
                             .undo_failed
@@ -1541,7 +1540,10 @@ impl<'a> PagePlan<'a> {
                 None => (&record.src, live.clone()),
             };
             if fault(self.store, FaultPoint::UndoLiveWrite) {
-                if let Err(error) = atomic_write(&path, b"external during undo") {
+                // Simulate an external writer as in `fault_collision`.
+                if let Err(error) =
+                    tine_files::atomic_file::atomic_write(&path, b"external during undo")
+                {
                     rollback.undo_failed.push((id.clone(), error.into()));
                 }
             }
@@ -1641,7 +1643,7 @@ impl<'a> PagePlan<'a> {
             };
             if let Err(error) = self
                 .check_write_target(&live)
-                .and_then(|()| move_file_noreplace(&trash, &live))
+                .and_then(|live| move_file_noreplace(&trash, &live))
             {
                 rollback
                     .undo_failed
@@ -1656,7 +1658,7 @@ impl<'a> PagePlan<'a> {
         }
     }
 
-    fn check_write_target(&self, path: &Path) -> io::Result<()> {
+    fn check_write_target(&self, path: &Path) -> io::Result<WriteTarget> {
         if self.store.graph.creation_bound(path) != self.store.graph.root.as_path() {
             self.store.graph.ensure_asset_write_target(path)
         } else {
@@ -1665,8 +1667,8 @@ impl<'a> PagePlan<'a> {
     }
 
     fn restore_old_bytes(&self, path: &Path, old: &[u8]) -> io::Result<()> {
-        self.check_write_target(path)?;
-        atomic_write_new(path, old)
+        let path = self.check_write_target(path)?;
+        atomic_write_new(&path, old)
     }
 
     fn preserve_old(&self, id: &FileId, bytes: &[u8], rollback: &mut Rollback) {
@@ -1687,7 +1689,7 @@ impl<'a> PagePlan<'a> {
             tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
         ));
         let recovery = self.store.graph.root.join(copy.as_str());
-        self.store.graph.ensure_write_target(&recovery)?;
+        let recovery = self.store.graph.ensure_write_target(&recovery)?;
         recovery
             .parent()
             .map(|parent| {
@@ -1866,8 +1868,6 @@ impl<'a> PagePlan<'a> {
                             "move bytes changed during undo",
                         ));
                     }
-                    #[cfg(test)]
-                    self.check_write_target(&trash)?;
                     crate::model::remove_graph_file(&trash)?;
                     tine_files::directory_durability::sync_directory_entry(
                         trash.parent().expect("trash parent"),
@@ -1916,7 +1916,7 @@ impl<'a> PagePlan<'a> {
                 let Ok(mut path) = (if spelling_move {
                     self.spelled_path(&id)
                 } else {
-                    self.path(&id)
+                    self.path(&id).map(WriteTarget::into_path)
                 }) else {
                     return false;
                 };
