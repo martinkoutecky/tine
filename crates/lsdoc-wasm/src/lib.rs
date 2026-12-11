@@ -480,7 +480,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     let blocks = text.tree();
     // The sole macro as its place in the tree: [top-level block, inline].
-    let sole_macro = tine_core::standalone_macro::sole_macro(blocks).and_then(|node| {
+    let sole_macro = tine_text::standalone_macro::sole_macro(blocks).and_then(|node| {
         blocks
             .iter()
             .enumerate()

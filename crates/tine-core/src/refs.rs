@@ -309,7 +309,7 @@ pub fn rename_proposal<'f>(
     is_org: bool,
     renames: &std::collections::HashMap<String, String>,
     format: impl Into<RenameFormat<'f>>,
-) -> Result<RenameProposal, crate::text_trace::TraceError> {
+) -> Result<RenameProposal, tine_text::text_trace::TraceError> {
     rename::proposal(
         text,
         is_org,
@@ -325,7 +325,8 @@ pub fn rename_described_proposal<'f>(
     is_org: bool,
     renames: &std::collections::HashMap<String, String>,
     format: impl Into<RenameFormat<'f>>,
-) -> Result<(RenameProposal, crate::doc::native::NativeDocument), crate::text_trace::TraceError> {
+) -> Result<(RenameProposal, crate::doc::native::NativeDocument), tine_text::text_trace::TraceError>
+{
     rename::described_proposal(
         text,
         is_org,

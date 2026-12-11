@@ -48,7 +48,6 @@ use tine_base::format::Format;
 use crate::doc::DocBlock;
 use crate::outline;
 use crate::reference_evidence::RewriteTarget;
-use crate::text_trace::{TextTrace, TraceError};
 use tine_config::FileNameFormat;
 use tine_names::page_key;
 use tine_query::macro_text::check_macro_argument;
@@ -57,6 +56,7 @@ use tine_query::query_macro_extents;
 use tine_text::block_regions::is_linkable_property_separator;
 use tine_text::block_text::text_format;
 use tine_text::property_keys::fold_property_key;
+use tine_text::text_trace::{TextTrace, TraceError};
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
 /// realize (left as it is), or a property key written in key spelling that
@@ -404,7 +404,7 @@ pub(crate) fn described_proposal(
 fn standing_header_references(
     native: &mut crate::doc::native::NativeDocument,
     text: &str,
-    trace: &crate::text_trace::TextTrace,
+    trace: &tine_text::text_trace::TextTrace,
 ) -> Result<(), TraceError> {
     let edits: Vec<_> = trace
         .pieces
@@ -634,7 +634,7 @@ fn page_edits(
     parsed: Option<(&[tine_text::Slot], &crate::doc::Document)>,
 ) -> Vec<Edit> {
     #[cfg(feature = "test-counters")]
-    crate::text_trace::work::page_walk();
+    tine_text::text_trace::work::page_walk();
     // An outline lsdoc cannot represent has no blocks: the page parse reads the
     // whole text as the pre-block (`doc::parse`), and so does the rename.
     let headers = match parsed {
@@ -1474,7 +1474,7 @@ mod tests {
                     }
                     None => assert_eq!(
                         p.rebind_title(org, name),
-                        Err(crate::text_trace::TraceError::TitleIdentity),
+                        Err(tine_text::text_trace::TraceError::TitleIdentity),
                         "{title}"
                     ),
                 }
@@ -1494,7 +1494,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             proposal.rebind_title(false, "New/Child"),
-            Err(crate::text_trace::TraceError::Substitution)
+            Err(tine_text::text_trace::TraceError::Substitution)
         );
     }
 

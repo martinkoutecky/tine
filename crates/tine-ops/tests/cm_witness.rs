@@ -391,7 +391,7 @@ fn wrong_output(row: &Value) {
         let title = tine_core::model::page_title_from_header(old, Format::Md).unwrap();
         let range = tine_core::model::own_title_span(old, Format::Md, &title).unwrap();
         let replacement = tine_core::model::page_title_from_header(new, Format::Md).unwrap();
-        let mut trace = tine_core::text_trace::TextTrace::default();
+        let mut trace = tine_text::text_trace::TextTrace::default();
         trace.add_input(old, &[(range, replacement)], &[]).unwrap();
         trace.ordered_output();
         trace.check_shadow(new).unwrap();
@@ -419,7 +419,7 @@ fn wrong_output(row: &Value) {
             matches!(
                 error,
                 tine_store::Why::Refused(tine_store::Refusal::FileTextRealization {
-                    reason: tine_core::text_trace::TraceError::TitleIdentity, ref file,
+                    reason: tine_text::text_trace::TraceError::TitleIdentity, ref file,
                 }) if file.as_str() == id.as_str()
             ),
             "{error:?}"
@@ -573,7 +573,7 @@ fn k_negative_rows_run_without_skips() {
             ".pathTaken" => kind.as_deref() == Some("fileTaken"),
             ".titleIdentity" => MergeRefused::of(&error).is_some_and(|e| {
                 e.reason
-                    == RealizationError::Trace(tine_core::text_trace::TraceError::TitleIdentity)
+                    == RealizationError::Trace(tine_text::text_trace::TraceError::TitleIdentity)
             }),
             ".headerChildren" => MergeRefused::of(&error)
                 .is_some_and(|e| e.reason == RealizationError::HeaderChildren),

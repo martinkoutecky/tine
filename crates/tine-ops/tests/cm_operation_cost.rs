@@ -120,7 +120,7 @@ fn measure_in(
         std::thread::yield_now();
     }
     cost_counters::reset();
-    tine_core::text_trace::work::take();
+    tine_text::text_trace::work::take();
     let called = std::time::Instant::now();
     op(&store, &host).unwrap();
     let call = called.elapsed();
@@ -130,7 +130,7 @@ fn measure_in(
         std::thread::sleep(Duration::from_millis(5));
     }
     let io = cost_counters::snapshot();
-    let (walks, certificates) = tine_core::text_trace::work::take();
+    let (walks, certificates) = tine_text::text_trace::work::take();
     check(&root);
     drop(host);
     store.close();
