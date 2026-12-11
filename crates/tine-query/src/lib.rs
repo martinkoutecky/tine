@@ -32,11 +32,11 @@ mod grouping_resolution_tests;
 pub mod ir;
 pub use begin_query::{begin_query_payload, BEGIN_QUERY_OPENER};
 mod macro_extent;
-pub use macro_extent::{is_query_macro_name, query_macro_extents, FormFamily};
+pub use macro_extent::{query_macro_extents, FormFamily};
 #[cfg(test)]
 mod macro_extents_tests;
 mod macro_names;
-pub use macro_names::{macro_dialect, QUERY_MACRO_NAMES};
+pub use macro_names::macro_dialect;
 #[allow(missing_docs)]
 pub mod macro_text;
 #[allow(missing_docs)]

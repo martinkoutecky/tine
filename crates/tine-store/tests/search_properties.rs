@@ -114,7 +114,7 @@ fn ctrl_k_finds_user_property_keys_and_values_in_blocks_and_page_headers() {
             assert!(evidence.iter().flat_map(|e| &e.spans).any(|span| {
                 let units: Vec<_> = display_text.encode_utf16().skip(span.start).take(span.end - span.start).collect();
                 let highlighted = String::from_utf16_lossy(&units);
-                tine_core::search_query::canonical_fold(&highlighted).contains(term)
+                tine_base::search_fold::canonical_fold(&highlighted).contains(term)
             }), "{ext}: {term} must highlight the matching property text");
             assert!(!display_text.contains("hiddenidentity"));
         }

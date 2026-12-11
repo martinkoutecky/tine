@@ -5,7 +5,7 @@ import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js"
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../transientLayers";
-import type { JournalFile } from "../types";
+import type { JournalFile } from "../ipc.gen";
 import { readOr } from "../resourceRead";
 import { createGraphResource } from "../graphResource";
 

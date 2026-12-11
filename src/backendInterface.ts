@@ -12,11 +12,7 @@ import type {
   RefGroup,
   BlockPreview,
   TemplateDto,
-  JournalConflict,
-  SyncConflictDiff,
   MergeDecision,
-  ConflictInventory,
-  MarkerConflictDiff,
   PrintOpts,
   QueryExportSpec,
   QueryPublicationRequest,
@@ -28,7 +24,8 @@ import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields, GraphChange, AssetChangedBatch, GraphConfigChange, CustomCssChange, GraphAnswersChange } from "./backendTypes";
-import type { DiskToken, OwedPage, PageMail, PageOperation, PageRefusal, PublicationRefused, PublishedNeed, PublishedRevision } from "./document";
+import type { PageMail } from "./document";
+import type { DiskToken, OpenPage, OpenReply, PublishedNeed } from "./ipc.gen";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
 /** What a native confirmation shows: the action it offers and the way back. */
@@ -44,6 +41,16 @@ export interface ConfirmOptions {
 export type FacetScope = { keys: true } | { key: string };
 
 type CommandResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
+
+/** A window target before the facade resolves its path and batches the open. */
+export type OpenTarget = Pick<OpenPage, "name"> & {
+  kind: PageKind;
+  path: OpenPage["path"] | null;
+  proposalDay?: NonNullable<OpenPage["proposal_day"]>;
+};
+
+/** An alias refused by the window before it issues an open. */
+export type AliasOpenRefusal = { reason: "alias"; owners: string[] };
 
 /** The browser mock reports cancellation without a native file response. */
 type MockPickerCancellation = { status: "cancelled"; path?: undefined; ext?: undefined };
@@ -80,7 +87,7 @@ export interface Backend {
   forgetKnownGraph(path: string): Promise<void>;
   /** Reveal a remembered graph's folder in the desktop file manager. */
   revealKnownGraph(path: string): Promise<void>;
-  appPlatform(): Promise<"android" | "ios" | "desktop">;
+  appPlatform(): CommandResult<"app_platform">;
   /** Immutable, app-local plugin packages. Installation stores bytes but never
    * executes them; enabling is an explicit second step after host validation. */
   listInstalledPlugins(): Promise<InstalledPluginRecord[]>;
@@ -146,33 +153,32 @@ export interface Backend {
    * through the ordered lane (src/orderedWrites.ts); a resolved refusal means
    * "not admitted". Answers and pushes arrive as `onPageMail`. The mock is a
    * single-window in-memory host that takes every request. */
-  pageWindowReloaded(): Promise<{ session: number; nextId: number }>;
+  pageWindowReloaded(): CommandResult<"page_window_reloaded">;
   /** A null `path` (no file yet) is resolved with `resolve_page` inside the
    * ordered lane, so the open keeps its place among the window's requests; an
    * alias name is refused client side (`alias`) without a command. */
-  pageOpen(session: number, id: number, page: { name: string; kind: "journal" | "page"; path: string | null; proposalDay?: number }):
-    Promise<{ key: string; baselineEntry: boolean } | PageRefusal>;
+  pageOpen(session: number, id: number, page: OpenTarget): Promise<OpenReply | AliasOpenRefusal>;
   pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null,
-    kinds: EditKinds): Promise<PageRefusal | null>;
-  pageMove(session: number, id: number, source: [string, PageDto, number], receiver: [string, PageDto, number],
-    kinds: EditKinds): Promise<PageRefusal | null>;
-  pageDiscard(session: number, id: number, key: string): Promise<PageRefusal | null>;
-  pageClose(session: number, id: number, key: string): Promise<PageRefusal | null>;
+    kinds: EditKinds): CommandResult<"page_submit">;
+  pageMove(session: number, id: number, source: Commands["page_move"]["args"]["source"], receiver: Commands["page_move"]["args"]["receiver"],
+    kinds: EditKinds): CommandResult<"page_move">;
+  pageDiscard(session: number, id: number, key: string): CommandResult<"page_discard">;
+  pageClose(session: number, id: number, key: string): CommandResult<"page_close">;
   /** Delete page `name` through the host. The backend checks the held path
    * (null when the view held no file), refuses twins, and binds the deletion to
    * the bytes it read (GH #620, Q-P2b-5). */
-  pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null): Promise<PageOperation>;
+  pageDelete(session: number, name: string, kind: PageKind, expectedPath: string | null): CommandResult<"page_delete">;
   /** Delete exactly the page file `path`, loaded at `baseRev` (GH #978): one of
    * several files claiming one name, which `pageDelete` refuses as ambiguous. A
    * changed revision or a path that is not a page file rejects; the other files
    * are not written. */
-  pageDeleteFile(session: number, path: string, baseRev: string): Promise<PageOperation>;
+  pageDeleteFile(session: number, path: string, baseRev: string): CommandResult<"page_delete_file">;
   /** One bounded wait (≤ 5 s) for these needs to publish; null at the bound. */
-  pageWait(session: number, needs: readonly PublishedNeed[], boundMs: number, departure: boolean): Promise<PublishedRevision[] | PublicationRefused | false | null>;
-  pageSaveNow(session: number, keys: readonly string[]): Promise<void>;
-  pageOwed(session: number, paths: readonly string[] | null): Promise<OwedPage[] | null>;
+  pageWait(session: number, needs: readonly PublishedNeed[], boundMs: number, departure: boolean): CommandResult<"page_wait">;
+  pageSaveNow(session: number, keys: readonly string[]): CommandResult<"page_save_now">;
+  pageOwed(session: number, paths: readonly string[] | null): CommandResult<"page_owed">;
   /** Retry crash-draft storage after the host reported it unavailable. */
-  pageDraftsRetry(): Promise<void>;
+  pageDraftsRetry(): CommandResult<"page_drafts_retry">;
   /** Desktop semantic lease recovery; absent in browser/mobile backends. */
   ownerProtectionStatus?(): Promise<OwnerProtectionIssue | null>;
   retryOwnerProtection?(repair: boolean): Promise<OwnerProtectionIssue | null>;
@@ -397,9 +403,9 @@ export interface Backend {
   emptyAssetTrash(bindingGeneration: number): CommandResult<"empty_asset_trash">;
   /** Journal days that resolve to >1 file (date-stem + title-named, or md/org
    *  twin) — for the user to reconcile. */
-  listJournalConflicts(): Promise<JournalConflict[]>;
+  listJournalConflicts(): CommandResult<"list_journal_conflicts">;
   /** Move one journal file (by exact filename) to the recoverable trash. */
-  trashJournalFile(name: string, kind: "delete-page"): Promise<void>;
+  trashJournalFile(name: string, kind: "delete-page"): CommandResult<"trash_journal_file">;
   /** Title-named journal files and the date names they would get. Opening a
    *  graph only proposes these renames (master e6f9b6e1ceae). Absent with
    *  its apply where no file is renamed (the browser preview, a publication):
@@ -410,7 +416,7 @@ export interface Backend {
   applyJournalFilenameMigrations?(migrations: JournalFilenameMigration[]): WireResult<"apply_journal_filename_migrations">;
   /** Raw contents of one journal file (by exact filename), for inspecting a
    *  duplicate day's files before reconciling. */
-  readJournalFile(name: string): Promise<string>;
+  readJournalFile(name: string): CommandResult<"read_journal_file">;
   /** Load a page from a SPECIFIC file by its graph-root-relative path — reaches a
    *  duplicate-day stray that shares a (kind,name) with the canonical file (#21).
    *  The optional receiver gets the original read's provenance even for absence;
@@ -429,7 +435,7 @@ export interface Backend {
   renameFileToPage(path: string, newName: string, kind: "rename-page"): CommandResult<"rename_file_to_page">;
   /** Block-level diff of a conflict copy against its winner (graph-root-relative
    *  paths). Read-only; null if a path is invalid or the file is gone. */
-  syncConflictDiff(winner: string, conflict: string): Promise<SyncConflictDiff | null>;
+  syncConflictDiff(winner: string, conflict: string): CommandResult<"sync_conflict_diff">;
   /** Merge a conflict copy into its winner per the user's per-row decisions
    *  (row id → mine/theirs/both), via the normal save path, then trash the copy.
    *  `baseRev` guards against the winner changing under the merge (throws
@@ -443,12 +449,12 @@ export interface Backend {
     kinds: EditKinds,
     preChoice?: "mine" | "theirs" | "union",
     mergeBaseRev?: string
-  ): Promise<void>;
+  ): CommandResult<"resolve_sync_conflict">;
   /** Discard a conflict copy without merging (move it to the recoverable trash). */
-  trashSyncConflict(conflict: string, kind: "delete-page"): Promise<void>;
+  trashSyncConflict(conflict: string, kind: "delete-page"): CommandResult<"trash_sync_conflict">;
   /** Two-way diff of a duplicate journal day's canonical file against one
    *  stray; null for a cross-format pair, which cannot be folded. Read-only. */
-  duplicateJournalDiff(canonical: string, stray: string): Promise<SyncConflictDiff | null>;
+  duplicateJournalDiff(canonical: string, stray: string): CommandResult<"duplicate_journal_diff">;
   /** Fold one stray of a duplicate journal day into the day's canonical file
    *  per the reviewed decisions and trash the stray (recoverable). Throws
    *  "conflict" when either file changed since the review. */
@@ -460,14 +466,14 @@ export interface Backend {
     strayRev: string,
     kinds: EditKinds,
     preChoice?: "mine" | "theirs" | "union"
-  ): Promise<void>;
+  ): CommandResult<"resolve_duplicate_journal_day">;
   /** The conflict listings and the derived queue, one answer; never stored.
    *  Cost: the first call per graph walks every page file (O(graph text
    *  bytes)); later calls answer from the backend's change-fed queue. */
-  conflictInventory(): Promise<ConflictInventory>;
+  conflictInventory(): CommandResult<"conflict_inventory">;
   /** A marker-bearing page's own sides as a block diff (3-way when the markers
    *  carry a common ancestor). Read-only; null when it carries no markers. */
-  vcsMarkerConflictDiff(path: string): Promise<MarkerConflictDiff | null>;
+  vcsMarkerConflictDiff(path: string): CommandResult<"vcs_marker_conflict_diff">;
   /** Rewrite a marker-bearing page per the user's decisions, guarded by the
    *  file's `baseRev` ("conflict" if it changed); the pre-resolution bytes are
    *  first staged in the recoverable trash. */
@@ -477,16 +483,16 @@ export interface Backend {
     baseRev: string,
     kinds: EditKinds,
     preChoice?: "mine" | "theirs" | "union"
-  ): Promise<void>;
+  ): CommandResult<"resolve_vcs_marker_conflict">;
   /** Review an editor draft whose save was refused against the file as it is
    *  now (og 8e); 3-way when the Concord ledger retains the draft's `baseRev`.
    *  Read-only; `conflict_rev` is the disk revision shown, or "absent". */
-  liveConflictDiff(path: string, page: PageDto, baseRev: string | null): Promise<SyncConflictDiff>;
+  liveConflictDiff(path: string, page: PageDto, baseRev: string | null): CommandResult<"live_conflict_diff">;
   /** Merge a reviewed live conflict without writing (read-only): the page the
    *  window then submits with `resolve` = the reviewed disk token (S7).
    *  "conflict" when the disk or the reviewed ledger base moved. */
   mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
-    decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union"): Promise<PageDto>;
+    decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union"): CommandResult<"merge_live_conflict">;
   /** Subscribe to the backend's `conflicts-changed` event (the derived
    *  conflict queue changed). Returns an unlisten fn. */
   onConflictsChanged(cb: () => void): Promise<() => void>;
@@ -654,7 +660,7 @@ export interface Backend {
   onOwnerFlushRequest?(cb: (request: { id: number; page: string; all?: boolean; binding_generation: number }) => void): Promise<() => void>;
   onOwnerPageRenamed?(cb: (rename: import("./types").OwnerPageRename) => void): Promise<() => void>;
   /** The answer to `onOwnerFlushRequest`: whether that text is saved. */
-  ownerFlushAnswer?(id: number, saved: boolean, bindingGeneration: number): Promise<void>;
+  ownerFlushAnswer?(id: number, saved: boolean, bindingGeneration: number): CommandResult<"owner_flush_answer">;
   /** Watcher freshness (family 10), native only: a checkout-sized batch as one
    *  event, a refused/restored OS watch, and a focus rescan (one full stat
    *  diff) whose returned sequence completes after its page events. */

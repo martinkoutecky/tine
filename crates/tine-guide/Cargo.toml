@@ -23,6 +23,7 @@ tine-query = { path = "../tine-query" }
 serde = { workspace = true }
 
 [dev-dependencies]
+tine-base = { path = "../tine-base" }
 serde_json = { workspace = true }
 
 # Keep all integration cases in one linked executable.

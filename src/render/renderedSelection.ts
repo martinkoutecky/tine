@@ -4,7 +4,7 @@ import { codeBodyProjection } from "../editor/codeFence";
 import { BUILTIN_HIDE, codeFences, splitProps } from "../text";
 import {
   FOREIGN_SOURCE_ATTR, clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange,
-  exactEditorOffsetFromRenderedRange, renderedRangeEndIsOwned,
+  exactEditorOffsetFromRenderedRange, hasForeignSourceWithin, renderedRangeEndIsOwned,
 } from "./spans";
 
 export const RENDERED_BLOCK_ATTR = "data-rendered-block";
@@ -23,7 +23,10 @@ type RenderedSourceRange = Readonly<{
   end: number;
   direction: "forward" | "backward";
 }>;
-export type LocatedRenderedSelection = RenderedSourceRange & { readonly [locatedSelection]: "exact" };
+export type LocatedRenderedSelection = RenderedSourceRange & Readonly<{
+  [locatedSelection]: "exact";
+  hasSelectedText: boolean;
+}>;
 type RenderedSelectionHandoff = RenderedSourceRange & Readonly<{
   [locatedSelection]: "handoff";
   instanceOwner: string;
@@ -76,7 +79,12 @@ export function locateRenderedSelection(
   if (instanceOwner === undefined) {
     const start = exactEditorOffsetFromRenderedRange(root, range, raw, BUILTIN_HIDE, format, "start");
     const end = exactEditorOffsetFromRenderedRange(root, endPoint, raw, BUILTIN_HIDE, format, "end");
-    return start !== null && end !== null && start < end ? { ...answer, [locatedSelection]: "exact", start, end } : null;
+    if (start === null || end === null || start >= end) return null;
+    // The native string omits emoji drawn as images.
+    const hasSelectedText = !!selection.toString().trim()
+      || ((startContainer !== endContainer || startContainer.nodeType !== Node.TEXT_NODE)
+        && !!range.cloneContents().querySelector("img.emoji"));
+    return { ...answer, [locatedSelection]: "exact", start, end, hasSelectedText };
   }
   const handoff = { ...answer, [locatedSelection]: "handoff", instanceOwner } as const;
   const { visible } = splitProps(raw, BUILTIN_HIDE, format);
@@ -92,18 +100,13 @@ export function locateRenderedSelection(
   return start < end ? { ...handoff, start, end } : null;
 }
 
-/** The code card (`pre.code-block`) in `contentRef` holding `node`, or null, and whether the block renders it from
- *  its own source. A card an embed, a query's results, a block reference's target or a macro's expansion draws
- *  inside the block (under a {@link FOREIGN_SOURCE_ATTR} element) is another source's, never one of this block's
- *  fences. O(depth of `node`). */
+/** The code card holding the point and whether it belongs to the host. */
 function codeCardOf(contentRef: Element, node: Node): { card: Element; own: boolean } | null {
-  const el = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
-  const card = el?.closest("pre.code-block");
+  const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+  const card = element?.closest("pre.code-block");
   if (!card || !contentRef.contains(card)) return null;
-  for (let up = card.parentElement; up && up !== contentRef; up = up.parentElement) {
-    if (up.hasAttribute(FOREIGN_SOURCE_ATTR)) return { card, own: false };
-  }
-  return { card, own: true };
+  const parent = card.parentElement;
+  return { card, own: !parent || !hasForeignSourceWithin(contentRef, parent) };
 }
 
 /** The ordinal of `card` among the block's own code cards, in document order. Foreign subtrees and card interiors

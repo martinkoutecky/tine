@@ -11,18 +11,23 @@ import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, p
 import { doc } from "../document/model";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
 import { STALE_VERSION, type MailPage, type MailText } from "../document/host/protocol";
-import { liveConflictForPage, liveConflictObjects } from "../liveConflicts";
+import { liveConflictForPage, liveConflictObjects, type ReviewConflict } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
 import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";
-import type { BlockDto, ConflictObject, DiffRow, PageDto, SyncConflictDiff } from "../types";
+import type { BlockDto, PageDto } from "../types";
+import type { ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../ipc.gen";
 
 const PATH = "pages/P.md";
 const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
 const page = (rev: string, raw: string) => ({ id: PATH, name: "P", title: "P", kind: "page" as const, pre_block: null, rev, blocks: [block("p1", raw)] });
+function mergedPage(draft: PageDto, raw: string): NativePage {
+  return { ...draft, rev: draft.rev ?? null, format: draft.format ?? "md",
+    read_only: draft.read_only ?? false, guide: draft.guide ?? false, blocks: [block("p1", raw)] };
+}
 const view = (text: string) => ({ uuid: "", text, child_count: 0 });
 const rows: DiffRow[] = [{ id: "0", kind: "modified", mine: view("mine"), theirs: view("theirs"), children: [] }];
 const review = (conflictRev: string): SyncConflictDiff => ({ base_rev: "r1", conflict_rev: conflictRev, rows,
@@ -96,7 +101,7 @@ async function conflictedDraft(text = "mine") {
   expect(conflictReason("P")).toMatchObject({ kind: "disk-changed", observedRev: "r2" });
 }
 
-function mount(conflict: ConflictObject) {
+function mount(conflict: ReviewConflict) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => <PageConflictResolution conflict={conflict} />, root);
@@ -110,7 +115,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     const conflict = liveConflictForPage("P", PATH)!;
     expect(conflict).toMatchObject({ source: "live-save", page_path: PATH, live: { base_rev: "r1" } });
     const merge = vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) =>
-      ({ ...draft, blocks: [block("p1", "mine + theirs")] }));
+      mergedPage(draft, "mine + theirs"));
     const { root, dispose } = mount(conflict);
     await tick();
     expect(api.liveConflictDiff).toHaveBeenCalledWith(PATH, expect.objectContaining({ name: "P" }), "r1");
@@ -156,7 +161,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
 
   it("F2: a taken resolution whose publication meets a save backoff says it is still saving, not that the draft changed", async () => {
     await conflictedDraft();
-    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => ({ ...draft, blocks: [block("p1", "resolved")] }));
+    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => mergedPage(draft, "resolved"));
     // The host took the resolution; its save then failed and waits for its
     // backoff, so the bounded publication wait answers false.
     vi.spyOn(api, "pageWait").mockResolvedValue(false);
@@ -190,7 +195,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     await conflictedDraft();
     vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => {
       setRaw("p1", "typed during the merge");
-      return { ...draft, blocks: [block("p1", "resolved")] };
+      return mergedPage(draft, "resolved");
     });
     const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
     await tick();
@@ -207,7 +212,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     await conflictedDraft("graph A draft");
     let finish!: () => void;
     vi.spyOn(api, "mergeLiveConflict").mockImplementation((_p, draft) =>
-      new Promise((resolve) => { finish = () => resolve({ ...draft, blocks: [block("p1", "merged A")] }); }));
+      new Promise((resolve) => { finish = () => resolve(mergedPage(draft, "merged A")); }));
     const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
     await tick();
     apply(root);
@@ -226,7 +231,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
 
   it("L10:63: a resolution answered after a switch never marks graph B conflicted", async () => {
     await conflictedDraft("graph A draft");
-    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => ({ ...draft, blocks: [block("p1", "merged A")] }));
+    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => mergedPage(draft, "merged A"));
     let release: (() => void) | null = null;
     hold = (answer) => { release = answer; };
     const read = vi.spyOn(api, "getPage");
@@ -285,7 +290,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     await conflictedDraft();
     setConflictInventory({ sync_conflicts: [{ path: COPY, base_name: "P", base_path: PATH, kind: "page", tag: "sync-conflict-20261028-222343-ABCDEFG", preview: "" }], vcs_markers: [], queue: [copy] });
     vi.spyOn(api, "conflictInventory").mockImplementation(() => new Promise(() => {}));
-    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => ({ ...draft, blocks: [block("p1", "mine + theirs")] }));
+    vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => mergedPage(draft, "mine + theirs"));
     const copyDiff = vi.spyOn(api, "syncConflictDiff").mockImplementation(async () =>
       ({ base_rev: disk.rev, conflict_rev: "copy-rev", rows: [{ id: "0", kind: "modified", mine: view("mine + theirs"), theirs: view("copy"), children: [] }],
         mine_pre: null, theirs_pre: null, pre_differs: false, blocks_identical: false }));

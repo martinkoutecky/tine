@@ -379,7 +379,7 @@ pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Op
 pub fn tine_core::doc::DocBlock::raw(&self) -> &str
 pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)
-pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_core::query::atom::ParseConfig)
+pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_config::parse_config::ParseConfig)
 pub fn tine_core::doc::DocBlock::set_raw(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn tine_core::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_core::doc::DocBlock::visible_folded(&self, bool) -> &str
@@ -444,6 +444,7 @@ pub fn tine_core::doc::continuation_raw(&str, usize) -> &str
 pub fn tine_core::doc::is_unbulleted_heading_line(&str) -> bool
 pub fn tine_core::doc::line_convention(&str) -> &'static str
 pub fn tine_core::doc::line_terminator(&str) -> &'static str
+pub fn tine_core::doc::linkable_property_members(&tine_core::doc::DocBlock) -> alloc::vec::Vec<tine_core::reference_evidence::SlottedPageRef>
 pub fn tine_core::doc::normalize_line_endings(&str) -> alloc::borrow::Cow<'_, str>
 pub fn tine_core::doc::parse(&str) -> tine_core::doc::Document
 pub fn tine_core::doc::parse_page(tine_base::format::Format, &str, bool) -> (tine_core::doc::Document, core::option::Option<tine_core::doc::SerializeOpts>)
@@ -1007,12 +1008,11 @@ pub fn tine_core::page_properties::page_property_raw(&str, bool) -> alloc::strin
 pub fn tine_core::page_properties::pre_block_parts(&str, bool) -> (alloc::string::String, core::option::Option<core::ops::range::Range<usize>>)
 pub fn tine_core::page_properties::pre_block_projections(&str, bool) -> alloc::vec::Vec<(tine_core::page_properties::PreBlockKind, tine_core::doc::DocBlock)>
 pub fn tine_core::page_properties::preamble_block(&str, bool) -> core::option::Option<tine_core::doc::DocBlock>
-pub fn tine_core::page_properties::preamble_block_with_config(&str, bool, &tine_core::query::atom::ParseConfig) -> core::option::Option<tine_core::doc::DocBlock>
+pub fn tine_core::page_properties::preamble_block_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> core::option::Option<tine_core::doc::DocBlock>
 pub fn tine_core::page_properties::preamble_content_range(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::page_properties::preamble_range_in(&str, bool, &tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_core::page_properties::property_projection(&str, bool) -> tine_core::doc::DocBlock
-pub fn tine_core::page_properties::property_projection_with_config(&str, bool, &tine_core::query::atom::ParseConfig) -> tine_core::doc::DocBlock
-pub fn tine_core::page_properties::refs_broken_by_removing(&std::collections::hash::map::HashMap<alloc::string::String, usize>, &[(&str, bool)]) -> usize
+pub fn tine_core::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_core::doc::DocBlock
 pub mod tine_core::projection
 pub fn tine_core::projection::assign_doc_runtime_ids(&mut [tine_core::doc::DocBlock], &str)
 pub fn tine_core::projection::block_to_bounded_dto(&tine_core::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_core::model::BlockDto>
@@ -1026,6 +1026,7 @@ pub fn tine_core::projection::subtree_node_count(&tine_core::doc::DocBlock) -> u
 pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_core::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_core::doc::DocBlock, uuid::Uuid))
 pub mod tine_core::query
 pub mod tine_core::query::atom
+pub use tine_core::query::atom::ParseConfig -> tine_config::parse_config::ParseConfig
 pub enum tine_core::query::atom::AtomFormat
 pub tine_core::query::atom::AtomFormat::Markdown
 pub tine_core::query::atom::AtomFormat::Org
@@ -1066,7 +1067,7 @@ pub tine_core::query::atom::Atom::ordinal: u32
 pub tine_core::query::atom::Atom::origin: tine_core::query::atom::AtomOrigin
 pub tine_core::query::atom::Atom::text: alloc::string::String
 impl tine_core::query::atom::Atom
-pub fn tine_core::query::atom::Atom::class(&self, &tine_core::query::atom::ParseConfig) -> tine_query::ir::ObservedType
+pub fn tine_core::query::atom::Atom::class(&self, &tine_config::parse_config::ParseConfig) -> tine_query::ir::ObservedType
 impl core::clone::Clone for tine_core::query::atom::Atom
 pub fn tine_core::query::atom::Atom::clone(&self) -> tine_core::query::atom::Atom
 impl core::cmp::PartialEq for tine_core::query::atom::Atom
@@ -1079,36 +1080,11 @@ impl tine_core::query::atom::AtomDeduper
 pub fn tine_core::query::atom::AtomDeduper::admit(&mut self, &str) -> bool
 impl core::default::Default for tine_core::query::atom::AtomDeduper
 pub fn tine_core::query::atom::AtomDeduper::default() -> tine_core::query::atom::AtomDeduper
-pub struct tine_core::query::atom::ParseConfig
-pub tine_core::query::atom::ParseConfig::hidden_properties: alloc::vec::Vec<alloc::string::String>
-pub tine_core::query::atom::ParseConfig::ignored_page_references_keywords: alloc::vec::Vec<alloc::string::String>
-pub tine_core::query::atom::ParseConfig::journal_file_name_format: core::option::Option<alloc::string::String>
-pub tine_core::query::atom::ParseConfig::journal_page_title_format: core::option::Option<alloc::string::String>
-pub tine_core::query::atom::ParseConfig::separated_by_commas: alloc::vec::Vec<alloc::string::String>
-impl tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::default_ref() -> &'static Self
-impl tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::from_config(&tine_config::Config) -> tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::journal_format(&self) -> tine_config::date::JournalFormat
-impl core::clone::Clone for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::clone(&self) -> tine_core::query::atom::ParseConfig
-impl core::cmp::Eq for tine_core::query::atom::ParseConfig
-impl core::cmp::PartialEq for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::eq(&self, &tine_core::query::atom::ParseConfig) -> bool
-impl core::default::Default for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::default() -> tine_core::query::atom::ParseConfig
-impl core::fmt::Debug for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::query::atom::ParseConfig
-impl serde_core::ser::Serialize for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::query::atom::ParseConfig
-pub fn tine_core::query::atom::ParseConfig::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_core::query::atom::atom_key(&str) -> alloc::string::String
-pub fn tine_core::query::atom::classify_text(&str, tine_core::query::atom::AtomOrigin, &tine_core::query::atom::ParseConfig) -> tine_query::ir::ObservedType
-pub fn tine_core::query::atom::linkable_property_keys(&tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
-pub fn tine_core::query::atom::property_atoms(&str, &str, tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<tine_core::query::atom::Atom>
-pub fn tine_core::query::atom::property_value_completions(&str, &str, tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_core::query::atom::classify_text(&str, tine_core::query::atom::AtomOrigin, &tine_config::parse_config::ParseConfig) -> tine_query::ir::ObservedType
+pub fn tine_core::query::atom::linkable_property_keys(&tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_core::query::atom::property_atoms(&str, &str, tine_core::query::atom::AtomFormat, &tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<tine_core::query::atom::Atom>
+pub fn tine_core::query::atom::property_value_completions(&str, &str, tine_core::query::atom::AtomFormat, &tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<alloc::string::String>
 pub mod tine_core::query::path_refs
 pub trait tine_core::query::path_refs::PathRefVisitor<'a, N>
 pub fn tine_core::query::path_refs::PathRefVisitor::done(&self) -> bool
@@ -1182,11 +1158,11 @@ pub fn tine_core::query::registry::PageMeta::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::StructuralPartialEq for tine_core::query::registry::PageMeta
 pub struct tine_core::query::registry::Registry
 impl tine_core::query::registry::Registry
-pub fn tine_core::query::registry::Registry::config(&self) -> &tine_core::query::atom::ParseConfig
+pub fn tine_core::query::registry::Registry::config(&self) -> &tine_config::parse_config::ParseConfig
 pub fn tine_core::query::registry::Registry::effective_type(&self, &str) -> core::option::Option<tine_query::ir::ObservedType>
-pub fn tine_core::query::registry::Registry::empty(&tine_core::query::atom::ParseConfig) -> tine_core::query::registry::Registry
+pub fn tine_core::query::registry::Registry::empty(&tine_config::parse_config::ParseConfig) -> tine_core::query::registry::Registry
 pub fn tine_core::query::registry::Registry::from_snapshot(&tine_query::ir::RegistrySnapshot) -> tine_core::query::registry::Registry
-pub fn tine_core::query::registry::Registry::from_snapshot_under(&tine_query::ir::RegistrySnapshot, &tine_core::query::atom::ParseConfig) -> tine_core::query::registry::Registry
+pub fn tine_core::query::registry::Registry::from_snapshot_under(&tine_query::ir::RegistrySnapshot, &tine_config::parse_config::ParseConfig) -> tine_core::query::registry::Registry
 pub fn tine_core::query::registry::Registry::generation(&self) -> u64
 pub fn tine_core::query::registry::Registry::none() -> &'static tine_core::query::registry::Registry
 pub fn tine_core::query::registry::Registry::row(&self, &str) -> core::option::Option<&tine_query::ir::RegistryRow>
@@ -1201,9 +1177,9 @@ pub fn tine_core::query::registry::Registry::fmt(&self, &mut core::fmt::Formatte
 impl tine_query::IndexRead for tine_core::query::registry::Registry
 pub fn tine_core::query::registry::Registry::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub const tine_core::query::registry::DECLARED_TYPE_KEY: &str
-pub fn tine_core::query::registry::build_registry(impl core::iter::traits::iterator::Iterator<Item = tine_core::query::registry::OwnerRow>, &dyn core::ops::function::Fn(&str) -> core::option::Option<tine_core::query::registry::PageMeta>, &tine_core::query::atom::ParseConfig) -> core::result::Result<tine_core::query::registry::Registry, tine_core::query::registry::RegistryError>
-pub fn tine_core::query::registry::flatten_property_atoms(&str, &[(u32, &str)], tine_core::query::atom::AtomFormat, &tine_core::query::atom::ParseConfig) -> alloc::vec::Vec<tine_core::query::atom::Atom>
-pub fn tine_core::query::registry::is_internal_key(&str, &tine_core::query::atom::ParseConfig) -> bool
+pub fn tine_core::query::registry::build_registry(impl core::iter::traits::iterator::Iterator<Item = tine_core::query::registry::OwnerRow>, &dyn core::ops::function::Fn(&str) -> core::option::Option<tine_core::query::registry::PageMeta>, &tine_config::parse_config::ParseConfig) -> core::result::Result<tine_core::query::registry::Registry, tine_core::query::registry::RegistryError>
+pub fn tine_core::query::registry::flatten_property_atoms(&str, &[(u32, &str)], tine_core::query::atom::AtomFormat, &tine_config::parse_config::ParseConfig) -> alloc::vec::Vec<tine_core::query::atom::Atom>
+pub fn tine_core::query::registry::is_internal_key(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_core::query::registry::parse_declaration(&str) -> core::option::Option<(tine_query::ir::ObservedType, tine_query::ir::Cardinality)>
 pub fn tine_core::query::registry::patch_registry(&tine_core::query::registry::Registry, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, core::option::Option<tine_query::ir::RegistryRow>)>) -> tine_core::query::registry::Registry
 pub mod tine_core::query::statistics
@@ -1643,18 +1619,6 @@ pub fn tine_core::reference_evidence::PlainRangeList<'a>::clone(&self) -> tine_c
 impl<'a> core::fmt::Debug for tine_core::reference_evidence::PlainRangeList<'a>
 pub fn tine_core::reference_evidence::PlainRangeList<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_core::reference_evidence::PlainRangeList<'a>
-pub enum tine_core::reference_evidence::ReferenceTarget<'a>
-pub tine_core::reference_evidence::ReferenceTarget::PageKey(&'a str)
-pub tine_core::reference_evidence::ReferenceTarget::PropertyKey(&'a str)
-impl<'a> core::clone::Clone for tine_core::reference_evidence::ReferenceTarget<'a>
-pub fn tine_core::reference_evidence::ReferenceTarget<'a>::clone(&self) -> tine_core::reference_evidence::ReferenceTarget<'a>
-impl<'a> core::cmp::Eq for tine_core::reference_evidence::ReferenceTarget<'a>
-impl<'a> core::cmp::PartialEq for tine_core::reference_evidence::ReferenceTarget<'a>
-pub fn tine_core::reference_evidence::ReferenceTarget<'a>::eq(&self, &tine_core::reference_evidence::ReferenceTarget<'a>) -> bool
-impl<'a> core::fmt::Debug for tine_core::reference_evidence::ReferenceTarget<'a>
-pub fn tine_core::reference_evidence::ReferenceTarget<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<'a> core::marker::Copy for tine_core::reference_evidence::ReferenceTarget<'a>
-impl<'a> core::marker::StructuralPartialEq for tine_core::reference_evidence::ReferenceTarget<'a>
 pub enum tine_core::reference_evidence::RewriteTarget
 pub tine_core::reference_evidence::RewriteTarget::FileLink(core::ops::range::Range<usize>)
 pub tine_core::reference_evidence::RewriteTarget::MacroLink(tine_core::reference_evidence::SlottedPageRef)
@@ -1666,33 +1630,6 @@ pub fn tine_core::reference_evidence::RewriteTarget::eq(&self, &tine_core::refer
 impl core::fmt::Debug for tine_core::reference_evidence::RewriteTarget
 pub fn tine_core::reference_evidence::RewriteTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::reference_evidence::RewriteTarget
-pub struct tine_core::reference_evidence::BlockSignature
-impl tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::covers(&self, &tine_core::reference_evidence::BlockSignature) -> bool
-pub fn tine_core::reference_evidence::BlockSignature::of_text(&str) -> Self
-impl core::clone::Clone for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::clone(&self) -> tine_core::reference_evidence::BlockSignature
-impl core::cmp::Eq for tine_core::reference_evidence::BlockSignature
-impl core::cmp::PartialEq for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::eq(&self, &tine_core::reference_evidence::BlockSignature) -> bool
-impl core::default::Default for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::default() -> tine_core::reference_evidence::BlockSignature
-impl core::fmt::Debug for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_core::reference_evidence::BlockSignature
-impl core::marker::StructuralPartialEq for tine_core::reference_evidence::BlockSignature
-impl serde_core::ser::Serialize for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for tine_core::reference_evidence::BlockSignature
-pub fn tine_core::reference_evidence::BlockSignature::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::reference_evidence::BoundedOccurrences
-pub tine_core::reference_evidence::BoundedOccurrences::occurrences: alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
-pub tine_core::reference_evidence::BoundedOccurrences::total: usize
-pub tine_core::reference_evidence::BoundedOccurrences::truncated: bool
-impl core::clone::Clone for tine_core::reference_evidence::BoundedOccurrences
-pub fn tine_core::reference_evidence::BoundedOccurrences::clone(&self) -> tine_core::reference_evidence::BoundedOccurrences
-impl core::fmt::Debug for tine_core::reference_evidence::BoundedOccurrences
-pub fn tine_core::reference_evidence::BoundedOccurrences::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_core::reference_evidence::ProjectedPageRef
 pub tine_core::reference_evidence::ProjectedPageRef::name: alloc::string::String
 pub tine_core::reference_evidence::ProjectedPageRef::range: core::ops::range::Range<usize>
@@ -1709,22 +1646,9 @@ impl serde_core::ser::Serialize for tine_core::reference_evidence::ProjectedPage
 pub fn tine_core::reference_evidence::ProjectedPageRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_core::reference_evidence::ProjectedPageRef
 pub fn tine_core::reference_evidence::ProjectedPageRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub struct tine_core::reference_evidence::ReferenceFilter
-impl tine_core::reference_evidence::ReferenceFilter
-pub fn tine_core::reference_evidence::ReferenceFilter::admits(&self, &tine_core::reference_evidence::BlockSignature) -> bool
-pub fn tine_core::reference_evidence::ReferenceFilter::new(&[alloc::string::String]) -> core::option::Option<Self>
-impl core::clone::Clone for tine_core::reference_evidence::ReferenceFilter
-pub fn tine_core::reference_evidence::ReferenceFilter::clone(&self) -> tine_core::reference_evidence::ReferenceFilter
-impl core::fmt::Debug for tine_core::reference_evidence::ReferenceFilter
-pub fn tine_core::reference_evidence::ReferenceFilter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::reference_evidence::ReferenceNeedles<'a>
-impl<'a> tine_core::reference_evidence::ReferenceNeedles<'a>
-pub fn tine_core::reference_evidence::ReferenceNeedles<'a>::names(&self) -> &'a [alloc::string::String]
-pub fn tine_core::reference_evidence::ReferenceNeedles<'a>::new(&'a [alloc::string::String]) -> Self
 pub struct tine_core::reference_evidence::ReferenceSource<'a>
 pub tine_core::reference_evidence::ReferenceSource::explicit: &'a [tine_core::reference_evidence::ProjectedPageRef]
 pub tine_core::reference_evidence::ReferenceSource::plain_ranges: tine_core::reference_evidence::PlainRangeList<'a>
-pub tine_core::reference_evidence::ReferenceSource::withheld_ranges: &'a [core::ops::range::Range<usize>]
 impl<'a> core::clone::Clone for tine_core::reference_evidence::ReferenceSource<'a>
 pub fn tine_core::reference_evidence::ReferenceSource<'a>::clone(&self) -> tine_core::reference_evidence::ReferenceSource<'a>
 impl<'a> core::fmt::Debug for tine_core::reference_evidence::ReferenceSource<'a>
@@ -1732,8 +1656,6 @@ pub fn tine_core::reference_evidence::ReferenceSource<'a>::fmt(&self, &mut core:
 impl<'a> core::marker::Copy for tine_core::reference_evidence::ReferenceSource<'a>
 pub struct tine_core::reference_evidence::ReferenceSourceProjection
 pub tine_core::reference_evidence::ReferenceSourceProjection::explicit: alloc::vec::Vec<tine_core::reference_evidence::ProjectedPageRef>
-pub tine_core::reference_evidence::ReferenceSourceProjection::plain_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
-pub tine_core::reference_evidence::ReferenceSourceProjection::withheld_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
 impl core::clone::Clone for tine_core::reference_evidence::ReferenceSourceProjection
 pub fn tine_core::reference_evidence::ReferenceSourceProjection::clone(&self) -> tine_core::reference_evidence::ReferenceSourceProjection
 impl core::default::Default for tine_core::reference_evidence::ReferenceSourceProjection
@@ -1758,18 +1680,79 @@ impl core::marker::StructuralPartialEq for tine_core::reference_evidence::Slotte
 impl core::ops::deref::Deref for tine_core::reference_evidence::SlottedPageRef
 pub type tine_core::reference_evidence::SlottedPageRef::Target = tine_core::reference_evidence::ProjectedPageRef
 pub fn tine_core::reference_evidence::SlottedPageRef::deref(&self) -> &Self::Target
-pub fn tine_core::reference_evidence::has_occurrence_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> bool
 pub fn tine_core::reference_evidence::hidden_from_all_pages(&str) -> bool
 pub fn tine_core::reference_evidence::is_og_built_in_page(&str) -> bool
-pub fn tine_core::reference_evidence::linkable_property_members(&tine_core::doc::DocBlock) -> alloc::vec::Vec<tine_core::reference_evidence::SlottedPageRef>
 pub fn tine_core::reference_evidence::linkable_property_names<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a str>
 pub fn tine_core::reference_evidence::linkable_property_references<'a>(tine_core::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_core::reference_evidence::ProjectedPageRef>
-pub fn tine_core::reference_evidence::occurrences(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
-pub fn tine_core::reference_evidence::occurrences_of_kind_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_evidence::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> tine_core::reference_evidence::BoundedOccurrences
 pub fn tine_core::reference_evidence::project(&str, bool, &tine_text::block::BlockText) -> tine_core::reference_evidence::ReferenceSourceProjection
-pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text::block::BlockText, &tine_text::block_regions::BlockRegions, &tine_core::query::atom::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
+pub fn tine_core::reference_evidence::project_with_config(&str, bool, &tine_text::block::BlockText, &tine_text::block_regions::BlockRegions, &tine_config::parse_config::ParseConfig) -> tine_core::reference_evidence::ReferenceSourceProjection
 pub fn tine_core::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_core::reference_evidence::RewriteTarget>
-pub fn tine_core::reference_evidence::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_config::Config, impl core::ops::function::FnMut(tine_core::reference_evidence::ReferenceTarget<'_>) -> bool) -> bool
+pub mod tine_core::reference_occurrences
+pub enum tine_core::reference_occurrences::ReferenceTarget<'a>
+pub tine_core::reference_occurrences::ReferenceTarget::PageKey(&'a str)
+pub tine_core::reference_occurrences::ReferenceTarget::PropertyKey(&'a str)
+impl<'a> core::clone::Clone for tine_core::reference_occurrences::ReferenceTarget<'a>
+pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::clone(&self) -> tine_core::reference_occurrences::ReferenceTarget<'a>
+impl<'a> core::cmp::Eq for tine_core::reference_occurrences::ReferenceTarget<'a>
+impl<'a> core::cmp::PartialEq for tine_core::reference_occurrences::ReferenceTarget<'a>
+pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::eq(&self, &tine_core::reference_occurrences::ReferenceTarget<'a>) -> bool
+impl<'a> core::fmt::Debug for tine_core::reference_occurrences::ReferenceTarget<'a>
+pub fn tine_core::reference_occurrences::ReferenceTarget<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_core::reference_occurrences::ReferenceTarget<'a>
+impl<'a> core::marker::StructuralPartialEq for tine_core::reference_occurrences::ReferenceTarget<'a>
+pub struct tine_core::reference_occurrences::BlockSignature
+impl tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::covers(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
+pub fn tine_core::reference_occurrences::BlockSignature::of_text(&str) -> Self
+impl core::clone::Clone for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::clone(&self) -> tine_core::reference_occurrences::BlockSignature
+impl core::cmp::Eq for tine_core::reference_occurrences::BlockSignature
+impl core::cmp::PartialEq for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::eq(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
+impl core::default::Default for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::default() -> tine_core::reference_occurrences::BlockSignature
+impl core::fmt::Debug for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_core::reference_occurrences::BlockSignature
+impl core::marker::StructuralPartialEq for tine_core::reference_occurrences::BlockSignature
+impl serde_core::ser::Serialize for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_core::reference_occurrences::BlockSignature
+pub fn tine_core::reference_occurrences::BlockSignature::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_core::reference_occurrences::BoundedOccurrences
+pub tine_core::reference_occurrences::BoundedOccurrences::occurrences: alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
+pub tine_core::reference_occurrences::BoundedOccurrences::total: usize
+pub tine_core::reference_occurrences::BoundedOccurrences::truncated: bool
+impl core::clone::Clone for tine_core::reference_occurrences::BoundedOccurrences
+pub fn tine_core::reference_occurrences::BoundedOccurrences::clone(&self) -> tine_core::reference_occurrences::BoundedOccurrences
+impl core::fmt::Debug for tine_core::reference_occurrences::BoundedOccurrences
+pub fn tine_core::reference_occurrences::BoundedOccurrences::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_core::reference_occurrences::ReferenceFilter
+impl tine_core::reference_occurrences::ReferenceFilter
+pub fn tine_core::reference_occurrences::ReferenceFilter::admits(&self, &tine_core::reference_occurrences::BlockSignature) -> bool
+pub fn tine_core::reference_occurrences::ReferenceFilter::new(&[alloc::string::String]) -> core::option::Option<Self>
+impl core::clone::Clone for tine_core::reference_occurrences::ReferenceFilter
+pub fn tine_core::reference_occurrences::ReferenceFilter::clone(&self) -> tine_core::reference_occurrences::ReferenceFilter
+impl core::fmt::Debug for tine_core::reference_occurrences::ReferenceFilter
+pub fn tine_core::reference_occurrences::ReferenceFilter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_core::reference_occurrences::ReferenceNeedles<'a>
+impl<'a> tine_core::reference_occurrences::ReferenceNeedles<'a>
+pub fn tine_core::reference_occurrences::ReferenceNeedles<'a>::names(&self) -> &'a [alloc::string::String]
+pub fn tine_core::reference_occurrences::ReferenceNeedles<'a>::new(&'a [alloc::string::String]) -> Self
+pub struct tine_core::reference_occurrences::ReferenceSourceExclusions
+impl tine_core::reference_occurrences::ReferenceSourceExclusions
+pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::excludes_name(&self, &str) -> bool
+pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::new(&str, core::option::Option<&str>) -> Self
+impl core::clone::Clone for tine_core::reference_occurrences::ReferenceSourceExclusions
+pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::clone(&self) -> tine_core::reference_occurrences::ReferenceSourceExclusions
+impl core::default::Default for tine_core::reference_occurrences::ReferenceSourceExclusions
+pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::default() -> tine_core::reference_occurrences::ReferenceSourceExclusions
+impl core::fmt::Debug for tine_core::reference_occurrences::ReferenceSourceExclusions
+pub fn tine_core::reference_occurrences::ReferenceSourceExclusions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_core::reference_occurrences::has_occurrence_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &tine_core::reference_occurrences::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> bool
+pub fn tine_core::reference_occurrences::occurrences(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &[alloc::string::String], &tine_config::Config) -> alloc::vec::Vec<tine_core::model::ReferenceOccurrence>
+pub fn tine_core::reference_occurrences::occurrences_of_kind_prepared(&str, tine_core::reference_evidence::ReferenceSource<'_>, &str, &tine_core::reference_occurrences::ReferenceNeedles<'_>, tine_core::model::ReferenceKind, &tine_config::Config) -> tine_core::reference_occurrences::BoundedOccurrences
+pub fn tine_core::reference_occurrences::visit_reference_targets(&tine_core::reference_evidence::ProjectedPageRef, &tine_config::Config, impl core::ops::function::FnMut(tine_core::reference_occurrences::ReferenceTarget<'_>) -> bool) -> bool
 pub mod tine_core::refs
 pub enum tine_core::refs::SiteKind
 pub tine_core::refs::SiteKind::Embed
@@ -1824,16 +1807,6 @@ pub fn tine_core::refs::FileLabel::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::hash::Hash for tine_core::refs::FileLabel
 pub fn tine_core::refs::FileLabel::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for tine_core::refs::FileLabel
-pub struct tine_core::refs::ReferenceSourceExclusions
-impl tine_core::refs::ReferenceSourceExclusions
-pub fn tine_core::refs::ReferenceSourceExclusions::excludes_name(&self, &str) -> bool
-pub fn tine_core::refs::ReferenceSourceExclusions::new(&str, core::option::Option<&str>) -> Self
-impl core::clone::Clone for tine_core::refs::ReferenceSourceExclusions
-pub fn tine_core::refs::ReferenceSourceExclusions::clone(&self) -> tine_core::refs::ReferenceSourceExclusions
-impl core::default::Default for tine_core::refs::ReferenceSourceExclusions
-pub fn tine_core::refs::ReferenceSourceExclusions::default() -> tine_core::refs::ReferenceSourceExclusions
-impl core::fmt::Debug for tine_core::refs::ReferenceSourceExclusions
-pub fn tine_core::refs::ReferenceSourceExclusions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_core::refs::RenameFormat<'a>
 pub tine_core::refs::RenameFormat::days: core::option::Option<&'a tine_config::date::JournalFormat>
 pub tine_core::refs::RenameFormat::names: tine_config::FileNameFormat
@@ -1848,10 +1821,10 @@ pub struct tine_core::refs::RenameProposal
 pub tine_core::refs::RenameProposal::observed: core::option::Option<alloc::sync::Arc<tine_core::cm_check::Content>>
 pub tine_core::refs::RenameProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
 pub tine_core::refs::RenameProposal::text: alloc::string::String
-pub tine_core::refs::RenameProposal::trace: tine_core::text_trace::TextTrace
+pub tine_core::refs::RenameProposal::trace: tine_text::text_trace::TextTrace
 pub tine_core::refs::RenameProposal::unrealized: alloc::vec::Vec<tine_core::refs::Site>
 impl tine_core::refs::RenameProposal
-pub fn tine_core::refs::RenameProposal::rebind_title(&mut self, bool, &str) -> core::result::Result<(), tine_core::text_trace::TraceError>
+pub fn tine_core::refs::RenameProposal::rebind_title(&mut self, bool, &str) -> core::result::Result<(), tine_text::text_trace::TraceError>
 impl core::clone::Clone for tine_core::refs::RenameProposal
 pub fn tine_core::refs::RenameProposal::clone(&self) -> tine_core::refs::RenameProposal
 impl core::fmt::Debug for tine_core::refs::RenameProposal
@@ -1874,9 +1847,9 @@ pub fn tine_core::refs::namespace_refs(&str) -> impl core::iter::traits::iterato
 pub fn tine_core::refs::normalize(&str) -> alloc::string::String
 pub fn tine_core::refs::pinned_site<T>(&str, core::option::Option<&tine_config::date::JournalFormat>, impl core::ops::function::FnOnce() -> core::option::Option<T>) -> core::option::Option<T>
 pub fn tine_core::refs::rename_block_raw<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
-pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_core::text_trace::TraceError>
+pub fn tine_core::refs::rename_described_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<(tine_core::refs::RenameProposal, tine_core::doc::native::NativeDocument), tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_pre_block<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
-pub fn tine_core::refs::rename_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_core::refs::RenameProposal, tine_core::text_trace::TraceError>
+pub fn tine_core::refs::rename_proposal<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> core::result::Result<tine_core::refs::RenameProposal, tine_text::text_trace::TraceError>
 pub fn tine_core::refs::rename_rewrite<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
 pub fn tine_core::refs::rename_rewrite_keyed<'f>(&str, bool, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, impl core::convert::Into<tine_core::refs::RenameFormat<'f>>) -> alloc::string::String
 pub fn tine_core::refs::rename_rewrite_recording<'f>(&str, bool, &[(alloc::string::String, alloc::string::String)], impl core::convert::Into<tine_core::refs::RenameFormat<'f>>, core::option::Option<&mut std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>>) -> alloc::string::String
@@ -1903,8 +1876,6 @@ pub fn tine_core::render_facets::is_render_hidden_property_identity(&str, &[allo
 pub fn tine_core::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_core::search_query
 pub use tine_core::search_query::<<tine_search::*>> -> tine_search
-pub mod tine_core::standalone_macro
-pub fn tine_core::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_core::template
 pub fn tine_core::template::may_define_template(&[u8]) -> bool
 pub fn tine_core::template::template_copy(&tine_core::doc::DocBlock, bool) -> tine_core::model::BlockDto
@@ -1912,83 +1883,6 @@ pub fn tine_core::template::template_definitions_in_document(&tine_core::doc::Do
 pub fn tine_core::template::template_of(&tine_core::doc::DocBlock) -> core::option::Option<(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>)>
 pub fn tine_core::template::templates_in(&[tine_core::doc::DocBlock], &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
 pub fn tine_core::template::templates_in_document(&tine_core::doc::Document, &mut impl core::ops::function::FnMut(alloc::string::String, alloc::vec::Vec<tine_core::model::BlockDto>))
-pub mod tine_core::text_trace
-pub enum tine_core::text_trace::Placement
-pub tine_core::text_trace::Placement::Insert(alloc::string::String)
-pub tine_core::text_trace::Placement::Original(usize)
-impl core::clone::Clone for tine_core::text_trace::Placement
-pub fn tine_core::text_trace::Placement::clone(&self) -> tine_core::text_trace::Placement
-impl core::fmt::Debug for tine_core::text_trace::Placement
-pub fn tine_core::text_trace::Placement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum tine_core::text_trace::Role
-pub tine_core::text_trace::Role::AliasDelimiter
-pub tine_core::text_trace::Role::AliasKey
-pub tine_core::text_trace::Role::AliasName
-pub tine_core::text_trace::Role::Layout
-pub tine_core::text_trace::Role::Opaque
-impl core::clone::Clone for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::clone(&self) -> tine_core::text_trace::Role
-impl core::cmp::Eq for tine_core::text_trace::Role
-impl core::cmp::PartialEq for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::eq(&self, &tine_core::text_trace::Role) -> bool
-impl core::fmt::Debug for tine_core::text_trace::Role
-pub fn tine_core::text_trace::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::text_trace::Role
-pub enum tine_core::text_trace::TraceError
-pub tine_core::text_trace::TraceError::Consumption
-pub tine_core::text_trace::TraceError::Multiplicity
-pub tine_core::text_trace::TraceError::Output
-pub tine_core::text_trace::TraceError::Partition
-pub tine_core::text_trace::TraceError::Substitution
-pub tine_core::text_trace::TraceError::TitleIdentity
-impl core::clone::Clone for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::clone(&self) -> tine_core::text_trace::TraceError
-impl core::cmp::Eq for tine_core::text_trace::TraceError
-impl core::cmp::PartialEq for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::eq(&self, &tine_core::text_trace::TraceError) -> bool
-impl core::error::Error for tine_core::text_trace::TraceError
-impl core::fmt::Debug for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for tine_core::text_trace::TraceError
-pub fn tine_core::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_core::text_trace::TraceError
-pub struct tine_core::text_trace::Piece
-pub tine_core::text_trace::Piece::editable: bool
-pub tine_core::text_trace::Piece::file: usize
-pub tine_core::text_trace::Piece::range: core::ops::range::Range<usize>
-pub tine_core::text_trace::Piece::role: tine_core::text_trace::Role
-impl core::clone::Clone for tine_core::text_trace::Piece
-pub fn tine_core::text_trace::Piece::clone(&self) -> tine_core::text_trace::Piece
-impl core::fmt::Debug for tine_core::text_trace::Piece
-pub fn tine_core::text_trace::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_core::text_trace::TextTrace
-pub tine_core::text_trace::TextTrace::consumed: alloc::vec::Vec<usize>
-pub tine_core::text_trace::TextTrace::inputs: alloc::vec::Vec<alloc::string::String>
-pub tine_core::text_trace::TextTrace::output: alloc::vec::Vec<tine_core::text_trace::Placement>
-pub tine_core::text_trace::TextTrace::pieces: alloc::vec::Vec<tine_core::text_trace::Piece>
-pub tine_core::text_trace::TextTrace::readings: std::collections::hash::map::HashMap<usize, alloc::string::String>
-pub tine_core::text_trace::TextTrace::scope: std::collections::hash::set::HashSet<usize>
-pub tine_core::text_trace::TextTrace::substitution: std::collections::hash::map::HashMap<usize, alloc::string::String>
-pub tine_core::text_trace::TextTrace::wrappers: std::collections::hash::set::HashSet<usize>
-impl tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::add_input(&mut self, &str, &[(core::ops::range::Range<usize>, alloc::string::String)], &[usize]) -> core::result::Result<usize, tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::check(&self, &str, &std::collections::hash::map::HashMap<usize, alloc::string::String>) -> core::result::Result<(), tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::check_shadow(&self, &str) -> core::result::Result<(), tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::interval(&self, usize, core::ops::range::Range<usize>) -> core::result::Result<alloc::vec::Vec<usize>, tine_core::text_trace::TraceError>
-pub fn tine_core::text_trace::TextTrace::ordered_output(&mut self)
-pub fn tine_core::text_trace::TextTrace::original(&self, usize) -> &str
-pub fn tine_core::text_trace::TextTrace::render(&self) -> core::result::Result<alloc::string::String, tine_core::text_trace::TraceError>
-impl core::clone::Clone for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::clone(&self) -> tine_core::text_trace::TextTrace
-impl core::default::Default for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::default() -> tine_core::text_trace::TextTrace
-impl core::fmt::Debug for tine_core::text_trace::TextTrace
-pub fn tine_core::text_trace::TextTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn tine_core::text_trace::alias_key(&str) -> bool
-pub fn tine_core::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usize>, usize, &[core::ops::range::Range<usize>]) -> alloc::vec::Vec<core::ops::range::Range<usize>>
-pub fn tine_core::text_trace::alias_syntax(&str) -> bool
-pub fn tine_core::text_trace::blank(&str) -> bool
-pub fn tine_core::text_trace::layout(&str) -> bool
 pub mod tine_core::vcs_markers
 pub enum tine_core::vcs_markers::ConflictMarkerKind
 pub tine_core::vcs_markers::ConflictMarkerKind::Base
@@ -2130,7 +2024,7 @@ pub fn tine_core::doc::DocBlock::property_value(&self, &str) -> core::option::Op
 pub fn tine_core::doc::DocBlock::raw(&self) -> &str
 pub fn tine_core::doc::DocBlock::scheduled(&self) -> core::option::Option<&str>
 pub fn tine_core::doc::DocBlock::set_org(&mut self, bool)
-pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_core::query::atom::ParseConfig)
+pub fn tine_core::doc::DocBlock::set_property_ref_config(&mut self, &tine_config::parse_config::ParseConfig)
 pub fn tine_core::doc::DocBlock::set_raw(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn tine_core::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_core::doc::DocBlock::visible_folded(&self, bool) -> &str

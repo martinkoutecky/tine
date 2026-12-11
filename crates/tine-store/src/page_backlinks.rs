@@ -546,7 +546,7 @@ mod tests {
         let work = view.graph.resident_backlink_memberships().unwrap();
         assert_eq!(work.full_builds, 1, "the fixture's counts read built it");
         assert_eq!(work.source_visits, view.graph.pages.len());
-        tine_core::reference_evidence::reset_occurrence_constructions();
+        tine_core::reference_occurrences::reset_occurrence_constructions();
         let groups = view.backlinks("Target").unwrap();
         assert_eq!(
             groups.iter().map(|g| g.blocks.len()).sum::<usize>(),
@@ -556,7 +556,7 @@ mod tests {
         let work = view.graph.resident_backlink_memberships().unwrap();
         assert_eq!(work.full_builds, 1, "the panel reuses the counts' build");
         assert_eq!(
-            tine_core::reference_evidence::occurrence_constructions(),
+            tine_core::reference_occurrences::occurrence_constructions(),
             2,
             "evidence for the listed block's two names only"
         );

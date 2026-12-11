@@ -7,7 +7,8 @@ it("I-12: query macro extents compile the native reader; exemplar tine-query mac
   expect(frontend).toContain("query_macro_extents_json(raw)");
   expect(frontend).not.toMatch(/function\*? (?:scanBraces|macroAt|ednStringEnd|tqlStringEnd|pageRefEnd|queryMacroExtentFrom)/);
   expect(source("../../crates/lsdoc-wasm/src/lib.rs")).toContain("tine_query::query_macro_extents(raw)");
+  expect(source("../../crates/lsdoc-wasm/src/lib.rs")).toContain("tine_base::macro_names::is_query_macro_name(name)");
   expect(source("../../crates/tine-query/src/lib.rs")).toContain(
-    "pub use macro_extent::{is_query_macro_name, query_macro_extents, FormFamily};",
+    "pub use macro_extent::{query_macro_extents, FormFamily};",
   );
 });

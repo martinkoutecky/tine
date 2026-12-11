@@ -207,11 +207,19 @@ function closestSpanElement(root: Element, node: Node): Element | null {
   return null;
 }
 
+/** Finds a foreign-source marker on the node's path within root. O(ancestor depth). */
+export function hasForeignSourceWithin(root: Element, node: Node, includeRoot = false): boolean {
+  for (let el = elementFromNode(node); el; el = el.parentElement) {
+    if (el === root) return includeRoot && el.hasAttribute(FOREIGN_SOURCE_ATTR);
+    if (el.hasAttribute(FOREIGN_SOURCE_ATTR)) return root.contains(el);
+  }
+  return false;
+}
+
 /** An endpoint must belong to this source. A snapping endpoint also refuses a
  * construct whose rendered length would count generated output. */
 export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean): boolean {
-  const foreign = elementFromNode(node)?.closest(`[${FOREIGN_SOURCE_ATTR}]`);
-  return !(foreign && root.contains(foreign))
+  return !hasForeignSourceWithin(root, node, true)
     && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
 }
 
@@ -332,10 +340,10 @@ export function editorOffsetFromRenderedRange(
  *    whose host span covers only that syntax;
  *  - the leaf's mapped text runs are byte-equal to `raw` at the mapped offsets.
  *  O(leaf bytes + depth). */
-function plainSpanOwnedBy(root: Element, el: Element, data: Extract<SpanDomData, { kind: "plain" }>, rawBytes: Uint8Array): boolean {
-  if (el.hasAttribute(FOREIGN_SOURCE_ATTR)) return false;
+function plainSpanMatchesSource(root: Element, el: Element, data: Extract<SpanDomData, { kind: "plain" }>, rawBytes: Uint8Array): boolean {
+  if (hasForeignSourceWithin(root, el, el === root)) return false;
   for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
-    if (!root.contains(up) || up.hasAttribute(FOREIGN_SOURCE_ATTR)) return false;
+    if (!root.contains(up)) return false;
     const outer = spanDataFromElement(up);
     if (!up.hasAttribute("data-so")) continue;
     if (!outer) return false;
@@ -402,7 +410,7 @@ export function exactEditorOffsetFromRenderedRange(
   const data = el && spanDataFromElement(el);
   if (!el || !data || data.kind !== "plain") return null;
   const rawBytes = UTF8.encode(raw);
-  if (!plainSpanOwnedBy(root, el, data, rawBytes)) return null;
+  if (!plainSpanMatchesSource(root, el, data, rawBytes)) return null;
   const { text, caret } = renderedTextCaret(el, range.startContainer, range.startOffset);
   if (caret == null) return null;
   const rawByte = exactSourceByteFromPlainTextByte(
@@ -436,7 +444,7 @@ export function renderedPointFromEditorOffset(
   for (const el of Array.from(root.querySelectorAll("[data-so]"))) {
     if (el.querySelector("[data-so]")) continue; // only leaves hold text positions
     const data = spanDataFromElement(el);
-    if (!data || data.kind !== "plain" || !plainSpanOwnedBy(root, el, data, rawBytes)) continue;
+    if (!data || data.kind !== "plain" || !plainSpanMatchesSource(root, el, data, rawBytes)) continue;
     const text = renderedTextCaret(el, el, 0).text;
     const textLength = utf8ByteLength(text);
     const segments: SpanMap = data.spanMap && data.spanMap.length > 0

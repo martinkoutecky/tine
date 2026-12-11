@@ -29,6 +29,7 @@ use tine_core::doc::{parse_page, DocBlock, Document};
 /// One side of a diff row — enough for the UI to render (full `raw`, the UI
 /// emphasizes its first line) and for a human to judge the hunk.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BlockView {
     /// Persisted `id::` if the block has one, else empty (display/debug only).
     pub uuid: String,
@@ -51,6 +52,7 @@ impl BlockView {
 /// How a row differs between winner (`mine`) and conflict (`theirs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum RowKind {
     /// Content-equal subtree — present and identical on both sides.
     Unchanged,
@@ -66,6 +68,7 @@ pub enum RowKind {
 /// into the file's diff3 `|||||||` region). Only present on 3-way diffs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Diff3Verdict {
     /// Only the winner diverged from the base → keeping mine preserves the change.
     MineOnly,
@@ -80,6 +83,7 @@ pub enum Diff3Verdict {
 /// shows because the two carry different guarantees.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum MergedSource {
     /// Composed here from two disjoint edits of the base — a stronger claim,
     /// so it always wins when both sources can supply a body.
@@ -95,6 +99,7 @@ pub enum MergedSource {
 /// re-derives the text from the same three inputs and re-runs the same gates,
 /// so a client can never make Tine write a body it did not itself compute.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MergedProposal {
     pub text: String,
     pub source: MergedSource,
@@ -104,6 +109,7 @@ pub struct MergedProposal {
 /// child of the 3rd row) that the resolve step reproduces exactly, so the UI's
 /// per-row decisions map back onto the same blocks.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DiffRow {
     pub id: String,
     pub kind: RowKind,
@@ -116,21 +122,28 @@ pub struct DiffRow {
     /// 3-way classification against the base (None on 2-way diffs and on rows
     /// where the base gives no signal).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub verdict: Option<Diff3Verdict>,
     /// The pre-selected decision the base justifies: `"mine"`, `"theirs"`, or
     /// `"merged"` (see [`DiffRow::merged`]).
     /// Never auto-applied — the UI only pre-selects it for the user to confirm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(optional, type = "\"mine\" | \"theirs\" | \"merged\"")
+    )]
     pub suggestion: Option<String>,
     /// A merged body proposed for a `BothChanged` row: composed from two
     /// disjoint edits of one unambiguous base, or lifted from a merge tool's
     /// own suggestion region. Present only on 3-way diffs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub merged: Option<MergedProposal>,
 }
 
 /// The full diff of a conflict copy against its winner.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SyncConflictDiff {
     /// Revision of the exact winner bytes this alignment was computed from.
     /// The merge command requires it, so row decisions can never be applied to
@@ -153,6 +166,7 @@ pub struct SyncConflictDiff {
     /// Omitted from the wire when false, so a 2-way answer keeps the v0.6.5
     /// shape byte for byte.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable, type = "true"))]
     pub three_way: bool,
     /// Identity (sha256 hex) of the Concord-ledger base a sync-copy 3-way
     /// alignment and its `"merged"` proposals were computed from. The resolve
@@ -161,6 +175,7 @@ pub struct SyncConflictDiff {
     /// on 2-way diffs and on marker diffs, whose base is reconstructed from the
     /// same file `base_rev` already pins.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub merge_base_rev: Option<String>,
 }
 

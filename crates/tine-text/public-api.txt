@@ -508,6 +508,8 @@ pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_untrimmed_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::normalized_property_key_eq(&str, &str) -> bool
+pub fn tine_text::property_keys::reference_parsing_suppressed(&str, &tine_config::parse_config::ParseConfig) -> bool
+pub fn tine_text::property_keys::separated_by_commas(&str, &tine_config::parse_config::ParseConfig) -> bool
 pub fn tine_text::property_keys::sheet_property_key_fallback_formats(&str, &str) -> u8
 pub mod tine_text::property_refs
 pub enum tine_text::property_refs::Grammar
@@ -575,6 +577,85 @@ pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Opti
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
 pub mod tine_text::property_visibility
 pub const tine_text::property_visibility::FORM_MANAGED: &[&str]
+pub mod tine_text::standalone_macro
+pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
+pub mod tine_text::text_trace
+pub enum tine_text::text_trace::Placement
+pub tine_text::text_trace::Placement::Insert(alloc::string::String)
+pub tine_text::text_trace::Placement::Original(usize)
+impl core::clone::Clone for tine_text::text_trace::Placement
+pub fn tine_text::text_trace::Placement::clone(&self) -> tine_text::text_trace::Placement
+impl core::fmt::Debug for tine_text::text_trace::Placement
+pub fn tine_text::text_trace::Placement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum tine_text::text_trace::Role
+pub tine_text::text_trace::Role::AliasDelimiter
+pub tine_text::text_trace::Role::AliasKey
+pub tine_text::text_trace::Role::AliasName
+pub tine_text::text_trace::Role::Layout
+pub tine_text::text_trace::Role::Opaque
+impl core::clone::Clone for tine_text::text_trace::Role
+pub fn tine_text::text_trace::Role::clone(&self) -> tine_text::text_trace::Role
+impl core::cmp::Eq for tine_text::text_trace::Role
+impl core::cmp::PartialEq for tine_text::text_trace::Role
+pub fn tine_text::text_trace::Role::eq(&self, &tine_text::text_trace::Role) -> bool
+impl core::fmt::Debug for tine_text::text_trace::Role
+pub fn tine_text::text_trace::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::text_trace::Role
+pub enum tine_text::text_trace::TraceError
+pub tine_text::text_trace::TraceError::Consumption
+pub tine_text::text_trace::TraceError::Multiplicity
+pub tine_text::text_trace::TraceError::Output
+pub tine_text::text_trace::TraceError::Partition
+pub tine_text::text_trace::TraceError::Substitution
+pub tine_text::text_trace::TraceError::TitleIdentity
+impl core::clone::Clone for tine_text::text_trace::TraceError
+pub fn tine_text::text_trace::TraceError::clone(&self) -> tine_text::text_trace::TraceError
+impl core::cmp::Eq for tine_text::text_trace::TraceError
+impl core::cmp::PartialEq for tine_text::text_trace::TraceError
+pub fn tine_text::text_trace::TraceError::eq(&self, &tine_text::text_trace::TraceError) -> bool
+impl core::error::Error for tine_text::text_trace::TraceError
+impl core::fmt::Debug for tine_text::text_trace::TraceError
+pub fn tine_text::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_text::text_trace::TraceError
+pub fn tine_text::text_trace::TraceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::text_trace::TraceError
+pub struct tine_text::text_trace::Piece
+pub tine_text::text_trace::Piece::editable: bool
+pub tine_text::text_trace::Piece::file: usize
+pub tine_text::text_trace::Piece::range: core::ops::range::Range<usize>
+pub tine_text::text_trace::Piece::role: tine_text::text_trace::Role
+impl core::clone::Clone for tine_text::text_trace::Piece
+pub fn tine_text::text_trace::Piece::clone(&self) -> tine_text::text_trace::Piece
+impl core::fmt::Debug for tine_text::text_trace::Piece
+pub fn tine_text::text_trace::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_text::text_trace::TextTrace
+pub tine_text::text_trace::TextTrace::consumed: alloc::vec::Vec<usize>
+pub tine_text::text_trace::TextTrace::inputs: alloc::vec::Vec<alloc::string::String>
+pub tine_text::text_trace::TextTrace::output: alloc::vec::Vec<tine_text::text_trace::Placement>
+pub tine_text::text_trace::TextTrace::pieces: alloc::vec::Vec<tine_text::text_trace::Piece>
+pub tine_text::text_trace::TextTrace::readings: std::collections::hash::map::HashMap<usize, alloc::string::String>
+pub tine_text::text_trace::TextTrace::scope: std::collections::hash::set::HashSet<usize>
+pub tine_text::text_trace::TextTrace::substitution: std::collections::hash::map::HashMap<usize, alloc::string::String>
+pub tine_text::text_trace::TextTrace::wrappers: std::collections::hash::set::HashSet<usize>
+impl tine_text::text_trace::TextTrace
+pub fn tine_text::text_trace::TextTrace::add_input(&mut self, &str, &[(core::ops::range::Range<usize>, alloc::string::String)], &[usize]) -> core::result::Result<usize, tine_text::text_trace::TraceError>
+pub fn tine_text::text_trace::TextTrace::check(&self, &str, &std::collections::hash::map::HashMap<usize, alloc::string::String>) -> core::result::Result<(), tine_text::text_trace::TraceError>
+pub fn tine_text::text_trace::TextTrace::check_shadow(&self, &str) -> core::result::Result<(), tine_text::text_trace::TraceError>
+pub fn tine_text::text_trace::TextTrace::interval(&self, usize, core::ops::range::Range<usize>) -> core::result::Result<alloc::vec::Vec<usize>, tine_text::text_trace::TraceError>
+pub fn tine_text::text_trace::TextTrace::ordered_output(&mut self)
+pub fn tine_text::text_trace::TextTrace::original(&self, usize) -> &str
+pub fn tine_text::text_trace::TextTrace::render(&self) -> core::result::Result<alloc::string::String, tine_text::text_trace::TraceError>
+impl core::clone::Clone for tine_text::text_trace::TextTrace
+pub fn tine_text::text_trace::TextTrace::clone(&self) -> tine_text::text_trace::TextTrace
+impl core::default::Default for tine_text::text_trace::TextTrace
+pub fn tine_text::text_trace::TextTrace::default() -> tine_text::text_trace::TextTrace
+impl core::fmt::Debug for tine_text::text_trace::TextTrace
+pub fn tine_text::text_trace::TextTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn tine_text::text_trace::alias_key(&str) -> bool
+pub fn tine_text::text_trace::alias_nonsyntax(&str, core::ops::range::Range<usize>, usize, &[core::ops::range::Range<usize>]) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn tine_text::text_trace::alias_syntax(&str) -> bool
+pub fn tine_text::text_trace::blank(&str) -> bool
+pub fn tine_text::text_trace::layout(&str) -> bool
 pub mod tine_text::tine_keys
 pub const tine_text::tine_keys::AUTHOR: &str
 pub const tine_text::tine_keys::COMMENT_QUOTE: &str

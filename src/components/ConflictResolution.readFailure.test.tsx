@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import type { ConflictObject } from "../types";
+import type { ConflictObject } from "../ipc.gen";
 
 // GH #490 (master c5279d186): a rejected conflict-comparison read must not throw
 // into render (it blanked the whole conflict panel). ConflictResolution reads its

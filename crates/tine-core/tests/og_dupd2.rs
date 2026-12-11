@@ -1,5 +1,6 @@
 use tine_core::lsdoc::ast::Inline;
-use tine_core::{render::parse_block, standalone_macro::sole_macro};
+use tine_core::render::parse_block;
+use tine_text::standalone_macro::sole_macro;
 #[test]
 fn sole_visible_macro_uses_accepted_nodes_not_lines_or_html() {
     for org in [false, true] {

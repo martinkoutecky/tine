@@ -92,7 +92,7 @@ pub(super) fn title_identity(
             !tine_core::refs::same_page(actual, expected.as_deref().unwrap_or(&title))
         }) {
             return Err(Why::Refused(Refusal::TextRealization(
-                tine_core::text_trace::TraceError::TitleIdentity,
+                tine_text::text_trace::TraceError::TitleIdentity,
             )));
         }
     }

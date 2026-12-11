@@ -11,10 +11,14 @@ publish = false
 [lib]
 doctest = false
 
+[features]
+ts = ["dep:ts-rs"]
+
 [dependencies]
 tine-base = { path = "../tine-base" }
 serde = { version = "1", features = ["derive"] }
 tine-text = { path = "../tine-text" }
+ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json = "1"

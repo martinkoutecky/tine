@@ -167,7 +167,7 @@ impl NativeDocument {
                 && regions
                     .find_org_preamble_property_region(observed)
                     .is_some());
-        let title_field = crate::model::title_property_in(&regions);
+        let title_field = page_header::title_property_in(&regions);
         let title = title_field.map(|p| observed[p.value_range.0..p.value_range.1].to_owned());
         let title_range = title_field
             .map(|p| map.native(owner, p.value_range.0)..map.native(owner, p.value_range.1));
@@ -262,7 +262,7 @@ impl NativeDocument {
                         .get(cursor)
                         .filter(|&&(open, _)| at.is_some_and(|at| open <= at))
                         .map(|_| cursor),
-                    blank: crate::text_trace::blank(&text[content.clone()]),
+                    blank: tine_text::text_trace::blank(&text[content.clone()]),
                     unterminated_end: map.end(i),
                     declaration: content.start
                         ..content.start + text[content.clone()].trim_end().len(),

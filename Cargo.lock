@@ -5180,10 +5180,13 @@ dependencies = [
  "chrono",
  "memchr",
  "pretty_assertions",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",
  "tine-base",
+ "unicode-normalization",
+ "unicode-segmentation",
  "uuid",
  "web-time",
 ]
@@ -5278,6 +5281,7 @@ version = "0.10.0-beta.3"
 dependencies = [
  "serde",
  "serde_json",
+ "tine-base",
  "tine-config",
  "tine-core",
  "tine-names",
@@ -5372,6 +5376,7 @@ dependencies = [
  "serde_json",
  "tine-base",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5398,6 +5403,7 @@ dependencies = [
  "tine-interface",
  "tine-names",
  "tine-ops",
+ "tine-outline",
  "tine-pagehost",
  "tine-query",
  "tine-store",
@@ -5423,6 +5429,7 @@ dependencies = [
  "tine-pagehost",
  "tine-store",
  "tine-text",
+ "ts-rs",
 ]
 
 [[package]]
@@ -5453,8 +5460,7 @@ version = "0.10.0-beta.3"
 dependencies = [
  "regex",
  "serde_json",
- "unicode-normalization",
- "unicode-segmentation",
+ "tine-base",
 ]
 
 [[package]]
@@ -5509,6 +5515,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tine-base",
+ "tine-config",
 ]
 
 [[package]]

@@ -515,7 +515,7 @@ pub fn check_output(
     case: &Case,
     out: &str,
     doc: &tine_core::model::PageDto,
-    trace: &tine_core::text_trace::TextTrace,
+    trace: &tine_text::text_trace::TextTrace,
 ) -> Vec<Failure> {
     let org = case.org;
     let want = expected(case);
@@ -576,7 +576,7 @@ pub fn check_output(
                 let ids = trace.interval(1, start..end).unwrap();
                 if ids.len() == 1
                     && consumed.contains(&ids[0])
-                    && trace.pieces[ids[0]].role == tine_core::text_trace::Role::Layout
+                    && trace.pieces[ids[0]].role == tine_text::text_trace::Role::Layout
                 {
                     *approved.entry(line.to_owned()).or_default() += 1;
                 }

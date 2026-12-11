@@ -2015,7 +2015,7 @@ pub(crate) async fn empty_asset_trash(state: GraphContext<'_>) -> Result<u64, St
 
 /// Journal days that resolve to more than one file (e.g. a date-stem file plus a
 /// title-named one) — for the user to reconcile.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn list_journal_conflicts(
     state: GraphContext<'_>,
 ) -> Result<Vec<tine_core::model::JournalConflict>, String> {
@@ -2063,7 +2063,7 @@ pub(crate) async fn apply_journal_filename_migrations(
 }
 
 /// Move one journal file (by exact filename) to the recoverable trash.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn trash_journal_file(
     name: String,
     state: GraphContext<'_>,
@@ -2078,7 +2078,7 @@ pub(crate) async fn trash_journal_file(
 
 /// Raw contents of one journal file (by exact filename) — for inspecting a
 /// duplicate day's files before reconciling.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_journal_file(
     name: String,
     state: GraphContext<'_>,

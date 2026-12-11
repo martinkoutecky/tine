@@ -1,20 +1,12 @@
-// The page host's wire protocol as the window client sees it (STEP3-DESIGN §3).
-// Mail and refusal shapes mirror `crates/tine-store/src/page_host/binding.rs`
-// (`DiskToken`, `MailText`, `MailPage`, `MailAnswer`, `MailNotice`, `PageMail`,
-// `PageRefusal`) and `page_host/mod.rs` (`Refusal`). `session` replaces the
-// binding+generation pair (plan v3 §5, R8). `wiring.ts` implements `HostPort`
-// over the `page_*` commands (`src-tauri/src/page_commands.rs`).
-
-import type { EditKinds } from "../../editKind";
-import type { PageDto, PageKind } from "../../types";
+// Window facade over the page host's commands, and its page-mail event.
+import type { Backend } from "../../backendInterface";
+import type { DiskToken, OwedPage, PublishedNeed, PublishedWait } from "../../ipc.gen";
+import type { PageDto } from "../../types";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):
  * input sent on it is admitted as stale and becomes a conflict, never a write
  * over text it did not see. Host versions start at 1. */
 export const STALE_VERSION = 0;
-
-/** A disk state named by revision (`binding.rs` `DiskToken`). */
-export type DiskToken = { kind: "no-file" } | { kind: "file"; rev: string };
 
 export type MailText =
   /** Exactly the state the window submitted, or a notice-only mail. `rev` (P1)
@@ -73,75 +65,22 @@ export interface PageMail {
   notice: MailNotice;
 }
 
-/** A command the host did not admit: nothing was sent (`binding.rs` `PageRefusal`). */
-export type PageRefusal =
-  | { reason: "invalid-target"; message: string }
-  | { reason: "read-only"; message: string }
-  | { reason: "twin"; existing: string }
-  | { reason: "undecodable" }
-  | { reason: "unreadable-owner"; file: string }
-  | { reason: "failed"; message: string }
-  | { reason: "not-admitted" }
-  /** Client side, before any command: the page's name is an alias of these
-   * existing files, so its text belongs to their owner (`resolve_page`). */
-  | { reason: "alias"; owners: string[] };
-
-/** A host page operation's disposition (`binding.rs` `PageOperation`): done
- * (published); applied but unpublished until the user acts (a conflict or a
- * persistent save error; it completes once it can); the page is busy (retry
- * once it is clean); refused (unsaved input, a stopped host, another session,
- * or a failed draft: nothing changed); stale (the page changed since it was
- * read: nothing was deleted); not confirmed within the bound (Tine
- * keeps trying); or superseded (a later edit or discard changed the page
- * before it published). */
-export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "stale" | "uncertain" | "superseded";
-
-/** Publication debt the host holds for a key (save or index), at a version. */
-export interface OwedPage {
-  key: string;
-  version: number;
-}
-
-/** The host's newest indexed own save and current file path for a requested key.
- * A null revision means the publication deleted the file. */
-export interface PublishedRevision { key: string; path: string; version: number; rev: string | null }
-/** A publication wait refused for these files: the current graph-relative
- * path of each needed page that is conflicted, or whose save or index
- * publication keeps failing. The host names them; a key is never a path. */
-export interface PublicationRefused { refused: string[] }
-
-/** One `pages_published` entry: the key, the version needed, and optionally a
- * block id the published bytes must contain (the block-ref witness, Q2). */
-export interface PublishedNeed {
-  key: string;
-  version: number;
-  witness?: string;
-}
-
 /** The commands the client issues (P1 supplies them as Tauri commands). Every
  * mutating command carries the session and a request id above the host's
  * admitted watermark; a resolved `PageRefusal` means "not admitted". A rejected
  * `page_*` promise also means not admitted (no slot, no host), or the host
  * panicked; a request id is never reused. */
 export interface HostPort {
-  windowReloaded(): Promise<{ session: number; nextId: number }>;
-  /** `path` is the file the window's text was installed from, or, for a page
-   * with no file yet, null: the port resolves the file it will be created as
-   * (`resolve_page`) and sends that, never null (REVIEW-3b-P1). The reply says
-   * whether the path names the opened entry under the host's page identity
-   * (A-H2/Q4). */
-  open(session: number, id: number, page: { name: string; kind: PageKind; path: string | null; proposalDay?: number }):
-    Promise<{ key: string; baselineEntry: boolean } | PageRefusal>;
-  submit(session: number, id: number, key: string, dto: PageDto, version: number,
-    resolve: DiskToken | null, kinds: EditKinds): Promise<PageRefusal | null>;
-  move(session: number, id: number, source: [string, PageDto, number], receiver: [string, PageDto, number],
-    kinds: EditKinds): Promise<PageRefusal | null>;
-  discard(session: number, id: number, key: string): Promise<PageRefusal | null>;
-  close(session: number, id: number, key: string): Promise<PageRefusal | null>;
+  windowReloaded: Backend["pageWindowReloaded"];
+  open: Backend["pageOpen"];
+  submit: Backend["pageSubmit"];
+  move: Backend["pageMove"];
+  discard: Backend["pageDiscard"];
+  close: Backend["pageClose"];
   // The publication queries are the session's (REVIEW-3b-P1 F1): a result never
   // vouches for another session's pages.
   /** Make these keys' saves due now (a scheduling hint; no answer). */
-  saveNow(session: number, keys: readonly string[]): Promise<void>;
+  saveNow: Backend["pageSaveNow"];
   /** Actual own-publication evidence once every entry is indexed at ≥ its version;
    * a clean read or released key may have no own-publication evidence. The
    * refused files on a terminal notice for needed keys; false, a refusal naming none,
@@ -150,7 +89,7 @@ export interface HostPort {
   /** `departure`: the window is leaving this graph for another (tine#1041). The
    * host then sets aside each need whose page no window has worked on and whose exact
    * draft the next launch recovers; the revisions say nothing about those. */
-  waitPublished(session: number, needs: readonly PublishedNeed[], departure: boolean): Promise<PublishedRevision[] | PublicationRefused | false | null>;
+  waitPublished(session: number, needs: readonly PublishedNeed[], departure: boolean): Promise<PublishedWait | null>;
   /** Publication debt; `paths` (graph-relative files) filters through the host's
    * page identity, null lists all. Bounded by held pages; no filesystem scan.
    * False when there is no answer (the session is not current, or the read

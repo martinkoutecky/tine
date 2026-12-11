@@ -6,16 +6,16 @@ import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navig
 import { file } from "../routeTypes";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
-import type { ConflictObject, ConflictSource, SyncConflict } from "../types";
+import type { SyncConflict } from "../ipc.gen";
 import { conflictQueue, refreshSyncConflicts, syncConflicts } from "../ui";
-import { liveConflictObjects, pendingConflictCount } from "../liveConflicts";
+import { liveConflictObjects, pendingConflictCount, type ReviewConflict } from "../liveConflicts";
 
 // Concord overview (og 8c): every page that needs a decision, in one place,
 // rendered from the derived conflict queue and never written to the graph. It
 // is the INVENTORY; resolution happens on the page, next to the blocks. Rows
 // vanish as the queue re-derives after each Apply.
 
-const GROUPS: { source: ConflictSource; title: Msg }[] = [
+const GROUPS: { source: ReviewConflict["source"]; title: Msg }[] = [
   { source: "live-save", title: msg("conflict-overview-unsaved-drafts") },
   { source: "sync-copy", title: msg("conflict-overview-sync-conflict-copies") },
   { source: "vcs-markers", title: msg("conflict-overview-version-control-merge-markers") },
@@ -23,7 +23,7 @@ const GROUPS: { source: ConflictSource; title: Msg }[] = [
   { source: "duplicate-name", title: msg("conflict-overview-duplicate-names") },
 ];
 
-export function conflictSourceLabel(conflict: ConflictObject): string {
+export function conflictSourceLabel(conflict: ReviewConflict): string {
   const side = (role: "mine" | "theirs") => conflict.sides.find((s) => s.role === role)?.label;
   if (conflict.source === "live-save") return t("conflicts-prose-unsaved-draft");
   if (conflict.source === "duplicate-journal") return t("conflicts-prose-day-files", { count: conflict.sides.length });
@@ -34,14 +34,14 @@ export function conflictSourceLabel(conflict: ConflictObject): string {
 }
 
 /** Absent is not zero: a count Tine did not compute shows "—", never "0". */
-export function conflictBlockCount(conflict: ConflictObject): string {
+export function conflictBlockCount(conflict: ReviewConflict): string {
   const count = conflict.block_conflicts;
   if (count === undefined || count === null) return "—";
   return t("conflicts-prose-block-count", { count });
 }
 
 /** The conflict copy's own file, for a sync-copy object. */
-function copyPath(conflict: ConflictObject): string | undefined {
+function copyPath(conflict: ReviewConflict): string | undefined {
   return conflict.sides.find((s) => s.role === "theirs")?.path ?? undefined;
 }
 
@@ -72,7 +72,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
     }
   };
   const orphans = (): SyncConflict[] => syncConflicts().filter((c) => !c.base_path);
-  const open = (conflict: ConflictObject, event: MouseEvent) => {
+  const open = (conflict: ReviewConflict, event: MouseEvent) => {
     openAt(file(conflict.page_path, conflict.page_name, conflict.kind), whereOf(event), { router: props.router });
   };
   const total = pendingConflictCount;

@@ -22,7 +22,8 @@ pub use identity::{
     compare_page_claimants, decode_page_name, encode_page_name, FileId, PageEntry, PageId, PageKind,
 };
 mod key_fold;
-pub use key_fold::{fold_file_name, page_key};
+pub use key_fold::fold_file_name;
+pub use tine_base::key_fold::page_key;
 mod target;
 pub use target::{IndexedEntries, Inventory, Request, Target};
 

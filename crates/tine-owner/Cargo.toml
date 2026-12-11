@@ -17,6 +17,7 @@ ts = ["dep:ts-rs"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
+tine-outline = { path = "../tine-outline" }
 tine-config = { path = "../tine-config" }
 tine-core = { path = "../tine-core" }
 tine-pagehost = { path = "../tine-pagehost" }

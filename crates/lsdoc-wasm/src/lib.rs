@@ -480,7 +480,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     let blocks = text.tree();
     // The sole macro as its place in the tree: [top-level block, inline].
-    let sole_macro = tine_core::standalone_macro::sole_macro(blocks).and_then(|node| {
+    let sole_macro = tine_text::standalone_macro::sole_macro(blocks).and_then(|node| {
         blocks
             .iter()
             .enumerate()
@@ -920,9 +920,9 @@ fn outline_request<'a, T: serde::Deserialize<'a>>(input: &'a str) -> Result<T, J
 #[wasm_bindgen]
 pub fn search_fold(text: &str, remove_accents: bool) -> String {
     if remove_accents {
-        tine_search::canonical_fold(text)
+        tine_base::search_fold::canonical_fold(text)
     } else {
-        tine_search::literal_fold(text)
+        tine_base::search_fold::literal_fold(text)
     }
 }
 
@@ -1068,7 +1068,7 @@ pub fn query_macro_extents_json(raw: &str) -> String {
 /// Whether a parser-tokenized macro name is a query; O(name bytes), no I/O.
 #[wasm_bindgen]
 pub fn is_query_macro_name(name: &str) -> bool {
-    tine_query::is_query_macro_name(name)
+    tine_base::macro_names::is_query_macro_name(name)
 }
 
 /// Renderer dispatch for a parser-tokenized macro name, O(name bytes).

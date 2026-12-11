@@ -13,7 +13,8 @@ it("I-12: page keys and canonical group tokens have one native owner, shared wit
   expect(group).not.toContain('value.trim()');
   expect(wasm).toContain('tine_names::page_key(name)');
   expect(wasm).toContain('tine_query::view::canonical_group_token(value)');
-  expect(read("crates/tine-names/src/lib.rs")).toContain('pub use key_fold::{fold_file_name, page_key};');
+  expect(read("crates/tine-names/src/lib.rs")).toContain("pub use key_fold::fold_file_name;");
+  expect(read("crates/tine-names/src/lib.rs")).toContain("pub use tine_base::key_fold::page_key;");
   expect(read("crates/tine-query/src/view.rs")).toContain('group_field::canonical_group_token(value).map(Field::new)');
 });
 

@@ -16,7 +16,8 @@ import {
   countSuggestions,
   visibleDiffRows,
 } from "./DiffRows";
-import type { DiffRow, MergeDecision } from "../types";
+import type { MergeDecision } from "../types";
+import type { DiffRow } from "../ipc.gen";
 
 // Concord's fourth row outcome (ported from master for og 8c). Two things are
 // asserted here that nothing else covers:
@@ -163,7 +164,7 @@ describe("seeding a merged suggestion", () => {
   });
 
   it("still falls back to no-loss where the backend offered no merge", () => {
-    const noOffer: DiffRow = { ...mergedRow, suggestion: null, merged: null };
+    const { suggestion: _suggestion, merged: _merged, ...noOffer } = mergedRow;
     expect(seedSuggestedOrNoLoss([noOffer])).toEqual({ "1": "both" });
   });
 });
