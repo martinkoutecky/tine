@@ -534,7 +534,7 @@ fn a_delete_waits_for_its_index_while_the_store_writer_is_busy() {
         at_delivery.recv_timeout(Duration::from_secs(5)).unwrap();
         // The kinds sink runs after the disk witness, before taking the
         // store writer: hold it so that this exact publication is deferred.
-        let writer = live.store.writer.lock().unwrap();
+        let writer = live.store.writing();
         resume.send(()).unwrap();
         assert!(live
             .host
@@ -711,7 +711,7 @@ fn entry_first_retained_key_crash_worker() {
     let lock = graph.page_lock(&graph.root.join(dst.as_str()));
     host.driver
         .shared
-        .call_writer(&store.writer, move |state| {
+        .call_writer(&store, move |state| {
             fs::rename(graph.root.join(src.as_str()), graph.root.join(dst.as_str())).unwrap();
             let host = &mut state.progress.host;
             host.fs.spell(&key, dst.as_str());
@@ -1363,7 +1363,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
             );
             assert!(dst.exists() && !src.exists());
             {
-                let _writer = live.store.writer.lock().unwrap();
+                let _writer = live.store.writing();
                 // A late removal notification is reconciled against the
                 // completed operation, never allowed to erase its receiver.
                 live.store
@@ -1399,7 +1399,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
                 // Eviction collection alone is not the handoff: delay its
                 // bridge delivery with the real writer, keeping the new
                 // name resolvable until that delivery can finish.
-                let _writer = live.store.writer.lock().unwrap();
+                let _writer = live.store.writing();
                 live.close(&source_key);
                 wait();
                 assert!(visible(), "a deferred source handoff hid the receiver");

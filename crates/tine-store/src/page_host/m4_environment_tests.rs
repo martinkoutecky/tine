@@ -691,7 +691,7 @@ fn sb1_c8_native_unicode_self_alias_rename_keeps_bytes() {
             .unwrap()
             .0;
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             let tx = store.page_plan(None);
             tx.admission_slot(&to, None, Some(&from)).unwrap();
             let (moved, result) = tx.respell_entry(&from, &to, OLD);

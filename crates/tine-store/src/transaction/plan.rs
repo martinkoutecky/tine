@@ -4,23 +4,11 @@ use super::*;
 
 const PLANNING_WAIT: std::time::Duration = crate::watch::OBSERVED_WAIT;
 
-fn planning_lock<T>(
-    lock: &std::sync::Mutex<T>,
-    deadline: tine_base::clock::Instant,
-) -> Result<std::sync::MutexGuard<'_, T>, Why> {
-    loop {
-        match lock.try_lock() {
-            Ok(guard) => return Ok(guard),
-            Err(std::sync::TryLockError::Poisoned(_)) => panic!("poisoned planning lock"),
-            Err(std::sync::TryLockError::WouldBlock) => {}
-        }
-        if tine_base::clock::Instant::now() >= deadline {
-            // One deadline mapping for every PagePlan caller, including
-            // preflights that do not go through retained feature writes.
-            return Err(failed(crate::host_write::busy(None)));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+/// The writer or a page lock was still held at the planning deadline. One
+/// mapping for every PagePlan caller, including preflights that do not go
+/// through retained feature writes.
+fn planning_busy() -> Why {
+    failed(crate::host_write::busy(None))
 }
 
 #[cfg(test)]
@@ -29,9 +17,7 @@ mod tests {
 
     #[test]
     fn planning_deadline_reports_retryable_busy_in_user_words() {
-        let lock = std::sync::Mutex::new(());
-        let _held = lock.lock().unwrap();
-        let why = planning_lock(&lock, tine_base::clock::Instant::now()).unwrap_err();
+        let why = planning_busy();
         let Why::Failed(error) = why else {
             panic!("a planning deadline must be retryable: {why:?}");
         };
@@ -58,20 +44,10 @@ impl PagePlan<'_> {
         self.for_host = true;
         self.await_reference_publication();
         let deadline = tine_base::clock::Instant::now() + PLANNING_WAIT;
-        let _writer = planning_lock(&self.store.writer, deadline)?;
+        let writing = self.store.writing_by(deadline).ok_or_else(planning_busy)?;
         let names = self.preflight_names().map_err(|(_, why)| why)?;
-        let locks: Vec<_> = names
-            .iter()
-            .map(|file| {
-                self.store
-                    .graph
-                    .page_lock(&self.store.graph.root.join(file.as_str()))
-            })
-            .collect();
-        let _guards: Vec<_> = locks
-            .iter()
-            .map(|lock| planning_lock(lock, deadline))
-            .collect::<Result<_, _>>()?;
+        let pages = writing.pages(&names);
+        let _guards = pages.lock_by(deadline).ok_or_else(planning_busy)?;
         let prepared = self.prepare_steps().map_err(|(_, why)| why)?;
         let mut op = HostOp {
             separate_case_entries: false,

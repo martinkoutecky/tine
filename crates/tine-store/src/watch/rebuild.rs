@@ -197,7 +197,7 @@ mod tests {
         write_title("Disk name", 1_000_000_001);
         assert!(store.graph.rebuild_cache_cancellable(|| false));
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             let generation = store.graph.cache_generation();
             let held = store.graph.held.epoch();
             store.watch.release_hold(page.as_str());
@@ -212,7 +212,7 @@ mod tests {
 
         let subscription = store.subscribe();
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             let paths = [store.graph.root.join(page.as_str())].into_iter().collect();
             store.watch.reconcile_raced(&paths);
         }
@@ -238,12 +238,12 @@ mod tests {
         let store = open(dir.path());
         store.watch.stop_background_for_test();
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             store.graph.hold_unhosted(page.as_str());
         }
         assert!(store.graph.rebuild_cache_cancellable(|| false));
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             let generation = store.graph.cache_generation();
             store.watch.release_hold(page.as_str());
             assert_eq!(store.graph.cache_generation(), generation);
@@ -288,7 +288,7 @@ mod tests {
         assert!(store.graph.rebuild_cache_cancellable(|| false));
         let generation = store.graph.cache_generation();
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             if shutdown {
                 store.watch.release_holds();
             } else {
@@ -455,7 +455,7 @@ mod tests {
         {
             // Holding the writer pauses the poller, so the only observer is the
             // explicit stat-diff reconcile below.
-            let writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             rewrite_keeping_stamp(&path, "- new one\n");
             let core = store.watch.core_for_load();
             core.reconcile_locked(None, true, true, DiffTrigger::Rescan)
@@ -515,7 +515,7 @@ mod tests {
         {
             // Holding the writer pauses the poller, so the two diffs below are
             // the only observers of the rewrite.
-            let writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             rewrite_keeping_stamp(&path, "- new one\n");
             let core = store.watch.core_for_load();
             core.reconcile_locked(None, true, true, DiffTrigger::Rescan)
@@ -564,7 +564,7 @@ mod tests {
         let open_editor = store.page(&id).unwrap();
 
         {
-            let writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             rewrite_keeping_stamp(&path, "- new one\n");
             drop(writer);
         }
@@ -598,7 +598,7 @@ mod tests {
         fs::write(root.join("pages/Gone.md"), "- gone\n").unwrap();
         let store = open(&root);
         {
-            let writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             fs::remove_file(root.join("pages/Gone.md")).unwrap();
             fs::write(root.join("pages/Fresh.md"), "- fresh\n").unwrap();
             drop(writer);

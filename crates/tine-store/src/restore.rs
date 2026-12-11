@@ -170,7 +170,7 @@ impl Store {
         mut files: Vec<RestoreFile>,
         graph_text: Option<&[String]>,
     ) -> Result<RestoreReport, RestoreFailed> {
-        let _writer = self.writer.lock().unwrap();
+        let _writing = self.writing();
         let mut done = RestoreReport {
             #[cfg(any(test, feature = "test-faults"))]
             restored: 0,

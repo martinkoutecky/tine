@@ -81,7 +81,7 @@ fn a_restore_stop_relaunches_one_host_on_the_restored_tree() {
     }
     assert_eq!(fs::read_to_string(root.join(&key)).unwrap(), "- two\n");
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         fs::write(root.join(&key), "- restored\n").unwrap();
     }
     let live = Live {

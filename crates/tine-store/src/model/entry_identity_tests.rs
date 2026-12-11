@@ -279,7 +279,7 @@ fn a_pass_lists_a_colliding_directory_once() {
     }
     let root = store.graph.root.clone();
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         for i in 0..500 {
             store.graph.hold_unhosted(&format!("pages/a{i}.md"));
         }
