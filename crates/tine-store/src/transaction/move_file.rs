@@ -93,6 +93,7 @@ impl PagePlan<'_> {
     /// entry, and must not publish a ghost source row. No writes or undo.
     pub(crate) fn publish_respelled_entry(
         &self,
+        writing: &crate::store::Writing<'_>,
         from: &FileId,
         to: &FileId,
         bytes: &[u8],
@@ -110,7 +111,7 @@ impl PagePlan<'_> {
             (to.as_str().to_owned(), None),
         ]);
         let paths = [from, to];
-        let mut landing = self.store.landing();
+        let mut landing = writing.landing();
         landing.moved_paths(&paths);
         let publication = self.publish_final_files(
             &[plan],
@@ -355,7 +356,7 @@ impl PagePlan<'_> {
     /// folded), and is published at once; otherwise it moves into page trash
     /// as `<stamp>__respell__<name>`, never over the listed file. Failures
     /// leave the entry for the next launch; none stops the launch.
-    pub(crate) fn complete_case_moves(&self) {
+    pub(crate) fn complete_case_moves(&self, writing: &crate::store::Writing<'_>) {
         let root = self.store.graph.root.clone();
         let base = root.join(CASE_MOVE_DIR);
         if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
@@ -382,7 +383,8 @@ impl PagePlan<'_> {
                 continue;
             };
             let dst = root.join(rel.as_path());
-            match self.complete_case_move(&temp, &dst, &FileId::from(rel_str.into_owned())) {
+            let id = FileId::from(rel_str.into_owned());
+            match self.complete_case_move(writing, &temp, &dst, &id) {
                 Ok(true) => {
                     self.store
                         .graph
@@ -424,7 +426,13 @@ impl PagePlan<'_> {
 
     /// One temporary entry: `Ok(true)` moved to `dst` and published,
     /// `Ok(false)` kept in trash because `dst`'s spelling is taken.
-    fn complete_case_move(&self, temp: &Path, dst: &Path, id: &FileId) -> io::Result<bool> {
+    fn complete_case_move(
+        &self,
+        writing: &crate::store::Writing<'_>,
+        temp: &Path,
+        dst: &Path,
+        id: &FileId,
+    ) -> io::Result<bool> {
         self.check_write_target(temp)?;
         let parent = dst.parent().unwrap();
         let leaf = dst.file_name().unwrap();
@@ -449,7 +457,7 @@ impl PagePlan<'_> {
             };
             let before = BTreeMap::from([(id.as_str().to_owned(), None)]);
             let paths = [id];
-            let mut landing = self.store.landing();
+            let mut landing = writing.landing();
             landing.moved_paths(&paths);
             self.publish_final_files(
                 &[plan],
@@ -791,10 +799,10 @@ mod spelling_tests {
         store.whole_graph().unwrap();
         let spelling = "pages/Moved.md";
         {
-            let _writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             store.graph.hold_unhosted(spelling);
             assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
-            store.page_plan(None).complete_case_moves();
+            store.page_plan(None).complete_case_moves(&writer);
         }
         let view = store.whole_graph().unwrap();
         assert_eq!(
@@ -936,7 +944,7 @@ mod spelling_tests {
         let dst = root.join("pages/Old.md");
         assert!(store.snapshot_knows(&src));
         {
-            let _writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             let lock = store.graph.page_lock(&src);
             let _guard = lock.lock().unwrap();
             // Fixture for the byte-preserving entry syscall: on Linux the
@@ -945,6 +953,7 @@ mod spelling_tests {
             store
                 .page_plan(None)
                 .publish_respelled_entry(
+                    &writer,
                     &FileId::from("pages/old.md".to_owned()),
                     &FileId::from("pages/Old.md".to_owned()),
                     b"title:: Old\n- body\n",

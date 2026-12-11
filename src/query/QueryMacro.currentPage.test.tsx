@@ -124,7 +124,7 @@ function searchFor(id: "rowA" | "rowB"): QueryExecution {
       entity: "block",
       page: "Sheet",
       kind: "page",
-      block: { id, raw: doc.byId[id].raw, collapsed: false, children: [] },
+      block: { id, raw: doc.byId[id].raw, collapsed: false, children: [], breadcrumb: [] },
       is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw,
       evidence: [],
     }],

@@ -1038,7 +1038,7 @@ impl PageHost {
         let admitted = self
             .driver
             .shared
-            .admission_writer(&self.store.writer, move |state| {
+            .admission_writer(&self.store, move |state| {
                 let proposal = if let Some(day) = proposal {
                     Some(
                         store
@@ -1304,9 +1304,9 @@ impl Drop for PageHost {
     /// writes nothing, and a panic here while unwinding would abort.
     fn drop(&mut self) {
         let joined = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.driver.join()));
-        let writer = self.store.writer.lock().unwrap_or_else(|e| e.into_inner());
+        let writing = self.store.writing_after_panic();
         self.store.watch.release_holds();
-        drop(writer);
+        drop(writing);
         if let Err(panic) = joined {
             std::panic::resume_unwind(panic);
         }

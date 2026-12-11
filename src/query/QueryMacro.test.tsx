@@ -981,7 +981,7 @@ describe("QueryMacro sheet integration", () => {
     });
     const execution = (id: "old" | "fresh"): QueryExecution => ({
       hits: [{ entity: "block", page: "Sheet", kind: "page", block: {
-        id, raw: doc.byId[id].raw, collapsed: false, children: [],
+        id, raw: doc.byId[id].raw, collapsed: false, children: [], breadcrumb: [],
       }, is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw, evidence: [] }],
       diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     });

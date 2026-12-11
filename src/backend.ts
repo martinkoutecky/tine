@@ -12,18 +12,13 @@ import { timingNamesForCommand } from "./focusTiming";
 import type { GraphVerificationProgress } from "./graphVerification";
 import type { ExecutionContext, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
 import type {
-  BacklinkFilterContext,
   BacklinkFilterTarget,
   PageDto,
   PageKind,
-  RefGroup,
-  BlockPreview,
-  TemplateDto,
   MergeDecision,
   PrintOpts,
   QueryExportSpec,
   QueryPublicationRequest,
-  Served,
 } from "./types";
 import type { PreparedGraphFolder } from "./backendTypes";
 import type { ByHandCommand, Commands, DiskToken, Highlight, JournalFilenameMigration, OpenPage, OpenReply, Policy, PublishedNeed } from "./ipc.gen";
@@ -342,16 +337,16 @@ class TauriBackend implements Backend {
     return this.call("page_backlink_counts");
   }
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences = false, throughDay: number | null = null) {
-    return this.call<import("./types").JournalFeedPage>("journal_feed_page", { limit, beforeDay, waitForReferences, throughDay });
+    return this.call("journal_feed_page", { limit, beforeDay, waitForReferences, throughDay });
   }
   journalContentDays() {
-    return this.call<number[]>("journal_content_days");
+    return this.call("journal_content_days");
   }
-  getPage(name: string, kind?: "journal" | "page") {
-    return this.call<import("./types").PageRead | null>("get_page", { name, kind });
+  getPage(name: string, kind?: NonNullable<Commands["get_page"]["args"]["kind"]>) {
+    return this.call("get_page", { name, kind });
   }
   journalDay(day: number) {
-    return this.call<import("./types").JournalDayAnswer>("journal_day", { day });
+    return this.call("journal_day", { day });
   }
   resolvePage(name: string, kind: Commands["resolve_page"]["args"]["kind"]) {
     return this.call("resolve_page", { name, kind });
@@ -429,25 +424,25 @@ class TauriBackend implements Backend {
     return this.call("set_guide_announced", { announced });
   }
   getBacklinks(name: string) {
-    return this.call<Served<RefGroup[]>>("get_backlinks", { name });
+    return this.call("get_backlinks", { name });
   }
   getBacklinkFilterContext(name: string, targets: BacklinkFilterTarget[]) {
-    return this.call<BacklinkFilterContext>("get_backlink_filter_context", { name, targets });
+    return this.call("get_backlink_filter_context", { name, targets });
   }
   getUnlinkedRefs(name: string) {
-    return this.call<Served<RefGroup[]>>("get_unlinked_refs", { name });
+    return this.call("get_unlinked_refs", { name });
   }
   registerUnlinkedReference(subscription: string, target: string | null, bindingGeneration: number) {
-    return this.call<void>("register_unlinked_reference", { subscription, target }, bindingGeneration);
+    return this.call("register_unlinked_reference", { subscription, target }, bindingGeneration);
   }
   registerQuerySubscription(subscription: string, request: QuerySubscription | null, bindingGeneration: number) {
     return this.call("register_query_subscription", { subscription, request }, bindingGeneration);
   }
   getBlockRefCounts() {
-    return this.call<Served<Record<string, number>>>("block_ref_counts", {});
+    return this.call("block_ref_counts", {});
   }
   getBlockReferrers(uuid: string) {
-    return this.call<Served<RefGroup[]>>("block_referrers", { uuid });
+    return this.call("block_referrers", { uuid });
   }
   renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string) {
     dropDisplayedFor({ name: old });
@@ -621,7 +616,7 @@ class TauriBackend implements Backend {
     return this.assetCall("trash_asset", { name }, bindingGeneration);
   }
   search(query: string, limit: number, lane?: string) {
-    return this.call<RefGroup[]>("search", { query, limit, lane, laneSeq: ++this.laneSeq });
+    return this.call("search", { query, limit, lane, laneSeq: ++this.laneSeq });
   }
   async runGraphSearch(source: string, pageLimit: number, blockLimit: number, lane = "graph-search", explain = false, scope?: QueryPageScope, pageMatchScope?: FriendlyPageMatchScope, views?: { page: ViewSettings; block: ViewSettings }, transliteration = false) {
     const { rev, answer } = await this.call("run_graph_search", { source, pageLimit, blockLimit, lane, laneSeq: ++this.laneSeq, explain, scope: scope ?? null, pageMatchScope: pageMatchScope ?? null, pageView: views?.page ?? null, blockView: views?.block ?? null, transliteration });
@@ -636,17 +631,17 @@ class TauriBackend implements Backend {
     return this.call("capture_quick_switch", { query, limit, transliteration });
   }
   listTemplates(name?: string) {
-    return this.call<TemplateDto[]>("list_templates", name === undefined ? undefined : { name });
+    return this.call("list_templates", name === undefined ? undefined : { name });
   }
-  listTemplateNames() { return this.call<string[]>("list_template_names"); }
+  listTemplateNames() { return this.call("list_template_names"); }
   resolveBlock(uuid: string) {
-    return this.call<RefGroup | null>("resolve_block", { uuid });
+    return this.call("resolve_block", { uuid });
   }
   resolveBlocks(uuids: string[]) {
-    return this.call<(RefGroup | null)[]>("resolve_blocks", { uuids });
+    return this.call("resolve_blocks", { uuids });
   }
   previewBlock(uuid: string, maxNodes: number) {
-    return this.call<BlockPreview | null>("preview_block", { uuid, maxNodes });
+    return this.call("preview_block", { uuid, maxNodes });
   }
   async readAsset(name: string, maxBytes: number) {
     // read_asset now returns raw bytes (tauri::ipc::Response) → an ArrayBuffer,
@@ -709,8 +704,8 @@ class TauriBackend implements Backend {
   readJournalFile(name: string) {
     return this.call("read_journal_file", { name });
   }
-  async getPageByPath(path: string, source?: (value: import("./types").PageReadSource | null) => void) {
-    const answer = await this.call<{ page: import("./types").PageRead | null; source: import("./types").PageReadSource | null }>("get_page_by_path", { path });
+  async getPageByPath(path: string, source?: (value: Commands["get_page_by_path"]["result"]["source"]) => void) {
+    const answer = await this.call("get_page_by_path", { path });
     source?.(answer.source);
     return answer.page;
   }

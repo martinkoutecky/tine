@@ -16,7 +16,7 @@ import type { JournalFeedPage, PageRead } from "../types";
 beforeAll(initParser);
 afterEach(async () => {
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(),
+    upcoming: [], pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(),
   });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
@@ -43,7 +43,7 @@ function publish(fields: Partial<ChangeSummary> = {}) {
 it("a journal edit re-reads the Journals feed only when its summary fires days", async () => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const today = day(journalTitle(new Date()), "jd-today");
-  const first: JournalFeedPage = { pages: [today, day("Jan 3rd, 2000", "jd-3"), day("Jan 2nd, 2000", "jd-2")],
+  const first: JournalFeedPage = { upcoming: [], pages: [today, day("Jan 3rd, 2000", "jd-3"), day("Jan 2nd, 2000", "jd-2")],
     view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null };
   const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(first);
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);

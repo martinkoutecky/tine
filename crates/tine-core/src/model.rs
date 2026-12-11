@@ -290,11 +290,7 @@ pub fn path_is_sync_conflict(path: &Path) -> bool {
 /// Editable block tree node and derived display facets.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "ts",
-    derive(ts_rs::TS),
-    ts(type = "import(\"./types\").BlockDto")
-)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BlockDto {
     /// Runtime block identity; a persisted `id::` remains in `raw`. Structural
     /// edits can change this identity across graph publications, so reacquire
@@ -306,9 +302,11 @@ pub struct BlockDto {
     /// Read-only wire fact: saves derive identity from raw, never this field.
     /// Unit cost: 14–15 compact JSON bytes per projected block; no persisted change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub has_id: Option<bool>,
     /// Derived own numbered-list facet. Unit cost: 20 JSON bytes when true.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub own_numbered: bool,
     /// Raw block text, including properties. Page saves serialize this body;
     /// derived facets and `breadcrumb` do not add text. The `page_property`
@@ -330,6 +328,7 @@ pub struct BlockDto {
     /// put such a result row in an editable `PageDto`: save would serialize its
     /// `raw` as an outline block because this flag is only result metadata.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub page_property: bool,
     /// Synthetic, read-only result row representing the source page's prose
     /// before its first block (`page_properties::preamble_content_range`), which
@@ -338,11 +337,13 @@ pub struct BlockDto {
     /// the window opens the source page for it. Same save caveat as
     /// `page_property`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub page_preamble: bool,
     /// Source thread membership for a detached root: preview/query export
     /// hydration and shallow reference rows (linked, unlinked, block referrers).
     /// Descendants inherit it during export; ordinary page DTOs omit it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub comment: bool,
     // --- M1: block-header facets, computed ONCE off the lsdoc projection (the one
     // grammar source) and shipped so the frontend never re-derives them with its
@@ -350,18 +351,23 @@ pub struct BlockDto {
     // recomputes locally only for the block it is actively editing. Omitted from the
     // wire when empty to keep the payload small (most blocks have no marker/dates).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     /// Derived task marker, if present.
     pub marker: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     /// Derived priority, if present.
     pub priority: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     /// Derived heading level, if present.
     pub heading_level: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     /// Derived scheduled date, if present.
     pub scheduled: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     /// Derived deadline, if present.
     pub deadline: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -376,11 +382,7 @@ pub struct BlockDto {
 /// (backlinks) and `{{query}}` results.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "ts",
-    derive(ts_rs::TS),
-    ts(type = "import(\"./types\").RefGroup")
-)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RefGroup {
     /// Source page name.
     pub page: String,
@@ -388,6 +390,7 @@ pub struct RefGroup {
     pub kind: PageKind,
     /// Source file format, when available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub format: Option<Format>,
     /// Matching blocks or projected subtrees.
     pub blocks: Vec<BlockDto>,
@@ -427,6 +430,54 @@ mod query_ipc_block_tests {
             })
         );
     }
+
+    #[test]
+    fn optional_ipc_flags_serialize_only_as_true() {
+        let block = BlockDto {
+            own_numbered: true,
+            page_property: true,
+            page_preamble: true,
+            comment: true,
+            ..BlockDto::default()
+        };
+        assert_eq!(
+            serde_json::to_value(block).unwrap(),
+            serde_json::json!({
+                "id": "", "raw": "", "collapsed": false, "children": [], "breadcrumb": [],
+                "own_numbered": true, "page_property": true, "page_preamble": true, "comment": true
+            })
+        );
+        let entry = BacklinkFilterEntry {
+            page: "Notes".into(),
+            kind: PageKind::Page,
+            block_id: "root".into(),
+            text: "A link".into(),
+            facets: vec![],
+            truncated: true,
+        };
+        let context = BacklinkFilterContext {
+            entries: vec![entry],
+            truncated: true,
+        };
+        assert_eq!(
+            serde_json::to_value(context).unwrap(),
+            serde_json::json!({
+                "entries": [{"page": "Notes", "kind": "page", "block_id": "root",
+                    "text": "A link", "facets": [], "truncated": true}],
+                "truncated": true
+            })
+        );
+        let evidence = ReferenceBlockEvidence {
+            block_id: "root".into(),
+            occurrences: vec![],
+            total: 3,
+            truncated: true,
+        };
+        assert_eq!(
+            serde_json::to_value(evidence).unwrap(),
+            serde_json::json!({"block_id": "root", "occurrences": [], "total": 3, "truncated": true})
+        );
+    }
 }
 
 /// One backlink root whose visible subtree and co-reference facets can be
@@ -434,6 +485,7 @@ mod query_ipc_block_tests {
 /// remain shallow until this data is requested.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BacklinkFilterTarget {
     /// Source page name.
     pub page: String,
@@ -446,6 +498,7 @@ pub struct BacklinkFilterTarget {
 /// One backlink root with projected text and co-reference facets.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BacklinkFilterEntry {
     /// Source page name.
     pub page: String,
@@ -459,17 +512,20 @@ pub struct BacklinkFilterEntry {
     pub facets: Vec<String>,
     /// Whether the projection omitted content.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub truncated: bool,
 }
 
 /// Bounded backlink-filter data; inspect `truncated` for omitted entries.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BacklinkFilterContext {
     /// Returned root entries.
     pub entries: Vec<BacklinkFilterEntry>,
     /// Whether entries were omitted.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub truncated: bool,
 }
 
@@ -494,6 +550,7 @@ pub struct BoundedRefGroups {
 // The preview can be multiplied across an IPC bridge, so keep both budgets.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BlockPreview {
     /// Source page and projected subtree.
     pub group: RefGroup,
@@ -504,6 +561,7 @@ pub struct BlockPreview {
 /// Explicit or plain-text reference evidence.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ReferenceKind {
     /// Parsed link, tag, or embed.
@@ -515,6 +573,7 @@ pub enum ReferenceKind {
 /// UTF-16 span in matching block text.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ReferenceSpan {
     /// UTF-16 code-unit offsets into the matching `BlockDto.raw`.
     pub start: usize,
@@ -525,6 +584,7 @@ pub struct ReferenceSpan {
 /// One matched reference and its canonical target.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ReferenceOccurrence {
     /// Source spelling matched.
     pub matched_name: String,
@@ -541,6 +601,7 @@ pub struct ReferenceOccurrence {
 /// Source evidence for one block in a reference result.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ReferenceBlockEvidence {
     /// Source block identity.
     pub block_id: String,
@@ -551,12 +612,14 @@ pub struct ReferenceBlockEvidence {
     pub total: usize,
     /// Whether occurrences were omitted by the evidence cap.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "true"))]
     pub truncated: bool,
 }
 
 /// A named template (a block with `template:: <name>`) and the blocks to insert.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TemplateDto {
     /// Template name as written by `template::`. Callers match a configured
     /// default journal template by exact, case-sensitive string equality.
@@ -677,7 +740,6 @@ pub struct PageDto {
     /// On-disk format for editor display. The save serializer uses the target
     /// file extension, even if this field disagrees. New pages default to Markdown.
     #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").Format"))]
     pub format: Format,
     /// True when a loaded Org page cannot round-trip byte-for-byte, for editor
     /// display. Save rechecks current disk bytes; changing this flag cannot

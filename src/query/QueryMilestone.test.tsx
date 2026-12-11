@@ -11,7 +11,7 @@ import { closeExportModal, exportModal } from '../ui';
 import { backend } from '../backend';
 import { QueryBuilder } from './QueryBuilderView';
 import { computeSheetExport } from '../sheet/staticExport';
-import type { QueryHit } from '../types';
+import type { BlockDto, QueryHit } from '../types';
 import { toasts, setToasts } from '../toasts';
 import { openQueryResultsCopy } from '../components/queryResultsCopy';
 import { samePagePropertyResult, resolveResultRow } from '../components/queryResultIdentity';
@@ -64,7 +64,7 @@ it('retains authored identity across content edits and locator changes, in Markd
   }
 });
 it('validates read-only page-property selections against the hydrated header', () => {
-  const hit = { id: 'header', raw: 'related:: [[Target]]', collapsed: false, page_property: true, children: [] };
+  const hit = { id: 'header', raw: 'related:: [[Target]]', collapsed: false, page_property: true, children: [] } satisfies BlockDto;
   expect(samePagePropertyResult(hit, 'related:: [[Target]]\n', 'md')).toBe(true);
   expect(samePagePropertyResult(hit, 'related:: [[Replacement]]', 'md')).toBe(false);
 });
@@ -95,8 +95,8 @@ it.each(['scheduled', 'deadline'] as const)('reopens a %s comparison as its save
   } finally { dispose(); }
 });
 it('keeps a case-insensitive explicit empty column choice in static export', () => {
-  const row={id:'r',raw:'TODO Row',marker:'TODO',properties:[['owner','Someone']] as [string,string][],collapsed:false,children:[]};
-  const owner={id:'q',raw:'{{query (task TODO)}}\nTINE.COLUMNS::',properties:[['tine.view','table'],['TINE.COLUMNS','']] as [string,string][],collapsed:false,children:[]};
+  const row={id:'r',raw:'TODO Row',marker:'TODO',properties:[['owner','Someone']] as [string,string][],collapsed:false,children:[],breadcrumb:[]};
+  const owner={id:'q',raw:'{{query (task TODO)}}\nTINE.COLUMNS::',properties:[['tine.view','table'],['TINE.COLUMNS','']] as [string,string][],collapsed:false,children:[],breadcrumb:[]};
   const out=computeSheetExport({page:'Source',path:[0],fp:'p',owner,rows:[],omitted:0,query:{fp:'q',presentation:'table',view:{columns:[],sort:[],aggregates:[]},pages:['Source'],rows:[row]}},{now:new Date('2026-10-14T12:00:00Z'),workflow:'todo'});
   expect(out?.view).toBe('table');
   expect(out && 'columns' in out ? out.columns.length : null).toBe(1);

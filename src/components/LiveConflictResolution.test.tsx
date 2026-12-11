@@ -18,11 +18,11 @@ import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";
-import type { BlockDto, PageDto } from "../types";
-import type { ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../ipc.gen";
+import type { PageDto } from "../types";
+import type { BlockDto, ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../ipc.gen";
 
 const PATH = "pages/P.md";
-const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
+const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [], breadcrumb: [] });
 const page = (rev: string, raw: string) => ({ id: PATH, name: "P", title: "P", kind: "page" as const, pre_block: null, rev, blocks: [block("p1", raw)] });
 function mergedPage(draft: PageDto, raw: string): NativePage {
   return { ...draft, rev: draft.rev ?? null, format: draft.format ?? "md",

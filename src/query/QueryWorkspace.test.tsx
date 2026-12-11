@@ -605,7 +605,7 @@ describe("QueryWorkspace", () => {
   // GH #619 c6 (Q2, D-20261018-Q619): "Open in Search" carries the block's result kinds. A query-engine
   // workspace shows the families its query asked for, not an always-present empty Pages section.
   describe("result kinds of a query-engine workspace", () => {
-    const block = { id: "b1", raw: "TODO ship", marker: "TODO", collapsed: false, children: [], properties: [] };
+    const block = { id: "b1", raw: "TODO ship", marker: "TODO", collapsed: false, children: [], breadcrumb: [], properties: [] };
     const blockQuery: Query = { anchor: "block", filter: { kind: "true" }, diagnostics: [], source: { kind: "tql", original: "@block" } };
     const pageQuery: Query = { ...blockQuery, anchor: "page" };
     const ran = (anchor: "block" | "page") => anchor === "block"

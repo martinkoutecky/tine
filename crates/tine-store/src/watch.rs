@@ -1474,7 +1474,7 @@ mod tests {
         store.whole_graph_reconciled().unwrap();
         store.watch.stop_background_for_test();
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             store.graph.hold_unhosted("pages/A.md");
             store.publish_retired();
         }
@@ -2460,7 +2460,7 @@ mod tests {
         .unwrap()
         .0;
         store.whole_graph().unwrap();
-        let writer = store.writer.lock().unwrap();
+        let writer = store.writing();
         let core = store.watch.core_for_load();
         fs::write(&path, "- new content\n").unwrap();
         // A persistent failure is announced only after the existing racy
@@ -2573,7 +2573,7 @@ mod tests {
             .unwrap();
         let path = store.graph.root.join("pages/a.md");
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             fs::write(&path, "- changed while held\n").unwrap();
             store.watch.reconcile_raced(&HashSet::from([path.clone()]));
             assert_eq!(
