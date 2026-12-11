@@ -27,14 +27,14 @@ const SRC = join(REPO, "src");
 const CRATES = join(REPO, "crates");
 
 const RULE =
-  `I-12 / SPEC §7.9 (Y1) — use QUERY_MACRO_NAMES from tine-query.\n`
+  `I-12 / SPEC §7.9 (Y1) — use QUERY_MACRO_NAMES from tine-base.\n`
   + `A packet may not write a macro name its own tree cannot recognise, re-edit or\n`
   + `export — which is what happens when a new matcher spells "query" inline and the\n`
   + `{{tine-query}} half of the pair silently falls through to literal text.\n`
   + `\n`
   + `EXEMPLARS TO IMITATE (copy one of these, do not invent a third shape):\n`
   + `  • recognising a macro by NAME:   src/text/queryMacro.ts::isQueryMacroName\n`
-  + `                                   crates/tine-query/src/macro_extent.rs::is_query_macro_name\n`
+  + `                                   crates/tine-base/src/macro_names.rs::is_query_macro_name\n`
   + `  • finding macros in RAW source:  src/text/queryMacro.ts::queryMacroExtents\n`
   + `                                   crates/tine-query/src/macro_extent.rs::query_macro_extents\n`
   + `  • WRITING a macro:               src/text/queryMacro.ts::formatQueryMacro (fills a generated template)\n`

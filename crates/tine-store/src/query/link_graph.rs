@@ -9,9 +9,9 @@
 //!   O(journals) day lookup replaced by one precomputed map;
 //! - what a block references is the parser-owned explicit reference list of
 //!   every block and of the page-properties header, read through
-//!   `reference_evidence::visit_reference_targets` (the rule behind the panel's
+//!   `reference_occurrences::visit_reference_targets` (the rule behind the panel's
 //!   `projected_reference_matches`);
-//! - excluded sources are `refs::ReferenceSourceExclusions`' (T itself, the
+//! - excluded sources are `reference_occurrences::ReferenceSourceExclusions`' (T itself, the
 //!   Favorites arrangement page).
 //!
 //! The table lives in memory, one per graph snapshot, built on the first query
@@ -35,7 +35,7 @@ use std::sync::Arc;
 use tine_names::PageKind;
 
 use tine_core::doc::DocBlock;
-use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
+use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_query::ir::{Leaf, NearDir, Quant, Rel};
 use tine_text::property_keys::fold_property_key;
 

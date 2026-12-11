@@ -2,20 +2,8 @@
 //! O(raw bytes) time and space, no query IR, render context or I/O. Offsets are
 //! UTF-8 bytes; the frontend converts them to UTF-16 at its boundary. Malformed
 //! or unterminated candidates are omitted; arguments remain authored bytes.
-use super::macro_names::{macro_dialect, QUERY_MACRO_NAMES};
-
-/// Whether `name` is one of [`QUERY_MACRO_NAMES`], case-insensitively and as a
-/// WHOLE name (§7.9).
-///
-/// The ONE recognizer for "is this macro a query", so a neighbour cannot answer
-/// it with its own `name == "query"` and thereby publish `{{tine-query …}}` as
-/// literal text (Y1). Callers hold a name the document parser already tokenized;
-/// callers holding raw bytes want [`query_macro_extent`] instead.
-pub fn is_query_macro_name(name: &str) -> bool {
-    QUERY_MACRO_NAMES
-        .iter()
-        .any(|candidate| name.eq_ignore_ascii_case(candidate))
-}
+use super::macro_names::macro_dialect;
+use tine_base::macro_names::QUERY_MACRO_NAMES;
 
 /// Which grammar's literals protect a delimiter while scanning FORM text.
 ///

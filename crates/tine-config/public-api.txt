@@ -216,6 +216,30 @@ impl core::fmt::Debug for tine_config::LogbookSettings
 pub fn tine_config::LogbookSettings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_config::LogbookSettings
 impl core::marker::StructuralPartialEq for tine_config::LogbookSettings
+pub struct tine_config::ParseConfig
+pub tine_config::ParseConfig::hidden_properties: alloc::vec::Vec<alloc::string::String>
+pub tine_config::ParseConfig::ignored_page_references_keywords: alloc::vec::Vec<alloc::string::String>
+pub tine_config::ParseConfig::journal_file_name_format: core::option::Option<alloc::string::String>
+pub tine_config::ParseConfig::journal_page_title_format: core::option::Option<alloc::string::String>
+pub tine_config::ParseConfig::separated_by_commas: alloc::vec::Vec<alloc::string::String>
+impl tine_config::ParseConfig
+pub fn tine_config::ParseConfig::default_ref() -> &'static Self
+pub fn tine_config::ParseConfig::from_config(&tine_config::Config) -> tine_config::ParseConfig
+pub fn tine_config::ParseConfig::journal_format(&self) -> tine_config::date::JournalFormat
+impl core::clone::Clone for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::clone(&self) -> tine_config::ParseConfig
+impl core::cmp::Eq for tine_config::ParseConfig
+impl core::cmp::PartialEq for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::eq(&self, &tine_config::ParseConfig) -> bool
+impl core::default::Default for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::default() -> tine_config::ParseConfig
+impl core::fmt::Debug for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_config::ParseConfig
+impl serde_core::ser::Serialize for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_config::ParseConfig
+pub fn tine_config::ParseConfig::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub const tine_config::DEFAULT_LINKED_REFERENCES_COLLAPSED_THRESHOLD: u32
 pub const tine_config::DEFAULT_REF_OPEN_BLOCKS_LEVEL: i32
 pub const tine_config::NEW_GRAPH_CONFIG_EDN: &str

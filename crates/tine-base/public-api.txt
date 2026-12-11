@@ -215,6 +215,9 @@ pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::fmt::Display for tine_base::io_error::IoError
 pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_base::io_error::IoError
+pub mod tine_base::key_fold
+pub fn tine_base::key_fold::key_boundary(&str) -> &str
+pub fn tine_base::key_fold::page_key(&str) -> alloc::string::String
 pub mod tine_base::latency
 pub struct tine_base::latency::LatencyHist
 impl tine_base::latency::LatencyHist
@@ -228,6 +231,9 @@ impl core::fmt::Debug for tine_base::latency::LatencyHist
 pub fn tine_base::latency::LatencyHist::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn tine_base::latency::micros(core::time::Duration) -> u64
 pub fn tine_base::latency::ms(u64) -> f64
+pub mod tine_base::macro_names
+pub const tine_base::macro_names::QUERY_MACRO_NAMES: [&str; 2]
+pub fn tine_base::macro_names::is_query_macro_name(&str) -> bool
 pub mod tine_base::media_mime
 pub fn tine_base::media_mime::from_path(&str) -> &'static str
 pub mod tine_base::persistent
@@ -271,5 +277,12 @@ pub struct tine_base::persistent::RevIter<'a, K, V>
 impl<'a, K, V> core::iter::traits::iterator::Iterator for tine_base::persistent::RevIter<'a, K, V>
 pub type tine_base::persistent::RevIter<'a, K, V>::Item = (&'a K, &'a V)
 pub fn tine_base::persistent::RevIter<'a, K, V>::next(&mut self) -> core::option::Option<Self::Item>
+pub mod tine_base::search_fold
+pub fn tine_base::search_fold::canonical_fold(&str) -> alloc::string::String
+pub fn tine_base::search_fold::canonical_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
+pub fn tine_base::search_fold::exact_text(&str) -> alloc::borrow::Cow<'_, str>
+pub fn tine_base::search_fold::is_search_whitespace(char) -> bool
+pub fn tine_base::search_fold::literal_fold(&str) -> alloc::string::String
+pub fn tine_base::search_fold::literal_fold_with_map(&str) -> (alloc::string::String, alloc::vec::Vec<core::ops::range::Range<usize>>)
 pub mod tine_base::wasm_panic_report
 pub fn tine_base::wasm_panic_report::panic_report(&str, &(dyn core::any::Any + core::marker::Send)) -> alloc::string::String

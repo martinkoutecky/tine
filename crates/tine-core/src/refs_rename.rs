@@ -249,7 +249,7 @@ fn common_suffix_len(a: &str, b: &str) -> usize {
 
 /// One rename, prepared once per text: old page key to new display name, and
 /// the property-key fold of each old name (a property key references the page
-/// whose name folds to it, `reference_evidence::visit_reference_targets`).
+/// whose name folds to it, `reference_occurrences::visit_reference_targets`).
 pub(crate) struct Renames<'a> {
     pages: &'a HashMap<String, String>,
     keys: HashMap<String, &'a str>,
@@ -345,7 +345,7 @@ pub(crate) fn rewrite_page(
     // edits there and place them in the file's own bytes. Normalizing drops the
     // `\r` of each CRLF and turns a lone `\r` into `\n`, so an LF offset moves
     // by the CRLFs before it.
-    let readings = crate::reference_evidence::RenameReadings::default();
+    let readings = crate::doc::RenameReadings::default();
     let lf = crate::doc::normalize_line_endings(text);
     let edits = page_edits(&lf, is_org, renames, &readings, None);
     if edits.is_empty() {
@@ -471,7 +471,7 @@ fn proposal_read<T>(
     mapped: bool,
     carry: impl FnOnce(crate::doc::Document, Option<crate::doc::SourceMap>) -> T,
 ) -> Result<(RenameProposal, T), TraceError> {
-    let readings = crate::reference_evidence::RenameReadings::default();
+    let readings = crate::doc::RenameReadings::default();
     let crate::doc::Outlined {
         lf,
         document: doc,
@@ -554,7 +554,7 @@ pub(crate) fn rewrite_block(
     renames: &Renames<'_>,
     rewritten: Option<&mut HashSet<(String, String)>>,
 ) -> String {
-    let readings = crate::reference_evidence::RenameReadings::default();
+    let readings = crate::doc::RenameReadings::default();
     let mut block = DocBlock::new(raw);
     block.set_org(is_org);
     splice(
@@ -571,7 +571,7 @@ pub(crate) fn rewrite_pre_block(
     renames: &Renames<'_>,
     rewritten: Option<&mut HashSet<(String, String)>>,
 ) -> String {
-    let readings = crate::reference_evidence::RenameReadings::default();
+    let readings = crate::doc::RenameReadings::default();
     splice(
         pre,
         settle(pre_block_edits(pre, is_org, renames, &readings)),
@@ -630,7 +630,7 @@ fn page_edits(
     text: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::reference_evidence::RenameReadings,
+    readings: &crate::doc::RenameReadings,
     parsed: Option<(&[tine_text::Slot], &crate::doc::Document)>,
 ) -> Vec<Edit> {
     #[cfg(feature = "test-counters")]
@@ -718,7 +718,7 @@ fn pre_block_edits(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::reference_evidence::RenameReadings,
+    readings: &crate::doc::RenameReadings,
 ) -> Vec<Edit> {
     let mut edits = property_edits(pre, is_org, renames, readings);
     if let Some(range) = crate::page_properties::preamble_content_range(pre, is_org) {
@@ -745,7 +745,7 @@ fn property_edits(
     pre: &str,
     is_org: bool,
     renames: &Renames<'_>,
-    readings: &crate::reference_evidence::RenameReadings,
+    readings: &crate::doc::RenameReadings,
 ) -> Vec<Edit> {
     let raw = crate::page_properties::page_property_raw(pre, is_org);
     if raw.is_empty() {
@@ -822,7 +822,7 @@ fn block_edits(
     is_org: bool,
     block: &DocBlock,
     renames: &Renames<'_>,
-    readings: &crate::reference_evidence::RenameReadings,
+    readings: &crate::doc::RenameReadings,
 ) -> Vec<Edit> {
     #[cfg(test)]
     BLOCK_WALKS.with(|walks| walks.set(walks.get() + 1));

@@ -426,7 +426,7 @@ pub(super) fn visit_plain_matches(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reference_evidence::{is_og_edge_alphanumeric, og_prefix_allows};
+    use crate::reference_occurrences::{is_og_edge_alphanumeric, og_prefix_allows};
 
     // GH #623: the start-character pre-rejection must not change which spans
     // match. `reference_visit_plain_matches` is the matcher as it was before the
@@ -836,9 +836,9 @@ mod tests {
     // matcher accepts a span in (no false negatives), on the same hostile
     // alphabet, over whole blocks and sub-ranges, and on the realistic names.
     fn filter_admits(raw: &str, name: &str) -> bool {
-        crate::reference_evidence::ReferenceFilter::new(&[name.to_string()]).is_none_or(|filter| {
-            filter.admits(&crate::reference_evidence::BlockSignature::of_text(raw))
-        })
+        crate::reference_occurrences::ReferenceFilter::new(&[name.to_string()]).is_none_or(
+            |filter| filter.admits(&crate::reference_occurrences::BlockSignature::of_text(raw)),
+        )
     }
 
     #[test]

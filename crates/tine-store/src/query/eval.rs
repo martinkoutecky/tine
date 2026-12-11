@@ -1068,7 +1068,7 @@ fn eval_content(op: CmpOp, value: &Value, block: &DocBlock, ctx: &EvalCtx) -> bo
     // search and find keep their own folding policy.
     // Only canonical composition is normalized (NFC): precomposed and
     // decomposed `é` are the same text; case and accents stay significant.
-    use tine_core::search_query::exact_text;
+    use tine_base::search_fold::exact_text;
     let raw = block.raw();
     let body = &*exact_text(raw);
     let text = || value.as_text().map(exact_text);

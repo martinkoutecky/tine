@@ -8,7 +8,7 @@ use serde_json::json;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
-use tine_base::format::Format;
+use tine_base::{format::Format, macro_names::is_query_macro_name};
 use tine_core::doc::{self, DocBlock};
 use tine_core::html_sanitize::safe_export_url;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
@@ -16,7 +16,7 @@ use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::{Corpus, CorpusPage};
 use tine_names::{PageKind, Request};
-use tine_query::{begin_query_payload, is_query_macro_name, macro_dialect, FormFamily};
+use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
 use tine_text::block_regions::block_id;
 

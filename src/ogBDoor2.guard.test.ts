@@ -50,7 +50,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     expect(read("crates/tine-core/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
     expect(read("src/render/block.ts")).not.toContain(".split(/[,，]/)");
     expect(read("src/mock.ts")).not.toContain(".split(/[,，]/)");
-    const source = read("crates/tine-core/src/reference_evidence/plain_match.rs");
+    const source = read("crates/tine-core/src/reference_occurrences/plain_match.rs");
     expect(source, "I-4: imitate visit_plain_matches; never end a match inside a grapheme").toContain("end == boundary");
     expect(source).toContain(".grapheme_indices(true)");
     expect(source.match(/fn visit_plain_matches\(/g)).toHaveLength(1);

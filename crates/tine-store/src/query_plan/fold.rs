@@ -7,9 +7,9 @@ use super::*;
 /// their spans.
 fn folded_with_map(original: &str, remove_accents: bool) -> (Vec<char>, Vec<MatchSpan>) {
     let (folded, map) = if remove_accents {
-        tine_core::search_query::canonical_fold_with_map(original)
+        tine_base::search_fold::canonical_fold_with_map(original)
     } else {
-        tine_core::search_query::literal_fold_with_map(original)
+        tine_base::search_fold::literal_fold_with_map(original)
     };
     (
         folded.chars().collect(),

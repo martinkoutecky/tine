@@ -144,7 +144,7 @@ fn escaped_plain_alias_members_keep_their_reader_names_and_native_ranges() {
     for (name, native) in [("#x", "\\#x"), ("a[[b", "a\\[\\[b"), ("a]]b", "a\\]\\]b")] {
         let raw = format!("alias:: {native}");
         let block = DocBlock::new(&raw);
-        let members = super::linkable_property_members(&block);
+        let members = crate::doc::linkable_property_members(&block);
         let found: Vec<_> = members
             .iter()
             .map(|m| {
@@ -362,7 +362,7 @@ fn rename_and_observation_share_one_file_local_reading() {
         block.set_org(org);
         BLOCK_PARSES.with(|n| n.set(0));
         let weak = {
-            let readings = super::RenameReadings::default();
+            let readings = crate::doc::RenameReadings::default();
             let first = readings.read(&block);
             let second = readings.read(&block);
             assert!(std::rc::Rc::ptr_eq(&first, &second));
