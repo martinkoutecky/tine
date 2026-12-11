@@ -1,6 +1,20 @@
 use super::*;
 use tine_core::doc;
 
+#[test]
+fn review_json_omits_two_way_fields_and_serializes_three_way_suggestions() {
+    let base = parse("- first shared line here\n- second shared line here\n");
+    let mine = parse("- first shared line herz\n- second shared line here\n");
+    let theirs = parse("- first shared line here\n- second shared line herz\n");
+    let two_way = serde_json::to_value(diff_docs(&mine, &theirs)).unwrap();
+    assert!(two_way.get("three_way").is_none());
+    assert!(two_way["rows"][0].get("suggestion").is_none());
+    let three_way = serde_json::to_value(diff3_docs(&base, &mine, &theirs)).unwrap();
+    assert_eq!(three_way["three_way"], true);
+    assert_eq!(three_way["rows"][0]["suggestion"], "mine");
+    assert_eq!(three_way["rows"][1]["suggestion"], "theirs");
+}
+
 fn diff3_docs(base: &Document, mine: &Document, theirs: &Document) -> SyncConflictDiff {
     super::diff3_docs(base, mine, theirs, None)
 }
@@ -536,7 +550,7 @@ fn diff3_disjoint_edits_offer_a_merged_body() {
         "{:?}",
         proposal.text
     );
-    // The DTO the UI receives (mirrored in `src/types.ts`).
+    // The DTO the window receives.
     let wire = serde_json::to_value(row).unwrap();
     assert_eq!(wire["suggestion"], "merged");
     assert_eq!(wire["merged"]["source"], "computed");

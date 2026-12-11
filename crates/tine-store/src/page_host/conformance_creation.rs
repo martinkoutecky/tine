@@ -1,6 +1,7 @@
 //! L8-02's extra production refusal: independently witnessed physical owners,
 //! a saveFail successor, and unchanged buffers, drafts and graph files.
 use super::*;
+use crate::transaction::WriteEngine;
 
 impl<F: ConformanceIo> Driver<F> {
     pub(super) fn creating_owner_predicate(&self) -> Option<String> {

@@ -951,7 +951,6 @@ pub fn tine_query::ResolvedQuery::clone(&self) -> tine_query::ResolvedQuery
 impl core::fmt::Debug for tine_query::ResolvedQuery
 pub fn tine_query::ResolvedQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const tine_query::BEGIN_QUERY_OPENER: &str
-pub const tine_query::QUERY_MACRO_NAMES: [&str; 2]
 pub const tine_query::QUERY_SOURCE_MAX_BYTES: usize
 pub trait tine_query::IndexRead
 pub fn tine_query::IndexRead::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
@@ -960,7 +959,6 @@ pub fn ()::suggestions(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_query::admit_source(&str) -> core::result::Result<(), tine_query::SourceRefusal>
 pub fn tine_query::begin_query_payload(&str) -> core::option::Option<&str>
 pub fn tine_query::is_advanced(&str) -> bool
-pub fn tine_query::is_query_macro_name(&str) -> bool
 pub fn tine_query::macro_dialect(&str) -> tine_query::FormFamily
 pub fn tine_query::parse_query_input(&str, tine_query::QueryInput, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
 pub fn tine_query::parse_query_input_details(&str, tine_query::QueryInput, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings, bool)

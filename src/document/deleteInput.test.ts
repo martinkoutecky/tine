@@ -8,7 +8,7 @@ import { pageWritable } from "./edits/properties";
 import { doc } from "./model";
 import { loadRoutedPage } from "./workingSet";
 import { bindTestHost, submittedPages } from "./host/wiring.test.support";
-import type { PageOperation } from "./host/protocol";
+import type { PageOperation } from "../ipc.gen";
 import { writeField } from "../sheet/fields";
 
 const PATH = "pages/Doomed.md";

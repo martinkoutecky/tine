@@ -24,7 +24,9 @@ pub mod page_property_edit;
 pub mod property_keys;
 pub mod property_refs;
 pub mod property_visibility;
+pub mod standalone_macro;
 mod swallowed_rows;
+pub mod text_trace;
 pub mod tine_keys;
 
 pub use block::{BlockText, Positions};

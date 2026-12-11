@@ -5,7 +5,7 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use tine_core::doc::DocBlock;
-use tine_core::reference_evidence::{visit_reference_targets, ReferenceTarget};
+use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_text::property_keys::fold_property_key;
 
 const CHUNK: u32 = 128;

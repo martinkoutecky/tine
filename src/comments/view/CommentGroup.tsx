@@ -3,7 +3,7 @@ import { Block, SurfaceContext } from "../../render";
 import { CommentQuoteHeader } from "./CommentParts";
 import { blockWritable, formatForBlock, node } from "../../document";
 import { ownSelectionSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../../actions";
-import { quoteSelectorOf } from "../comments";
+import { anchorQuote, quoteSelectorOf } from "../comments";
 import { facetsOf } from "../../render/facets";
 import { appendThreadForPassage } from "../commentActions";
 import { t } from "../../i18n";
@@ -29,7 +29,8 @@ export function CommentGroup(props: { ids: readonly string[]; render?: (id: stri
   const selector = () => quoteSelectorOf(facetsOf(firstNode().raw, formatForBlock(first())).properties);
   const resolved = () => {
     const parent = node(firstNode().parent!);
-    return !!parent && !!selector() && passageKey(parent.raw, selector()!, formatForBlock(first())) !== null;
+    const quote = selector();
+    return !!parent && !!quote && passageKey(anchorQuote(parent.raw, quote, formatForBlock(first()))) !== null;
   };
   return <div class="comment-group" data-comment-group={first()}
     ref={el => bindOutlineSelection(el, owner)}>

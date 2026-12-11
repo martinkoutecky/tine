@@ -380,4 +380,5 @@ pub fn tine_outline::removal_refs::RemovalRefs::fmt(&self, &mut core::fmt::Forma
 impl core::marker::StructuralPartialEq for tine_outline::removal_refs::RemovalRefs
 impl serde_core::ser::Serialize for tine_outline::removal_refs::RemovalRefs
 pub fn tine_outline::removal_refs::RemovalRefs::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_outline::removal_refs::refs_broken_by_removing(&std::collections::hash::map::HashMap<alloc::string::String, usize>, &[(&str, bool)]) -> usize
 pub fn tine_outline::removal_refs::removal_refs(&[(&str, bool)], bool) -> tine_outline::removal_refs::RemovalRefs

@@ -4,7 +4,6 @@
 //! departure, report it unsaved or owed, or admit a change planned on its
 //! bytes.
 use super::*;
-use crate::FileRev;
 
 /// A key's logical state (`Host::logical`).
 #[derive(Clone, Copy, Debug)]
@@ -20,7 +19,7 @@ pub(super) enum Logical<'a> {
 
 /// The publication consumer's index: each owned key's last indexed bytes,
 /// watermark and revision (`Book::index`).
-type Index = BTreeMap<PageKey, (Text, u64, Option<FileRev>)>;
+type Index<R> = BTreeMap<PageKey, (Text, u64, R)>;
 
 /// What the host holds for one key ([`Host::holding`]). Outside the state
 /// machine, its methods are the only reads, for the doors above, of the
@@ -192,7 +191,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
     /// its version; an applied page unless its index entry holds its clean
     /// bytes or its watermark reached the page's version. None when the
     /// host holds nothing for the key or it is published.
-    pub(super) fn owed(&self, index: &Index) -> Option<u64> {
+    pub(super) fn owed<R>(&self, index: &Index<R>) -> Option<u64> {
         match self.host.logical(self.key) {
             Logical::Settled(page) => {
                 let published = index.get(self.key).is_some_and(|(bytes, watermark, _)| {
@@ -212,7 +211,11 @@ impl<'a, F: HostIo> Holding<'a, F> {
     /// holds nothing for the key (the door decides by witness and
     /// ownership). `Some(Some(bytes))`: published; the page's last indexed
     /// bytes, for a witness.
-    pub(super) fn published(&self, index: &'a Index, version: u64) -> Option<Option<&'a Text>> {
+    pub(super) fn published<R>(
+        &self,
+        index: &'a Index<R>,
+        version: u64,
+    ) -> Option<Option<&'a Text>> {
         let page = match self.host.logical(self.key) {
             Logical::Admitted { .. } => return None,
             Logical::Absent => return Some(None),

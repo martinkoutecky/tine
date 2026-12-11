@@ -3,13 +3,15 @@
 //! comparison source and admits it, and the page-mail bridge. The app
 //! starts one at every graph-window binding (`load_graph_for_label`); it is
 //! the only writer of a window's page edits.
-use super::driver::{Deadline, Driver, Owner, Sink, State, SystemClock, Unanswered};
+use super::driver::{BindingIo, Deadline, Driver, Owner, Sink, State, SystemClock, Unanswered};
 use super::production::ProductionIo;
 use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
 use crate::model::bytes_hold_block_id;
 #[cfg(test)]
 use crate::model::content_rev;
+use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
+use crate::transaction::WriteEngine;
 use crate::{EditKind, FileRev, Store, Why};
 use std::path::Path;
 use tine_core::doc::Document;
@@ -35,6 +37,7 @@ pub struct PageHost {
 /// keeps its text and shows the reason (§3.2, B′).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PageRefusal {
     /// Not a page path, unsafe nesting, or a virtual Guide page.
     InvalidTarget {
@@ -84,6 +87,7 @@ fn next_session() -> u64 {
 /// request id the host can admit (ids never restart below its watermark).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Reloaded {
     /// The session every later command carries.
     pub(crate) session: u64,
@@ -94,6 +98,7 @@ pub struct Reloaded {
 /// `page_open`'s reply.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Opened {
     /// The host's key for the page (its entry identity, A-H2).
     pub(crate) key: String,
@@ -166,6 +171,7 @@ pub enum StopState {
 /// submit's resolve token (§3.2, Q1).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "rev", rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum DiskToken {
     /// The page had no file.
     NoFile,
@@ -305,6 +311,7 @@ pub struct PageMail {
 /// A host page operation's disposition (delete, rename).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PageOperation {
     /// Done.
     Applied,
@@ -327,6 +334,7 @@ pub enum PageOperation {
 
 /// The newest indexed own publication of a requested page, witnessed by the host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PublishedRevision {
     /// Opaque page-host key.
     pub(crate) key: String,
@@ -384,7 +392,7 @@ pub(super) struct Publication {
     pub own: Option<(u64, Option<Document>)>,
     pub writer_session: Option<u64>,
     /// The pre-read stamp of the read these bytes came from, if the host's
-    /// I/O took one (`HostIo::take_stamp`, GH #623).
+    /// I/O took one (`BindingIo::take_stamp`, GH #623).
     pub stamp: Option<crate::watch::Stamp>,
 }
 
@@ -507,7 +515,7 @@ impl Book {
 
     /// Take this step's results: its events (drained once progress has read
     /// them) routed to answers and publications, and every mail.
-    pub fn collect<F: HostIo, C: Clock>(&mut self, progress: &mut Progress<F, C>) -> Delivery {
+    pub fn collect<F: BindingIo, C: Clock>(&mut self, progress: &mut Progress<F, C>) -> Delivery {
         progress.host.held = Some(BTreeSet::new());
         let now = progress.clock.now_ms();
         let events = progress.take_events();

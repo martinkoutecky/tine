@@ -1,24 +1,25 @@
 // Presentation only: groups never change a thread's persisted parent or selector.
-import { anchorQuote, type QuoteSelector } from "./comments";
+import { anchorQuote, type QuoteAnchor } from "./comments";
 import { node, threadRootOf } from "../document";
 import type { Format } from "../types";
-import { orderCommentEntries } from "./margin";
 import { threadResolved } from "./commentResolution";
 import { commentChildOf, type CommentChild } from "./commentChildren";
 
-export function passageKey(raw: string, selector: QuoteSelector, format: Format): string | null {
-  const anchor = anchorQuote(raw, selector, format);
+export function passageKey(anchor: QuoteAnchor): string | null {
   return anchor.kind === "range" ? `${anchor.start}:${anchor.end}` : anchor.kind === "whole" ? "whole" : null;
 }
 
-/** Same-passage groups in passage order. `entries` are the comment roots to
- * present, in file order (resolved ones already filtered by the caller). */
+/** Same-passage groups in passage order, with file order for ties and
+ * unanchored threads at the start. `entries` are the comment roots to present. */
 export function groupCommentEntries(parentRaw: string, entries: readonly CommentChild[], format: Format): string[][] {
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const ordered = entries.map(({ id, selector }) => {
+    const anchor = anchorQuote(parentRaw, selector, format);
+    return { id, anchor, at: anchor.kind === "range" ? anchor.start : -1 };
+  }).sort((a, b) => a.at - b.at);
   const groups = new Map<string, string[]>();
-  for (const id of orderCommentEntries(parentRaw, entries, format)) {
+  for (const { id, anchor } of ordered) {
     // Ambiguous and stale selectors have no resolved range: keep them separate.
-    const key = passageKey(parentRaw, byId.get(id)!.selector, format) ?? `unresolved:${id}`;
+    const key = passageKey(anchor) ?? `unresolved:${id}`;
     const group = groups.get(key);
     if (group) group.push(id); else groups.set(key, [id]);
   }

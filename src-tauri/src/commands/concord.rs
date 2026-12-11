@@ -45,7 +45,7 @@ fn settle_queue(slot: &GraphSlot, paths: &[&str]) {
 /// Block-level diff of a sync-conflict copy against its winner (both graph-root-
 /// relative paths) — the data behind the two-column merge UI; 3-way with
 /// suggestions when the Concord base ledger holds an ancestor. Read-only.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn sync_conflict_diff(
     winner: String,
     conflict: String,
@@ -66,7 +66,7 @@ pub(crate) async fn sync_conflict_diff(
 /// changing under the merge; returns "conflict" if it did. `merge_base_rev` is
 /// the reviewed diff's ledger-base token (needed only by "merged" rows).
 /// `pre_choice`: "mine"/"theirs"/"union".
-#[tauri::command]
+#[tine_interface::command]
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_sync_conflict(
     winner: String,
@@ -107,7 +107,7 @@ pub(crate) async fn resolve_sync_conflict(
 
 /// Discard a sync-conflict copy without merging (move it to the recoverable
 /// trash). Refuses anything that isn't a conflict copy.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn trash_sync_conflict(
     conflict: String,
     state: GraphContext<'_>,
@@ -129,7 +129,7 @@ pub(crate) async fn trash_sync_conflict(
 /// Two-way diff of a duplicate journal day's canonical file against one stray
 /// (master 9dc54e4a7); `None` for a cross-format pair, which the UI shows as
 /// file rows without row choices. Read-only.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn duplicate_journal_diff(
     canonical: String,
     stray: String,
@@ -148,7 +148,7 @@ pub(crate) async fn duplicate_journal_diff(
 /// the reviewed row decisions and trash the stray recoverably. Guarded to two
 /// files of ONE duplicate day; "conflict" when either file changed since the
 /// review (nothing written).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_duplicate_journal_day(
     canonical: String,
     stray: String,
@@ -182,7 +182,7 @@ pub(crate) async fn resolve_duplicate_journal_day(
 /// marker-bearing pages (memory only, never stored). The first call per graph
 /// walks every page file, so it runs on the blocking pool; later calls answer
 /// from the queue the change feed keeps current.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn conflict_inventory(
     state: GraphContext<'_>,
 ) -> Result<tine_pagehost::concord_queue::ConflictInventory, String> {
@@ -229,7 +229,7 @@ pub(crate) fn trash_identical_copies(
 
 /// Block diff of a marker-bearing page's own sides (3-way when the markers
 /// carry a common ancestor). Read-only; `None` when the page has no markers.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn vcs_marker_conflict_diff(
     path: String,
     state: GraphContext<'_>,
@@ -246,7 +246,7 @@ pub(crate) async fn vcs_marker_conflict_diff(
 /// Resolve a marker-bearing page per the user's per-row decisions. `base_rev`
 /// is the marker file's rev from the diff; returns "conflict" if the file
 /// changed since, and writes nothing.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_vcs_marker_conflict(
     path: String,
     decisions: std::collections::HashMap<String, String>,
@@ -287,10 +287,10 @@ pub(crate) fn page_bases(slot: &GraphSlot, path: &str) -> Vec<String> {
 /// loaded; the ledger text with that revision makes the review 3-way. The
 /// answer's `conflict_rev` is the disk revision shown (`"absent"` for a missing
 /// file). Read-only.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn live_conflict_diff(
     path: String,
-    page: tine_core::model::PageDto,
+    page: crate::page_commands::PageInput,
     base_rev: Option<String>,
     state: GraphContext<'_>,
 ) -> Result<tine_pagehost::sync_diff::SyncConflictDiff, String> {
@@ -300,7 +300,7 @@ pub(crate) async fn live_conflict_diff(
         tine_pagehost::live_conflict::live_conflict_diff(
             &slot.store,
             &path,
-            &page,
+            &page.0,
             base_rev.as_deref(),
             &bases,
         )
@@ -315,10 +315,10 @@ pub(crate) async fn live_conflict_diff(
 /// and apply `decisions`. The page host's client submits the answer as a
 /// resolve at `conflict_rev`; "conflict" when the disk or the reviewed base
 /// moved since the review.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn merge_live_conflict(
     path: String,
-    page: tine_core::model::PageDto,
+    page: crate::page_commands::PageInput,
     conflict_rev: String,
     merge_base_rev: Option<String>,
     decisions: std::collections::HashMap<String, String>,
@@ -335,7 +335,7 @@ pub(crate) async fn merge_live_conflict(
         tine_pagehost::live_conflict::merge_live_conflict(
             &slot.store,
             &path,
-            &page,
+            &page.0,
             &conflict_rev,
             merge_base_rev.as_deref(),
             &bases,

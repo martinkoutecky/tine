@@ -6,13 +6,20 @@
 //! binding mid-restore or revoked answers with the stale-binding error.
 
 use crate::state::{off_ui, slot_for_context, GraphContext, GraphSlot, PageHostSlot};
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_store::{
     DiskToken, DraftStatus, EditKind, Opened, PageHost, PageMail, PageOperation, PageRefusal,
-    Reloaded,
+    PublishedRevision, Reloaded,
 };
+
+/// A window page input. The editable DTO may omit fields that the native
+/// response always serializes, including its default format and flags.
+#[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(type = "import(\"./types\").PageDto"))]
+pub(crate) struct PageInput(pub(crate) PageDto);
 
 /// Run `work` on the binding's running host, under the slot's host read
 /// lock: a restore (S8) or a retirement waits for it, and it for them.
@@ -61,7 +68,7 @@ pub(crate) fn draft_status(slot: &GraphSlot) -> Option<DraftStatus> {
     with_host(slot, PageHost::draft_status).ok()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_window_reloaded(ctx: GraphContext<'_>) -> Result<Reloaded, String> {
     hosted(ctx, PageHost::window_reloaded).await
 }
@@ -69,6 +76,7 @@ pub(crate) async fn page_window_reloaded(ctx: GraphContext<'_>) -> Result<Reload
 /// `page_open`'s reply: the host's key, or why it was not admitted.
 #[derive(serde::Serialize)]
 #[serde(untagged)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) enum OpenReply {
     Opened(Opened),
     Refused(PageRefusal),
@@ -76,6 +84,7 @@ pub(crate) enum OpenReply {
 
 /// One page of a `page_open` call.
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub(crate) struct OpenPage {
     id: u64,
     path: String,
@@ -86,7 +95,7 @@ pub(crate) struct OpenPage {
 /// PERF-FIXES D3: the window's back-to-back opens (a carry-over's sources)
 /// arrive as one call, in id order, and are admitted one by one as before;
 /// one round trip and one blocking-pool hop instead of one per page.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_open(
     session: u64,
     pages: Vec<OpenPage>,
@@ -111,30 +120,30 @@ pub(crate) async fn page_open(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_submit(
     session: u64,
     id: u64,
     key: String,
-    dto: PageDto,
+    dto: PageInput,
     version: u64,
     resolve: Option<DiskToken>,
     kinds: Vec<EditKind>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
-        host.submit(session, id, &key, &dto, version, resolve.as_ref(), &kinds)
+        host.submit(session, id, &key, &dto.0, version, resolve.as_ref(), &kinds)
             .err()
     })
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_move(
     session: u64,
     id: u64,
-    source: (String, PageDto, u64),
-    receiver: (String, PageDto, u64),
+    source: (String, PageInput, u64),
+    receiver: (String, PageInput, u64),
     kinds: Vec<EditKind>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
@@ -142,8 +151,8 @@ pub(crate) async fn page_move(
         host.move_blocks(
             session,
             id,
-            (&source.0, &source.1, source.2),
-            (&receiver.0, &receiver.1, receiver.2),
+            (&source.0, &source.1 .0, source.2),
+            (&receiver.0, &receiver.1 .0, receiver.2),
             &kinds,
         )
         .err()
@@ -151,7 +160,7 @@ pub(crate) async fn page_move(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_discard(
     session: u64,
     id: u64,
@@ -161,7 +170,7 @@ pub(crate) async fn page_discard(
     hosted(ctx, move |host| host.discard(session, id, &key).err()).await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_close(
     session: u64,
     id: u64,
@@ -192,7 +201,7 @@ pub(crate) fn around_delete(
     deleted
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_delete(
     session: u64,
     name: String,
@@ -231,7 +240,7 @@ pub(crate) async fn page_delete(
 /// Delete exactly the page file `path`, loaded at `base_rev` (GH #978,
 /// `pages::delete_page_file`): one of several files claiming one name. The
 /// name survives in the other files, so only this path's seen record goes.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_delete_file(
     session: u64,
     path: String,
@@ -258,10 +267,34 @@ pub(crate) async fn page_delete_file(
 
 /// One `page_wait` entry (`protocol.ts` `PublishedNeed`).
 #[derive(serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub(crate) struct PublishedNeed {
     key: String,
     version: u64,
     witness: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS), ts(untagged))]
+pub(crate) enum PublishedWait {
+    Published(Vec<PublishedRevision>),
+    Refused {
+        refused: Vec<String>,
+    },
+    #[cfg_attr(test, ts(type = "false"))]
+    Unavailable,
+}
+
+impl Serialize for PublishedWait {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            // Preserve the key order of the JSON value returned by the command.
+            Self::Published(revisions) => serde_json::json!(revisions).serialize(serializer),
+            Self::Refused { refused } => {
+                serde_json::json!({ "refused": refused }).serialize(serializer)
+            }
+            Self::Unavailable => serializer.serialize_bool(false),
+        }
+    }
 }
 
 /// The bound of each wait inside one `page_wait` (REVIEW-3b-P1 F1). The call
@@ -278,14 +311,14 @@ const PAGE_WAIT_BOUND: Duration = Duration::from_secs(5);
 /// window is leaving this graph for another, tine#1041) the wait is
 /// `wait_departure`: an answer of revisions then lists only the needs that
 /// published, not the ones left to their exact drafts.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_wait(
     session: u64,
     needs: Vec<PublishedNeed>,
     bound_ms: u64,
     departure: bool,
     ctx: GraphContext<'_>,
-) -> Result<Option<serde_json::Value>, String> {
+) -> Result<Option<PublishedWait>, String> {
     let needs: Vec<_> = needs
         .into_iter()
         .map(|need| (need.key, need.version, need.witness))
@@ -298,21 +331,21 @@ pub(crate) async fn page_wait(
             host.wait_published(session, &needs, bound)
         };
         match outcome {
-            PageOperation::Applied => Some(serde_json::json!(revisions)),
+            PageOperation::Applied => Some(PublishedWait::Published(revisions)),
             // `wait_published` answers only Applied, Pending or Refused.
             PageOperation::Pending
             | PageOperation::Waiting
             | PageOperation::Stale
             | PageOperation::Uncertain
             | PageOperation::Superseded => None,
-            PageOperation::Refused if stuck.is_empty() => Some(serde_json::json!(false)),
-            PageOperation::Refused => Some(serde_json::json!({ "refused": stuck })),
+            PageOperation::Refused if stuck.is_empty() => Some(PublishedWait::Unavailable),
+            PageOperation::Refused => Some(PublishedWait::Refused { refused: stuck }),
         }
     })
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_save_now(
     session: u64,
     keys: Vec<String>,
@@ -323,6 +356,7 @@ pub(crate) async fn page_save_now(
 
 /// One `page_owed` entry (`protocol.ts` `OwedPage`).
 #[derive(serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct OwedPage {
     key: String,
     version: u64,
@@ -330,7 +364,7 @@ pub(crate) struct OwedPage {
 
 /// The window `session`'s publication debt; null when that session is not
 /// current (F1).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_owed(
     session: u64,
     paths: Option<Vec<String>>,
@@ -352,7 +386,7 @@ pub(crate) async fn page_owed(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn page_drafts_retry(ctx: GraphContext<'_>) -> Result<(), String> {
     hosted(ctx, PageHost::drafts_retry).await?
 }
@@ -360,7 +394,7 @@ pub(crate) async fn page_drafts_retry(ctx: GraphContext<'_>) -> Result<(), Strin
 /// Bench-only (`tine_base::bench_events`): the window's `unfreeze` at `t`
 /// (its epoch ms). The window sends it only while `__TINE_BENCH_EVENTS__`
 /// is set; any other event name is ignored.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn bench_event(ev: String, t: f64) {
     if ev == "unfreeze" {
         tine_base::bench_events::unfreeze(t);
@@ -370,7 +404,7 @@ pub(crate) fn bench_event(ev: String, t: f64) {
 /// The window's answer to an `owner-flush-request`. Only the window bound to
 /// this graph (and this binding) can answer it; it runs no owner verb
 /// (CLI PROTOCOL §6: no Tauri command reaches the owner endpoint).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn owner_flush_answer(
     id: u64,
     saved: bool,
@@ -397,4 +431,49 @@ pub(crate) fn owner_current_page_answer(
         window.answer_current_page(id, page, binding_generation);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+
+    #[test]
+    fn publication_replies_keep_their_json_forms() {
+        for (reply, bytes) in [
+            (None, "null"),
+            (Some(PublishedWait::Unavailable), "false"),
+            (Some(PublishedWait::Published(vec![])), "[]"),
+            (
+                Some(PublishedWait::Refused {
+                    refused: vec!["pages/a.md".into()],
+                }),
+                r#"{"refused":["pages/a.md"]}"#,
+            ),
+        ] {
+            assert_eq!(serde_json::to_string(&reply).unwrap(), bytes);
+        }
+        assert_eq!(
+            serde_json::to_value(DiskToken::File(tine_store::FileRev::from_bytes(b"abc"))).unwrap(),
+            serde_json::json!({"kind": "file", "rev": "e71fa2190541574b"})
+        );
+    }
+
+    #[test]
+    fn editable_page_input_accepts_omitted_fields() {
+        let page: PageInput = serde_json::from_value(serde_json::json!({
+            "name": "A", "kind": "page", "title": "A", "pre_block": null, "blocks": []
+        }))
+        .unwrap();
+        let body = serde_json::to_value(page.0).unwrap();
+        assert_eq!(body["format"], "md");
+        assert_eq!(body["read_only"], false);
+        assert_eq!(body["guide"], false);
+        assert!(body.get("rev").unwrap().is_null());
+        let request: OpenPage =
+            serde_json::from_str(r#"{"id":1,"path":"pages/a.md","name":"A"}"#).unwrap();
+        assert_eq!(request.proposal_day, None);
+        let need: PublishedNeed =
+            serde_json::from_str(r#"{"key":"pages/a.md","version":1}"#).unwrap();
+        assert_eq!(need.witness, None);
+    }
 }

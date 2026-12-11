@@ -1,8 +1,9 @@
 import { backend } from "./backend";
+import type { AppPlatform } from "./ipc.gen";
 
-let platformPromise: Promise<"android" | "ios" | "desktop"> | null = null;
+let platformPromise: Promise<AppPlatform> | null = null;
 
-export async function platformKind(): Promise<"android" | "ios" | "desktop"> {
+export async function platformKind(): Promise<AppPlatform> {
   if (!platformPromise) platformPromise = backend().appPlatform();
   return platformPromise;
 }

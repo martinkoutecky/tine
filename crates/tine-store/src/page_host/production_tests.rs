@@ -2,6 +2,7 @@
 //! Runs unchanged on Linux, Windows/NTFS and macOS/APFS. Native power cuts are
 //! deliberately excluded; ModelFs owns those claims.
 use super::drafts::{self, Stage, Vehicle};
+use super::driver::BindingIo;
 use super::io::{HostIo, Phase, Witness};
 use super::production::ProductionIo;
 use super::tests::text;

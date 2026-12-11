@@ -219,7 +219,7 @@ pub struct tine_ops::pages::merge_payload::MergeProposal
 pub tine_ops::pages::merge_payload::MergeProposal::origins: alloc::vec::Vec<alloc::vec::Vec<tine_ops::pages::merge_payload::Origin>>
 pub tine_ops::pages::merge_payload::MergeProposal::rewritten: std::collections::hash::set::HashSet<(alloc::string::String, alloc::string::String)>
 pub tine_ops::pages::merge_payload::MergeProposal::text: alloc::string::String
-pub tine_ops::pages::merge_payload::MergeProposal::trace: tine_core::text_trace::TextTrace
+pub tine_ops::pages::merge_payload::MergeProposal::trace: tine_text::text_trace::TextTrace
 pub tine_ops::pages::merge_payload::MergeProposal::unrealized: alloc::vec::Vec<(usize, tine_core::refs::rename::Site)>
 impl core::clone::Clone for tine_ops::pages::merge_payload::MergeProposal
 pub fn tine_ops::pages::merge_payload::MergeProposal::clone(&self) -> tine_ops::pages::merge_payload::MergeProposal
@@ -233,8 +233,8 @@ pub fn tine_ops::pages::merge_payload::RealizationFailure::clone(&self) -> tine_
 impl core::cmp::Eq for tine_ops::pages::merge_payload::RealizationFailure
 impl core::cmp::PartialEq for tine_ops::pages::merge_payload::RealizationFailure
 pub fn tine_ops::pages::merge_payload::RealizationFailure::eq(&self, &tine_ops::pages::merge_payload::RealizationFailure) -> bool
-impl core::convert::From<tine_core::text_trace::TraceError> for tine_ops::pages::merge_payload::RealizationFailure
-pub fn tine_ops::pages::merge_payload::RealizationFailure::from(tine_core::text_trace::TraceError) -> Self
+impl core::convert::From<tine_text::text_trace::TraceError> for tine_ops::pages::merge_payload::RealizationFailure
+pub fn tine_ops::pages::merge_payload::RealizationFailure::from(tine_text::text_trace::TraceError) -> Self
 impl core::error::Error for tine_ops::pages::merge_payload::RealizationFailure
 impl core::fmt::Debug for tine_ops::pages::merge_payload::RealizationFailure
 pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

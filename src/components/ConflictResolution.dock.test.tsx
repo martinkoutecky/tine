@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import type { ConflictObject, DiffRow } from "../types";
+import type { ConflictObject, DiffRow } from "../ipc.gen";
 
 // Master 61ea6600c, ported in meaning: the in-page review sits at the top of
 // the page and scrolled away with it, so on a phone a conflict was invisible

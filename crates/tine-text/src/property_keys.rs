@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
+use tine_config::ParseConfig;
 
 /// Logseq's hidden built-ins, including the registered SRS keys
 /// (graph-parser/property.cljs and extensions/srs.cljs at 6e7afa8eb).
@@ -187,6 +188,60 @@ fn fold_key_byte(byte: u8) -> u8 {
         b' ' | b'_' => b'-',
         _ => byte.to_ascii_lowercase(),
     }
+}
+
+/// OG `gp-property/unparsed-built-in-properties` (`property.cljs:110-121`):
+/// `(hidden-built-in ∪ editable-built-in) − built-in-extended(∅) −
+/// editable-linkable − keys(built-in-property-types)`. The literal-value
+/// subset is listed in folded spelling.
+const UNPARSED_BUILT_IN_PROPERTIES: &[&str] = &[
+    // from hidden-built-in-properties (`property.cljs:68-79`)
+    "id",
+    "custom-id",
+    "background-color",
+    "query-properties",
+    "query-sort-by",
+    "ls-type",
+    "hl-type",
+    "hl-color",
+    "logseq.macro-name",
+    "logseq.macro-arguments",
+    "logseq.order-list-type",
+    "logseq.tldraw.page",
+    "logseq.tldraw.shape",
+    // from editable-built-in-properties (`property.cljs:58-66`)
+    "title",
+    "icon",
+    "template",
+    "filters",
+    "macro",
+    "filetags",
+    "logseq.color",
+    "logseq.table.version",
+    "logseq.table.compact",
+    "logseq.table.headers",
+    "logseq.table.hover",
+    "logseq.table.borders",
+    "logseq.table.stripes",
+    "logseq.table.max-width",
+];
+
+fn contains_config_key(list: &[String], key: &str) -> bool {
+    list.iter()
+        .any(|candidate| fold_property_key(candidate.trim_start_matches(':')) == key)
+}
+
+/// OG `separated-by-commas?` (`text.cljs:141-146`).
+pub fn separated_by_commas(key: &str, config: &ParseConfig) -> bool {
+    is_untrimmed_og_linkable_property_key(key)
+        || contains_config_key(&config.separated_by_commas, key)
+}
+
+/// Step 1's key test: OG `parse-property`'s first `cond` branch
+/// (`text.cljs:169-176`).
+pub fn reference_parsing_suppressed(key: &str, config: &ParseConfig) -> bool {
+    UNPARSED_BUILT_IN_PROPERTIES.contains(&key)
+        || contains_config_key(&config.ignored_page_references_keywords, key)
 }
 
 #[cfg(test)]

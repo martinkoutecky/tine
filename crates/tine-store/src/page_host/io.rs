@@ -193,13 +193,6 @@ pub(super) trait HostIo {
     /// Release only this save's unpublished temporary vehicle at completion.
     fn page_finish(&mut self, _page: &str) {}
     fn read_page(&mut self, page: &str) -> IoResult<Text>;
-    /// The page file's metadata as its last read or own write's publication
-    /// read took it from the read's own handle, before the bytes, with
-    /// their revision (GH #623): the publication's pre-read stamp, which
-    /// spares the watcher another open and hash. Taken once.
-    fn take_stamp(&mut self, _page: &str) -> Option<crate::watch::Stamp> {
-        None
-    }
     fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()>;
     /// Publish the page's temp only while its file still holds `expected`
     /// (`None`: absent, a no-replace create), comparing as the last step

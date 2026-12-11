@@ -276,7 +276,7 @@ pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
                 json!({"kind": "aliasSpelling", "file": merge.file, "alias": declaration}),
             );
         }
-        M::Trace(tine_core::text_trace::TraceError::TitleIdentity) => "titleIdentity",
+        M::Trace(tine_text::text_trace::TraceError::TitleIdentity) => "titleIdentity",
         M::Trace(_) | M::FusedLineEnding => return None,
     };
     Some(json!({"kind": kind, "file": merge.file}))

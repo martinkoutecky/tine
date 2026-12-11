@@ -26,12 +26,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::cell::Cell as Budget;
 use std::collections::{HashMap, HashSet};
+use tine_base::macro_names::is_query_macro_name;
 use tine_core::doc::DocBlock;
 use tine_core::lsdoc::ast::Inline;
 use tine_core::model::BlockDto;
 use tine_core::Corpus;
 use tine_query::ir::{ViewKind, ViewSettings};
-use tine_query::{is_query_macro_name, macro_text::query_macro_extent};
+use tine_query::macro_text::query_macro_extent;
 
 /// Sheets accepted per export.
 const MAX_SHEETS: usize = 2_000;
@@ -391,7 +392,7 @@ pub(super) fn sole_query_macro(block: &DocBlock) -> Option<(String, String)> {
         return None;
     }
     let blocks = body_blocks(block.raw(), block.is_org());
-    let Inline::Macro { name, .. } = tine_core::standalone_macro::sole_macro(&blocks)? else {
+    let Inline::Macro { name, .. } = tine_text::standalone_macro::sole_macro(&blocks)? else {
         return None;
     };
     is_query_macro_name(name).then_some(())?;

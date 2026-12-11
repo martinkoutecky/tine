@@ -93,7 +93,7 @@ import { CustomCssSettings } from "./CustomCssSettings";
 import { StyleKnobsSettings } from "./StyleKnobsSettings";
 import { backend, isTauri, type BackupInfo } from "../backend";
 import { restoreBackupFromSettings } from "../backupRestore";
-import type { JournalFile } from "../types";
+import type { JournalFile } from "../ipc.gen";
 import { formatJournal, appNow } from "../journal";
 import {
   launcherRankingEnabled,

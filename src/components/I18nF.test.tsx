@@ -7,7 +7,7 @@ import { PageConflictResolution } from "./ConflictResolution";
 import { DiffRowView } from "./DiffRows";
 import { QuerySentence } from "../query/querySheetParts";
 import { querySentence, propertyFilter, taskFilter, contentFilter, planningFilter } from "../query/queryBuilder";
-import type { ConflictObject, DiffRow } from "../types";
+import type { ConflictObject, DiffRow } from "../ipc.gen";
 import type { Filter, Query } from "../query/queryIr";
 import { PdfOutlineTree } from "../pdf/view/PdfOutlineTree";
 import { SheetAggregateFooterCell } from "../sheet/SheetAggregateFooter";

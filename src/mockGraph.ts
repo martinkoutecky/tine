@@ -10,7 +10,7 @@ import { generatedFlagFiles } from "./mockScrollFixtures";
 import type { GraphAnswersChange } from "./backendTypes";
 import type { PageDto, PageRead } from "./types";
 import type { Commands, ResolvedWire } from "./ipc.gen";
-import type { PageRefusal } from "./document";
+import type { PageRefusal } from "./ipc.gen";
 
 const BASE_DIR = "./mock/graph/";
 const FLAGS_DIR = "./mock/flags/";

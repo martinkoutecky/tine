@@ -1042,7 +1042,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             // input, and again if a changed page makes it retry the plan.
             let counts = crate::claimants::plan_view(slot)?.block_ref_counts();
             let broken =
-                tine_core::page_properties::refs_broken_by_removing(&counts, &removed_raws);
+                tine_outline::removal_refs::refs_broken_by_removing(&counts, &removed_raws);
             if broken > 0 && !yes {
                 let mut error = refused(
                     "confirmation",

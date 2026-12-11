@@ -98,8 +98,8 @@ mod asset_watch;
 #[cfg(all(test, feature = "test-faults"))]
 mod atomic_file_store_tests;
 mod launch_diag;
-mod storage_diag;
 pub use storage_diag::DraftAdoptionReason;
+use tine_files::storage_diag;
 pub mod host_write;
 pub mod io_error;
 pub mod link_identity;

@@ -11,7 +11,7 @@
 import { createSignal } from "solid-js";
 import { clearOnBindingInvalidated } from "./binding";
 import { dismissToast } from "./toasts";
-import type { ConflictInventory, ConflictObject, SyncConflict } from "./types";
+import type { ConflictInventory, ConflictObject, SyncConflict } from "./ipc.gen";
 
 const EMPTY: ConflictInventory = { sync_conflicts: [], vcs_markers: [], queue: [] };
 

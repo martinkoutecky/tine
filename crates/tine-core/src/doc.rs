@@ -17,6 +17,8 @@ use tine_base::format::Format;
 use tine_text::block_text::text_format;
 
 pub mod native;
+pub use projection::linkable_property_members;
+pub(crate) use projection::RenameReadings;
 mod search;
 
 /// A parsed Markdown or Org document: an optional page-property pre-block plus a forest
@@ -61,7 +63,7 @@ pub struct DocBlock {
     pub(crate) is_org: bool,
     /// Graph property parsing policy for synthetic page-header blocks only.
     #[serde(skip)]
-    pub(crate) property_ref_config: Option<Box<crate::query::atom::ParseConfig>>,
+    pub(crate) property_ref_config: Option<Box<tine_config::ParseConfig>>,
     /// Derived projection of the current block body.
     // set_raw clears this memo; cloning starts with an empty memo.
     #[serde(skip)]
@@ -132,7 +134,7 @@ impl BlockProjection {
         } else {
             self.visible_literal
                 .get_or_init(|| {
-                    let folded = crate::search_query::literal_fold(visible);
+                    let folded = tine_base::search_fold::literal_fold(visible);
                     (folded != visible).then(|| Box::new(folded.into_boxed_str()))
                 })
                 .as_ref()
@@ -157,10 +159,10 @@ impl BlockProjection {
     /// Whether this block references page `name` under page-name normalization.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn refs_contains(&self, name: &str) -> bool {
-        self.refs_contains_norm(&crate::refs::normalize(name))
+        self.refs_contains_norm(&tine_base::key_fold::page_key(name))
     }
 
-    /// Like [`Self::refs_contains`] but takes an already-[`crate::refs::normalize`]d
+    /// Like [`Self::refs_contains`] but takes an already folded
     /// target — for hot loops testing ONE target against every block, so the
     /// normalize is hoisted out of the per-block loop instead of repeated.
     #[cfg(any(test, feature = "test-faults"))]
@@ -316,7 +318,7 @@ impl DocBlock {
     }
 
     /// Set the graph policy used to project a synthetic page-property block.
-    pub fn set_property_ref_config(&mut self, config: &crate::query::atom::ParseConfig) {
+    pub fn set_property_ref_config(&mut self, config: &tine_config::ParseConfig) {
         self.property_ref_config = Some(Box::new(config.clone()));
         self.proj = std::sync::OnceLock::new();
     }

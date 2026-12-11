@@ -8,7 +8,7 @@ use tine_query::{
 
 fn window_constant_declarations() -> String {
     let markers = serde_json::to_string(&(tine_text::MARKERS, tine_text::DONE_MARKERS)).unwrap();
-    let macro_names = serde_json::to_string(&tine_query::QUERY_MACRO_NAMES).unwrap();
+    let macro_names = serde_json::to_string(&tine_base::macro_names::QUERY_MACRO_NAMES).unwrap();
     let query_opener = serde_json::to_string(tine_query::BEGIN_QUERY_OPENER).unwrap();
     let query_templates =
         [FormFamily::Edn, FormFamily::Tql].map(|family| format_query_macro("$1", family));
