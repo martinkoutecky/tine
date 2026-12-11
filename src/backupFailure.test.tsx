@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { installPaneTracker, setGraphTransitioning } from "./ui";
+import { installBackupFailureFeedback, setGraphTransitioning } from "./ui";
 import { toasts, setToasts } from "./toasts";
 
 const h = vi.hoisted(() => ({ listener: null as null | ((event: { payload: { bindingGeneration: number; failure: string } }) => void), stop: vi.fn() }));
@@ -10,7 +10,7 @@ afterEach(() => { vi.restoreAllMocks(); setToasts([]); setGraphTransitioning(fal
 
 it("reports a current launch backup failure and ignores retired graph failures", async () => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(17);
-  const stop = installPaneTracker();
+  const stop = installBackupFailureFeedback();
   await vi.waitFor(() => expect(h.listener).not.toBeNull());
   h.listener!({ payload: { bindingGeneration: 16, failure: "backup-failed:pages:PermissionDenied" } });
   expect(toasts()).toEqual([]);
@@ -24,7 +24,7 @@ it("reports a current launch backup failure and ignores retired graph failures",
 it("keeps an early backup failure until the load reply publishes the owning binding", async () => {
   const generation = vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(17);
   setGraphTransitioning(true);
-  const stop = installPaneTracker();
+  const stop = installBackupFailureFeedback();
   await Promise.resolve();
   h.listener!({ payload: { bindingGeneration: 18, failure: "backup-failed:source:Other" } });
   h.listener!({ payload: { bindingGeneration: 19, failure: "backup-failed:pages:PermissionDenied" } });

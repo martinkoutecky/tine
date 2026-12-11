@@ -4,13 +4,14 @@
 
 use super::{Inline, ProjectedPageRef, Range, SlottedPageRef, SpanMapper, Url};
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-counters"))]
 thread_local! {
-    pub(crate) static SLOT_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    #[doc(hidden)]
+    pub static SLOT_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn work() {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-counters"))]
     SLOT_WORK.with(|n| n.set(n.get() + 1));
 }
 
@@ -73,7 +74,7 @@ pub(super) fn link(
     let node = &raw[range.clone()];
     let label_name = matches!(url, Url::File { .. });
     let local = if !label_name {
-        tine_text::property_refs::page_link_run(node, org)
+        crate::property_refs::page_link_run(node, org)
     } else if org {
         node.find("][").map(|at| at + 2..node.len() - 2)
     } else if node.starts_with("[[") {

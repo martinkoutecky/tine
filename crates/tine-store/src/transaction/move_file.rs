@@ -228,13 +228,13 @@ impl PagePlan<'_> {
         // resolution while still executing the real plain rename and listing.
         let alias_refusal =
             case_only(src, dst) && fault(self.store, FaultPoint::CaseMoveAliasRefusal);
-        if case_only(src, dst) {
+        let checked_dst = if case_only(src, dst) {
             // A folding resolver returns the source's existing spelling for
             // dst. Check the bound parent and source identity, then retain
             // the requested leaf. Only the source's unlisted alias may differ
             // from that leaf; ordinary target containment remains strict.
             self.check_write_target(src)?;
-            self.check_write_target(dst.parent().unwrap())?;
+            let folder = self.check_write_target(dst.parent().unwrap())?;
             let (existing, resolved) = crate::model::canonical_existing_ancestor(
                 self.store.graph.creation_bound(dst),
                 dst,
@@ -248,13 +248,14 @@ impl PagePlan<'_> {
                     "spelling destination is not the source alias",
                 ));
             }
+            folder.below(dst.file_name().unwrap())
         } else {
-            self.check_write_target(dst)?;
-        }
+            self.check_write_target(dst)?
+        };
         let result = if alias_refusal {
             Err(io::Error::from(io::ErrorKind::AlreadyExists))
         } else {
-            move_file_noreplace(src, dst)
+            move_file_noreplace(src, &checked_dst)
         };
         if let Err(error) = result {
             if error.kind() != io::ErrorKind::AlreadyExists || !case_only(src, dst) {
@@ -268,9 +269,9 @@ impl PagePlan<'_> {
                 return Err(error);
             }
             if !fault(self.store, FaultPoint::CaseMoveAliasNoop) {
-                rename_spelling_replace(src, dst).map_err(tine_files::platform_step::at(
-                    "rename source over its folded alias",
-                ))?;
+                rename_spelling_replace(src, &checked_dst).map_err(
+                    tine_files::platform_step::at("rename source over its folded alias"),
+                )?;
             }
             // The fault models a provider returning Ok from rename_replace
             // while silently keeping the old directory spelling.
@@ -324,24 +325,28 @@ impl PagePlan<'_> {
             self.store.graph.creation_bound(parent),
             &self.store.graph.root_binding,
         )?;
-        self.check_write_target(&temp)?;
+        let temp = self.check_write_target(&temp)?;
         move_file_noreplace(src, &temp)?;
         sync_move_dirs(self.store, src, &temp)?;
         #[cfg(feature = "test-faults")]
         if fault(self.store, FaultPoint::AbortBetweenCaseMoveSteps) {
             std::process::abort();
         }
-        let second = self.check_write_target(dst).and_then(|()| {
+        let second = self.check_write_target(dst).and_then(|dst| {
             if fault(self.store, FaultPoint::CaseMoveTemporaryIo) {
                 Err(io::Error::other("injected case move temporary failure"))
             } else {
-                move_file_noreplace(&temp, dst)
+                move_file_noreplace(&temp, &dst)
             }
         });
         match second {
             Ok(()) => sync_move_dirs(self.store, &temp, dst),
             Err(error) => {
-                if self.check_write_target(src).is_ok() && move_file_noreplace(&temp, src).is_ok() {
+                if self
+                    .check_write_target(src)
+                    .and_then(|src| move_file_noreplace(&temp, &src))
+                    .is_ok()
+                {
                     let _ = sync_move_dirs(self.store, &temp, src);
                 }
                 Err(error)
@@ -418,7 +423,7 @@ impl PagePlan<'_> {
             all.push(dir);
         }
         for dir in all.into_iter().rev() {
-            if self.check_write_target(&dir).is_ok() {
+            if let Ok(dir) = self.check_write_target(&dir) {
                 let _ = crate::model::remove_graph_dir(&dir);
             }
         }
@@ -443,8 +448,8 @@ impl PagePlan<'_> {
                 name == leaf || case_only(Path::new(&name), Path::new(leaf))
             });
         if !taken {
-            self.check_write_target(dst)?;
-            move_file_noreplace(temp, dst)?;
+            let checked = self.check_write_target(dst)?;
+            move_file_noreplace(temp, &checked)?;
             sync_move_dirs(self.store, temp, dst)?;
             let bytes = fs::read(dst)?;
             let plan = Prepared {
@@ -483,7 +488,7 @@ impl PagePlan<'_> {
             self.store.graph.creation_bound(trash.parent().unwrap()),
             &self.store.graph.root_binding,
         )?;
-        self.check_write_target(&trash)?;
+        let trash = self.check_write_target(&trash)?;
         move_file_noreplace(temp, &trash)?;
         sync_move_dirs(self.store, temp, &trash)?;
         Ok(false)
@@ -554,7 +559,7 @@ impl PagePlan<'_> {
             )));
         }
         self.arm_directory_sync_fault();
-        self.check_write_target(&dst).map_err(failed)?;
+        let dst = self.check_write_target(&dst).map_err(failed)?;
         let changed = |absent| match absent {
             true => io::ErrorKind::NotFound.into(),
             false => io::Error::new(
@@ -587,9 +592,7 @@ impl PagePlan<'_> {
     }
 }
 
-fn rename_spelling_replace(src: &Path, dst: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(dst);
+fn rename_spelling_replace(src: &Path, dst: &WriteTarget) -> io::Result<()> {
     tine_files::atomic_file::rename_replace(src, dst)
 }
 
@@ -610,24 +613,6 @@ pub(crate) fn case_move_temporary(root: &Path, dst: &Path) -> io::Result<PathBuf
 #[cfg(test)]
 mod spelling_tests {
     use super::*;
-
-    #[test]
-    fn rg7_unchecked_folded_spelling_replace_panics_before_rename() {
-        let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("old.md");
-        let dst = dir.path().join("Old.md");
-        fs::write(&src, b"kept").unwrap();
-        crate::model::write_target::clear_checked_target();
-        assert!(std::panic::catch_unwind(|| rename_spelling_replace(&src, &dst)).is_err());
-        assert_eq!(fs::read(src).unwrap(), b"kept");
-        assert_eq!(
-            fs::read_dir(dir.path())
-                .unwrap()
-                .map(|entry| entry.unwrap().file_name())
-                .collect::<Vec<_>>(),
-            [std::ffi::OsString::from("old.md")]
-        );
-    }
 
     #[test]
     fn a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source() {

@@ -47,7 +47,6 @@ use tine_base::format::Format;
 
 use crate::doc::DocBlock;
 use crate::outline;
-use crate::reference_evidence::RewriteTarget;
 use tine_config::FileNameFormat;
 use tine_names::page_key;
 use tine_query::macro_text::check_macro_argument;
@@ -56,6 +55,7 @@ use tine_query::query_macro_extents;
 use tine_text::block_regions::is_linkable_property_separator;
 use tine_text::block_text::text_format;
 use tine_text::property_keys::fold_property_key;
+use tine_text::reference_evidence::RewriteTarget;
 use tine_text::text_trace::{TextTrace, TraceError};
 
 /// A covered site model r6 O7 reports: one the span writer cannot faithfully
@@ -974,8 +974,8 @@ fn block_edits(
 /// `[label](file:…)` or `[label](../pages/x.md)`): respell the name.
 fn link_edits<'a>(
     raw: &str,
-    reference: &crate::reference_evidence::SlottedPageRef,
-    following: impl Iterator<Item = &'a crate::reference_evidence::SlottedPageRef>,
+    reference: &tine_text::reference_evidence::SlottedPageRef,
+    following: impl Iterator<Item = &'a tine_text::reference_evidence::SlottedPageRef>,
     is_org: bool,
     renames: &Renames<'_>,
     edits: &mut Vec<Edit>,
@@ -1277,7 +1277,7 @@ mod tests {
                 .map(|p| p.text)
                 .ok()
         };
-        let cases = crate::reference_evidence::key_ref_tests::cases();
+        let cases = crate::key_ref_tests::cases();
         let wrong = (cases.iter())
             .filter(|case| rename(&case.text, case.org).as_deref() != Some(&*case.want))
             .map(|case| (&case.text, rename(&case.text, case.org)))
@@ -1304,7 +1304,7 @@ mod tests {
     /// NEL-led prose (D7: its links rename, its `#+key` never).
     #[test]
     fn a_value_rename_keeps_the_edges_the_value_drops() {
-        use crate::reference_evidence::key_ref_tests as table;
+        use crate::key_ref_tests as table;
         let pages = HashMap::from([("old".into(), "New".into())]);
         let rename = |text: &str, org| {
             crate::refs::rename_proposal(text, org, &pages, FileNameFormat::TripleLowbar)
@@ -1523,12 +1523,13 @@ mod tests {
             let p = proposal("a]b");
             assert_eq!(p.text, format!("- see [a\\]b]({target})\n"), "{target}");
             assert!(p.unrealized.is_empty(), "{target}: {:?}", p.unrealized);
-            let parsed = crate::render::parse_projection(&p.text, false);
-            let names: Vec<String> = crate::reference_evidence::project(&p.text, false, &parsed.0)
-                .explicit
-                .iter()
-                .map(|reference| reference.name.clone())
-                .collect();
+            let parsed = tine_text::render::parse_projection(&p.text, false);
+            let names: Vec<String> =
+                tine_text::reference_evidence::project(&p.text, false, &parsed.0)
+                    .explicit
+                    .iter()
+                    .map(|reference| reference.name.clone())
+                    .collect();
             assert_eq!(names, ["a]b"], "{target}: the reader's name");
             let p = proposal("a\nb");
             assert_eq!(p.text, text, "{target}: no label holds a line break");
@@ -1627,8 +1628,8 @@ mod tests {
     #[test]
     fn a_label_respelling_reads_as_the_new_name_or_is_reported() {
         let name_of = |text: &str, org: bool| -> Vec<String> {
-            let parsed = crate::render::parse_projection(text, org);
-            crate::reference_evidence::project(text, org, &parsed.0)
+            let parsed = tine_text::render::parse_projection(text, org);
+            tine_text::reference_evidence::project(text, org, &parsed.0)
                 .explicit
                 .iter()
                 .filter(|reference| reference.rule == "explicit_link")
@@ -1691,8 +1692,8 @@ mod tests {
     fn an_image_link_is_a_site_only_when_the_parser_names_it() {
         for target in ["../assets/x.png", "file:x.md", "../pages/x.md"] {
             let text = format!("- ![Old]({target})\n");
-            let parsed = crate::render::parse_projection(&text, false);
-            let named = crate::reference_evidence::project(&text, false, &parsed.0)
+            let parsed = tine_text::render::parse_projection(&text, false);
+            let named = tine_text::reference_evidence::project(&text, false, &parsed.0)
                 .explicit
                 .iter()
                 .any(|reference| reference.name == "Old");

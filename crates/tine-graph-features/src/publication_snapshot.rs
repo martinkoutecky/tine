@@ -158,7 +158,7 @@ fn page_macros(corpus: &Corpus, config: &Config) -> HashSet<String> {
                 let Some(template) = config.macros.get(&name) else {
                     continue;
                 };
-                if !tine_core::render::builtin_macro(&name).is_empty() {
+                if !tine_text::render::builtin_macro(&name).is_empty() {
                     continue;
                 }
                 let slots = reached.entry(name).or_insert_with(|| {

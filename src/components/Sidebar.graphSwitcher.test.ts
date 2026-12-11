@@ -1,7 +1,7 @@
 import { pageTarget } from "../routeTypes";
 import { describe, expect, it, vi } from "vitest";
 import { openKnownGraph, type KnownGraphOpenDeps } from "./Sidebar";
-import { resolvePageTarget } from "../navigation/router";
+import { resolvePageTarget } from "../navigation";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../backend";

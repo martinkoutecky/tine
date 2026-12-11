@@ -36,7 +36,7 @@ describe("the derived conflict queue", () => {
     vi.spyOn(backend(), "conflictInventory").mockResolvedValueOnce(inventoryOf("A")).mockResolvedValueOnce(inventoryOf("A", "B"));
     await refreshSyncConflicts();
     expect(toasts()).toEqual([]);
-    await refreshSyncConflicts("new");
+    await refreshSyncConflicts(vi.fn());
     expect(toasts().map((t) => [t.message, t.action && (typeof t.action.label === "string" ? t.action.label : render(t.action.label))])).toEqual([["1 new sync conflict needs review", "Review"]]);
     expect(conflictQueue().map((c) => c.page_name)).toEqual(["A", "B"]);
   });
@@ -74,7 +74,7 @@ describe("the derived conflict queue", () => {
   // is retired once they are gone, or it contradicts the green "Merged" toast.
   it("retires the arrival notice when a re-derivation no longer has its conflict", async () => {
     vi.spyOn(backend(), "conflictInventory").mockResolvedValueOnce(inventoryOf("A")).mockResolvedValueOnce(EMPTY);
-    await refreshSyncConflicts("new");
+    await refreshSyncConflicts(vi.fn());
     expect(toasts().map((t) => t.message)).toEqual(["1 new sync conflict needs review"]);
     await refreshSyncConflicts();
     expect(toasts()).toEqual([]);
@@ -82,7 +82,7 @@ describe("the derived conflict queue", () => {
 
   it("retires the arrival notice when its conflict is settled locally, and keeps one with a live conflict", async () => {
     vi.spyOn(backend(), "conflictInventory").mockResolvedValueOnce(inventoryOf("A", "B"));
-    await refreshSyncConflicts("new");
+    await refreshSyncConflicts(vi.fn());
     expect(toasts()).toHaveLength(1);
     settleArtifactConflict(copyObject("A").id);
     expect(toasts()).toHaveLength(1);

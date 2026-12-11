@@ -197,7 +197,7 @@ export function readPageProperties(pageName: string): [string, string][] {
 
 /** The alias spellings this loaded page declares, as the page header lists
  *  them: the store's own answer (`page_alias_spellings`, the wasm build of
- *  tine-core `page_header::page_alias_spellings`, census Q7: the pre-block, else
+ *  tine-text `page_header::page_alias_spellings`, census Q7: the pre-block, else
  *  a properties-only first root; `alias::` and `aliases::`, every line; quoted
  *  values skipped), over the live text: a marked header draft
  *  (`beginPageHeaderEdit`) is the whole header, as it will be saved. The main

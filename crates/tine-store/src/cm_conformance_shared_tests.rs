@@ -217,7 +217,7 @@ fn linkable_values_keep_their_semantic_owner_through_wrappers() {
         let source = projection.reference_source();
         // The old native adapter observed the enclosing tag once; its link
         // child is the same member's wrapper, not another alias member.
-        let names: Vec<_> = tine_core::reference_evidence::linkable_property_references(
+        let names: Vec<_> = tine_text::reference_evidence::linkable_property_references(
             source,
             &projection.regions,
         )
@@ -261,7 +261,7 @@ fn walk(blocks: &[DocBlock], level: usize, out: &mut Vec<Value>, config: &Config
 }
 
 fn is_properties_only(raw: &str) -> bool {
-    tine_core::page_header::is_page_header_candidate(raw)
+    tine_text::page_header::is_page_header_candidate(raw)
 }
 
 /// Test-side copy of `tine_store::query::document_alias_spellings` (crate
@@ -280,7 +280,7 @@ pub fn alias_spellings(doc: &Document) -> Vec<String> {
         return Vec::new();
     };
     let mut aliases = Vec::new();
-    for (k, v) in tine_core::page_properties::page_property_lines(text, is_org) {
+    for (k, v) in tine_text::page_header::page_property_lines(text, is_org) {
         let key = fold_property_key(&k);
         if key == "alias" || key == "aliases" {
             let trimmed = v.trim();

@@ -121,7 +121,7 @@ impl PagePlan<'_> {
             #[cfg(any(test, feature = "test-faults"))]
             inject_external_delete(&path).map_err(failed)?;
         }
-        Ok(path)
+        Ok(path.into_path())
     }
 
     /// Stage-2 base-revision check: `file` still holds `old` (absent for

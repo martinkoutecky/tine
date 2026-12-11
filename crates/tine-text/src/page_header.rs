@@ -6,14 +6,15 @@
 //! the merge (`tine-graph-features` `pages/merge_payload.rs`) call these;
 //! `lsdoc-wasm` `page_alias_spellings` serves the page header's alias list.
 
-/// The title field in an already selected and read page header. Coordinate
-/// consumers use the same selection as the existing title/span readers.
-pub(crate) fn title_property_in(
-    regions: &tine_text::block_regions::BlockRegions,
-) -> Option<&tine_text::block_regions::Property> {
+/// The title's value byte range in an already selected and parsed page header.
+/// O(page-property entries), without parsing or allocation.
+pub fn title_property_in(
+    regions: &crate::block_regions::BlockRegions,
+) -> Option<std::ops::Range<usize>> {
     regions
         .page_properties()
         .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
+        .map(|p| p.value_range.0..p.value_range.1)
 }
 
 /// Properties that describe the block they sit on, never a page. A first
@@ -56,7 +57,7 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
 /// promoted/read as the header in one place and kept an outline block in
 /// another. O(raw bytes).
 pub fn is_page_header_candidate(raw: &str) -> bool {
-    tine_text::block_regions::page_header_only(raw).is_some_and(|header| {
+    crate::block_regions::page_header_only(raw).is_some_and(|header| {
         !header.entries.iter().any(|entry| {
             BLOCK_SCOPED_PROPERTY_KEYS
                 .iter()
@@ -87,17 +88,14 @@ pub fn page_header_text<'a>(
 /// Page properties owned by lsdoc, including Org directives and head drawers.
 /// O(input bytes + AST nodes), without I/O; literal/prose entries are excluded.
 pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
-    page_property_lines_in(
-        &tine_text::block_regions::parse_document(text, is_org),
-        is_org,
-    )
+    page_property_lines_in(&crate::block_regions::parse_document(text, is_org), is_org)
 }
 
 /// [`page_property_lines`] over an already parsed document, so a caller that
 /// also needs the pre-block's prose (`page_properties::pre_block_parts`)
 /// parses once. O(page-property entries).
 pub fn page_property_lines_in(
-    regions: &tine_text::block_regions::BlockRegions,
+    regions: &crate::block_regions::BlockRegions,
     is_org: bool,
 ) -> Vec<(String, String)> {
     regions

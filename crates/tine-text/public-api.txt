@@ -456,6 +456,15 @@ pub fn tine_text::logbook::clock_info(&str, bool) -> (alloc::vec::Vec<tine_text:
 pub fn tine_text::logbook::clock_rows(&str, bool) -> alloc::vec::Vec<tine_text::logbook::ClockRow>
 pub fn tine_text::logbook::clock_summary_seconds(&str, bool) -> u64
 pub fn tine_text::logbook::format_compact_duration(u64) -> alloc::string::String
+pub mod tine_text::page_header
+pub const tine_text::page_header::BLOCK_SCOPED_PROPERTY_KEYS: &[&str]
+pub fn tine_text::page_header::header_alias_spellings(&str, bool) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_text::page_header::is_page_header_candidate(&str) -> bool
+pub fn tine_text::page_header::page_alias_spellings(core::option::Option<&str>, core::option::Option<&str>, bool) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_text::page_header::page_header_text<'a>(core::option::Option<&'a str>, core::option::Option<&'a str>) -> core::option::Option<&'a str>
+pub fn tine_text::page_header::page_property_lines(&str, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn tine_text::page_header::page_property_lines_in(&tine_text::block_regions::BlockRegions, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry
 pub tine_text::page_preamble::HeaderEntry::end: usize
@@ -577,6 +586,115 @@ pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Opti
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
 pub mod tine_text::property_visibility
 pub const tine_text::property_visibility::FORM_MANAGED: &[&str]
+pub mod tine_text::reference_evidence
+pub mod tine_text::reference_evidence::reference_rule
+pub const tine_text::reference_evidence::reference_rule::RULES: &[&str]
+pub fn tine_text::reference_evidence::reference_rule::deserialize<'de, D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<&'static str, <D as serde_core::de::Deserializer>::Error>
+pub fn tine_text::reference_evidence::reference_rule::serialize<S: serde_core::ser::Serializer>(&&'static str, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub enum tine_text::reference_evidence::PlainRangeList<'a>
+pub tine_text::reference_evidence::PlainRangeList::Many(&'a [core::ops::range::Range<usize>])
+pub tine_text::reference_evidence::PlainRangeList::One(u32, u32)
+impl<'a> tine_text::reference_evidence::PlainRangeList<'a>
+pub fn tine_text::reference_evidence::PlainRangeList<'a>::iter(self) -> impl core::iter::traits::iterator::Iterator<Item = core::ops::range::Range<usize>> + 'a
+impl<'a> core::clone::Clone for tine_text::reference_evidence::PlainRangeList<'a>
+pub fn tine_text::reference_evidence::PlainRangeList<'a>::clone(&self) -> tine_text::reference_evidence::PlainRangeList<'a>
+impl<'a> core::fmt::Debug for tine_text::reference_evidence::PlainRangeList<'a>
+pub fn tine_text::reference_evidence::PlainRangeList<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_text::reference_evidence::PlainRangeList<'a>
+pub enum tine_text::reference_evidence::RewriteTarget
+pub tine_text::reference_evidence::RewriteTarget::FileLink(core::ops::range::Range<usize>)
+pub tine_text::reference_evidence::RewriteTarget::MacroLink(tine_text::reference_evidence::SlottedPageRef)
+impl core::clone::Clone for tine_text::reference_evidence::RewriteTarget
+pub fn tine_text::reference_evidence::RewriteTarget::clone(&self) -> tine_text::reference_evidence::RewriteTarget
+impl core::cmp::Eq for tine_text::reference_evidence::RewriteTarget
+impl core::cmp::PartialEq for tine_text::reference_evidence::RewriteTarget
+pub fn tine_text::reference_evidence::RewriteTarget::eq(&self, &tine_text::reference_evidence::RewriteTarget) -> bool
+impl core::fmt::Debug for tine_text::reference_evidence::RewriteTarget
+pub fn tine_text::reference_evidence::RewriteTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::reference_evidence::RewriteTarget
+pub struct tine_text::reference_evidence::ProjectedPageRef
+pub tine_text::reference_evidence::ProjectedPageRef::name: alloc::string::String
+pub tine_text::reference_evidence::ProjectedPageRef::range: core::ops::range::Range<usize>
+pub tine_text::reference_evidence::ProjectedPageRef::rule: tine_text::block_regions::StaticStr
+impl core::clone::Clone for tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::ProjectedPageRef::clone(&self) -> tine_text::reference_evidence::ProjectedPageRef
+impl core::cmp::Eq for tine_text::reference_evidence::ProjectedPageRef
+impl core::cmp::PartialEq for tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::ProjectedPageRef::eq(&self, &tine_text::reference_evidence::ProjectedPageRef) -> bool
+impl core::fmt::Debug for tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::ProjectedPageRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::reference_evidence::ProjectedPageRef
+impl serde_core::ser::Serialize for tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::ProjectedPageRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::ProjectedPageRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_text::reference_evidence::ReferenceSource<'a>
+pub tine_text::reference_evidence::ReferenceSource::explicit: &'a [tine_text::reference_evidence::ProjectedPageRef]
+pub tine_text::reference_evidence::ReferenceSource::plain_ranges: tine_text::reference_evidence::PlainRangeList<'a>
+pub tine_text::reference_evidence::ReferenceSource::withheld_ranges: &'a [core::ops::range::Range<usize>]
+impl<'a> core::clone::Clone for tine_text::reference_evidence::ReferenceSource<'a>
+pub fn tine_text::reference_evidence::ReferenceSource<'a>::clone(&self) -> tine_text::reference_evidence::ReferenceSource<'a>
+impl<'a> core::fmt::Debug for tine_text::reference_evidence::ReferenceSource<'a>
+pub fn tine_text::reference_evidence::ReferenceSource<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for tine_text::reference_evidence::ReferenceSource<'a>
+pub struct tine_text::reference_evidence::ReferenceSourceProjection
+pub tine_text::reference_evidence::ReferenceSourceProjection::explicit: alloc::vec::Vec<tine_text::reference_evidence::ProjectedPageRef>
+pub tine_text::reference_evidence::ReferenceSourceProjection::plain_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub tine_text::reference_evidence::ReferenceSourceProjection::rewrite_targets: core::option::Option<alloc::vec::Vec<tine_text::reference_evidence::RewriteTarget>>
+pub tine_text::reference_evidence::ReferenceSourceProjection::withheld_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
+impl core::clone::Clone for tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::ReferenceSourceProjection::clone(&self) -> tine_text::reference_evidence::ReferenceSourceProjection
+impl core::default::Default for tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::ReferenceSourceProjection::default() -> tine_text::reference_evidence::ReferenceSourceProjection
+impl core::fmt::Debug for tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::ReferenceSourceProjection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::ReferenceSourceProjection::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::ReferenceSourceProjection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_text::reference_evidence::RenameSource
+pub tine_text::reference_evidence::RenameSource::explicit: alloc::vec::Vec<tine_text::reference_evidence::SlottedPageRef>
+pub tine_text::reference_evidence::RenameSource::targets: alloc::vec::Vec<tine_text::reference_evidence::RewriteTarget>
+impl core::default::Default for tine_text::reference_evidence::RenameSource
+pub fn tine_text::reference_evidence::RenameSource::default() -> tine_text::reference_evidence::RenameSource
+pub struct tine_text::reference_evidence::SlottedPageRef
+pub tine_text::reference_evidence::SlottedPageRef::reference: tine_text::reference_evidence::ProjectedPageRef
+pub tine_text::reference_evidence::SlottedPageRef::slot: tine_text::reference_evidence::walk::slots::NameSlot
+impl core::clone::Clone for tine_text::reference_evidence::SlottedPageRef
+pub fn tine_text::reference_evidence::SlottedPageRef::clone(&self) -> tine_text::reference_evidence::SlottedPageRef
+impl core::cmp::Eq for tine_text::reference_evidence::SlottedPageRef
+impl core::cmp::PartialEq for tine_text::reference_evidence::SlottedPageRef
+pub fn tine_text::reference_evidence::SlottedPageRef::eq(&self, &tine_text::reference_evidence::SlottedPageRef) -> bool
+impl core::fmt::Debug for tine_text::reference_evidence::SlottedPageRef
+pub fn tine_text::reference_evidence::SlottedPageRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::reference_evidence::SlottedPageRef
+impl core::ops::deref::Deref for tine_text::reference_evidence::SlottedPageRef
+pub type tine_text::reference_evidence::SlottedPageRef::Target = tine_text::reference_evidence::ProjectedPageRef
+pub fn tine_text::reference_evidence::SlottedPageRef::deref(&self) -> &Self::Target
+pub fn tine_text::reference_evidence::header_alias_members(&str, bool) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_text::reference_evidence::hidden_from_all_pages(&str) -> bool
+pub fn tine_text::reference_evidence::is_og_built_in_page(&str) -> bool
+pub fn tine_text::reference_evidence::linkable_property_names<'a>(tine_text::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a str>
+pub fn tine_text::reference_evidence::linkable_property_references<'a>(tine_text::reference_evidence::ReferenceSource<'a>, &'a tine_text::block_regions::BlockRegions) -> impl core::iter::traits::iterator::Iterator<Item = &'a tine_text::reference_evidence::ProjectedPageRef>
+pub fn tine_text::reference_evidence::linkable_property_references_in<'a, R: 'a>(impl core::iter::traits::iterator::Iterator<Item = &'a R>, &'a tine_text::block_regions::BlockRegions, impl core::ops::function::Fn(&R) -> &tine_text::reference_evidence::ProjectedPageRef) -> impl core::iter::traits::iterator::Iterator<Item = (&'a tine_text::block_regions::Property, &'a R)>
+pub fn tine_text::reference_evidence::markdown_directives(&str, bool, &tine_text::BlockText) -> alloc::vec::Vec<tine_text::block_regions::Property>
+pub fn tine_text::reference_evidence::outermost_member(&tine_text::reference_evidence::SlottedPageRef) -> bool
+pub fn tine_text::reference_evidence::project(&str, bool, &tine_text::BlockText) -> tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::project_into(&mut tine_text::reference_evidence::ReferenceSourceProjection, &str, bool, &tine_text::BlockText, &tine_text::block_regions::BlockRegions, &tine_config::parse_config::ParseConfig, core::option::Option<&mut alloc::vec::Vec<tine_text::reference_evidence::SlottedPageRef>>)
+pub fn tine_text::reference_evidence::project_with_config(&str, bool, &tine_text::BlockText, &tine_text::block_regions::BlockRegions, &tine_config::parse_config::ParseConfig) -> tine_text::reference_evidence::ReferenceSourceProjection
+pub fn tine_text::reference_evidence::property_references_in<'a, R: 'a>(impl core::iter::traits::iterator::Iterator<Item = &'a R>, impl core::iter::traits::iterator::Iterator<Item = &'a tine_text::block_regions::Property>, impl core::ops::function::Fn(&R) -> &tine_text::reference_evidence::ProjectedPageRef) -> impl core::iter::traits::iterator::Iterator<Item = (&'a tine_text::block_regions::Property, &'a R)>
+pub fn tine_text::reference_evidence::rename_targets(&str, bool) -> alloc::vec::Vec<tine_text::reference_evidence::RewriteTarget>
+pub mod tine_text::render
+pub mod tine_text::render::authored
+pub fn tine_text::render::authored::block_crumb<'a>(&'a str, bool, &'a tine_text::block_regions::BlockRegions) -> alloc::borrow::Cow<'a, str>
+pub fn tine_text::render::authored::body_lines(&str, bool, usize, tine_text::block_regions::Range, impl core::iter::traits::iterator::Iterator<Item = tine_text::block_regions::Range>) -> impl core::iter::traits::iterator::Iterator<Item = alloc::borrow::Cow<'_, str>>
+pub fn tine_text::render::authored::crumb_label(alloc::borrow::Cow<'_, str>) -> alloc::borrow::Cow<'_, str>
+pub fn tine_text::render::block_refs(&str, bool) -> lsdoc::projection::Refs
+pub fn tine_text::render::builtin_macro(&str) -> &'static str
+pub fn tine_text::render::parse_block(&str, bool) -> tine_text::BlockText
+pub fn tine_text::render::parse_projection(&str, bool) -> (tine_text::BlockText, lsdoc::projection::Refs)
+pub fn tine_text::render::parse_text_bounded(&str, bool) -> core::option::Option<lsdoc::projection::Projection>
+pub fn tine_text::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
 pub mod tine_text::standalone_macro
 pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_text::text_trace

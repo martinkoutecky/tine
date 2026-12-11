@@ -887,7 +887,7 @@ fn body_html(blocks: &mut [Block], org: bool) -> String {
 }
 
 pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
-    let mut parsed = tine_core::render::parse_block(raw, org);
+    let mut parsed = tine_text::render::parse_block(raw, org);
     if !org {
         // Metadata rows a final quote swallowed (GH #721): the editor hides them, so
         // every native consumer of the body (HTML, print, search text) drops them too.
