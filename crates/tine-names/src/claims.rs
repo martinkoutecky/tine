@@ -76,7 +76,7 @@ pub(crate) fn claim_lookup<'a>(
 /// read by the written reader (the title format first) as a day, else the
 /// page the trimmed text names, with no kind.
 pub(crate) fn written_lookup<'a>(format: &JournalFormat, text: &'a str) -> ClaimLookup<'a> {
-    let day = format.parse_written(crate::key_fold::key_boundary(text));
+    let day = format.parse_written(tine_base::key_fold::key_boundary(text));
     day_lookup(format, day).unwrap_or(ClaimLookup {
         name: text.trim().into(),
         kind: None,

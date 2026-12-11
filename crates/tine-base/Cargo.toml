@@ -13,6 +13,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 memchr = "2"
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
 # EDN `#inst` dates only (no clock).
 chrono = { version = "0.4", default-features = false }
 # The one clock (`clock`): std natively, the browser's on wasm32.

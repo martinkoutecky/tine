@@ -9,8 +9,9 @@
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
+use crate::doc::RenameReadings;
 use crate::doc::{parse_page, DocBlock};
-use crate::reference_evidence::{RenameReadings, RewriteTarget, SlottedPageRef};
+use crate::reference_evidence::{RewriteTarget, SlottedPageRef};
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;

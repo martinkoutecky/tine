@@ -36,35 +36,14 @@ use tine_query::ir::ObservedType;
 use tine_text::property_keys::fold_property_key;
 use unicode_normalization::UnicodeNormalization;
 
-mod parse_config;
-pub use parse_config::ParseConfig;
-pub(crate) use parse_config::{reference_parsing_suppressed, separated_by_commas};
-use tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS;
+pub use tine_config::ParseConfig;
+use tine_text::property_keys::{
+    reference_parsing_suppressed, separated_by_commas, LINKABLE_BUILT_IN_PROPERTY_KEYS,
+};
 
 /// The comparison form of an atom's text: NFC-lowercased and trimmed.
 pub fn atom_key(text: &str) -> String {
     text.trim().to_lowercase().nfc().collect()
-}
-
-impl ParseConfig {
-    /// The graph's journal date answerer, as [`tine_config::Config::journal_format`].
-    pub fn journal_format(&self) -> tine_config::date::JournalFormat {
-        tine_config::date::JournalFormat::new(
-            self.journal_file_name_format.as_deref(),
-            self.journal_page_title_format.as_deref(),
-        )
-    }
-
-    /// The parse-relevant slice of `config`. O(configured keys).
-    pub fn from_config(config: &tine_config::Config) -> ParseConfig {
-        ParseConfig {
-            separated_by_commas: config.separated_by_commas.clone(),
-            ignored_page_references_keywords: config.ignored_page_references_keywords.clone(),
-            hidden_properties: config.block_hidden_properties.clone(),
-            journal_page_title_format: config.journal_page_title_format.clone(),
-            journal_file_name_format: config.journal_file_name_format.clone(),
-        }
-    }
 }
 
 /// Whether a page is Markdown or Org — the only thing the atomizer needs to
@@ -416,16 +395,6 @@ impl Atom {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// `ParseConfig`'s derived default (it compiles into wasm, without
-    /// `Config`) is the slice of `Config::default()`.
-    #[test]
-    fn the_default_parse_config_is_the_default_configs_slice() {
-        assert_eq!(
-            ParseConfig::default(),
-            ParseConfig::from_config(&tine_config::Config::default())
-        );
-    }
 
     fn config() -> ParseConfig {
         ParseConfig::default()

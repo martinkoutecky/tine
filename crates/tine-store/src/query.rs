@@ -16,6 +16,7 @@ use tine_core::model::{
 use tine_core::projection::block_to_shallow_dto;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
+use tine_core::reference_occurrences::{self, ReferenceSourceExclusions};
 use tine_core::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
@@ -1038,11 +1039,11 @@ fn explicit_reference_names_where(
 fn block_reference_evidence(
     block: &DocBlock,
     canonical: &str,
-    names: &tine_core::reference_evidence::ReferenceNeedles<'_>,
+    names: &reference_occurrences::ReferenceNeedles<'_>,
     kind: ReferenceKind,
     config: &tine_config::Config,
 ) -> Option<ReferenceBlockEvidence> {
-    let result = tine_core::reference_evidence::occurrences_of_kind_prepared(
+    let result = reference_occurrences::occurrences_of_kind_prepared(
         block.raw(),
         block.projection().reference_source(),
         canonical,
@@ -1060,11 +1061,11 @@ fn block_reference_evidence(
 
 fn block_has_reference(
     block: &DocBlock,
-    names: &tine_core::reference_evidence::ReferenceNeedles<'_>,
+    names: &reference_occurrences::ReferenceNeedles<'_>,
     kind: ReferenceKind,
     config: &tine_config::Config,
 ) -> bool {
-    tine_core::reference_evidence::has_occurrence_prepared(
+    reference_occurrences::has_occurrence_prepared(
         block.raw(),
         block.projection().reference_source(),
         names,
@@ -1103,10 +1104,10 @@ fn collect_reference_occurrences_bounded(
     max_bytes: usize,
 ) -> BoundedGroups {
     let config = graph.config();
-    let exclude = refs::ReferenceSourceExclusions::new(self_page, config.favorites_page.as_deref());
+    let exclude = ReferenceSourceExclusions::new(self_page, config.favorites_page.as_deref());
     let mut budget = ConstructionBudget::new(max_rows, max_bytes);
     // Folded once per query, shared by every block (GH #623, I-25).
-    let needles = tine_core::reference_evidence::ReferenceNeedles::new(names_norm);
+    let needles = reference_occurrences::ReferenceNeedles::new(names_norm);
     // Explicit references: the panel's members (the one membership rule);
     // unlinked references: the plain-text candidate prefilter.
     let (membership, candidate_pages) = if kind == ReferenceKind::Explicit {
@@ -1658,7 +1659,7 @@ pub(crate) fn page_affects_backlinks(
         names_norm.dedup();
     }
     // Invalidation shares the live graph's property-reference policy with reads.
-    let needles = tine_core::reference_evidence::ReferenceNeedles::new(&names_norm);
+    let needles = reference_occurrences::ReferenceNeedles::new(&names_norm);
     if doc.pre_block.as_deref().is_some_and(|pre| {
         pre_blocks_with_config(
             entry,
@@ -1702,7 +1703,7 @@ pub(crate) fn page_affects_unlinked(
     config: &tine_config::Config,
 ) -> bool {
     let (canonical, names_norm) = invalidation_page_names(real_pages, aliases, journal, target);
-    let needles = tine_core::reference_evidence::ReferenceNeedles::new(&names_norm);
+    let needles = reference_occurrences::ReferenceNeedles::new(&names_norm);
     if doc.pre_block.as_deref().is_some_and(|pre| {
         pre_blocks_with_config(
             entry,
@@ -1781,13 +1782,13 @@ pub(crate) fn changed_page_affects_unlinked(
         |day| graph.reference_journal_name(day),
         |_| Vec::new(),
     );
-    if refs::ReferenceSourceExclusions::new(&self_page, config.favorites_page.as_deref())
+    if ReferenceSourceExclusions::new(&self_page, config.favorites_page.as_deref())
         .excludes_name(&entry.name)
     {
         return false;
     }
     let names = reference_invalidation_names(graph, target);
-    let needles = tine_core::reference_evidence::ReferenceNeedles::new(&names);
+    let needles = reference_occurrences::ReferenceNeedles::new(&names);
     if header
         .iter()
         .any(|block| block_has_reference(block, &needles, ReferenceKind::Plain, config))
@@ -5232,7 +5233,7 @@ mod tests {
         assert_eq!(RESULT_DTO_CONSTRUCTIONS.with(std::cell::Cell::get), 3);
 
         RESULT_DTO_CONSTRUCTIONS.with(|count| count.set(0));
-        tine_core::reference_evidence::reset_occurrence_constructions();
+        reference_occurrences::reset_occurrence_constructions();
         let refs = backlinks_bounded(&graph, "Target", 2, usize::MAX);
         assert!(refs.exceeded);
         assert_eq!(refs.total, 12);
@@ -5244,7 +5245,7 @@ mod tests {
             2
         );
         assert_eq!(RESULT_DTO_CONSTRUCTIONS.with(std::cell::Cell::get), 2);
-        assert_eq!(tine_core::reference_evidence::occurrence_constructions(), 2);
+        assert_eq!(reference_occurrences::occurrence_constructions(), 2);
 
         RESULT_DTO_CONSTRUCTIONS.with(|count| count.set(0));
         let sample = run_query_bounded(&graph, "(and (task TODO) (sample 1))", 20, usize::MAX);

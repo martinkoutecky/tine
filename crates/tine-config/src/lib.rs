@@ -10,6 +10,8 @@ mod build_key;
 pub mod date;
 pub mod edit;
 pub mod layout;
+mod parse_config;
+pub use parse_config::ParseConfig;
 
 use std::collections::HashMap;
 use tine_base::edn::{self, strings_in_vector, ConfigEntry, Edn, Form, Kind, UnreadableExclusion};

@@ -1,6 +1,7 @@
 //! Pure graph data types and file-name classification helpers. File I/O lives
 //! in `tine-store`; these values can be serialized for clients or exports.
 
+use crate::page_header::title_property_in;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
@@ -122,16 +123,6 @@ pub fn own_title_span(content: &str, format: Format, old: &str) -> Option<std::o
 /// no I/O. `None` when the selected header has no nonempty title.
 pub fn page_title_from_header(content: &str, format: Format) -> Option<String> {
     title_name_span(content, format).map(|value| content[value].to_owned())
-}
-
-/// The title field in an already selected and read page header. Coordinate
-/// consumers use the same selection as the existing title/span readers.
-pub(crate) fn title_property_in(
-    regions: &tine_text::block_regions::BlockRegions,
-) -> Option<&tine_text::block_regions::Property> {
-    regions
-        .page_properties()
-        .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
 }
 
 /// Preamble-only title, used by file classification and streaming reads.
@@ -1034,5 +1025,48 @@ mod property_key_meta_tests {
         let meta = crate::model::GraphMeta::from_config(r"\\?\C:\x".into(), &config, &format);
         assert_eq!(meta.root, r"\\?\C:\x");
         assert_eq!(meta.display_root, r"C:\x");
+    }
+}
+
+#[cfg(test)]
+mod page_title_tests {
+    use super::*;
+    use crate::reference_evidence::key_ref_tests;
+    use tine_text::block_regions;
+
+    /// REG-PROP-VALUE-LEAD: in every form, block and page, a property's row holds the parser's
+    /// value trimmed as Logseq trims it, and a page's title reads the same value.
+    #[test]
+    fn a_property_value_is_the_parsed_value_logseq_trims() {
+        let mut wrong = Vec::new();
+        for v in key_ref_tests::value_cases() {
+            let (text, org) = (&v.case.text, v.case.org);
+            let doc = if org {
+                crate::org::parse_org(text)
+            } else {
+                crate::doc::parse(text)
+            };
+            let rows = if v.page {
+                let pre = doc.pre_block.as_deref().unwrap();
+                let regions = block_regions::parse_document(pre, org);
+                let rows = regions.page_properties().filter(|p| p.key == v.key);
+                rows.map(|p| p.value.clone()).collect::<Vec<_>>()
+            } else {
+                let regions = block_regions::parse(doc.roots[0].raw(), org);
+                let rows = regions.properties.into_iter().filter(|p| p.key == v.key);
+                rows.map(|p| p.value).collect()
+            };
+            if rows != Vec::from_iter(v.value.clone()) {
+                wrong.push((text.clone(), rows));
+            }
+            if v.key == "title" {
+                let format = if org { Format::Org } else { Format::Md };
+                let title = page_title_from_header(text, format);
+                if title != v.value.clone().filter(|_| v.page) {
+                    wrong.push((text.clone(), Vec::from_iter(title)));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{} wrong: {wrong:?}", wrong.len());
     }
 }
