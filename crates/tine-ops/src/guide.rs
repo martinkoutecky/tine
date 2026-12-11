@@ -6,6 +6,7 @@
 
 use std::io;
 use tine_names::{PageKind, Request};
+use tine_store::WriteEngine;
 
 use tine_base::format::Format;
 use tine_config::NEW_GRAPH_CONFIG_EDN as CONFIG_EDN;

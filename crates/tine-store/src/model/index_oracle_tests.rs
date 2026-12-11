@@ -6,6 +6,7 @@
 //! completion order and `collect_document_referenced_names` returns its names
 //! in hash order; neither order carries meaning.
 use super::*;
+use crate::transaction::WriteEngine;
 
 pub(crate) use super::index_oracle::snapshot_image;
 

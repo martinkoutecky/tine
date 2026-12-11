@@ -131,6 +131,14 @@ fn store_operation_type(ty: &str) -> bool {
     matches!(ty, "Store" | "Transaction" | "OneChange" | "PagePlan")
 }
 
+fn is_write_engine(i: &syn::ItemImpl) -> bool {
+    i.trait_.as_ref().is_some_and(|(_, path, _)| {
+        path.segments
+            .last()
+            .is_some_and(|segment| segment.ident == "WriteEngine")
+    })
+}
+
 /// One parsed module of the crate, with where it sits in the module tree.
 struct Module {
     /// Logical name used in SURFACE.txt keys: the module path with every
@@ -397,14 +405,19 @@ fn surface(src: &Path) -> Surface {
         let module = m.key.as_str();
         for item in &m.items {
             match item {
-                Item::Impl(i) if i.trait_.is_none() && !is_cfg_test(&i.attrs) => {
+                Item::Impl(i)
+                    if (i.trait_.is_none() || is_write_engine(i)) && !is_cfg_test(&i.attrs) =>
+                {
                     let ty = type_name(&i.self_ty);
                     if !visible_types.contains(&ty) {
                         continue;
                     }
                     for it in &i.items {
                         match it {
-                            ImplItem::Fn(f) if is_pub(&f.vis) && !is_cfg_test(&f.attrs) => {
+                            ImplItem::Fn(f)
+                                if (is_pub(&f.vis) || i.trait_.is_some())
+                                    && !is_cfg_test(&f.attrs) =>
+                            {
                                 let key = format!("{module}::{ty}::{}", f.sig.ident);
                                 if store_operation_type(&ty) || takes_store(&f.sig) {
                                     s.ops.insert(key.clone());

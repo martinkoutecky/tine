@@ -1,5 +1,6 @@
 //! Store-owned path and create rules at the host's actual I/O boundary.
 use super::*;
+use crate::transaction::WriteEngine;
 
 /// An admitted operation's original raw-create / DTO / move preconditions.
 /// Ephemeral, bounded by its creating pages; failures keep them for retry.

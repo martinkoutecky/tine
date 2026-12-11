@@ -6,9 +6,8 @@
 
 mod binding;
 pub use binding::{
-    ApplyRefusal, DiskToken, DraftOwnership, Effect, Expected, HostInputs, HostOp, HostRead,
-    HostReadError, Input, Opened, PageHost, PageMail, PageOperation, PageRefusal,
-    PublishedRevision, Reloaded, Saved, StopMode, StopState, Stopped,
+    ApplyRefusal, DiskToken, DraftOwnership, HostRead, HostReadError, Opened, PageHost, PageMail,
+    PageOperation, PageRefusal, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
 };
 pub use io::DraftStatus;
 #[cfg(test)]
@@ -50,6 +49,8 @@ mod tests;
 #[cfg(test)]
 mod writer_census_tests;
 
+use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
+use crate::transaction::WriteEngine;
 use drafts::{Record, Stage, Vehicle};
 #[cfg(test)]
 use holding::Logical;

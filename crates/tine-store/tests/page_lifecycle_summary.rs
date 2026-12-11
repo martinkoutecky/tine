@@ -6,6 +6,7 @@
 use super::change_summary::{
     answers_with, apply_published, check, commit, edit, fixture, strings, Answers,
 };
+use crate::transaction::WriteEngine;
 use crate::{Area, EditKind, SaveBase, Store};
 use serde_json::Value;
 use std::collections::BTreeSet;

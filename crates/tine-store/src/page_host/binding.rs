@@ -130,17 +130,6 @@ impl From<Why> for PageRefusal {
     }
 }
 
-/// A host operation's policy for unsaved input on its pages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Input {
-    /// Save input before planning, then recheck it at admission.
-    /// A page whose save cannot complete (conflict, persistent save error)
-    /// is returned, as today's stuck pages are.
-    Flush,
-    /// Refuse a touched page with unsaved input (today's message).
-    Refuse,
-}
-
 /// How the host stops (§6, §7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopMode {
@@ -1342,7 +1331,7 @@ mod apply;
 mod spelling;
 #[cfg(test)]
 pub(super) use apply::creation_refusal;
-pub use apply::{ApplyRefusal, Effect, Expected, HostInputs, HostOp, Saved};
+pub use apply::ApplyRefusal;
 #[cfg(test)]
 pub(super) use retained::unsaved;
 pub(super) use retained::FlushRefusal;

@@ -6,6 +6,7 @@ use tine_base::format::Format;
 use tine_config::FileNameFormat;
 use tine_core::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
+use tine_store::WriteEngine;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
 const MATRIX: &str = include_str!("../../tine-core/src/cm_check/witness-fixtures-r6.json");

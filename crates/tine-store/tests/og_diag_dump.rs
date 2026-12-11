@@ -5,6 +5,7 @@ use std::fs;
 use std::time::{Duration, Instant, SystemTime};
 use tine_names::PageId;
 use tine_store::Store;
+use tine_store::WriteEngine;
 
 const SECRET_NAME: &str = "Zyxwvu-Distinctive-Page-Name";
 const SECRET_BODY: &str = "quixotic-planted-body-sentence";

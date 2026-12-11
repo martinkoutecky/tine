@@ -1,6 +1,7 @@
 //! Cost-model audit 2026-11-02 rows 1 and 2 (lane og-perf-names): a link edit
 //! changes the window's name answers only by what moved graph-wide, carried
 //! as a delta; `[[` completion answers from the resident name table.
+use crate::transaction::WriteEngine;
 use crate::{EditKind, InventoryEntry, InventoryScope, SaveBase, Store};
 use std::collections::BTreeMap;
 use std::fs;

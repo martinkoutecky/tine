@@ -9,6 +9,7 @@ use tine_names::Request;
 use tine_ops::assets;
 use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
+use tine_store::WriteEngine;
 
 fn mk(tag: &str) -> std::path::PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-se-{tag}-"));

@@ -32,6 +32,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use tine_store::WriteEngine;
 
 use git2::{Delta, FileMode, ObjectType, Oid};
 use tine_base::format::Format;

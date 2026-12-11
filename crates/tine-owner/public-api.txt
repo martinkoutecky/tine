@@ -142,7 +142,7 @@ pub const tine_owner::git_autocommit::SAMPLE_PATHS: [&str; 6]
 pub const tine_owner::git_autocommit::SETTINGS_KEY: &str
 pub const tine_owner::git_autocommit::UNTRACK_MESSAGE: &str
 pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::marker::Sync
-pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_store::page_host::binding::apply::HostOp) -> core::result::Result<core::result::Result<(), tine_store::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
+pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_store::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_store::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
 pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>

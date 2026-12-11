@@ -630,18 +630,6 @@ impl Store {
         self.page_read(id, doc, PageReadSource::Disk, day)
     }
 
-    /// Stage a byte-exact copy of `old`, the bytes of a conflicted page file
-    /// `file`, under `logseq/.tine-trash/conflicts/<stamp>__markers__<name>`
-    /// (no-replace, fsync'd), before a host operation resolves them (DESIGN
-    /// §3.4 pre): a crash leaves the old file plus its copy, or the resolved
-    /// file plus the copy, never a lost side. A refused operation leaves the
-    /// copy in trash. One write + fsync of `old`.
-    pub fn stage_marker_copy(&self, file: &FileId, old: &[u8]) -> Result<FileId, crate::Why> {
-        #[cfg(test)]
-        super::pause_at_hook(&self.marker_copy_pause);
-        self.page_plan(None).stage_marker_file(file, old)
-    }
-
     /// Hold page `id` as a page host does, with no host running: its index
     /// and reads answer the bytes on disk now until the store closes
     /// (A-V4). The caller's later disk edits stay unindexed.
@@ -784,5 +772,19 @@ mod tests {
             Err(StoreError::NotFound(PageReadSource::HeldAbsent))
         ));
         store.close();
+    }
+}
+
+impl Store {
+    /// Whether a streaming descriptor still names the live validated file.
+    /// Cost O(1) open/identity checks, no content read. IO/path failures are
+    /// errors; false means external editor/sync replacement. A later external
+    /// replacement can still occur after this observation.
+    pub fn read_is_current(&self, file: &FileId, input: &File) -> Result<bool, StoreError> {
+        let (live, _) = self.open_read(file)?;
+        let held = same_file::Handle::from_file(input.try_clone().map_err(StoreError::from_io)?)
+            .map_err(StoreError::from_io)?;
+        let current = same_file::Handle::from_file(live).map_err(StoreError::from_io)?;
+        Ok(held == current)
     }
 }
