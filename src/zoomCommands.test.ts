@@ -9,8 +9,7 @@ import { editingId, endEdit, startEditing } from "./editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { initParser } from "./render/parse";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
-import { zoomedBlock } from "./ui";
-import { current } from "./navigation";
+import { current, zoomedBlock } from "./navigation";
 
 beforeAll(() => initParser());
 afterEach(() => { vi.useRealTimers(); endEdit("blur"); clearSelection(); resetPaneLayoutToSingle(); resetStore(); vi.restoreAllMocks(); });

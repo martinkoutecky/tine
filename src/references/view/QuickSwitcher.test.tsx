@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { closeSwitcher, installPaneTracker, openCommandPalette, openSwitcher, rightSidebar, setRecentPages, setRightSidebar, setRightSidebarOpen } from "../../ui";
+import { closeSwitcher, openCommandPalette, openSwitcher, rightSidebar, setRecentPages, setRightSidebar, setRightSidebarOpen } from "../../ui";
+import { installPaneFocusTracking } from "../../navigation";
 import { bumpGraphEpoch, pageInventoryRev } from "../../graphSession";
 import { toasts } from "../../toasts";
 import { tabRoute } from "../../navigation/router";
@@ -68,7 +69,7 @@ describe("QuickSwitcher search syntax help", () => {
       const pane = splitPane("main", "row")!;
       setFocusedPaneId(pane);
       setRecentPages([{ name: "Alpha", kind: "page", path: "pages/Alpha.md" }]);
-      const stopTracking = installPaneTracker();
+      const stopTracking = installPaneFocusTracking();
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <QuickSwitcher />, root);
       try {
@@ -102,7 +103,7 @@ describe("QuickSwitcher search syntax help", () => {
   it.each(["mouse", "touch", "pen"])("keeps the focused split when a %s press runs a palette row", async (pointerType) => {
     const pane = splitPane("main", "row")!;
     setFocusedPaneId(pane);
-    const stopTracking = installPaneTracker();
+    const stopTracking = installPaneFocusTracking();
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     const before = codeWrapping();

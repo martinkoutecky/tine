@@ -6,6 +6,7 @@ PaneSnapshot
 SerializedTab
 Tab
 Where
+activePane  # why: route zoom keys using the current focus marker; batch-pane-focus
 adjustPaneSize
 allPaneIds
 closePane
@@ -18,6 +19,7 @@ firstPaneId
 flushSession
 focusPane
 focusedPaneId
+installPaneFocusTracking  # why: track pane focus across registered app windows; batch-pane-focus
 installSessionPersistence
 installWorkspaceWindowCloser
 layoutHasMultiplePanes
@@ -66,3 +68,4 @@ togglePaneMaximize
 visibleLayoutNode
 whereOf
 windowOfPane
+zoomedBlock  # why: read the pane route's block zoom with its view context; batch-pane-focus

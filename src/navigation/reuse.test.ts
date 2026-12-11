@@ -3,7 +3,8 @@ import { setNavReuseTabs } from "../navSettings";
 import { flushSession, restoreSession, scheduleSessionSave } from "../session";
 import { pageTarget, type Route } from "../routeTypes";
 import { current, focusedPaneId, open, paneRouter, resetPaneLayoutToSingle, splitPane } from ".";
-import { installSessionPersistence, tabRoute } from "./router";
+import { installSessionPersistence } from ".";
+import { tabRoute } from "./router";
 
 const page = (name: string) => ({ kind: "page", name, pageKind: "page" } as const);
 const source = page("Source");

@@ -52,7 +52,7 @@ describe("late conflict lists (I-20)", () => {
     const list = vi.spyOn(backend(), "conflictInventory").mockImplementationOnce(() =>
       new Promise((resolve) => { finish = resolve; })
     );
-    const refreshing = refreshSyncConflicts("new");
+    const refreshing = refreshSyncConflicts(vi.fn());
     resetStore();
     finish({
       sync_conflicts: [{ path: "pages/old.sync-conflict.md", base_name: "Old", base_path: null, kind: "page", tag: "old", preview: "old" }],

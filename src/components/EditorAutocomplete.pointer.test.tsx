@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { EditorAutocomplete } from "./EditorAutocomplete";
-import { installPaneTracker } from "../ui";
+import { installPaneFocusTracking } from "../navigation";
 import { focusedPaneId, resetPaneLayoutToSingle, setFocusedPaneId, splitPane } from "../navigation/panes";
 
 afterEach(() => {
@@ -14,7 +14,7 @@ it.each(["mouse", "touch", "pen"].flatMap(pointerType =>
   "$pointerType chooses a $label once and keeps its editor's pane", ({ pointerType, label }) => {
     const pane = splitPane("main", "row")!;
     setFocusedPaneId(pane);
-    const stopTracking = installPaneTracker();
+    const stopTracking = installPaneFocusTracking();
     const select = vi.fn();
     const item = { label };
     const root = document.createElement("div"); document.body.append(root);
