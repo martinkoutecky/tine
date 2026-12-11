@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { backendMembers } from "./backendMembers.test.support";
 
 function productionSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -403,12 +404,9 @@ describe("I-20 owned backend completion syntax", () => {
     }
   });
   it("keeps durable backend writes out of readOwned", () => {
-    const backendSource = ts.createSourceFile("src/backendInterface.ts", readFileSync("src/backendInterface.ts", "utf8"), ts.ScriptTarget.Latest, true);
-    const api = backendSource.statements.find((statement): statement is ts.InterfaceDeclaration =>
-      ts.isInterfaceDeclaration(statement) && statement.name.text === "Backend");
-    const methods = api?.members.filter(ts.isMethodSignature).map((method) => method.name.getText(backendSource)) ?? [];
+    const { methods } = backendMembers();
     expect([...DURABLE_BACKEND_METHODS, ...NON_DURABLE_BACKEND_METHODS].sort(),
-      "I-9: classify every Backend method as durable or non-durable; exemplar renamePage").toEqual(methods.sort());
+      "I-9: classify every Backend method as durable or non-durable; exemplar renamePage").toEqual([...methods].sort());
     const violations = productionSources("src").flatMap((file) => durableReadViolations(file, readFileSync(file, "utf8")));
     expect(violations, "I-9: durable writes use writeOwned; exemplar Settings BackupsTab.saveKeep").toEqual([]);
     expect(durableReadViolations("src/planted.ts", "readOwned(graphOwner(), backend().setBackupKeep(3))")).toHaveLength(1);

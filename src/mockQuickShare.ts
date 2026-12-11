@@ -8,7 +8,7 @@ const off = async (): Promise<never> => { throw { kind: "disabled" } satisfies Q
 
 export const mockQuickShareCommands = {
   quickShareList: off,
-  async quickShareTestConnection(): ReturnType<Backend["quickShareTestConnection"]> { return "disabled"; },
+  async quickShareTestConnection() { return "disabled"; },
   async quickShareDiscard() {},
   async quickShareConnectCancel() {},
   quickSharePrepare: off,
