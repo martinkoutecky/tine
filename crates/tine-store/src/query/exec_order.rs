@@ -30,7 +30,7 @@ pub(super) fn advanced_sort_row(
 /// other page by the mtime captured with the page table; oldest when unknown.
 pub(super) fn recency(
     entry: &PageEntry,
-    mtimes: &crate::model::persistent::Map<String, std::time::SystemTime>,
+    mtimes: &tine_base::persistent::Map<String, std::time::SystemTime>,
 ) -> i64 {
     if let Some(day) = entry.date_key {
         return JournalDate::from_ordinal(day).to_days() * 86_400;

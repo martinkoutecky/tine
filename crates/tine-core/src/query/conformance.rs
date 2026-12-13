@@ -89,9 +89,9 @@ use crate::query::registry::Registry;
 use tine_query::ir::{
     Attr, CmpOp, DiagnosticKind, Filter, Quant, Query, Rel, Source, ViewSettings,
 };
-use tine_query::macro_text::{macro_safe, query_macro_extent, recognizable_macro};
+use tine_query::macro_text::{macro_safe, recognizable_macro};
 use tine_query::print::{query_print, PrintDialect};
-use tine_query::FormFamily;
+use tine_query::{query_macro_extent, FormFamily};
 
 /// The TQL pane parse, through the language's public entry (TQL reads no day).
 fn parse_tql(source: &str, registry: &Registry) -> (Query, ViewSettings) {
