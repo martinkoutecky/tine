@@ -126,7 +126,6 @@ loadedPageByPath  # why: day routes find their held file without looking up its 
 lookupOutlinePasteIds  # why: reports off-screen ID holders for an editor outline paste; batch-outline-paste
 mainPages
 makeOwnNumberedList
-markDirty
 mergeBlocks  # why: merge the blocks the block selection supplies; the caller selects the survivor, then shows the notice; batch-crate-wactions-1
 mergeWithNext  # why: Delete at block end forward-merges (GH #213); batch17a
 mergeWithPrev

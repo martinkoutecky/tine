@@ -1,5 +1,5 @@
 import { type BlockDto, type Format, type PageKind } from "../../types";
-import { authoredBlockClaims, doc, formatForBlock, pageByName, setDoc } from "../model";
+import { authoredBlockClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
@@ -78,7 +78,7 @@ function positionOf(roots: readonly string[], target: string): number[] | null {
  * `locator` is for a caller that read `ref.uuid` as a runtime key and nothing
  * else: only the live node under that key, on the ref's page, matches. */
 export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolean; locator?: boolean } = {}): string | null {
-  const owner = pageByName(ref.page);
+  const owner = loadedPage(ref.page);
   if (
     !owner
     || owner.kind !== ref.pageKind
@@ -171,7 +171,7 @@ export async function ensureBlockId(id: string): Promise<string | null> {
  * owner. The UUID can differ from the live store key until the page is reloaded. */
 export function blockRef(id: string): LoadedBlockRef {
   const n = doc.byId[id];
-  const owner = pageByName(n.page);
+  const owner = loadedPage(n.page);
   return {
     uuid: blockExternalId(id) ?? n.id,
     page: n.page,
@@ -217,7 +217,7 @@ export function blockPositionRef<T extends LoadedBlockRef>(ref: T): T {
   if (!id || !node) return ref;
   const authored = existingBlockId(node.raw, formatForBlock(id));
   if (authored !== null) return authored === ref.uuid ? ref : { ...ref, uuid: authored };
-  const owner = pageByName(ref.page);
+  const owner = loadedPage(ref.page);
   const pos = owner ? positionOf(owner.roots, id) : null;
   return pos ? { ...ref, blockPos: pos } : ref;
 }

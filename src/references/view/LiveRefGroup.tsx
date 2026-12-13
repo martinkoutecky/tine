@@ -6,7 +6,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend } from "../../backend";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, pageByName, pinPageNearViewport, setCollapsed, setCollapsedBlocks, setEmbedRootFold, sourceFormatForPage, node as docNode } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, setCollapsed, setCollapsedBlocks, setEmbedRootFold, sourceFormatForPage, node as docNode } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, type CollapseSurfaceApi } from "../../render";
 import { RefBlocks } from "../../render";
@@ -275,7 +275,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     async (source) => {
       const [p, k, savedPath] = JSON.parse(source) as [string, PageKind, string | null];
       const path = savedPath ?? undefined;
-      const occupied = pageByName(p);
+      const occupied = loadedPage(p);
       if (occupied) return occupied.kind === k && (!path || occupied.id === path);
       const epoch = graphEpoch();
       const root = graphMeta()?.root ?? "";
@@ -285,7 +285,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       // A different occurrence can install this source while the read waits.
       // The commit still checks the loaded identity and the captured generation.
       const demand = { host: props.geometryHost(), urgent: props.urgent };
-      const queuedRead = () => queueReferenceRead(() => pageByName(p) ? Promise.resolve(null) : read(), owner, demand);
+      const queuedRead = () => queueReferenceRead(() => loadedPage(p) ? Promise.resolve(null) : read(), owner, demand);
       const result = await admitRead(owner, scheduled ? queuedRead : read, dto => [p, ...(dto ? [dto.name] : [])], dto => {
         // The component may have unmounted while this read was in flight. Never
         // let an old graph's DTO enter the new graph's shared working set.
@@ -293,11 +293,11 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
         // Page names are not unique across kinds, while the frontend working set
         // is name-keyed. Refuse a page/journal twin that occupied the slot during
         // the await, and reject a mismatched backend response defensively.
-        const after = pageByName(p);
+        const after = loadedPage(p);
         if (after) return after.kind === k && (!path || after.id === path);
         if (!dto || dto.name !== p || dto.kind !== k || (path && dto.id !== path)) return false;
         if (ensurePageLoaded(dto)) return false;
-        const loaded = pageByName(p);
+        const loaded = loadedPage(p);
         return loaded?.kind === k && (!path || loaded.id === path);
       }, scheduled ? commit => queueReferenceCommit(commit, owner, demand) : undefined);
       return result.kind === "current" && result.value;
@@ -316,7 +316,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     } }
   );
   let reentered = false;
-  createEffect(on(() => [nearView(), !!pageByName(props.page), !!readyResource.loading] as const, ([isNear, present, loading], previous) => {
+  createEffect(on(() => [nearView(), !!loadedPage(props.page), !!readyResource.loading] as const, ([isNear, present, loading], previous) => {
     // A spacer can leave and reenter the margin as preceding rows expand; a
     // re-entry during a read retries once that read settles without the page.
     if (previous && isNear && !present && (!previous[0] || previous[1])) reentered = true;
@@ -326,7 +326,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   // which is the same path it uses before the page is near the viewport.
   // Page lookup observes the working-set index. Stop another page loading from
   // invalidating this group's breadcrumbs and rows when its source is unchanged.
-  const sourcePage = createMemo(() => pageByName(props.page));
+  const sourcePage = createMemo(() => loadedPage(props.page));
   const sourceFormat = createMemo(() => sourceFormatForPage(props.page, props.kind, props.path, props.format) ?? null);
   const liveNode = (id: string) => {
     const page = sourcePage();
@@ -359,7 +359,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     return source?.id === id ? source : undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
-  createEffect(() => props.onSourceMounted(!!ready() && !!pageByName(props.page)));
+  createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
   onCleanup(() => props.onSourceMounted(false));
 
   // O(1) id → dto. The prior `props.blocks.find` inside the per-row <For> was
@@ -467,7 +467,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     } finally { setPending(n => n - 1); }
   };
   const promoteLoadedPreamble = (hit: BlockDto): void => {
-    const page = pageByName(props.page);
+    const page = loadedPage(props.page);
     if (!page || (props.surface === "query" && !resultsTicketActionable(resultTicket(hit)))
       || pageOpening(page).content !== hit.raw) {
       if (props.surface === "query") noticeChangedResults(1);
@@ -791,7 +791,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
             navOnly keeps structural mutations (merges/indents/moves) on page order. */}
         <OutlineScopeContext.Provider value={scope}>
         <LinkDepthContext.Provider value={linkDepth + 1}>
-        <CommentSurface page={pageByName(props.page)} roots={groupedIds()}><BlockList ids={groupedIds()} results render={(id, authorNeighbors) => {
+        <CommentSurface page={loadedPage(props.page)} roots={groupedIds()}><BlockList ids={groupedIds()} results render={(id, authorNeighbors) => {
             const crumb = createMemo<Crumb[]>((previous) => {
               if (!props.showBreadcrumb) return [];
               const all = liveBreadcrumb(id) ?? (dtoById(id)?.breadcrumb ?? []).map((label) => ({ label } as Crumb));

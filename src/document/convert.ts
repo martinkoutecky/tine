@@ -1,5 +1,5 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
-import { Node, FeedPage, DocState, doc, freshId, pageByName, type ReadonlyFeedPage } from "./model";
+import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
 import { facetsFromDto } from "../render/facets";
 import { acquireSeededFacets } from "../render/seededFacets";
 import { trimBlockTrailingSpace, BLOCK_SCOPED_PROPERTY_KEYS, canonicalPageHeaderDraft, hides, isPropertiesOnly, commentEditorHide } from "../text";
@@ -236,7 +236,7 @@ function toDto(id: string): BlockDto {
     // is preserved user data, including its trailing bytes. Ask the same
     // parser and hide policy as the editor, only when trimming changed bytes.
     const end = utf8ByteLength(n.raw);
-    const format = pageByName(n.page)?.format ?? "md";
+    const format = loadedPage(n.page)?.format ?? "md";
     const own = blockRegions(n.raw, format).properties.filter((p) => p.primary);
     const properties = own.map((p): [string, string] => [p.key, p.value]);
     const hide = commentEditorHide(n, properties, format, (parent) => doc.byId[parent]);
@@ -295,7 +295,7 @@ export function lonePlaceholder(rootIds: readonly string[]): string | null {
  * an absent page or invalid page-header draft; the save caller leaves an
  * invalid draft dirty for retry. Reads only the in-memory document. */
 export function pageToDto(pageName: string): PageDto | null {
-  const p = pageByName(pageName);
+  const p = loadedPage(pageName);
   if (!p) return null;
   const folded = foldMarkedPageHeader(p);
   if (!folded) return null;

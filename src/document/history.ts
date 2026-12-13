@@ -1,5 +1,5 @@
 import { msg } from "../i18n";
-import { FeedPage, Node, doc, editPages, pageByName, setDoc, hasLoadedIdentityCollision } from "./model";
+import { FeedPage, Node, doc, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import { type Route } from "../routeTypes";
@@ -440,7 +440,7 @@ function applyEntry(e: UndoEntry): UndoEntry {
  *  success-reporting callers must check it. */
 export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | undefined {
   if (graphRewriteFrozen()) return undefined;
-  if (pages.some((page) => pageByName(page) && !pageWritable(page))) return undefined;
+  if (pages.some((page) => loadedPage(page) && !pageWritable(page))) return undefined;
   if (undoSuppressionDepth > 0) return fn();
 
   const undoBefore = undoStack.slice();

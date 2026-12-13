@@ -1,6 +1,6 @@
 import { pageTargetMatchesLoaded } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { admitRead, feedNames, mainPages, pageByName, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
+import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
 import { readJournalTarget } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
@@ -25,7 +25,7 @@ clearOnBindingInvalidated(() => { slots.clear(); eligibleSlots.clear(); heights.
 
 function reconsider(name: string): void {
   const group = slots.get(name);
-  if (group?.size && pageByName(name) && [...group].every(slot => !slot.near && slot.height > 0)) eligibleSlots.set(name, group);
+  if (group?.size && loadedPage(name) && [...group].every(slot => !slot.near && slot.height > 0)) eligibleSlots.set(name, group);
   else eligibleSlots.delete(name);
 }
 
@@ -81,7 +81,7 @@ export function JournalFeedDays(props: { children: (page: FeedPage) => JSX.Eleme
     // No layout observer (tests/SSR): render eagerly, never guess geometry.
     if (!observer) { slot.near = true; update(true); }
     createEffect(() => {
-      pageByName(slot.name);
+      loadedPage(slot.name);
       untrack(() => schedule(slot.name));
     });
     return () => { observer?.unobserve(slot.el); local.delete(slot.el); forgetSlot(slot); };
@@ -116,7 +116,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
   const [failed, setFailed] = createSignal(false);
   let resize: ResizeObserver | null | undefined;
   const page = () => {
-    const loaded = pageByName(props.name);
+    const loaded = loadedPage(props.name);
     const target = journalFeedTarget(props.name);
     return target && !pageTargetMatchesLoaded(target, loaded) ? undefined : loaded;
   };

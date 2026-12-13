@@ -231,8 +231,7 @@ export function pageReadOnly(page: ReadonlyFeedPage | undefined): boolean {
 /** Live document queries. Each call reads the Solid store in the caller's tracking scope. */
 export function node(id: string): ReadonlyNode { return doc.byId[id]; }
 export function childIds(id: string): readonly string[] { return doc.byId[id]?.children ?? []; }
-export function pageRoots(name: string): readonly string[] { return pageByName(name)?.roots ?? []; }
-export function loadedPage(name: string): ReadonlyFeedPage | undefined { return pageByName(name); }
+export function pageRoots(name: string): readonly string[] { return loadedPage(name)?.roots ?? []; }
 export function feedNames(): readonly string[] { return doc.feed; }
 export function isLoaded(name?: string): boolean { return name === undefined ? doc.loaded : !!pageByName(name); }
 
@@ -317,7 +316,7 @@ export function authoredBlockClaims(page: string, identity: string): ReadonlySet
   if (!index) {
     index = untrack(() => {
       const next: AuthoredIdentityPage = { byNode: new Map(), claims: new Map(), changes: new ChangeKeyRegistry() };
-      const stack = [...(pageByName(page)?.roots ?? [])];
+      const stack = [...(loadedPage(page)?.roots ?? [])];
       while (stack.length) {
         const id = stack.pop()!;
         if (next.byNode.has(id)) continue;
@@ -369,7 +368,7 @@ function invalidateLoadedHolders(pages: readonly (string | undefined)[] | null):
     if (page === undefined) continue;
     for (const ids of holderPages.get(page)?.values() ?? []) countHolders(ids, -1);
     holderPages.delete(page);
-    if (pageByName(page)) pendingHolderPages?.add(page); else pendingHolderPages?.delete(page);
+    if (loadedPage(page)) pendingHolderPages?.add(page); else pendingHolderPages?.delete(page);
   }
 }
 
@@ -402,7 +401,7 @@ export function loadedHolders(ids: readonly string[]): Set<string> {
       for (const [key, node] of Object.entries(byId)) if (node) indexLoadedHolder(key, node);
     } else {
       for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
-        const stack = [...(unwrap(pageByName(name))?.roots ?? [])];
+        const stack = [...(unwrap(loadedPage(name))?.roots ?? [])];
         while (stack.length) {
           const key = stack.pop()!;
           const node = byId[key];
@@ -482,6 +481,7 @@ function publishPageIndex(): void {
     if (nativeReady) {
       record.key ??= pageIdentityKey(page.name);
       names.set(record.key, page.name);
+      tokens[`identity:${record.key}`] = record.token;
     }
     const path = page.id ?? page.proposalPath;
     if (path) paths.set(path, page.name);
@@ -493,8 +493,9 @@ function publishPageIndex(): void {
   setPageRecordByName(reconcile(tokens));
 }
 
-/** The loaded record named by `key`, subscribing only to that name's record. */
-function keyedPage(key: string): FeedPage | undefined {
+/** The loaded record in this exact working-set slot. */
+export function loadedPage(name: string): ReadonlyFeedPage | undefined {
+  const key = `page:${name}`;
   void pageRecordByName[key];
   const i = pagePositions[key];
   return i === undefined ? undefined : untrack(() => doc.pages[i]);
@@ -504,15 +505,22 @@ function keyedPage(key: string): FeedPage | undefined {
  *  resolve runs once per structural change, not on each of its ~7 calls per render. */
 export const mainPages = createRoot(() =>
   createMemo((): readonly ReadonlyFeedPage[] => {
-    return doc.feed
-      .map((n) => keyedPage(`page:${n}`))
-      .filter(Boolean) as FeedPage[];
+    return doc.feed.map(loadedPage).filter(page => page !== undefined);
   })
 );
 
-/** A loaded page record by name (anywhere in the working set), or undefined. */
-export function pageByName(name: string): ReadonlyFeedPage | undefined {
-  return keyedPage(`page:${name}`);
+/** Prefer an exact slot, then the native publication key once Wasm is ready. */
+export function pageByName(name: string, key?: string): ReadonlyFeedPage | undefined {
+  const exact = loadedPage(name);
+  if (exact || !parserReady()) return exact;
+  if (!nativePageKeysReady) untrack(publishPageIndex);
+  return pageByKey(key ?? pageIdentityKey(name));
+}
+
+function pageByKey(key: string): ReadonlyFeedPage | undefined {
+  void pageRecordByName[`identity:${key}`];
+  const name = pageNamesByKey.get(key);
+  return name === undefined ? undefined : loadedPage(name);
 }
 
 /** Loaded targets of native publication keys, O(keys), with no page I/O.
@@ -525,17 +533,13 @@ export async function readLoadedPublicationPages(keys: readonly string[]): Promi
     await initParser();
     publishPageIndex();
   }
-  return keys.flatMap(key => {
-    const name = pageNamesByKey.get(key);
-    const page = name === undefined ? undefined : pageByName(name);
-    return page ? [page] : [];
-  });
+  return keys.map(pageByKey).filter(page => page !== undefined);
 }
 
 /** Resolve a physical owner in the same loaded membership index, O(1). */
 export function loadedPageByPath(path: string): ReadonlyFeedPage | undefined {
   const name = pageNamesByPath.get(path);
-  return name === undefined ? undefined : pageByName(name);
+  return name === undefined ? undefined : loadedPage(name);
 }
 
 /** Record the identity chosen for a new page after its first successful save. */

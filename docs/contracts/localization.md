@@ -134,7 +134,7 @@ revisions 2 and 3).
   an unmounted window always shows its boot card. Mobile shows it in English
   (DESIGN rev. 3).
 - The frontend reports the resolved tag through `set_ui_locale` (an ordered
-  write, `ORDERED_COMMANDS`), stored as `ui_locale_resolved`; the stored value
+  write, `COMMAND_POLICY.ordered`), stored as `ui_locale_resolved`; the stored value
   and the tray relabel change under one lock, in call order. Native code never
   negotiates.
 - A change applies live and is broadcast (`ui-language-changed`) to the other

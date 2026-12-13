@@ -14,7 +14,7 @@ import { openMockGraph } from "../../mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
 import { appNow, journalTitle, localDayKey } from "../../journal";
-import { appendQueryBlock, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, pageByName, resetStore } from "../index";
+import { appendQueryBlock, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, loadedPage, resetStore } from "../index";
 import { appendToSelectedJournalDay } from "./capture";
 import { admitJournalDay } from "../workingSet";
 import { doc } from "../model";
@@ -76,7 +76,7 @@ it("a capture to another spelling of a page's name lands in that page's file", a
   expect(onDisk("pages/Inbox.md")).toEqual(["earlier", "typed lowercase"]);
   expect(writes).toEqual(["pages/Inbox.md"]);
   expect(names, "the capture reports the page it wrote").toEqual(["Inbox"]);
-  expect(pageByName("inbox")).toBeUndefined();
+  expect(loadedPage("inbox")).toBeUndefined();
 });
 
 // With journals off and no default page set, an untitled capture goes to the

@@ -1,5 +1,5 @@
 import { backend } from "./backend";
-import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, moveDayBlocks, pageByName, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
+import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, moveDayBlocks, loadedPage, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
 import { msg } from "./i18n";
 import { bindingOwner, readOwned, writeOwned, type Owner } from "./owned";
 import { askContested, askDayMove } from "./renameHelperDialogs";
@@ -54,13 +54,13 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
   const refuse = (refused: EditsRefused["refused"], page: string): EditsRefused => { release(); return { refused, page }; };
   try {
     for (const [i, edit] of edits.entries()) {
-      if (pageByName(edit.page)) continue;
+      if (loadedPage(edit.page)) continue;
       const kind = edit.journal ? "journal" : "page";
       const loaded = await admitRead(owner, () => backend().getPage(edit.page, kind), (dto) => [edit.page, ...(dto ? [dto.name] : [])], (dto) => dto && !ensurePageLoaded(dto) ? dto.name : null);
       if (loaded.kind === "stale" || !loaded.value) return refuse("changed", edit.page);
       names[i] = loaded.value;
     }
-    const holds = (i: number, value: string | null) => !!pageByName(names[i]) && same(readPageProperty(names[i], edits[i].key), value ?? "");
+    const holds = (i: number, value: string | null) => !!loadedPage(names[i]) && same(readPageProperty(names[i], edits[i].key), value ?? "");
     const stale = edits.findIndex((edit, i) => !owner() || !holds(i, edit.before));
     if (stale >= 0) return refuse("changed", edits[stale].page);
     // One page at a time, in order, each published before the next is edited
@@ -71,7 +71,7 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
     const undo = async () => {
       if (!owner()) return false;
       // A page no longer loaded cannot be put back: that is a failed restore.
-      if (names.slice(0, made).some((name) => !pageByName(name))) return false;
+      if (names.slice(0, made).some((name) => !loadedPage(name))) return false;
       for (let i = made - 1; i >= 0; i--) {
         if (!holds(i, edits[i].after)) continue;
         setPageProperty(names[i], edits[i].key, edits[i].before, edits[i].header);
@@ -102,12 +102,12 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
  *  DS-12). False when the graph changed or another file holding the name has
  *  unsaved input (said). */
 async function admit(owner: Owner, name: string, kind: PageKind, at: string | null, file?: string): Promise<boolean> {
-  const loaded = pageByName(name);
+  const loaded = loadedPage(name);
   if (loaded && (loaded.id ?? null) === at) return true;
   const admitted = await admitPageFile(name, kind, owner, emptyPage(name, kind, file ? formatOfFile(file) : undefined));
   if (admitted.kind === "stale") return false;
   if (admitted.kind === "refused") { reportPageLoadRefusal(admitted.refusal); return false; }
-  return !!pageByName(name);
+  return !!loadedPage(name);
 }
 
 /** The day move (D-20261111-CMDF, -MA, -MOA, D-20261115-HELP): renaming the
@@ -159,7 +159,7 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<Mo
     const at = await readOwned(owner, backend().resolvePage(name, kind));
     if (at.kind === "stale" || !owner()) { await putBack(); return null; }
     if ((at.value.kind === "existing" ? at.value.id : null) !== (offer.into?.path ?? null)) { await putBack(); return "again"; }
-    const from = pageByName(day), to = pageByName(name);
+    const from = loadedPage(day), to = loadedPage(name);
     if (!from || !to || (from.format ?? "md") !== (to.format ?? "md")) {
       await putBack();
       if (owner()) pushToast(msg("rename-refused-different-formats", { source: offer.day.path ?? day, target: offer.into?.path ?? name }), "error");

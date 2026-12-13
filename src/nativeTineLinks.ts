@@ -5,11 +5,9 @@
  * native app does. The share inbox loop hands its items to the document
  * owner to append. */
 import type { TypedCall } from "./backend";
-import type { Commands, CurrentPage, LinkRequest, LinkTarget } from "./ipc.gen";
+import { listenNativeInboxChanged, type Commands, type CurrentPage, type CurrentPageRequest, type LinkRequest, type LinkTarget, type WindowEvents } from "./ipc.gen";
 import type { ShareInboxListing } from "./document";
 import type { WriteOwner } from "./owned";
-export type { CurrentPage } from "./ipc.gen";
-export interface CurrentPageRequest { id: number; binding_generation: number; graph_id: string }
 interface NativeShareInbox {
   list(owner: WriteOwner): Promise<ShareInboxListing>;
   /** The native producers' "an item arrived" signal (mobile only). */
@@ -39,8 +37,8 @@ export function nativeTineLinks(
     handoff: (target) => call("handoff_tine_link", { target }),
     subscribe,
     onCurrentPageRequest: async (cb) => {
-      const { listen } = await import("@tauri-apps/api/event");
-      return listen<CurrentPageRequest>("owner-current-page-request", (event) => cb(event.payload));
+      const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+      return listen("owner-current-page-request", (event) => cb(event.payload));
     },
     currentPageAnswer: (id, page, bindingGeneration) => call("owner_current_page_answer", { id, page, bindingGeneration }),
     showKeyboard: async () => {
@@ -52,11 +50,7 @@ export function nativeTineLinks(
         const { listShareIntake } = await import("./document");
         return listShareIntake(call, owner);
       },
-      subscribe: async (cb) => {
-        const { addPluginListener } = await import("@tauri-apps/api/core");
-        const listener = await addPluginListener("native-integrations", "inboxChanged", () => cb());
-        return () => { void listener.unregister(); };
-      },
+      subscribe: listenNativeInboxChanged,
     },
   };
 }

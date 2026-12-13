@@ -1,12 +1,12 @@
 import { msg } from "../../i18n";
-import { doc, pageByName } from "../model";
+import { doc, loadedPage } from "../model";
 import { refuseConflictedMove } from "../host/wiring";
 import { captureBinding, bindingCurrent } from "../../binding";
-import { pushMoveSelectionUndo, pushUndo } from "../history";
+import { pushMoveSelectionUndo } from "../history";
 import { createSignal } from "solid-js";
 import { bodyNeighbor } from "../bodyNavigation";
 import { pushToast } from "../../toasts";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineRefusal, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineRefusal, type OutlinePlace } from "../kernel";
 
 /** Run a computed move: a refusal stops before the undo entry (only the depth
  *  cap and the page header are the user's to learn about, as a toast); a move between pages first
@@ -24,9 +24,7 @@ function commitMove(change: OutlineChange | { refused: OutlineRefusal }, undoKin
   }
   const pages = outlineChangePages(change);
   if (change.transfers.length && refuseConflictedMove(pages)) return false;
-  pushUndo(undoKind, pages);
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, undoKind, pages);
   return true;
 }
 
@@ -102,9 +100,7 @@ function applyStep(id: string, dir: 1 | -1): true | OutlineRefusal {
     noteOutlineRefusal(change.refused);
     return change.refused;
   }
-  pushUndo("move-item", [node.page]);
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, "move-item", [node.page]);
   return true;
 }
 
@@ -123,7 +119,7 @@ export function setFeedExtender(fn: (() => Promise<boolean>) | null): void {
  *  applying the stale plan would put them into the target day twice (duplicate
  *  content and `id::`; master eba7c56b2 H3). O(ids + fromPage roots). */
 function stillRootsOf(ids: readonly string[], fromPage: string): boolean {
-  const from = pageByName(fromPage);
+  const from = loadedPage(fromPage);
   if (!from) return false;
   const roots = new Set(from.roots);
   return ids.every((id) => roots.has(id) && doc.byId[id]?.page === fromPage && doc.byId[id]?.parent === null);
@@ -169,7 +165,7 @@ async function crossDayMove(
   if (!stillRootsOf(ids, from)) return false; // moved or vanished during the await (H3)
   // up → bottom of the day above; down → top of the day below (keep order).
   // The kernel refuses a read-only or frozen page.
-  const to: OutlinePlace = { at: "slot", parent: null, page: target, index: dir === -1 ? (pageByName(target)?.roots.length ?? 0) : 0 };
+  const to: OutlinePlace = { at: "slot", parent: null, page: target, index: dir === -1 ? (loadedPage(target)?.roots.length ?? 0) : 0 };
   const change = outlineChange({ verb: "move_to", keys: ids, to }, [from, target]);
   if ("refused" in change) {
     noteOutlineRefusal(change.refused);
@@ -177,9 +173,7 @@ async function crossDayMove(
   }
   if (refuseConflictedMove([from, target])) return false;
   if (!bindingCurrent(binding)) return false;
-  pushUndo(undoKind, [from, target]);
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, undoKind, [from, target]);
   return true;
 }
 
