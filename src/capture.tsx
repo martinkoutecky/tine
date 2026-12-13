@@ -21,7 +21,7 @@ import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, pageByName, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
 import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "./actions";
@@ -108,7 +108,7 @@ function Capture() {
     : `Edit as usual, ${formatBinding(submitBinding())} to submit`;
   let titleRef: HTMLInputElement | undefined;
 
-  const roots = () => pageByName(SCRATCH)?.roots ?? [];
+  const roots = () => loadedPage(SCRATCH)?.roots ?? [];
   const selectionScope = { get roots() { return roots(); } };
   const outlineOwner = createOutlineOwner({ surface: "main", scope: selectionScope });
 
@@ -116,14 +116,14 @@ function Capture() {
     // The scratch page has no file, so a re-seed matches the incumbent and is
     // never refused; if it were, no editor would open on another page's block.
     const refused = ensurePageLoaded(createCaptureScratchPage());
-    const root = refused ? undefined : pageByName(SCRATCH)?.roots[0];
+    const root = refused ? undefined : loadedPage(SCRATCH)?.roots[0];
     if (root) startEditing(root, 0, null);
     setReady(true);
   };
 
   // Reset to a single empty block (the page stays loaded; we just clear it).
   const clearScratch = () => {
-    const page = pageByName(SCRATCH);
+    const page = loadedPage(SCRATCH);
     const rid = page?.roots[0];
     if (!page || !rid) return;
     for (const r of page.roots.slice(1)) deleteBlock(r);

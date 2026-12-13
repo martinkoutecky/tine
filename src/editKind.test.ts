@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { EDIT_KIND_VALUES } from "./editKind";
-import { markDirty } from "./document";
+import { markDirty } from "./document/host/wiring";
 
 it("pins the eight edit kinds to the shared fixture (OG-RULES Rule 8)", () => {
   const fixture = JSON.parse(readFileSync("edit-kinds.json", "utf8")) as string[];

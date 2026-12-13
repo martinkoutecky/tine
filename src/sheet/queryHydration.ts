@@ -1,6 +1,6 @@
 import { backend } from "../backend";
 import { graphOwner } from "../owned";
-import { admitRead, ensurePageLoaded, pageByName } from "../document";
+import { admitRead, ensurePageLoaded, loadedPage } from "../document";
 import type { RefGroup } from "../types";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { reportUiFailure } from "../uiFailure";
@@ -292,7 +292,7 @@ export async function hydrateVisibleQueryPages(
   // Hydration may fill an empty name slot, never replace an occupied physical
   // identity. Multiple requested paths for one name all remain DTO-only.
   const pending = [...requested.values()].filter((group) =>
-    identitiesByName.get(group.page)?.size === 1 && !pageByName(group.page)
+    identitiesByName.get(group.page)?.size === 1 && !loadedPage(group.page)
   );
   await Promise.all(pending.map((group) => {
     const epoch = graphEpoch();
@@ -313,7 +313,7 @@ export async function hydrateVisibleQueryPages(
 
     const job = limited(scope, async () => {
       // Only an empty slot still wants hydration, before IPC and at admission.
-      await admitRead(graphOwner(() => sameGraph(root, epoch) && !pageByName(group.page)), () => group.path
+      await admitRead(graphOwner(() => sameGraph(root, epoch) && !loadedPage(group.page)), () => group.path
         ? backend().getPageByPath(group.path)
         : backend().getPage(group.page, group.kind), dto => [group.page, ...(dto ? [dto.name] : [])], dto => {
         if (!dto || dto.name !== group.page || dto.kind !== group.kind || (group.path && dto.id !== group.path)) return;

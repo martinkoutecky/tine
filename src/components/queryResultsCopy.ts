@@ -1,4 +1,4 @@
-import { exportNodesFor, pageByName, pageOpening, resolveBlockRef } from "../document";
+import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef } from "../document";
 import { splitPagePreamble } from "../text";
 import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "./queryResultIdentity";
 import { blockDtoExternalId } from "../blockIdentity";
@@ -30,7 +30,7 @@ export function uniqueResultRoots(blocks: BlockDto[]): BlockDto[] {
 }
 
 function loadedSourcePage(group: RefGroup) {
-  const page = pageByName(group.page);
+  const page = loadedPage(group.page);
   return page?.kind === group.kind && (!group.path || page.id === group.path) ? page : undefined;
 }
 

@@ -11,7 +11,7 @@ export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
 import { retainResultDraft } from "../queryResultDrafts";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
+import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
@@ -564,7 +564,7 @@ export function SheetTable(props: {
       pushToast(msg("sheet-sheet-table-some-direct-rows-are-not-loaded-no-fields-were-renamed"), "error");
       return false;
     }
-    const page = props.schemaPage ? pageByName(props.schemaPage) : undefined;
+    const page = props.schemaPage ? loadedPage(props.schemaPage) : undefined;
     const result = planSheetFieldRename({
       rowSource: props.rowSource,
       ownerWritable: blockWritable(props.ownerId),
