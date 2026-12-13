@@ -17,6 +17,39 @@ pub(crate) struct GraphFolderPickResult {
     path: Option<String>,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum GraphFolderLocation {
+    Local,
+    Icloud,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub(crate) enum PreparedGraphFolder {
+    Ready {
+        location: GraphFolderLocation,
+        // Swift may rebase a remembered path after iOS moves the app container.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        path: Option<String>,
+    },
+    Refused,
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "android"
+))]
+#[tine_interface::command]
+pub(crate) async fn prepare_graph_folder(_path: String) -> Result<PreparedGraphFolder, String> {
+    Err("iOS folder preparation is unsupported on this platform".to_string())
+}
+
 #[cfg(target_os = "android")]
 pub(crate) struct AndroidFolderPicker<R: Runtime>(PluginHandle<R>);
 

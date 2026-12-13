@@ -10,11 +10,10 @@ import { orderedLane } from "./orderedWrites";
 import { trackRefreshRead } from "./refreshReads";
 import { timingNamesForCommand } from "./focusTiming";
 import type { PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings, FriendlyPageMatchScope } from "./ipc.gen";
-import type { PageKind, MergeDecision } from "./types";
-import type { PreparedGraphFolder } from "./backendTypes";
+import type { PageKind } from "./types";
 import { COMMAND_POLICY, NativePassThrough } from "./ipc.gen";
 import type { ByHandCommand, Commands, Highlight, OpenPage, OpenReply } from "./ipc.gen";
-export type { GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
+export type { PreparedGraphFolder, GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
@@ -42,11 +41,11 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export type { Backend, GitAutocommitStatus } from "./backendInterface";
-import type { AliasOpenRefusal, Backend, ConfirmOptions } from "./backendInterface";
+import type { AliasOpenRefusal, Backend, ConfirmOptions, DuplicateConflictArgs, MarkerConflictArgs, SyncConflictArgs } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
-export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields, PreparedGraphFolder } from "./backendTypes";
+export type { DiagnosticFrontendKind, DiscardReason, DiagnosticFrontendFields } from "./backendTypes";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields } from "./backendTypes";
 
 export function isTauri(): boolean {
@@ -379,16 +378,9 @@ class TauriBackend extends NativePassThrough implements Backend {
     dropDisplayedFor({ path });
     return this.call("rename_file_to_page", { path, newName });
   }
-  resolveSyncConflict(
-    winner: string,
-    conflict: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    conflictRev: string,
-    _kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union",
-    mergeBaseRev?: string
-  ) {
+  resolveSyncConflict(winner: SyncConflictArgs["winner"], conflict: SyncConflictArgs["conflict"], decisions: SyncConflictArgs["decisions"],
+    baseRev: SyncConflictArgs["baseRev"], conflictRev: SyncConflictArgs["conflictRev"], _kinds: EditKinds,
+    preChoice?: SyncConflictArgs["preChoice"], mergeBaseRev?: NonNullable<SyncConflictArgs["mergeBaseRev"]>) {
     return this.call("resolve_sync_conflict", {
       winner,
       conflict,
@@ -399,15 +391,9 @@ class TauriBackend extends NativePassThrough implements Backend {
       preChoice: preChoice ?? "union",
     });
   }
-  resolveDuplicateJournalDay(
-    canonical: string,
-    stray: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    strayRev: string,
-    _kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union"
-  ) {
+  resolveDuplicateJournalDay(canonical: DuplicateConflictArgs["canonical"], stray: DuplicateConflictArgs["stray"],
+    decisions: DuplicateConflictArgs["decisions"], baseRev: DuplicateConflictArgs["baseRev"], strayRev: DuplicateConflictArgs["strayRev"],
+    _kinds: EditKinds, preChoice?: DuplicateConflictArgs["preChoice"]) {
     return this.call("resolve_duplicate_journal_day", {
       canonical, stray, decisions, baseRev, strayRev, preChoice: preChoice ?? "union",
     });
@@ -415,13 +401,8 @@ class TauriBackend extends NativePassThrough implements Backend {
   trashSyncConflict(conflict: string) {
     return this.call("trash_sync_conflict", { conflict });
   }
-  resolveVcsMarkerConflict(
-    path: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    _kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union"
-  ) {
+  resolveVcsMarkerConflict(path: MarkerConflictArgs["path"], decisions: MarkerConflictArgs["decisions"],
+    baseRev: MarkerConflictArgs["baseRev"], _kinds: EditKinds, preChoice?: MarkerConflictArgs["preChoice"]) {
     return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
   }
   importAsset(path: string, name: string | undefined, bindingGeneration: number) {
@@ -445,9 +426,6 @@ class TauriBackend extends NativePassThrough implements Backend {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const res = await open({ directory: true, multiple: false, title: title ?? t("backend-backend-open-graph-folder"), defaultPath });
     return typeof res === "string" ? res : null;
-  }
-  prepareGraphFolder(path: string): Promise<PreparedGraphFolder> {
-    return this.call<PreparedGraphFolder>("prepare_graph_folder", { path });
   }
   async pickFile(): Promise<string | null> {
     const { open } = await import("@tauri-apps/plugin-dialog");
