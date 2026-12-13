@@ -2832,6 +2832,10 @@ impl Graph {
         Ok(graph)
     }
 
+    pub(crate) fn bound_directory(&self) -> crate::BoundDirectory {
+        crate::BoundDirectory::graph(self.root.clone(), self.root_binding.clone())
+    }
+
     /// `InvalidInput`: the target is outside the graph (a refusal). Any other
     /// error: it could not be inspected (a failure the save retries).
     pub(crate) fn ensure_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
