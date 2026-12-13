@@ -5,7 +5,7 @@
 import { For, Match, Show, Switch, createResource, createSignal, type JSX } from "solid-js";
 import { backend } from "../../backend";
 import { bindingCurrent, captureBinding } from "../../binding";
-import { graphConfig, graphMeta } from "../../graphSession";
+import { graphConfig } from "../../graphSession";
 import { changed, changedAny, pageChangeKey } from "../../changeKeys";
 import { JOURNAL_SECTIONS_MARKER, markerChangeKeys } from "../../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../../owned";
@@ -167,7 +167,7 @@ export function TodaySections(props: { today: string; upcoming?: JSX.Element }):
 function ConfigSections(props: { today: string }): JSX.Element {
   return (
     <>
-      <For each={graphMeta()?.journal_config_diagnostics ?? []}>
+      <For each={graphConfig().journal_config_diagnostics}>
         {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
       </For>
       <div class="today-queries">
