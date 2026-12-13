@@ -1,5 +1,5 @@
 import { Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { observeViewportWindow } from "../viewportWindow";
+import { observeViewportWindow } from "../navigation";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import { inPageFindOpen } from "../inpageFind";

@@ -29,7 +29,7 @@ import { sharesPageName } from "../conflictQueue";
 import { currentDayKey } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
-import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds, cellSel, cellOwner } from "../actions";
+import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds, cellSel, cellOwner } from "../actions";
 import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
 import { removeAuthor, removeAuthorTarget } from "../references";
@@ -1169,11 +1169,10 @@ function favoriteAction(id: string): MenuAction {
 }
 
 function blockActions(id: string, x: number, y: number, commentSelection: ReturnType<typeof captureRenderedCommentSelection> = null): MenuAction[] {
-  const selected = selectedIds();
-  const multi = selected.length > 1 && selected.includes(id);
+  const ids = menuTargetIds(id);
+  const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
-  const ids = multi ? selected : [id];
   const owns = multi ? selectionClaim() : () => true; // the selection this menu opened on
   const authorActions = removeAuthorTarget(ids) !== null ? [{ label: msg("comment-remove-author"), run: () => removeAuthor(ids) }] : [];
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());

@@ -2,7 +2,7 @@
 import { pageTarget } from "../routeTypes";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPaneRouter } from "./router";
-import { pursueScroll } from "../routeScrollAnchor";
+import { pursueScroll } from "./routeScrollAnchor";
 import { registerOutlineWindow } from "../outlineViewport";
 import { createRoot } from "solid-js";
 

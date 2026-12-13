@@ -1,5 +1,4 @@
 import { pageTarget } from "./routeTypes";
-import { requestAppQuit } from "./appQuit";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
@@ -9,7 +8,6 @@ import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
 import { openWorkspaceCreation } from "./workspaceCreation";
 import { showWorkspaces } from "./navSettings";
 import { adjustSidebarWidth } from "./sidebarSizing";
-import { openTodayInSidebar } from "./journalsNavigation";
 import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
 import { isMobilePlatform } from "./nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
@@ -29,6 +27,7 @@ import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
   splitRootAtEdge, togglePaneMaximize, installMouseHistory, routedPage,
+  decodeNavIntent, openTodayInSidebar, requestAppQuit,
 } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
@@ -56,7 +55,6 @@ import {
   cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
   containingGridCell,
 } from "./sheet";
-import { decodeNavIntent } from "./navProtocol";
 import {
   enterPaneSelect,
   exitPaneSelect,

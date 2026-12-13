@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeNavIntent } from "./navProtocol";
+import { decodeNavIntent } from "./navigation/navProtocol";
 
 function ev(init: Partial<KeyboardEvent>): KeyboardEvent {
   return {

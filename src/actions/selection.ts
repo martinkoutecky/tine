@@ -3,7 +3,7 @@ import { revealOutlineBlock } from "../outlineViewport";
 import { blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
-import { activeSurface, endEdit } from "../editorController";
+import { activeSurface, editingId, endEdit } from "../editorController";
 import { installEditingStarted } from "../modeHooks";
 import { blockSelectionStarted, editingStarted, replaceCellSelection, resetCellSelection } from "./cellSelection";
 import type { SheetSel } from "../sheet";
@@ -211,9 +211,7 @@ function selectionRoots(state: ReturnType<typeof selectionState>, limit = Infini
  * descendants. O(1) cached read; O(selected blocks) to materialize after an
  * endpoint change; an already materialized closure follows selected subtree
  * edits. Every selection operation consumes this same closure. */
-export function selectedIds(): string[] {
-  return selectionSnapshot().ids();
-}
+export function selectedIds(): string[] { return selectionSnapshot().ids(); }
 /** The lone selected subtree root, or null. O(1) cached read; materializing
  * changed roots costs O(selected roots), independently of descendant count. */
 export function singleSelectedId(): string | null {
@@ -341,11 +339,24 @@ export function extendSelectionTo(id: string, scope: OutlineScope | null = activ
   keyboardPath = [];
   batch(() => { setWhole(false); setSelFocus(id); });
 }
-export function hasSelection(): boolean {
-  return selAnchor() !== null;
+export function hasSelection(): boolean { return selAnchor() !== null; }
+/** Selected subtrees or just their roots, falling back to a live edit. */
+export function commandTargetIds(top = false): string[] {
+  if (hasSelection()) return top ? topSelected() : selectedIds();
+  const editing = editingId();
+  return editing && node(editing) ? [editing] : [];
+}
+/** A menu acts on the whole multi-selection only when opened on a member. */
+export function menuTargetIds(id: string): string[] {
+  const selected = selectedIds();
+  return selected.length > 1 && selected.includes(id) ? selected : [id];
 }
 /** The blank-space Ctrl/Cmd+A gesture that made the selection, or null. O(1). */
 export function blankOutlineSelection(): object | null { const w = whole(); return w && !w.tops ? w : null; }
+/** Retire only the gesture that started the pending Cut. O(1). */
+export function releaseBlankSelection(gesture: object | null): void {
+  if (gesture && gesture === blankOutlineSelection()) clearSelection();
+}
 /** Capture the current selection. The returned check answers whether a pending
  * Cut still owns it: the same blank gesture (none for an ordinary one) and the
  * same blocks. O(selected) per call. */
@@ -501,9 +512,7 @@ function scrollBlockRowIntoView(id: string) {
 
 /** Selected subtree roots. O(1) cached read; O(selected roots) to materialize
  * after an endpoint/tree change, without enumerating their descendants. */
-export function topSelected(): string[] {
-  return selectionSnapshot().roots();
-}
+export function topSelected(): string[] { return selectionSnapshot().roots(); }
 
 function selectionRemovalSurvivor(): string | null {
   const roots = topSelected();

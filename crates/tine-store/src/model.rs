@@ -95,7 +95,7 @@ use tine_core::model::{
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
 use tine_files::{directory_durability, path_identity::canonical_existing_path};
-use tine_names::{compare_page_claimants, PageEntry, PageKind};
+use tine_names::{compare_page_claimants, FileId, PageEntry, PageKind};
 use tine_text::doc::{self, DocBlock, Document};
 
 /// Maximum source bytes admitted to a page/config/EDN parser or renderer.
@@ -2857,11 +2857,12 @@ impl Graph {
         })
     }
 
-    pub(crate) fn creation_bound(&self, target: &Path) -> &Path {
-        if !self.assets_root.starts_with(&self.root) && target.starts_with(&self.assets_root) {
-            &self.assets_root
+    /// The file id selects the containment check even for a temporary path or parent folder.
+    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
+        if file.as_str().starts_with("assets/") {
+            self.ensure_asset_write_target(path)
         } else {
-            &self.root
+            self.ensure_write_target(path)
         }
     }
 
@@ -3862,22 +3863,24 @@ impl Graph {
     /// Race-safe withdrawal preserves external bytes and names disk/read/restore recovery.
     pub(crate) fn transaction_withdraw_exact(
         &self,
+        file: &FileId,
         path: &Path,
         expected: &[u8],
         reason: &str,
     ) -> io::Result<Withdrawal> {
-        self.withdraw_file_to_conflict_if(path, reason, |staged| {
+        self.withdraw_file_to_conflict_if(file, path, reason, |staged| {
             fs::read(staged).map(|bytes| bytes == expected)
         })
     }
 
     pub(crate) fn withdraw_file_to_conflict_if_matching_file(
         &self,
+        file: &FileId,
         path: &Path,
         expected: &Path,
         reason: &str,
     ) -> io::Result<Withdrawal> {
-        self.withdraw_file_to_conflict_if(path, reason, |staged| {
+        self.withdraw_file_to_conflict_if(file, path, reason, |staged| {
             let mut left = fs::File::open(staged)?;
             let mut right = fs::File::open(expected)?;
             let mut l = [0u8; 64 * 1024];
@@ -3897,6 +3900,7 @@ impl Graph {
 
     fn withdraw_file_to_conflict_if(
         &self,
+        file: &FileId,
         path: &Path,
         reason: &str,
         matches: impl FnOnce(&Path) -> io::Result<bool>,
@@ -3905,11 +3909,7 @@ impl Graph {
         if fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
             return Ok(Withdrawal::Missing);
         }
-        if path.starts_with(&self.assets_root) {
-            self.ensure_asset_write_target(path)?;
-        } else {
-            self.ensure_write_target(path)?;
-        }
+        self.write_target(file, path)?;
         let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
         let trash = self.ensure_write_target(&trash)?;
         let name = path.file_name().and_then(|value| value.to_str());
@@ -3937,11 +3937,7 @@ impl Graph {
         // A comparison can run arbitrary I/O; recheck the original target
         // before restoring displaced bytes through it.
         let restore = || {
-            let back = if path.starts_with(&self.assets_root) {
-                self.ensure_asset_write_target(path)?
-            } else {
-                self.ensure_write_target(path)?
-            };
+            let back = self.write_target(file, path)?;
             move_file_noreplace(&staged, &back)?;
             // Best effort: the bytes are back at `path`, and an error here must
             // not name the trash as their recovery.
@@ -11257,13 +11253,18 @@ mod fail_read_rollback_tests {
         fs::write(&path, "- retained bytes\n").unwrap();
         let graph = Graph::open(temp.path());
         let error = graph
-            .withdraw_file_to_conflict_if(&path, "read-failure", |_| {
-                fs::create_dir(&path).unwrap();
-                Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "comparison failed",
-                ))
-            })
+            .withdraw_file_to_conflict_if(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                "read-failure",
+                |_| {
+                    fs::create_dir(&path).unwrap();
+                    Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "comparison failed",
+                    ))
+                },
+            )
             .err()
             .expect("comparison must fail");
         assert!(
@@ -11286,7 +11287,12 @@ mod fail_read_rollback_tests {
 
         tine_files::directory_durability::take_synced_directories();
         let staged = match graph
-            .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
+            .transaction_withdraw_exact(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                b"- bytes\n",
+                "tx-undo",
+            )
             .unwrap()
         {
             Withdrawal::Exact(staged) => staged,
@@ -11307,7 +11313,12 @@ mod fail_read_rollback_tests {
         let staged_before = fs::read_dir(trash).unwrap().count();
         tine_files::directory_durability::fail_next_sync();
         let error = graph
-            .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
+            .transaction_withdraw_exact(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                b"- bytes\n",
+                "tx-undo",
+            )
             .err()
             .expect("a failed directory sync is not a durable withdrawal");
         assert!(!error.to_string().is_empty());

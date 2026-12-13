@@ -5,7 +5,7 @@
  * A job moves between the two FIFOs in O(1) when its facts change; dispatch
  * checks each owner once when dequeued. */
 import { createComputed, createRoot, createSignal, type Accessor } from "solid-js";
-import { observeViewportWindow } from "../viewportWindow";
+import { observeViewportWindow } from "../navigation";
 import { requestFrame } from "../windowRealm";
 
 /** What the caller knows about the work; never a priority. */
