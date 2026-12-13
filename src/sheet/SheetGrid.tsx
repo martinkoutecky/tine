@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isSelected, ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
+import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress } from "../actions";
 import { noteRenderedCommentCell } from "../comments";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { sheetClickOffset, sheetCellMenu } from "./interactions";
@@ -17,7 +17,6 @@ import {
 import { collectAggregateColumns } from "./aggregate";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
-  cellSurfaceKey,
   colSeamSel,
   growSheetEdge,
   rowSeamSel,
@@ -220,7 +219,7 @@ export function SheetGrid(props: { id: string }): JSX.Element {
 
 function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
   const surfaceId = useContext(SurfaceContext);
-  ownSelectionSurface(cellSurfaceKey(props.id, surfaceId), undefined, surfaceId);
+  ownSelectionSurface(sheetSurfaceKey(props.id, surfaceId), undefined, surfaceId);
   let gridRef: HTMLDivElement | undefined;
   const [seamStyle, setSeamStyle] = createSignal<JSX.CSSProperties | null>(null);
   const [resizing, setResizing] = createSignal(false);
@@ -279,7 +278,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     visibleCols: renderedCols(),
   }));
   const columns = createMemo(() => columnTracks(renderedCols(), config().colWidths, undefined, columnStart()));
-  const editingInThisGrid = () => editingOwner()?.startsWith(`sheet:${surfaceId}:${props.id}:`) ?? false;
+  const editingInThisGrid = () => editingInSheet(editingOwner(), props.id, surfaceId);
   const effectiveColumns = () => stableColumns() ?? columns();
   const readOnly = () => blockPageReadOnly(props.id);
 
@@ -865,7 +864,7 @@ function SheetBlock(props: {
               >
                 {(cell) => (
                   <SheetCellContext.Provider value={cell()}>
-                    <SurfaceContext.Provider value={cellSurfaceKey(cell().gridId, cell().surfaceId)}>
+                    <SurfaceContext.Provider value={sheetSurfaceKey(cell().gridId, cell().surfaceId)}>
                       <Editor id={props.id} />
                     </SurfaceContext.Provider>
                   </SheetCellContext.Provider>
