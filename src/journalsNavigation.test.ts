@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openJournalsFromClick } from "./journalsNavigation";
+import { openJournalsFromClick } from "./navigation/journalsNavigation";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import { tabRoute } from "./navigation/router";
 import type { Route } from "./routeTypes";

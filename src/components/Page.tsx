@@ -11,6 +11,7 @@ import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
+  readJournalTarget,
 } from "../navigation";
 import { file, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
@@ -34,7 +35,6 @@ import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
-import { readJournalTarget } from "../journalsNavigation";
 import { Block, OutlineScopeContext } from "../render";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { observeNear, unobserveNear } from "../lazyObserve";
