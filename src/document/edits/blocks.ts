@@ -11,7 +11,7 @@ import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, commitBlockEdit, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
@@ -522,9 +522,7 @@ export function blockHasQueryBody(id: string): boolean {
 export function toggleCollapse(id: string) {
   const n = doc.byId[id];
   if (!n || !blockWritable(id) || !blockHasFoldableBody(id)) return;
-  pushUndo("collapse", [n.page]);
-  writeCollapsed(id, !storedFold(id), blockHasPageEmbed(id) || queryOptionFolds(id));
-  markDirty(n.page, "save-block");
+  commitBlockEdit("collapse", n.page, () => writeCollapsed(id, !storedFold(id), blockHasPageEmbed(id) || queryOptionFolds(id)));
 }
 
 /** Explicitly collapse or expand a block (no-op if it has no foldable body or is
@@ -532,8 +530,6 @@ export function toggleCollapse(id: string) {
 export function setCollapsed(id: string, collapsed: boolean) {
   const n = doc.byId[id];
   if (!n || !blockWritable(id) || !blockHasFoldableBody(id) || storedFold(id) === collapsed) return;
-  pushUndo("collapse", [n.page]);
   // A query authored `:collapsed? true` writes `collapsed:: false` explicitly, or the default would fold it again.
-  writeCollapsed(id, collapsed, blockHasPageEmbed(id) || queryOptionFolds(id));
-  markDirty(n.page, "save-block");
+  commitBlockEdit("collapse", n.page, () => writeCollapsed(id, collapsed, blockHasPageEmbed(id) || queryOptionFolds(id)));
 }
