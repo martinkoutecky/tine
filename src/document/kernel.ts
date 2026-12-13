@@ -18,9 +18,17 @@ import { pushToastUnique } from "../toasts";
 import { editorHidePolicy, type HidePolicy } from "../text";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
 
-export function commitOutlineChange(change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[]) {
+export function commitBlockEdit(tag: string, pages: string | readonly string[], write: () => void, kinds: EditKind | EditKinds = "save-block"): void {
+  const list = typeof pages === "string" ? [pages] : pages;
+  pushUndo(tag, list as string[]);
+  write();
+  for (const page of list) markDirty(page, kinds);
+}
+
+export function commitOutlineChange(change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[], afterApply?: () => void) {
   pushUndo(tag, pages, preservedIds);
   applyOutlineChange(change);
+  afterApply?.();
   return markOutlineDirty(change);
 }
 

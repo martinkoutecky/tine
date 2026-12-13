@@ -865,7 +865,7 @@ export function SheetTable(props: {
                   e.stopPropagation();
                   return;
                 }
-                if ((e.target as HTMLElement).closest("input")) return;
+                if (sheetControlAt(e)) return;
                 if (e.detail > 1) return;
                 sortBeforePotentialHeaderDoubleClick = sort();
                 sortHeader(i() + 1);
@@ -1175,16 +1175,13 @@ function TitleCell(props: {
             >
               <Show when={props.query} fallback={<TitleBody row={props.row} />}>
                 <QueryResultTask row={props.row} />
-                {/* Not a <button>: the title holds block content (lists, links, refs), which a button may not
-                    contain. A ref or link inside handles its own click and stops it; any other click opens the
-                    result, and Enter/Space do the same when the row itself has focus. */}
+                {/* The title holds block content and nested controls that a button may not contain. */}
                 <div
                   class="query-result-open"
                   role="button"
                   tabindex="0"
                   onClick={(event) => {
-                    const inner = (event.target as Element | null)?.closest?.("a, button, input, textarea, [role=button]");
-                    if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner)) return;
+                    if (sheetControlAt(event)) return;
                     openQueryResult(props.row, event);
                   }}
                   onKeyDown={(event) => {
@@ -1319,7 +1316,7 @@ function FieldCell(props: {
   // filled cell keeps its chip handler (which stops propagation, so this no-ops).
   const onCellClick = (e: MouseEvent) => {
     if (!isDateField() || !editable()) return;
-    if ((e.target as HTMLElement).closest(".date-chip")) return; // chip already handles it
+    if (sheetControlAt(e)) return;
     runControlAction(e);
   };
 
