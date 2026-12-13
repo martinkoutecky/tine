@@ -197,14 +197,9 @@ impl PageHost {
             store.page_plan(None).complete_case_moves(&writing);
         }
         let trash = crate::model::trash_root(&graph.root).join("pages");
-        let mut io = ProductionIo::attach_bound(
-            &graph.root,
-            app_data,
-            graph_id,
-            &trash,
-            graph.root_binding.clone(),
-            *drafts == DraftOwnership::Owned,
-        );
+        let owned = *drafts == DraftOwnership::Owned;
+        let mut io =
+            ProductionIo::attach_bound(graph.bound_directory(), app_data, graph_id, &trash, owned);
         let spellings = io.spellings().clone();
         io.marks = Some(graph.clone());
         io.storage_diag = graph.storage_diag.clone();
