@@ -1011,8 +1011,8 @@ impl Store {
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
         let root = crate::path_identity::new_graph_root(parent, destination)?;
-        let new_root =
-            crate::model::WriteTarget::unprobed(&root, crate::model::Unprobed::NewGraphRoot);
+        let new_root = crate::model::checked_write_target(parent, &root, "new graph parent", None)
+            .map_err(|error| failed(&root, error))?;
         match crate::model::create_graph_dir(&new_root) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
