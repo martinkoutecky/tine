@@ -1395,7 +1395,7 @@ impl<'a> PagePlan<'a> {
                                     tine_files::atomic_file::FixedTempKind::Tx,
                                     &trash_stamp(),
                                 ));
-                            let stage = self.check_write_target(&stage).map_err(failed)?;
+                            let stage = self.store.write_target(&file, &stage).map_err(failed)?;
                             if let Err(error) = atomic_copy_file_new(source, &stage, *max_bytes) {
                                 if tine_files::directory_durability::is_directory_sync_failure(
                                     &error,
@@ -1405,7 +1405,7 @@ impl<'a> PagePlan<'a> {
                                 return Err(failed(error));
                             }
                             temps.push(stage.clone());
-                            path = self.check_write_target(&path).map_err(failed)?;
+                            path = self.store.write_target(&file, &path).map_err(failed)?;
                             Expected::File(stage.into_path())
                         }
                     };
@@ -1549,11 +1549,11 @@ impl<'a> PagePlan<'a> {
                 Expected::Bytes(bytes) => self
                     .store
                     .graph
-                    .transaction_withdraw_exact(&path, bytes, "tx-undo"),
+                    .transaction_withdraw_exact(id, &path, bytes, "tx-undo"),
                 Expected::File(stage) => self
                     .store
                     .graph
-                    .withdraw_file_to_conflict_if_matching_file(&path, stage, "tx-undo"),
+                    .withdraw_file_to_conflict_if_matching_file(id, &path, stage, "tx-undo"),
             };
             #[cfg(feature = "test-faults")]
             if result.is_ok() && fault(self.store, FaultPoint::AbortAfterUndoWithdraw) {
@@ -1565,7 +1565,7 @@ impl<'a> PagePlan<'a> {
                     exact_copies.push((staged, record.new.as_ref().expect("undo expected")));
                     if matches!(record.kind, UndoKind::Replace) {
                         if let Some(old) = &record.old {
-                            if let Err(error) = self.restore_old_bytes(&path, old) {
+                            if let Err(error) = self.restore_old_bytes(id, &path, old) {
                                 rollback.undo_failed.push((id.clone(), error.into()));
                             }
                         }
@@ -1574,7 +1574,7 @@ impl<'a> PagePlan<'a> {
                 Ok(Withdrawal::Missing) => {
                     if matches!(record.kind, UndoKind::Replace) {
                         if let Some(old) = &record.old {
-                            if let Err(error) = self.restore_old_bytes(&path, old) {
+                            if let Err(error) = self.restore_old_bytes(id, &path, old) {
                                 rollback.undo_failed.push((id.clone(), error.into()));
                             }
                         }
@@ -1598,7 +1598,7 @@ impl<'a> PagePlan<'a> {
             // `commit` preserves the baseline in recovery.
             if withdrawn && matches!(record.kind, UndoKind::Rename) {
                 if let Some(old) = &record.old {
-                    if let Err(error) = self.restore_old_bytes(&live, old) {
+                    if let Err(error) = self.restore_old_bytes(&record.src, &live, old) {
                         rollback
                             .undo_failed
                             .push((record.src.clone(), error.into()));
@@ -1618,7 +1618,8 @@ impl<'a> PagePlan<'a> {
                 }
             };
             if let Err(error) = self
-                .check_write_target(&live)
+                .store
+                .write_target(&record.src, &live)
                 .and_then(|live| move_file_noreplace(&trash, &live))
             {
                 rollback
@@ -1634,16 +1635,8 @@ impl<'a> PagePlan<'a> {
         }
     }
 
-    fn check_write_target(&self, path: &Path) -> io::Result<WriteTarget> {
-        if self.store.graph.creation_bound(path) != self.store.graph.root.as_path() {
-            self.store.graph.ensure_asset_write_target(path)
-        } else {
-            self.store.graph.ensure_write_target(path)
-        }
-    }
-
-    fn restore_old_bytes(&self, path: &Path, old: &[u8]) -> io::Result<()> {
-        let path = self.check_write_target(path)?;
+    fn restore_old_bytes(&self, file: &FileId, path: &Path, old: &[u8]) -> io::Result<()> {
+        let path = self.store.write_target(file, path)?;
         atomic_write_new(&path, old)
     }
 
@@ -1665,7 +1658,7 @@ impl<'a> PagePlan<'a> {
             tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
         ));
         let recovery = self.store.graph.root.join(copy.as_str());
-        let recovery = self.store.graph.ensure_write_target(&recovery)?;
+        let recovery = self.store.own_target(&recovery)?;
         self.store.create_folder_of(&recovery)?;
         atomic_write_new(&recovery, bytes)?;
         Ok(copy)

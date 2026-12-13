@@ -2446,7 +2446,10 @@ check remains.
 
 The store's ten path-based mutation wrappers and the folded-spelling rename
 take a `WriteTarget` for the path they write. The containment check constructs
-it. A checked target can derive a descendant or a parent directory within
+it. The file id selects the bound (the approved assets folder for `assets/`
+ids and the graph root otherwise), and Tine checks its own folders and
+launch recovery paths against the graph root.
+A checked target can derive a descendant or a parent directory within
 its bound without probing the disk. `Graph::create_folder_of` takes a
 `WriteTarget` and reads its bound to create missing parent directories
 durably. Two writers supply a target using their own guards.

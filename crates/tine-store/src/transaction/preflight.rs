@@ -23,7 +23,7 @@ impl<'a> PagePlan<'a> {
                 other => Why::Refused(Refusal::InvalidTarget(format!("{other:?}"))),
             })?;
         self.store
-            .ensure_write_target(file, &path)
+            .write_target(file, &path)
             .map_err(|error| match error.kind() {
                 io::ErrorKind::InvalidInput => {
                     Why::Refused(Refusal::InvalidTarget(error.to_string()))
