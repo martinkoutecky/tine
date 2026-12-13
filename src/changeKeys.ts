@@ -103,7 +103,6 @@ export function pendingDataRevision(): boolean {
   return ownTimer !== undefined || ownWaits > 0 || ownRound !== null;
 }
 export const pageChangeKey = (name: string) => `page:${pageIdentityKey(name)}`;
-export const iconChangeKey = (name: string) => `icon:${pageIdentityKey(name)}`;
 
 function reset(): void {
   if (timer) clearTimeout(timer);

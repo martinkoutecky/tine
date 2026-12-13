@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { backend } from "./backend";
-import { admitRead, ensurePageLoaded, pageByName, reportPageLoadRefusal } from "./document";
+import { admitRead, ensurePageLoaded, loadedPage, reportPageLoadRefusal } from "./document";
 import { graphOwner } from "./owned";
 import { openPageProps } from "./ui";
 import { pushToast } from "./toasts";
@@ -14,7 +14,7 @@ import type { PageKind } from "./types";
  *  switch. */
 export async function openPagePropertiesFromRow(row: { name: string; kind: PageKind }, x: number, y: number): Promise<void> {
   const owner = graphOwner();
-  if (!pageByName(row.name)) {
+  if (!loadedPage(row.name)) {
     const result = await admitRead(owner, () => backend().getPage(row.name, row.kind), dto => [row.name, ...(dto ? [dto.name] : [])], dto => dto ? ensurePageLoaded(dto) : "missing");
     if (result.kind === "stale") return;
     if (result.value === "missing") {
@@ -27,6 +27,6 @@ export async function openPagePropertiesFromRow(row: { name: string; kind: PageK
       return;
     }
   }
-  if (!pageByName(row.name)) return;
+  if (!loadedPage(row.name)) return;
   openPageProps(row.name, x, y);
 }

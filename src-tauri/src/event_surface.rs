@@ -10,9 +10,6 @@ use tine_store::store::GraphAnswers;
 use crate::commands::discovery::InventoryDeltaWire;
 use crate::graph::ConfigProblem;
 
-#[cfg(any(test, target_os = "android", target_os = "ios"))]
-pub(crate) const NATIVE_INTEGRATIONS_PLUGIN: &str = "native-integrations";
-
 macro_rules! events {
     (
         $($(#[$attr:meta])* $constant:ident: $payload:ty = $name:literal $(=> $method:literal)?),+;
@@ -28,7 +25,7 @@ macro_rules! events {
                 $(tine_interface::EventSig::new::<$window_payload>($window_name, None)),+,
                 tine_interface::EventSig::plugin_signal::<InboxChanged>(
                     "inboxChanged",
-                    NATIVE_INTEGRATIONS_PLUGIN,
+                    tine_interface::NATIVE_INTEGRATIONS_PLUGIN,
                     "listenNativeInboxChanged",
                 ),
             ]

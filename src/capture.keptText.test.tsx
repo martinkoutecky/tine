@@ -27,7 +27,7 @@ vi.mock("./render", () => ({
 }));
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
-  ensurePageLoaded: () => null, pageByName: () => ({ roots: ["scratch-root"] }),
+  ensurePageLoaded: () => null, loadedPage: () => ({ roots: ["scratch-root"] }),
   blockSubtreeMarkdown: () => h.markdown,
   deleteBlock: (id: unknown) => { h.deleted.push(id); }, setRaw: (id: unknown) => { h.setRaw.push(id); }, node: () => null,
 }));

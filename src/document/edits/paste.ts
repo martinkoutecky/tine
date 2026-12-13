@@ -11,12 +11,11 @@ import { ownedWhen, readOwned } from "../../owned";
 import { unwrap } from "solid-js/store";
 import { blockWritable } from "./properties";
 import { outlineFits } from "./blocks";
-import { pushUndo } from "../history";
 import { backend } from "../../backend";
 import { pushToast } from "../../toasts";
 import { pasteIds } from "../../render/parse";
 import type { OutlineNode } from "../../text";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 
 const ID_LOOKUP_CHUNK_SIZE = 128;
 
@@ -166,9 +165,7 @@ export function pasteClipboardPayload(
       return null;
     }
     if (grant && !change.movedIds) pushToast(msg("paste-pasted-as-a-copy-references-to-these-blocks"), "error");
-    pushUndo("clipboard-paste", [target.page], change.movedIds ?? []);
-    applyOutlineChange(change);
-    markOutlineDirty(change);
+    commitOutlineChange(change, "clipboard-paste", [target.page], change.movedIds ?? []);
     return change.focus?.key ?? null;
   })();
 }

@@ -10,7 +10,7 @@ import {
   formatForBlock,
   insertOutlineAfter,
   insertOutlineBefore,
-  pageByName,
+  loadedPage,
   pasteClipboardPayload,
   setCollapsed,
   setEmbedRootFold,
@@ -192,7 +192,7 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
   if (!parents.length) {
     if (!pageFallback) return null;
     const route = current().route();
-    pageRoots = route.kind === "page" ? [...(pageByName(route.name)?.roots ?? [])] : null;
+    pageRoots = route.kind === "page" ? [...(loadedPage(route.name)?.roots ?? [])] : null;
     if (!pageRoots) return null;
     parents = [];
   }
