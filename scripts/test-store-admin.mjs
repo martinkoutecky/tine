@@ -22,8 +22,8 @@ const track = {
     { name: "0.9.4", status: "draft", versionCodes: ["9004"] },
   ],
 };
-function rollout(vc, action, pct, input = track) {
-  const r = spawnSync("jq", ["-c", "--arg", "vc", vc, "--arg", "action", action, "--arg", "pct", String(pct),
+function rollout(vc, action, pct, input = track, retire = "-") {
+  const r = spawnSync("jq", ["-c", "--arg", "vc", vc, "--arg", "action", action, "--arg", "pct", String(pct), "--arg", "retire", retire,
     "-f", path.join(root, "scripts/play-rollout.jq")], { input: JSON.stringify(input), encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : { error: r.stderr };
 }
@@ -35,11 +35,21 @@ assert.equal(t["9003"].status, "inProgress");
 assert.equal(t["8004"].status, "completed", "users outside a staged rollout keep the completed release");
 assert.equal(t["9004"].status, "draft");
 
-t = byCode(rollout("9003", "rollout", 100));
+t = byCode(rollout("9003", "rollout", 100, track, "8004"));
 assert.equal(t["9003"].status, "completed");
 assert.equal(t["9003"].userFraction, undefined);
 assert.equal(t["8004"], undefined, "a completed release replaces the earlier completed one");
 assert.equal(t["9004"].status, "draft", "completing one release leaves a draft alone");
+assert.match(rollout("9003", "rollout", 100).error, /retires version code\(s\) 8004, not what retire names/,
+  "a completion retires an earlier release only when the dispatch names it");
+assert.match(rollout("9003", "rollout", 100, track, "8000").error, /not what retire names/);
+const firstRelease = structuredClone(track);
+firstRelease.releases.splice(1, 1);
+assert.match(rollout("9003", "rollout", 100, firstRelease, "8004").error, /retires nothing \(retire: -\)/);
+assert.equal(byCode(rollout("9003", "rollout", 100, firstRelease))["9003"].status, "completed");
+const alreadyDone = { ...track, releases: [{ ...track.releases[0], status: "completed", userFraction: undefined }, track.releases[2]] };
+assert.equal(byCode(rollout("9003", "rollout", 100, alreadyDone, "8004"))["9003"].status, "completed",
+  "rerunning a completion whose answer was lost reaches the same track");
 
 t = byCode(rollout("9003", "halt", 0));
 assert.equal(t["9003"].status, "halted");
@@ -53,7 +63,7 @@ assert.match(rollout("9003", "halt", 0, targeted).error, /country-targeted/, "a 
 assert.match(rollout("9999", "rollout", 50).error, /no single release/);
 const multi = structuredClone(track);
 multi.releases[1].versionCodes = ["8000", "8004"];
-assert.match(rollout("9003", "rollout", 100, multi).error, /several bundles/, "completing must not drop a bundle still serving devices");
+assert.match(rollout("9003", "rollout", 100, multi, "8000,8004").error, /several bundles/, "completing must not drop a bundle still serving devices");
 const wasCompleted = structuredClone(track);
 wasCompleted.releases[1].status = "halted";
 assert.match(rollout("8004", "rollout", 40, wasCompleted).error, /resumes it only to 100%/,
@@ -64,7 +74,7 @@ assert.equal(byCode(rollout("8004", "rollout", 40, haltedAlone))["8004"].userFra
   "with no newer rollout, a halted completed release may resume partly");
 const newer = structuredClone(track);
 newer.releases[2].status = "completed";
-assert.match(rollout("9003", "rollout", 100, newer).error, /newer release/, "completing must never replace a newer release");
+assert.match(rollout("9003", "rollout", 100, newer, "8004,9004").error, /newer release/, "completing must never replace a newer release");
 
 // --- Play and Microsoft Store: credentials never reach a command line or an artifact ------------------
 for (const file of ["play-admin.yml", "ms-store-admin.yml"]) {
@@ -74,25 +84,10 @@ for (const file of ["play-admin.yml", "ms-store-admin.yml"]) {
 }
 const play = fs.readFileSync(path.join(root, ".github/workflows/play-admin.yml"), "utf8");
 assert.match(play, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW"/, "a commit never cancels a review in progress");
+assert.match(play, /--arg retire "\$\{RETIRE:--\}" -f scripts\/play-rollout\.jq/, "the dispatch's retire input reaches the transform");
 assert.match(play, /^concurrency:\n  group: [\w-]+\n  cancel-in-progress: false$/m, "two runs never hold Play edits at once");
 assert.match(fs.readFileSync(path.join(root, ".github/workflows/ms-store-admin.yml"), "utf8"),
   /certificationReports \/\/ \[\]\) \| length/, "certification report URLs may be signed: keep only their count");
-
-// --- Play: which devices a bundle serves ----------------------------------------------------------
-// Completing a release retires the earlier completed one (play-rollout.jq), which is safe only while every new
-// bundle serves every device an older one did. Every Play bundle so far was built from these inputs; a change to
-// any of them changes the devices a release serves, so that release is completed in the Play Console, which
-// shows the devices it loses, and this pin is updated with it.
-const gradle = fs.readFileSync(path.join(root, "src-tauri/gen/android/app/build.gradle.kts"), "utf8");
-assert.deepEqual(gradle.match(/^\s*minSdk\s*=.*$/gm).map((line) => line.trim()), ["minSdk = 24"], "Play coverage: minSdk");
-const releaseYml = fs.readFileSync(path.join(root, ".github/workflows/release.yml"), "utf8");
-assert.deepEqual(releaseYml.match(/tauri android build[^\n]*--aab[^\n]*/g), ["tauri android build --target aarch64 --apk --aab"],
-  "Play coverage: the bundle's ABIs");
-const manifest = fs.readFileSync(path.join(root, "src-tauri/gen/android/app/src/main/AndroidManifest.xml"), "utf8");
-for (const feature of manifest.match(/<uses-feature[^>]*>/g) || []) {
-  assert.match(feature, /android:required="false"/, `Play coverage: no required device feature (${feature})`);
-}
-assert.doesNotMatch(manifest, /<(supports-screens|compatible-screens|uses-configuration|supports-gl-texture)\b/, "Play coverage: no screen or hardware filter");
 
 // --- App Store ------------------------------------------------------------------------------------
 const release = IDENTITIES.release;

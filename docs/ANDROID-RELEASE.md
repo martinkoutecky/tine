@@ -127,16 +127,20 @@ machine, and we sign there:
 `.github/workflows/play-admin.yml` reads the app's Play state (tracks, releases,
 rollout) with `action: inspect`, which changes no release. `action: rollout` sets a
 release's staged rollout (`version_code`, `percent`; 100 completes it), and
-`action: halt` stops one. Play never advances a staged rollout by itself: a
+`action: halt` stops one; completing also needs `retire`, below. Play never advances a staged rollout by itself: a
 release left at 20% stays at 20%. Only the named release changes: completing it
 replaces the earlier completed release, and a release completed before it was
 halted resumes only to 100% once a newer rollout has started. Completing
-retires the earlier completed release, as the Console's completion does; that
-is safe only while each new bundle serves every device an older one did. Every
-Play bundle so far is built for arm64 with minSdk 24 and no required device
-feature, and `scripts/test-store-admin.mjs` pins those inputs: a release that
-changes them fails that test and is completed in the Console, which shows the
-devices it loses. A
+retires the earlier completed release, and devices only that release served
+lose their install and update path on the track. That is the operator's
+decision, made from the Play Console's device comparison for the release (which
+also lets its creator keep the earlier bundle; a release holding several
+bundles is left to the Console): the dispatch names the version codes it
+retires in `retire` (`-` for none), and the workflow refuses unless they are
+exactly the track's other completed codes; a rerun that finds the release
+already completed, with nothing left to retire, is accepted. The workflow compares no device
+coverage itself, and devices that reach Play's catalog after that comparison
+are not claimed. A
 track with a multi-bundle release, and a named release with country targeting,
 is left to the Console (`scripts/play-rollout.jq`, tested by
 `scripts/test-store-admin.mjs`). The commit, like the Console's own, also sends

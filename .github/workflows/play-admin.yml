@@ -30,6 +30,10 @@ on:
         description: Rollout percentage, 1 to 100; 100 completes the rollout (rollout only)
         required: false
         type: string
+      retire:
+        description: "Completing (100) only: the completed version codes this retires, e.g. 9003 (- for none), named after the Play Console's device comparison for the release"
+        required: false
+        type: string
       track:
         description: Track (rollout and halt)
         required: false
@@ -85,6 +89,7 @@ jobs:
           ACTION: ${{ inputs.action }}
           VERSION_CODE: ${{ inputs.version_code }}
           PERCENT: ${{ inputs.percent }}
+          RETIRE: ${{ inputs.retire }}
           TRACK: ${{ inputs.track }}
         shell: bash
         run: |
@@ -96,6 +101,12 @@ jobs:
             [[ "$PERCENT" =~ ^[0-9]+$ ]] && [ "$PERCENT" -ge 1 ] && [ "$PERCENT" -le 100 ] \
               || { echo "::error::percent must be a whole number from 1 to 100"; exit 1; }
           fi
+          if [ "$ACTION" = rollout ] && [ "$PERCENT" -eq 100 ]; then
+            [[ "$RETIRE" =~ ^(-|[0-9]{1,10}(,[0-9]{1,10})*)$ ]] \
+              || { echo "::error::completing needs retire: the completed version codes it retires, comma-separated, or - for none"; exit 1; }
+          elif [ -n "$RETIRE" ]; then
+            echo "::error::retire applies only to completing (percent 100)"; exit 1
+          fi
           api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE"
           # The bearer goes to curl through a private header file, not its argument list.
           (umask 077; printf 'Authorization: Bearer %s\n' "$TOKEN" > "$RUNNER_TEMP/play-auth")
@@ -104,7 +115,7 @@ jobs:
           committed=
           trap '[ -n "$committed" ] || curl -fsS -X DELETE "${auth[@]}" "$api/edits/$edit" >/dev/null || true' EXIT
           curl -fsS "${auth[@]}" "$api/edits/$edit/tracks/$TRACK" > track.json
-          jq --arg vc "$VERSION_CODE" --arg action "$ACTION" --arg pct "${PERCENT:-0}" -f scripts/play-rollout.jq track.json > track-new.json
+          jq --arg vc "$VERSION_CODE" --arg action "$ACTION" --arg pct "${PERCENT:-0}" --arg retire "${RETIRE:--}" -f scripts/play-rollout.jq track.json > track-new.json
           echo "Before:"; jq -c '.releases[] | {name, status, versionCodes, userFraction}' track.json
           echo "After:";  jq -c '.releases[] | {name, status, versionCodes, userFraction}' track-new.json
           curl -fsS -X PUT "${auth[@]}" -H "Content-Type: application/json" --data @track-new.json "$api/edits/$edit/tracks/$TRACK" >/dev/null
