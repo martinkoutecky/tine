@@ -1201,7 +1201,7 @@ pub(crate) async fn preview_block(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_asset(
     name: String,
     max_bytes: u64,
@@ -1329,7 +1329,7 @@ pub(crate) fn tine_open_devtools(window: tauri::WebviewWindow) {
 /// Symlinks resolve before the graph-scope check; non-image extensions,
 /// non-regular files and files over 64 MiB fail with a string error. The
 /// bounded read also stops if a regular file grows after metadata was read.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_local_image(
     path: String,
     app: tauri::AppHandle,
