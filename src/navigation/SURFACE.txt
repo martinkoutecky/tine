@@ -1,37 +1,50 @@
+AppRoute  # why: dispatch native app routes; batch-navigation
 LayoutNode
 OpenTarget
 PaneRouter
 PaneSnapshot
-SerializedTab
+ParsedWindow  # why: reopen saved workspace windows; batch-navigation
+PersistedSession  # why: store workspace snapshots; batch-navigation
 Tab
 Where
+WindowGeometry  # why: restore window bounds; batch-navigation
+WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
 activePane  # why: route zoom keys using the current focus marker; batch-pane-focus
 adjustPaneSize
 allPaneIds
+appBackAvailable  # why: probe swipe availability; batch-navigation
+applyParsedSession  # why: switch workspaces; batch-navigation
+blockLink  # why: copy authored block links; batch-navigation
+buildPersistedSession  # why: capture the active workspace; batch-navigation
 closePane
+createAndroidRootCloseCoordinator  # why: coordinate durable Android exit; batch-navigation
 createWindowLayout
 current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
 currentLayoutWindowId
+discardWorkspaceRestoreEvidence  # why: reset graph recovery; batch-navigation
+dispatchAppBack  # why: dispatch the iOS swipe; batch-navigation
 dropWindowLayout
-feedPaneId
+exitAndroidActivity  # why: finish the Android activity; batch-navigation
 firstPaneId
 flushSession
 focusPane
 focusedPaneId
+graphLink  # why: copy graph links; batch-navigation
+hasRestoredSession  # why: choose the graph landing; batch-navigation
+installAndroidBackHandler  # why: listen for native Back; batch-navigation
 installMouseHistory  # why: install mouse Back and Forward handling per window; batch-crate-wnavigation
 installPaneFocusTracking  # why: track pane focus across registered app windows; batch-pane-focus
-installSessionPersistence
+installWorkspacePersistence  # why: connect workspace saves to navigation; batch-navigation
 installWorkspaceWindowCloser
+installWorkspaceWindowSession  # why: wire window restoration at startup; batch-navigation
+isTineLinkId  # why: check CLI link identity; batch-navigation
 layoutHasMultiplePanes
 layoutPaneIds
 layoutRoot
-layoutWindowIds
 linkAuxClick
 linkMouseDown
-mainLayoutEpoch
 mainRouter
 makeQueryRoute
-mintPdfViewId
 moveActiveTabInDirection
 moveTabToPane
 moveTabToSeamSplit
@@ -40,11 +53,16 @@ open
 openPdf
 openPdfNotes
 openRouteInOtherPane
+pageLink  # why: copy and report page links; batch-navigation
 pageTarget  # why: brand the addresses accepted by navigation; batch-names-interface
 pageTargetFromFeedPage
 pageTargetFromRoute
 pageTargetMatchesLoaded
 paneRouter
+parseAppRoute  # why: recognize app routes; batch-navigation
+parsePersistedSession  # why: validate parked workspaces; batch-navigation
+parseTineLink  # why: resolve external addresses; batch-navigation
+prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 removePageTargetAcrossPanes
 resetPaneLayoutToSingle
 resetTabsToJournals
@@ -59,10 +77,12 @@ routeTitle
 routedPage  # why: read the focused pane's page route for query and navigation context; batch-crate-wnavigation
 sameRoute
 scheduleSessionSave
+setSessionWorkspaceId  # why: associate saves with the active workspace; batch-navigation
 setSplitRatio
 splitPane
 splitPaneAtSeam
 splitRootAtEdge
+tabDepths  # why: indent sidebar tabs; batch-navigation
 togglePaneMaximize
 visibleLayoutNode
 whereOf

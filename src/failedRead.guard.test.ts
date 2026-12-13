@@ -61,7 +61,7 @@ const TS_BASELINE: Record<string, number> = {
   "src/publishedPermalink.ts": 1,
   "src/render/hiccup.ts": 1,
   "src/render/inline.tsx": 1,
-  "src/session.ts": 1,
+  "src/navigation/session.ts": 1,
   "src/sheet/exportSheets.ts": 1,
   "src/themeGallery.ts": 1,
   "src/workspaces.ts": 1

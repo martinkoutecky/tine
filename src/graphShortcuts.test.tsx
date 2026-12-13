@@ -24,7 +24,7 @@ it.each(["MacIntel", "Linux x86_64", "Win32"])("uses OG defaults without another
 
 it("All graphs keeps tab history and round-trips through the existing session parser", async () => {
   const { createPaneRouter, routeTitle } = await import("./navigation/router");
-  const { parsePersistedSession } = await import("./session");
+  const { parsePersistedSession } = await import("./navigation/session");
   const router = createPaneRouter();
   router.openRoute({ kind: "all-graphs" }, { inPlace: true });
   expect(router.route()).toEqual({ kind: "all-graphs" });
