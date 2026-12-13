@@ -24,7 +24,7 @@ import { LinkDepthContext } from "../../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
 import { readOr } from "../../resourceRead";
 import { openPageProps } from "../../ui";
-import { open, whereOf } from "../../navigation";
+import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
 import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../components/queryResultIdentity";
 import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
@@ -32,7 +32,6 @@ import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reserve
 import { preserveAboveViewport } from "../../scrollContainer";
 import { useOwnerWindow } from "../../windowRealm";
 import { registerQueryResultFold, type QueryResultList } from "../../collapseCommandSurface";
-import { observeViewportWindow } from "../../viewportWindow";
 import { printingOutline, registerOutlineWindow } from "../../outlineViewport";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";

@@ -56,10 +56,10 @@ import {
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
   type LayoutNode, appBackAvailable, dispatchAppBack,
   createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
+  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
 } from "./navigation";
 import { pageTarget, type PdfRoute, type QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
-import { openJournalsFromClick } from "./journalsNavigation";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
@@ -76,7 +76,6 @@ import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
 import { paneSurface } from "./actions";
-import { subscribeCurrentPage } from "./currentPage";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri } from "./backend";
@@ -114,14 +113,12 @@ import { paneSel, samePaneTarget } from "./paneSelect";
 import { SurfaceContext } from "./render";
 import { endEdit } from "./editorController";
 import { installEdgeSwipe } from "./edgeSwipe";
-import { createSafeCloseCoordinator } from "./safeClose";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { currentPdfOwnership, drainPdfWork, hlsPageName } from "./pdf";
 import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
-import { installSessionActivity } from "./sessionActivity";
 import { gitLifecycleEdge } from "./gitLifecycle";
 import { initSettingsLayout } from "./settingsLayout";
 import { initCodeDisplay } from "./codeDisplay";

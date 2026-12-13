@@ -9,7 +9,7 @@ export function revealNode(id: string): void {
 }
 import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
-import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
+import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitBlockEdit, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
@@ -210,15 +210,10 @@ export function splitBlock(
     return false;
   }
   // With `pending` the gesture is one undo unit: one Undo restores the selected text and the single block.
-  if (pending) withUndoUnit("split", [node.page], () => { pending.write(); applyOutlineChange(change); });
-  else {
-    pushUndo("split", [node.page]);
-    applyOutlineChange(change);
-  }
-  if (change.focus) {
-    startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface, false, "enter-split");
-  }
-  markOutlineDirty(change);
+  commitOutlineChange(change, "split", [node.page], undefined, () => {
+    if (change.focus)
+      startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface, false, "enter-split");
+  }, undefined, pending && (() => pending.write()));
 }
 
 /** Tab: make the block the last child of its previous sibling. Returns false
@@ -240,13 +235,8 @@ export function indentBlock(id: string, caretOffset: number | EditorSelection, e
     noteOutlineRefusal(change.refused, "indent");
     return change.refused === "depth_cap" ? false : undefined;
   }
-  pushUndo("indent", [pageName]);
-  // Reparenting remounts the editor. Publish its selection and ownership in the
-  // same reactive flush as the tree change, before the replacement can focus.
-  reparentEditingBlock(change, () => {
-    applyOutlineChange(change);
-    startEditing(editId, caretOffset, null, editingSurface);
-  });
+  reparentEditingBlock(change, "indent", pageName, () =>
+    startEditing(editId, caretOffset, null, editingSurface));
 }
 
 /** Whether Tab would indent `id`: the kernel's verb, its answer discarded
@@ -260,12 +250,14 @@ export function canIndentBlock(id: string): boolean {
  *  marked as a block move so the old editor's blur during the flush does not
  *  end edit mode (#519, #495). An already active move (another page) is left
  *  to its owner. */
-function reparentEditingBlock(change: OutlineChange, update: () => void): void {
-  const ownsMove = !isBlockMoving();
-  if (ownsMove) setBlockMoving(true, change.pages[0].name);
+function reparentEditingBlock(change: OutlineChange, tag: string, pageName: string, handoff: () => void): void {
+  let ownsMove = false;
   try {
-    batch(update);
-    markOutlineDirty(change);
+    commitOutlineChange(change, tag, [pageName], undefined, undefined, (apply) => {
+      ownsMove = !isBlockMoving();
+      if (ownsMove) setBlockMoving(true, change.pages[0].name);
+      batch(() => { apply(); handoff(); });
+    });
   } finally {
     if (ownsMove) setBlockMoving(false);
   }
@@ -280,11 +272,8 @@ export function outdentBlock(id: string, caretOffset: number | EditorSelection, 
   // setting, passed so keyboard, mobile and any future caller share the verb.
   const change = outlineChange({ verb: "outdent", keys: [id], logical: logicalOutdenting() }, [node.page]);
   if ("refused" in change) return;
-  pushUndo("outdent", [node.page]);
-  reparentEditingBlock(change, () => {
-    applyOutlineChange(change);
-    startEditing(editId, caretOffset, null, editingSurface);
-  });
+  reparentEditingBlock(change, "outdent", node.page, () =>
+    startEditing(editId, caretOffset, null, editingSurface));
 }
 
 /** Backspace at offset 0: merge into the previous visible block (same page). */
@@ -343,12 +332,10 @@ function absorbInto(survivor: string, absorbed: string, editingSurface: string |
   }
   const transferred = change.notices.some((n) => n.kind === "id_transferred");
   const notice = prepareReferenceChangeNotice([absorbed], false, transferred);
-  pushUndo(notice.tag, [pageName]);
-  applyOutlineChange(change);
-  if (change.focus) {
-    startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface);
-  }
-  markOutlineDirty(change);
+  commitOutlineChange(change, notice.tag, [pageName], undefined, () => {
+    if (change.focus)
+      startEditing(change.focus.key, change.focus.editorOffset ?? 0, null, editingSurface);
+  });
   notice.show();
   return true;
 }
@@ -452,7 +439,6 @@ export function deleteBlock(id: string) {
   const change = outlineChange({ verb: "delete", keys: [id] }, [pageName]);
   if ("refused" in change) return;
   const notice = prepareReferenceChangeNotice([id], true);
-  pushUndo(notice.tag, [pageName]);
   const format = pageByName(pageName)?.format ?? "md";
   const removedSidebarIds = new Set<string>();
   for (const patch of change.pages) for (const key of patch.deleted) {
@@ -460,10 +446,10 @@ export function deleteBlock(id: string) {
     const durable = existingBlockId(doc.byId[key].raw, format);
     if (durable) removedSidebarIds.add(durable);
   }
-  applyOutlineChange(change);
-  removeDeletedBlocksFromSidebar(removedSidebarIds);
-  if (editingId() === id) endEdit("delete-block");
-  markOutlineDirty(change);
+  commitOutlineChange(change, notice.tag, [pageName], undefined, () => {
+    removeDeletedBlocksFromSidebar(removedSidebarIds);
+    if (editingId() === id) endEdit("delete-block");
+  });
   notice.show();
 }
 

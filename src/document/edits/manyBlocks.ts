@@ -4,12 +4,11 @@ import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, scopedVisibleOrder } from "../tree";
 import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
-import { applyOutlineChange, commitBlockEdit, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { endEdit, editingId } from "../../editorController";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
 import { formatForBlock } from "../model";
-import { pushUndo } from "../history";
 import { cycleMarkerSmart } from "../../text";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
 import { pushToast } from "../../toasts";
@@ -94,11 +93,10 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const change = outlineChange({ verb: "delete", keys: ids }, pages);
   if ("refused" in change) return null;
   const notice = prepareReferenceChangeNotice(ids, true);
-  pushUndo(notice.tag, pages);
-  applyOutlineChange(change);
-  const ed = editingId();
-  if (ed && !doc.byId[ed]) endEdit("delete-selection");
-  markOutlineDirty(change);
+  commitOutlineChange(change, notice.tag, pages, undefined, () => {
+    const ed = editingId();
+    if (ed && !doc.byId[ed]) endEdit("delete-selection");
+  });
   return notice;
 }
 

@@ -51,7 +51,7 @@ const REALM_ALLOW: Record<string, string> = {
     "Mounted only in the main window's overlay layer (App.tsx passes it as WindowOverlays keyboardToolbar); workspace windows host no editing dock.",
   "src/edgeSwipe.ts *":
     "Installed only on touch platforms (App.tsx returns on platform === 'desktop'); workspace windows are desktop-only.",
-  "src/sessionActivity.ts *":
+  "src/navigation/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",
   "src/viewportClass.ts *":
     "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",
