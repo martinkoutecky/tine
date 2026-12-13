@@ -2,7 +2,7 @@
 //!
 //! A query does not live in a text box; it lives inside a `{{query …}}` or
 //! `{{tine-query …}}` macro in a Markdown or Org document. Five questions
-//! follow from that, and this module is the ONE place each is answered (I-12):
+//! follow from that:
 //!
 //! 1. **Where does the trailing options map begin?** [`split_trailing_map`] —
 //!    the shared span reader for EDN, with a lexical TQL boundary taking the input
@@ -35,8 +35,7 @@
 
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
 
-use super::macro_extent::{page_ref_end, scan_braces, sql_quoted_end};
-pub use super::macro_extent::{query_macro_extent, MacroExtent};
+use super::macro_extent::{page_ref_end, query_macro_extent, scan_braces, sql_quoted_end};
 #[cfg(test)]
 use super::macro_extent::{query_macro_extents, SCAN_WORK};
 use super::{macro_dialect, FormFamily};

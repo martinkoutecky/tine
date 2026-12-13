@@ -730,26 +730,10 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::ir::ViewSettings
 pub fn tine_query::ir::ViewSettings::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::ir::format_number(f64) -> alloc::string::String
 pub mod tine_query::macro_text
-pub struct tine_query::macro_text::MacroExtent
-pub tine_query::macro_text::MacroExtent::argument: alloc::string::String
-pub tine_query::macro_text::MacroExtent::end: usize
-pub tine_query::macro_text::MacroExtent::name: alloc::string::String
-pub tine_query::macro_text::MacroExtent::start: usize
-impl core::clone::Clone for tine_query::macro_text::MacroExtent
-pub fn tine_query::macro_text::MacroExtent::clone(&self) -> tine_query::macro_text::MacroExtent
-impl core::cmp::Eq for tine_query::macro_text::MacroExtent
-impl core::cmp::PartialEq for tine_query::macro_text::MacroExtent
-pub fn tine_query::macro_text::MacroExtent::eq(&self, &tine_query::macro_text::MacroExtent) -> bool
-impl core::fmt::Debug for tine_query::macro_text::MacroExtent
-pub fn tine_query::macro_text::MacroExtent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_query::macro_text::MacroExtent
-impl serde_core::ser::Serialize for tine_query::macro_text::MacroExtent
-pub fn tine_query::macro_text::MacroExtent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_query::macro_text::check_macro_argument(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::format_macro_literal(&str, core::option::Option<&str>) -> alloc::string::String
 pub fn tine_query::macro_text::format_query_macro(&str, tine_query::FormFamily) -> alloc::string::String
 pub fn tine_query::macro_text::macro_safe(&str, tine_query::FormFamily) -> core::result::Result<(), tine_query::ir::Diagnostic>
-pub fn tine_query::macro_text::query_macro_extent(&str) -> core::option::Option<tine_query::macro_text::MacroExtent>
 pub fn tine_query::macro_text::recognizable_macro(&str, &str) -> core::result::Result<(), tine_query::ir::Diagnostic>
 pub fn tine_query::macro_text::split_trailing_map(&str, tine_query::FormFamily) -> (alloc::string::String, alloc::string::String)
 pub mod tine_query::og
@@ -937,6 +921,21 @@ impl core::fmt::Debug for tine_query::SourceRefusal
 pub fn tine_query::SourceRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for tine_query::SourceRefusal
 impl core::marker::StructuralPartialEq for tine_query::SourceRefusal
+pub struct tine_query::MacroExtent
+pub tine_query::MacroExtent::argument: alloc::string::String
+pub tine_query::MacroExtent::end: usize
+pub tine_query::MacroExtent::name: alloc::string::String
+pub tine_query::MacroExtent::start: usize
+impl core::clone::Clone for tine_query::MacroExtent
+pub fn tine_query::MacroExtent::clone(&self) -> tine_query::MacroExtent
+impl core::cmp::Eq for tine_query::MacroExtent
+impl core::cmp::PartialEq for tine_query::MacroExtent
+pub fn tine_query::MacroExtent::eq(&self, &tine_query::MacroExtent) -> bool
+impl core::fmt::Debug for tine_query::MacroExtent
+pub fn tine_query::MacroExtent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_query::MacroExtent
+impl serde_core::ser::Serialize for tine_query::MacroExtent
+pub fn tine_query::MacroExtent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_query::ResolvedQuery
 impl tine_query::ResolvedQuery
 pub fn tine_query::ResolvedQuery::advanced_sort(&self) -> core::option::Option<&tine_query::advanced_sort::AdvancedResultSort>
@@ -964,7 +963,8 @@ pub fn tine_query::parse_query_input(&str, tine_query::QueryInput, tine_config::
 pub fn tine_query::parse_query_input_details(&str, tine_query::QueryInput, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings, bool)
 pub fn tine_query::parse_query_text(&str, tine_query::QueryDialect, tine_config::date::JournalDate) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
 pub fn tine_query::parse_query_text_with_registry(&str, tine_query::QueryDialect, tine_config::date::JournalDate, &dyn tine_query::IndexRead) -> (tine_query::ir::Query, tine_query::ir::ViewSettings)
-pub fn tine_query::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::macro_text::MacroExtent>
+pub fn tine_query::query_macro_extent(&str) -> core::option::Option<tine_query::MacroExtent>
+pub fn tine_query::query_macro_extents(&str) -> alloc::vec::Vec<tine_query::MacroExtent>
 pub fn tine_query::query_nesting_within_limit(&str) -> bool
 pub fn tine_query::query_source_within_limit(&str) -> bool
 pub fn tine_query::resolve_date_token(&str, tine_config::date::JournalDate) -> core::option::Option<i64>

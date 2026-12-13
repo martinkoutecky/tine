@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tine_core::query::wire_parse::QueryTextDialect;
 use tine_graph_features::publish_query::{plan_query, publish_query, QueryExportRequest};
 use tine_ops::pages;
-use tine_query::macro_text::query_macro_extent;
+use tine_query::query_macro_extent;
 use tine_store::Store;
 
 fn graph(files: &[(&str, &str)]) -> (PathBuf, Arc<Store>) {
