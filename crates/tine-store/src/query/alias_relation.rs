@@ -18,9 +18,9 @@
 //! writes its list and owner map in the format it always had
 //! (`model/checkpoint_state.rs`).
 use super::*;
-use crate::model::persistent::Map;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tine_base::persistent::Map;
 use tine_names::AliasClaims;
 
 type Multiset = Map<String, u32>;

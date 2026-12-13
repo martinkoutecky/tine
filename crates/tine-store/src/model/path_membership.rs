@@ -2,9 +2,10 @@
 //! The core closure and query reference-class resolver supply all semantics.
 //! Counts are memory-only persistent trees; no block DTO or per-block closure is
 //! retained. Reads cost O(component × log targets); edits inspect changed pages.
-use super::{persistent::Map, Document, PageEntry, ReadSnapshot};
+use super::{Document, PageEntry, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use tine_base::persistent::Map;
 use tine_core::query::{
     atom::ParseConfig,
     path_refs::{closure_names, PathRefCounts},
