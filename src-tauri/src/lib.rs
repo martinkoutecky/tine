@@ -101,11 +101,9 @@ mod webview2_args;
 mod window_frame;
 mod workspace_windows;
 mod youtube_identity;
-use commands::{read_asset, read_local_image};
 use debug::{debug_header, debug_init, diag, diag_private, install_panic_logger};
 use graph::open_graph_window;
 use platform::copy_image_to_clipboard;
-use plugins::read_plugin_entry;
 use spellcheck::{apply_spellcheck_all, parse_spellcheck_langs};
 use state::AppState;
 #[cfg(desktop)]
@@ -824,17 +822,17 @@ tine_interface::commands! {
         commands::resolve_block => _,
         #[refresh_read] commands::resolve_blocks => _,
         #[refresh_read] commands::preview_block => _,
+        platform::read_android_clipboard_image,
+        commands::read_asset => _,
+        commands::asset_ranges::read_asset_range,
+        commands::read_local_image => _,
+        external_pdf::read_external_pdf,
+        plugins::read_plugin_entry => _,
     ],
     by_hand: [
         #[cfg(target_os = "ios")]
         ios_folder_picker::prepare_graph_folder,
         copy_image_to_clipboard,
-        platform::read_android_clipboard_image,
-        read_asset,
-        commands::asset_ranges::read_asset_range,
-        read_local_image,
-        external_pdf::read_external_pdf,
-        read_plugin_entry,
     ],
 }
 

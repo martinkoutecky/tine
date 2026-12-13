@@ -10,6 +10,7 @@ cellOwner  # why: the edit owner key of a cell, whose edits keep the cell select
 cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts beside the block selection; batch-crate-wactions-2
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection
+commandTargetIds  # why: block and zoom commands share selection and edit targeting; batch-crate-wactions-4c
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
 cycleSelectionTasks
 deleteSelection
@@ -30,6 +31,7 @@ isSelected
 isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
 isWebviewReloadChord  # why: the webview's reload chords, which the dispatcher and the editor consume; moved from src/keybindings.ts; batch-crate-wactions-3
 matchesCommand  # why: whether a key names a command; moved from src/keybindings.ts; batch-crate-wactions-3
+menuTargetIds  # why: block menus ask which selected rows the pointer targets; batch-crate-wactions-4c
 mergeSelection
 moveSelection
 moveSelectionItems
