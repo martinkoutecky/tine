@@ -1,9 +1,10 @@
 // The window's adapter over the outline kernel (crates/tine-outline/src/outline.rs;
 // outline-kernel DESIGN §6). The kernel owns what an outline edit does to a
 // page; this module marshals the affected pages from the store, asks it, and
-// applies its answer in one store mutation. Edits with an editor handoff
-// between application and dirty marking keep those steps separate.
-import { pushUndo } from "./history";
+// applies its answer in one store mutation. commitOutlineChange records undo,
+// applies the change (with a pending write or batched reparenting), hands
+// off the editor and marks the changed pages dirty.
+import { pushUndo, withUndoUnit } from "./history";
 import { unwrap } from "solid-js/store";
 import type { EditKinds } from "../editKind";
 import type { EditKind } from "../ipc.gen";
@@ -25,9 +26,13 @@ export function commitBlockEdit(tag: string, pages: string | readonly string[], 
   for (const page of list) markDirty(page, kinds);
 }
 
-export function commitOutlineChange(change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[], afterApply?: () => void) {
-  pushUndo(tag, pages, preservedIds);
-  applyOutlineChange(change);
+export function commitOutlineChange(
+  change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[],
+  afterApply?: () => void, aroundApply?: (apply: () => void) => void, beforeApply?: () => void,
+) {
+  const apply = () => aroundApply ? aroundApply(() => applyOutlineChange(change)) : applyOutlineChange(change);
+  if (beforeApply) withUndoUnit(tag, pages, () => { beforeApply(); apply(); });
+  else { pushUndo(tag, pages, preservedIds); apply(); }
   afterApply?.();
   return markOutlineDirty(change);
 }
