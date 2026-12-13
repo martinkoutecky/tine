@@ -154,7 +154,7 @@ pub mod transaction;
 mod transliteration;
 mod watch;
 #[cfg(not(target_arch = "wasm32"))]
-pub use publish::{PublishDest, PublishFailed, PublishReceipt, SiteWriter};
+pub use publish::{DestinationOccupied, PublishDest, PublishFailed, PublishReceipt, SiteWriter};
 #[cfg(not(target_arch = "wasm32"))]
 pub use restore::{RestoreFailed, RestoreFile, RestoreReport};
 pub use store::change_summary::{QueryRegistration, QuerySubscription};
