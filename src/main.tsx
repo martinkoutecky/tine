@@ -28,10 +28,8 @@ import "./lsShimInstall";
 import { installSystemInsetOwner } from "./systemInsets";
 import { installPlatformAttribute } from "./nativeChrome";
 import { installEditableEmojiPlatform } from "./editableEmoji";
-import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
-import { installMiddleClickPasteGuard } from "./middleClickPaste";
 import { installRenderStallMonitor } from "./renderStalls";
-import { textFieldOf } from "./actions";
+import { textFieldOf, installTextareaPrimarySelectionGuard, installMiddleClickPasteGuard } from "./actions";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
 import "./styles/settingsRows.css"; // right after app.css: its Settings row primitives, split out

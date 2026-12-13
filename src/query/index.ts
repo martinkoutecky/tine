@@ -15,3 +15,5 @@ export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMa
 export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMacroSupport";
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 export { noteQueryInput } from "./querySubscription";
+export { nextResultIndex } from "./resultNavigation";
+export { type SidebarQuery, sameSidebarQuery, sidebarQueryKey, validSidebarQuery } from "./sidebarQuery";

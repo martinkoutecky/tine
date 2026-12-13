@@ -16,7 +16,7 @@ import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
 import type { Commands, Highlight } from "./ipc.gen";
-import { SAMPLE_PDF_B64 } from "./sample-pdf";
+import { SAMPLE_PDF_B64 } from "./pdf/sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
 import { MOCK_ABSENT_METHODS } from "./browserMock";

@@ -12,7 +12,7 @@ import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import { currentDayKey, setCurrentDayKeyForTest } from "../journal";
 import { openMockGraph } from "../mockGraph";
 import { graphOwner } from "../owned";
-import { bothFamilies } from "../queryTwin";
+import { bothFamilies } from "./queryTwin";
 import { initParser } from "../render/parse";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { Served } from "../types";

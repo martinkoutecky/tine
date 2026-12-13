@@ -39,7 +39,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
-import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress } from "../actions";
+import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -121,7 +121,6 @@ import { beginEditGesture, dragId, dropInd } from "../components/blockGestures";
 import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { bodyNeighbor, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
-import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
 import { setCollapsedBlocks } from "../document";
 import { CommentMessages } from "../comments";
@@ -325,7 +324,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         ref={(el) => {
           mainEl = el; registerOutlineBlankZone(el);
           // GH #501: touch swipes on the row while a touch input exists, following
-          // it if it appears or goes away (src/blockSwipe.ts).
+          // it if it appears or goes away (src/actions/blockSwipe.ts).
           followBlockSwipe(el, { get id() { return rowHost()?.id ?? props.id; }, get scope() { return rowHost() ? rowHost()!.scope : outlineScope; },
             editorId: props.id, surface: rowHost()?.surface ?? surfaceKey, editing, readOnly: () => blockPageReadOnly(rowHost()?.id ?? props.id) });
         }}

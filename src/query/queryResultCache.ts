@@ -3,10 +3,10 @@
 // DTO objects are held weakly, so mounted consumers can share the same object but
 // the GC may reclaim it once no view uses it.
 
-import { clearOnBindingInvalidated } from "./binding";
-import { advanceChangeKey, answerCurrent, maxRev, tick, type Stamp } from "./changeKeys";
-import { graphOwner } from "./owned";
-import type { Served } from "./types";
+import { clearOnBindingInvalidated } from "../binding";
+import { advanceChangeKey, answerCurrent, maxRev, tick, type Stamp } from "../changeKeys";
+import { graphOwner } from "../owned";
+import type { Served } from "../types";
 
 const inFlight = new Map<string, { at: Stamp; promise: Promise<Served<object>> }>();
 const resolved = new Map<string, { at: Stamp; value: WeakRef<Served<object>> }>();

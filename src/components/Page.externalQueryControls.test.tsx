@@ -11,7 +11,7 @@ import { blk, mount, page } from "../tests/blockEditorTestkit";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { openCalmQuery } from "../tests/calmQueryActions";
 import { BlockList } from "../render/BlockList";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { baseRevFor } from "../document/host/wiring";
 import type { Filter } from "../query/queryIr";
 import { toasts, setToasts } from "../toasts";
