@@ -5,7 +5,7 @@ import { SheetTable } from "./SheetTable";
 import { Block } from "../render/BlockView";
 import { backend } from "../backend";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, resetStore } from "../document";

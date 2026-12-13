@@ -6,7 +6,7 @@ import { renderEnglish } from "../i18n";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { bumpGraphEpoch } from "../graphSession";
 import { flushChangeKeys, setRefreshEverything } from "../changeKeys";
 import type { RegistrySnapshot } from "./queryIr";

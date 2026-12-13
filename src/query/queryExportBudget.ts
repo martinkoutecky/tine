@@ -1,13 +1,13 @@
-import { msg } from "./i18n";
+import { msg } from "../i18n";
 /** Device-local asset allowance. A null override delegates the 1 GiB default
  * to Rust's query publisher, the single answerer for that default. Preferences
  * use the shared revision/queued-write door; failed writes roll back and toast. */
 import { createSignal } from "solid-js";
-import { backend } from "./backend";
-import { filePref, readFileString } from "./prefs";
-import { preferenceRevision, preferenceReadCurrent, seedPreference, writePreference } from "./preferenceWrites";
-import { readOwned, revisionOwner } from "./owned";
-import { pushToast } from "./toasts";
+import { backend } from "../backend";
+import { filePref, readFileString } from "../prefs";
+import { preferenceRevision, preferenceReadCurrent, seedPreference, writePreference } from "../preferenceWrites";
+import { readOwned, revisionOwner } from "../owned";
+import { pushToast } from "../toasts";
 
 const SETTING = filePref("query_export_asset_budget_mib");
 const [budget, applyBudget] = createSignal(decodeBudget(SETTING.defaultValue));

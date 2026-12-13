@@ -6,7 +6,7 @@ import { blockProperty, resetStore, undo, redo } from "../document";
 import { setDoc } from "../document/model";
 import { openCalmQuery } from "../tests/calmQueryActions";
 import { loadSingle } from "../document/workingSet";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { QueryMacro } from "./QueryMacro";
 import { BeginQuery } from "./BeginQuery";
 import { inspectBeginQuery } from "../render/beginQuery";

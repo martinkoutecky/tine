@@ -15,7 +15,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import type { ParsedQuery, Source } from "./queryIr";
 import { readEdnOptions } from "./edn";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { paletteCommands, installKeybindings } from "../keybindings";
 import type { RefGroup } from "../types";

@@ -10,7 +10,7 @@ import { pushToast } from "../toasts";
 import { bindingOwner, writeOwned } from "../owned";
 import type { QueryPublicationRequest } from "../types";
 import { readOr } from "../resourceRead";
-import { initQueryExportBudget, queryExportBudgetBytes } from "../queryExportBudget";
+import { initQueryExportBudget, queryExportBudgetBytes } from "./queryExportBudget";
 import { activeWindow, listen } from "../windowRealm";
 import { registerModalLayer } from "../transientLayers";
 import { FolderExportMembership } from "../references";

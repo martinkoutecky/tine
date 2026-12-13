@@ -7,7 +7,7 @@ import { Block } from "../render/BlockView";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { current as currentRouter } from "../navigation";

@@ -4,7 +4,7 @@ import { backend } from "../../backend";
 import { ensurePageLoaded, pageByName, resetStore } from "../../document";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
-import { resetSharedQueryResultsForTests } from "../../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
 import { initParser } from "../../render/parse";
 import { mainPaneRouter, resetTabsToJournals } from "../../navigation/router";
 import { backendReadsQueries, blockRunResult } from "../../tests/queryReadingsTestkit";

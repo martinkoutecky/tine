@@ -12,7 +12,7 @@ import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";
 import { pageByName, resetStore } from "../document";
 import { editingId } from "../editorController";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
 import type { ParsedQuery } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
