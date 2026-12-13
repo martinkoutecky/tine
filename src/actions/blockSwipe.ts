@@ -1,4 +1,4 @@
-import { isElementNode, isHTMLElementNode } from "./windowRealm";
+import { isElementNode, isHTMLElementNode } from "../windowRealm";
 /** Horizontal swipes on a block row (GH #501): swipe right indents, a short
  * swipe left outdents, a long swipe left reveals the block's action menu.
  *

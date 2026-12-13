@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { createMemo, type JSX } from "solid-js";
 import { collapsibleDescendantIds, node as docNode, setCollapsedDescendants } from "../../document";
-import { bulkCollapseTarget } from "../../collapseToggle";
+import { bulkCollapseTarget } from "../../actions";
 import type { CollapseSurfaceApi } from "../BlockView";
 import { acceptsPluginColor, type PluginSettingValue } from "../../plugins";
 

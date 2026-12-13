@@ -69,7 +69,7 @@
   bottom: calc(100% + 4px);
 }
 
-/* Block swipe (GH #501, src/blockSwipe.ts): the row owns horizontal pans, the
+/* Block swipe (GH #501, src/actions/blockSwipe.ts): the row owns horizontal pans, the
    page keeps vertical scrolling and pinch. Rows that contain their own
    sideways scroller (code, tables, sheets, math) keep full native panning.
    These exemptions remain pending supported iOS/WebKit gesture verification;

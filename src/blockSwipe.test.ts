@@ -13,7 +13,7 @@ import {
   actionFor,
   createBlockSwipe,
   type BlockSwipeAction,
-} from "./blockSwipe";
+} from "./actions/blockSwipe";
 
 function harness(over: { editing?: boolean; range?: boolean } = {}) {
   const commits: Array<{ action: BlockSwipeAction; x: number; y: number }> = [];
