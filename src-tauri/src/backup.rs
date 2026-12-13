@@ -93,14 +93,16 @@ pub(crate) fn report_launch_outcome(outcome: &BackupOutcome) {
 // The event carries only fixed phase/kind and the binding that owns the failure.
 // A detached backup must not show feedback in a replacement graph window.
 fn report_launch_failure(app: &tauri::AppHandle, slot: &GraphSlot, outcome: &BackupOutcome) {
+    use crate::event_surface::{BackupFailed, BACKUP_FAILED};
     use tauri::Emitter;
     report_launch_outcome(outcome);
     if let Some(failure) = launch_failure_token(outcome) {
         if let Err(error) = app.emit(
-            "backup-failed",
-            serde_json::json!({
-                "bindingGeneration": slot.binding_generation, "failure": failure
-            }),
+            BACKUP_FAILED,
+            BackupFailed {
+                binding_generation: slot.binding_generation,
+                failure,
+            },
         ) {
             crate::debug::diag_private("backup-feedback-failed", error.to_string());
         }

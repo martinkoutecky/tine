@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
-import type { ObjectiveMatchClass } from "./ipc.gen";
+import type { ObjectiveMatchClass, WindowEvents } from "./ipc.gen";
 import { writePreference, seedPreference, preferenceChangedElsewhere, preferenceRevision, preferenceReadCurrent } from "./preferenceWrites";
 import { pushToast } from "./toasts";
 import { latestOwner, readOwned, revisionOwner, writeOwned } from "./owned";
@@ -8,14 +8,13 @@ import { activeLocale, msg } from "./i18n";
 import { filePref, pref, readFileBool, readFileString, setPref, updatePref } from "./prefs";
 
 const PINYIN_KEY = "pinyin-page-matching";
-const PINYIN_CHANGED = "pinyin-page-matching-changed";
 const pinyinWindow = crypto.randomUUID();
 let pinyinListener: Promise<void> | undefined;
 function listenForPinyinChanges(): Promise<void> {
   return pinyinListener ??= (async () => {
     try {
-      const { listen } = await import("@tauri-apps/api/event");
-      await listen<{ origin: string }>(PINYIN_CHANGED, event => {
+      const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+      await listen("pinyin-page-matching-changed", event => {
         if (event.payload.origin === pinyinWindow) return;
         preferenceChangedElsewhere(pinyinEnabled, () => void initPinyinMatchingSetting());
       });
@@ -59,8 +58,8 @@ export function setPinyinMatchingEnabled(value: boolean): void {
     async next => {
       await writeOwned(revisionOwner(pinyinEnabled, preferenceRevision(pinyinEnabled)), backend().setAppBool(PINYIN_KEY, next));
       try {
-        const { emit } = await import("@tauri-apps/api/event");
-        await emit(PINYIN_CHANGED, { origin: pinyinWindow });
+        const { emit }: WindowEvents = await import("@tauri-apps/api/event");
+        await emit("pinyin-page-matching-changed", { origin: pinyinWindow });
       } catch { /* No native event bus in published pages. */ }
     }, msg("toast-pinyin-save-failed"));
 }
