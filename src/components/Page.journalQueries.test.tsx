@@ -11,7 +11,7 @@ import { setGraphMeta } from "../graphSession";
 import { agendaQuery, agendaTql, agendaDaysAhead, requestBlockReferences, setAgendaDaysAhead, setBlockReferencesRequest } from "../ui";
 import type { GraphMeta, PageRead } from "../types";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { installKeybindings } from "../keybindings";
 import { locateSectionsPages } from "../journalSections";
 import * as cut from "../cut";

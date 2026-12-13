@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { backend } from "../../backend";
 import { bumpGraphEpoch, graphEpoch } from "../../graphSession";
 import { applyGraphAnswers } from "../../graphAnswers";
-import { sharedQueryResult } from "../../queryResultCache";
+import { sharedQueryResult } from "../../query/queryResultCache";
 import { doc, pageByName, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";

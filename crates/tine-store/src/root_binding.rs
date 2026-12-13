@@ -3,6 +3,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tine_files::root_binding::RootBinding;
 
 /// Process-local directory witness for application writers of repository
@@ -10,7 +11,8 @@ use tine_files::root_binding::RootBinding;
 /// writes. Checks remain sequential: a check-to-syscall race is not eliminated.
 pub struct BoundDirectory {
     root: PathBuf,
-    binding: RootBinding,
+    binding: Arc<RootBinding>,
+    label: &'static str,
 }
 
 impl BoundDirectory {
@@ -25,7 +27,23 @@ impl BoundDirectory {
         };
         let binding = RootBinding::new(&root);
         binding.check()?;
-        Ok(Self { root, binding })
+        Ok(Self {
+            root,
+            binding: Arc::new(binding),
+            label: "repository metadata",
+        })
+    }
+
+    pub(crate) fn graph(root: PathBuf, binding: Arc<RootBinding>) -> Self {
+        Self {
+            root,
+            binding,
+            label: "graph root",
+        }
+    }
+
+    pub(crate) fn binding(&self) -> &RootBinding {
+        &self.binding
     }
 
     /// The absolute directory spelling used for its mutation targets.
@@ -40,13 +58,11 @@ impl BoundDirectory {
 
     /// Recheck root identity and the target's lexical and resolved containment.
     pub fn check_path(&self, path: &Path) -> io::Result<()> {
-        crate::model::checked_write_target(
-            &self.root,
-            path,
-            "repository metadata",
-            Some(&self.binding),
-        )
-        .map(drop)
+        self.write_target(path).map(drop)
+    }
+
+    pub(crate) fn write_target(&self, path: &Path) -> io::Result<crate::model::WriteTarget> {
+        crate::model::checked_write_target(&self.root, path, self.label, Some(&self.binding))
     }
 }
 

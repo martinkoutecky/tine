@@ -10,12 +10,13 @@
  *  rejects the whole run as `result-too-large`); what it does drop is rows a `sample` removed, and it
  *  reports the pre-sample count as `matched_total`. A family is "cut off" when that count exceeds the
  *  rows it returned, compared BEFORE the host block is taken out of the shown rows. */
-import { backend } from "./backend";
-import { readOwned, type Owner } from "./owned";
+import { backend } from "../backend";
+import { readOwned, type Owner } from "../owned";
 import { sharedQueryResult } from "./queryResultCache";
-import { withoutHostBlock, resultTruncated, type BothFamilies } from "./query";
-import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult, ViewSettings } from "./query";
-import type { RefGroup, Served } from "./types";
+import { withoutHostBlock, resultTruncated, type BothFamilies } from "./queryMacroSupport";
+import type { Anchor, Diagnostic, ExecutionContext, Query, QueryResult } from "./queryIr";
+import type { ViewSettings } from "./queryView";
+import type { RefGroup, Served } from "../types";
 
 const note = (diagnostics: Diagnostic[] | undefined): string | null => {
   const live = (diagnostics ?? []).filter((d) => !d.disabled);

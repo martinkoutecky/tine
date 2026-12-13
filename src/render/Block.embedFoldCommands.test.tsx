@@ -23,7 +23,7 @@ import { resolveBlockBatched } from "../resolveBatch";
 import { embedHostSource } from "../components/macroFold";
 import type { ParsedQuery, Source } from "../query/queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { current } from "../navigation";
 

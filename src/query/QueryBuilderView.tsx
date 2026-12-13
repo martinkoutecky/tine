@@ -40,7 +40,7 @@ import {
   type AnchorPrompt,
   type RegistryAccess,
 } from "./QuerySheet";
-import { sharedQueryResult } from "../queryResultCache";
+import { sharedQueryResult } from "./queryResultCache";
 import { answerCurrent, tick, type Stamp } from "../changeKeys";
 import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";

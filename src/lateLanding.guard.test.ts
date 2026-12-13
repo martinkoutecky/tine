@@ -194,7 +194,7 @@ const OWNER_PARAM_HELPERS = new Set([
   "src/document/workingSet.ts#admitPageFile",
   "src/journalFeedRead.ts#readJournalFeedWindow",
   "src/guide.ts#markGuideAnnounced",
-  "src/queryTwin.ts#bothFamilies",
+  "src/query/queryTwin.ts#bothFamilies",
 ]);
 
 function functionName(node: ts.Node): string {
