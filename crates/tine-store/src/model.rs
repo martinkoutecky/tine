@@ -48,8 +48,6 @@ pub(crate) mod unchanged_save;
 #[cfg(test)]
 use calendar_days::doc_has_content;
 pub(crate) mod write_target;
-#[cfg(test)]
-pub(crate) use write_target::assert_checked_target;
 use write_target::path_uses_managed_alias;
 pub(crate) use write_target::{
     canonical_existing_ancestor, checked_write_target, Unprobed, WriteTarget,

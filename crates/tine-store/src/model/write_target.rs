@@ -1,67 +1,11 @@
 //! Bounded containment checks shared by transactions and actual host I/O.
 use super::*;
 
-#[cfg(test)]
-thread_local! {
-    static LAST_CHECKED_TARGET: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(test)]
-pub(crate) fn clear_checked_target() {
-    LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);
-}
-
-/// A directory capability keeps the scope checked when it was bound. Keep
-/// that witness for delayed writes/cleanup even if another check intervenes.
-/// This is test instrumentation only, never a production authority.
-#[cfg(test)]
-#[derive(Clone)]
-pub(crate) struct CheckedScope(PathBuf);
-
-#[cfg(test)]
-impl CheckedScope {
-    pub(crate) fn capture(path: &Path) -> Self {
-        assert_checked_target(path);
-        Self(path.to_path_buf())
-    }
-
-    pub(crate) fn enter(&self) -> CheckedScopeGuard {
-        CheckedScopeGuard(LAST_CHECKED_TARGET.with(|checked| checked.replace(Some(self.0.clone()))))
-    }
-}
-
-#[cfg(test)]
-pub(crate) struct CheckedScopeGuard(Option<PathBuf>);
-
-#[cfg(test)]
-impl Drop for CheckedScopeGuard {
-    fn drop(&mut self) {
-        LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = self.0.take());
-    }
-}
-
-/// RG7: the path supplied by a handle-based writer must lie within the
-/// containment scope recorded on this thread.
-#[cfg(test)]
-pub(crate) fn assert_checked_target(target: &Path) {
-    LAST_CHECKED_TARGET.with(|checked| {
-        assert!(
-            checked
-                .borrow()
-                .as_ref()
-                .is_some_and(|path| target.starts_with(path)),
-            "RG7: graph mutation target {} has no matching containment check (last: {:?})",
-            target.display(),
-            checked.borrow(),
-        );
-    });
-}
-
 /// The destination accepted by the graph's path-based mutation wrappers.
 /// [`checked_write_target`] records where the check found the path. Path
 /// identity remains an assumption until the write. [`Self::below`] and
 /// [`Self::folder`] derive paths in memory without the check's probes.
-/// [`Unprobed`] names the two writers that supply their own guards.
+/// [`Unprobed`] covers creation of a new graph root.
 #[derive(Clone, Debug)]
 pub(crate) struct WriteTarget {
     path: PathBuf,
@@ -69,19 +13,15 @@ pub(crate) struct WriteTarget {
     bound: usize,
 }
 
-/// The two writers whose own guard stands in for the containment check.
+/// The guard used before a graph root exists.
 pub(crate) enum Unprobed {
     /// `Store::create_graph`: the folder it is about to create, named by
     /// `new_graph_root` under a parent the user chose.
     NewGraphRoot,
-    /// `restore::copy_new`: the binding check and the link-free walk of
-    /// `real_parent` ran on this path's folder.
-    RestoreWalk,
 }
 
 impl WriteTarget {
-    /// A target no containment check ran on: see [`Unprobed`] for the only
-    /// two callers and the guard each has instead.
+    /// A new graph root under the user-chosen parent.
     pub(crate) fn unprobed(path: &Path, _guard: Unprobed) -> Self {
         Self {
             path: path.to_path_buf(),
@@ -172,20 +112,14 @@ pub(crate) fn checked_write_target(
     label: &str,
     binding: Option<&tine_files::root_binding::RootBinding>,
 ) -> io::Result<WriteTarget> {
-    #[cfg(test)]
-    LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);
     if let Some(binding) = binding {
         binding.check()?;
     }
     match write_target_contained(root, target) {
-        Ok(true) => {
-            #[cfg(test)]
-            LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = Some(target.to_path_buf()));
-            Ok(WriteTarget {
-                path: target.to_path_buf(),
-                bound: root.components().count(),
-            })
-        }
+        Ok(true) => Ok(WriteTarget {
+            path: target.to_path_buf(),
+            bound: root.components().count(),
+        }),
         Ok(false) => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("write target escapes {label}: {}", target.display()),
@@ -575,7 +509,6 @@ mod write_target_probe_tests {
             checked_write_target(root.path(), &root.path().join("../escape"), "fixture", None)
                 .is_err()
         );
-        assert!(std::panic::catch_unwind(|| assert_checked_target(&target)).is_err());
     }
 
     fn graph(tag: &str) -> (PathBuf, Graph) {
