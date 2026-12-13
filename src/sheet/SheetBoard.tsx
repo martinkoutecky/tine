@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected } from "../actions";
 import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
@@ -16,7 +16,6 @@ import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { editingId, editingOwner } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
-  cellSurfaceKey,
   addEmptyTagColumn,
   clearSelectedSheetInstance,
   clearEmptyTagColumns,
@@ -87,7 +86,7 @@ export function SheetBoard(props: {
   hostProperties?: readonly [string, string][];
 }): JSX.Element {
   const surfaceId = useContext(SurfaceContext);
-  ownSelectionSurface(cellSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
+  ownSelectionSurface(sheetSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
   /** A query's explicit "No grouping" (the engine's `Cleared`, `group_by === ""`):
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
@@ -886,7 +885,7 @@ function BoardCard(props: {
         }
       >
         <SheetCellContext.Provider value={cell()}>
-          <SurfaceContext.Provider value={cellSurfaceKey(props.ownerId, props.surfaceId)}>
+          <SurfaceContext.Provider value={sheetSurfaceKey(props.ownerId, props.surfaceId)}>
             <Editor id={props.row.id} />
           </SurfaceContext.Provider>
         </SheetCellContext.Provider>

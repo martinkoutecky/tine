@@ -54,7 +54,8 @@ import {
   flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, linkMouseDown, open, routedPage,
   closePane, currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
   visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
-  type LayoutNode,
+  type LayoutNode, appBackAvailable, dispatchAppBack,
+  createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
 } from "./navigation";
 import { pageTarget, type PdfRoute, type QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
@@ -112,8 +113,6 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClas
 import { paneSel, samePaneTarget } from "./paneSelect";
 import { SurfaceContext } from "./render";
 import { endEdit } from "./editorController";
-import { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler } from "./androidBack";
-import { appBackAvailable, dispatchAppBack } from "./appBack";
 import { installEdgeSwipe } from "./edgeSwipe";
 import { createSafeCloseCoordinator } from "./safeClose";
 import { leaveAllSeenPages } from "./seen/seenState";
@@ -635,7 +634,7 @@ export function App(): JSX.Element {
   // into the backend log so a remote "bad startup" is diagnosable in one file.
   onMount(() => void initDebug());
 
-  // ONE Back ladder (src/appBack.ts) serves both Back gestures: Android's
+  // ONE Back ladder (src/navigation/appBack.ts) serves both Back gestures: Android's
   // native SafeBack listener (below) and the iOS left-edge swipe (installed
   // after it).  A drawer/transient is never represented by synthetic history;
   // route history remains the fallback.

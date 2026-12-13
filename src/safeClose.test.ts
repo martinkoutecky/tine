@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AndroidRootClosePhase, createAndroidRootCloseCoordinator } from "./androidBack";
+import { AndroidRootClosePhase, createAndroidRootCloseCoordinator } from "./navigation/androidBack";
 import { createSafeCloseCoordinator, type SafeCloseDeps } from "./safeClose";
 import type { DiscardReason } from "./backend";
 

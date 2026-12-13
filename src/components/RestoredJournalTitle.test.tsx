@@ -11,7 +11,7 @@ import { mockBackend } from "../mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../paneContext";
 import type { Route } from "../routeTypes";
-import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../session";
+import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "../navigation/session";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
 import { applySidebarSession, rightSidebar } from "../ui";

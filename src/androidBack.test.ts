@@ -5,7 +5,7 @@ import {
   installAndroidBackHandler,
   type AndroidBackDispatchDeps,
   type AndroidBackListener,
-} from "./androidBack";
+} from "./navigation/androidBack";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -77,7 +77,7 @@ describe("GH #161 Android SafeBack owner", () => {
   it("hands a safely prepared root close to Tauri's installed process exit API", async () => {
     // master cb7a10fd3/b3bdcb36f: plugin:app has no exit command on the Rust
     // side, so `invoke("plugin:app|exit")` never closed the app.
-    const { exitAndroidActivity } = await import("./androidBack");
+    const { exitAndroidActivity } = await import("./navigation/androidBack");
     const exit = vi.fn(async (_code?: number) => {});
 
     await exitAndroidActivity(async () => ({ exit }));

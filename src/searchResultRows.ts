@@ -3,16 +3,16 @@ import { createStore, reconcile } from "solid-js/store";
 import type { QueryHit } from "./types";
 import { bindingIdentity } from "./binding";
 import { graphEpoch } from "./graphSession";
-import { blockDtoExternalId } from "./blockIdentity";
+import { blockDtoAuthoredId } from "./blockIdentity";
 import { adoptResults, resultTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
 
 /** Runtime ids may be positional after an external reparse. Prefer authored
  * identity; unchanged anonymous rows retain their content within the exact file. */
 export function searchHitKey(hit: QueryHit): string {
   if (hit.entity === "page") return JSON.stringify(["page", hit.page.kind, hit.page.path ?? hit.page.name]);
-  const authored = hit.block.properties?.some(([key, value]) => key.trim().toLowerCase() === "id" && value.trim());
-  return JSON.stringify(["block", hit.kind, hit.path ?? hit.page, authored
-    ? ["id", blockDtoExternalId(hit.block)]
+  const authoredId = blockDtoAuthoredId(hit.block);
+  return JSON.stringify(["block", hit.kind, hit.path ?? hit.page, authoredId !== null
+    ? ["id", authoredId]
     : ["text", hit.block.raw, hit.block.breadcrumb ?? []]]);
 }
 

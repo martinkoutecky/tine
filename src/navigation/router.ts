@@ -28,7 +28,7 @@ import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeSc
 import {
   moveTabOutOfGroup as treeMoveOutOfGroup, moveTabSubtree, removeTabPromoting,
   rootSlot, setTabCollapsed as treeSetCollapsed, settleTabTree,
-} from "../tabTree";
+} from "./tabTree";
 
 /** One logical page plus its optional concrete graph-relative file owner. */
 
@@ -63,7 +63,7 @@ export interface Tab {
   pos: number;
   pinned: boolean;
   /** The tab this one is nested under (same pane), or null for a root. The tab
-   *  array is the tree in depth-first order (T1/T2, src/tabTree.ts). */
+   *  array is the tree in depth-first order (T1/T2, src/navigation/tabTree.ts). */
   parent: string | null;
   /** Hides this tab's descendants in the sidebar Tabs list only (GH #704). */
   collapsed: boolean;

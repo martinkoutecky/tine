@@ -19,7 +19,7 @@ import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
   resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
-  rewritePagesAcrossPanes, open,
+  rewritePagesAcrossPanes, open, hasRestoredSession,
 } from "./navigation";
 import { pageTarget, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./routeTypes";
 import { localDayKey, setJournalFormats } from "./journal";
@@ -38,7 +38,6 @@ import { endEdit } from "./editorController";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
 import { openConfiguredHomePage } from "./homePage";
-import { hasRestoredSession } from "./session";
 import { isPublishedExport } from "./publishedBackend";
 import { clearWorkspaces } from "./workspaces";
 import { reportUiFailure } from "./uiFailure";
