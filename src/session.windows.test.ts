@@ -12,7 +12,7 @@ import {
   type ParsedWindow,
   type PersistedSession,
   type WindowGeometry,
-} from "./session";
+} from "./navigation/session";
 import { applySidebarSession } from "./ui";
 import { createWindowLayout, dropWindowLayout, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";

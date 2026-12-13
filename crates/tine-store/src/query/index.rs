@@ -18,13 +18,13 @@
 //! changed), never O(pages in the graph); a text-only edit reads no property
 //! rows at all. A registry never built is built whole, once, on first use.
 
-use crate::model::persistent::{Map as SharedMap, Pages};
+use crate::model::persistent::Pages;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use tine_base::format::Format;
+use tine_base::{format::Format, persistent::Map as SharedMap};
 use tine_config::Config;
 use tine_core::query::atom::{AtomFormat, ParseConfig};
 use tine_core::query::registry::{
@@ -249,7 +249,7 @@ struct Postings {
 /// The pages holding one key. Persistent, so one page joining or leaving a
 /// popular key's set copies O(log holders) nodes, never every holder's path
 /// (I-25; exemplar model/persistent.rs).
-pub(super) type PathSet = crate::model::persistent::Map<String, ()>;
+pub(super) type PathSet = SharedMap<String, ()>;
 
 impl Postings {
     fn get(&self, key: &str) -> Option<&PathSet> {

@@ -1,11 +1,10 @@
 import { backend } from "./backend";
 import { captureBinding } from "./binding";
-import { blockLink, isTineLinkId, pageLink } from "./deepLinks";
 import { authoredBlockId } from "./document";
 import { editingId } from "./editorController";
 import type { CurrentPage } from "./ipc.gen";
 import { ownedWhen, readOwned, readOwnedResource } from "./owned";
-import { current as currentRouter, routedPage } from "./navigation";
+import { blockLink, isTineLinkId, pageLink, current as currentRouter, routedPage } from "./navigation";
 import { activeElement, activeWindowId } from "./windowRealm";
 
 /** Snapshot the most recently focused graph window's active pane, whether or not

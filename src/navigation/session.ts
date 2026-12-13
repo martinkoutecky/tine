@@ -1,22 +1,24 @@
-import { msg, t, renderEnglish } from "./i18n";
-import { reportUiFailure } from "./uiFailure";
-import { backend } from "./backend";
-import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./query";
-import { parseBlockPos, type QueryRoute } from "./routeTypes";
-import { blockPositionRef } from "./document";
-import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "./owned";
-import { dismissToast, pushToastUnique } from "./toasts";
-import { isSinglePaneShell } from "./viewportClass";
+import { msg, t, renderEnglish } from "../i18n";
+import { reportUiFailure } from "../uiFailure";
+import { backend } from "../backend";
+import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "../query";
+import { parseBlockPos, type QueryRoute } from "../routeTypes";
+import { blockPositionRef } from "../document";
+import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
+import { dismissToast, pushToastUnique } from "../toasts";
+import { isSinglePaneShell } from "../viewportClass";
+import { installSessionPersistence } from "../sessionPersistence";
+import { mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab } from "./router";
 import {
-  installSessionPersistence, mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab, allPaneIds,
+  allPaneIds,
   feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
-} from "./navigation";
-import { normalizeQueryPresentation } from "./queryRoutePatch";
-import type { Route } from "./routeTypes";
-import type { WindowGeometry } from "./ipc.gen";
-import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "./ui";
-import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "./windowRealm";
+} from "./panes";
+import { normalizeQueryPresentation } from "../queryRoutePatch";
+import type { Route } from "../routeTypes";
+import type { WindowGeometry } from "../ipc.gen";
+import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "../ui";
+import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";
 
 export type PersistedLayoutNode =
   | {
@@ -50,7 +52,7 @@ export interface PersistedSession extends PaneSnapshot {
 
 /** A saved window rectangle in logical pixels. The native side re-places it
  * on the monitors present at restore (src-tauri/src/workspace_windows.rs). */
-export type { WindowGeometry } from "./ipc.gen";
+export type { WindowGeometry } from "../ipc.gen";
 
 /** One saved workspace window: its own pane tree (pane ids unique across the
  * whole session), focused pane and last native rectangle. */
@@ -766,7 +768,7 @@ export async function restoreSession(): Promise<void> {
     try {
       if (!initializeRegistry) return;
       restoreEvidence = { owner, snapshot: sessionSnapshotToken(), intent: intentToken(), present: restoredSessionPresent, workspaceId: restoredWorkspaceId };
-      const { initializeWorkspaces } = await import("./workspaces");
+      const { initializeWorkspaces } = await import("../workspaces");
       if (!owner()) return;
       await initializeWorkspaces();
     } catch (error) {
@@ -775,8 +777,9 @@ export async function restoreSession(): Promise<void> {
   }
 }
 
-installSessionPersistence({
-  schedule: scheduleSessionSave,
-  flush: flushSession,
-  restore: restoreSession,
-});
+/** Loading the workspace registry connects the router and UI to the same store. */
+export function installWorkspacePersistence() {
+  const store = { schedule: scheduleSessionSave, flush: flushSession, restore: restoreSession };
+  installSessionPersistence(store);
+  return store;
+}
