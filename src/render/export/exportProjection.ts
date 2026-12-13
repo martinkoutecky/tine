@@ -4,7 +4,21 @@
 import { COMMENT_QUOTE_KEY, isCommentBlock, isCommentPresentationKey, authorOf, commentDateOf } from "../../comments/comments";
 import { blockRegions, editBlock } from "../parse";
 import { t } from "../../i18n/index";
-import type { ExportNode } from "./exportText";
+import type { ExportNode, MaxDepth } from "./exportText";
+
+/** Project a fixed selection and its serializer limit. Group labels take one
+ * extra level. Index candidates once, on the first finite grouped depth. */
+export function exportDepthProjection(nodes: ExportNode[], grouped = false) {
+  let candidates: ExportNode[][] | undefined;
+  return (level: MaxDepth = "all") => {
+    if (!grouped || level === "all") return { nodes, maxDepth: level };
+    const groups = candidates ??= nodes.map(group => referenceExportCandidates(group.children));
+    return {
+      nodes: nodes.map((group, i) => ({ ...group, children: referenceExportAtDepth(groups[i], level) })),
+      maxDepth: level + 1,
+    };
+  };
+}
 
 /** Ordered candidates for a reference group's depth cutoff. O(source subtree). */
 export function referenceExportCandidates(roots: ExportNode[]): ExportNode[] {
