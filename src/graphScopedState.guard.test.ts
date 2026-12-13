@@ -342,7 +342,7 @@ describe("graph-scoped UI state (I-20)", () => {
     // createGraphResource keys on graphEpoch itself (src/graphResource.ts).
     expect(calendar).toMatch(/createGraphResource\(\s*\(\) => \(open\(\) \? changed\("journals"\) : null\)/);
     expect(calendar).toMatch(/readOwned\(owner, backend\(\)\.journalContentDays\(\)\)/);
-    const session = readFileSync("src/session.ts", "utf8");
+    const session = readFileSync("src/navigation/session.ts", "utf8");
     expect(session).toMatch(/function sessionSnapshotToken\(\): string \{\s*return JSON\.stringify\(buildPersistedSession\(\),/);
     expect(session).toMatch(/const initialSession = sessionSnapshotToken\(\)/);
     expect(session).toMatch(/const mayApply = \(\) => owner\(\) && sessionSnapshotToken\(\) === initialSession && intentToken\(\) === initialIntent/);

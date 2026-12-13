@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parsePersistedSession } from "./session";
+import { parsePersistedSession } from "./navigation/session";
 import { routeTitle, sameRoute } from "./navigation/router";
 
 // og 8c: the Conflicts overview is an ordinary tab route: it is titled,

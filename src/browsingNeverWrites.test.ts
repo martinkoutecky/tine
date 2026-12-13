@@ -15,7 +15,7 @@ import { expectNoPageWrites, spyPageWrites } from "./pageWrites.test.support";
 import { doc, setDoc } from "./document/model";
 import { current, open } from "./navigation";
 import { resetTabsToJournals, resolveRouteBlock } from "./navigation/router";
-import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./session";
+import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./navigation/session";
 import { applySidebarSession, rightSidebar } from "./ui";
 
 const RAW = { a: "alpha", b: "beta", c: "gamma (child of beta)" } as const;

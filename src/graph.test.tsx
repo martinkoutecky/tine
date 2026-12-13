@@ -201,7 +201,7 @@ async function loadHarness(
   vi.doMock("./platform", () => ({ isMobile: () => platform !== "desktop", platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
-  vi.doMock("./session", () => ({ hasRestoredSession: vi.fn(() => false) }));
+  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
   vi.doMock("./editorController", () => ({ endEdit: vi.fn() }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
@@ -1195,7 +1195,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     if (switching) await harness.loadGraphPath(META.root);
     await settle();
     harness.openPageTarget.mockClear();
-    const { hasRestoredSession } = await import("./session");
+    const { hasRestoredSession } = await import("./navigation/session");
     vi.mocked(hasRestoredSession).mockReturnValue(true);
     await harness.loadGraphPath(switching ? "/tmp/other-graph" : META.root);
     await settle();
