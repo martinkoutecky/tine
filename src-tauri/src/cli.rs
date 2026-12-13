@@ -736,6 +736,7 @@ pub(crate) fn dispatch() -> Option<i32> {
     let argv = std::env::args_os().collect::<Vec<_>>();
     // Before the parse: clap's usage lines and every later hint print one name.
     tine_owner::set_command_name(argv.first().map(std::ffi::OsString::as_os_str));
+    #[cfg(windows)]
     prepare_console_if_needed(&argv);
     let cli = match parse_as(tine_owner::command_name(), &argv) {
         Ok(cli) => cli,
@@ -989,44 +990,25 @@ pub(crate) fn launch_request_env() -> LaunchRequest {
     launch_request(&argv, &cwd)
 }
 
-/// A GUI-subsystem Windows binary has no console; attach the parent's so
-/// `--help`, `doctor` and `export` can print. GUI launches never attach.
+#[cfg(any(windows, test))]
+fn needs_headless_console(argv: &[OsString]) -> bool {
+    let cli = std::cell::LazyCell::new(<Cli as clap::CommandFactory>::command);
+    argv.iter()
+        .skip(1)
+        .any(|argument| match argument.to_string_lossy().as_ref() {
+            "--debug" | "--capture" => false,
+            "help" => true,
+            arg if arg.starts_with('-') => true,
+            arg => cli
+                .find_subcommand(arg)
+                .is_some_and(|cmd| !matches!(cmd.get_name(), "open" | "capture")),
+        })
+}
+
+/// Attach the parent's console so headless commands can print.
 #[cfg(target_os = "windows")]
 fn prepare_console_if_needed(argv: &[OsString]) {
-    let headless = argv.iter().skip(1).any(|argument| {
-        let argument = argument.to_string_lossy();
-        let gui_flag = matches!(argument.as_ref(), "--debug" | "--capture");
-        matches!(
-            argument.as_ref(),
-            "help"
-                | "version"
-                | "export"
-                | "doctor"
-                | "serve"
-                | "status"
-                | "page"
-                | "block"
-                | "journal"
-                | "refs"
-                | "ref"
-                | "embed"
-                | "search"
-                | "query"
-                | "pages"
-                | "add"
-                | "edit"
-                | "prop"
-                | "move"
-                | "delete"
-                | "run"
-                | "-h"
-                | "--help"
-                | "-v"
-                | "-V"
-                | "--version"
-        ) || (argument.starts_with('-') && !gui_flag)
-    });
-    if headless {
+    if needs_headless_console(argv) {
         // SAFETY: AttachConsole takes no pointer; failure (no parent console) is ignored.
         unsafe {
             windows_sys::Win32::System::Console::AttachConsole(
@@ -1035,9 +1017,6 @@ fn prepare_console_if_needed(argv: &[OsString]) {
         }
     }
 }
-
-#[cfg(not(target_os = "windows"))]
-fn prepare_console_if_needed(_: &[OsString]) {}
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

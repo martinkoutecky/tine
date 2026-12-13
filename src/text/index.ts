@@ -11,4 +11,4 @@ export { commentEditorHide } from "./commentProperties";
 export { OUTLINE_MAX_SOURCE_CHARS, type OutlineNode, outlineDepth, outlineMaxDepth, parseOutline, pastedPlainBlocks } from "./outline";
 export { nextMarker, setMarker } from "./marker";
 export { type RepMode, cycleMarkerSmart, markerLabelClickable, parseRepeater, planningTimestamp, scheduleParts, toggleMarkerLabel, toggleTaskDone } from "./repeat";
-export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter, killLineBefore, killWordBackward, killWordForward, setPriority, toggleInlineFormat, toggleWrap, trimBlockTrailingSpace, videoPasteMacro, wordBackward, wordForward, wrapLink } from "./format";
+export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter, killLineBefore, killWordBackward, killWordForward, setPriority, toggleInlineFormat, toggleWrap, trimBlockTrailingSpace, wordBackward, wordForward, wrapLink } from "./format";
