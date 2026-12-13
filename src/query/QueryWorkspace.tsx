@@ -1,6 +1,6 @@
 import { imeOwnsKey, shortcutKey } from "../shortcutKey";
 import { createMembershipResource } from "../resultMembership";
-import { createSearchResultRows } from "../searchResultRows";
+import { createSearchResultRows } from "./searchResultRows";
 import {
   For,
   Match,
@@ -54,15 +54,15 @@ import type {
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { createQueryRegistryAccess } from "./QueryBuilderView";
 import { QueryDisplay } from "./QueryDisplay";
-import { queryRecordColumns } from "../queryResultColumns";
+import { queryRecordColumns } from "./queryResultColumns";
 import { QueryResultsSelection } from "./QueryResultsSelection";
-import { sharedQueryResult } from "../queryResultCache";
+import { sharedQueryResult } from "./queryResultCache";
 import type { ExecutionContext } from "./queryIr";
 import { SourceTaskCheckbox } from "../render/SourceTaskCheckbox";
 import { formatQueryMacro } from "../text";
 import { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 import { PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY, type BothFamilies } from "./queryMacroSupport";
-import { bothFamilies } from "../queryTwin";
+import { bothFamilies } from "./queryTwin";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { createAnswerDay } from "../journal";
@@ -75,7 +75,7 @@ import { blockDtoExternalId } from "../blockIdentity";
 import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage, sourceFormatForPage } from "../document";
 import { authoredBlockExcerpt } from "../render/block";
 import { searchResultsOpenInThisTab } from "../navSettings";
-import { steppedResultIndex } from "../resultNavigation";
+import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
 import { readLatestOr, readOr } from "../resourceRead";

@@ -20,7 +20,7 @@ import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "./query
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { searchFilter, taskFilter } from "./queryBuilder";
 import { readEdnOptions } from "./edn";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { bumpGraphEpoch } from "../graphSession";
 import { QueryMacro } from "./QueryMacro";
 import * as blockRender from "../render/block";

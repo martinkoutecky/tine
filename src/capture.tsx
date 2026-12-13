@@ -24,7 +24,8 @@ import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
-import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "./actions";
+import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+  installMiddleClickPasteGuard } from "./actions";
 import { bindingAlternatives } from "./shortcutBindings";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
@@ -55,8 +56,6 @@ import "./lsShimInstall";
 import "./styles/inter.css";
 import "@fontsource-variable/noto-emoji/wght.css";
 import { installEditableEmojiPlatform } from "./editableEmoji";
-import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
-import { installMiddleClickPasteGuard } from "./middleClickPaste";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
 import "./styles/capture.css";

@@ -13,13 +13,10 @@ pub(super) fn read_local_image(
         return Err("local-file images are disabled".into());
     }
     let p = std::path::Path::new(path);
-    let ext_ok = matches!(
-        p.extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
-            .as_deref(),
-        Some("png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "bmp" | "ico" | "avif" | "apng")
-    );
+    let ext_ok = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| tine_base::media_mime::from_extension(e).starts_with("image/"));
     if !ext_ok {
         return Err("not an image file".into());
     }

@@ -8,7 +8,7 @@ import {
   scrollHome,
   startEdgeAutoscroll,
   viewportPoint,
-} from "./edgeAutoscroll";
+} from "./actions/edgeAutoscroll";
 
 // jsdom has no layout: a scroller is a div whose geometry and scrollTop are
 // stubbed, and `elementFromPoint` answers from that geometry. Frames are driven

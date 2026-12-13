@@ -128,7 +128,7 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_android_clipboard_image(
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {

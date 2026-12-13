@@ -140,6 +140,13 @@ export { activePane, installPaneFocusTracking } from "./panes";
 export { installMouseHistory } from "./mouseHistory";
 export { resolvePageTarget };
 export { scheduleSessionSave } from "../sessionPersistence";
+export { decodeNavIntent, navDirectionForKey, type NavDirection } from "./navProtocol";
+export { openJournalDay, openJournalsFromClick, openTodayInSidebar, readJournalTarget } from "./journalsNavigation";
+export { requestAppQuit } from "./appQuit";
+export { observeViewportWindow } from "./viewportWindow";
+export { installSessionActivity } from "./sessionActivity";
+export { createSafeCloseCoordinator } from "./safeClose";
+export { subscribeCurrentPage } from "./currentPage";
 export {
   applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, hasRestoredSession,
   installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId,
@@ -152,4 +159,4 @@ export { blockLink, graphLink, isTineLinkId, pageLink, parseAppRoute, parseTineL
 
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
 export { type PaneRouter, type PaneSnapshot, type Tab, flushSession, makeQueryRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
-export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";
+export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

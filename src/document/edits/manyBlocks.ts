@@ -4,15 +4,13 @@ import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, scopedVisibleOrder } from "../tree";
 import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
-import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { endEdit, editingId } from "../../editorController";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
 import { formatForBlock } from "../model";
-import { pushUndo } from "../history";
 import { cycleMarkerSmart } from "../../text";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../../ui";
-import { markDirty } from "../host/wiring";
 import { pushToast } from "../../toasts";
 
 // Writes over a list of blocks. The block selection that usually supplies the
@@ -27,8 +25,7 @@ export function cycleTasks(selected: readonly string[]): boolean {
   if (!ids.length || ids.some((id) => !blockWritable(id))) return false;
 
   const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
-  pushUndo("cycle-task-sel", pages);
-  editPages(pages, (state) => {
+  commitBlockEdit("cycle-task-sel", pages, () => editPages(pages, (state) => {
     for (const id of ids) {
       const node = state.byId[id];
       if (!node) continue;
@@ -39,9 +36,7 @@ export function cycleTasks(selected: readonly string[]): boolean {
         format, enabled: timetrackingEnabled(), withSeconds: logbookWithSecondSupport(),
       }).raw);
     }
-  });
-  // No block changes page: one independent edit per page (STEP3 §8).
-  for (const page of pages) markDirty(page, "save-block");
+  }));
   return true;
 }
 
@@ -98,11 +93,10 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const change = outlineChange({ verb: "delete", keys: ids }, pages);
   if ("refused" in change) return null;
   const notice = prepareReferenceChangeNotice(ids, true);
-  pushUndo(notice.tag, pages);
-  applyOutlineChange(change);
-  const ed = editingId();
-  if (ed && !doc.byId[ed]) endEdit("delete-selection");
-  markOutlineDirty(change);
+  commitOutlineChange(change, notice.tag, pages, undefined, () => {
+    const ed = editingId();
+    if (ed && !doc.byId[ed]) endEdit("delete-selection");
+  });
   return notice;
 }
 
@@ -157,11 +151,8 @@ export function setHeadings(ids: readonly string[], state: HeadingState): boolea
     .filter((change) => change.raw !== doc.byId[change.id].raw);
   if (!changes.length) return true;
   const pages = [...new Set(changes.map((change) => change.page))];
-  pushUndo("heading-selection", pages);
-  editPages(pages, (stateDoc) => {
+  commitBlockEdit("heading-selection", pages, () => editPages(pages, (stateDoc) => {
     for (const change of changes) writeRaw(stateDoc, change.id, change.raw);
-  });
-  // No block changes page: one independent edit per page (STEP3 §8).
-  for (const page of pages) markDirty(page, "save-block");
+  }));
   return true;
 }

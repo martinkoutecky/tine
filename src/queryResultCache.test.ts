@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetSharedQueryResultsForTests, sharedQueryResult } from "./queryResultCache";
+import { resetSharedQueryResultsForTests, sharedQueryResult } from "./query/queryResultCache";
 
 afterEach(resetSharedQueryResultsForTests);
 

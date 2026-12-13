@@ -835,7 +835,7 @@ fn list_installed_plugins_at(
 /// Read one installed wasm from app-owned plugin storage. Unsafe id/version,
 /// missing, oversized (>8 MiB), unreadable or invalid wasm returns a string
 /// error; this checks neither enabled state nor the package hash.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) fn read_plugin_entry(
     id: String,
     version: String,

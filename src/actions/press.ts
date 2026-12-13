@@ -2,7 +2,7 @@ import { BLOCK_SURFACE_ATTR } from "../render/blockSurface";
 import { isHTMLElementNode } from "../windowRealm";
 // Controls keep their own gesture. Entering edit first can remove them before click.
 const CONTROLS = [
-  "a, button, input, textarea, select",
+  "a, button, input, textarea, select, [contenteditable='true']",
   "video, audio, iframe, details, summary",
   '[data-block-editor="cm6"], .block-ref, .block-controls, .embed-block, .ref-block',
   // An inert opening-text checkbox is part of the text.
@@ -11,11 +11,15 @@ const CONTROLS = [
   ".inline-image-wrap, .media-embed-wrap, .embed-iframe-wrap",
   ".query-collapse, .query-title-editable, .query-page, .query-crumb, .qt-page, .query-table th",
 ].join(", ");
-const SHEET_CONTROLS = `${CONTROLS}, [contenteditable='true']`;
 
 function controlInHost(e: MouseEvent, selector: string): boolean {
-  const control = (e.target as Element | null)?.closest?.(selector);
-  return !!control && (e.currentTarget as Element).contains(control);
+  const host = e.currentTarget as Element;
+  const target = e.target as Element | null;
+  if (!target || !host.contains(target)) return false;
+  for (let el: Element | null = target; el && el !== host; el = el.parentElement) {
+    if (el.matches?.(selector)) return true;
+  }
+  return false;
 }
 
 // A native scrollbar's hit target is its scroll container, not an interactive
@@ -58,8 +62,7 @@ export function takeTextPress(e: MouseEvent,
   // the surface before its own click could run (GH #619). `FloatingPortal`
   // severs that chain; this is the second line, ported from master 2617ff194.
   if (target && !host.contains(target)) return false;
-  const sheet = surface === "grid" || surface === "cell" || surface === "nested-cell";
-  if (sheet ? sheetControlAt(e) : controlInHost(e, CONTROLS)) return false;
+  if (controlInHost(e, CONTROLS)) return false;
   for (let node = target; node; node = node.parentElement) {
     if (isHTMLElementNode(node) && pressIsOnHorizontalScrollbar(node, e)) return false;
     if (node === host) break;
@@ -75,7 +78,7 @@ export function takeTextPress(e: MouseEvent,
 
 /** Whether a control inside the receiving sheet surface owns the gesture. */
 export function sheetControlAt(e: MouseEvent): boolean {
-  return controlInHost(e, SHEET_CONTROLS);
+  return controlInHost(e, CONTROLS);
 }
 
 /** Sidebar form controls keep their press instead of reordering their row. */

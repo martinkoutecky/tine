@@ -1,5 +1,5 @@
-import { isElementNode, listen, onEachWindow } from "./windowRealm";
-import { textFieldOf } from "./actions";
+import { isElementNode, listen, onEachWindow } from "../windowRealm";
+import { textFieldOf } from "./keys";
 
 // Linux middle-click (PRIMARY) paste belongs to the editable you middle-click.
 // WebKitGTK pastes on EVERY middle-button release into the focused frame's

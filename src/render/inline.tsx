@@ -15,10 +15,9 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { assetRelPath, extOf, mediaKind } from "../media";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { assetRelPath, isOgOrgPageRefImageTarget, isPdfTarget, mediaKind } from "../media";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
-import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
@@ -142,26 +141,11 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   );
 }
 
-// OG @ 6e7afa8eb: `show-link?` accepts Org local assets (`^[./]*assets`) or a
-// media extension (components/block.cljs:989-1011; graph_parser/config.cljs:18-21;
-// graph_parser/config.cljs:66-68; frontend/config.cljs:116-127). Its Page_ref
-// branch deliberately keeps only pdf/mp4/ogg/webm out of image-link
-// (components/block.cljs:1135-1159). Keep the original extension sets and the
-// query/fragment-at-end rule instead of treating every Page_ref as an image.
-const OG_ORG_PAGE_REF_MEDIA_SUFFIX = /\.(?:gif|svg|jpeg|ico|png|jpg|bmp|webp|mp3|ogg|mpeg|wav|m4a|flac|wma|aac|mp4|webm|mov|flv|avi|mkv)(?:\?[^#]*)?(?:#.*)?$/i;
-const OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS = new Set(["pdf", "mp4", "ogg", "webm"]);
-
 /** OG `search-link-cp` (block.cljs:1082-1101): Org `[[Page][label]]` and Markdown
  * `[label](Page)` parse as a bare search target, and a target without a `.` is a
  * page reference, unless it is blank, an anchor (`#x`, `*x`) or a block ref. */
 function isBareSearchTarget(v: string): boolean {
   return !!v.trim() && v[0] !== "#" && (v[0] !== "*" || v.endsWith("*")) && !v.includes(".");
-}
-
-function isOgOrgPageRefImageTarget(target: string): boolean {
-  const isLocalAsset = /^[./]*assets/.test(target);
-  return (isLocalAsset || OG_ORG_PAGE_REF_MEDIA_SUFFIX.test(target))
-    && !OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS.has(extOf(target));
 }
 
 /** Render a parsed inline run (lsdoc `Inline[]`) to interactive DOM. */
@@ -464,7 +448,7 @@ function renderLink(
       return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
     }
   }
-  const pdf = /\.pdf$/i.test(dest);
+  const pdf = isPdfTarget(dest);
   const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
   if (s.image && (relative || web)) {
     const { width, height } = parseImageMetaBrace(s.metadata);

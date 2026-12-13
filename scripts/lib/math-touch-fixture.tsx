@@ -4,7 +4,7 @@ import { MathView } from "../../src/render/inline";
 import { SheetBoard } from "../../src/sheet/SheetBoard";
 import { setDoc } from "../../src/document/model";
 import { initParser } from "../../src/render/parse";
-import { attachBlockSwipe } from "../../src/blockSwipe";
+import { attachBlockSwipe } from "../../src/actions";
 import "../../src/styles/app.css";
 import "katex/dist/katex.css";
 

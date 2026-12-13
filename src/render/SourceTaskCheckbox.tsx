@@ -18,7 +18,7 @@ import { loadSourcePage } from "../sourcePage";
 import { bindingOwner } from "../owned";
 import { leadingMarker, taskCheckboxState } from "../markers";
 import { pushToast } from "../toasts";
-import { flashTaskToggle } from "../justToggled";
+import { flashTaskToggle } from "../actions";
 import { formatForBlockId, toggleBlockCheckbox } from "./blockParts";
 import { noticeChangedResults, resolveResultRow, type ResultRow } from "../components/queryResultIdentity";
 

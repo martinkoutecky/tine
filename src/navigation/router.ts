@@ -24,7 +24,7 @@ import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
 import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
 import { file, pageTarget, stored, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
-import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "../routeScrollAnchor";
+import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
 import {
   moveTabOutOfGroup as treeMoveOutOfGroup, moveTabSubtree, removeTabPromoting,
   rootSlot, setTabCollapsed as treeSetCollapsed, settleTabTree,

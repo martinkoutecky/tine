@@ -20,7 +20,7 @@ import { blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBl
 import { createQueryFold } from "../components/macroFold";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
-import { queryBlockColumns } from "../queryResultColumns";
+import { queryBlockColumns } from "./queryResultColumns";
 import { startEditing } from "../editorController";
 import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
@@ -56,8 +56,8 @@ import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from 
 import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";
 import type { Format, QueryHit, QueryPublicationRequest, RefGroup, Served } from "../types";
-import { sharedQueryResult } from "../queryResultCache";
-import { bothFamilies } from "../queryTwin";
+import { sharedQueryResult } from "./queryResultCache";
+import { bothFamilies } from "./queryTwin";
 import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";

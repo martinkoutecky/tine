@@ -10,6 +10,9 @@
  * returns the sole selected subtree root, or null for several roots.
  * `topSelected()` returns those selected roots, O(1) cached read; operations
  * that move/delete subtrees or enter an editor use it to address each unit once.
+ * `commandTargetIds(top)` reads the selection (roots when top), else a live edit or
+ * nothing, at the same cost as the selection read. `menuTargetIds(id)` scans the
+ * selected IDs for membership in a multi-selection, otherwise returning [id].
  * `selectionMarkdown()` returns public clipboard Markdown in selected-root
  * order, always including descendants. O(selected subtree bytes);
  * an empty selection returns an empty string; no save or undo side effects.
@@ -56,7 +59,7 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
+  setSelectionHeading, headingTargets, commandTargetIds, menuTargetIds, paneSurface, selectCells } from "./selection";
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
@@ -65,3 +68,11 @@ export { installBindings, matchesCommand, editorCommandFor, eventToBindingString
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
 export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
+export { installTextareaPrimarySelectionGuard, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
+export { installMiddleClickPasteGuard } from "./middleClickPaste";
+export { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll, EDGE_ZONE_PX, PRESS_ZONE_PX } from "./edgeAutoscroll";
+export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
+export { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
+export { bulkCollapseTarget } from "./collapseToggle";
+export { createNearBlockMount } from "./createNearBlockMount";
+export { flashTaskToggle } from "./justToggled";

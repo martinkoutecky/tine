@@ -17,7 +17,7 @@ import type { JSX } from "solid-js";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";

@@ -22,7 +22,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import { editingId, startEditing } from "../editorController";
-import { DRAG_SELECTION_CLASS } from "../dragSelectionGuard";
+import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 vi.mock("../document/host/wiring", () => new Proxy({}, {

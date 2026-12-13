@@ -16,7 +16,7 @@ import { mockGitCommands } from "./mockGit";
 import { mockPageHost } from "./mockPageHost";
 import { createMockCaptureReceipts } from "./mockCaptureReceipts";
 import type { Commands, Highlight } from "./ipc.gen";
-import { SAMPLE_PDF_B64 } from "./sample-pdf";
+import { SAMPLE_PDF_B64 } from "./pdf/sample-pdf";
 import { mockJournalFiles } from "./mockJournalFiles";
 import { checkBrowserHandoff } from "./linkSchemePolicy";
 import { MOCK_ABSENT_METHODS } from "./browserMock";
@@ -224,7 +224,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       const { QueryPrintRefusedError } = await import("./queryPrintRefusal");
       throw new QueryPrintRefusedError("not_applicable", null);
     },
-    async readAsset(name: string, maxBytes: number): Promise<Uint8Array> {
+    async readAsset(name, maxBytes) {
       const bytes = mockAssets[name] ?? (name === "sample.pdf" ? decodeB64(SAMPLE_PDF_B64)
         : name === "voice_memo.wav" ? decodeB64(SILENT_WAV_B64) : new Uint8Array());
       if (bytes.byteLength > maxBytes) throw "asset-too-large";

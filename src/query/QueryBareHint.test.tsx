@@ -16,7 +16,7 @@ import { Block, SurfaceContext } from "../render/BlockView";
 import { setToasts } from "../toasts";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";

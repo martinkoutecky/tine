@@ -31,10 +31,23 @@ describe("read_asset size boundary (L-1)", () => {
     expect(read?.match(/\.read\(/g), RULE).toHaveLength(1);
   });
 
-  it("requires the cap in the Backend interface and every implementation", () => {
-    for (const [path, count] of [["src/backendInterface.ts", 1], ["src/backend.ts", 1], ["src/mock.ts", 1], ["src/publishedBackend.ts", 1]] as const) {
-      const signatures = source(path).match(/readAsset\(name: string, maxBytes: number\)/g);
-      expect(signatures, RULE).toHaveLength(count);
+  it("requires and forwards the cap in generated and browser asset reads", () => {
+    const ipc = source("src/ipc.gen.ts");
+    expect(ipc, RULE).toContain("read_asset: { args: { name: string; maxBytes: number }; result: ArrayBuffer };");
+    expect(ipc, RULE).toContain(
+      'async readAsset(name: IpcPayload<"read_asset">["name"], maxBytes: IpcPayload<"read_asset">["maxBytes"]): Promise<Uint8Array> ' +
+      '{ return new Uint8Array(await this.call("read_asset", { name, maxBytes })); }',
+    );
+    for (const path of ["src/backendInterface.ts", "src/backend.ts"]) {
+      expect(source(path), RULE).not.toMatch(/\breadAsset\s*\(/);
+    }
+    for (const [path, check] of [
+      ["src/mock.ts", "byteLength > maxBytes"],
+      ["src/publishedBackend.ts", "readBounded(response, maxBytes,"],
+    ]) {
+      const methods = source(path).match(/async readAsset\(name, maxBytes\) \{[\s\S]*?\n    \},/g);
+      expect(methods, RULE).toHaveLength(1);
+      expect(methods?.[0], RULE).toContain(check);
     }
   });
 });

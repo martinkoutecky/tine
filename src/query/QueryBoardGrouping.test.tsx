@@ -10,7 +10,7 @@ import { Block } from "../render/BlockView";
 import { ContextMenu } from "../components/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, resetStore, setBlockProperty } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { BlockDto, RefGroup } from "../types";

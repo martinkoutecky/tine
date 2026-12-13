@@ -4,3 +4,4 @@ export { QueryExportDialog } from "./QueryExportDialog";
 export { QueryLivePreview } from "./QueryLivePreview";
 export { QueryResultTask, openQueryResult } from "./QueryResultTask";
 export { QueryWorkspace } from "./QueryWorkspace";
+export { initQueryExportBudget, queryExportBudgetBytes } from "./queryExportBudget";

@@ -8,7 +8,7 @@ import { resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { pageByName } from "./document/model";
 import { Block } from "./render/BlockView";
-import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
+import { installTextareaPrimarySelectionGuard } from "./actions/textareaPrimarySelection";
 
 // GH #530. jsdom cannot show WebKitGTK's PRIMARY flavours; the native journey
 // (scripts/e2e-editor-bugs.mjs) asserts the user outcome. This pins the
