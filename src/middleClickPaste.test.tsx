@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { installMiddleClickPasteGuard } from "./middleClickPaste";
+import { installMiddleClickPasteGuard } from "./actions/middleClickPaste";
 
 // UI-MIDDLE-CLICK-LINK-PASTES. jsdom has no PRIMARY selection and never pastes
 // on a middle release, so this drives the page-visible sequence WebKitGTK

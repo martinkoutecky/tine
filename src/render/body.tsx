@@ -20,7 +20,7 @@ import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
 import { isQuarantined, parserReady } from "./parse";
 import { parseBody, renderedProperties, stripPlanningLines } from "./facets";
-import { createNearBlockMount } from "../createNearBlockMount";
+import { createNearBlockMount } from "../actions";
 import { BeginQuery } from "../query/BeginQuery";
 import { inspectBeginQuery } from "./beginQuery";
 import { readOr } from "../resourceRead";

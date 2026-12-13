@@ -14,12 +14,11 @@
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
 import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope } from "../document";
-import { clearSelection, extendSelectionTo, hasSelection, movedPastOutlinePress, selectionScope, selectBlock, topSelected } from "../actions";
+import { clearSelection, extendSelectionTo, hasSelection, movedPastOutlinePress, selectionScope, selectBlock, topSelected,
+  dropSelection, setDragSelectionSuppressed, EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
-import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "../edgeAutoscroll";
 import { blockDropPosition, type BlockDropPosition } from "../editor/blockDrag";
 import { isRtlContext } from "../render/textDirection";
 import { textareaCaretPoints } from "../editor/caretRows";
