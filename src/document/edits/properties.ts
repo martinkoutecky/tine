@@ -5,9 +5,8 @@ import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLead
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
-import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
-import { markDirty, noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
+import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
 import { batch } from "solid-js";
 import { type Format } from "../../types";
 import { graphRewriteFrozen } from "../graphRewriteState";
@@ -15,7 +14,7 @@ import { dismissToast, pushToast, toasts } from "../../toasts";
 import { clearOnBindingInvalidated } from "../../binding";
 import { blockHasFoldableBody, blockHasPageEmbed } from "./blocks";
 import { queryOptionFolds, storedFold } from "./queryFoldOption";
-import { applyOutlineChange, outlineChange } from "../kernel";
+import { applyOutlineChange, commitBlockEdit, outlineChange } from "../kernel";
 
 /** Pure Markdown property rewrite for one compound store mutation. It scans only
  * the canonical head (title — or, when the first line is itself a property, no
@@ -130,12 +129,11 @@ function applyBlockProperty(target: string | readonly string[], edit: BlockPrope
   if (!changes.length) return true;
   const pages = [...new Set(changes.map(change => change.page))];
   const key = edit.kind === "property" ? edit.key : "collapsed";
-  pushUndo(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages);
   // Raw-field writes only: a whole-state producer would republish the page index
   // and advance the global structure revision, making unrelated mounted outlines
   // rescan (merge review F1). One Solid batch keeps it one reactive publication.
-  batch(() => { for (const change of changes) setDoc("byId", change.id, "raw", change.raw); });
-  for (const page of pages) markDirty(page, "save-block");
+  commitBlockEdit(`prop:${typeof target === "string" ? target : "selection"}:${key}`, pages, () =>
+    batch(() => { for (const change of changes) setDoc("byId", change.id, "raw", change.raw); }));
   return true;
 }
 
@@ -231,9 +229,7 @@ export function setPageProperty(pageName: string, key: string, value: string | n
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
   if (!edit) return;
   if (key.toLowerCase() === "title") noteTitleIdentityIntent(pageName);
-  pushUndo(`pageprop:${pageName}:${key}`, [pageName]);
-  edit();
-  markDirty(pageName, "save-block");
+  commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
 }
 
 /** {@link setPageProperty}'s change alone, against the page as it stands
@@ -410,12 +406,10 @@ export function promotePagePreamble(pageName: string): string | null {
   const id = freshId();
   const change = outlineChange({ verb: "insert_page_start", page: pageName, key: id, raw: content, header: false }, [pageName]);
   if ("refused" in change) return null;
-  pushUndo(`promote-preamble:${pageName}`, [pageName]);
-  applyOutlineChange(change, (s) => {
+  commitBlockEdit(`promote-preamble:${pageName}`, pageName, () => applyOutlineChange(change, (s) => {
     s.pages.find((p) => p.name === pageName)!.preBlock = header?.originatedFromPageHeader ? null : properties;
     if (header?.originatedFromPageHeader) s.byId[header.id].headerOpening = null;
-  });
-  markDirty(pageName, ["save-block", "insert-blocks"]);
+  }), ["save-block", "insert-blocks"]);
   return id;
 }
 
@@ -439,9 +433,7 @@ function setOwnNumberedList(id: string, enabled: boolean, visibleText?: string):
     : joinProps(visibleText, splitProps(node.raw, BUILTIN_HIDE, format).hidden, format);
   const next = with_own_numbered(base, format === "org", enabled);
   if (next === node.raw) return false;
-  pushUndo(`own-numbered:${id}`, [node.page]);
-  setDoc("byId", id, "raw", next);
-  markDirty(node.page, "save-block");
+  commitBlockEdit(`own-numbered:${id}`, node.page, () => setDoc("byId", id, "raw", next));
   return true;
 }
 
@@ -502,11 +494,8 @@ export function toggleListItemAtIndex(id: string, lineIndex: number, column: num
   const ln = lines[lineIndex];
   const token = ln?.slice(column, column + 3);
   if (ln === undefined || (token !== "[ ]" && token !== "[x]" && token !== "[X]")) return;
-  const next = ln.slice(0, column) + (token === "[ ]" ? "[x]" : "[ ]") + ln.slice(column + 3);
-  pushUndo(`listcheck:${id}`, [node.page]);
-  lines[lineIndex] = next;
-  setDoc("byId", id, "raw", lines.join("\n"));
-  markDirty(node.page, "save-block");
+  lines[lineIndex] = ln.slice(0, column) + (token === "[ ]" ? "[x]" : "[ ]") + ln.slice(column + 3);
+  commitBlockEdit(`listcheck:${id}`, node.page, () => setDoc("byId", id, "raw", lines.join("\n")));
 }
 
 export type HeadingState = number | true | null;
@@ -551,9 +540,7 @@ export function setHeading(id: string, state: HeadingState) {
   if (!node || !blockWritable(id)) return;
   const next = rawWithHeading(node.raw, formatForBlock(id), state);
   if (next === node.raw) return;
-  pushUndo(`heading:${id}`, [node.page]);
-  setDoc("byId", id, "raw", next);
-  markDirty(node.page, "save-block");
+  commitBlockEdit(`heading:${id}`, node.page, () => setDoc("byId", id, "raw", next));
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -605,9 +592,7 @@ export function setSchedule(
   try { raw = editBlock(node.raw, formatForBlock(id), {kind:"planning",which:whichKind,value}); }
   catch (e) { pushToast(rawText(String(e)), "error"); return; }
   if (raw === node.raw) return;
-  pushUndo(`sched:${id}:${which}`, [node.page]);
-  setDoc("byId", id, "raw", raw);
-  markDirty(node.page, "save-block");
+  commitBlockEdit(`sched:${id}:${which}`, node.page, () => setDoc("byId", id, "raw", raw));
 }
 
 /** A block's raw with `collapsed:: true` added or removed so the persisted
@@ -649,9 +634,7 @@ export function expandAncestors(id: string): boolean {
   }
   if (collapsedAncestors.length === 0) return false;
   if (!collapsedAncestors.every((ancestor) => blockWritable(ancestor))) return false;
-  pushUndo("reveal-block", [target.page]);
-  for (const ancestor of collapsedAncestors) writeCollapsed(ancestor, false);
-  markDirty(target.page, "save-block");
+  commitBlockEdit("reveal-block", target.page, () => collapsedAncestors.forEach(ancestor => writeCollapsed(ancestor, false)));
   return true;
 }
 
@@ -684,15 +667,15 @@ export function setCollapsedTrees(roots: readonly string[], collapsed?: boolean)
   });
   if (!changes.length) return;
   const pages = [...new Set(changes.map(change => change.page))];
-  pushUndo("collapse-all", pages);
-  editPages(pages, (state) => {
-    for (const change of changes) {
-      state.byId[change.id].collapsed = value;
-      writeRaw(state, change.id, change.raw);
-    }
+  commitBlockEdit("collapse-all", pages, () => {
+    editPages(pages, (state) => {
+      for (const change of changes) {
+        state.byId[change.id].collapsed = value;
+        writeRaw(state, change.id, change.raw);
+      }
+    });
+    bumpCollapseEpochs(changes.map(change => change.id));
   });
-  bumpCollapseEpochs(changes.map(change => change.id));
-  for (const page of pages) markDirty(page, "save-block");
 }
 
 /** Every descendant that can itself be folded, including descendants hidden by
@@ -738,15 +721,15 @@ export function setCollapsedBlocks(ids: readonly string[], collapsed: boolean) {
     })
     .filter((change): change is { id: string; raw: string } => change !== null);
   if (!changes.length) return;
-  pushUndo("collapse-descendants", [page]);
-  editPages([page], (state) => {
-    for (const change of changes) {
-      const child = state.byId[change.id];
-      if (!child) continue;
-      child.collapsed = collapsed;
-      writeRaw(state, change.id, change.raw);
-    }
+  commitBlockEdit("collapse-descendants", page, () => {
+    editPages([page], (state) => {
+      for (const change of changes) {
+        const child = state.byId[change.id];
+        if (!child) continue;
+        child.collapsed = collapsed;
+        writeRaw(state, change.id, change.raw);
+      }
+    });
+    bumpCollapseEpochs(changes.map((change) => change.id));
   });
-  bumpCollapseEpochs(changes.map((change) => change.id));
-  markDirty(page, "save-block");
 }

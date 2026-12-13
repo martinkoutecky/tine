@@ -10,7 +10,6 @@ const ONE_PAGE = new Map([
   ["src/document/edits/blocks.ts::replaceChildOrders", "callers pass orders from one page"],
   ["src/document/edits/blocks.ts::splitBlock", "both branches change the block's one page"],
   ["src/document/edits/capture.ts::captureOutlineInto", "capture writes one named destination"],
-  ["src/document/edits/properties.ts::applyBlockProperty", "both branches change the block's one page"],
   ["src/document/edits/properties.ts::setPageProperty", "both branches change one named page"],
   ["src/document/edits/identity.ts::ensureBlockId", "stamps one block's page"],
   ["src/document/edits/identity.ts::stampBlockId", "stamps one block's page (ensureStableBlockId body, GH #373)"],
@@ -20,6 +19,7 @@ const ONE_PAGE = new Map([
 // independent (no block moves between pages) is K page submits, one per page;
 // each entry says why nothing transfers.
 const INDEPENDENT = new Map([
+  ["src/document/edits/properties.ts::applyBlockProperty", "rewrites each selected block's properties on its own page"],
   ["src/document/edits/properties.ts::setCollapsedTrees", "rewrites fold properties in place on each page; no block changes page"],
   ["src/document/edits/moves.ts::moveRoots", "reorders siblings within each page; no block changes page"],
   ["src/document/edits/manyBlocks.ts::cycleTasks", "rewrites each selected block's marker in place"],
@@ -42,10 +42,13 @@ export function crossPageSaveViolations(file: string, source: string): string[] 
   for (let i = 0; i < functions.length; i++) {
     const name = functions[i][1];
     const body = source.slice(functions[i].index, functions[i + 1]?.index ?? source.length);
-    const calls = [...body.matchAll(/\b(?:markDirty|addDirty|flushPage|persistTransfer)\s*\(/g)];
-    const looping = /\bfor\s*\([^\n]+\)\s*(?:\{\s*)?(?:markDirty|addDirty|flushPage)\s*\(/.test(body)
-      || /\bfor\s*\([^\n]+\)\s*\{\s*\n\s*(?:markDirty|addDirty|flushPage)\s*\(/.test(body);
-    const cross = calls.length > 1 || looping;
+    // The kernel iterates the caller's pages. Check the intent at the call site.
+    if (file === "src/document/kernel.ts" && name === "commitBlockEdit") continue;
+    const calls = [...body.matchAll(/\b(?:markDirty|addDirty|flushPage|persistTransfer|commitBlockEdit)\s*\(/g)];
+    const looping = /\bfor\s*\([^\n]+\)\s*(?:\{\s*)?(?:markDirty|addDirty|flushPage|commitBlockEdit)\s*\(/.test(body);
+    // Only known scalar page expressions can bypass review of a block edit.
+    const multiple = /\bcommitBlockEdit\s*\([^,]+,(?!\s*(?:pageName|page|\w+\.page|"[^"]*"|'[^']*')\s*,)/.test(body);
+    const cross = calls.length > 1 || looping || multiple;
     if (cross && !/\bpersistTransfer\s*\(/.test(body) && !ONE_PAGE.has(`${file}::${name}`) && !INDEPENDENT.has(`${file}::${name}`)) found.push(`${file}::${name}`);
   }
   return found;
@@ -67,6 +70,17 @@ describe("I-3 cross-page save ratchet", () => {
   it("fails a planted new multi-page action", () => {
     expect(() => assertRatchet("src/newAction.ts", "function sweep(pages) { for (const page of pages) markDirty(page); }"))
       .toThrow(/I-3:.*exemplar crates\/tine-ops\/src\/pages\.rs/s);
+  });
+
+  it.each([
+    'commitBlockEdit("x", pages, () => {});',
+    'commitBlockEdit("x", [a, b], () => {});',
+    'commitBlockEdit("x", targets, () => {});',
+    'commitBlockEdit("x", a.page, write); commitBlockEdit("y", b.page, write);',
+    'for (const page of pages) commitBlockEdit("x", page, write);',
+    'commitBlockEdit("x", page, write); markDirty(other);',
+  ])("rejects a multi-page block edit: %s", (body) => {
+    expect(() => assertRatchet("src/newAction.ts", `function sweep(pages) { ${body} }`)).toThrow(/I-3:/);
   });
 
   it("flags a second dirty page even after an await", () => {
