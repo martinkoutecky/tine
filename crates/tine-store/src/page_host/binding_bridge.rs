@@ -47,7 +47,7 @@ impl Sink for Bridge {
             true => match store.try_writing() {
                 Ok(writing) => Some(writing),
                 Err(crate::store::NoSection::Busy) => return Err(delivery),
-                Err(crate::store::NoSection::Poisoned(_held)) => {
+                Err(crate::store::NoSection::Poisoned { _held }) => {
                     panic!("poisoned lock: another task failed inside")
                 }
             },

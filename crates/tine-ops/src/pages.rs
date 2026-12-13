@@ -1204,7 +1204,7 @@ pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str)
 /// [`merge_pages`] whose plan first runs `check`, a refusal of the pairing
 /// that must hold on the disk the plan reads: it runs after the flush of
 /// unsaved input and on every replan, before the merge reads either file.
-pub fn merge_pages_checked(
+fn merge_pages_checked(
     store: &Store,
     host: &PageHost,
     src_rel: &str,

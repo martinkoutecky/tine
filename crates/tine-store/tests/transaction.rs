@@ -1262,6 +1262,41 @@ mod faults {
     use crate::FaultPoint;
 
     #[test]
+    fn a_rewritten_move_preserves_both_files_when_the_destination_appears() {
+        let _integration_guard = crate::test_transactions::integration_lock();
+        let f = Fixture::with_watch(WatchMode::Poll, &[("assets/B.md", b"- [[A]]\n")]);
+        let source = f.id(Area::Assets, "B.md");
+        let destination = f.id(Area::Assets, "D.md");
+        let changes = f.store.subscribe();
+        let incoming = FileRev::from_bytes(b"external collision");
+        f.store.inject_fault(FaultPoint::NoReplaceCollision);
+        let (why, rollback) = refused(
+            f.store
+                .transaction(Some(crate::EditKind::RenamePage))
+                .move_file(
+                    &source,
+                    f.rev(&source),
+                    &destination,
+                    Some(&RenameMap(vec![("A".into(), "Z".into())])),
+                )
+                .commit(),
+        );
+
+        assert!(matches!(
+            why,
+            Why::Conflict { file, disk: Some(rev) } if file == destination && rev == incoming
+        ));
+        assert!(rollback.undo_failed.is_empty());
+        assert_eq!(rollback.kept_external, vec![(destination.clone(), None)]);
+        assert_eq!(f.bytes("assets/B.md").unwrap(), b"- [[A]]\n");
+        assert_eq!(f.bytes("assets/D.md").unwrap(), b"external collision");
+        let change = changes.try_recv().unwrap().expect("external arrival");
+        assert_eq!(change.origin, crate::Origin::External);
+        assert!(change.files.iter().any(|(file, _, _)| *file == destination));
+        assert!(change.files.iter().all(|(file, _, _)| *file != source));
+    }
+
+    #[test]
     fn failed_undo_of_own_bytes_stays_own_in_report_and_feed() {
         let _integration_guard = crate::test_transactions::integration_lock();
         let f = Fixture::new();

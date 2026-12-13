@@ -156,11 +156,12 @@ describe("rendered-selection toolbar: exact, owned mapping (GH #375 review r1)",
       document.dispatchEvent(new Event("selectionchange"));
       // Formatting still has its exact source range.
       expect(toolbar()?.querySelector('[data-selection-action="bold"]')).toBeTruthy();
-      const button = toolbar()?.querySelector<HTMLButtonElement>('[data-selection-action="comment"]');
-      button?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      const button = toolbar()!.querySelector<HTMLButtonElement>('[data-selection-action="comment"]');
+      expect(button).not.toBeNull();
+      button!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
       selection.removeAllRanges();
       document.dispatchEvent(new Event("selectionchange"));
-      button?.click();
+      button!.click();
       expect(docNode("second")!.children).toHaveLength(0);
       expect(docNode("second")!.raw).toBe(raw);
     } finally { page.dispose(); }
