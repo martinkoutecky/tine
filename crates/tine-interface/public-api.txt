@@ -200,3 +200,4 @@ pub fn tine_interface::query_wire::run(&tine_store::store::WholeGraph, &tine_que
 pub fn tine_interface::query_wire::run_wire(&tine_store::store::WholeGraph, &tine_query::ir::Query, &tine_query::ir::ViewSettings, &tine_query::ir::ExecutionContext, &tine_store::store::Cancel) -> core::result::Result<tine_store::store::Served<tine_interface::query_wire::QueryRunAnswer>, alloc::string::String>
 pub fn tine_interface::query_wire::tagged_pages(&tine_store::store::WholeGraph, &str, &tine_store::store::Cancel) -> core::result::Result<tine_store::store::Served<tine_core::query::QueryResult>, alloc::string::String>
 pub fn tine_interface::query_wire::validate_query_source(&str) -> core::result::Result<(), alloc::string::String>
+pub const tine_interface::NATIVE_INTEGRATIONS_PLUGIN: &str
