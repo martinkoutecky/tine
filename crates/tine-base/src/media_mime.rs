@@ -5,13 +5,11 @@
 //! Callers do not maintain MIME tables or need to know the transport in use.
 
 pub fn from_path(name: &str) -> &'static str {
-    match name
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase()
-        .as_str()
-    {
+    from_extension(name.rsplit('.').next().unwrap_or(""))
+}
+
+pub fn from_extension(ext: &str) -> &'static str {
+    match ext.to_ascii_lowercase().as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",
@@ -19,6 +17,8 @@ pub fn from_path(name: &str) -> &'static str {
         "webp" => "image/webp",
         "bmp" => "image/bmp",
         "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "apng" => "image/apng",
         "mp4" | "m4v" => "video/mp4",
         "webm" => "video/webm",
         "ogv" => "video/ogg",
