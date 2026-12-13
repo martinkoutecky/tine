@@ -1,4 +1,4 @@
-export { commandTargetIds, copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, pasteAsLinkEdit, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
+export { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, pasteAsLinkEdit, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
 export { blockRefCount } from "./blockRefCounts";
 export { OccurrenceHostContext, type OwnedOccurrence, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, useOccurrenceOwner } from "./refOccurrence";
 export { queueReferenceCommit } from "./referenceAdmission";

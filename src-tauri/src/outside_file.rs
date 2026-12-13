@@ -244,13 +244,6 @@ impl Semantics {
             Self::Windows => WINDOWS_MAX_HOPS,
         }
     }
-    fn separator(self) -> &'static str {
-        match self {
-            #[cfg(unix)]
-            Self::Posix => "/",
-            Self::Windows => "\\",
-        }
-    }
 }
 
 #[cfg(unix)]
@@ -282,16 +275,19 @@ struct Loc {
 }
 
 impl Loc {
-    fn path(&self, sem: Semantics) -> PathBuf {
-        let sep = sem.separator();
-        let mut out = self.root.clone();
-        for (index, part) in self.parts.iter().enumerate() {
-            if index > 0 {
-                out.push(sep);
-            }
-            out.push(part);
+    fn prefix(&self, sem: Semantics) -> Prefix {
+        let mut prefix = match sem {
+            #[cfg(unix)]
+            Semantics::Posix => Prefix::Posix(self.root.clone().into()),
+            Semantics::Windows => Prefix::Windows(
+                self.root.to_str().unwrap_or_default().into(),
+                self.root.len(),
+            ),
+        };
+        for part in &self.parts {
+            prefix.append(part);
         }
-        PathBuf::from(out)
+        prefix
     }
 }
 
@@ -499,7 +495,7 @@ pub(crate) fn containment(
     let admitted = match sem {
         #[cfg(unix)]
         Semantics::Posix => path.to_path_buf(),
-        Semantics::Windows => input.path(sem),
+        Semantics::Windows => input.prefix(sem).into_os_string().into(),
     };
     let unproven = |display: OsString| Containment::Unproven {
         admitted: admitted.clone(),
@@ -509,9 +505,12 @@ pub(crate) fn containment(
     let mut hops = 0usize;
     'restart: loop {
         if current.root != key.root || !current.parts.starts_with(&key.parts) {
-            return unproven(current.path(sem).into_os_string());
+            return unproven(current.prefix(sem).into_os_string());
         }
-        let mut prefix = Prefix::new(sem, &key);
+        let mut prefix = key.prefix(sem);
+        let key_len = prefix.path().as_os_str().len();
+        #[cfg(test)]
+        PREFIX_BYTES.with(|count| count.set(count.get() + key_len - key.root.len()));
         let mut rest: std::collections::VecDeque<OsString> =
             current.parts[key.parts.len()..].iter().cloned().collect();
         while let Some(name) = rest.pop_front() {
@@ -519,23 +518,20 @@ pub(crate) fn containment(
                 continue;
             }
             if name == ".." {
-                if prefix.names.len() == key.parts.len() {
+                if prefix.path().as_os_str().len() == key_len {
                     if key.parts.is_empty() {
                         continue; // `/..` is `/`
                     }
                     prefix.pop();
-                    let mut parts = prefix.names;
-                    parts.extend(rest);
-                    let loc = Loc {
-                        root: key.root.clone(),
-                        parts,
-                    };
-                    return unproven(loc.path(sem).into_os_string());
+                    for part in rest {
+                        prefix.append(&part);
+                    }
+                    return unproven(prefix.into_os_string());
                 }
                 prefix.pop();
                 continue;
             }
-            prefix.push(name);
+            prefix.push(&name);
             let here = prefix.path();
             match probe.kind(here) {
                 Ok(Kind::Dir) => {}
@@ -567,7 +563,7 @@ pub(crate) fn containment(
                         Payload::Unresolvable => {
                             let mut display = payload.into_os_string();
                             for name in rest {
-                                display.push(sem.separator());
+                                display.push(if sem == Semantics::Windows { "\\" } else { "/" });
                                 display.push(name);
                             }
                             return unproven(display);
@@ -590,14 +586,10 @@ pub(crate) fn containment(
 /// The walk's current prefix: one buffer that grows and shrinks by one name,
 /// so building a probe's path costs the bytes of that name, never a rebuild of
 /// the whole prefix.
-struct Prefix {
-    sep: &'static str,
-    /// The encoded bytes of the root and `names`, `sep`-joined.
-    bytes: Vec<u8>,
-    /// Where each name's bytes end; the root ends at `root_len`.
-    ends: Vec<usize>,
-    root_len: usize,
-    names: Vec<OsString>,
+enum Prefix {
+    #[cfg(unix)]
+    Posix(PathBuf),
+    Windows(String, usize),
 }
 
 #[cfg(test)]
@@ -607,53 +599,52 @@ thread_local! {
 }
 
 impl Prefix {
-    fn new(sem: Semantics, key: &Loc) -> Self {
-        let bytes = key.root.as_encoded_bytes().to_vec();
-        let mut prefix = Self {
-            sep: sem.separator(),
-            root_len: bytes.len(),
-            bytes,
-            ends: Vec::new(),
-            names: Vec::new(),
-        };
-        for name in &key.parts {
-            prefix.push(name.clone());
-        }
-        prefix
+    fn push(&mut self, name: &OsStr) {
+        #[cfg(test)]
+        let before = self.path().as_os_str().len();
+        self.append(name);
+        #[cfg(test)]
+        PREFIX_BYTES.with(|count| count.set(count.get() + self.path().as_os_str().len() - before));
     }
 
-    fn push(&mut self, name: OsString) {
-        #[cfg(test)]
-        let before = self.bytes.len();
-        if !self.names.is_empty() {
-            self.bytes.extend_from_slice(self.sep.as_bytes());
+    fn append(&mut self, name: &OsStr) {
+        match self {
+            #[cfg(unix)]
+            Self::Posix(path) => path.push(name),
+            Self::Windows(path, _) => {
+                if !path.ends_with('\\') {
+                    path.push('\\');
+                }
+                path.push_str(name.to_str().unwrap_or_default());
+            }
         }
-        self.bytes.extend_from_slice(name.as_encoded_bytes());
-        #[cfg(test)]
-        PREFIX_BYTES.with(|count| count.set(count.get() + self.bytes.len() - before));
-        self.ends.push(self.bytes.len());
-        self.names.push(name);
     }
 
     fn pop(&mut self) {
-        self.ends.pop();
-        self.names.pop();
-        self.bytes
-            .truncate(self.ends.last().copied().unwrap_or(self.root_len));
+        match self {
+            #[cfg(unix)]
+            Self::Posix(path) => {
+                path.pop();
+            }
+            Self::Windows(path, root_len) => {
+                path.truncate(path.rfind('\\').unwrap().max(*root_len));
+            }
+        }
     }
 
     fn path(&self) -> &Path {
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            Path::new(OsStr::from_bytes(&self.bytes))
+        match self {
+            #[cfg(unix)]
+            Self::Posix(path) => path,
+            Self::Windows(path, _) => Path::new(path),
         }
-        // Windows names come from `&str` (`windows_parse`, `classify`), so
-        // the buffer is UTF-8; were it not, the empty path fails its probe and
-        // the walk asks.
-        #[cfg(not(unix))]
-        {
-            Path::new(std::str::from_utf8(&self.bytes).unwrap_or_default())
+    }
+
+    fn into_os_string(self) -> OsString {
+        match self {
+            #[cfg(unix)]
+            Self::Posix(path) => path.into_os_string(),
+            Self::Windows(path, _) => path.into(),
         }
     }
 }

@@ -135,6 +135,16 @@ impl WriteTarget {
 }
 
 impl crate::store::Store {
+    /// Check a file or a related path with [`Graph::write_target`].
+    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
+        self.graph.write_target(file, path)
+    }
+
+    /// Check internal folders and launch recovery paths against the graph root.
+    pub(crate) fn own_target(&self, path: &Path) -> io::Result<WriteTarget> {
+        self.graph.ensure_write_target(path)
+    }
+
     /// [`Graph::create_folder_of`], for the write engine.
     pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
         self.graph.create_folder_of(target)
@@ -486,6 +496,33 @@ pub(super) fn path_uses_managed_alias(root: &Path, target: &Path) -> bool {
 #[cfg(test)]
 mod write_target_probe_tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_rule_takes_the_bound_from_the_file_id() {
+        let base = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(base.path()).unwrap();
+        let (root, ext) = (base.join("g"), base.join("ext"));
+        fs::create_dir_all(root.join("pages")).unwrap();
+        fs::create_dir_all(&ext).unwrap();
+        std::os::unix::fs::symlink(&ext, root.join("assets")).unwrap();
+        let graph = Graph::open_checked_with_assets_inner(&root, Some(&ext))
+            .unwrap_or_else(|_| panic!("the approved layout opens"));
+        let page = FileId::from("pages/a.md".to_owned());
+        let asset = FileId::from("assets/a.bin".to_owned());
+        let (in_graph, in_assets) = (graph.root.join("pages/a.md"), ext.join("a.bin"));
+        assert!(graph.write_target(&page, &in_graph).is_ok());
+        assert!(graph.write_target(&asset, &in_assets).is_ok());
+        let refused = |answer: io::Result<WriteTarget>| answer.unwrap_err().kind();
+        assert_eq!(
+            refused(graph.write_target(&page, &in_assets)),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            refused(graph.write_target(&asset, &in_graph)),
+            io::ErrorKind::InvalidInput
+        );
+    }
 
     #[test]
     fn a_derived_target_stays_inside_its_bound() {

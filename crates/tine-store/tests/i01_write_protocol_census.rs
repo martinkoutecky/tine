@@ -650,6 +650,7 @@ fn every_content_mutation_has_a_reviewed_owner() {
                             "ensure_write_target",
                             "ensure_asset_write_target",
                             "checked_write_target",
+                            "write_target",
                             "Dir"
                         ]
                         .iter()
