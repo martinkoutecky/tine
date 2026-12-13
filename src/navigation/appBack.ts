@@ -1,7 +1,7 @@
 /** The ONE Back ladder (GH #492, #501). Every Back gesture the app can receive,
  * whatever delivers it, runs through `dispatchAppBack`:
  *
- *   - Android hardware/gesture Back  -> src/androidBack.ts (native listener)
+ *   - Android hardware/gesture Back  -> src/navigation/androidBack.ts (native listener)
  *   - iOS left-edge swipe            -> src/edgeSwipe.ts (webview touch gesture)
  *
  * Neither caller knows the order, and nothing else may encode it: a second copy

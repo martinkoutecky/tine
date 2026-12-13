@@ -28,7 +28,7 @@ async function start(coarse: boolean, width: number, height: number) {
     matches: coarse && (q === "(pointer: coarse)" || q === "(any-pointer: coarse)"),
     addEventListener() {}, removeEventListener() {},
   }));
-  return import("./session");
+  return import("./navigation/session");
 }
 
 describe("single-pane start retains the saved layout", () => {

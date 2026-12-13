@@ -5,14 +5,13 @@
 // ∨ overview follow, they read the same array), drag right to nest under the
 // row above, left to move out; a parent's triangle collapses its children here
 // only; "Move out of group" on a nested row's context menu. The router owns the
-// tree (src/tabTree.ts); this list only derives depth and what collapse hides.
+// tree (src/navigation/tabTree.ts); this list only derives depth and what collapse hides.
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { EmojiText } from "../render/emoji";
-import { current as currentRouter, type Tab } from "../navigation";
+import { current as currentRouter, tabDepths, type Tab } from "../navigation";
 import { MAIN_WINDOW_ID } from "../windowRealm";
-import { tabDepths } from "../tabTree";
 import { openActionContextMenu } from "../ui";
 import { closeOffered, tabFullTitle, tabTitle } from "./TabBar";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";

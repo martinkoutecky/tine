@@ -22,7 +22,7 @@ import type { SheetExport, SheetScope } from "./sheet";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";
-import { clipboardImageToPng } from "./clipboardImage";
+import { CLIPBOARD_BYTE_LIMIT_ERROR, clipboardImageToPng } from "./clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
 // Encode asset bytes as one base64 string for save_* and Android image-copy
@@ -79,6 +79,8 @@ export type IpcCallArgs<K extends keyof Commands> = OneName<K> extends true
 
 /** A generated native call passed to a module that owns its request flow. */
 export type TypedCall = <K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>) => Promise<Commands[K]["result"]>;
+
+const ingressLimitError = (subject: string) => new Error(`${subject} exceeds ${ASSET_INGRESS_MAX_BYTES / (1024 * 1024)} MiB ingress limit`);
 
 class TauriBackend extends NativePassThrough implements Backend {
   private invoke!: {
@@ -351,7 +353,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     return new Uint8Array(buf);
   }
   saveAsset(name: string, bytes: Uint8Array, bindingGeneration: number) {
-    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("asset exceeds 64 MiB ingress limit"));
+    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("asset"));
     return this.assetCall("save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
   async readClipboardImage(): Promise<Uint8Array | null> {
@@ -445,7 +447,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     return this.assetCall("capture_import_asset", { path, name }, bindingGeneration);
   }
   captureSaveAsset(name: string, bytes: Uint8Array, bindingGeneration: number) {
-    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("asset exceeds 64 MiB ingress limit"));
+    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("asset"));
     return this.assetCall("capture_save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
   importNativeCapture(path: string, name: string, bindingGeneration: number, graphRoot?: string) {
@@ -509,7 +511,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     return true;
   }
   async copyImageToClipboard(bytes: Uint8Array): Promise<void> {
-    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) throw new Error("image exceeds 64 MiB clipboard limit");
+    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) throw new Error(CLIPBOARD_BYTE_LIMIT_ERROR);
     // Binary InvokeBody avoids base64, JSON and a large UI-thread string build.
     await this.ready;
     const { invoke } = await import("@tauri-apps/api/core");
@@ -525,12 +527,9 @@ class TauriBackend extends NativePassThrough implements Backend {
     return this.assetCall("write_highlights", { pdf, label, highlights, baseHighlights }, bindingGeneration);
   }
   savePdfAreaImage(pdf: string, page: number, id: string, stamp: number, bytes: Uint8Array, bindingGeneration: number) {
-    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(new Error("PDF area image exceeds 64 MiB ingress limit"));
+    if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("PDF area image"));
     return this.assetCall("save_pdf_area_image", {
-      pdf,
-      page,
-      id,
-      stamp,
+      pdf, page, id, stamp,
       bytesB64: bytesToBase64(bytes),
     }, bindingGeneration);
   }

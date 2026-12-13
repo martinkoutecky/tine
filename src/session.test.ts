@@ -1,6 +1,6 @@
 import { pageTarget } from "./routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./session";
+import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
 import { setToasts, toasts, toUiText } from "./toasts";
 import { renderEnglish } from "./i18n";
 import { backend } from "./backend";

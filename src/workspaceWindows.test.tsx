@@ -44,7 +44,7 @@ import {
   resetWorkspaceWindowsForTest,
 } from "./workspaceWindows";
 import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, resetPaneLayoutToSingle } from "./navigation/panes";
-import { installWorkspaceWindowSession } from "./session";
+import { installWorkspaceWindowSession } from "./navigation/session";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
 import { editingId, startEditing } from "./editorController";
 import { setToasts, toasts } from "./toasts";

@@ -4,7 +4,7 @@ import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode } from "../document";
-import { cellOwner, cellSel, clearCellSelection, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
+import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, resetCellSelection, selectBlock, selectCells } from "../actions";
 import { editingId, endEdit, prepareEditEntry, startEditing } from "../editorController";
 import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
@@ -217,10 +217,6 @@ export function clearEmptyTagColumns(ownerId?: string): void {
   writeEmptyTagColumns(ownerId, undefined);
 }
 
-export function cellSurfaceKey(gridId: string, surfaceId?: string): string {
-  return `sheet:${surfaceId ?? ""}:${gridId}`;
-}
-
 function isRangeSel(sel: SheetSel | null): sel is RangeSel {
   return sel?.kind === "range";
 }
@@ -384,19 +380,6 @@ export function cellForBlockId(blockId: string, preferredSurfaceId?: string): Ce
     if (cell) return cell;
   }
   return null;
-}
-
-function enclosingCellForGrid(gridId: string, nestedSurfaceId?: string): CellSel | null {
-  const rowId = docNode(gridId)?.parent ?? null;
-  const outerGridId = rowId ? docNode(rowId)?.parent ?? null : null;
-  let parentSurfaceId = nestedSurfaceId;
-  if (outerGridId && nestedSurfaceId?.startsWith("sheet:")) {
-    const suffix = `:${outerGridId}`;
-    if (nestedSurfaceId.endsWith(suffix)) {
-      parentSurfaceId = nestedSurfaceId.slice("sheet:".length, -suffix.length);
-    }
-  }
-  return cellForBlockId(gridId, parentSurfaceId);
 }
 
 export function focusCell(sel: CellSel | RangeSel): CellSel {
@@ -989,7 +972,9 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
         ));
         return true;
       }
-      const outer = enclosingCellForGrid(sel.gridId, sel.surfaceId);
+      const rowId = docNode(sel.gridId)?.parent ?? null;
+      const outerGridId = rowId ? docNode(rowId)?.parent ?? null : null;
+      const outer = cellForBlockId(sel.gridId, outerGridId ? enclosingSheetSurface(sel.surfaceId, outerGridId) : sel.surfaceId);
       if (outer) {
         setCellSel(outer);
         return true;

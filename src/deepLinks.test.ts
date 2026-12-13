@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cases from "../tests/fixtures/deep-link-ids.json";
-import { parseTineLink, parseAppRoute, pageLink, graphLink, blockLink } from "./deepLinks";
+import { parseTineLink, parseAppRoute, pageLink, graphLink, blockLink } from "./navigation/deepLinks";
 const id = "11111111-1111-4111-8111-111111111111";
 describe("GH #181 external Tine addresses", () => {
   it("round-trips graph, Unicode and slash-containing page names, and page-free block ids", () => {

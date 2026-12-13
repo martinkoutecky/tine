@@ -4,12 +4,10 @@
 
 import { writeClipboardAssetFile, writeClipboardImage } from "./clipboard";
 import { assetNameForBlobUrl } from "./assetCache";
-import { CLIPBOARD_IMAGE_MAX_PIXELS } from "./clipboardImage";
+import { CLIPBOARD_BYTE_LIMIT_ERROR, CLIPBOARD_IMAGE_MAX_PIXELS } from "./clipboardImage";
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 import { dismissToast, pushToast } from "./toasts";
 import { msg } from "./i18n";
-
-const TOO_MANY_BYTES = "image exceeds 64 MiB clipboard limit";
 
 export async function copyImageFromSrc(src: string, assetName = assetNameForBlobUrl(src)): Promise<void> {
   const progress = pushToast(msg("image-copy-progress"), "info", { sticky: true });
@@ -21,9 +19,9 @@ export async function copyImageFromSrc(src: string, assetName = assetNameForBlob
     if (!response.ok) throw new Error("image fetch failed");
     // A declared length refuses before the body is read; the blob's own size
     // covers a response that declares none.
-    if (Number(response.headers?.get("content-length")) > ASSET_INGRESS_MAX_BYTES) throw new Error(TOO_MANY_BYTES);
+    if (Number(response.headers?.get("content-length")) > ASSET_INGRESS_MAX_BYTES) throw new Error(CLIPBOARD_BYTE_LIMIT_ERROR);
     const source = await response.blob();
-    if (source.size > ASSET_INGRESS_MAX_BYTES) throw new Error(TOO_MANY_BYTES);
+    if (source.size > ASSET_INGRESS_MAX_BYTES) throw new Error(CLIPBOARD_BYTE_LIMIT_ERROR);
     if (source.type === "image/png" || source.type === "image/jpeg") {
       await writeClipboardImage(new Uint8Array(await source.arrayBuffer()));
       return;
@@ -49,6 +47,6 @@ async function copyViaCanvas(src: string): Promise<void> {
   ctx.drawImage(img, 0, 0);
   const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, "image/png"));
   if (!blob) throw new Error("encode failed");
-  if (blob.size > ASSET_INGRESS_MAX_BYTES) throw new Error(TOO_MANY_BYTES);
+  if (blob.size > ASSET_INGRESS_MAX_BYTES) throw new Error(CLIPBOARD_BYTE_LIMIT_ERROR);
   await writeClipboardImage(new Uint8Array(await blob.arrayBuffer()));
 }

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { parseAppRoute } from "./deepLinks";
+import { parseAppRoute } from "./navigation/deepLinks";
 
 const ANDROID = path.resolve(__dirname, "../src-tauri/gen/android/app/src/main");
 const read = (file: string) => fs.readFileSync(path.join(ANDROID, file), "utf8");

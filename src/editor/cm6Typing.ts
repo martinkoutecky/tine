@@ -3,9 +3,10 @@ import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { historyReplaying, makeOwnNumberedList, node, pinPageWhileDrafting } from "../document";
 import { autoPairing, typographyMode } from "../ui";
 import { cm6InputData } from "./cm6InputIntent";
-import { codeLanguageChange, codeLanguageInput, editOnTypedChar, FENCE_SCAFFOLD, fullWidthOnCompositionEnd, propertyNameInputCaret } from "./typingRules";
+import { codeLanguageChange, codeLanguageInput, editOnTypedChar, fullWidthOnCompositionEnd, propertyNameInputCaret } from "./typingRules";
 
 const ownNumbered = StateEffect.define<null>();
+const fenceScaffold = StateEffect.define<null>();
 
 /** Apply the textarea's post-input edits before CM publishes the transaction.
  * Paste, commands, deletions and IME preedit never enter single-key transforms. */
@@ -62,7 +63,8 @@ export function cm6Typing(ctx: {
       ctx.format, literal, autoPairing(), typographyMode() === "type", true);
     if (edit === "numbered") return [tr, { changes: { from: 0, to: text.length }, selection: { anchor: 0 },
       effects: ownNumbered.of(null), sequential: true }];
-    if (edit) return [tr, { changes: { from: 0, to: text.length, insert: edit.value }, selection: { anchor: edit.caret }, sequential: true }];
+    if (edit) return [tr, { changes: { from: 0, to: text.length, insert: edit.value }, selection: { anchor: edit.caret },
+      effects: "scaffold" in edit ? fenceScaffold.of(null) : undefined, sequential: true }];
     const inputData = tr.annotation(cm6InputData);
     const caret = propertyNameInputCaret(text, s.head, inputData === undefined ? inserted : inputData ?? "", ctx.sheet);
     return caret === null ? tr : [tr, { selection: { anchor: caret }, sequential: true }];
@@ -88,8 +90,7 @@ export function cm6Typing(ctx: {
     if (text !== undefined) {
       // Hold the raw scaffold before committing, so the reactive projection
       // cannot hide its opener while the picker is being installed.
-      if (text === FENCE_SCAFFOLD && !ctx.literal() && update.state.selection.main.head === 3
-        && update.transactions.some(tr => tr.isUserEvent("input.type"))) ctx.scaffold();
+      if (update.transactions.some(tr => tr.effects.some(effect => effect.is(fenceScaffold)))) ctx.scaffold();
       ctx.commit(text);
     }
     return true;

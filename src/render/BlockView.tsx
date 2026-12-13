@@ -1180,11 +1180,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   onCleanup(unregisterFocusedEditor);
   let sheetCanceling = false;
 
-  const handleSheetCellKey = (e: KeyboardEvent, start: number, end: number, raw: string): boolean => {
+  const handleSheetCellKey = (e: KeyboardEvent, command: string | null, start: number, end: number, raw: string): boolean => {
     if (!sheetCell) return false;
     const grid = editsLikeOutline(sheetCell);
     const handled = sheetKeyIntent(e, {
-      id: props.id, cell: sheetCell, grid, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
+      id: props.id, cell: sheetCell, grid, command, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
         if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
@@ -1263,7 +1263,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
-    if (handleSheetCellKey(e, start, end, raw)) return;
+    if (handleSheetCellKey(e, cmd, start, end, raw)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.

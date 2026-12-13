@@ -17,7 +17,7 @@ import {
   pathPrefix,
   visibleEntries,
 } from "./namespacesList";
-import { parsePersistedSession } from "../session";
+import { parsePersistedSession } from "../navigation/session";
 import { routeTitle, sameRoute } from "../navigation/router";
 
 // GH #335: the list logic of the Namespaces view. Pure: no backend, no DOM.
