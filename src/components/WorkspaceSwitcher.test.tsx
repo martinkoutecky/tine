@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
-import { buildPersistedSession } from "../session";
+import { buildPersistedSession } from "../navigation/session";
 import {
   activeWorkspaceId,
   createWorkspace,

@@ -1,4 +1,4 @@
-import type { LinkRequest } from "./ipc.gen";
+import type { LinkRequest } from "../ipc.gen";
 
 /** External addresses are open-only: the parser admits exactly graph, page or
  * block navigation. Cost O(URL bytes); malformed/unrecognised inputs throw.

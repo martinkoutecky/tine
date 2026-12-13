@@ -1,6 +1,7 @@
 //! Carry the panel resolver's date support through changed explicit keys.
 use super::*;
 use std::collections::BTreeSet;
+use tine_base::persistent::Map;
 
 /// The panel's resolver for many targets of one snapshot: the reads
 /// [`graph_equivalent_page_names_with`] needs, gathered once, so a bulk
@@ -26,8 +27,8 @@ pub(crate) struct PanelResolver {
     real: RealPageOwners,
     edges: std::sync::Arc<AliasEdges>,
     format: std::sync::Arc<JournalFormat>,
-    first_journal: crate::model::persistent::Map<i64, String>,
-    referenced_by_day: crate::model::persistent::Map<i64, Vec<String>>,
+    first_journal: Map<i64, String>,
+    referenced_by_day: Map<i64, Vec<String>>,
 }
 
 impl PanelResolver {
@@ -35,7 +36,7 @@ impl PanelResolver {
         let format = graph.config().journal_format();
         // The panel's `find` over the page list, once: the FIRST journal page
         // of each day in page-list order.
-        let mut first_journal = crate::model::persistent::Map::new();
+        let mut first_journal = Map::new();
         for (entry, _) in graph.pages.iter() {
             if entry.kind == PageKind::Journal {
                 if let Some(day) = format.parse_stem(&entry.name) {
@@ -47,7 +48,7 @@ impl PanelResolver {
         }
         // Referenced names by the day they denote (the one date answerer),
         // once: what `referenced_day_keys` finds per target.
-        let mut referenced_by_day = crate::model::persistent::Map::new();
+        let mut referenced_by_day = Map::new();
         for name in explicit_reference_spellings(graph) {
             if let Some(day) = eval::reference_day(name, &format) {
                 if !referenced_by_day.contains_key(&day) {

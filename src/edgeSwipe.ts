@@ -16,13 +16,13 @@ import { rootIsRtl } from "./render/textDirection";
  *                           soon as the finger has travelled DRAWER_OPEN_PX.
  *       otherwise        -> nothing.
  *     Android always takes the DRAWER branch: its Back is the system gesture
- *     (src/androidBack.ts), which the OS takes from the same screen edge before
+ *     (src/navigation/androidBack.ts), which the OS takes from the same screen edge before
  *     the WebView sees it; a touch that reaches us started just inside it.
  *   - Unlike OG, a vertical-dominant start is never a swipe: the axis is locked
  *     within the first DECIDE_PX of travel and a vertical scroll is left alone.
  *
  * The Back sequence itself (transient, then drawer, then router history) is
- * src/appBack.ts and is never re-encoded here.
+ * src/navigation/appBack.ts and is never re-encoded here.
  *
  * Only a device can prove: that WKWebView / Android WebView deliver these touch
  * events from the physical screen edge at all (the OS gesture region), and the
@@ -46,7 +46,7 @@ export type EdgeSwipeKind = "back" | "drawer";
 export type EdgeSwipeState = "idle" | "undecided" | "tracking" | "ignored" | "done";
 
 export interface EdgeSwipeHost {
-  /** Would Back do something right now? (src/appBack.ts `appBackAvailable`). */
+  /** Would Back do something right now? (src/navigation/appBack.ts `appBackAvailable`). */
   backAvailable(): boolean;
   /** Is the left drawer there to open (mobile drawer mode, not already open)? */
   drawerOpenable(): boolean;

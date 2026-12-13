@@ -212,7 +212,7 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
 
 /** Decide the cell verb from the editor's visual edge. Grid outlines keep their existing owner. */
 export function sheetKeyIntent(e: KeyboardEvent, ctx: KeyBuffer & KeyMode & {
-  id: string; cell: SheetCellCtx; grid: boolean;
+  id: string; cell: SheetCellCtx; grid: boolean; command: string | null;
   commit(raw: string): void; softNewline(): void; cancel(): void;
   hide(): HidePolicy; deleteSelection(start: number, end: number): PendingEdit;
   edge(): SheetEdge | null;
@@ -220,7 +220,7 @@ export function sheetKeyIntent(e: KeyboardEvent, ctx: KeyBuffer & KeyMode & {
   const { id, cell, raw, start, end, commit } = ctx;
   if (ctx.grid) {
     const edge = ctx.edge();
-    return gridEditKey(e, { id, cell, raw, start, end, commit, softNewline: ctx.softNewline,
+    return gridEditKey(e, { id, cell, command: ctx.command, raw, start, end, commit, softNewline: ctx.softNewline,
       literal: () => literalEnterKind(raw, start, ctx.format(), ctx) !== null,
       splitTail: () => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child"),
       edge: edge?.move ?? null, col: edge?.col ?? 0 });

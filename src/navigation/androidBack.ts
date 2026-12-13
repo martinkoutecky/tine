@@ -1,6 +1,6 @@
-import type { SafeCloseCoordinator, SafeClosePrepareResult } from "./safeClose";
+import type { SafeCloseCoordinator, SafeClosePrepareResult } from "../safeClose";
 import { dispatchAppBack, type AppBackDeps, type AppBackDisposition } from "./appBack";
-import { ownedWhen, readOwned, readOwnedResource } from "./owned";
+import { ownedWhen, readOwned, readOwnedResource } from "../owned";
 
 export interface AndroidBackPayload {
   canGoBack: boolean;
@@ -24,7 +24,7 @@ export async function exitAndroidActivity(
 }
 
 /** Kept as names for the Android-facing seam; the ladder itself lives in
- * src/appBack.ts and is shared with the iOS edge swipe. */
+ * src/navigation/appBack.ts and is shared with the iOS edge swipe. */
 export type AndroidBackDispatchDeps = AppBackDeps;
 export type AndroidBackDisposition = AppBackDisposition;
 

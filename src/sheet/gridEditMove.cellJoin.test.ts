@@ -24,6 +24,7 @@ vi.mock("./gridNeighbour", async (importOriginal) => {
 import { initParser } from "../render/parse";
 import { isDirty, resetStore } from "../document";
 import { doc, setDoc, type Node as StoreNode } from "../document/model";
+import { editorKey } from "../ctrlArrowAlias";
 import { gridEditKey } from "./gridEditMove";
 
 beforeAll(async () => {
@@ -59,7 +60,7 @@ function press(key: "Backspace" | "Delete"): { handled: boolean; outline: string
   const event = { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false } as KeyboardEvent;
   const [id, raw, at] = key === "Delete" ? ["c1", "Cell", 4] : ["k", doc.byId.k.raw, 0];
   const handled = gridEditKey(event, {
-    id, cell: { gridId: "grid", row: 0, col: 0 }, raw, start: at, end: at,
+    id, command: editorKey(event).command, cell: { gridId: "grid", row: 0, col: 0 }, raw, start: at, end: at,
     commit: () => {}, softNewline: () => {}, edge: null, col: 0,
     literal: () => false, splitTail: () => { throw new Error("Unexpected split"); },
   });

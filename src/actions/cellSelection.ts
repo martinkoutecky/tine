@@ -55,11 +55,24 @@ export function blockSelectionStarted(id: string): void {
   writeCellSel(null);
 }
 
-/** The edit owner key of one cell. */
+export function sheetSurfaceKey(gridId: string, surfaceId?: string): string {
+  return `sheet:${surfaceId ?? ""}:${gridId}`;
+}
+
+export function enclosingSheetSurface(nestedSurfaceId: string | undefined, outerGridId: string): string | undefined {
+  const suffix = `:${outerGridId}`;
+  return nestedSurfaceId?.startsWith("sheet:") && nestedSurfaceId.endsWith(suffix)
+    ? nestedSurfaceId.slice("sheet:".length, -suffix.length) : nestedSurfaceId;
+}
+
+export function editingInSheet(owner: string | null, gridId: string, surfaceId?: string): boolean {
+  return owner?.startsWith(`${sheetSurfaceKey(gridId, String(surfaceId))}:`) ?? false;
+}
+
+/** The edit owner key of one cell. Legacy unscoped owners omit the surface slot. */
 export function cellOwner(sel: SheetCellCtx): string {
-  return sel.surfaceId
-    ? `sheet:${sel.surfaceId}:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`
-    : `sheet:${sel.gridId}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
+  const key = sel.surfaceId ? sheetSurfaceKey(sel.gridId, sel.surfaceId) : `sheet:${sel.gridId}`;
+  return `${key}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
 }
 
 function isSheetCellOwner(owner: string | null): boolean {

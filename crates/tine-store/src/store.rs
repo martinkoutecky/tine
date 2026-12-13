@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
-use tine_base::{clock::Instant, io_error::IoError};
+use tine_base::{clock::Instant, io_error::IoError, persistent::Map as SharedMap};
 
 use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
 
@@ -56,7 +56,7 @@ use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
 use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Request, Resolved};
 
-use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
+use crate::model::{persistent::EntryList, CheckedOpenError, Graph, ReadSnapshot};
 
 #[cfg(test)]
 pub(crate) type TestPause = Arc<(Mutex<(bool, bool)>, Condvar)>;
@@ -368,8 +368,6 @@ struct FeedState {
     queue: VecDeque<Change>,
     closed: bool,
 }
-
-use crate::model::persistent::{EntryList, Map as SharedMap};
 
 struct Snapshot {
     graph: Arc<ReadSnapshot>,
