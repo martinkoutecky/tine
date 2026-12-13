@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
-import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, markDirty, resetStore, setBlockProperty, splitBlock, toggleCollapse } from "./document";
+import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, resetStore, setBlockProperty, splitBlock, toggleCollapse } from "./document";
+import { markDirty } from "./document/host/wiring";
 import { clearSelection, deleteSelection, moveSelection, selectBlock, selectedIds } from "./actions";
 import { type FeedPage, type Node } from "./document/model";
 import { doc, setDoc } from "./document/model";

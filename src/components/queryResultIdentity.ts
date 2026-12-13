@@ -4,7 +4,7 @@ import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, Format, PageDto, PageKind } from "../types";
 import { blockRegions } from "../render/parse";
-import { formatForPage, node, pageByName, pageInstanceGeneration, pageRoots, type Node as ReadonlyNode } from "../document";
+import { formatForPage, node, loadedPage, pageInstanceGeneration, pageRoots, type Node as ReadonlyNode } from "../document";
 import { resultTicket, resultsActionable, resultsEpoch, resultsTicketActionable } from "../queryResultsEpoch";
 import { bindingCurrent, captureBinding } from "../binding";
 
@@ -69,7 +69,7 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
     visit(sourcePage.blocks);
     return matches.length === 1 ? matches[0] : null;
   }
-  const page = pageByName(row.page);
+  const page = loadedPage(row.page);
   if (!page || (row.kind && page.kind !== row.kind) || (row.path && page.id !== row.path)) return null;
   if (!row.dto) { const source = node(row.id); return source?.page === row.page ? source : null; }
   const ticket = resultTicket(row.dto);
@@ -114,11 +114,11 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
  * unrelated epochs can settle without discarding the user's input. */
 export function captureResultDraft(row: ResultRow): () => ReadonlyNode | null {
   const source = resolveResultRow(row);
-  const page = pageByName(row.page);
+  const page = loadedPage(row.page);
   const binding = captureBinding();
   const instance = pageInstanceGeneration(row.page);
   return () => source && bindingCurrent(binding) && resultsActionable()
-    && pageByName(row.page) === page && node(source.id) === source && pageInstanceGeneration(row.page) === instance ? source : null;
+    && loadedPage(row.page) === page && node(source.id) === source && pageInstanceGeneration(row.page) === instance ? source : null;
 }
 
 /** A query result surface's deferred-control target: `resultWriteTarget` for a
@@ -148,11 +148,11 @@ export function resultWriteTarget(row: ResultRow): () => string | null {
   const opening = { ...row };
   const binding = captureBinding();
   const sourceAtOpen = !opening.dto ? resolveResultRow(opening) : null;
-  const pageAtOpen = !opening.dto ? pageByName(opening.page) : null;
+  const pageAtOpen = !opening.dto ? loadedPage(opening.page) : null;
   const instance = pageInstanceGeneration(opening.page);
   return () => {
     let source = bindingCurrent(binding) ? resolveResultRow(opening) : null;
-    if (!opening.dto && (source !== sourceAtOpen || pageByName(opening.page) !== pageAtOpen || pageInstanceGeneration(opening.page) !== instance)) source = null;
+    if (!opening.dto && (source !== sourceAtOpen || loadedPage(opening.page) !== pageAtOpen || pageInstanceGeneration(opening.page) !== instance)) source = null;
     if (!source) noticeChangedResults(1);
     return source?.id ?? null;
   };

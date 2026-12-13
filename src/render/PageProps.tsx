@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
-  formatForBlock, node, pageByName, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
+  formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   setBlockProperty, setPageProperty,
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
@@ -42,7 +42,7 @@ function machineManaged(own: [string, string][], key: string): boolean {
 /** The scope's own primary properties: a block's, or a page's header's,
  *  never its opening text's (D-20261119-PG). One parse of that source. */
 function ownProperties(scope: PropsPanelScope): [string, string][] {
-  const page = scope.kind === "page" ? pageByName(scope.name) : undefined;
+  const page = scope.kind === "page" ? loadedPage(scope.name) : undefined;
   const raw = scope.kind === "block" ? node(scope.id)?.raw ?? "" : (page && pageOpening(page).properties) ?? "";
   const format = scope.kind === "block" ? formatForBlock(scope.id) : page?.format ?? "md";
   return blockRegions(raw, format).properties.filter((p) => p.primary).map((p): [string, string] => [p.key, p.value]);
@@ -50,7 +50,7 @@ function ownProperties(scope: PropsPanelScope): [string, string][] {
 
 function existingProperties(scope: PropsPanelScope): [string, string][] {
   if (scope.kind === "page") {
-    const page = pageByName(scope.name);
+    const page = loadedPage(scope.name);
     return page ? pageHeaderProperties(page, null, true) : [];
   }
   const n = node(scope.id);
@@ -60,7 +60,7 @@ function existingProperties(scope: PropsPanelScope): [string, string][] {
 // DOM owners survive a reload. Deferred writes additionally own the loaded-page
 // generation, which retires even when their unchanged live objects survive.
 const subjectOf = (scope: PropsPanelScope): object | undefined =>
-  scope.kind === "page" ? pageByName(scope.name) : node(scope.id);
+  scope.kind === "page" ? loadedPage(scope.name) : node(scope.id);
 
 /** The one write door of the panel. A write lands only while the graph session
  *  (`binding`) AND the subject instance captured at open are both current;

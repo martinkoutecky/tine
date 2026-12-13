@@ -1,5 +1,5 @@
 import { pageToDto } from "./convert";
-import { doc, pageByName, structureRevision } from "./model";
+import { doc, loadedPage, structureRevision } from "./model";
 import { pageInstanceGeneration } from "./instance";
 import type { BlockDto } from "../types";
 
@@ -53,7 +53,7 @@ function org(blocks: BlockDto[], level: number, out: string[]): void {
  *  in-memory document; O(blocks and text bytes of this page). Call it untracked
  *  and only on a read trigger, never per keystroke. */
 export function seenPageSnapshot(pageName: string): SeenSnapshot | null {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   if (!page?.id || page.guide) return null;
   const instance = pageInstanceGeneration(pageName), structure = structureRevision();
   const dto = pageToDto(pageName);

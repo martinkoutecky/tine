@@ -8,7 +8,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
-import { beginPageHeaderEdit, deleteBlock, finishPageHeaderEdit, flushPage, insertOutlineBefore, isDirty, markDirty, moveItem, readPageProperties, resetStore, setRaw, splitBlock } from "..";
+import { beginPageHeaderEdit, deleteBlock, finishPageHeaderEdit, flushPage, insertOutlineBefore, isDirty, moveItem, readPageProperties, resetStore, setRaw, splitBlock } from "..";
+import { markDirty } from "../host/wiring";
 import { doc, setDoc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageToDto } from "../convert";

@@ -11,7 +11,7 @@ import { applyMarkerTransition } from "../../logbook";
 import { timetrackingEnabled, logbookWithSecondSupport, logicalOutdenting, removeDeletedBlocksFromSidebar } from "../../ui";
 import { pushRawUndo, pushUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
@@ -116,9 +116,7 @@ export function insertEmptyChildBlock(parentId: string, at: number): string | nu
     if (change.refused === "depth_cap") pushToast(msg("blocks-outline-is-too-deep-to-insert-a-child"), "error");
     return null;
   }
-  pushUndo(`insert-child:${parentId}`, [parent.page]);
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, `insert-child:${parentId}`, [parent.page]);
   return change.focus?.key ?? null;
 }
 
@@ -151,9 +149,7 @@ export function replaceChildOrders(nextByParent: Record<string, readonly string[
     if (change.refused === "depth_cap") pushToast(msg("blocks-outline-is-too-deep-to-move"), "error");
     return false;
   }
-  pushUndo("replace-child-orders", outlineChangePages(change));
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, "replace-child-orders");
   return true;
 }
 
