@@ -21,7 +21,7 @@ use tauri::{
     AppHandle, Manager, Runtime,
 };
 
-use crate::event_surface::NATIVE_INTEGRATIONS_PLUGIN;
+use tine_interface::NATIVE_INTEGRATIONS_PLUGIN;
 
 // LOAD-BEARING although it names nothing: keeps the Swift package's rlib (and
 // its static library) in the link. See ios_folder_picker.rs for the full story.
