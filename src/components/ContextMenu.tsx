@@ -28,7 +28,7 @@ import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
 import { currentDayKey } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, pageByName, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, selectedIds, cellSel, cellOwner } from "../actions";
 import { renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
@@ -781,7 +781,7 @@ function PageMenu(props: {
   y: number;
   close: (restoreFocus?: boolean) => void;
 }): JSX.Element {
-  const openedPage = pageByName(props.name);
+  const openedPage = loadedPage(props.name);
   const carrySource = openedPage && loadedDayDestination(openedPage);
   const openedInstance = pageInstanceGeneration(props.name);
   const openedPath = openedPage?.id;
@@ -802,23 +802,23 @@ function PageMenu(props: {
   const fav = () => isFavorite(props.name, props.pageKind);
   // GH #978: a file sharing its name with others is deleted as that file.
   const twinFile = () => sharesPageName(path) ? path : undefined;
-  const readOnly = () => !pageTargetMatchesLoaded(target(), pageByName(props.name)) || !pageEditable(props.name);
+  const readOnly = () => !pageTargetMatchesLoaded(target(), loadedPage(props.name)) || !pageEditable(props.name);
   const canMutate = () => {
     if (path) return !readOnly();
-    const page = pageByName(props.name);
+    const page = loadedPage(props.name);
     return page?.kind === props.pageKind && pageEditable(props.name) && namedTargetMatches(page.id);
   };
   // A link can name an alias without loading a page of that name. Renaming
   // is a name operation; Rust's planner decides the source and its offers.
   // Keep loaded read-only pages and stale pinned file targets guarded.
   const canRenameName = () => canMutate()
-    || (!path && !pageByName(props.name) && !isGuidePageName(props.name));
+    || (!path && !loadedPage(props.name) && !isGuidePageName(props.name));
   const runFileAction = async (reveal: boolean) => {
     const owner = graphOwner();
     const name = props.name;
     const kind = props.pageKind;
     const captured = target();
-    const page = pageByName(name);
+    const page = loadedPage(name);
     if (!pageTargetMatchesLoaded(captured, page) || page!.guide) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
@@ -835,7 +835,7 @@ function PageMenu(props: {
     if (!owner()) return;
     conflicted = conflicted || isConflicted(name);
     try {
-      if (!pageTargetMatchesLoaded(captured, pageByName(name))) {
+      if (!pageTargetMatchesLoaded(captured, loadedPage(name))) {
         pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
         return;
       }
@@ -867,8 +867,8 @@ function PageMenu(props: {
     // prompt says the unsaved changes go too.
     const confirmed = await readOwned(owner, backend().confirm(t("context-menu-ui-delete-the-file-moves-to-the-graph-s-tine", { name: file ?? name, unsaved: isConflicted(name) ? "discard" : "none" }), { okLabel: t("confirm-delete"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if (!captured.path && (pageByName(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance
-      || pageByName(name)?.id !== openedPath || !matchesName)) {
+    if (!captured.path && (loadedPage(name) !== openedPage || pageInstanceGeneration(name) !== openedInstance
+      || loadedPage(name)?.id !== openedPath || !matchesName)) {
       pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
       return;
     }
@@ -918,7 +918,7 @@ function PageMenu(props: {
       id: "copy-export",
       label: msg("context-menu-ui-copy-export-as"),
       run: () => {
-        const page = pageByName(props.name);
+        const page = loadedPage(props.name);
         if (!pageTargetMatchesLoaded(target(), page)) {
           pushToast(msg("context-menu-ui-this-page-target-changed-reopen-the-page-actions-menu"), "error");
           return;
@@ -929,9 +929,9 @@ function PageMenu(props: {
         openExportModal([...page!.roots]);
       },
     },
-    ...(!pageByName(props.name)?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => openShareDialog({ page: props.name }) }] : []),
+    ...(!loadedPage(props.name)?.guide ? [{ id: "share", label: msg("context-menu-ui-share"), run: () => openShareDialog({ page: props.name }) }] : []),
     ...(!isMobilePlatform ? [{ id: "export-pdf", label: msg("context-menu-ui-export-to-pdf"), run: () => openPdfExport(props.name) }] : []),
-    ...(props.fileActions && !pageByName(props.name)?.guide
+    ...(props.fileActions && !loadedPage(props.name)?.guide
       ? [
           { id: "show-in-folder", label: msg("context-menu-ui-show-in-folder"), run: () => void runFileAction(true) },
           { id: "open-default-app", label: msg("context-menu-ui-open-with-default-app"), run: () => void runFileAction(false) },
@@ -998,9 +998,9 @@ export function pageMenuAvailability(pageKind: PageKind): { rename: boolean; del
 }
 
 function PageIconMenu(props: { name: string; close: (restoreFocus?: boolean) => void }): JSX.Element {
-  const subject = pageByName(props.name);
+  const subject = loadedPage(props.name);
   const instance = pageInstanceGeneration(props.name);
-  const owner = graphOwner(() => !!subject && pageByName(props.name) === subject && pageInstanceGeneration(props.name) === instance);
+  const owner = graphOwner(() => !!subject && loadedPage(props.name) === subject && pageInstanceGeneration(props.name) === instance);
   const [editing, setEditing] = createSignal(false);
   const [value, setValue] = createSignal(readPageIconProperty(props.name));
   let input: HTMLInputElement | undefined;

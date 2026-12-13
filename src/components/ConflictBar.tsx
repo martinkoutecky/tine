@@ -1,7 +1,7 @@
 import { Rich } from "../i18n/Rich";
 import { t, msg } from "../i18n";
 import { For, Show, type JSX } from "solid-js";
-import { conflictReason, conflicts, pageByName, resolveConflict } from "../document";
+import { conflictReason, conflicts, loadedPage, resolveConflict } from "../document";
 import { liveConflictForPage, requestConflictReview } from "../liveConflicts";
 import { open } from "../navigation";
 import { file } from "../routeTypes";
@@ -23,7 +23,7 @@ export function ConflictBar(): JSX.Element {
       <div class="conflict-stack">
         <For each={conflicts()}>
           {(name) => {
-            const live = () => { const page = pageByName(name); return page?.id ? liveConflictForPage(name, page.id) : undefined; };
+            const live = () => { const page = loadedPage(name); return page?.id ? liveConflictForPage(name, page.id) : undefined; };
             return (
             <Show when={!live()} fallback={
               <div class="conflict-banner">

@@ -4,7 +4,7 @@ import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, scopedVisibleOrder } from "../tree";
 import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, outlineChangePages, type OutlineChange } from "../kernel";
+import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { endEdit, editingId } from "../../editorController";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
@@ -45,14 +45,6 @@ export function cycleTasks(selected: readonly string[]): boolean {
   return true;
 }
 
-/** Run a selection's outline change: one undo entry, one store mutation, one
- *  save. A refusal stops before the undo entry. */
-function commitSelectionChange(change: OutlineChange, undoKind: string): void {
-  pushUndo(undoKind, outlineChangePages(change));
-  applyOutlineChange(change);
-  markOutlineDirty(change);
-}
-
 /** Indent the subtree roots `ids` (top-level selected blocks) under the first one's
  *  previous sibling; inside `scope`, only under a sibling visible there. */
 export function indentRoots(ids: readonly string[], scope: OutlineScope | null) {
@@ -76,7 +68,7 @@ export function indentRoots(ids: readonly string[], scope: OutlineScope | null) 
     else noteOutlineRefusal(change.refused, "indent");
     return;
   }
-  commitSelectionChange(change, "indent-sel");
+  commitOutlineChange(change, "indent-sel");
   bumpCollapseEpochs([newParent]);
 }
 
@@ -93,7 +85,7 @@ export function outdentRoots(ids: readonly string[], scope: OutlineScope | null)
   const same = ids.filter((id) => doc.byId[id]?.page === destPage);
   const change = outlineChange({ verb: "outdent", keys: same, logical: true }, [destPage]);
   if ("refused" in change) return;
-  commitSelectionChange(change, "outdent-sel");
+  commitOutlineChange(change, "outdent-sel");
 }
 
 /** Delete the live subtree roots `ids` as one change. Returns the prepared
@@ -152,9 +144,7 @@ export function mergeBlocks(ids: readonly string[]): { survivor: string; show: (
   }
   const transferred = change.notices.some((n) => n.kind === "id_transferred");
   const notice = prepareReferenceChangeNotice(absorbed, false, transferred);
-  pushUndo(notice.tag, outlineChangePages(change));
-  applyOutlineChange(change);
-  markOutlineDirty(change);
+  commitOutlineChange(change, notice.tag);
   return { survivor, show: notice.show };
 }
 

@@ -3,7 +3,7 @@ import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../render/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, canonicalPageHeaderDraft, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, pageHeaderBadLine, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../render/parse";
-import { bumpCollapseEpochs, doc, editPages, formatForBlock, pageByName, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
+import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
 import { facetsOf } from "../../render/facets";
 import { pushUndo } from "../history";
 import { orgRawWithProperty } from "./identity";
@@ -69,7 +69,7 @@ export function pageWritable(name: string): boolean {
  * graph-wide rewrite freeze is the write gate's alone: it is not tracked, and
  * an affordance hidden by it would stay hidden after the rewrite. */
 export function pageEditable(name: string): boolean {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
 }
 
@@ -189,7 +189,7 @@ export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre
  *  {@link setPageProperty}. Missing/unloaded page → []. Reactive. Cost
  *  O(pre-block + first-root bytes). */
 export function readPageProperties(pageName: string): [string, string][] {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   if (!page) return [];
   const seen = new Set<string>();
   return pageHeaderProperties(page).filter(([key]) => !seen.has(key.toLowerCase()) && !!seen.add(key.toLowerCase()));
@@ -281,7 +281,7 @@ export function pageOpening(page: ReadonlyFeedPage): { properties: string | null
  * first-root editor. This is representation-only: no undo entry, dirty flag or
  * save is created until the user actually changes the node. */
 export function beginPageHeaderEdit(pageName: string): string | null {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   if (!page || page.format !== "md" || !pageWritable(pageName)) return null;
   const first = doc.byId[page.roots[0]];
   if (first && (first.originatedFromPageHeader || (!page.preBlock && isPropertiesOnly(first.raw)))) {
@@ -318,7 +318,7 @@ export function finishPageHeaderEdit(id: string): void {
  * an edit to save. Only the page's first root is its header. */
 function dropHeaderLeadingBlankLines(id: string): void {
   const node = doc.byId[id];
-  if (!node?.originatedFromPageHeader || pageByName(node.page)?.roots[0] !== id) return;
+  if (!node?.originatedFromPageHeader || loadedPage(node.page)?.roots[0] !== id) return;
   const raw = withoutLeadingBlankLines(node.raw);
   if (raw !== node.raw) setDoc("byId", id, "raw", raw);
 }
@@ -359,7 +359,7 @@ clearOnBindingInvalidated(() => headerToasts.clear());
 export function reportInvalidPageHeaderOnExit(id: string): void {
   const node = doc.byId[id];
   if (!node?.originatedFromPageHeader) return;
-  const problem = pageByName(node.page)?.roots[0] === id ? pageHeaderDraftProblem(node) : null;
+  const problem = loadedPage(node.page)?.roots[0] === id ? pageHeaderDraftProblem(node) : null;
   const shown = headerToasts.get(node.page);
   if (!problem) {
     if (shown) dismissToast(shown.id);
@@ -390,7 +390,7 @@ export function reportInvalidPageHeaderOnExit(id: string): void {
 /** A successful save folded the first root into the file's preamble. Keep the
  * live editor's origin in sync so the next in-progress edit stays a header. */
 export function adoptFoldedPageHeader(pageName: string, preBlock: string): void {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   if (!page || page.preBlock) return;
   const first = doc.byId[page.roots[0]];
   if (!first || first.children.length > 0 || first.originatedFromPageHeader) return;
@@ -402,7 +402,7 @@ export function adoptFoldedPageHeader(pageName: string, preBlock: string): void 
  * only when the user chooses to edit it (GH #85). Until then the preamble stays
  * byte-preserved and an unrelated save cannot silently add an outline marker. */
 export function promotePagePreamble(pageName: string): string | null {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   if (!page || !pageWritable(pageName)) return null;
   const { properties, content } = pageOpening(page);
   if (!content) return null;

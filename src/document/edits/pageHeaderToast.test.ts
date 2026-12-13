@@ -5,7 +5,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../render/parse";
 import { clearSeededFacets } from "../../render/facets";
-import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, insertEmptyChildBlock, markDirty, readPageProperties, resetStore, setBlockProperty, setPageProperty, setRaw } from "..";
+import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, insertEmptyChildBlock, readPageProperties, resetStore, setBlockProperty, setPageProperty, setRaw } from "..";
+import { markDirty } from "../host/wiring";
 import { doc, setDoc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageToDto } from "../convert";

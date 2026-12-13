@@ -4,13 +4,17 @@ import { createStore, reconcile } from "solid-js/store";
 import { backend } from "./backend";
 import { graphOwner, readOwned } from "./owned";
 import { graphEpoch } from "./graphSession";
-import { changed, iconChangeKey } from "./changeKeys";
+import { changed } from "./changeKeys";
+import { pageIdentityKey } from "./pageIdentity";
+import { parserReady } from "./render/parse";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageByName, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
 import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
 import { pageNameForPath, resolvedTarget } from "./pageIndex";
+
+const iconRevision = (key: string) => changed(`icon:${key}`);
 
 // Inline page-icon lookups, made cheap for icon-heavy pages. Every icon property
 // requested in the same microtask tick is coalesced into ONE page_icons IPC, each
@@ -61,7 +65,7 @@ function flush() {
     .then((result) => {
       if (result.kind === "stale") return;
       const map = result.value;
-      const current = batch.filter(name => changed(iconChangeKey(name)) === revisions.get(name));
+      const current = batch.filter(name => iconRevision(pageIdentityKey(name)) === revisions.get(name));
       // Publish only changed names. No dictionary copy or unrelated reader
       // notification when one icon arrives in a later scroll batch.
       batchUpdates(() => {
@@ -82,10 +86,12 @@ function flush() {
  *  A window granted no graph read (Quick Capture) shows no icon for an unloaded
  *  page and does not ask. */
 export function pageIcon(name: string): string {
-  if (pageByName(name)) return readPageIconProperty(name);
-  if (isQuickCaptureWindow()) return "";
+  const key = parserReady() ? pageIdentityKey(name) : undefined;
+  const page = pageByName(name, key);
+  if (page) return loadedIcon(page)?.value ?? "";
+  if (key === undefined || isQuickCaptureWindow()) return "";
   ensureRev();
-  const revision = changed(iconChangeKey(name));
+  const revision = iconRevision(key);
   if (requested.get(name) !== revision) {
     requested.set(name, revision);
     pending.set(name, revision);
@@ -100,30 +106,25 @@ export function pageIcon(name: string): string {
 /** Loaded-page lookup, with the shared policy's property precedence
  *  (`tine.icon::`, then the OG-compatible `icon::`). */
 export function readPageIconProperty(name: string): string {
-  const property = pageIconPropertyInUse(name);
-  return property ? firstNonblank(name, property) : "";
+  return loadedIcon(pageByName(name))?.value ?? "";
 }
 
-/** The first nonblank value of `property`, as the native index picks it
- *  (`page_icons.rs` `pre_block_icon`); repeats come only from outside edits. */
-function firstNonblank(name: string, property: string): string {
-  const page = pageByName(name);
-  if (!page) return "";
-  const key = property.toLowerCase();
-  for (const [candidate, value] of pageHeaderProperties(page)) {
-    if (candidate.toLowerCase() === key && value.trim()) return value.trim();
+function loadedIcon(page: ReturnType<typeof pageByName>) {
+  if (!page) return;
+  const entries = pageHeaderProperties(page);
+  for (const property of PAGE_ICON_PROPERTIES) {
+    const key = property.toLowerCase();
+    for (const [candidate, value] of entries) {
+      if (candidate.toLowerCase() === key && value.trim()) return { property, value: value.trim() };
+    }
   }
-  return "";
 }
 
 /** The property currently supplying a loaded page's icon (first nonblank in
  *  policy order), or "" when it has none. The menu edits this one in place so a
  *  page written for OG (`icon:: 🏁`) keeps a single, OG-visible property. */
 export function pageIconPropertyInUse(name: string): string {
-  for (const property of PAGE_ICON_PROPERTIES) {
-    if (firstNonblank(name, property)) return property;
-  }
-  return "";
+  return loadedIcon(pageByName(name))?.property ?? "";
 }
 
 /** Relative image links belong to the page supplying the icon. Alias claimants
