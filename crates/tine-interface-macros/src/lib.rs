@@ -76,6 +76,7 @@ struct Entry {
 struct Forward {
     name: Ident,
     empty_object: bool,
+    link: bool,
 }
 
 impl Parse for Entry {
@@ -83,6 +84,8 @@ impl Parse for Entry {
         let attrs = input.call(Attribute::parse_outer)?;
         let path: Path = input.parse()?;
         let forward = if input.parse::<Option<Token![=>]>>()?.is_some() {
+            syn::custom_keyword!(link);
+            let is_link = input.parse::<Option<link>>()?.is_some();
             let name = if input.parse::<Option<Token![_]>>()?.is_some() {
                 let command = &path.segments.last().unwrap().ident;
                 format_ident!("{}", command.to_string().to_lower_camel_case())
@@ -95,7 +98,11 @@ impl Parse for Entry {
                 syn::braced!(empty in input);
                 empty.parse::<Nothing>()?;
             }
-            Some(Forward { name, empty_object })
+            Some(Forward {
+                name,
+                empty_object,
+                link: is_link,
+            })
         } else {
             None
         };
@@ -169,7 +176,14 @@ pub fn commands(input: TokenStream) -> TokenStream {
             let last = path.segments.last_mut().unwrap();
             last.ident = format_ident!("__sig__{}", last.ident);
             let forward = forward.as_ref().map(
-                |Forward { name, empty_object }| quote!(.forward(stringify!(#name), #empty_object)),
+                |Forward {
+                     name,
+                     empty_object,
+                     link,
+                 }| {
+                    let destination = link.then(|| quote!(.native_link()));
+                    quote!(.forward(stringify!(#name), #empty_object) #destination)
+                },
             );
             quote!(#(#attrs)* #path() #forward)
         },

@@ -5,7 +5,7 @@
  * native app does. The share inbox loop hands its items to the document
  * owner to append. */
 import type { TypedCall } from "./backend";
-import { listenNativeInboxChanged, type Commands, type CurrentPage, type CurrentPageRequest, type LinkRequest, type LinkTarget, type WindowEvents } from "./ipc.gen";
+import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type WindowEvents } from "./ipc.gen";
 import type { ShareInboxListing } from "./document";
 import type { WriteOwner } from "./owned";
 interface NativeShareInbox {
@@ -13,14 +13,11 @@ interface NativeShareInbox {
   /** The native producers' "an item arrived" signal (mobile only). */
   subscribe(cb: () => void): Promise<() => void>;
 }
-export interface NativeTineLinks {
+type LinkCommands = ReturnType<typeof nativeLinkCommands>;
+export interface NativeTineLinks extends Omit<LinkCommands, "identity" | "currentPageAnswer">, Partial<Pick<LinkCommands, "currentPageAnswer">> {
   identity(path?: string): Promise<string>;
-  scanKnownGraphs(request: LinkRequest): Promise<Commands["scan_known_graphs_for_link"]["result"]>;
-  take(): Promise<Commands["take_tine_links"]["result"]>;
-  handoff(target: LinkTarget): Promise<boolean>;
   subscribe(cb: () => void): Promise<() => void>;
   onCurrentPageRequest?(cb: (request: CurrentPageRequest) => void): Promise<() => void>;
-  currentPageAnswer?(id: number, page: CurrentPage, bindingGeneration: number): Promise<void>;
   inbox?: NativeShareInbox;
   /** Android: show the keyboard for the input a route just focused (the OS
    * shows it only for a tapped focus). Rejects off Android. */
@@ -31,20 +28,13 @@ export function nativeTineLinks(
   subscribe: NativeTineLinks["subscribe"],
 ): NativeTineLinks {
   return {
-    identity: (path) => call("graph_link_identity", { path }),
-    scanKnownGraphs: (request) => call("scan_known_graphs_for_link", { request }),
-    take: () => call("take_tine_links"),
-    handoff: (target) => call("handoff_tine_link", { target }),
+    ...nativeLinkCommands(call),
     subscribe,
     onCurrentPageRequest: async (cb) => {
       const { listen }: WindowEvents = await import("@tauri-apps/api/event");
       return listen("owner-current-page-request", (event) => cb(event.payload));
     },
-    currentPageAnswer: (id, page, bindingGeneration) => call("owner_current_page_answer", { id, page, bindingGeneration }),
-    showKeyboard: async () => {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("plugin:native-integrations|showKeyboard");
-    },
+    showKeyboard: invokeNativeShowKeyboard,
     inbox: {
       list: async (owner) => {
         const { listShareIntake } = await import("./document");

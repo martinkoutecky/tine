@@ -1,6 +1,8 @@
 //! Shared graph command and event payloads for desktop, browser and owner verbs.
 pub use tine_interface_macros::{command, commands};
 
+pub const NATIVE_INTEGRATIONS_PLUGIN: &str = "native-integrations";
+
 #[cfg(feature = "ts")]
 mod command_types;
 #[cfg(feature = "ts")]

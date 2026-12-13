@@ -1,4 +1,5 @@
 import { createEffect, createSignal, untrack } from "solid-js";
+import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { absent_link_is_journal, format_journal_date, journal_day_json, parse_journal_format_json } from "./render/wasm/lsdoc_wasm.js";
 import { onAppReturn } from "./windowRealm";
 import type { LocalClock } from "./ipc.gen";
@@ -7,14 +8,12 @@ import type { LocalClock } from "./ipc.gen";
  * read the graph's active formats set by `setJournalFormats`;
  * `formatJournal` and `parseJournalWith` take an explicit format. All operations
  * are independent of graph size and write no files. Parsing returns null for
- * unrecognized/invalid titles; a configured format defaults to "MMM do, yyyy".
+ * unrecognized/invalid titles.
  * Await initParser() before formatting/parsing, as app boot does. Parser init
  * failures propagate; there is no alternate date grammar. */
 
-export const DEFAULT_TITLE_FORMAT = "MMM do, yyyy";
-let titleFormat = DEFAULT_TITLE_FORMAT;
-/** The configured `:journal/file-name-format`; "" means the default. */
-let fileFormat = "";
+let titleFormat = GRAPH_CONFIG_DEFAULTS.journal_page_title_format;
+let fileFormat = GRAPH_CONFIG_DEFAULTS.journal_file_name_format;
 
 /** The app's wall clock (GH #607). The backend's time-zone rules are the
  * calendar authority: journal membership, the feed's `as_of_day` and relative
@@ -156,14 +155,14 @@ export type JournalDateParts = { readonly y: number; readonly m: number; readonl
 
 /// Set the active journal title format (from `GraphMeta.journal_page_title_format`).
 export function setJournalTitleFormat(fmt: string | undefined | null): void {
-  titleFormat = fmt || DEFAULT_TITLE_FORMAT;
+  titleFormat = fmt || GRAPH_CONFIG_DEFAULTS.journal_page_title_format;
 }
 
 /// Set both journal formats from GraphMeta: the title format renders titles;
 /// both feed the one date answerer (`parseJournalTitle`).
 export function setJournalFormats(title: string | undefined | null, file: string | undefined | null): void {
   setJournalTitleFormat(title);
-  fileFormat = file ?? "";
+  fileFormat = file || GRAPH_CONFIG_DEFAULTS.journal_file_name_format;
 }
 
 /** Native format grammar with a bounded compiled-pattern cache. O(format + title), no I/O. */
