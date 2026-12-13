@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { appBackAvailable, dispatchAppBack, type AppBackDeps } from "./appBack";
+import { appBackAvailable, dispatchAppBack, type AppBackDeps } from "./navigation/appBack";
 
 function deps(over: Partial<{ transient: boolean; drawer: boolean; moved: boolean }> = {}) {
   const s = { transient: false, drawer: false, moved: false, ...over };

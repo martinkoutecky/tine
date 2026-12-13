@@ -10,7 +10,7 @@ import { captureBinding, bindingCurrent } from "../binding";
 import { pushToast } from "../toasts";
 import { backend } from "../backend";
 import { ownedWhen, readOwned, writeOwned } from "../owned";
-import { blockLink, graphLink, pageLink } from "../deepLinks";
+import { blockLink, graphLink, pageLink } from "../navigation";
 
 export type BlockLinkKind = "ref" | "embed";
 

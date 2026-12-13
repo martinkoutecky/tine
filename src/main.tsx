@@ -1,9 +1,7 @@
 import { msg, t } from "./i18n";
 import { render } from "solid-js/web";
 import { App } from "./App";
-import "./session";
-import { installWorkspaceWindowSession } from "./session";
-import { restoreSession } from "./navigation";
+import { installWorkspaceWindowSession, restoreSession } from "./navigation";
 import { initParser } from "./render/parse";
 import { applyTheme, applyAccent } from "./ui";
 import { pushToast } from "./toasts";

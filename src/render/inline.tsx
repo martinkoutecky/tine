@@ -63,6 +63,7 @@ import { CopyButton } from "./CopyButton";
 export { CopyButton } from "./CopyButton";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
+import { isBlockRefSyntax } from "../blockIdentity";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
@@ -153,9 +154,8 @@ const OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS = new Set(["pdf", "mp4", "ogg", "webm"]);
 /** OG `search-link-cp` (block.cljs:1082-1101): Org `[[Page][label]]` and Markdown
  * `[label](Page)` parse as a bare search target, and a target without a `.` is a
  * page reference, unless it is blank, an anchor (`#x`, `*x`) or a block ref. */
-function searchTargetIsPage(v: string): boolean {
-  if (!v.trim() || v[0] === "#" || (v[0] === "*" && v[v.length - 1] !== "*") || v.includes(".")) return false;
-  return !/^\(\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)\)$/i.test(v);
+function isBareSearchTarget(v: string): boolean {
+  return !!v.trim() && v[0] !== "#" && (v[0] !== "*" || v.endsWith("*")) && !v.includes(".");
 }
 
 function isOgOrgPageRefImageTarget(target: string): boolean {
@@ -432,7 +432,8 @@ function renderLink(
   const orgImage = url.type === "page_ref" && format === "org" && isOgOrgPageRefImageTarget(url.v);
   const searchDecision = url.type === "search" ? anchorDecision(url.v) : undefined;
   if ((url.type === "page_ref" && !orgImage)
-      || (url.type === "search" && searchDecision && isSchemeLess(searchDecision) && searchTargetIsPage(url.v))) {
+      || (url.type === "search" && searchDecision && isSchemeLess(searchDecision)
+        && isBareSearchTarget(url.v) && !isBlockRefSyntax(url.v))) {
     // OG `page-reference` brackets a labelled link like a bare one (GH #966).
     const alias = s.label && s.label.length
       ? <PageReferenceLabel>{renderInlines(s.label, blockId, spanMode, macroExpansion, format)}</PageReferenceLabel>

@@ -7,7 +7,7 @@ import { createPaneRouter, type PaneRouter, type PaneSnapshot, type SerializedTa
 import {
   moveTabOutOfGroup, moveTabSubtree, normalizeTabTree, removeTabPromoting, settleTabTree, tabDepths,
   type TreeTab,
-} from "./tabTree";
+} from "./navigation/tabTree";
 import { backend } from "./backend";
 
 const tt = (id: string, parent: string | null = null, extra: Partial<TreeTab> = {}): TreeTab =>
