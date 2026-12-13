@@ -362,15 +362,6 @@ mod ancestor_crumb_tests {
                 )
             })
             .collect();
-        if let Some(path) = std::env::var_os("CRUMB_NATIVE_OUT") {
-            std::fs::write(
-                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../..")
-                    .join(path),
-                serde_json::to_string_pretty(&labels).unwrap(),
-            )
-            .unwrap();
-        }
         for (name, expected) in [
             ("ordinary", "Ordinary **bold** [[Some page]]"),
             ("property first line", "Body after the property"),

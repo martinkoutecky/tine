@@ -4220,9 +4220,9 @@ impl Graph {
     }
 }
 
-pub(crate) use tine_text::page_header::is_page_header_candidate;
-
 fn first_root_is_promotable_page_header(doc: &Document) -> bool {
+    use tine_text::page_header::is_page_header_candidate;
+
     let Some(first) = doc.roots.first() else {
         return false;
     };

@@ -897,7 +897,7 @@ fn dispatch<F: BindingIo, C: Clock>(
         Some(store) => match store.try_writing() {
             Ok(writing) => Some(writing),
             Err(crate::store::NoSection::Busy) => return Dispatched::Deferred(command),
-            Err(crate::store::NoSection::Poisoned(_held)) => {
+            Err(crate::store::NoSection::Poisoned { _held }) => {
                 panic!("poisoned lock: another task failed inside")
             }
         },
@@ -919,7 +919,7 @@ fn dispatch<F: BindingIo, C: Clock>(
         }
     };
     // Unwind containment releases the writer before the driver exits on a
-    // command panic (s3b O6). The host's drop hands its pages back to the
+    // command panic. The host's drop hands its pages back to the
     // watcher, which rereads them from disk.
     match writing {
         Some(writing) => writing.contain(|_| run()),

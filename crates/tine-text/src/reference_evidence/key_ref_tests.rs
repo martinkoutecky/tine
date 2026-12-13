@@ -12,6 +12,7 @@ pub(crate) struct Case {
     pub org: bool,
     /// The text after renaming `old` to `New` (`new` in a key slot, `New` in a value slot), or
     /// the text unchanged.
+    #[allow(dead_code, reason = "expected rename bytes are checked in tine-core")]
     pub want: String,
 }
 
@@ -239,6 +240,10 @@ const PROPERTY_KEYS: &[(&str, &str)] = &[
 
 /// A property value line (REG-PROP-VALUE-LEAD): a key of `VALUE_KEYS` after an edge of
 /// `VALUE_EDGES`, in one of four forms, as a block's property or a page's.
+#[allow(
+    dead_code,
+    reason = "value cases are checked in tine-core and tine-graph-features"
+)]
 pub(crate) struct ValueCase {
     /// The page text, its format and its rename (`Old` → `New`, the edges kept).
     pub case: Case,
@@ -296,6 +301,10 @@ const VALUE_FORMS: [(&str, &str, &str, bool); 4] = [
 ];
 
 /// Every value case, in table order.
+#[allow(
+    dead_code,
+    reason = "value cases are checked in tine-core and tine-graph-features"
+)]
 pub(crate) fn value_cases() -> Vec<ValueCase> {
     let mut out = Vec::new();
     for (key, v) in VALUE_KEYS {
@@ -363,6 +372,7 @@ pub(crate) const BARE_CR: [(&str, bool, &str, &str); 22] = [
 
 /// The bare-CR rows as pages; files are read with line endings normalised, so each renames as on
 /// develop: its last `Old` (a drawer inside a Markdown block is no property of it).
+#[allow(dead_code, reason = "bare-CR page renames are checked in tine-core")]
 pub(crate) fn bare_cr_pages() -> Vec<Case> {
     (BARE_CR.iter())
         .map(|&(raw, org, _, _)| {

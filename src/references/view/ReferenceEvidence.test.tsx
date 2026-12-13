@@ -49,6 +49,23 @@ describe("OccurrenceControls (GH #200: no redundant count/jump for a single ment
     expect(host.textContent ?? "").toContain("3 mentions");
     expect(host.querySelectorAll(".reference-occurrence-jump").length).toBe(3);
   });
+
+  it("shows the full count when only some occurrences have jump targets", () => {
+    const host = document.createElement("div");
+    const capped = { ...evidence(3), total: 7 };
+    render(() => <OccurrenceControls evidence={capped} onOccurrence={() => {}} visible={3} />, host);
+    expect(host.textContent ?? "").toContain("7 mentions");
+    expect(host.querySelectorAll(".reference-occurrence-jump")).toHaveLength(3);
+  });
+
+  it("counts the jump targets when the evidence omits the total", () => {
+    const host = document.createElement("div");
+    const { block_id, occurrences } = evidence(3);
+    const item = { block_id, occurrences } as ReferenceBlockEvidence;
+    render(() => <OccurrenceControls evidence={item} onOccurrence={() => {}} />, host);
+    expect(host.textContent ?? "").toContain("3 mentions");
+    expect(host.querySelectorAll(".reference-occurrence-jump")).toHaveLength(3);
+  });
 });
 
 describe("OccurrenceControls second gate (GH #200 option A: only what the surface cannot show)", () => {

@@ -463,6 +463,45 @@ fn ordered_writes_match_the_frontend_ordered_lane() {
         "R3: every write command moved off the main thread keeps the main thread's issue order \
          through the frontend's ordered lane"
     );
+    // The blocking-pool census also finds reads and separately orchestrated
+    // writes. Only these blocking adapters belong to the ordered lane.
+    let ordered_adapters = [
+        "approve_external_assets_blocking",
+        "create_graph_blocking",
+        "import_asset_blocking",
+        "install_plugin_blocking",
+        "save_asset_blocking",
+        "create_written",
+        "store_journal_page_title_format",
+    ];
+    let independently_sequenced = [
+        "add_defender_exclusion",
+        "git_clone_graph",
+        "save_session",
+        // Page waits and lifecycle/barrier calls are sequenced by the session.
+        "page_drafts_retry",
+        "page_owed",
+        "page_save_now",
+        "page_wait",
+        "page_window_reloaded",
+    ];
+    let commands = all_commands();
+    let expected: std::collections::BTreeSet<_> = commands
+        .iter()
+        .filter(|(_, name, _, body)| {
+            !independently_sequenced.contains(&name.as_str())
+                && (takes_writer_or_fsyncs(body).is_some_and(|marker| marker != "_blocking(")
+                    || ordered_adapters.iter().any(|adapter| calls(body, adapter)))
+        })
+        .map(|(_, name, _, _)| name.as_str())
+        .collect();
+    assert_eq!(
+        listed
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        expected,
+        "R3: writes that depend on the window's issue order must be marked #[ordered]"
+    );
 }
 
 #[test]
