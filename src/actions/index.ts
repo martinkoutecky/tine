@@ -10,6 +10,9 @@
  * returns the sole selected subtree root, or null for several roots.
  * `topSelected()` returns those selected roots, O(1) cached read; operations
  * that move/delete subtrees or enter an editor use it to address each unit once.
+ * `commandTargetIds(top)` reads the selection (roots when top), else a live edit or
+ * nothing, at the same cost as the selection read. `menuTargetIds(id)` scans the
+ * selected IDs for membership in a multi-selection, otherwise returning [id].
  * `selectionMarkdown()` returns public clipboard Markdown in selected-root
  * order, always including descendants. O(selected subtree bytes);
  * an empty selection returns an empty string; no save or undo side effects.
@@ -56,7 +59,7 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
+  setSelectionHeading, headingTargets, commandTargetIds, menuTargetIds, paneSurface, selectCells } from "./selection";
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";

@@ -2371,10 +2371,16 @@ export interface Commands {
   quick_share_prepare: { args: { request: QueryExportRequest; shareId?: string | null }; result: QuickSharePrepared };
   quick_share_test_connection: { args: Record<string, never>; result: QuickShareConnectionTest };
   quick_switch: { args: { query: string; limit: number; editorBlockId?: string | null; editorOriginalRaw?: string | null; editorPageName?: string | null; editorSession?: string | null; transliteration?: boolean | null }; result: Array<CompletionPageEntry> };
+  read_android_clipboard_image: { args: Record<string, never>; result: ArrayBuffer };
+  read_asset: { args: { name: string; maxBytes: number }; result: ArrayBuffer };
+  read_asset_range: { args: { name: string; maxBytes: number; begin: number; end: number; version: string }; result: ArrayBuffer };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
+  read_external_pdf: { args: { url: string; purpose?: string | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
+  read_local_image: { args: { path: string }; result: ArrayBuffer };
+  read_plugin_entry: { args: { id: string; version: string }; result: ArrayBuffer };
   read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
@@ -2462,13 +2468,7 @@ export interface Commands {
 
 export type ByHandCommand =
   "copy_image_to_clipboard"
-  | "prepare_graph_folder"
-  | "read_android_clipboard_image"
-  | "read_asset"
-  | "read_asset_range"
-  | "read_external_pdf"
-  | "read_local_image"
-  | "read_plugin_entry";
+  | "prepare_graph_folder";
 
 export abstract class NativePassThrough {
   protected abstract call<K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>): Promise<Commands[K]["result"]>;
@@ -2598,10 +2598,13 @@ export abstract class NativePassThrough {
   quickShareList() { return this.call("quick_share_list"); }
   quickSharePrepare(request: IpcPayload<"quick_share_prepare">["request"], shareId?: IpcPayload<"quick_share_prepare">["shareId"]) { return this.call("quick_share_prepare", { request, shareId }); }
   quickShareTestConnection() { return this.call("quick_share_test_connection"); }
+  async readAsset(name: IpcPayload<"read_asset">["name"], maxBytes: IpcPayload<"read_asset">["maxBytes"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_asset", { name, maxBytes })); }
   readCssFile(global: IpcPayload<"read_css_file">["global"]) { return this.call("read_css_file", { global }); }
   readCustomCss() { return this.call("read_custom_css"); }
   readHighlights(pdf: IpcPayload<"read_highlights">["pdf"]) { return this.call("read_highlights", { pdf }); }
   readJournalFile(name: IpcPayload<"read_journal_file">["name"]) { return this.call("read_journal_file", { name }); }
+  async readLocalImage(path: IpcPayload<"read_local_image">["path"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_local_image", { path })); }
+  async readPluginEntry(id: IpcPayload<"read_plugin_entry">["id"], version: IpcPayload<"read_plugin_entry">["version"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_plugin_entry", { id, version })); }
   readTextFile(path: IpcPayload<"read_text_file">["path"]) { return this.call("read_text_file", { path }); }
   recoverOrphanDrafts(id: IpcPayload<"recover_orphan_drafts">["id"], consumedLastId: IpcPayload<"recover_orphan_drafts">["consumedLastId"]) { return this.call("recover_orphan_drafts", { id, consumedLastId }); }
   renameOffer(old: IpcPayload<"rename_offer">["old"], next: IpcPayload<"rename_offer">["new"], expectedPath?: IpcPayload<"rename_offer">["expectedPath"]) { return this.call("rename_offer", { old, new: next, expectedPath }); }

@@ -1,6 +1,6 @@
 use heck::ToLowerCamelCase;
 use proc_macro::TokenStream;
-use quote::{format_ident, quote, ToTokens};
+use quote::{format_ident, quote};
 use std::collections::BTreeSet;
 use syn::ext::IdentExt;
 use syn::parse::{Nothing, Parse, ParseStream};
@@ -51,9 +51,17 @@ pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
         let (key, ty) = (pat.ident.unraw().to_string().to_lower_camel_case(), &arg.ty);
         args.push(quote!(.arg::<#ty>(#key)));
     }
-    let result = match &function.sig.output {
-        ReturnType::Default => quote!(()),
-        ReturnType::Type(_, ty) => result_value(ty).unwrap_or(ty).to_token_stream(),
+    let constructor = match &function.sig.output {
+        ReturnType::Default => quote!(new::<()>),
+        ReturnType::Type(_, ty) => {
+            let result = result_value(ty).unwrap_or(ty);
+            if matches!(result, Type::Path(path) if path.path.segments.last().unwrap().ident == "Response")
+            {
+                quote!(bytes)
+            } else {
+                quote!(new::<#result>)
+            }
+        }
     };
     quote! {
         #[tauri::command]
@@ -61,7 +69,7 @@ pub fn command(attr: TokenStream, input: TokenStream) -> TokenStream {
         #[cfg(test)]
         #[allow(non_snake_case)]
         #vis fn #signature() -> ::tine_interface::CommandSig {
-            ::tine_interface::CommandSig::new::<#result>(stringify!(#name)) #(#args)*
+            ::tine_interface::CommandSig::#constructor(stringify!(#name)) #(#args)*
         }
     }
     .into()
