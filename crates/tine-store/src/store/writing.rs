@@ -19,7 +19,7 @@ pub(crate) enum NoSection<'s> {
     /// Another thread holds the lock.
     Busy,
     /// Carries the poisoned guard through the caller's panic.
-    Poisoned(#[allow(dead_code)] MutexGuard<'s, ()>),
+    Poisoned { _held: MutexGuard<'s, ()> },
 }
 
 /// Try `lock` every 10 ms until `deadline`. The attempt precedes the deadline
@@ -52,7 +52,9 @@ impl Store {
         match self.writer.try_lock() {
             Ok(held) => Ok(self.section(held)),
             Err(TryLockError::WouldBlock) => Err(NoSection::Busy),
-            Err(TryLockError::Poisoned(held)) => Err(NoSection::Poisoned(held.into_inner())),
+            Err(TryLockError::Poisoned(held)) => Err(NoSection::Poisoned {
+                _held: held.into_inner(),
+            }),
         }
     }
 

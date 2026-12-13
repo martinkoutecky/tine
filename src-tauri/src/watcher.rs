@@ -712,19 +712,54 @@ mod tests {
 
     #[test]
     fn derived_answers_travel_once_per_single_or_bulk_publication() {
+        use serde_json::json;
+        const TARGET: &str = "593d004e-9951-4189-8971-d0d7b6df5eeb";
+        const REFERRER: &str = "pages/Referrer.md";
+        const MODIFIED: u64 = 1_700_000_000;
+
         let root = tempfile::tempdir().unwrap();
-        let store = tine_store::Store::open(root.path(), Default::default())
-            .unwrap()
-            .0;
+        std::fs::create_dir(root.path().join("pages")).unwrap();
+        atomic_write(
+            root.path(),
+            "pages/Target.md",
+            &format!("- Target\n  id:: {TARGET}\n"),
+        );
+        let store = tine_store::Store::open(
+            root.path(),
+            tine_store::OpenOptions {
+                watch: WatchMode::Poll,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .0;
         store.whole_graph().unwrap();
         let subscription = store.subscribe();
-        tine_ops::config::set_preferred_workflow(&store, "todo").unwrap();
+        atomic_write(root.path(), REFERRER, &format!("- See (({TARGET}))\n"));
+        std::fs::File::options()
+            .write(true)
+            .open(root.path().join(REFERRER))
+            .unwrap()
+            .set_times(
+                std::fs::FileTimes::new()
+                    .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(MODIFIED)),
+            )
+            .unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
         let change = subscription.try_recv().unwrap().expect("publication");
-        let answers = serde_json::to_value(&change).unwrap();
+        let mut answers = serde_json::to_value(&change).unwrap();
+        let name_delta = change.name_delta(7).expect("the referrer was added");
+        answers["nameDelta"] = json!(serde_json::to_string(&name_delta).unwrap());
+        if let Some(delta) = change.inventory_delta().1 {
+            answers["inventoryDelta"] =
+                json!(crate::commands::discovery::inventory_delta_wire(delta));
+        }
         let single = publication_event_payloads(vec![page(0), page(1)], 7, &change);
+        assert_eq!(single.len(), 2);
         assert_eq!(single[0].1["answers"], answers);
         assert!(single[1].1.get("answers").is_none());
         let bulk = publication_event_payloads((0..40).map(page).collect(), 7, &change);
+        assert_eq!(bulk.len(), 1);
         assert_eq!(bulk[0].1["answers"], answers);
         assert!(bulk[0].1["changes"]
             .as_array()
@@ -732,8 +767,18 @@ mod tests {
             .iter()
             .all(|c| c.get("answers").is_none()));
         let own = publication_event_payloads(vec![], 7, &change);
+        assert_eq!(own.len(), 1);
         assert_eq!(own[0].1["answers"], answers);
         assert_eq!(own[0].1["changes"], serde_json::json!([]));
+        for (_, payload) in [&single[0], &bulk[0], &own[0]] {
+            let answers = &payload["answers"];
+            assert_eq!(answers["inventoryChanged"], true);
+            assert_eq!(answers["blockRefCounts"], json!({ (TARGET): 1 }));
+            assert_eq!(answers["pageModified"], json!([[REFERRER, MODIFIED]]));
+            assert_eq!(answers["summary"]["rev"], String::from(change.graph_rev));
+            assert_eq!(answers["summary"]["pages"], json!(["referrer"]));
+            assert_eq!(answers["summary"]["full"], false);
+        }
         assert!(page_event_payloads(vec![], 7, None).is_empty());
     }
 
