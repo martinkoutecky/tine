@@ -13,7 +13,7 @@ import { installKeybindings } from "../keybindings";
 import { backend } from "../backend";
 import { AstBody } from "../render/body";
 import type { BlockDto } from "../types";
-import { JUST_TOGGLED_CLASS, JUST_TOGGLED_MS } from "../justToggled";
+import { JUST_TOGGLED_CLASS, JUST_TOGGLED_MS } from "../actions/justToggled";
 
 let disposeKeys: () => void;
 beforeAll(async () => { await initParser(); disposeKeys = installKeybindings(); });

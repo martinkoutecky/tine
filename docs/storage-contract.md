@@ -2452,40 +2452,28 @@ launch recovery paths against the graph root.
 A checked target can derive a descendant or a parent directory within
 its bound without probing the disk. `Graph::create_folder_of` takes a
 `WriteTarget` and reads its bound to create missing parent directories
-durably. Two writers supply a target using their own guards.
-New-graph creation validates the chosen root and handles existing
-entries before deriving scaffold paths. Restore checks its binding and walks
-the target's parent through directory handles without following links.
+durably. One writer still supplies a target using its own guard:
+new-graph creation validates the chosen root and handles existing
+entries before deriving scaffold paths.
 Path identity remains an assumption between the final check and the OS call.
 
-RG7 records the last successful containment-checked path per thread under
-`#[cfg(test)]` for the handle-based writers. A failed check clears the witness.
-Their mutation target must equal or descend from the checked scope. Coverage
-includes:
+Direct host publication, graph-local static publication, and restore enforce
+containment through typed `WriteTarget` scope values rather than a thread-local
+test record:
 
-- Direct host publication.
-- Graph-local static-publication stage directory creation, nested directories
-  and file writes; retirement and invalid-stage capability renames; final
-  no-replace installation; and stage cleanup removal.
-- Restore recovery and live directory creation, retirement (including its
-  fallback recovery copy), temporary file creation/write, no-replace publication
-  and temporary cleanup. Restore retains its stopped-host exception.
-
-Test-only scope witnesses captured from a checked directory follow its bound
-capability through publication callbacks, restore's graph/approved-assets
-switches and delayed cleanup. Entering such a scope temporarily reinstates that
-captured witness; it cannot create a witness without a successful check. The
-test build checks capability parent scopes separately where an ordinary checked
-leaf cannot authorize a sibling stage or temporary file. These probes, scope
-fields, state, calls and branches are absent from non-test builds. No production
-I/O, fsync count or durability recipe is added by RG7.
-
-Unchecked-call tests assert a panic before publication stage creation, write,
-retirement or cleanup, and before restore creation, copy, retirement or
-publication. Tests also exercise writes to checked and derived targets and
-delayed capability cleanup. Explicit external exports are outside RG7's graph
-scope. Their guards are the selected outside-graph parent capability,
-create-only installation and stage identity, including stage writes and cleanup.
+- Direct host publication checks targets through `BoundDirectory::write_target`.
+- Graph-local static publication derives its stage parent from the checked
+  output `WriteTarget` and carries a checked directory `WriteTarget` in
+  `PublishRecovery` for retirement and invalid-stage isolation, while reserved
+  directory handles and stage identity govern writes, final no-replace
+  installation, and delayed cleanup. Explicit external exports remain outside
+  the graph bound and keep their canonical outside-graph parent capability,
+  create-only installation, and stage identity checks.
+- Restore checks the graph root and approved assets root into `WriteTarget`
+  values in production, carries the live root and recovery directory targets in
+  `Recovery` across handle-based parent walks and retirement, and derives
+  replacement targets below the checked root after verifying normal relative
+  components. Restore retains its stopped-host exception.
 
 Watcher reconciliation distinguishes a successful page read, an intentionally
 excluded nonregular or escaped path, and a failed read. A successful read can

@@ -1,4 +1,4 @@
-import { isElementTag, listen, onEachWindow } from "./windowRealm";
+import { isElementTag, listen, onEachWindow } from "../windowRealm";
 
 // GH #530. WebKitGTK writes the Linux middle-click (PRIMARY) selection on every
 // selection change, and builds its text/html flavour by walking the DOM from

@@ -1,4 +1,4 @@
-import { documentOf, registeredWindows, selectionOf } from "./windowRealm";
+import { documentOf, registeredWindows, selectionOf } from "../windowRealm";
 // A drag that MOVES something is not a text gesture.
 //
 // WebKit will happily start a text selection from wherever the pointer went

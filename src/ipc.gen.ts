@@ -509,6 +509,7 @@ created: boolean,
 removed: boolean, };
 export type GraphChangedBulk = { changes: Array<GraphChanged>, binding_generation: number, answers: GraphAnswersChange | null, };
 export type GraphConfigChange = { config_problem: ConfigProblem | null, binding_generation: number, meta: GraphMeta, };
+export type GraphFolderLocation = "local" | "icloud";
 export type GraphFolderPickResult = { status: string, path: string | null, };
 export type GraphMeta = { 
 /**
@@ -1317,6 +1318,7 @@ export type PluginRegistryCacheLoad = { "kind": "absent" } | { "kind": "envelope
 export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
 export type Position = { page: number, bounding: Rect, rects: Array<Rect>, };
 export type PreferenceOrigin = { origin: string, };
+export type PreparedGraphFolder = { "status": "ready", location: GraphFolderLocation, path?: string, } | { "status": "refused" };
 export type PrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 export type PrintOpts = { include_comments?: boolean, expand_collapsed?: boolean, font_px?: number, margin_mm?: number, };
 export type PublishedNeed = { key: string, version: number, witness?: string | null, };
@@ -2345,6 +2347,7 @@ export interface Commands {
   page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
   page_window_reloaded: { args: Record<string, never>; result: Reloaded };
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
+  prepare_graph_folder: { args: { path: string }; result: PreparedGraphFolder };
   preview_block: { args: { uuid: string; maxNodes: number }; result: BlockPreview | null };
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
@@ -2467,8 +2470,7 @@ export interface Commands {
 }
 
 export type ByHandCommand =
-  "copy_image_to_clipboard"
-  | "prepare_graph_folder";
+  "copy_image_to_clipboard";
 
 export abstract class NativePassThrough {
   protected abstract call<K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>): Promise<Commands[K]["result"]>;
@@ -2577,6 +2579,7 @@ export abstract class NativePassThrough {
   pageWait(session: IpcPayload<"page_wait">["session"], needs: IpcPayload<"page_wait">["needs"], boundMs: IpcPayload<"page_wait">["boundMs"], departure: IpcPayload<"page_wait">["departure"]) { return this.call("page_wait", { session, needs, boundMs, departure }); }
   pageWindowReloaded() { return this.call("page_window_reloaded"); }
   pickGraphFolder() { return this.call("pick_graph_folder"); }
+  prepareGraphFolder(path: IpcPayload<"prepare_graph_folder">["path"]) { return this.call("prepare_graph_folder", { path }); }
   previewBlock(uuid: IpcPayload<"preview_block">["uuid"], maxNodes: IpcPayload<"preview_block">["maxNodes"]) { return this.call("preview_block", { uuid, maxNodes }); }
   publishQuery(request: IpcPayload<"publish_query">["request"], fingerprint: IpcPayload<"publish_query">["fingerprint"], sheets: IpcPayload<"publish_query">["sheets"]) { return this.call("publish_query", { request, fingerprint, sheets }); }
   publishQueryPlan(request: IpcPayload<"publish_query_plan">["request"]) { return this.call("publish_query_plan", { request }); }

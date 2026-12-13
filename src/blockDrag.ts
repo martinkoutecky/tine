@@ -4,8 +4,7 @@
 // block-selection state + ops (copy/cut/delete/indent/move) already exist in the
 // store and are keyboard-wired; this only adds the pointer entry point.
 
-import { selectBlock, extendSelectionTo } from "./actions";
-import { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./edgeAutoscroll";
+import { selectBlock, extendSelectionTo, scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll } from "./actions";
 import { documentOf, onEachWindow } from "./windowRealm";
 import { rowHostOf } from "./render/block/embedRowHost";
 

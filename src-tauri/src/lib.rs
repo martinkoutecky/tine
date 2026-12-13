@@ -590,6 +590,10 @@ tine_interface::commands! {
         android_folder_picker::pick_graph_folder => _,
         #[cfg(target_os = "ios")]
         ios_folder_picker::pick_graph_folder => _,
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", target_os = "android"))]
+        android_folder_picker::prepare_graph_folder => _,
+        #[cfg(target_os = "ios")]
+        ios_folder_picker::prepare_graph_folder => _,
         android_media::capture_photo => _,
         android_media::start_recording => _,
         android_media::stop_recording => _,
@@ -830,8 +834,6 @@ tine_interface::commands! {
         plugins::read_plugin_entry => _,
     ],
     by_hand: [
-        #[cfg(target_os = "ios")]
-        ios_folder_picker::prepare_graph_folder,
         copy_image_to_clipboard,
     ],
 }
