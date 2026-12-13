@@ -949,7 +949,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
         <Show when={graphMeta()?.journal_title_format_refusal}>
           {(reason) => <div class="config-diagnostic" role="status">{t("journal-title-format-refused", { reason: reason(), format: graphConfig().journal_page_title_format })}</div>}
         </Show>
-        <For each={graphMeta()?.journal_config_diagnostics ?? []}>
+        <For each={graphConfig().journal_config_diagnostics}>
           {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
         </For>
       </Field>

@@ -1,4 +1,5 @@
 import { msg } from "../i18n";
+import { isBlockRefSyntax } from "../blockIdentity";
 import { collapseCommandRow, queryResultFolds, queryResultLists, type CommandCollapseSurface } from "../collapseCommandSurface";
 import {
   blockHasFoldableBody,
@@ -374,8 +375,6 @@ export function searchSelectedText(): void {
   openSwitcher({ prefill: text });
 }
 
-const BLOCK_REF_RE = /^\(\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)\)$/i;
-
 /** GH #448, "Paste as link": the edit that makes the clipboard text a link. A
  *  URL (http(s)/mailto) or a block ref `((uuid))` wraps a non-empty selection as
  *  `[selection](target)` (Org: `[[target][selection]]`), so a block ref becomes
@@ -389,7 +388,7 @@ export function pasteAsLinkEdit(
   format: "md" | "org",
 ): Edit | null {
   const target = clipboard.trim();
-  if (!isPasteableUrl(target) && !BLOCK_REF_RE.test(target)) return null;
+  if (!isPasteableUrl(target) && !isBlockRefSyntax(target)) return null;
   if (start !== end) return wrapLink(text, start, end, target, format);
   const next = text.slice(0, start) + target + text.slice(end);
   const caret = start + target.length;

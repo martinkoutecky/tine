@@ -140,6 +140,11 @@ pub fn tine_store::publish::PublishDest<'a>::clone(&self) -> tine_store::publish
 impl<'a> core::fmt::Debug for tine_store::publish::PublishDest<'a>
 pub fn tine_store::publish::PublishDest<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_store::publish::PublishDest<'a>
+pub struct tine_store::publish::DestinationOccupied(_)
+impl tine_store::publish::DestinationOccupied
+pub fn tine_store::publish::DestinationOccupied::refuse(bool, bool) -> core::result::Result<(), Self>
+impl core::fmt::Debug for tine_store::publish::DestinationOccupied
+pub fn tine_store::publish::DestinationOccupied::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::publish::PublishFailed
 pub tine_store::publish::PublishFailed::cause: tine_base::io_error::IoError
 pub tine_store::publish::PublishFailed::previous_kept: core::option::Option<std::path::PathBuf>
@@ -1639,6 +1644,11 @@ impl serde_core::ser::Serialize for tine_store::store::Day
 pub fn tine_store::store::Day::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::store::Day
 pub fn tine_store::store::Day::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_store::DestinationOccupied(_)
+impl tine_store::publish::DestinationOccupied
+pub fn tine_store::publish::DestinationOccupied::refuse(bool, bool) -> core::result::Result<(), Self>
+impl core::fmt::Debug for tine_store::publish::DestinationOccupied
+pub fn tine_store::publish::DestinationOccupied::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::DraftStatus
 impl core::clone::Clone for tine_store::DraftStatus
 pub fn tine_store::DraftStatus::clone(&self) -> tine_store::DraftStatus
