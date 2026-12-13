@@ -145,7 +145,6 @@ pub fn project(raw: &str, is_org: bool, text: &crate::BlockText) -> ReferenceSou
 mod doc_tests;
 // The same fixtures supply expected rename and publishing results in other crates.
 #[cfg(test)]
-#[allow(dead_code)]
 mod key_ref_tests;
 #[cfg(test)]
 mod tests {

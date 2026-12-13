@@ -855,8 +855,6 @@ pub fn tine_text::property_refs::linkable_names(&str, bool) -> alloc::vec::Vec<a
 pub fn tine_text::property_refs::members(&str, bool, tine_text::property_refs::Grammar) -> alloc::vec::Vec<tine_text::property_refs::Member>
 pub fn tine_text::property_refs::page_link_run(&str, bool) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn tine_text::property_refs::read(&str, bool, tine_text::property_refs::Grammar) -> tine_text::property_refs::Reading
-pub mod tine_text::property_visibility
-pub const tine_text::property_visibility::FORM_MANAGED: &[&str]
 pub mod tine_text::reference_evidence
 pub mod tine_text::reference_evidence::reference_rule
 pub const tine_text::reference_evidence::reference_rule::RULES: &[&str]
@@ -910,9 +908,6 @@ pub fn tine_text::reference_evidence::ReferenceSource<'a>::fmt(&self, &mut core:
 impl<'a> core::marker::Copy for tine_text::reference_evidence::ReferenceSource<'a>
 pub struct tine_text::reference_evidence::ReferenceSourceProjection
 pub tine_text::reference_evidence::ReferenceSourceProjection::explicit: alloc::vec::Vec<tine_text::reference_evidence::ProjectedPageRef>
-pub tine_text::reference_evidence::ReferenceSourceProjection::plain_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
-pub tine_text::reference_evidence::ReferenceSourceProjection::rewrite_targets: core::option::Option<alloc::vec::Vec<tine_text::reference_evidence::RewriteTarget>>
-pub tine_text::reference_evidence::ReferenceSourceProjection::withheld_ranges: alloc::vec::Vec<core::ops::range::Range<usize>>
 impl core::clone::Clone for tine_text::reference_evidence::ReferenceSourceProjection
 pub fn tine_text::reference_evidence::ReferenceSourceProjection::clone(&self) -> tine_text::reference_evidence::ReferenceSourceProjection
 impl core::default::Default for tine_text::reference_evidence::ReferenceSourceProjection

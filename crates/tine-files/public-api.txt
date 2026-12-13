@@ -221,7 +221,6 @@ pub fn tine_files::storage_diag::StorageCounters::source_witness_failed(&self, u
 pub fn tine_files::storage_diag::StorageCounters::uncertain_proof(&self, tine_files::storage_diag::UncertainProof)
 impl core::default::Default for tine_files::storage_diag::StorageCounters
 pub fn tine_files::storage_diag::StorageCounters::default() -> tine_files::storage_diag::StorageCounters
-pub const tine_files::storage_diag::SOURCE_WITNESS_STEPS: [&str; 8]
 pub fn tine_files::storage_diag::for_graph(&std::path::Path) -> alloc::sync::Arc<tine_files::storage_diag::StorageCounters>
 pub struct tine_files::GraphPath<'a>(_)
 impl<'a> tine_files::GraphPath<'a>

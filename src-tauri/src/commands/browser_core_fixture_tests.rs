@@ -258,16 +258,9 @@ fn remaining_native_read_payloads() {
     let names = view.template_names();
     let root = tempfile::tempdir().unwrap();
     let (store, _, _) = tine_store::Store::open(root.path(), Default::default()).unwrap();
-    let registered = store
-        .register_reader_while_live(
-            "refs".into(),
-            Some(tine_store::QuerySubscription::Unlinked {
-                name: "Recipes".into(),
-            }),
-            &Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        )
-        .map(|_| ())
-        .unwrap();
+    let slot = crate::state::GraphSlot::new(store, root.path().to_path_buf());
+    let registered =
+        super::register_unlinked(&slot, "refs".into(), Some("Recipes".into())).unwrap();
     let payloads = serde_json::json!({
         "journal_day": day,
         "list_templates": templates,
@@ -275,6 +268,10 @@ fn remaining_native_read_payloads() {
         "resolve_block": resolved,
         "register_unlinked_reference": registered,
     });
+    assert!(payloads["journal_day"]
+        .as_object()
+        .unwrap()
+        .contains_key("source"));
     assert_eq!(payloads["journal_day"]["source"], Value::Null);
     assert_eq!(
         payloads["journal_day"]["journal"],

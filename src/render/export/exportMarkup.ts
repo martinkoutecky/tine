@@ -1,7 +1,8 @@
 import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../parse";
 import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
-import type { Format } from "../ast";
+import { embedBlockTarget } from "../../embedTarget";
+import type { Block, Format, Inline, ListItem, Span } from "../ast";
 import type { ExportNode, MaxDepth } from "./exportText";
 import { isCommentPresentationKey } from "../../comments/comments";
 import { projectExportNodes } from "./exportProjection";
@@ -24,6 +25,85 @@ export function includesChildren(level: number, maxDepth: MaxDepth | undefined):
   return maxDepth === undefined || maxDepth === "all" || level < maxDepth;
 }
 
+// A replaced inline owns its whole span. Property spans start at the value.
+function walkExportMarkup(
+  text: string, format: Format, visit: (node: Inline, base: number) => "skip" | void,
+  preserveCommentMetadata = false, hidden?: (line: Span) => void,
+) {
+  function inlines(run: Inline[], base = 0) {
+    for (const node of run) {
+      if (visit(node, base) === "skip") continue;
+      if ("children" in node) inlines(node.children, base);
+      else if (node.k === "link" && node.label) inlines(node.label, base);
+    }
+  }
+  function items(list: ListItem[]) {
+    for (const item of list) {
+      if (item.name) inlines(item.name);
+      blocks(item.content);
+      items(item.items);
+    }
+  }
+  function blocks(tree: Block[]) {
+    for (const block of tree) {
+      if ("inline" in block) inlines(block.inline);
+      else if ("children" in block) blocks(block.children);
+      else if (block.kind === "list") items(block.items);
+      else if (block.kind === "table") {
+        if (block.header) for (const cell of block.header) inlines(cell);
+        for (const row of block.rows) for (const cell of row) inlines(cell);
+      }
+    }
+  }
+  blocks(parseBlock(text, format === "org"));
+  for (const property of blockRegions(text, format).properties) {
+    if (isRenderHiddenProp(property.key) && !(preserveCommentMetadata && isCommentPresentationKey(property.key, true))) {
+      hidden?.(property.line);
+    } else inlines(propertyValueInline(property, format), property.value_range[0]);
+  }
+}
+
+/** Cache key shared by discovery, native query requests and preview lookup. */
+export function exportMacroKey(name: string, args: string[]): string {
+  return JSON.stringify([name.toLowerCase(), args]);
+}
+
+/** Reassemble the argument used for embed targets and built-in macros. */
+export function exportMacroArg(args: string[]): string {
+  return args.join(", ").trim();
+}
+
+/** Collect distinct preview targets in traversal order, including later
+ * resolutions. O(supplied content). A failed block reports and leaves its
+ * children eligible for discovery. */
+export function exportPreviewTargets(nodes: ExportNode[], onError: (error: unknown) => void) {
+  const refs = new Set<string>();
+  const macros = new Map<string, { name: string; args: string[] }>();
+  const collect = (node: Inline) => {
+    if (node.k === "link" && node.url.type === "block_ref") refs.add(node.url.v);
+    if (node.k === "macro") {
+      const { name, args } = node;
+      macros.set(exportMacroKey(name, args), { name, args });
+      if (name.toLowerCase() === "embed") {
+        const uuid = embedBlockTarget(exportMacroArg(args));
+        if (uuid) refs.add(uuid);
+      }
+    }
+  };
+  function addBlock(raw: string, format: Format) {
+    try { walkExportMarkup(raw, format, collect); }
+    catch (error) { onError(error); }
+  }
+  function addNodes(forest: ExportNode[]) {
+    for (const node of forest) {
+      addBlock(node.raw, node.format ?? "md");
+      addNodes(node.children);
+    }
+  }
+  addNodes(nodes);
+  return { refs, macros, addBlock, addNodes };
+}
+
 /** Export cleanup is a policy over accepted AST spans. Literal nodes are never
  * traversed. Source mode retains all unselected bytes; HTML escapes graph text
  * and adds only serializer-owned emphasis tags. O(source bytes + AST nodes),
@@ -38,64 +118,47 @@ function cleanInlineResolved(text: string, format: Format, options: MarkupExport
   const patches: { start: number; end: number; text: string; tag?: boolean; embedded?:ExportNode[] }[] = [];
   const range = (span: readonly number[], base: number) => ({start:span[0] + base, end:span[1] + base});
   const escaped = (s: string) => html ? escapeXmlText(s) : s;
-  // `base`: where in `text` the spans' parse starts: 0 for the block's own tree, a value's start for a property value.
-  const visit = (node: unknown, base = 0): void => {
-    if (Array.isArray(node)) { node.forEach(child => visit(child, base)); return; }
-    if (!node || typeof node !== "object") return;
-    const n = node as { k?: string; kind?: string; span?: number[]; children?: unknown[]; emph?: string; url?: {type: string; v?: string}; label?: unknown[]; name?: string; args?: string[] };
-    // These accepted nodes own their complete literal contents.
-    if (["code", "verbatim", "latex", "inline_html"].includes(n.k ?? "") || ["src", "example", "raw_html", "properties"].includes(n.kind ?? "")) return;
-    if (n.span && n.k) {
-      const r = range(n.span, base);
-      if (r.start === undefined || r.end === undefined) return;
-      if (n.k === "link" && n.url?.type === "block_ref" && options.resolveBlockRef) {
-        const uuid = n.url.v ?? "";
-        const target = refs.has(uuid) || refs.size >= 64 || budget.remaining <= 0 ? null : options.resolveBlockRef(uuid);
-        if (target) {
-          budget.remaining--;
-          const next = new Set(refs).add(uuid);
-          const body = editBlock(target.raw, target.format, {kind:"visible"});
-          const first = parseBlock(body, target.format === "org")[0];
-          const inline = first && "inline" in first ? first.inline : [];
-          const start = inline[0]?.span?.[0], end = inline[inline.length - 1]?.span?.[1];
-          const raw = start !== undefined && end !== undefined
-            ? new TextDecoder().decode(new TextEncoder().encode(body).slice(start, end)) : "";
-          patches.push({...r, text: cleanInlineResolved(raw, target.format, options, html, next, embeds, budget)});
-        }
-        return;
+  walkExportMarkup(text, format, (n, base) => {
+    if (!n.span) return;
+    const r = range(n.span, base);
+    if (n.k === "link" && n.url.type === "block_ref" && options.resolveBlockRef) {
+      const uuid = n.url.v;
+      const target = refs.has(uuid) || refs.size >= 64 || budget.remaining <= 0 ? null : options.resolveBlockRef(uuid);
+      if (target) {
+        budget.remaining--;
+        const next = new Set(refs).add(uuid);
+        const body = editBlock(target.raw, target.format, {kind:"visible"});
+        const first = parseBlock(body, target.format === "org")[0];
+        const inline = first && "inline" in first ? first.inline : [];
+        const start = inline[0]?.span?.[0], end = inline[inline.length - 1]?.span?.[1];
+        const raw = start !== undefined && end !== undefined
+          ? new TextDecoder().decode(new TextEncoder().encode(body).slice(start, end)) : "";
+        patches.push({...r, text: cleanInlineResolved(raw, target.format, options, html, next, embeds, budget)});
       }
-      if (n.k === "macro" && n.name?.toLowerCase() === "embed" && embeds) {
-        const nodes = options.resolveEmbed?.(n.name, n.args ?? []);
-        if (nodes) patches.push({...r, text:"", embedded:nodes});
-        return;
-      }
-      if (n.k === "tag" && options.removeTags) {
-        patches.push({...r, text:"", tag:true}); return;
-      }
-      if (n.k === "link" && options.stripLinks && n.url?.type === "page_ref" && !n.label?.length) {
-        patches.push({...r, text:escaped(n.url.v ?? "")}); return;
-      }
-      if (n.k === "emphasis" && (options.removeEmphasis || html)) {
-        const children = n.children as {span?: number[]}[];
-        const first = children?.[0]?.span;
-        const last = children?.[children.length - 1]?.span;
-        if (first && last) {
-          const tag = ({Bold:"strong", Italic:"em", Underline:"u", Strike_through:"del", Highlight:"mark"} as Record<string,string>)[n.emph!];
-          patches.push({start:r.start, end:range(first, base).start, text:html && !options.removeEmphasis ? `<${tag}>` : ""});
-          patches.push({start:range(last, base).end, end:r.end, text:html && !options.removeEmphasis ? `</${tag}>` : ""});
-        }
+      return "skip";
+    }
+    if (n.k === "macro" && n.name.toLowerCase() === "embed" && embeds) {
+      const nodes = options.resolveEmbed?.(n.name, n.args);
+      if (nodes) patches.push({...r, text:"", embedded:nodes});
+      return "skip";
+    }
+    if (n.k === "tag" && options.removeTags) {
+      patches.push({...r, text:"", tag:true}); return "skip";
+    }
+    if (n.k === "link" && options.stripLinks && n.url.type === "page_ref" && !n.label?.length) {
+      patches.push({...r, text:escaped(n.url.v)}); return "skip";
+    }
+    if (n.k === "emphasis" && (options.removeEmphasis || html)) {
+      const children = n.children;
+      const first = children[0]?.span;
+      const last = children[children.length - 1]?.span;
+      if (first && last) {
+        const tag = ({Bold:"strong", Italic:"em", Underline:"u", Strike_through:"del", Highlight:"mark"})[n.emph];
+        patches.push({start:r.start, end:range(first, base).start, text:html && !options.removeEmphasis ? `<${tag}>` : ""});
+        patches.push({start:range(last, base).end, end:r.end, text:html && !options.removeEmphasis ? `</${tag}>` : ""});
       }
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "span" && key !== "span_map") visit(value, base);
-  };
-  visit(parseBlock(text, format === "org"));
-  for (const property of blockRegions(text, format).properties) {
-    if (isRenderHiddenProp(property.key) && !(options.preserveCommentMetadata && isCommentPresentationKey(property.key, true))) {
-      patches.push({start:property.line[0], end:property.line[1], text:""});
-      continue;
-    }
-    visit(propertyValueInline(property, format), property.value_range[0]);
-  }
+  }, options.preserveCommentMetadata, ([start, end]) => patches.push({ start, end, text: "" }));
   patches.sort((a,b) => a.start - b.start || a.end - b.end);
   // Convert sorted byte coordinates in one forward pass; no per-character map
   // and no repeated encoding/decoding for individual spans.

@@ -25,7 +25,7 @@ pub fn page_key(name: &str) -> String {
 
 /// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
 /// then one slash at each end go. The written date reader reads this, so a
-/// date reading factors through the key. O(1), no allocation.
+/// date reading factors through the key. Borrows a subslice without allocating.
 pub fn key_boundary(name: &str) -> &str {
     let trimmed = name.trim();
     let without_leading = trimmed.strip_prefix('/').unwrap_or(trimmed);

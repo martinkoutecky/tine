@@ -424,17 +424,15 @@ pub(crate) async fn register_unlinked_reference(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
-    crate::state::off_ui(move || {
-        slot.store
-            .register_reader_while_live(
-                subscription,
-                target.map(|name| tine_store::QuerySubscription::Unlinked { name }),
-                &slot.background_cancelled,
-            )
-            .map(|_| ())
-            .map_err(|error| format!("reader subscription failed: {error:?}"))
-    })
-    .await
+    crate::state::off_ui(move || register_unlinked(&slot, subscription, target)).await
+}
+
+fn register_unlinked(slot: &GraphSlot, id: String, target: Option<String>) -> Result<(), String> {
+    let request = target.map(|name| tine_store::QuerySubscription::Unlinked { name });
+    slot.store
+        .register_reader_while_live(id, request, &slot.background_cancelled)
+        .map(|_| ())
+        .map_err(|error| format!("reader subscription failed: {error:?}"))
 }
 
 #[tine_interface::command]
