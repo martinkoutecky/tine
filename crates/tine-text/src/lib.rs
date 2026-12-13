@@ -29,7 +29,7 @@ pub mod page_properties;
 pub mod page_property_edit;
 pub mod property_keys;
 pub mod property_refs;
-pub mod property_visibility;
+mod property_visibility;
 pub mod reference_evidence;
 pub mod render;
 pub mod standalone_macro;

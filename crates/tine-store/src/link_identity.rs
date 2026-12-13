@@ -56,6 +56,9 @@ impl Store {
     /// existing parse-input limit and one 64 KiB streaming buffer for blocks.
     /// Identity-only inspection is O(path components + 128 bounded bytes).
     /// Missing identity is None; identity errors do not suppress target probes.
+    /// The identity is what `logseq/tine-graph-id` under the root holds,
+    /// whatever the graph's layout: whether the graph may be opened is the
+    /// open's answer, which the caller reports for the copy the identity names.
     pub fn read_link_identity_at(root: &Path, probe: LinkProbe<'_>) -> LinkInspection {
         let identity = read_identity(root);
         let (block, page, approved_external_assets) = match probe {
@@ -106,7 +109,6 @@ impl Store {
 // Never reconstruct an established identity or write while inspecting it.
 fn read_identity(root: &Path) -> Result<Option<String>, String> {
     let root = Store::canonical_root(root).map_err(|e| e.to_string())?;
-    Store::inspect(&root).map_err(|e| e.to_string())?;
     let path = root.join("logseq").join(NAME);
     match std::fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -198,6 +200,61 @@ mod tests {
         );
         assert!(uncertain.identity.is_err());
         assert!(uncertain.target_possible);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_identity_read_does_not_ask_whether_the_graph_may_be_opened() {
+        use std::os::unix::fs::symlink;
+        let id = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
+        // Each layout is refused by the open; the copy still names itself.
+        let layouts: [(&str, fn(&Path, &Path)); 6] = [
+            ("assets -> the graph's parent", |outer, root| {
+                symlink(outer, root.join("assets")).unwrap()
+            }),
+            ("assets -> the graph", |_, root| {
+                symlink(".", root.join("assets")).unwrap()
+            }),
+            ("assets is a file", |_, root| {
+                std::fs::write(root.join("assets"), b"x").unwrap()
+            }),
+            ("assets -> nothing", |outer, root| {
+                symlink(outer.join("nowhere"), root.join("assets")).unwrap()
+            }),
+            ("assets -> itself", |_, root| {
+                symlink("assets", root.join("assets")).unwrap()
+            }),
+            ("logseq -> a folder outside the graph", |outer, root| {
+                std::fs::rename(root.join("logseq"), outer.join("moved")).unwrap();
+                symlink(outer.join("moved"), root.join("logseq")).unwrap()
+            }),
+        ];
+        for (name, arrange) in layouts {
+            let outer = tempfile::tempdir().unwrap();
+            let root = outer.path().join("graph");
+            std::fs::create_dir_all(root.join("pages")).unwrap();
+            std::fs::create_dir_all(root.join("logseq")).unwrap();
+            std::fs::write(root.join("logseq/tine-graph-id"), format!("{id}\n")).unwrap();
+            arrange(outer.path(), &root);
+            assert!(
+                Store::open(&root, Default::default()).is_err(),
+                "{name}: the open refuses"
+            );
+            let read = Store::read_link_identity_at(&root, LinkProbe::Identity);
+            assert_eq!(read.identity, Ok(Some(id.to_string())), "{name}");
+            let probed = Store::read_link_identity_at(
+                &root,
+                LinkProbe::Page {
+                    name: "Missing",
+                    approved_external_assets: Some(outer.path()),
+                },
+            );
+            assert_eq!(probed.identity, Ok(Some(id.to_string())), "{name}");
+            assert!(
+                probed.target_possible,
+                "{name}: a refused graph is never ruled out"
+            );
+        }
     }
 
     #[test]

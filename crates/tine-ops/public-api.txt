@@ -631,7 +631,6 @@ pub fn tine_ops::pages::delete_target(&tine_store::store::WholeGraph, &str, tine
 pub fn tine_ops::pages::follow_page_identity(&tine_store::store::Store, &str, &str) -> std::io::error::Result<tine_ops::pages::IdentityFollow>
 pub fn tine_ops::pages::merge_duplicate_journal_day(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::merge_pages(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
-pub fn tine_ops::pages::merge_pages_checked(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str, impl core::ops::function::Fn() -> std::io::error::Result<()>) -> std::io::error::Result<()>
 pub fn tine_ops::pages::named_rewrite_target(&tine_store::store::WholeGraph, &str) -> std::io::error::Result<core::option::Option<tine_names::identity::PageId>>
 pub fn tine_ops::pages::rename_file_to_page(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::rename_offer(&tine_store::store::Store, &str, &str, core::option::Option<&str>) -> std::io::error::Result<tine_ops::pages::RenameOffer>
