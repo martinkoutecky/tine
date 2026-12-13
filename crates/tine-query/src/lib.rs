@@ -32,6 +32,7 @@ mod grouping_resolution_tests;
 pub mod ir;
 pub use begin_query::{begin_query_payload, BEGIN_QUERY_OPENER};
 mod macro_extent;
+pub use macro_extent::{query_macro_extent, MacroExtent};
 pub use macro_extent::{query_macro_extents, FormFamily};
 #[cfg(test)]
 mod macro_extents_tests;
