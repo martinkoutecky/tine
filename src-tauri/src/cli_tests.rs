@@ -2,6 +2,34 @@ use super::*;
 use clap::CommandFactory;
 
 #[test]
+fn headless_console_checks_every_argument_after_the_program_name() {
+    let needs_console = |args: &[&str]| {
+        needs_headless_console(&args.iter().map(OsString::from).collect::<Vec<_>>())
+    };
+    assert!(!needs_console(&[]));
+    assert!(!needs_console(&[
+        "help",
+        "--debug",
+        "--capture",
+        "open",
+        "/graph",
+        "capture"
+    ]));
+    for cmd in Cli::command().get_subcommands() {
+        for name in std::iter::once(cmd.get_name()).chain(cmd.get_all_aliases()) {
+            assert_eq!(
+                needs_console(&["tine", "--debug", name]),
+                !matches!(cmd.get_name(), "open" | "capture"),
+                "{name}"
+            );
+        }
+    }
+    for arg in ["help", "-h", "--help", "-v", "-V", "--version", "--unknown"] {
+        assert!(needs_console(&["tine", "open", arg]), "{arg}");
+    }
+}
+
+#[test]
 fn gh930_no_author_is_shared_by_writing_commands() {
     for form in [
         vec!["tine", "add", "text", "--page", "P"],

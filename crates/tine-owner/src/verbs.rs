@@ -108,12 +108,58 @@ impl Diag {
     }
 }
 
+macro_rules! owner_verbs {
+    ($($text:literal => $($variant:ident: $name:literal),+;)+) => {
+        enum Verb { $($($variant),+),+ }
+
+        impl Verb {
+            fn parse(name: &str) -> Option<Self> {
+                match name {
+                    $($($name => Some(Self::$variant),)+)+
+                    _ => None,
+                }
+            }
+
+            fn carries_text(self) -> bool {
+                match self { $($(Self::$variant)|+ => $text,)+ }
+            }
+        }
+    };
+}
+
+owner_verbs! {
+    true => BlockEdit: "block.edit", BlockAdd: "block.add", BlockProp: "block.prop", PageProp: "page.prop";
+    false =>
+        PageCurrent: "page.current", PageShow: "page.show", Journal: "journal", BlockShow: "block.show",
+        Refs: "refs", Search: "search", Query: "query", Pages: "pages", QueryExport: "query.export",
+        BlockMove: "block.move", BlockDelete: "block.delete", Ref: "ref", Embed: "embed",
+        PageCreate: "page.create", PageRename: "page.rename", PageDelete: "page.delete",
+        RunBegin: "run.begin", RunShow: "run.show", RunEnd: "run.end", RunRevert: "run.revert";
+}
+
+pub(crate) fn verb_carries_text(name: &str) -> bool {
+    Verb::parse(name).is_some_and(Verb::carries_text)
+}
+
+fn unknown_verb(other: &str) -> ErrorBody {
+    ErrorBody::new(
+        "unknown-verb",
+        format!("this owner does not know `{other}`; it may be an older Tine"),
+        false,
+    )
+}
+
 /// Answer a request against the binding's graph and page host.
 pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, ErrorBody> {
     let args = &request.args;
-    match request.verb.as_str() {
-        "page.current" => b.current_page(),
-        "page.show" => {
+    let Some(verb) = Verb::parse(&request.verb) else {
+        return Err(unknown_verb(&request.verb));
+    };
+    let write =
+        |subject, op: fn(&_, &Value) -> _| git_run::write_in_run(b, args, subject, || op(b, args));
+    match verb {
+        Verb::PageCurrent => b.current_page(),
+        Verb::PageShow => {
             let PageArgs { name } = parse(args)?;
             let graph = whole_graph(b)?;
             let id = resolve_read_page(&graph, &name)?;
@@ -121,13 +167,13 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             let name = names.0.first().map(|entry| entry.name.as_str());
             page_answer(b, id, "page", name)
         }
-        "journal" => {
+        Verb::Journal => {
             let JournalArgs { date } = parse(args)?;
             let day = journal_day(b, date.as_deref())?;
             let id = b.store().journal_id(Day(day.ordinal_key()), true);
             page_answer(b, id, "journal", None)
         }
-        "block.show" => {
+        Verb::BlockShow => {
             let BlockArgs { uuid, max_nodes } = parse(args)?;
             check_uuid(&uuid)?;
             let graph = whole_graph(b)?;
@@ -155,7 +201,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 }
             }
         }
-        "refs" => {
+        Verb::Refs => {
             let RefsArgs { target, block } = parse(args)?;
             let graph = whole_graph(b)?;
             let groups = if block {
@@ -172,7 +218,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             omit_result_formats(&mut payload);
             Ok(ok("refs", payload))
         }
-        "search" => {
+        Verb::Search => {
             let SearchArgs {
                 text,
                 pages,
@@ -197,7 +243,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             .map_err(|e| read_failed(b.log(), Diag::ReadFailed, query_error(e)))?;
             Ok(ok("search", to_value(b.log(), &execution.into_answer())?))
         }
-        "query" => {
+        Verb::Query => {
             let QueryArgs { text, tql } = parse(args)?;
             let graph = whole_graph(b)?;
             // `MacroQuery` is what a `{{query …}}` holds: OG simple or
@@ -244,7 +290,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             }
             Ok(ok("query", payload))
         }
-        "pages" => {
+        Verb::Pages => {
             let PagesArgs { namespace } = parse(args)?;
             let graph = whole_graph(b)?;
             let key = namespace.as_deref().map(tine_names::page_key);
@@ -271,49 +317,30 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
             ))
         }
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        "query.export" => {
+        Verb::QueryExport => {
             let args: crate::query_export::Args = parse(args)?;
             let receipt = crate::query_export::publish(b.store(), args, &b.export_bundle())
                 .map_err(|message| ErrorBody::new("refused", message, true))?;
             to_value(b.log(), &receipt)
         }
-        "block.edit" => {
-            git_run::write_in_run(b, args, "tine edit", || crate::write::edit_block(b, args))
-        }
-        "block.prop" => git_run::write_in_run(b, args, "tine prop", || {
-            crate::properties::prop_block(b, args)
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        Verb::QueryExport => Err(unknown_verb(&request.verb)),
+        Verb::BlockEdit => write("tine edit", crate::write::edit_block),
+        Verb::BlockProp => write("tine prop", crate::properties::prop_block),
+        Verb::PageProp => write("tine prop --page", crate::properties::prop_page),
+        Verb::BlockMove => write("tine move", crate::write::move_block),
+        Verb::BlockDelete => write("tine delete", crate::write::delete_block),
+        Verb::BlockAdd => write("tine add", crate::add::add_block),
+        Verb::PageCreate => write("tine page create", crate::pages::create_named_page),
+        Verb::PageRename => crate::pages::rename_named_page(b, args),
+        Verb::PageDelete => write("tine page delete", crate::pages::delete_named_page),
+        Verb::Ref | Verb::Embed => git_run::write_in_run(b, args, "tine block id", || {
+            crate::pages::block_reference(b, args, matches!(verb, Verb::Embed))
         }),
-        "page.prop" => git_run::write_in_run(b, args, "tine prop --page", || {
-            crate::properties::prop_page(b, args)
-        }),
-        "block.move" => {
-            git_run::write_in_run(b, args, "tine move", || crate::write::move_block(b, args))
-        }
-        "block.delete" => git_run::write_in_run(b, args, "tine delete", || {
-            crate::write::delete_block(b, args)
-        }),
-        "block.add" => {
-            git_run::write_in_run(b, args, "tine add", || crate::add::add_block(b, args))
-        }
-        "page.create" => git_run::write_in_run(b, args, "tine page create", || {
-            crate::pages::create_named_page(b, args)
-        }),
-        "page.rename" => crate::pages::rename_named_page(b, args),
-        "page.delete" => git_run::write_in_run(b, args, "tine page delete", || {
-            crate::pages::delete_named_page(b, args)
-        }),
-        "ref" | "embed" => git_run::write_in_run(b, args, "tine block id", || {
-            crate::pages::block_reference(b, args, request.verb == "embed")
-        }),
-        "run.begin" => git_run::run_begin(b),
-        "run.show" => git_run::run_show(b, args),
-        "run.end" => git_run::serialized(|| git_run::run_end(b, args)),
-        "run.revert" => git_run::serialized(|| git_run::run_revert(b, args)),
-        other => Err(ErrorBody::new(
-            "unknown-verb",
-            format!("this owner does not know `{other}`; it may be an older Tine"),
-            false,
-        )),
+        Verb::RunBegin => git_run::run_begin(b),
+        Verb::RunShow => git_run::run_show(b, args),
+        Verb::RunEnd => git_run::serialized(|| git_run::run_end(b, args)),
+        Verb::RunRevert => git_run::serialized(|| git_run::run_revert(b, args)),
     }
 }
 

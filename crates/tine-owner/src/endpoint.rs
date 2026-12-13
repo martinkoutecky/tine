@@ -682,12 +682,7 @@ mod local {
             // the original cap, including status (which bypasses admission).
             // The verb may occur last in JSON, so framing still buffers under
             // TEXT_REQUEST_CAP before this semantic limit can be checked.
-            if line.len() > REQUEST_CAP
-                && !matches!(
-                    request.verb.as_str(),
-                    "block.edit" | "block.add" | "block.prop" | "page.prop"
-                )
-            {
+            if line.len() > REQUEST_CAP && !crate::verbs::verb_carries_text(&request.verb) {
                 send(
                     &mut writer,
                     &error(

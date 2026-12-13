@@ -25,21 +25,11 @@
  *   separating space behind when there is no link);
  * - on iOS the web link comes before the files (OG keeps attachment order). */
 import type { Format } from "./types";
+import { embeddableVideoMacro } from "./videoUrl";
 
 /** OG defaults (`[:quick-capture-templates :text]` / `:media`). */
 export const OG_TEXT_TEMPLATE = "**{time}** [[quick capture]]: {text} {url}";
 export const OG_MEDIA_TEMPLATE = "**{time}** [[quick capture]]: {url}";
-
-// frontend/util/text.cljs
-const YOUTUBE = /^((?:https?:)?\/\/)?((?:www|m).)?((?:youtube.com|youtu.be|y2u.be|youtube-nocookie.com))(\/(?:[\w-]+\?v=|embed\/|v\/)?)([\w-]+)([\S^\?]+)?$/;
-const LOOM = /^((?:https?:)?\/\/)?((?:www).)?((?:loom.com))(\/(?:share\/|embed\/))([\w-]+)(\S+)?$/;
-const VIMEO = /^((?:https?:)?\/\/)?((?:www).)?((?:player.vimeo.com|vimeo.com))(\/(?:video\/)?)([\w-]+)(\S+)?$/;
-const BILIBILI = /^((?:https?:)?\/\/)?((?:www).)?((?:bilibili.com))(\/(?:video\/)?)([\w-]+)(\?p=(\d+))?(\S+)?$/;
-
-/** `text-util/get-matched-video`. */
-export function isVideoUrl(url: string): boolean {
-  return !!url && [YOUTUBE, LOOM, VIMEO, BILIBILI].some((pattern) => pattern.test(url));
-}
 
 /** `quick-capture` `is-tweet-link`. */
 export function isTweetLink(url: string): boolean {
@@ -102,9 +92,10 @@ export function quickCaptureContent(args: CaptureArgs, context: ShapeContext): s
   const title = args.title ?? "";
   const url = args.url ?? "";
   const text = args.content?.trim() || "";
+  const videoMacro = url ? embeddableVideoMacro(url) : null;
   let link: string;
   if (!url.trim()) link = title;
-  else if (isVideoUrl(url)) link = `${title} {{video ${url}}}`;
+  else if (videoMacro) link = `${title} ${videoMacro}`;
   else if (isTweetLink(url)) link = `{{twitter ${url}}}`;
   else if (title === url) link = linkFormat(context.format, null, url);
   else link = linkFormat(context.format, title, url);
