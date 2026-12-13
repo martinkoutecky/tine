@@ -9,7 +9,7 @@ import { QueryResultTask } from "./QueryResultTask";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { SheetTable } from "../sheet/SheetTable";
 import { collapseQueryResults } from "./QueryCollapse";
-import { openQueryResultsCopy } from "../components/queryResultsCopy";
+import { openQueryResultsCopy } from "./queryResultsCopy";
 import { closeExportModal, exportModal } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, RefGroup } from "../types";

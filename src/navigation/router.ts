@@ -21,7 +21,7 @@ import { navReuseTabs } from "../navSettings";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "../pdf/pdfNavigation";
-import { applyQueryRoutePatch, type QueryRoutePatch } from "../queryRoutePatch";
+import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
 import { file, pageTarget, stored, type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "../routeTypes";
 import { mainWindow } from "../windowRealm";
 import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";

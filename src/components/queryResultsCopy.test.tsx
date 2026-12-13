@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../backend";
 import { closeExportModal, exportModal } from "../ui";
-import { openQueryResultsCopy, uniqueResultRoots } from "./queryResultsCopy";
+import { openQueryResultsCopy, uniqueResultRoots } from "../query/queryResultsCopy";
 import { bumpGraphEpoch } from "../graphSession";
 import type { BlockDto, RefGroup } from "../types";
 import { adoptResults, captureResultsTicket, resultsSettled } from "../queryResultsEpoch";

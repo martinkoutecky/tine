@@ -4,7 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX 
 import { sourceFormatForPage } from "../../document";
 import { authoredBlockLine } from "../../render/block";
 import { EmojiText } from "../../render/emoji";
-import { openReferenceResultsCopy } from "../../components/queryResultsCopy";
+import { openReferenceResultsCopy } from "../../query/ui";
 import type { BlockDto, RefGroup } from "../../types";
 import { registerModalLayer } from "../../transientLayers";
 

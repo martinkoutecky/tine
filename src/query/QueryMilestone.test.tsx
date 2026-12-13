@@ -13,7 +13,7 @@ import { QueryBuilder } from './QueryBuilderView';
 import { computeSheetExport } from '../sheet/staticExport';
 import type { BlockDto, QueryHit } from '../types';
 import { toasts, setToasts } from '../toasts';
-import { openQueryResultsCopy } from '../components/queryResultsCopy';
+import { openQueryResultsCopy } from './queryResultsCopy';
 import { samePagePropertyResult, resolveResultRow } from '../components/queryResultIdentity';
 beforeAll(async () => { await initParser(); });
 afterEach(() => { resetStore(); closeExportModal(); setToasts([]); vi.restoreAllMocks(); document.body.replaceChildren(); });
