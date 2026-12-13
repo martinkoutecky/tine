@@ -114,6 +114,12 @@ impl WriteTarget {
         })
     }
 
+    /// The prefix of this path used as the bound for the containment check.
+    pub(crate) fn bound(&self) -> &Path {
+        let above = self.path.components().count() - self.bound;
+        self.path.ancestors().nth(above).expect("bound")
+    }
+
     pub(crate) fn into_path(self) -> PathBuf {
         self.path
     }
@@ -125,6 +131,13 @@ impl WriteTarget {
             path: path.to_path_buf(),
             bound: 0,
         }
+    }
+}
+
+impl crate::store::Store {
+    /// [`Graph::create_folder_of`], for the write engine.
+    pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
+        self.graph.create_folder_of(target)
     }
 }
 
@@ -488,12 +501,15 @@ mod write_target_probe_tests {
         let probes = TARGET_PROBES.with(std::cell::Cell::get);
         let folder = target.folder().unwrap();
         assert_eq!(&*folder, bound.as_path());
+        assert_eq!(target.bound(), bound.as_path());
+        assert_eq!(folder.bound(), bound.as_path());
         assert!(
             folder.folder().is_none(),
             "the folder above the bound is not a target"
         );
         let nested = folder.below("d/e");
         assert_eq!(&*nested, bound.join("d/e").as_path());
+        assert_eq!(nested.bound(), bound.as_path());
         assert!(std::panic::catch_unwind(|| folder.below("../x")).is_err());
         let dir = nested.folder().unwrap();
         let file = nested.below("entry");

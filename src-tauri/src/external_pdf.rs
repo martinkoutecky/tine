@@ -93,7 +93,7 @@ fn read_pdf_in_slot(
 
 /// Only host link handlers request this read; plugins have no native IPC access.
 /// The bound slot is admitted before dispatch; no graph data or files are read.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_external_pdf(
     url: String,
     purpose: Option<String>,

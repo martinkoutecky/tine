@@ -319,12 +319,9 @@ impl PagePlan<'_> {
     /// temporary entry (an earlier unfinished move) refuses, moving nothing.
     fn respell_through_temporary(&self, src: &Path, dst: &Path) -> io::Result<()> {
         let temp = case_move_temporary(&self.store.graph.root, dst)?;
-        let parent = temp.parent().unwrap();
-        tine_files::directory_durability::create_dir_all_durable(
-            parent,
-            self.store.graph.creation_bound(parent),
-            &self.store.graph.root_binding,
-        )?;
+        let temp = self.check_write_target(&temp)?;
+        self.store.create_folder_of(&temp)?;
+        // Recheck before moving in case a folder became a link during creation.
         let temp = self.check_write_target(&temp)?;
         move_file_noreplace(src, &temp)?;
         sync_move_dirs(self.store, src, &temp)?;
@@ -483,11 +480,9 @@ impl PagePlan<'_> {
                 &format!("{}__respell__", crate::model::trash_stamp()),
                 &name,
             ));
-        tine_files::directory_durability::create_dir_all_durable(
-            trash.parent().unwrap(),
-            self.store.graph.creation_bound(trash.parent().unwrap()),
-            &self.store.graph.root_binding,
-        )?;
+        let trash = self.check_write_target(&trash)?;
+        self.store.create_folder_of(&trash)?;
+        // Recheck before moving in case a folder became a link during creation.
         let trash = self.check_write_target(&trash)?;
         move_file_noreplace(temp, &trash)?;
         sync_move_dirs(self.store, temp, &trash)?;
@@ -502,19 +497,13 @@ impl PagePlan<'_> {
     ) -> Result<StepResult, Why> {
         let src = self.path(&plan.src)?;
         let dst_id = plan.dst.as_ref().expect("move destination");
-        let dst = self.spelled_path(dst_id)?;
+        let checked = self.path(dst_id)?;
+        let dst = self.store.spelled_destination(dst_id).map_err(failed)?;
         let old = plan.old.as_deref().expect("move baseline");
         let new = plan.new.as_ref().expect("move bytes");
         self.verify(&plan.src, Some(old), index)?;
         self.verify_move_destination(&plan.src, dst_id, index)?;
-        if let Some(parent) = dst.parent() {
-            tine_files::directory_durability::create_dir_all_durable(
-                parent,
-                self.store.graph.creation_bound(parent),
-                &self.store.graph.root_binding,
-            )
-            .map_err(failed)?;
-        }
+        self.store.create_folder_of(&checked).map_err(failed)?;
         if new.as_slice() == old {
             // Content unchanged: a guarded no-replace rename, so no copy
             // of the source is left in the trash. Undo withdraws the
@@ -715,6 +704,28 @@ mod spelling_tests {
     #[test]
     fn a_failed_temporary_case_move_puts_the_source_back() {
         noop_case_move(true);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_temporary_folder_refuses_before_any_folder_is_created() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("pages")).unwrap();
+        fs::write(dir.path().join("pages/old.md"), b"- body\n").unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let root = &store.graph.root;
+        let elsewhere = root.join("elsewhere");
+        fs::create_dir(&elsewhere).unwrap();
+        fs::create_dir_all(root.join("logseq")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, root.join("logseq/.tine-respell")).unwrap();
+
+        let src = root.join("pages/old.md");
+        let dst = root.join("pages/Old.md");
+        let result = store.page_plan(None).respell_through_temporary(&src, &dst);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert!(fs::read_dir(elsewhere).unwrap().next().is_none());
+        assert_eq!(fs::read(src).unwrap(), b"- body\n");
+        store.close();
     }
 
     fn launched(files: &[(&str, &str)]) -> (tempfile::TempDir, std::sync::Arc<Store>) {

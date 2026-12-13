@@ -152,7 +152,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     // ---- assets and the browser ----
     // A refused or missing asset rejects (I-9): an empty byte array reads as a valid empty
     // file and blanks a PDF or image with no cause. The live backend rejects the same way.
-    async readAsset(name: string, maxBytes: number) {
+    async readAsset(name, maxBytes) {
       await load();
       const url = assetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);

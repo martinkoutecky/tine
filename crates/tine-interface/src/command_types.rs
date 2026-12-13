@@ -12,6 +12,7 @@ pub struct CommandSig {
     result: RenderType,
     forward: Option<(&'static str, bool)>,
     native_link: bool,
+    binary: bool,
 }
 
 impl CommandSig {
@@ -27,6 +28,15 @@ impl CommandSig {
             result,
             forward: None,
             native_link: false,
+            binary: false,
+        }
+    }
+
+    pub fn bytes(name: &'static str) -> Self {
+        Self {
+            result: |_| "ArrayBuffer".into(),
+            binary: true,
+            ..Self::new::<()>(name)
         }
     }
 
@@ -148,6 +158,8 @@ fn render_forward(sig: &CommandSig, method: &str, empty_object: bool) -> String 
     let params = params.join(", ");
     if sig.native_link {
         format!("    {method}({params}) {{ return call(\"{command}\"{payload}); }},\n")
+    } else if sig.binary {
+        format!("  async {method}({params}): Promise<Uint8Array> {{ return new Uint8Array(await this.call(\"{command}\"{payload})); }}\n")
     } else {
         format!("  {method}({params}) {{ return this.call(\"{command}\"{payload}); }}\n")
     }
@@ -362,6 +374,16 @@ mod tests {
                 "} as const;\n",
             ),
         );
+    }
+
+    #[test]
+    fn binary_forward_wraps_the_wire_buffer() {
+        let sig = CommandSig::bytes("read_file")
+            .arg::<String>("path")
+            .forward("readFile", false);
+        let output = render_ipc(vec![sig], &["read_file"], &[], vec![]);
+        assert!(output.contains("read_file: { args: { path: string }; result: ArrayBuffer };"));
+        assert!(output.contains(r#"async readFile(path: IpcPayload<"read_file">["path"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_file", { path })); }"#));
     }
 
     #[test]
