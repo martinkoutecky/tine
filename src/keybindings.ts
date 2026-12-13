@@ -1,7 +1,7 @@
 import { pageTarget } from "./routeTypes";
 import { requestAppQuit } from "./appQuit";
 import { bindingAlternatives } from "./shortcutBindings";
-import type { ShortcutBinding } from "./ipc.gen";
+import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
 import { seenStepAvailable, stepSeenChange } from "./seen/stepper";
@@ -814,7 +814,6 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
     console.warn("[shortcuts] Ignoring unknown command ids; check shortcut configuration.");
   }
   const commands = installBindings(allCommands, overrides);
-  type MouseHistoryDirection = "back" | "forward";
   // The native build says who owns side-button presses (native_mouse_history.rs); a user agent can be changed (#948).
   const mouseHistorySource = (globalThis as { __TINE_MOUSE_HISTORY__?: string }).__TINE_MOUSE_HISTORY__;
   const nativeMainHistory = "__TAURI_INTERNALS__" in window && (mouseHistorySource === "gtk" || mouseHistorySource === "webview2");
@@ -828,10 +827,11 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   const uninstallPlainPasteMenu = installPlainPasteMenu();
   let unlistenNativeMouseHistory = () => {};
   if ("__TAURI_INTERNALS__" in window) {
-    void Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/window")]).then(
+    const events: Promise<WindowEvents> = import("@tauri-apps/api/event");
+    void Promise.all([events, import("@tauri-apps/api/window")]).then(
       async ([{ listen }, { getCurrentWindow }]) => {
         const target = getCurrentWindow().label;
-        const unlisten = await listen<{ direction: MouseHistoryDirection; target: string }>(
+        const unlisten = await listen(
           "history-navigate",
           (e) => {
             if (!nativeMainHistory || e.payload?.target !== target) return;

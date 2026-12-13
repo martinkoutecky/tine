@@ -1,8 +1,7 @@
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
-import type { JournalConflict, ShortcutBinding } from "./ipc.gen";
+import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./ipc.gen";
 import { isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -226,8 +225,7 @@ export async function refreshSyncConflicts(review?: (target: PageTarget) => void
 export function installBackupFailureFeedback(): () => void {
   let alive = true;
   let stopBackup: (() => void) | undefined;
-  type BackupFailure = { bindingGeneration: number; failure: string };
-  const [pendingBackup, setPendingBackup] = createSignal<BackupFailure[]>([]);
+  const [pendingBackup, setPendingBackup] = createSignal<BackupFailed[]>([]);
   const stopPending = createRoot((dispose) => {
     createEffect(() => {
       const pending = pendingBackup();
@@ -241,7 +239,7 @@ export function installBackupFailureFeedback(): () => void {
     return dispose;
   });
   if (isTauri()) void readOwnedResource(ownedWhen(() => alive),
-    listen<BackupFailure>("backup-failed", ({ payload }) => {
+    listenEvent("backup-failed", ({ payload }) => {
       if (!alive) return;
       if (payload.bindingGeneration === backend().graphBindingGeneration()) reportUiFailure("backup-read", payload.failure);
       // Native backup can fail before load_graph's reply publishes its binding.

@@ -1,4 +1,4 @@
-//! Native event names and payloads consumed by the window's Backend.
+//! Event names and payloads shared by the native app and its windows.
 
 use serde::Serialize;
 use tine_core::model::GraphMeta;
@@ -10,15 +10,27 @@ use tine_store::store::GraphAnswers;
 use crate::commands::discovery::InventoryDeltaWire;
 use crate::graph::ConfigProblem;
 
+#[cfg(any(test, target_os = "android", target_os = "ios"))]
+pub(crate) const NATIVE_INTEGRATIONS_PLUGIN: &str = "native-integrations";
+
 macro_rules! events {
-    ($($constant:ident: $payload:ty = $name:literal $(=> $method:literal)?),+ $(,)?) => {
-        $(pub(crate) const $constant: &str = $name;)+
+    (
+        $($(#[$attr:meta])* $constant:ident: $payload:ty = $name:literal $(=> $method:literal)?),+;
+        $($window_name:literal: $window_payload:ty),+ $(,)?
+    ) => {
+        $($(#[$attr])* pub(crate) const $constant: &str = $name;)+
 
         #[cfg(test)]
         pub(crate) fn signatures() -> Vec<tine_interface::EventSig> {
             vec![
                 crate::page_commands::page_mail_event_signature(),
-                $(tine_interface::EventSig::new::<$payload>($constant, None$(.or(Some($method)))?)),+
+                $(tine_interface::EventSig::new::<$payload>($constant, None$(.or(Some($method)))?)),+,
+                $(tine_interface::EventSig::new::<$window_payload>($window_name, None)),+,
+                tine_interface::EventSig::plugin_signal::<InboxChanged>(
+                    "inboxChanged",
+                    NATIVE_INTEGRATIONS_PLUGIN,
+                    "listenNativeInboxChanged",
+                ),
             ]
         }
     };
@@ -39,7 +51,129 @@ events! {
     CUSTOM_CSS_CHANGED: CustomCssChange = "graph-custom-css-changed" => "onCustomCssChanged",
     GRAPH_VERIFICATION_PROGRESS: GraphVerificationProgress = "graph-verification-progress" => "onGraphVerificationProgress",
     CONFLICTS_CHANGED: () = "conflicts-changed" => "onConflictsChanged",
+    OWNER_CURRENT_PAGE_REQUEST: CurrentPageRequest = "owner-current-page-request",
+    WORKSPACE_WINDOW_CLOSE_REQUESTED: String = "workspace-window-close-requested",
+    WORKSPACE_WINDOW_DESTROYED: String = "workspace-window-destroyed",
+    BACKUP_FAILED: BackupFailed = "backup-failed",
+    HISTORY_NAVIGATE: HistoryNavigate<'_> = "history-navigate",
+    #[cfg(any(test, target_os = "macos"))]
+    EDITOR_PASTE_PLAIN: () = "editor-paste-plain",
+    TINE_LINK_PENDING: () = "tine-link-pending",
+    CAPTURE_SHOWN: () = "capture-shown",
+    CAPTURE_FOCUS_EDITOR: () = "capture-focus-editor";
+
+    "link-scheme-consent-changed": PreferenceOrigin,
+    "cm6-editor-setting-changed": PreferenceOrigin,
+    "pinyin-page-matching-changed": PreferenceOrigin,
+    "ui-language-changed": String,
+    "quick-capture-abandon": QuickCaptureAbandon,
+    "quick-capture": QuickCaptureRequest,
+    "quick-capture-ack": QuickCaptureAck,
+    "capture-request-theme": CaptureWindowTarget,
+    "capture-request-shortcuts": CaptureWindowTarget,
+    "capture-apply-theme": CaptureTheme,
+    "capture-apply-shortcuts": std::collections::BTreeMap<String, tine_config::ShortcutBinding>,
 }
+
+#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub(crate) struct CurrentPageRequest {
+    pub binding_generation: u64,
+    pub graph_id: String,
+    pub id: u64,
+}
+
+#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BackupFailed {
+    pub binding_generation: u64,
+    pub failure: String,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum MouseHistoryDirection {
+    Back,
+    Forward,
+}
+
+#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub(crate) struct HistoryNavigate<'a> {
+    pub direction: MouseHistoryDirection,
+    pub target: &'a str,
+}
+
+#[cfg(test)]
+mod projected_payloads {
+    use serde::Serialize;
+    use ts_rs::TS;
+
+    #[derive(Serialize, TS)]
+    pub(super) struct PreferenceOrigin {
+        origin: String,
+    }
+
+    /// Dropped retry identity and the graph window that owns it.
+    #[derive(Serialize, TS)]
+    pub(super) struct QuickCaptureAbandon {
+        id: String,
+        target: String,
+    }
+
+    #[derive(Serialize, TS)]
+    #[serde(rename_all = "camelCase")]
+    pub(super) struct QuickCaptureRequest {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        id: Option<String>,
+        // Destination graph-window label. Receivers verify it explicitly.
+        target: String,
+        binding_generation: u64,
+        text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        title: Option<String>,
+    }
+
+    #[derive(Serialize, TS)]
+    #[serde(rename_all = "camelCase")]
+    pub(super) struct QuickCaptureAck {
+        id: String,
+        ok: bool,
+        // An insertion landed or cannot be ruled out. Retain the retry identity.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        landed: Option<bool>,
+        // The receiver cannot prove the insertion after reload or rebinding.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        closed_graph: Option<bool>,
+        // The page is settled without proof that a save wrote the capture.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        unproved: Option<bool>,
+    }
+
+    #[derive(Serialize, TS)]
+    pub(super) struct CaptureWindowTarget {
+        target: String,
+    }
+
+    #[derive(Serialize, TS)]
+    pub(super) struct CaptureTheme {
+        theme: String,
+    }
+
+    #[derive(Serialize, TS)]
+    #[ts(type = "Record<string, never>")]
+    pub(super) struct InboxChanged {}
+}
+
+#[cfg(test)]
+use projected_payloads::*;
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

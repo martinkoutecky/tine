@@ -1,5 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { Commands, ShortcutBinding } from "./ipc.gen";
+import type { Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
@@ -1003,10 +1003,10 @@ export function App(): JSX.Element {
     if (!isTauri()) return;
     let unlisten = () => {};
     void (async () => {
-      const { emitTo, listen } = await import("@tauri-apps/api/event");
+      const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const windowLabel = getCurrentWindow().label;
-      unlisten = await listen<{ target: string }>("capture-request-theme", (e) => {
+      unlisten = await listen("capture-request-theme", (e) => {
         if (e.payload?.target !== windowLabel) return;
         void emitTo("capture", "capture-apply-theme", { theme: theme() });
       });
@@ -1027,7 +1027,7 @@ export function App(): JSX.Element {
     const owner = graphOwner();
     void (async () => {
       try {
-        const { emitTo } = await import("@tauri-apps/api/event");
+        const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const target = await readOwned(owner, backend().captureTarget());
         if (target.kind === "current" && target.value === getCurrentWindow().label) {
@@ -1056,7 +1056,7 @@ export function App(): JSX.Element {
     const owner = latestOwner(captureBroadcastScope, "shortcuts", graphOwner());
     void (async () => {
       try {
-        const { emitTo } = await import("@tauri-apps/api/event");
+        const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const target = await readOwned(owner, backend().captureTarget());
         if (target.kind === "current" && target.value === getCurrentWindow().label) {
@@ -1079,10 +1079,10 @@ export function App(): JSX.Element {
     if (!isTauri()) return;
     let unlisten = () => {};
     void (async () => {
-      const { emitTo, listen } = await import("@tauri-apps/api/event");
+      const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const windowLabel = getCurrentWindow().label;
-      unlisten = await listen<{ target: string }>("capture-request-shortcuts", (e) => {
+      unlisten = await listen("capture-request-shortcuts", (e) => {
         if (e.payload?.target !== windowLabel) return;
         void emitTo("capture", "capture-apply-shortcuts", latestShortcuts);
       });

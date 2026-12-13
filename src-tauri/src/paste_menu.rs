@@ -53,7 +53,9 @@ mod macos {
                     .map(|window| window.label().to_string())
             });
             if let Some(target) = target {
-                if let Err(error) = app.emit_to(target, "editor-paste-plain", ()) {
+                if let Err(error) =
+                    app.emit_to(target, crate::event_surface::EDITOR_PASTE_PLAIN, ())
+                {
                     crate::debug::diag_private("paste-menu", error.to_string());
                 }
             }

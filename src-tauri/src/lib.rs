@@ -367,7 +367,7 @@ fn present_capture(app: &tauri::AppHandle, show_generation: u64) {
         // capture-shown listener exist. Activating a newly mapped window first
         // lets a fast typist send keys into an unready WebView; Plasma can also
         // reject that too-early focus request before the surface is paint-ready.
-        let _ = app.emit("capture-shown", ());
+        let _ = app.emit(event_surface::CAPTURE_SHOWN, ());
 
         // The frontend-ready acknowledgement is the preferred path, but it is
         // deliberately not the only one: WebKitGTK may throttle a hidden
@@ -419,7 +419,7 @@ fn activate_capture_window(app: &tauri::AppHandle, show_generation: u64) {
     }
     let _ = window.unminimize();
     let _ = window.set_focus();
-    let _ = app.emit_to("capture", "capture-focus-editor", ());
+    let _ = app.emit_to("capture", event_surface::CAPTURE_FOCUS_EDITOR, ());
 
     let app = app.clone();
     std::thread::spawn(move || {
@@ -438,7 +438,7 @@ fn activate_capture_window(app: &tauri::AppHandle, show_generation: u64) {
                         .capture_show_is_current(show_generation)
                 {
                     let _ = window.set_focus();
-                    let _ = focus_app.emit_to("capture", "capture-focus-editor", ());
+                    let _ = focus_app.emit_to("capture", event_surface::CAPTURE_FOCUS_EDITOR, ());
                 }
             });
         }
