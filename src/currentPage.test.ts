@@ -33,7 +33,7 @@ vi.mock("./document", async (original) => ({
   ...await original<typeof import("./document")>(),
   node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored,
 }));
-import { currentPage as snapshot, subscribeCurrentPage } from "./currentPage";
+import { currentPage as snapshot, subscribeCurrentPage } from "./navigation/currentPage";
 import { current as currentRouter } from "./navigation";
 
 const uuid = "11111111-1111-4111-8111-111111111111";

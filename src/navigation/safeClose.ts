@@ -156,6 +156,6 @@ export function createSafeCloseCoordinator(deps: SafeCloseDeps): SafeCloseCoordi
 
   return { prepare, reset, inFlight: () => closing };
 }
-import { advanceRevision, readOwned, revisionOwner, writeOwned } from "./owned";
-import { dbg } from "./debug";
-import type { DiscardReason } from "./backend";
+import { advanceRevision, readOwned, revisionOwner, writeOwned } from "../owned";
+import { dbg } from "../debug";
+import type { DiscardReason } from "../backend";

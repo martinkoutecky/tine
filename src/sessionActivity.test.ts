@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { installSessionActivity } from "./sessionActivity";
+import { installSessionActivity } from "./navigation/sessionActivity";
 
 function harness(opts: { isMobile: boolean; hidden?: boolean }) {
   const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
