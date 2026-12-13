@@ -20,7 +20,7 @@ import { Block, CollapseSurfaceContext, SurfaceContext } from "./BlockView";
 import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "../components/outlineWindowModel";
 import { preserveAboveViewport } from "../scrollContainer";
-import { observeViewportWindow } from "../viewportWindow";
+import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
 import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";

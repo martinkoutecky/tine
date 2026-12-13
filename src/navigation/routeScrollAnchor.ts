@@ -1,5 +1,5 @@
-import { revealOutlineBlock } from "./outlineViewport";
-import { elementFromPointIn, isKeyboardEventValue, requestFrame } from "./windowRealm";
+import { revealOutlineBlock } from "../outlineViewport";
+import { elementFromPointIn, isKeyboardEventValue, requestFrame } from "../windowRealm";
 
 /** The row first in view when a route was left, and how far below the scroller's
  * top it stood. Session memory only, beside the pixel offset (GH #848). */

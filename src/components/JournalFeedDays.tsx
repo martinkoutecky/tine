@@ -1,7 +1,6 @@
-import { pageTargetMatchesLoaded } from "../navigation";
+import { pageTargetMatchesLoaded, readJournalTarget } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage } from "../document";
-import { readJournalTarget } from "../journalsNavigation";
 import { topSelected } from "../actions";
 import { editingId } from "../editorController";
 import { graphOwner } from "../owned";

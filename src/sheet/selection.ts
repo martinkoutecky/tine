@@ -10,7 +10,7 @@ import { focusedEditorCommandBridge } from "../editorCommandBridge";
 import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
-import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navProtocol";
+import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
 import type { SheetCellCtx } from "./context";
 import {
