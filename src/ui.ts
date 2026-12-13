@@ -30,7 +30,7 @@ export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePre
 export type { ThemePreference } from "./themePreference";
 import { theme, setAppearancePreference } from "./themePreference";
 import { isHTMLElementNode } from "./windowRealm";
-import { sameSidebarQuery, sidebarQueryKey, validSidebarQuery, type SidebarQuery } from "./sidebarQuery";
+import { sameSidebarQuery, sidebarQueryKey, validSidebarQuery, type SidebarQuery } from "./query";
 export type { SidebarQuery };
 
 export { workflow, setWorkflow, applyTaskWorkflow, changeWorkflow } from "./taskWorkflow";

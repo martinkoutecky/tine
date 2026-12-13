@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { bumpGraphEpoch } from "../graphSession";
 import { flushChangeKeys, setRefreshEverything } from "../changeKeys";
 import type { Filter, RegistrySnapshot } from "./queryIr";

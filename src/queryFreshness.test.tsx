@@ -8,7 +8,7 @@ import { createCollapsedRevision } from "./collapsedRevision";
 import { endEdit, startEditing } from "./editorController";
 import { bumpGraphEpoch, graphEpoch } from "./graphSession";
 import { createAnswerDay, currentDayKey, setCurrentDayKeyForTest } from "./journal";
-import { resetSharedQueryResultsForTests, sharedQueryResult } from "./queryResultCache";
+import { resetSharedQueryResultsForTests, sharedQueryResult } from "./query/queryResultCache";
 import { createQuerySubscription } from "./query/querySubscription";
 import { createMembershipResource } from "./resultMembership";
 import type { Served } from "./types";

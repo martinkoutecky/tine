@@ -36,7 +36,7 @@ import { loadSingle } from "./document/workingSet";
 import { applySidebarSession, setRightSidebar } from "./ui";
 import { journalTitle, appNow, currentDayKey } from "./journal";
 import { setGraphMeta } from "./graphSession";
-import { resetSharedQueryResultsForTests } from "./queryResultCache";
+import { resetSharedQueryResultsForTests } from "./query/queryResultCache";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { measure, median, type Measurement } from "./keystrokeProbe.test.support";

@@ -23,8 +23,7 @@ pub(super) struct ProductionIo {
     pub(super) store: std::sync::Weak<crate::Store>,
     creation_rules: BTreeMap<String, guard::Creation>,
     pub(super) day_proposals: BTreeMap<String, crate::store::DayProposal>,
-    graph: PathBuf,
-    root_binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
+    bound: crate::BoundDirectory,
     drafts: PathBuf,
     trash: PathBuf,
     page_temps: BTreeMap<String, PreparedWrite>,
@@ -120,22 +119,16 @@ impl ProductionIo {
     /// listed leaves draft I/O down, the census unknown (M1).
     #[cfg(test)]
     pub(super) fn attach(graph: &Path, app_data: &Path, graph_id: &str, trash: &Path) -> Self {
-        Self::attach_bound(
-            graph,
-            app_data,
-            graph_id,
-            trash,
-            std::sync::Arc::new(tine_files::root_binding::RootBinding::new(graph)),
-            true,
-        )
+        let binding = tine_files::root_binding::RootBinding::new(graph);
+        let bound = crate::BoundDirectory::graph(graph.to_path_buf(), binding.into());
+        Self::attach_bound(bound, app_data, graph_id, trash, true)
     }
 
     pub(super) fn attach_bound(
-        graph: &Path,
+        bound: crate::BoundDirectory,
         app_data: &Path,
         graph_id: &str,
         trash: &Path,
-        root_binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
         owned: bool,
     ) -> Self {
         let drafts = app_data.join("drafts-v2").join(graph_id);
@@ -144,8 +137,7 @@ impl ProductionIo {
             store: Default::default(),
             creation_rules: BTreeMap::new(),
             day_proposals: BTreeMap::new(),
-            graph: graph.to_path_buf(),
-            root_binding,
+            bound,
             drafts,
             trash: trash.to_path_buf(),
             page_temps: BTreeMap::new(),
@@ -315,7 +307,7 @@ impl ProductionIo {
     ) -> SourceWitness {
         let result = read.and_then(|read| {
             let mut weak = cfg!(windows);
-            for dir in chain(&self.graph, path.parent().unwrap()) {
+            for dir in chain(self.bound.root(), path.parent().unwrap()) {
                 match synced.get(dir) {
                     Some((Some(Ok(DirectoryWitness::Durable)), _)) => {}
                     Some((Some(Ok(DirectoryWitness::Unsupported)), _)) => weak = true,
@@ -368,7 +360,7 @@ impl ProductionIo {
     }
 
     fn page_path(&self, key: &str) -> PathBuf {
-        self.graph.join(self.spellings.spelling(key))
+        self.bound.root().join(self.spellings.spelling(key))
     }
 
     fn draft_path(&self, name: &str) -> PathBuf {
@@ -389,16 +381,15 @@ impl ProductionIo {
         Ok(dir)
     }
 
-    fn graph_directory(&mut self, dir: &Path) -> IoResult<()> {
-        self.check_path(dir)?;
-        if !self.directories.contains_key(dir) {
-            #[cfg(test)]
-            crate::model::assert_checked_target(dir);
-            let creation = durability::DirectoryCreation::new(dir, &self.graph).map_err(failure)?;
-            self.directories.insert(dir.to_path_buf(), creation);
+    fn graph_directory(&mut self, path: &Path) -> IoResult<()> {
+        let dir = self.check_target(path)?;
+        if !self.directories.contains_key(path) {
+            let creation =
+                durability::DirectoryCreation::new(&dir, dir.bound()).map_err(failure)?;
+            self.directories.insert(dir.into_path(), creation);
         }
-        let creation = self.directories.get_mut(dir).unwrap();
-        let result = creation.finish(&self.root_binding, |dir| {
+        let creation = self.directories.get_mut(path).unwrap();
+        let result = creation.finish(self.bound.binding(), |dir| {
             // Each created directory's parent sync counts (I-25).
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::fsync();
@@ -409,7 +400,7 @@ impl ProductionIo {
         // Discard/Close and retries until paid or the graph adapter closes;
         // no directory handle is held.
         if result.is_ok() || !creation.has_sync_debt() {
-            self.directories.remove(dir);
+            self.directories.remove(path);
         }
         result.map_err(failure)
     }
@@ -876,23 +867,24 @@ impl HostIo for ProductionIo {
                 (path, read)
             })
             .collect();
-        let mut directories = std::collections::BTreeSet::from([self.graph.clone()]);
+        let root = self.bound.root();
+        let mut directories = std::collections::BTreeSet::from([root.to_path_buf()]);
         for page in pages {
             let path = self.page_path(page);
             if self.check_path(&path).is_err() {
                 continue;
             }
-            directories.extend(chain(&self.graph, path.parent().unwrap()).map(Path::to_path_buf));
+            directories.extend(chain(root, path.parent().unwrap()).map(Path::to_path_buf));
         }
         directories.extend(
-            chain(&self.graph, &self.trash)
+            chain(root, &self.trash)
                 .filter(|dir| dir.try_exists().unwrap_or(true))
                 .map(Path::to_path_buf),
         );
         let mut witnessed = std::collections::BTreeSet::new();
         for (path, _) in reads.iter().filter(|(_, read)| read.is_ok()) {
             if self.check_path(path).is_ok() {
-                witnessed.extend(chain(&self.graph, path.parent().unwrap()).map(Path::to_path_buf));
+                witnessed.extend(chain(root, path.parent().unwrap()).map(Path::to_path_buf));
             }
         }
         directories.extend(witnessed.iter().cloned());
@@ -947,7 +939,7 @@ impl HostIo for ProductionIo {
         self.creation_input(page, bytes);
         let target = self.page_path(page);
         self.graph_directory(target.parent().unwrap())?;
-        self.check_path(&target)?;
+        let target = self.check_target(&target)?;
         let bytes = bytes.as_deref().ok_or(IoFailure {
             kind: ErrorKind::Io,
             completed: false,
@@ -957,8 +949,6 @@ impl HostIo for ProductionIo {
         if let Some(graph) = &self.marks {
             graph.transaction_note_page(&target, bytes);
         }
-        #[cfg(test)]
-        crate::model::assert_checked_target(&target);
         let prepared = temp(&target, bytes).map_err(failure)?;
         self.page_temps.insert(page.into(), prepared);
         Ok(())
@@ -976,12 +966,10 @@ impl HostIo for ProductionIo {
         // The containment check, immediately before the rename.
         let mut refused = None;
         let published = prepared.publish_if(expected, || {
-            if let Err(error) = self.check_path(&path) {
+            if let Err(error) = self.check_target(&path) {
                 refused = Some(error);
                 return Err(io::Error::other("page path failed its check"));
             }
-            #[cfg(test)]
-            crate::model::assert_checked_target(&path);
             self.durable_pages.remove(page);
             Ok(())
         });
@@ -1100,7 +1088,7 @@ impl HostIo for ProductionIo {
         let read = self.witness_start(&path, bytes);
         let synced = match read {
             Ok(_) => self.sync_chain(
-                chain(&self.graph, path.parent().unwrap())
+                chain(self.bound.root(), path.parent().unwrap())
                     .map(Path::to_path_buf)
                     .collect(),
             ),
@@ -1122,7 +1110,7 @@ impl HostIo for ProductionIo {
         let twin =
             crate::transaction::alternate_extension_twin(&self.page_path(page)).map_err(failure)?;
         Ok(twin.map(|path| {
-            tine_files::GraphPath::relative_or_native(&self.graph, &path)
+            tine_files::GraphPath::relative_or_native(self.bound.root(), &path)
                 .to_string_lossy()
                 .into_owned()
         }))
@@ -1151,10 +1139,8 @@ impl HostIo for ProductionIo {
             }
             let target = self.trash.join(payload);
             self.check_path(&source)?;
-            self.check_path(&target)?;
-            #[cfg(test)]
-            crate::model::assert_checked_target(&target);
-            tine_files::no_replace::move_file_noreplace(&source, &target).map_err(|error| {
+            let target = self.check_target(&target)?;
+            crate::model::move_file_noreplace(&source, &target).map_err(|error| {
                 let collision = error.kind() == io::ErrorKind::AlreadyExists;
                 IoFailure {
                     kind: if collision {
@@ -1200,13 +1186,13 @@ impl HostIo for ProductionIo {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Witness::Durable),
             Err(error) => return Err(failure(error)),
         }
-        let ids = chain_ids(&self.graph, &self.trash);
+        let ids = chain_ids(self.bound.root(), &self.trash);
         let witnessed = ids.is_some() && ids == self.trash_chain;
         // The trash directory itself always: it holds the new payload name.
         let dirs: Vec<&Path> = if witnessed {
-            chain(&self.graph, &self.trash).take(1).collect()
+            chain(self.bound.root(), &self.trash).take(1).collect()
         } else {
-            chain(&self.graph, &self.trash).collect()
+            chain(self.bound.root(), &self.trash).collect()
         };
         let result = dirs.into_iter().try_fold(Witness::Durable, |result, dir| {
             self.check_path(dir)?;

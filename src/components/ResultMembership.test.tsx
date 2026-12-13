@@ -10,7 +10,7 @@ import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
 import { BlockReferences } from "../render/BlockReferences";
 import { startEditing, endEdit } from "../editorController";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";

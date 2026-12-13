@@ -573,7 +573,6 @@ fn m3_finding_c4_retained_directory_sync_must_not_acknowledge_a_new_inode() {
     let n = Native::new(true);
     let target = n.graph.join("new/deep");
     crate::model::checked_write_target(&n.graph, &target, "graph root", None).unwrap();
-    crate::model::assert_checked_target(&target);
     let binding = tine_files::root_binding::RootBinding::new(&n.graph);
     let mut plan =
         tine_files::directory_durability::DirectoryCreation::new(&target, &n.graph).unwrap();
@@ -748,7 +747,6 @@ fn m3_native_m2_1_replaced_root_between_plan_and_finish() {
     let mut n = Native::new(true);
     let target = n.graph.join("new/deep");
     crate::model::checked_write_target(&n.graph, &target, "graph root", None).unwrap();
-    crate::model::assert_checked_target(&target);
     let binding = tine_files::root_binding::RootBinding::new(&n.graph);
     let mut plan =
         tine_files::directory_durability::DirectoryCreation::new(&target, &n.graph).unwrap();
@@ -772,7 +770,6 @@ fn m3_native_m2_2_symlink_between_plan_and_finish() {
     let mut n = Native::new(true);
     let target = n.graph.join("pages/new/deep");
     crate::model::checked_write_target(&n.graph, &target, "graph root", None).unwrap();
-    crate::model::assert_checked_target(&target);
     let binding = tine_files::root_binding::RootBinding::new(&n.graph);
     let mut plan =
         tine_files::directory_durability::DirectoryCreation::new(&target, &n.graph).unwrap();

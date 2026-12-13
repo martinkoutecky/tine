@@ -9,7 +9,7 @@ import { endEdit } from "../editorController";
 import type { Filter, Query } from "../query/queryIr";
 import { initParser } from "../render/parse";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
