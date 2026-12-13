@@ -1,5 +1,6 @@
 import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
 
+export const CLIPBOARD_BYTE_LIMIT_ERROR = `image exceeds ${ASSET_INGRESS_MAX_BYTES / (1024 * 1024)} MiB clipboard limit`;
 export const CLIPBOARD_IMAGE_MAX_PIXELS = 32 * 1024 * 1024;
 export const CLIPBOARD_IMAGE_MAX_RGBA_BYTES = 128 * 1024 * 1024;
 

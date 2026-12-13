@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
@@ -19,7 +19,6 @@ import { isLegacyBareColumnList } from "../query";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
-  cellSurfaceKey,
   handleCellSelectionKey,
   clearSelectedSheetInstance,
   registerSheetViewAdapter,
@@ -99,7 +98,7 @@ export function SheetTable(props: {
   onDefaultColumns?: (columns: string[]) => void;
 }): JSX.Element {
   const surfaceId = useContext(SurfaceContext);
-  ownSelectionSurface(cellSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
+  ownSelectionSurface(sheetSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
   let tableRef: HTMLDivElement | undefined;
   const [sort, setSort] = createSignal<SortState>(null);
   const [extraFields, setExtraFields] = createSignal<FieldId[]>([]);
@@ -219,7 +218,7 @@ export function SheetTable(props: {
   const baseGridColumns = createMemo(() => [...columns().map((column, index) =>
     tableWidths.widths().has(column) ? `${tableWidths.widths().get(column)}px`
       : index === 0 ? "fit-content(420px)" : "fit-content(320px)"), actionColumn()].join(" "));
-  const editingInThisTable = () => editingOwner()?.startsWith(`sheet:${surfaceId}:${props.ownerId}:`) ?? false;
+  const editingInThisTable = () => editingInSheet(editingOwner(), props.ownerId, surfaceId);
   const gridColumns = createMemo(() => {
     const stable = stableColumns();
     if (!stable || tableWidths.resizing()) return baseGridColumns();
@@ -1201,7 +1200,7 @@ function TitleCell(props: {
           }
         >
           <SheetCellContext.Provider value={cell()}>
-            <SurfaceContext.Provider value={cellSurfaceKey(props.ownerId, props.surfaceId)}>
+            <SurfaceContext.Provider value={sheetSurfaceKey(props.ownerId, props.surfaceId)}>
               <Editor id={props.row.id} />
             </SurfaceContext.Provider>
           </SheetCellContext.Provider>

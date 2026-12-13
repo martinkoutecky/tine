@@ -35,6 +35,8 @@
  * block the block selection last started on. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
  * cells a grid draws as selected; each wakes only that grid's readers.
+ * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
+ * the input. `editingInSheet` checks a view's edit prefix. All three cost O(key length).
  *
  * Which command a key names: `installBindings(commands, overrides)` replaces the binding table and returns the global
  * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
@@ -57,6 +59,7 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
   setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
+export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
   isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret } from "./keys";
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
