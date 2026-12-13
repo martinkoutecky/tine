@@ -4,7 +4,7 @@
 import { batch } from "solid-js";
 import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, mergeWithNext, mergeWithPrev, node, withUndoUnit, type OutlineScope } from "../document";
 import { editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../editorController";
-import { editorCommandFor, isPermittedTabGesture } from "../actions";
+import { isPermittedTabGesture } from "../actions";
 import type { SheetCellCtx } from "./context";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
 import { cellOwner } from "../actions";
@@ -140,11 +140,11 @@ function removeEmptyFirstChild(host: string, after?: () => void): void {
 /** Shared grid key policy. Editors supply their own visual-edge measurements;
  * unhandled keys continue through the ordinary outline editor, within its cell scope. */
 export function gridEditKey(e: KeyboardEvent, ctx: {
-  id: string; cell: SheetCellCtx; raw: string; start: number; end: number;
+  id: string; cell: SheetCellCtx; command: string | null; raw: string; start: number; end: number;
   commit(raw: string): void; softNewline(): void; edge: GridMove | null; col: number;
   literal(): boolean; splitTail(): unknown;
 }): boolean {
-  const { id, cell, raw, start, end, commit } = ctx;
+  const { id, cell, command, raw, start, end, commit } = ctx;
   const host = cellBlockId(cell), nested = id !== host;
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
   if (plain && e.key === "Escape") {
@@ -188,7 +188,6 @@ export function gridEditKey(e: KeyboardEvent, ctx: {
       return true;
     }
   }
-  const command = editorCommandFor(e);
   return !!command && gridBlocksCommand(id, cell, command);
 }
 
