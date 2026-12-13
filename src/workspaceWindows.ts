@@ -24,10 +24,9 @@ import { endEdit } from "./editorController";
 import { flushAll } from "./document";
 import {
   createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
-  scheduleSessionSave, type PaneSnapshot,
+  scheduleSessionSave, type PaneSnapshot, type ParsedWindow, type WindowGeometry, type WorkspaceWindowSession,
 } from "./navigation";
 import type { Route } from "./routeTypes";
-import type { ParsedWindow, WindowGeometry, WorkspaceWindowSession } from "./session";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./zoom";
 import { MAX_WORKSPACE_WINDOWS, isHTMLElementNode, mainWindow, registerWindow } from "./windowRealm";
@@ -401,9 +400,7 @@ export function closeWorkspaceWindowByLabel(label: string): boolean {
 }
 
 /** Wire the doors that close or restore workspace windows. Called once at
- * startup from main.tsx with session.ts's installer (passed in, so modules
- * that only close windows do not load the session machinery); returns the
- * uninstaller. */
+ * startup from main.tsx with the session installer. Returns the uninstaller. */
 export function installWorkspaceWindows(
   installSession: (handlers: WorkspaceWindowSession) => () => void,
 ): () => void {

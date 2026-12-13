@@ -22,7 +22,7 @@ mod inline_map;
 mod launch_patch;
 mod layout_retention;
 pub(crate) mod persistent;
-use persistent::{EntryList, Map as SharedMap, Pages};
+use persistent::{EntryList, Pages};
 use tine_text::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
@@ -79,7 +79,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use tine_base::{format::Format, io_error::IoError};
+use tine_base::{format::Format, io_error::IoError, persistent::Map as SharedMap};
 #[cfg(test)]
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;

@@ -139,8 +139,17 @@ export { focusedRouter as current } from "./panes";
 export { activePane, installPaneFocusTracking } from "./panes";
 export { installMouseHistory } from "./mouseHistory";
 export { resolvePageTarget };
-export { scheduleSessionSave, installSessionPersistence } from "../sessionPersistence";
+export { scheduleSessionSave } from "../sessionPersistence";
+export {
+  applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, hasRestoredSession,
+  installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId,
+  type ParsedWindow, type PersistedSession, type WindowGeometry, type WorkspaceWindowSession,
+} from "./session";
+export { tabDepths } from "./tabTree";
+export { appBackAvailable, dispatchAppBack } from "./appBack";
+export { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler } from "./androidBack";
+export { blockLink, graphLink, isTineLinkId, pageLink, parseAppRoute, parseTineLink, type AppRoute } from "./deepLinks";
 
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
-export { type PaneRouter, type PaneSnapshot, type SerializedTab, type Tab, flushSession, makeQueryRoute, mintPdfViewId, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
-export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, feedPaneId, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";
+export { type PaneRouter, type PaneSnapshot, type Tab, flushSession, makeQueryRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
+export { type LayoutNode, adjustPaneSize, allPaneIds, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, mainRouter, moveActiveTabInDirection, moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, openPdf, openPdfNotes, openRouteInOtherPane, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, revealOpenJournalsFeed, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, togglePaneMaximize, visibleLayoutNode, windowOfPane } from "./panes";

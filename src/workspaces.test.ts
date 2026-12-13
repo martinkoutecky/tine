@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./backend";
 import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
-import { buildPersistedSession, restoreSession } from "./session";
+import { buildPersistedSession, restoreSession } from "./navigation/session";
 import { flushAll, resetStore } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { expectNoPageWrites, spyPageWrites } from "./pageWrites.test.support";

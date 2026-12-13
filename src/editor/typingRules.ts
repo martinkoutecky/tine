@@ -7,7 +7,7 @@ import { calcSource } from "./calc";
 import { languageEntry } from "./codeFence";
 
 type Format = "md" | "org";
-export const FENCE_SCAFFOLD = "```\n\n```";
+const FENCE_SCAFFOLD = "```\n\n```";
 
 /** Typing decisions use editor-buffer UTF-16 offsets and touch at most one block. */
 export function selectionWrapOnKey(event: EditorOriginalKey, command: string | null, start: number, end: number, text: () => string) {

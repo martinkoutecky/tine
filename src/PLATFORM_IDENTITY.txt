@@ -15,7 +15,6 @@ src/App.tsx platform-literal x2  # why: host-event; native host kind selects the
 src/App.tsx touchGesturePlatform x1  # why: host-event; edge-swipe back model (iOS history swipe vs Android back event)
 src/actions/keys.ts browserPlatform x1  # why: os-convention; a key event's mod key is Cmd on macOS
 src/actions/keys.ts navigator.platform x1  # why: os-convention; a key event's mod key is Cmd on macOS
-src/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/components/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
 src/components/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
 src/components/AllGraphs.tsx canRevealInFileManager x4  # why: native-api; desktop-only graph window and reveal actions share the sidebar's native capability gate
@@ -55,6 +54,7 @@ src/graph.ts platformKind x4  # why: native-api; folder picking and graph contai
 src/keybindings.ts browserPlatform x1  # why: os-convention; the macOS Cmd key convention
 src/keybindings.ts isMobilePlatform x7  # why: native-api; hide and guard both desktop-only CSS default-app handoffs; GH #805 enables the app Quit shortcut only on desktop hosts
 src/keybindings.ts navigator.platform x1  # why: os-convention; mod key is Cmd on macOS
+src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention
 src/pdf/view/pdfFind.ts isMobilePlatform x1  # why: memory-cap; find-text cache bytes

@@ -11,12 +11,12 @@
 //! pages a publication changed: O(changed names x (log V + log referrers))
 //! and, when its least referrer left, one lookup of the new least referrer's
 //! spelling. Referrer sets share persistent tree nodes across generations.
-use super::persistent::{Map as SharedMap, Pages};
 use super::{
-    collect_document_referenced_names_with_baseline, Document, PageEntry, ReadSnapshot,
-    SnapshotPageDerivedIndex,
+    collect_document_referenced_names_with_baseline, persistent::Pages, Document, PageEntry,
+    ReadSnapshot, SnapshotPageDerivedIndex,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use tine_base::persistent::Map as SharedMap;
 
 /// The referrers of one page key.
 #[derive(Clone, Debug)]
