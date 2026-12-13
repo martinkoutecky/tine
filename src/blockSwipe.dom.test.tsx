@@ -3,7 +3,7 @@
 // native E2E (scripts/e2e-touch-gestures.mjs) and the device-only list in the
 // changelog receipt.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { attachBlockSwipe, blockSwipeDisabledTarget, swipeDisabledByTags } from "./blockSwipe";
+import { attachBlockSwipe, blockSwipeDisabledTarget, swipeDisabledByTags } from "./actions/blockSwipe";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
 import { wireBlockSwipe } from "./components/blockSwipeWiring";

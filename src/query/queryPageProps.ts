@@ -1,10 +1,10 @@
-import { msg } from "./i18n";
-import { backend } from "./backend";
-import { admitRead, ensurePageLoaded, loadedPage, reportPageLoadRefusal } from "./document";
-import { graphOwner } from "./owned";
-import { openPageProps } from "./ui";
-import { pushToast } from "./toasts";
-import type { PageKind } from "./types";
+import { msg } from "../i18n";
+import { backend } from "../backend";
+import { admitRead, ensurePageLoaded, loadedPage, reportPageLoadRefusal } from "../document";
+import { graphOwner } from "../owned";
+import { openPageProps } from "../ui";
+import { pushToast } from "../toasts";
+import type { PageKind } from "../types";
 
 /** GH #619 item 8: edit a page result's properties from its row. The row only carries what the
  *  query answered, so the page is first LOADED into the working set (`ensurePageLoaded`, a read;

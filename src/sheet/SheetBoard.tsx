@@ -1,6 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected } from "../actions";
-import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
+import { ownSelectionSurface, sheetSurfaceKey, cellSel, cellOwner, cellIsSelected, dropSelection, setDragSelectionSuppressed } from "../actions";
 import { t, msg } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";

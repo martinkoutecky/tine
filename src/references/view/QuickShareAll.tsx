@@ -8,7 +8,7 @@ import { finishSharePending, markSharePending, pendingRecordId, shareGistId, sha
 import { QUICK_SHARE_OFF, quickShareErrorText, type QuickSharePrepared } from "../../quickShare/commands";
 import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "../../types";
 import { exportSheets } from "../../sheet";
-import { initQueryExportBudget, queryExportBudgetBytes } from "../../queryExportBudget";
+import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
 import { registerModalLayer } from "../../transientLayers";

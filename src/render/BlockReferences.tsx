@@ -1,5 +1,4 @@
 import { t } from "../i18n";
-import { bulkCollapseTarget } from "../collapseToggle";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { createKeyedGroupCollapse } from "../references";
 import { backend } from "../backend";
@@ -14,7 +13,7 @@ import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../resultMembership";
 import { referenceRevision } from "../references";
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../inpageFind";
-import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../actions";
+import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../actions";
 
 // Block-level "linked references": the blocks that reference THIS block (via
 // `((uuid))` / `[..](((uuid)))` / `{{embed ((uuid))}}`), grouped by page. Toggled

@@ -36,6 +36,7 @@ QueryTextDialect
 RegistryRow
 RegistrySnapshot
 SEARCH_SYNTAX
+SidebarQuery  # why: sidebar items include query reviews; batch-crate-wfeatures-F1b
 Source
 Span
 VIEW_KINDS
@@ -72,6 +73,7 @@ mergeQueryAggregateValue
 moveAcross
 moveSibling
 namespaceFilter
+nextResultIndex  # why: quick switcher wraps result selection; batch-crate-wfeatures-F1b
 normalizeFriendlyPageMatchScope
 normalizeQueryDisplayDraft
 noteQueryInput  # why: the document host reports accepted edits to the mounted-query scheduler; batch-query
@@ -104,11 +106,13 @@ removeAt
 replaceAt
 resolveDateToken
 resultTruncated  # why: query execution shares the truncation check; batch-query
+sameSidebarQuery  # why: sidebar compares review scopes and filters; batch-crate-wfeatures-F1b
 savedDslToFriendlySearch
 searchFilter
 searchFold
 searchSubstringSpans
 setOp
+sidebarQueryKey  # why: sidebar keys review items; batch-crate-wfeatures-F1b
 sourceOptions
 sourceOriginal
 sourcePrintDialect
@@ -117,5 +121,6 @@ taskFilter
 toggleDisabledAt
 unquoteEdnString
 unwrapAt
+validSidebarQuery  # why: sidebar validates restored reviews; batch-crate-wfeatures-F1b
 withoutHostBlock  # why: query execution excludes the originating block; batch-query
 wrapAt

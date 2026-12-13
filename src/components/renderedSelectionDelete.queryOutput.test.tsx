@@ -13,7 +13,7 @@ import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { Block } from "../render/BlockView";
 import { editorIn } from "../tests/editorDriver";

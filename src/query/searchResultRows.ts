@@ -1,10 +1,10 @@
 import { createEffect, onCleanup, untrack, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import type { QueryHit } from "./types";
-import { bindingIdentity } from "./binding";
-import { graphEpoch } from "./graphSession";
-import { blockDtoAuthoredId } from "./blockIdentity";
-import { adoptResults, resultTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
+import type { QueryHit } from "../types";
+import { bindingIdentity } from "../binding";
+import { graphEpoch } from "../graphSession";
+import { blockDtoAuthoredId } from "../blockIdentity";
+import { adoptResults, resultTicket, resultsEpoch, resultsSettled } from "../queryResultsEpoch";
 
 /** Runtime ids may be positional after an external reparse. Prefer authored
  * identity; unchanged anonymous rows retain their content within the exact file. */

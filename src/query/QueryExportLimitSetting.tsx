@@ -2,7 +2,7 @@ import { settingLabel, settingAttributes, settingDescription } from "../componen
 import { settings } from "../components/settingDefinitions";
 import { t } from "../i18n";
 import { onMount, type JSX } from "solid-js";
-import { queryExportBudgetMiB, changeQueryExportBudgetMiB, initQueryExportBudget } from "../queryExportBudget";
+import { queryExportBudgetMiB, changeQueryExportBudgetMiB, initQueryExportBudget } from "./queryExportBudget";
 
 export function QueryExportLimitSetting(): JSX.Element {
   onMount(() => void initQueryExportBudget());

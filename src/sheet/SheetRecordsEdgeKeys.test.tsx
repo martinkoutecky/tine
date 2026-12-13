@@ -11,7 +11,7 @@ import type { JSX } from "solid-js";
 import { Block, OutlineScopeContext } from "../render/BlockView";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { RefGroup } from "../types";

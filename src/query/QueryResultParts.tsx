@@ -7,7 +7,7 @@ import { pageRowFieldValue, type OgQueryHint, type PageRow, type Query, type Que
 import { open, whereOf } from "../navigation";
 import { file, pageTarget } from "../routeTypes";
 import { fieldLabel, isFieldId } from "../sheet";
-import { openPagePropertiesFromRow } from "../queryPageProps";
+import { openPagePropertiesFromRow } from "./queryPageProps";
 
 // Presentation parts of a query block's answer: page rows, the engine's
 // statistics and the engine's Logseq-form hint. None decides membership or

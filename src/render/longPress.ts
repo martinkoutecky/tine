@@ -12,7 +12,7 @@
 // app.css). Dropping any range the hold already produced, below, covers the
 // window between the OS recognizer firing and our menu appearing.
 
-import { dropSelection } from "../dragSelectionGuard";
+import { dropSelection } from "../actions";
 import { isPointerEventValue, windowOf } from "../windowRealm";
 
 export const LONG_PRESS_DELAY = 500; // ms — the conventional hold time

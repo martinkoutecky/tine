@@ -14,7 +14,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import { pageByName, resetStore, undo } from "../document";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import type { ParsedQuery } from "./queryIr";
 import type { RefGroup } from "../types";
 import { blockRunResult } from "../tests/queryReadingsTestkit";

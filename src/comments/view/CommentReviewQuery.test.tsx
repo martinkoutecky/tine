@@ -11,7 +11,7 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../../docume
 import type { RefGroup } from "../../types";
 import type { ParsedQuery } from "../../query/queryIr";
 import { blockRunResult } from "../../tests/queryReadingsTestkit";
-import { resetSharedQueryResultsForTests } from "../../queryResultCache";
+import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
 import { applySidebarSession, rightSidebar, setRightSidebar, type SidebarQuery } from "../../ui";
 import { openThreadsQuery, openCommentReviewInSidebar } from "../commentReviewQuery";
 import { editingId, endEdit } from "../../editorController";

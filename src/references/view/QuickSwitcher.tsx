@@ -1,7 +1,6 @@
 import { imeOwnsKey, shortcutKey } from "../../shortcutKey";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
-import { nextResultIndex } from "../../resultNavigation";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
 import { backend } from "../../backend";
 import { bindingIdentity, captureBinding } from "../../binding";
@@ -20,7 +19,7 @@ import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
 import { paletteCommands } from "../../keybindings";
 import { fuzzyScore } from "../../editor/autocomplete";
-import { SEARCH_SYNTAX } from "../../query";
+import { nextResultIndex, SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";

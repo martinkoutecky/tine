@@ -19,7 +19,7 @@ import { selectedIds } from "../actions";
 import { editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { loadSingle } from "../document/workingSet";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { clearClipboardPayload } from "../clipboard";
 import type { ParsedQuery } from "./queryIr";
