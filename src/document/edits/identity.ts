@@ -10,7 +10,7 @@ import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../render/parse";
 
 export { existingBlockId } from "../../blockIdentity";
-import { blockDtoExternalId, existingBlockId } from "../../blockIdentity";
+import { blockDtoExternalId, existingBlockId, isBlockRefUuid, UUID_RE } from "../../blockIdentity";
 
 /** The identity other blocks and persisted UI state must use for a loaded node.
  * A freshly-created node keeps its transient `b…` store key for the whole live
@@ -180,14 +180,7 @@ export function blockRef(id: string): LoadedBlockRef {
   };
 }
 
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Whether a block reference's id can name a block at all. OG resolves `((id))`
- *  only when `parse-uuid` accepts the id; `(((uuid)))` parses as the id `(uuid`,
- *  which it shows as an invalid reference (GH #589). */
-export function isBlockRefUuid(id: string): boolean {
-  return UUID_RE.test(id);
-}
+export { UUID_RE, isBlockRefUuid };
 
 /** Stamp exactly `committed`, flush, and return the stamped id once it is on
  * disk. A block that already carries a different id resolves null. */
