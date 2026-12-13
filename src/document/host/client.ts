@@ -15,7 +15,7 @@ import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait } from "../../ipc.gen";
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
-import { inFileFormat } from "../convert";
+import { inFileFormat, promotedHeaderBlockId } from "../convert";
 import { STALE_VERSION, type HostPort } from "./protocol";
 import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
 
@@ -93,6 +93,8 @@ interface Watch {
  * window's document (a move in flight sends an older text). O(blocks of `dto`). */
 function dtoHolds(dto: PageDto, ids: readonly string[]): boolean {
   const missing = new Set(ids);
+  const promoted = promotedHeaderBlockId(dto);
+  if (promoted) missing.delete(promoted);
   const pending = [...dto.blocks];
   while (missing.size && pending.length) {
     const block = pending.pop()!;

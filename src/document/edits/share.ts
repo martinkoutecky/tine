@@ -11,6 +11,7 @@ import type { PageRead } from "../../types";
 import { admitRead } from "../readAdmission";
 import { trackAssetWrite } from "../assetWrites";
 import { flushPage, watchCapture } from "../host/wiring";
+import { pageInstanceGeneration } from "../instance";
 import { formatForPage, pageByName } from "../model";
 import { admitSelectedJournalDay } from "../workingSet";
 import { appendToJournalDay, appendToSelectedJournalDay } from "./capture";
@@ -91,8 +92,17 @@ const stale = { kind: "refused", message: null } as const;
 interface WatchedShare {
   day: string;
   path: string | undefined;
+  instance: number | null;
   ids: string[];
   watch: ReturnType<typeof watchCapture>;
+}
+
+function adoptAdmittedPath(entry: WatchedShare): ReturnType<typeof pageByName> {
+  const page = pageByName(entry.day);
+  if (entry.path === undefined && page && pageInstanceGeneration(entry.day) === entry.instance) {
+    entry.path = page.id ?? page.proposalPath;
+  }
+  return page;
 }
 
 const appended = new Map<string, WatchedShare>();
@@ -176,8 +186,9 @@ async function appendToDay(
     }
   }
   if (mine) {
-    const page = pageByName(mine.day);
+    const page = adoptAdmittedPath(mine);
     if (!page || (page.id ?? page.proposalPath) !== mine.path
+      || (mine.path === undefined && pageInstanceGeneration(mine.day) !== mine.instance)
       || (selected && selected.target.path !== mine.path)) return retry;
     mine.watch ??= watchCapture(mine.day, mine.ids);
     const flushed = await writeOwned(owner, flushPage(mine.day));
@@ -207,7 +218,7 @@ async function appendToDay(
   const inserted = (ids: string[], day: string) => {
     if (!ids.length) return;
     const page = pageByName(day);
-    appended.set(id, { day, path: page?.id ?? page?.proposalPath, ids, watch: watchCapture(day, ids) });
+    appended.set(id, { day, path: page?.id ?? page?.proposalPath, instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
   };
   let append: Promise<boolean>;
   if (selected) {
@@ -224,6 +235,7 @@ async function appendToDay(
   const written = await writeOwned(owner, append);
   if (written.kind === "stale") return stale;
   const entry = appended.get(id);
+  if (entry) adoptAdmittedPath(entry);
   if (!entry?.watch?.proved) return retry;
   const saved = reveal ? pageByName(entry.day) : undefined;
   const day = saved && saved.id === entry.path ? loadedDayDestination(saved) : undefined;

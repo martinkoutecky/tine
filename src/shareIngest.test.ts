@@ -34,6 +34,7 @@ beforeAll(initParser);
 const day = () => journalTitle(appNow());
 /** Files on "disk": root block bodies per graph root and journal day. */
 let files: Map<string, string[]>;
+let preBlocks: Map<string, string | null>;
 let revs: Map<string, number>;
 type ShareContent = Awaited<ReturnType<NonNullable<ReturnType<typeof nativeTineLinks>["inbox"]>["list"]>>["items"][number]["content"];
 type ShareInboxItem = ShareContent & { id: string; prepared?: ShareRecovery };
@@ -53,7 +54,8 @@ function dto(name: string): PageDto | null {
   const raws = files.get(key(name));
   if (!raws) return null;
   const rev = revs.get(key(name)) ?? 0;
-  return { name, kind: "journal", title: name, id: `journals/${name}.md`, rev: `r${rev}`, pre_block: null,
+  return { name, kind: "journal", title: name, id: `journals/${name}.md`, rev: `r${rev}`,
+    pre_block: preBlocks.get(key(name)) ?? null,
     blocks: raws.map((raw, i) => ({ id: `${name}-${rev}-${i}`, raw, collapsed: false, children: [] })) } as PageDto;
 }
 
@@ -97,6 +99,7 @@ const disk: FakeDisk = {
     if (saveFails) throw new Error("disk full");
     saves++;
     writeFile(page.name, page.blocks.map((block) => block.raw));
+    preBlocks.set(key(page.name), page.pre_block);
     return `r${revs.get(key(page.name))}`;
   },
 };
@@ -117,7 +120,7 @@ async function restart(root = graphMeta()!.root) {
 beforeEach(async () => {
   resetShareAppendsForTests();
   bindStore();
-  files = new Map(); revs = new Map(); saves = 0; imports = [];
+  files = new Map(); preBlocks = new Map(); revs = new Map(); saves = 0; imports = [];
   commitFails = false; saveFails = false;
   inbox = new Map();
   recovery = fakeRecovery();
@@ -910,4 +913,37 @@ it("keeps a share pending when another edit creates its proposed file while armi
   await ingestShares();
   expect(journal()).toEqual(["typed today"]);
   expect(inbox.has("a")).toBe(true);
+});
+
+it.each(["vacant", "empty file"] as const)("acknowledges a property-only share promoted into pre_block under a {text} template (%s)", async target => {
+  const name = day();
+  if (target === "empty file") writeFile(name, []);
+  setGraphMeta({ ...graphMeta()!, quick_capture_template_text: "{text}" });
+  share("prop", "project:: Apollo");
+  await ingestShares();
+  expect(preBlocks.get(key(name))).toBe("project:: Apollo");
+  expect(journal(name)).toEqual([]);
+  expect(inbox.size).toBe(0);
+  expect(saves).toBe(1);
+  // A subsequent ingest pass writes nothing again.
+  await ingestShares();
+  expect(saves).toBe(1);
+});
+
+it("flushes and commits a fileless label-only share on retry after its first save fails", async () => {
+  const name = day();
+  share("legacy-label", "label retry", {
+    prepared: { graph: "/g", day: name, markdown: "- label retry", assets: [], armed: null, written: false },
+  });
+  saveFails = true;
+  await ingestShares();
+  expect(pageByName(name)?.id).toBe(`journals/${name}.md`);
+  expect(inbox.get("legacy-label")?.prepared?.written).toBe(false);
+  expect(journal(name)).toEqual([]);
+
+  saveFails = false;
+  await ingestShares();
+  expect(journal(name)).toEqual(["label retry"]);
+  expect(inbox.size).toBe(0);
+  expect(saves).toBe(1);
 });

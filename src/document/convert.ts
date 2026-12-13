@@ -287,6 +287,13 @@ export function lonePlaceholder(rootIds: readonly string[]): string | null {
   return only && !only.children.length && only.raw.trim() === "" ? only.id : null;
 }
 
+const promotedHeaderIds = new WeakMap<PageDto, string>();
+
+/** The root block ID that `pageToDto` folded into `dto.pre_block`, if any. */
+export function promotedHeaderBlockId(dto: PageDto): string | undefined {
+  return promotedHeaderIds.get(dto);
+}
+
 /** Project one loaded page for guarded save. Cost: O(blocks and
  * text bytes of this page). Ordinary loaded blocks with unchanged raw keep it exactly;
  * edited ones get OG's trailing-space trim (which retains a bare list marker's
@@ -301,6 +308,7 @@ export function pageToDto(pageName: string): PageDto | null {
   if (!folded) return null;
   let { rootIds, preBlock } = folded;
   const first = doc.byId[p.roots[0]];
+  let promotedId = first?.originatedFromPageHeader && canonicalPageHeaderDraft(first.raw) ? first.id : undefined;
   if (first && !first.originatedFromPageHeader && !p.preBlock && isPromotablePageHeaderRoot(first)) {
     // GH #198: a flagless "properties-only first bullet" (empty preBlock) IS the
     // page header — the same shape setPageProperty/beginPageHeaderEdit already
@@ -313,9 +321,10 @@ export function pageToDto(pageName: string): PageDto | null {
     // the identical canonical preamble. Mirrors Rust's promotability rule.
     preBlock = first.raw.replace(/\n+$/, "");
     rootIds = rootIds.slice(1);
+    promotedId = first.id;
   }
   const blocks = (lonePlaceholder(rootIds) ? [] : rootIds).map(toDto);
-  return {
+  const dto: PageDto = {
     name: p.name,
     kind: p.kind,
     title: p.title,
@@ -325,6 +334,8 @@ export function pageToDto(pageName: string): PageDto | null {
     guide: p.guide,
     read_only: p.readOnly,
   };
+  if (promotedId) promotedHeaderIds.set(dto, promotedId);
+  return dto;
 }
 
 // ---------------------------------------------------------------------------
