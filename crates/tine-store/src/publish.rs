@@ -248,6 +248,21 @@ pub struct PublishFailed {
     pub previous_kept: Option<PathBuf>,
 }
 
+/// A query export found an occupied destination without permission to replace it.
+#[derive(Debug)]
+pub struct DestinationOccupied(());
+
+impl DestinationOccupied {
+    /// Refuse an occupied destination unless the caller requested replacement.
+    /// Use the observation from the plan or the commit without reading the disk again.
+    pub fn refuse(occupied: bool, replace: bool) -> Result<(), Self> {
+        if occupied && !replace {
+            return Err(Self(()));
+        }
+        Ok(())
+    }
+}
+
 /// The published site path is for handing to the OS or showing to the user.
 #[derive(Debug)]
 pub struct PublishReceipt {
@@ -849,9 +864,7 @@ fn commit_publish_stage_report(
         Dir::open_ambient_dir(&graph.root, ambient_authority()).map_err(|e| (e, None))?;
     let old_recovery = match root.symlink_metadata(leaf) {
         Ok(metadata) => {
-            if !replace {
-                return Err((io::Error::new(io::ErrorKind::AlreadyExists, "another export occupies the destination; replace it or choose a separate folder"), None));
-            }
+            DestinationOccupied::refuse(true, replace).map_err(|_| (io::Error::new(io::ErrorKind::AlreadyExists, "another export occupies the destination; replace it or choose a separate folder"), None))?;
             if !metadata.is_dir() || metadata.file_type().is_symlink() {
                 return Err((
                     io::Error::new(
