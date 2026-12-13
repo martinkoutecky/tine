@@ -192,12 +192,10 @@ class TauriBackend extends NativePassThrough implements Backend {
     });
   }
 
-  private assetCall<K extends keyof Commands>(cmd: K, args: IpcCallArgs<K>[0], bindingGeneration: number): Promise<Commands[K]["result"]>;
-  private assetCall<T>(cmd: ByHandCommand, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T>;
-  private assetCall<T>(cmd: CommandName, args: Record<string, unknown> | undefined, bindingGeneration: number): Promise<T> {
+  private assetCall<K extends keyof Commands>(cmd: K, args: IpcCallArgs<K>[0], bindingGeneration: number): Promise<Commands[K]["result"]> {
     if (!Number.isSafeInteger(bindingGeneration) || bindingGeneration <= 0)
       return Promise.reject(new Error("missing-graph-binding"));
-    return this.dispatch<T>(cmd, args, bindingGeneration);
+    return this.dispatch(cmd, args, bindingGeneration);
   }
 
   async loadGraph(path: string, options?: { relocatedFrom: string }) {
@@ -219,10 +217,6 @@ class TauriBackend extends NativePassThrough implements Backend {
       manifestJson,
       wasmB64: bytesToBase64(wasm),
     });
-  }
-  async readPluginEntry(id: string, version: string) {
-    const buffer = await this.call<ArrayBuffer>("read_plugin_entry", { id, version });
-    return new Uint8Array(buffer);
   }
   gitInitGraph(remoteUrl?: string) { return this.call("git_init_graph", { remoteUrl: remoteUrl || null }); }
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences = false, throughDay: number | null = null) {
@@ -330,27 +324,17 @@ class TauriBackend extends NativePassThrough implements Backend {
   listTemplates(name?: string) {
     return this.call("list_templates", name === undefined ? undefined : { name });
   }
-  async readAsset(name: string, maxBytes: number) {
-    // read_asset now returns raw bytes (tauri::ipc::Response) → an ArrayBuffer,
-    // not a JSON number[] — far cheaper for large PDFs/images.
-    const buf = await this.call<ArrayBuffer>("read_asset", { name, maxBytes });
-    return new Uint8Array(buf);
-  }
   async pdfAssetSource(name: string, maxBytes: number, bindingGeneration: number) {
     const info = await this.assetCall("stat_asset", { name, maxBytes }, bindingGeneration);
     return { length: info.length, read: async (begin: number, end: number) => new Uint8Array(
-      await this.assetCall<ArrayBuffer>("read_asset_range", { name, maxBytes, begin, end, version: info.version }, bindingGeneration)) };
+      await this.assetCall("read_asset_range", { name, maxBytes, begin, end, version: info.version }, bindingGeneration)) };
   }
   async readExternalPdf(url: string, bindingGeneration: number, purpose: FilePurpose) {
-    return new Uint8Array(await this.assetCall<ArrayBuffer>("read_external_pdf", { url, purpose }, bindingGeneration));
+    return new Uint8Array(await this.assetCall("read_external_pdf", { url, purpose }, bindingGeneration));
   }
   async streamAsset(name: string) {
     const path = await this.call("stream_asset_path", { name });
     return this.convertFileSrc(path, "tine-media");
-  }
-  async readLocalImage(path: string) {
-    const buf = await this.call<ArrayBuffer>("read_local_image", { path });
-    return new Uint8Array(buf);
   }
   saveAsset(name: string, bytes: Uint8Array, bindingGeneration: number) {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("asset"));
@@ -359,7 +343,7 @@ class TauriBackend extends NativePassThrough implements Backend {
   async readClipboardImage(): Promise<Uint8Array | null> {
     try {
       if (await this.appPlatform() === "android") {
-        const buf = await this.call<ArrayBuffer>("read_android_clipboard_image");
+        const buf = await this.call("read_android_clipboard_image");
         const bytes = new Uint8Array(buf);
         return bytes.length ? bytes : null;
       }
