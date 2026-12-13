@@ -281,6 +281,7 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "publish"
                     | "publish_if"
                     | "withdraw_file_to_conflict_if"
+                    | "create_folder_of"
                     | "graph_directory"
                     | "graph_sync"
             )

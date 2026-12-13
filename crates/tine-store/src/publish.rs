@@ -425,16 +425,13 @@ impl Store {
                 Some(folder) => {
                     validate_leaf(folder)?;
                     let parent = self.graph.root.join("published-queries");
-                    self.graph.ensure_write_target(&parent)?;
+                    let parent = self.graph.ensure_write_target(&parent)?;
                     #[cfg(test)]
                     crate::model::assert_checked_target(&parent);
-                    tine_files::directory_durability::create_dir_all_durable(
-                        &parent,
-                        &self.graph.root,
-                        &self.graph.root_binding,
-                    )?;
+                    let out = parent.below(folder);
+                    self.graph.create_folder_of(&out)?;
                     tine_files::directory_durability::sync_directory_entry(&self.graph.root)?;
-                    parent.join(folder)
+                    out.into_path()
                 }
                 None => self.graph.root.join("publish"),
             };
