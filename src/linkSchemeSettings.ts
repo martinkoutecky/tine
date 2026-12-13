@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { backend } from "./backend";
+import type { WindowEvents } from "./ipc.gen";
 import { filePref, readFileString } from "./prefs";
 import { rememberableLinkScheme } from "./linkSchemePolicy";
 import { loadPreference, preferenceChangedElsewhere, preferenceRevision, writePreference } from "./preferenceWrites";
@@ -8,7 +9,6 @@ import { msg, t } from "./i18n";
 
 // A JSON array in the existing device-local string accessor: no graph writes or sync.
 const SETTING = filePref("always_open_link_schemes");
-const CHANGED = "link-scheme-consent-changed";
 const origin = crypto.randomUUID();
 const [schemes, setSchemes] = createSignal(decode(SETTING.defaultValue));
 export const rememberedLinkSchemes = schemes;
@@ -20,8 +20,8 @@ let listener: Promise<void> | undefined;
 function listenForChanges(): Promise<void> {
   return listener ??= (async () => {
     try {
-      const { listen } = await import("@tauri-apps/api/event");
-      await listen<{ origin: string }>(CHANGED, event => {
+      const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+      await listen("link-scheme-consent-changed", event => {
         if (event.payload.origin !== origin) preferenceChangedElsewhere(schemes, () => void initLinkSchemeSettings());
       });
     } catch { /* A browser preview has no native event bus. */ }
@@ -61,8 +61,8 @@ export function setLinkSchemeRemembered(scheme: string, remember: boolean): void
   writePreference(schemes, setSchemes, next, async value => {
     await writeOwned(revisionOwner(schemes, preferenceRevision(schemes)), backend().setAppString(SETTING.key, JSON.stringify(value)));
     try {
-      const { emit } = await import("@tauri-apps/api/event");
-      await emit(CHANGED, { origin });
+      const { emit }: WindowEvents = await import("@tauri-apps/api/event");
+      await emit("link-scheme-consent-changed", { origin });
     } catch { /* Persisted; a window without an event bus reads it at startup. */ }
   },
     msg("links-consent-save-failed"));

@@ -1,21 +1,15 @@
 use tauri::Emitter;
 
-const HISTORY_NAVIGATE_EVENT: &str = "history-navigate";
+use crate::event_surface::{HistoryNavigate, MouseHistoryDirection, HISTORY_NAVIGATE};
 
-#[derive(Clone, serde::Serialize)]
-struct HistoryNavigatePayload {
-    direction: &'static str,
-    target: String,
-}
-
-fn emit_navigation(window: &tauri::WebviewWindow, direction: &'static str) {
+fn emit_navigation(window: &tauri::WebviewWindow, direction: MouseHistoryDirection) {
     let _ = window.emit(
-        HISTORY_NAVIGATE_EVENT,
-        HistoryNavigatePayload {
+        HISTORY_NAVIGATE,
+        HistoryNavigate {
             direction,
             // Tauri's Emitter::emit broadcasts to every webview. Keep the
             // originating graph authoritative in the frontend listener.
-            target: window.label().to_string(),
+            target: window.label(),
         },
     );
 }
@@ -35,7 +29,7 @@ pub(crate) const HISTORY_SOURCE: &str = platform::SOURCE;
 #[cfg(target_os = "linux")]
 mod platform {
     pub(super) const SOURCE: &str = "gtk";
-    use super::emit_navigation;
+    use super::{emit_navigation, MouseHistoryDirection};
     use std::cell::Cell;
 
     // Wry's WebKitGTK backend verifies the native GDK mapping and translates
@@ -90,8 +84,8 @@ mod platform {
                     return gtk::glib::Propagation::Proceed;
                 };
                 let (direction, press) = match button_event.button() {
-                    GDK_BUTTON_BACK => ("back", &presses[0]),
-                    GDK_BUTTON_FORWARD => ("forward", &presses[1]),
+                    GDK_BUTTON_BACK => (MouseHistoryDirection::Back, &presses[0]),
+                    GDK_BUTTON_FORWARD => (MouseHistoryDirection::Forward, &presses[1]),
                     _ => {
                         // Another button owns a text selection/native drag.
                         cancel_all(&presses);
@@ -134,7 +128,7 @@ mod platform {
 #[cfg(target_os = "windows")]
 mod platform {
     pub(super) const SOURCE: &str = "webview2";
-    use super::emit_navigation;
+    use super::{emit_navigation, MouseHistoryDirection};
     use std::ffi::c_void;
 
     type Hwnd = *mut c_void;
@@ -182,8 +176,8 @@ mod platform {
             // bits masked off by ~FAPPCOMMAND_MASK.
             let command_and_device = (lparam as usize >> 16) as u16;
             let direction = match command_and_device & !FAPPCOMMAND_MASK {
-                APPCOMMAND_BROWSER_BACKWARD => Some("back"),
-                APPCOMMAND_BROWSER_FORWARD => Some("forward"),
+                APPCOMMAND_BROWSER_BACKWARD => Some(MouseHistoryDirection::Back),
+                APPCOMMAND_BROWSER_FORWARD => Some(MouseHistoryDirection::Forward),
                 _ => None,
             };
             if let Some(direction) = direction {

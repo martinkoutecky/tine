@@ -28,6 +28,8 @@ use std::time::{Duration, Instant};
 
 use tauri::{Emitter, Manager};
 
+use crate::event_surface::{WORKSPACE_WINDOW_CLOSE_REQUESTED, WORKSPACE_WINDOW_DESTROYED};
+
 pub(crate) mod popup_size;
 #[cfg(test)]
 use popup_size::fresh_placement;
@@ -38,14 +40,6 @@ pub(crate) const MAX_WORKSPACE_WINDOWS: usize = 8;
 /// Window between two close requests after which a popup closes even if its
 /// opener has not answered the first.
 const INSISTED_CLOSE: Duration = Duration::from_secs(3);
-/// The event the opener receives when the user closes one of its popups.
-pub(crate) const CLOSE_REQUESTED_EVENT: &str = "workspace-window-close-requested";
-/// The event the opener receives when one of its popups' native window is
-/// destroyed by any path (its JS disposal is idempotent). Without it a popup
-/// destroyed natively (the insisted second close, an OS kill) whose document
-/// never fired `pagehide` would linger in JS as a ghost window.
-pub(crate) const DESTROYED_EVENT: &str = "workspace-window-destroyed";
-
 /// A saved window rectangle in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -521,7 +515,10 @@ pub(crate) fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
                 return;
             }
             api.prevent_close();
-            if app.emit_to(opener, CLOSE_REQUESTED_EVENT, label).is_err() {
+            if app
+                .emit_to(opener, WORKSPACE_WINDOW_CLOSE_REQUESTED, label)
+                .is_err()
+            {
                 let _ = window.destroy();
             }
         }
@@ -532,7 +529,7 @@ pub(crate) fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
                     requests.remove(label);
                 }
                 if app.get_webview_window(opener).is_some() {
-                    let _ = app.emit_to(opener, DESTROYED_EVENT, label);
+                    let _ = app.emit_to(opener, WORKSPACE_WINDOW_DESTROYED, label);
                 }
             } else {
                 destroy_popups_of(app, label);

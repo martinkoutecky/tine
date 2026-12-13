@@ -5,6 +5,7 @@
 // window is broadcast to the others.
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
+import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileString } from "../prefs";
 import { ownedWhen, readOwned } from "../owned";
 import { preferenceChangedElsewhere } from "../preferenceWrites";
@@ -12,7 +13,6 @@ import { pushToast } from "../toasts";
 import { loadLocale, msg, negotiateLocale, showLocale, SOURCE_LOCALE } from "./index";
 
 const SETTING = filePref("ui_language");
-const BROADCAST = "ui-language-changed";
 /** A slow settings read must not hold the first frame: past this, the system's language. */
 const READ_BOUND_MS = 500;
 
@@ -128,8 +128,8 @@ export async function startUiLanguage(): Promise<void> {
 
 async function listenForChanges(): Promise<void> {
   try {
-    const { listen } = await import("@tauri-apps/api/event");
-    await listen(BROADCAST, () => {
+    const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+    await listen("ui-language-changed", () => {
       // Events can arrive out of write order, including this window's echo.
       // Storage is the answer; retire older reads even if the choice is unchanged.
       preferenceChangedElsewhere(preference, () => {
@@ -162,8 +162,8 @@ export function setUiLanguage(choice: string): void {
       return;
     }
     try {
-      const { emit } = await import("@tauri-apps/api/event");
-      await emit(BROADCAST, choice);
+      const { emit }: WindowEvents = await import("@tauri-apps/api/event");
+      await emit("ui-language-changed", choice);
     } catch {
       // Not in Tauri.
     }

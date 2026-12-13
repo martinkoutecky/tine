@@ -4,6 +4,7 @@
 //! Closed graphs first get a read-only byte/name prefilter; only possible
 //! matches start a full Store. Errors and ambiguous candidates are presented
 //! by the frontend.
+use crate::event_surface::TINE_LINK_PENDING;
 use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -60,7 +61,7 @@ fn queue(app: &tauri::AppHandle, label: &str, delivery: Delivery) {
         .entry(label.into())
         .or_default()
         .push(delivery);
-    let _ = app.emit_to(label, "tine-link-pending", ());
+    let _ = app.emit_to(label, TINE_LINK_PENDING, ());
 }
 pub(crate) fn receive_url(app: &tauri::AppHandle, url: String) {
     if !url.starts_with("tine:") {
