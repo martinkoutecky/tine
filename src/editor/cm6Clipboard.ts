@@ -13,7 +13,8 @@ import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { structuralSheetPasteNode, runGridOutline, type SheetCellCtx } from "../sheet";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, isPasteableUrl, videoPasteMacro, wrapLink } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type OutlineNode, isPasteableUrl, wrapLink } from "../text";
+import { embeddableVideoMacro } from "../videoUrl";
 import { codeFenceOnly } from "./codeFence";
 import { calcSource } from "./calc";
 import type { HidePolicy } from "../text";
@@ -157,7 +158,7 @@ export function cm6Clipboard(ctx: ClipboardContext) {
       && !ctx.literal() && calcSource(source) === null && !code && !caretInFence(source, s.from, ctx.format) && !caretOnOpeningFence(source, s.from, ctx.format)) {
       apply(v, wrapLink(source, s.from, s.to, url, ctx.format)); return true;
     }
-    const video = autoEmbedVideoLinks() ? videoPasteMacro(text) : null;
+    const video = autoEmbedVideoLinks() ? embeddableVideoMacro(text) : null;
     if (video && s.empty) { literal(v, video); return true; }
     // URI-only payloads and asynchronous recovery have no browser text default.
     if (insertPlain && text) { literal(v, text); return true; }

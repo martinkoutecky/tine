@@ -83,7 +83,6 @@ toggleMarkerLabel
 toggleTaskDone
 toggleWrap
 trimBlockTrailingSpace
-videoPasteMacro
 visibleOffsetToRawByte
 withoutLeadingBlankLines
 wordBackward
