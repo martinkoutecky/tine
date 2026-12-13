@@ -1,9 +1,9 @@
 // The window's adapter over the outline kernel (crates/tine-outline/src/outline.rs;
 // outline-kernel DESIGN §6). The kernel owns what an outline edit does to a
 // page; this module marshals the affected pages from the store, asks it, and
-// applies its answer in one store mutation. Undo, dirty marking, the caret and
-// toasts stay with the caller, in the order DESIGN §6 fixes: on refusal stop
-// (no undo entry), pushUndo, apply, markDirty, startEditing.
+// applies its answer in one store mutation. Edits with an editor handoff
+// between application and dirty marking keep those steps separate.
+import { pushUndo } from "./history";
 import { unwrap } from "solid-js/store";
 import type { EditKinds } from "../editKind";
 import type { EditKind } from "../ipc.gen";
@@ -12,11 +12,17 @@ import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
-import { doc, editPages, keySource, keysUsed, pageByName, pageReadOnly, writeRaw, type DocState } from "./model";
+import { doc, editPages, keySource, keysUsed, loadedPage, pageReadOnly, writeRaw, type DocState } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
 import { editorHidePolicy, type HidePolicy } from "../text";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
+
+export function commitOutlineChange(change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[]) {
+  pushUndo(tag, pages, preservedIds);
+  applyOutlineChange(change);
+  return markOutlineDirty(change);
+}
 
 /** Why a verb did nothing (`outline::Reason`). */
 export type OutlineRefusal =
@@ -87,7 +93,7 @@ export const outlineMarshal = { whole: false, fallbacks: 0 };
  *  kernel (outline-kernel gate 2). The arrays are serialized before anything
  *  else runs, so they are not copied. */
 function outlinePage(name: string, reads: readonly OutlineRead[] | null, edited?: EditedBlock) {
-  const page = unwrap(pageByName(name));
+  const page = unwrap(loadedPage(name));
   if (!page) return null;
   const byId = unwrap(doc.byId);
   const blocks: Arena = {};

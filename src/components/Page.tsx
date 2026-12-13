@@ -612,7 +612,7 @@ export function PageView(): JSX.Element {
               cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
               throw new Error(pageLoadRefusalMessage(refusal));
             }
-            if (r.path && pageByName(r.name)?.id !== r.path)
+            if (r.path && loadedPage(r.name)?.id !== r.path)
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
@@ -781,7 +781,7 @@ export function PageView(): JSX.Element {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
     if (r.kind !== "page") return [];
-    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : pageByName(r.name);
+    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
   };
@@ -1397,7 +1397,7 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   const addRow = async () => {
     const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
     if (!ok) return;
-    const today = pageByName(journalTitle(appNow()));
+    const today = loadedPage(journalTitle(appNow()));
     const id = today?.roots[today.roots.length - 1];
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };

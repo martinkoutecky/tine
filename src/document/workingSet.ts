@@ -2,7 +2,7 @@ import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../ty
 import { file, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../routeTypes";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
-import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, pageByName, pageReadOnly, type ReadonlyFeedPage } from "./model";
+import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, pageReadOnly, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
@@ -76,7 +76,7 @@ function matrixRowsForPage(name: string): string[] {
       if (node) visit(node.children);
     }
   };
-  visit(pageByName(name)?.roots ?? []);
+  visit(loadedPage(name)?.roots ?? []);
   return ids;
 }
 
@@ -153,7 +153,7 @@ function adoptPageDay(dto: WorkingPage, existing: ReadonlyFeedPage): void {
 
 function dtoHasSameEditor(dto: PageDto, id: string): boolean {
   const current = doc.byId[id];
-  if (current.originatedFromPageHeader || (dto.format ?? "md") !== pageByName(dto.name)?.format) return false;
+  if (current.originatedFromPageHeader || (dto.format ?? "md") !== loadedPage(dto.name)?.format) return false;
   const visit = (blocks: BlockDto[], parent: string | null): boolean => blocks.some(block =>
     (block.id === id && block.raw === current.raw && block.collapsed === current.collapsed && parent === current.parent)
       || visit(block.children, block.id));
@@ -170,7 +170,7 @@ export function installPageContent(name: string, dto: PageDto | null, path?: str
 }
 
 function hostPageText(name: string, dto: PageDto | null, path?: string | null): WorkingPage {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   // "No file" is held in the format of the file it will be written to, as a
   // created page is (ORG-CREATED-FORMAT): on an Org graph the host resolves a
   // new page to `.org`, so its first edits must be spelled as Org.
@@ -278,7 +278,7 @@ export interface PageLoadRefusal {
  * empty, already holds the same file, or holds another file that is safe to
  * replace. O(loaded pages). */
 function slotRefusal(dto: WorkingPage): PageLoadRefusal | null {
-  const existing = pageByName(dto.name);
+  const existing = loadedPage(dto.name);
   const requested = dto.id ?? dto.proposalPath ?? null;
   const holder = existing?.id ?? existing?.proposalPath ?? null;
   if (!existing || (holder === requested && existing.id === dto.id) || reloadDisposition(dto.name) === "reload") return null;
@@ -309,7 +309,7 @@ export function reportPageLoadRefusal(refusal: PageLoadRefusal, after?: string):
  *  same live, editable nodes as the main view). Idempotent: never clobbers an
  *  already-loaded page's in-progress edits. Returns null when the slot now holds
  *  the requested file (or its live copy), else the refusal. Every caller must
- *  act on it and never read `pageByName` as though the file loaded (guard:
+ *  act on it and never read `loadedPage` as though the file loaded (guard:
  *  `src/refusedReplacement.guard.test.ts`). `write`: a write builds on this
  *  read, so "always ask" never keeps the older copy in its place. Cost
  *  O(loaded pages + page blocks). */
@@ -404,7 +404,7 @@ export interface AdmittedJournalDay extends AdmittedPage {
 
 /** Whether the slot still holds the selected file and its admitted revision. */
 export function journalAdmissionCurrent({ name, file, revision, target }: AdmittedJournalDay): boolean {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   return !!page && (page.id ?? page.proposalPath) === file && baseRevFor(name) === revision
     && page.day === target.day && (page.id === undefined) === target.proposed;
 }
@@ -487,7 +487,7 @@ export async function deletePage(
   const refused = (reason: UiText) => { reportFailure?.(reason); return false; };
   if (graphRewriteFrozen()) return refused(msg("page-write-busy", { operation: "delete", scope: "graph", page: "" }));
   const binding = captureBinding();
-  const loaded = pageByName(name);
+  const loaded = loadedPage(name);
   const file = confirmation?.file ?? false;
   const heldPath = loaded?.id ?? null;
   const checkedPath = confirmation ? confirmation.confirmedPath : path ?? heldPath;
@@ -699,7 +699,7 @@ export function resetStore() {
 function upsertUnlessDirty(dto: WorkingPage, asks = true): PageLoadRefusal | null {
   const refusal = slotRefusal(dto);
   if (refusal) return refusal;
-  const loaded = pageByName(dto.name);
+  const loaded = loadedPage(dto.name);
   const disp = loaded ? reloadDisposition(dto.name, dto.id ?? null) : "reload";
   // A held page ("skip") keeps its loaded copy, and the declined read replays
   // through the watcher's deferred reload once the hold releases, so a feed or
@@ -718,7 +718,7 @@ function upsertUnlessDirty(dto: WorkingPage, asks = true): PageLoadRefusal | nul
  * the caller's to know. A hold records `change` for the bar (default: a
  * change to the page's file). O(page blocks). */
 export function alwaysAskHolds(name: string, incoming: Content | null, change?: GraphChange): boolean {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page || !conflictPolicyAlwaysAsk()) return false;
   if (incoming && pageContentMatches(hostPageText(name, incoming.kind === "page" ? incoming.dto : null), page)) return false;
   holdExternalChange(name, change ?? { name, kind: page.kind, path: page.id, created: false, removed: false }, !change);
@@ -750,7 +750,7 @@ export function reloadDisposition(name: string, incomingFile?: string | null): R
   // the page leaving the working set. A new read of the SAME file (`incomingFile`
   // is its path) is no reason to wait: `upsertPage` carries the editor across.
   const ed = editingId();
-  if (ed && doc.byId[ed]?.page === name && (incomingFile === undefined || (pageByName(name)?.id ?? null) !== incomingFile)) return "skip";
+  if (ed && doc.byId[ed]?.page === name && (incomingFile === undefined || (loadedPage(name)?.id ?? null) !== incomingFile)) return "skip";
   return "reload";
 }
 
@@ -785,7 +785,7 @@ clearOnBindingInvalidated(() => feedTargets.clear());
 
 /** Feed handles retained after the viewport releases a day's document body. */
 export function journalFeedTarget(slot: string): DayDestination | undefined {
-  const page = pageByName(slot);
+  const page = loadedPage(slot);
   const live = page && loadedDayDestination(page);
   const target = feedTargets.get(slot);
   return !target || (target.path === live?.path && target.day === live.day) ? live : target;
@@ -866,7 +866,7 @@ export function appendFeed(dtos: WorkingPage[]): PageLoadRefusal[] {
 export async function restoreTodayJournalInFeed(owner: Owner): Promise<PageLoadRefusal | null> {
   const day = localDayKey();
   const first = doc.feed[0];
-  if (first !== undefined && (journalFeedTarget(first)?.day ?? pageByName(first)?.day) === day) return null;
+  if (first !== undefined && (journalFeedTarget(first)?.day ?? loadedPage(first)?.day) === day) return null;
   const result = await admitRead(ownedWhen(owner), () => backend().journalDay(day), answer => {
     const selected = selectedJournalDay(answer);
     return selected ? [selected.target.name] : [];

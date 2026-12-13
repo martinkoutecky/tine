@@ -22,7 +22,7 @@ import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
 import { backend } from "../backend";
-import { admitRead, ensurePageLoaded, pageByName, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
+import { admitRead, ensurePageLoaded, loadedPage, pageAliasNames, pageLoadRefusalMessage, resolveBlockRef, settleBlockRef, whenPageReplaceable, blockRef, blockPositionRef, node as docNode } from "../document";
 import { blockPageTarget, pageTarget, stored, type PageTarget } from "../routeTypes";
 import { obsoleteJournalName, pageForMissingTarget } from "./pageLoadRecovery";
 import { Block, OutlineScopeContext, SurfaceContext } from "../render";
@@ -246,11 +246,11 @@ function useEnsurePage(
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [retry, setRetry] = createSignal(0);
-  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof pageByName>>) =>
+  const obsoletePlaceholder = (target: PageTarget, loaded: NonNullable<ReturnType<typeof loadedPage>>) =>
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
-    const loaded = pageByName(selection.name);
+    const loaded = loadedPage(selection.name);
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
     if (selection.path && loaded.id !== selection.path) return;
@@ -266,7 +266,7 @@ function useEnsurePage(
     const { name: n, pageKind: k, path: p } = selection;
     // Sample the slot on each ownership change. Slot displacement alone must
     // only update the body, or two expanded cards can load over each other.
-    const loaded = untrack(() => pageByName(n));
+    const loaded = untrack(() => loadedPage(n));
     const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
     if (n && !(followInventory && !p ? matches() : untrack(matches))) {
       let active = true;
@@ -569,7 +569,7 @@ function BlockItem(props: {
                   outline's collapsed flag (collapsed:: is not mutated), while
                   descendants keep their own collapse state. */}
               <OutlineScopeContext.Provider value={{ roots: [n().id], forceExpandedRoot: n().id }}>
-                <CommentSurface page={pageByName(n().page)} roots={[n().id]}><Block id={n().id} forceExpanded /></CommentSurface>
+                <CommentSurface page={loadedPage(n().page)} roots={[n().id]}><Block id={n().id} forceExpanded /></CommentSurface>
               </OutlineScopeContext.Provider>
             </div>
           )}

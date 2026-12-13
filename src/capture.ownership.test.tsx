@@ -19,7 +19,7 @@ vi.mock("./render", () => ({
 }));
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
-  ensurePageLoaded: () => {}, pageByName: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
+  ensurePageLoaded: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
   deleteBlock: () => {}, setRaw: () => {}, node: () => null,
 }));
 vi.mock("./editorController", () => ({ startEditing: () => {} }));
