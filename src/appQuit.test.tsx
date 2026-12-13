@@ -12,7 +12,7 @@ vi.mock("./nativeChrome", async (original) => ({
   osDrawsWindowControls: () => chrome.osControls,
 }));
 // Only the shortcut needs a native host here; App keeps its mock backend.
-vi.mock("./appQuit", () => ({ requestAppQuit: () => ipc.invoke("request_app_quit") }));
+vi.mock("./navigation/appQuit", () => ({ requestAppQuit: () => ipc.invoke("request_app_quit") }));
 
 let dispose = () => {};
 let uninstall = () => {};

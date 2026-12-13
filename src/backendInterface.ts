@@ -82,7 +82,6 @@ interface WindowMethods {
    * graph-scoped reads from its independent WebView, returning its config. */
   bindCaptureGraph(): Promise<GraphMeta>;
   installPlugin(manifestJson: string, wasm: Uint8Array): Promise<InstalledPluginRecord>;
-  readPluginEntry(id: string, version: string): Promise<Uint8Array>;
   setSystemBarAppearance(dark: boolean, background?: string): CommandResult<"set_system_bar_appearance">;
   /** Scaffold a brand-new demo graph (onboarding "create new graph"); returns
    *  the created graph's root path to then `loadGraph`. Creates the graph in
@@ -331,7 +330,6 @@ interface WindowMethods {
   resolveBlocks(uuids: string[]): GraphReadResult<"resolve_blocks">;
   /** Explicit bounded subtree; ordinary resolution is intentionally shallow. */
   previewBlock(uuid: string, maxNodes: number): GraphReadResult<"preview_block">;
-  readAsset(name: string, maxBytes: number): Promise<Uint8Array>;
   /** Native PDF range reads; browser/published backends retain their byte loader. */
   pdfAssetSource?(name: string, maxBytes: number, bindingGeneration: number): Promise<import("./pdf").PdfAssetSource>;
   /** Desktop-only bounded read, called only after opening a host-rendered PDF link.
@@ -340,10 +338,6 @@ interface WindowMethods {
   /** Native range-aware URL for audio/video. Unlike `readAsset`, this never
    *  copies the whole media file through IPC. */
   streamAsset(name: string): Promise<string>;
-  /** Read an image from an absolute path OUTSIDE the graph (raw-HTML `<img>` the
-   *  user opted into via Settings). Rejects when the opt-in is off or the path
-   *  isn't a permitted image. */
-  readLocalImage(path: string): Promise<Uint8Array>;
   /** Save up to 64 MiB under a unique top-level asset name, without overwriting.
    * Return the chosen assets-relative name. Invalid names and writes reject.
    * Cost O(bytes + collision candidates). */

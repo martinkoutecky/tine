@@ -1,4 +1,4 @@
-import type { SafeCloseCoordinator, SafeClosePrepareResult } from "../safeClose";
+import type { SafeCloseCoordinator, SafeClosePrepareResult } from "./safeClose";
 import { dispatchAppBack, type AppBackDeps, type AppBackDisposition } from "./appBack";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";
 

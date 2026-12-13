@@ -1,11 +1,11 @@
-import { backend } from "./backend";
-import { captureBinding } from "./binding";
-import { authoredBlockId } from "./document";
-import { editingId } from "./editorController";
-import type { CurrentPage } from "./ipc.gen";
-import { ownedWhen, readOwned, readOwnedResource } from "./owned";
-import { blockLink, isTineLinkId, pageLink, current as currentRouter, routedPage } from "./navigation";
-import { activeElement, activeWindowId } from "./windowRealm";
+import { backend } from "../backend";
+import { captureBinding } from "../binding";
+import { authoredBlockId } from "../document";
+import { editingId } from "../editorController";
+import type { CurrentPage } from "../ipc.gen";
+import { ownedWhen, readOwned, readOwnedResource } from "../owned";
+import { blockLink, isTineLinkId, pageLink, current as currentRouter, routedPage } from "./index";
+import { activeElement, activeWindowId } from "../windowRealm";
 
 /** Snapshot the most recently focused graph window's active pane, whether or not
  * Tine has OS focus now (the asking script's app usually has it). O(route/URL bytes + DOM depth),

@@ -4,9 +4,8 @@ import { holdsDayDestination, type DayDestination } from "../../routeTypes";
 import { msg } from "../../i18n";
 import { pushToast } from "../../toasts";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
-import { pushUndo } from "../history";
 import { refuseConflictedMove, type TransferResult } from "../host/wiring";
-import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { foldMarkedPageHeader, lonePlaceholder } from "../convert";
 import { draftPinned } from "../workingSet";
 
@@ -137,9 +136,9 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
     noteOutlineRefusal(change.refused);
     return none;
   }
-  pushUndo("move-day", [day, page]);
   const holds = putBack && (readPageProperty(day, putBack.key) ?? "").trim() === (putBack.after ?? "").trim();
-  applyOutlineChange(change);
-  if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
-  return { moved: ids.length, persisted: markOutlineDirty(change) };
+  const persisted = commitOutlineChange(change, "move-day", [day, page], undefined, () => {
+    if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
+  });
+  return { moved: ids.length, persisted };
 }

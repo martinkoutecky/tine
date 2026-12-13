@@ -21,7 +21,7 @@ import { createOutlinePresses } from "./outlinePress";
 import { paneSel, rememberBlockSelectionForPaneReturn } from "../paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
-  topSelected } from "./selection";
+  topSelected, releaseBlankSelection } from "./selection";
 import { cellSel, outlinedGridSelectionId } from "./cellSelection";
 import { chordEq, eventToChord, isMac, isModifierKey, isPermittedTabGesture, isWebviewReloadChord, matchesCommand,
   hasTextCaret, releaseSuperKey, textFieldOf, trackSuperKey, type Chord } from "./keys";
@@ -71,7 +71,7 @@ function writeSelectionToClipboard(cut: boolean, blank: object | null = null): v
     const owns = selectionClaim();
     void cutBlocks(ids, text, () => owns() ? selectionMarkdown() : "", () => deleteSelection())
       .catch(() => pushToast(msg("commands-couldn-t-cut-selection-clipboard-write-failed"), "error"))
-      .finally(() => { if (blank && blank === blankOutlineSelection()) clearSelection(); });
+      .finally(() => releaseBlankSelection(blank));
   } else {
     void copyBlockOutline("copy", text, buildClipboardPayload(ids))
       .catch(() => pushToast(msg("commands-couldn-t-copy-selection-clipboard-write-failed"), "error"));

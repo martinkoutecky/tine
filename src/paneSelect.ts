@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
-import type { LayoutNode } from "./navigation";
-import type { NavDirection } from "./navProtocol";
+import type { LayoutNode, NavDirection } from "./navigation";
 
 export type PaneEdgeSide = "left" | "right" | "top" | "bottom";
 
