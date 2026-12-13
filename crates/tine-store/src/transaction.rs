@@ -56,7 +56,7 @@ use tine_text::doc::Document;
 
 use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
-    replace_if, trash_stamp, Withdrawal, WriteTarget,
+    remove_graph_file, replace_if, trash_stamp, Withdrawal, WriteTarget,
 };
 use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
@@ -1243,14 +1243,9 @@ impl<'a> PagePlan<'a> {
     /// outside the live page area and uses the audited no-replace publication.
     fn write_trash_copy(&self, id: &FileId, old: &[u8]) -> Result<PathBuf, Why> {
         let path = self.path(id)?;
-        if let Some(parent) = path.parent() {
-            tine_files::directory_durability::create_dir_all_durable(
-                parent,
-                self.store.graph.creation_bound(parent),
-                &self.store.graph.root_binding,
-            )
-            .map_err(|error| failed_trash_dir(error, parent))?;
-        }
+        self.store
+            .create_folder_of(&path)
+            .map_err(|error| failed_trash_dir(error, path.parent().unwrap_or(&path)))?;
         atomic_write_new(&path, old).map_err(failed)?;
         Ok(path.into_path())
     }
@@ -1289,7 +1284,7 @@ impl<'a> PagePlan<'a> {
         step: &mut Step,
         plan: &Prepared,
         undo: &mut Undo,
-        temps: &mut Vec<PathBuf>,
+        temps: &mut Vec<WriteTarget>,
         fixed_names: &HashSet<FileId>,
     ) -> Result<StepResult, Why> {
         let src = self.path(&plan.src)?;
@@ -1321,14 +1316,7 @@ impl<'a> PagePlan<'a> {
                         rev: FileRev::from_bytes(new),
                     });
                 }
-                if let Some(parent) = src.parent() {
-                    tine_files::directory_durability::create_dir_all_durable(
-                        parent,
-                        self.store.graph.creation_bound(parent),
-                        &self.store.graph.root_binding,
-                    )
-                    .map_err(failed)?;
-                }
+                self.store.create_folder_of(&src).map_err(failed)?;
                 undo.new = Some(Expected::Bytes(new.clone()));
                 if old.is_none() {
                     self.fault_collision(&src);
@@ -1397,14 +1385,7 @@ impl<'a> PagePlan<'a> {
                         self.twin(&file, None, false)?;
                     }
                     let mut path = self.path(&file)?;
-                    if let Some(parent) = path.parent() {
-                        tine_files::directory_durability::create_dir_all_durable(
-                            parent,
-                            self.store.graph.creation_bound(parent),
-                            &self.store.graph.root_binding,
-                        )
-                        .map_err(failed)?;
-                    }
+                    self.store.create_folder_of(&path).map_err(failed)?;
                     let expected = match content {
                         Content::Bytes(bytes) => Expected::Bytes(bytes.clone()),
                         Content::Stream { source, max_bytes } => {
@@ -1419,11 +1400,11 @@ impl<'a> PagePlan<'a> {
                                 if tine_files::directory_durability::is_directory_sync_failure(
                                     &error,
                                 ) {
-                                    let _ = fs::remove_file(&stage);
+                                    let _ = remove_graph_file(&stage);
                                 }
                                 return Err(failed(error));
                             }
-                            temps.push(stage.to_path_buf());
+                            temps.push(stage.clone());
                             path = self.check_write_target(&path).map_err(failed)?;
                             Expected::File(stage.into_path())
                         }
@@ -1473,14 +1454,9 @@ impl<'a> PagePlan<'a> {
                 self.verify(&plan.src, Some(old), index)?;
                 let trash_id = self.trash_id(&plan.src);
                 let trash = self.path(&trash_id)?;
-                if let Some(parent) = trash.parent() {
-                    tine_files::directory_durability::create_dir_all_durable(
-                        parent,
-                        self.store.graph.creation_bound(parent),
-                        &self.store.graph.root_binding,
-                    )
-                    .map_err(|error| failed_trash_dir(error, parent))?;
-                }
+                self.store
+                    .create_folder_of(&trash)
+                    .map_err(|error| failed_trash_dir(error, trash.parent().unwrap_or(&trash)))?;
                 undo.trash = Some(trash_id.clone());
                 move_file_noreplace(&src, &trash).map_err(|e| collision(&plan.src, e, &src))?;
                 undo.moved = true;
@@ -1690,16 +1666,7 @@ impl<'a> PagePlan<'a> {
         ));
         let recovery = self.store.graph.root.join(copy.as_str());
         let recovery = self.store.graph.ensure_write_target(&recovery)?;
-        recovery
-            .parent()
-            .map(|parent| {
-                tine_files::directory_durability::create_dir_all_durable(
-                    parent,
-                    &self.store.graph.root,
-                    &self.store.graph.root_binding,
-                )
-            })
-            .unwrap_or(Ok(()))?;
+        self.store.create_folder_of(&recovery)?;
         atomic_write_new(&recovery, bytes)?;
         Ok(copy)
     }
@@ -1952,7 +1919,7 @@ impl<'a> PagePlan<'a> {
             }
         }
         for temp in temps {
-            let _ = fs::remove_file(temp);
+            let _ = remove_graph_file(&temp);
         }
         match failure {
             Some((step, why)) => TxOutcome::NotCommitted {
