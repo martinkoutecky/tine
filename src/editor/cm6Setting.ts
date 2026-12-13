@@ -2,12 +2,12 @@ import { msg } from "../i18n";
 // Device-local engine choice. Absence means CM6; stored choices remain explicit.
 import { createSignal } from "solid-js";
 import { backend } from "../backend";
+import type { WindowEvents } from "../ipc.gen";
 import { filePref, readFileBool } from "../prefs";
 import { revisionOwner, writeOwned } from "../owned";
 import { loadPreference, preferenceRevision, preferenceChangedElsewhere, writePreference } from "../preferenceWrites";
 
 const SETTING = filePref("experimental_cm6_editor");
-const CHANGED = "cm6-editor-setting-changed";
 const thisWindow = crypto.randomUUID();
 let changeListener: Promise<void> | undefined;
 /** Every window of the app has its own copy of this signal, so a choice made in
@@ -16,8 +16,8 @@ let changeListener: Promise<void> | undefined;
 function listenForChanges(): Promise<void> {
   return changeListener ??= (async () => {
     try {
-      const { listen } = await import("@tauri-apps/api/event");
-      await listen<{ origin: string }>(CHANGED, event => {
+      const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+      await listen("cm6-editor-setting-changed", event => {
         if (event.payload.origin === thisWindow) return;
         preferenceChangedElsewhere(enabled, () => void loadStored());
       });
@@ -41,8 +41,8 @@ export function setCm6EditorEnabled(on: boolean): void {
     async next => {
       await writeOwned(revisionOwner(enabled, preferenceRevision(enabled)), backend().setAppBool(SETTING.key, next));
       try {
-        const { emit } = await import("@tauri-apps/api/event");
-        await emit(CHANGED, { origin: thisWindow });
+        const { emit }: WindowEvents = await import("@tauri-apps/api/event");
+        await emit("cm6-editor-setting-changed", { origin: thisWindow });
       } catch { /* The file is written; other windows read it at their next start. */ }
     }, msg("toast-save-codemirror-failed"));
 }

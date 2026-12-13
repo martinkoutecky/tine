@@ -2754,7 +2754,10 @@ impl Graph {
     /// Resolve an `assets` link/junction that lands outside the graph. The
     /// returned path is canonical and therefore suitable for showing to the user
     /// and binding a device-local approval. An in-graph directory (or a missing
-    /// directory that Tine may create normally) returns `None`.
+    /// directory that Tine may create normally) returns `None`. A target that
+    /// is the graph root or a folder above it, by canonical spelling, is
+    /// refused: approving it would hand asset reads and writes every file of
+    /// the graph.
     pub(crate) fn external_assets_target(root: impl AsRef<Path>) -> io::Result<Option<PathBuf>> {
         let root = canonical_existing_path(root.as_ref())?;
         let assets = root.join("assets");
@@ -2765,6 +2768,19 @@ impl Graph {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidInput,
                         format!("assets path is not a directory: {}", assets.display()),
+                    ));
+                }
+                if root.starts_with(&resolved) {
+                    let shown = |path: &Path| {
+                        tine_base::graph_paths::normalize_graph_path(&path.display().to_string())
+                    };
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!(
+                            "assets directory contains the graph: {} resolves to {}",
+                            shown(&assets),
+                            shown(&resolved)
+                        ),
                     ));
                 }
                 Ok((!resolved.starts_with(&root)).then_some(resolved))
@@ -10339,6 +10355,48 @@ mod tests {
         let _ = fs::remove_dir_all(&other);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn an_assets_link_to_a_folder_that_contains_the_graph_is_refused() {
+        use std::os::unix::fs::symlink;
+        let parent = crate::test_support::fresh_dir("tine-assets-contains-graph-");
+        let dir = parent.join("nested").join("graph");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::write(dir.join("pages/kept.md"), b"- kept\n").unwrap();
+        let parent = fs::canonicalize(&parent).unwrap();
+        let dir = fs::canonicalize(&dir).unwrap();
+        for target in [parent.clone(), parent.join("nested"), dir.clone()] {
+            symlink(&target, dir.join("assets")).unwrap();
+            // The approval dialog and the approval command read this inspection.
+            let inspected = tine_store::Store::inspect(&dir)
+                .err()
+                .map(|e| e.to_string());
+            assert!(
+                inspected
+                    .as_deref()
+                    .is_some_and(|text| text.contains("assets directory contains the graph")),
+                "inspection of an assets link to {}: {inspected:?}",
+                target.display()
+            );
+            let opened = tine_store::Store::open(
+                &dir,
+                tine_store::OpenOptions {
+                    approved_external_assets: Some(target.clone()),
+                    ..Default::default()
+                },
+            );
+            assert!(
+                matches!(&opened, Err(tine_store::OpenError::UnsafeLayout(text))
+                    if text.contains("assets directory contains the graph")),
+                "open with an approved assets link to {}",
+                target.display()
+            );
+            fs::remove_file(dir.join("assets")).unwrap();
+        }
+        assert_eq!(fs::read(dir.join("pages/kept.md")).unwrap(), b"- kept\n");
+        let _ = fs::remove_dir_all(&parent);
+    }
+
     #[cfg(windows)]
     #[test]
     fn checked_open_accepts_an_approved_windows_assets_junction() {
@@ -10378,6 +10436,56 @@ mod tests {
         let _ = fs::remove_dir(dir.join("assets"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_assets_junction_to_a_folder_that_contains_the_graph_is_refused() {
+        let parent = crate::test_support::fresh_dir("tine-assets-junction-contains-graph-");
+        let dir = parent.join("graph");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::write(dir.join("pages/kept.md"), b"- kept\n").unwrap();
+        for target in [parent.clone(), dir.clone()] {
+            let status = std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &dir.join("assets").display().to_string(),
+                    &target.display().to_string(),
+                ])
+                .status()
+                .unwrap();
+            assert!(status.success(), "mklink /J must create the test junction");
+
+            let inspected = tine_store::Store::inspect(&dir)
+                .err()
+                .map(|e| e.to_string());
+            assert!(
+                inspected
+                    .as_deref()
+                    .is_some_and(|text| text.contains("assets directory contains the graph")
+                        && !text.contains(r"\\?\")),
+                "inspection of an assets junction to {}: {inspected:?}",
+                target.display()
+            );
+            let opened = tine_store::Store::open(
+                &dir,
+                tine_store::OpenOptions {
+                    approved_external_assets: Some(target.clone()),
+                    ..Default::default()
+                },
+            );
+            assert!(
+                matches!(&opened, Err(tine_store::OpenError::UnsafeLayout(text))
+                    if text.contains("assets directory contains the graph")),
+                "open with an approved assets junction to {}",
+                target.display()
+            );
+            fs::remove_dir(dir.join("assets")).unwrap();
+        }
+        assert_eq!(fs::read(dir.join("pages/kept.md")).unwrap(), b"- kept\n");
+        let _ = fs::remove_dir_all(&parent);
     }
 
     #[cfg(unix)]

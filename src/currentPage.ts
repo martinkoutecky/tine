@@ -3,7 +3,7 @@ import { captureBinding } from "./binding";
 import { blockLink, isTineLinkId, pageLink } from "./deepLinks";
 import { authoredBlockId } from "./document";
 import { editingId } from "./editorController";
-import type { CurrentPage } from "./nativeTineLinks";
+import type { CurrentPage } from "./ipc.gen";
 import { ownedWhen, readOwned, readOwnedResource } from "./owned";
 import { current as currentRouter, routedPage } from "./navigation";
 import { activeElement, activeWindowId } from "./windowRealm";

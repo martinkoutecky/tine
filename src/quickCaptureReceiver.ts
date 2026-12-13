@@ -11,7 +11,7 @@ import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,
 } from "./quickCaptureConfig";
-import type { QuickCaptureAbandon, QuickCaptureAck, QuickCaptureRequest } from "./quickCaptureAck";
+import type { WindowEvents } from "./ipc.gen";
 
 /** Install the graph window's capture receiver. Each request is deduplicated
  * by id (100 completed ids retained); writes use the document capture door.
@@ -64,7 +64,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
       if (old) completed.delete(old);
     }
   };
-  const { emitTo, listen } = await import("@tauri-apps/api/event");
+  const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const windowLabel = getCurrentWindow().label;
   const ack = (id: string | undefined, ok: boolean) => {
@@ -72,12 +72,12 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
       ...(!ok && (landed.has(id) || uncertain.has(id) || unconfirmed.has(id)) ? { landed: true } : {}),
       ...(!ok && uncertain.has(id) ? { closedGraph: true } : {}),
       ...(!ok && unproved.has(id) ? { unproved: true } : {}),
-    } satisfies QuickCaptureAck);
+    });
   };
   if (!owner()) return () => {};
   // A capture stops needing proof when it is acknowledged saved, or when its
   // sender gives it up: then its watch and every record of its id go.
-  const abandonment = await readOwnedResource(owner, listen<QuickCaptureAbandon>("quick-capture-abandon", async (e) => {
+  const abandonment = await readOwnedResource(owner, listen("quick-capture-abandon", async (e) => {
     const id = e.payload?.id;
     if (!id || e.payload.target !== windowLabel) return;
     await inFlight.get(id);
@@ -85,7 +85,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     for (const kept of [selectedDays, landed, unproved, uncertain, unconfirmed]) kept.delete(id);
   }), (unlisten) => unlisten());
   if (abandonment.kind !== "current") return () => {};
-  const registration = await readOwnedResource(owner, listen<QuickCaptureRequest & { bindingGeneration: number }>("quick-capture", async (e) => {
+  const registration = await readOwnedResource(owner, listen("quick-capture", async (e) => {
     // WebKitGTK currently exposes targeted Tauri events to every graph
     // listener in this process. Treat the payload label as the authority so
     // only the selected graph can ever perform the write.

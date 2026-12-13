@@ -206,8 +206,7 @@ class TauriBackend extends NativePassThrough implements Backend {
   openGraphWindow(path: string) {
     return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }
-  readonly tineLinks = nativeTineLinks(this.call.bind(this), async (cb: (payload: void) => void) =>
-    (await import("@tauri-apps/api/event")).listen<void>("tine-link-pending", (event) => cb(event.payload)));
+  readonly tineLinks = nativeTineLinks(this.call.bind(this), (cb) => this.onEvent("tine-link-pending", cb));
   async bindCaptureGraph() {
     const result = await this.call("capture_graph_binding");
     this.bindingGeneration = result.binding_generation;
