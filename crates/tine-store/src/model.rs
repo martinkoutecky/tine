@@ -94,7 +94,7 @@ use tine_core::model::{
 };
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
-use tine_files::path_identity::canonical_existing_path;
+use tine_files::{directory_durability, path_identity::canonical_existing_path};
 use tine_names::{compare_page_claimants, PageEntry, PageKind};
 use tine_text::doc::{self, DocBlock, Document};
 
@@ -2849,6 +2849,14 @@ impl Graph {
         checked_write_target(&self.assets_root, target, "approved assets root", None)
     }
 
+    /// Durably create the folder holding `target`, with every missing folder
+    /// between it and the bound `target` was checked under.
+    pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
+        target.parent().map_or(Ok(()), |dir| {
+            directory_durability::create_dir_all_durable(dir, target.bound(), &self.root_binding)
+        })
+    }
+
     pub(crate) fn creation_bound(&self, target: &Path) -> &Path {
         if !self.assets_root.starts_with(&self.root) && target.starts_with(&self.assets_root) {
             &self.assets_root
@@ -3904,19 +3912,11 @@ impl Graph {
         }
         let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
         let trash = self.ensure_write_target(&trash)?;
-        tine_files::directory_durability::create_dir_all_durable(
-            &trash,
-            &self.root,
-            &self.root_binding,
-        )?;
-        let name = path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("file");
-        let staged = trash.below(tine_files::atomic_file::prefixed_name(
-            &format!("{}__{reason}__", trash_stamp()),
-            name,
-        ));
+        let name = path.file_name().and_then(|value| value.to_str());
+        let prefix = format!("{}__{reason}__", trash_stamp());
+        let leaf = tine_files::atomic_file::prefixed_name(&prefix, name.unwrap_or("file"));
+        let staged = trash.below(leaf);
+        self.create_folder_of(&staged)?;
         match move_file_noreplace(path, &staged) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {

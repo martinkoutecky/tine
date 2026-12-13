@@ -2447,8 +2447,10 @@ check remains.
 The store's ten path-based mutation wrappers and the folded-spelling rename
 take a `WriteTarget` for the path they write. The containment check constructs
 it. A checked target can derive a descendant or a parent directory within
-its bound without probing the disk. Two writers supply a target using their
-own guards. New-graph creation validates the chosen root and handles existing
+its bound without probing the disk. `Graph::create_folder_of` takes a
+`WriteTarget` and reads its bound to create missing parent directories
+durably. Two writers supply a target using their own guards.
+New-graph creation validates the chosen root and handles existing
 entries before deriving scaffold paths. Restore checks its binding and walks
 the target's parent through directory handles without following links.
 Path identity remains an assumption between the final check and the OS call.

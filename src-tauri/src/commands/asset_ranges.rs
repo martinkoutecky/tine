@@ -95,7 +95,7 @@ pub(crate) async fn stat_asset(
 }
 
 /// One bounded binary IPC response, tied by GraphContext to the captured binding.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_asset_range(
     name: String,
     max_bytes: u64,
