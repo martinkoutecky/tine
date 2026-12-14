@@ -1,4 +1,5 @@
 import type { BlockDto, PageDto } from "../../types";
+import type { Fold } from "../convert";
 import type { SequenceStep } from "./planner";
 
 type TransferEdge = readonly [source: string, destination: string];
@@ -30,7 +31,7 @@ function without(blocks: readonly BlockDto[], ids: Set<string>): BlockDto[] {
  * (appended at the end: a transitional state a crash between steps can leave).
  * Null when the edges do not partition the moved blocks (nothing is sent). */
 export function planSteps(endpoints: string[], before: ReadonlyMap<string, PageDto>, after: ReadonlyMap<string, PageDto>,
-  moves: readonly TransferEdge[]): SequenceStep[] | null {
+  moves: readonly TransferEdge[], folds: ReadonlyMap<string, Fold | null> = new Map()): SequenceStep[] | null {
   const units = moves.map(([source, destination]) => unitsFrom(after.get(destination)!.blocks, idsOf(before.get(source)!.blocks)));
   const textAt = (name: string, done: number): PageDto => {
     const arriving = new Set<string>();
@@ -48,6 +49,8 @@ export function planSteps(endpoints: string[], before: ReadonlyMap<string, PageD
   for (let done = 0; done < moves.length; done += 1) if (census(done) !== whole) return null;
   return moves.map(([source, destination], i) => ({
     source, receiver: destination, sourceDto: textAt(source, i + 1), receiverDto: textAt(destination, i + 1),
+    // Every step keeps the edit's pre-block, so each carries its projection's fold.
+    folds: [folds.get(source) ?? null, folds.get(destination) ?? null],
   }));
 }
 
