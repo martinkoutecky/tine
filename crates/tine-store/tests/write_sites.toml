@@ -97,9 +97,9 @@ file = "crates/tine-store/src/publish.rs"
 fn = "remove_publish_stage"
 domain = "graph"
 guard = "crates/tine-store/src/publish.rs#reserve_publish_stage_at"
-test = "crates/tine-store/src/publish.rs#rg7_unchecked_publish_capability_mutations_panic_before_io"
+test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
 oracle = false
-note = "Same identity-checked stage cleanup through its bound parent capability, also used by external exports. Graph-local RG7 scopes survive delayed Drop; external stages retain their separate outside-graph guard."
+note = "Identity-checked stage cleanup uses the parent handle reserved under a graph WriteTarget or a canonical external parent outside the graph."
 mutations = ".remove_dir_all=1"
 
 [[site]]
@@ -109,7 +109,7 @@ domain = "graph"
 guard = "crates/tine-store/src/publish.rs#reserve_publish_recovery"
 test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
 oracle = false
-note = "Graph site retirement and invalid-stage isolation through the bound recovery capability. Same capability rename and sync recipe, with a test-only RG7 assertion."
+note = "Graph site retirement and invalid-stage isolation use the bound recovery directory reserved under a checked WriteTarget."
 mutations = ".rename=1"
 
 [[site]]

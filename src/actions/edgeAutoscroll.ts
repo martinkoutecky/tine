@@ -26,7 +26,7 @@
 // given. That point is the pointer clamped into the active scroller (or the
 // viewport), so a pointer past the edge resolves to the edge row.
 
-import { documentOf, requestFrame, windowOf } from "./windowRealm";
+import { documentOf, requestFrame, windowOf } from "../windowRealm";
 
 type RealmTarget = Parameters<typeof windowOf>[0];
 

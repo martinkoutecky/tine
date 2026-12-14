@@ -1,8 +1,15 @@
+BlockSwipeAction  # why: type the action committed by a row swipe; batch-crate-wactions-7a
+EDGE_ZONE_PX  # why: size the drag scroll zone; batch-crate-wactions-7a
+EdgeAutoscroll  # why: type the active drag scroll handle; batch-crate-wactions-7a
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
 OutlineSelectionTarget
+PRESS_ZONE_PX  # why: size the initial press zone; batch-crate-wactions-7a
+PRIMARY_SELECTION_GUARD_PLACEHOLDER  # why: reserve a placeholder for the classic editor; batch-crate-wactions-7a
+attachBlockSwipe  # why: bind row swipe gestures; batch-crate-wactions-7a
 bindLiveOutlineSelection  # why: publishes a live selection scope for a bound blank outline; batch-crate-wactions-G
 bindOutlineSelection  # why: registers the outline shell for blank presses; batch-crate-wactions-G
 blankOutlineSelection
+bulkCollapseTarget  # why: choose the fold target for a group; batch-crate-wactions-7a
 cellIsInLegacyRange  # why: which grid cells draw as a range, accepting unscoped selections; moved from src/sheet/selection.ts beside the cell selection; batch-crate-wactions-2b
 cellIsInRange  # why: which grid cells draw as inside the selected range; moved from src/sheet/selection.ts; batch-crate-wactions-2b
 cellIsSelected  # why: which grid cell draws as the focused cell; moved from src/sheet/selection.ts; batch-crate-wactions-2b
@@ -11,21 +18,26 @@ cellSel  # why: which grid cells are selected, moved from src/sheet/selection.ts
 clearCellSelection  # why: clears the cell selection; the sheet's clears call it; batch-crate-wactions-2
 clearSelection
 commandTargetIds  # why: block and zoom commands share selection and edit targeting; batch-crate-wactions-4c
+createNearBlockMount  # why: defer block and macro rendering until near the viewport; batch-crate-wactions-7a
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
 cycleSelectionTasks
 deleteSelection
+dropSelection  # why: discard native selection during a drag; batch-crate-wactions-7a
 editingInSheet  # why: grids and tables check active edits against the cell owner key; batch-crate-wactions-4k
 editorCommandFor  # why: which editor command a key names, for the two editors and the grid's cell keys; moved from src/keybindings.ts; batch-crate-wactions-3
 enclosingSheetSurface  # why: Escape returns a nested selection to its enclosing surface; batch-crate-wactions-4k
 eventToBindingString  # why: names a key event as a binding string for the shortcut recorder; moved from src/keybindings.ts; batch-crate-wactions-3
 expandBlockSelection
 extendSelectionTo
+flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 headingTargets  # why: the one answer to which blocks a heading command acts on, for the command and the context menu; batch-crate-wactions-1
 indentSelection
 installBindings  # why: replaces the binding table and returns the global dispatch list; the shell installs its commands with it; batch-crate-wactions-3
 installDispatch  # why: registers the key, paste and gesture ladder on every window with the shell's handlers; moved from src/keybindings.ts; batch-crate-wactions-3b
+installMiddleClickPasteGuard  # why: guard paste after a middle press outside the editor; batch-crate-wactions-7a
+installTextareaPrimarySelectionGuard  # why: protect textarea selections across windows; batch-crate-wactions-7a
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
 isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
@@ -44,6 +56,7 @@ primaryPress  # why: shares the primary gesture's modifier rule with sheet press
 registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
 resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
+scrollHome  # why: find the drag scroll container; batch-crate-wactions-7a
 selectBlock
 selectBlockSubtree
 selectCells  # why: installs a cell selection; the block selection and the edit yield in the same module; batch-crate-wactions-2
@@ -51,6 +64,7 @@ selectedIds
 selectionClaim
 selectionMarkdown
 selectionScope
+setDragSelectionSuppressed  # why: suppress native selection until drag release; batch-crate-wactions-7a
 setKeybindingsSuspended  # why: pauses the ladder while Settings records a binding; moved from src/keybindings.ts; batch-crate-wactions-3b
 setSelectionHeading
 sheetControlAt  # why: says whether a control inside the receiving sheet host keeps the press with one DOM ancestor query; batch-crate-wactions-G
@@ -58,8 +72,11 @@ sheetSurfaceKey  # why: names a hosted sheet for selection and nested editors; b
 shortcutBindingsConflict  # why: whether two bindings collide under the dispatcher's normalization; moved from src/keybindings.ts; batch-crate-wactions-3
 sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
+startEdgeAutoscroll  # why: drive scrolling during a drag; batch-crate-wactions-7a
+swipeDisabledByTags  # why: respect swipe exclusions on tagged rows; batch-crate-wactions-7a
 takeBulletPress  # why: routes a bullet press to an outline drag or holds it for zoom; batch-crate-wactions-G
 takePreviewPress  # why: takes the preview gesture when it belongs to source reveal; batch-crate-wactions-G
 takeTextPress  # why: routes rendered text presses to edit or their nested surface; batch-crate-wactions-G
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
+viewportPoint  # why: clamp drag coordinates to the viewport; batch-crate-wactions-7a

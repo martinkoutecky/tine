@@ -1,7 +1,7 @@
-import { listenForOutlinePrint, printingOutline } from "./outlineViewport";
+import { listenForOutlinePrint, printingOutline } from "../outlineViewport";
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { observeNear, renderedBlocks, unobserveNear } from "./lazyObserve";
-import { preserveAboveViewport } from "./scrollContainer";
+import { observeNear, renderedBlocks, unobserveNear } from "../lazyObserve";
+import { preserveAboveViewport } from "../scrollContainer";
 
 /** One observer registration/cleanup per placeholder. Missing ids render eagerly;
  * supplied ids latch on first intersection and render eagerly on remount. Body

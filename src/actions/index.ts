@@ -68,3 +68,11 @@ export { installBindings, matchesCommand, editorCommandFor, eventToBindingString
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
 export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
+export { installTextareaPrimarySelectionGuard, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
+export { installMiddleClickPasteGuard } from "./middleClickPaste";
+export { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll, EDGE_ZONE_PX, PRESS_ZONE_PX } from "./edgeAutoscroll";
+export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
+export { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
+export { bulkCollapseTarget } from "./collapseToggle";
+export { createNearBlockMount } from "./createNearBlockMount";
+export { flashTaskToggle } from "./justToggled";

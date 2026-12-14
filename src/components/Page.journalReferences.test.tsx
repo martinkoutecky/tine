@@ -15,7 +15,7 @@ import { setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
-import * as viewportAnchor from "./readingViewportAnchor";
+import * as viewportAnchor from "../render/readingViewportAnchor";
 import { current as currentRouter } from "../navigation";
 
 beforeAll(initParser);

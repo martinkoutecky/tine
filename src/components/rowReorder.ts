@@ -5,7 +5,7 @@
 // runs the document is unselectable (WebKit otherwise smears a text selection
 // across every row the pointer crosses) — see dragSelectionGuard.ts, which owns
 // the mechanism this and the outline bullet drag (GH #424) both use.
-import { dropSelection, setDragSelectionSuppressed } from "../dragSelectionGuard";
+import { dropSelection, setDragSelectionSuppressed } from "../actions";
 import { documentOf } from "../windowRealm";
 import { LONG_PRESS_DELAY, LONG_PRESS_MOVE_TOLERANCE, dispatchLongPressContextMenu, isLongPressContextMenu } from "../render/longPress";
 import { closeContextMenu, contextMenu } from "../ui";

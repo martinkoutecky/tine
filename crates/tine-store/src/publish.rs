@@ -9,7 +9,7 @@
 //! and recovery before retrying. Windows directory sync is filesystem-dependent;
 //! Linux/macOS/iOS/Android sync output entries. Callers need no staging knowledge.
 
-use crate::model::Graph;
+use crate::model::{Graph, WriteTarget};
 use crate::store::Store;
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -153,8 +153,6 @@ struct PublishStage {
     root: Dir,
     dir: Dir,
     identity: FileIdentity,
-    #[cfg(test)]
-    scope: Option<crate::model::write_target::CheckedScope>,
 }
 
 // The stage may be moved to `publish` on success. A failed emit or commit
@@ -163,8 +161,6 @@ struct StageCleanup {
     path: PathBuf,
     root: Dir,
     identity: FileIdentity,
-    #[cfg(test)]
-    scope: Option<crate::model::write_target::CheckedScope>,
 }
 
 impl StageCleanup {
@@ -173,8 +169,6 @@ impl StageCleanup {
             path: stage.path.clone(),
             root: stage.root.try_clone()?,
             identity: identity_from_path(&stage.path)?,
-            #[cfg(test)]
-            scope: stage.scope.clone(),
         })
     }
 }
@@ -185,14 +179,7 @@ impl Drop for StageCleanup {
             return;
         }
         if let Some(name) = self.path.file_name() {
-            #[cfg(test)]
-            let _checked = self.scope.as_ref().map(|scope| scope.enter());
-            let _ = remove_publish_stage(
-                &self.root,
-                name,
-                #[cfg(test)]
-                self.scope.as_ref().map(|_| self.path.as_path()),
-            );
+            let _ = remove_publish_stage(&self.root, name);
         }
     }
 }
@@ -229,8 +216,6 @@ impl SiteWriter {
     /// empty components, `.`, and `..` are refused; writing the same name
     /// twice returns `AlreadyExists`. Cost O(bytes).
     pub fn write(&mut self, rel: &str, bytes: &[u8]) -> Result<(), IoError> {
-        #[cfg(test)]
-        let _checked = self.stage.scope.as_ref().map(|scope| scope.enter());
         write_publish_stage_file(&self.stage, rel, bytes).map_err(IoError::from)?;
         self.files += 1;
         Ok(())
@@ -307,12 +292,7 @@ impl Store {
                 "store closed",
             )));
         }
-        let stage = reserve_publish_stage_at(
-            &parent,
-            #[cfg(test)]
-            false,
-        )
-        .map_err(failed)?;
+        let stage = reserve_publish_stage_at(StageParent::External(&parent)).map_err(failed)?;
         let _cleanup = StageCleanup::new(&stage).map_err(failed)?;
         let mut writer = SiteWriter { stage, files: 0 };
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| emit(&mut writer))) {
@@ -426,27 +406,18 @@ impl Store {
                     validate_leaf(folder)?;
                     let parent = self.graph.root.join("published-queries");
                     let parent = self.graph.ensure_write_target(&parent)?;
-                    #[cfg(test)]
-                    crate::model::assert_checked_target(&parent);
                     let out = parent.below(folder);
                     self.graph.create_folder_of(&out)?;
                     tine_files::directory_durability::sync_directory_entry(&self.graph.root)?;
-                    out.into_path()
+                    self.graph.ensure_write_target(&out)?
                 }
-                None => self.graph.root.join("publish"),
+                None => self
+                    .graph
+                    .ensure_write_target(&self.graph.root.join("publish"))?,
             };
-            self.graph.ensure_write_target(&out)?;
-            // The reserved sibling stage is bound to the same parent. RG7
-            // keeps that capability scope, independently of later leaf checks.
-            #[cfg(test)]
-            crate::model::assert_checked_target(&out);
-            #[cfg(test)]
-            self.graph.ensure_write_target(out.parent().unwrap())?;
-            let stage = reserve_publish_stage_at(
-                out.parent().unwrap(),
-                #[cfg(test)]
-                true,
-            )?;
+            let stage = reserve_publish_stage_at(StageParent::Graph(
+                &out.folder().expect("publish output inside graph root"),
+            ))?;
             Ok::<_, io::Error>((out, stage))
         })();
         let (out, stage) = setup.map_err(|cause| PublishFailed {
@@ -480,7 +451,7 @@ impl Store {
             previous_kept,
         })?;
         Ok(PublishReceipt {
-            site: out,
+            site: out.into_path(),
             files,
             previous_kept,
         })
@@ -588,7 +559,7 @@ fn query_publication_snapshot(store: &Store, folder: &str, max_bytes: u64) -> io
 }
 
 struct PublishRecovery {
-    path: PathBuf,
+    path: WriteTarget,
     dir: Dir,
 }
 
@@ -612,19 +583,22 @@ fn dir_identity(dir: &Dir, _path: &Path) -> io::Result<FileIdentity> {
 
 #[cfg(test)]
 fn reserve_publish_stage(graph: &Graph) -> io::Result<PublishStage> {
-    graph.ensure_write_target(&graph.root)?;
-    reserve_publish_stage_at(&graph.root, true)
+    reserve_publish_stage_at(StageParent::Graph(&graph.ensure_write_target(&graph.root)?))
 }
 
-fn reserve_publish_stage_at(
-    parent: &Path,
-    #[cfg(test)] graph_local: bool,
-) -> io::Result<PublishStage> {
+enum StageParent<'a> {
+    Graph(&'a WriteTarget),
+    External(&'a Path),
+}
+
+fn reserve_publish_stage_at(parent: StageParent<'_>) -> io::Result<PublishStage> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static SEQ: AtomicU64 = AtomicU64::new(0);
+    let parent: &Path = match parent {
+        StageParent::Graph(target) => target,
+        StageParent::External(path) => path,
+    };
     let root = Dir::open_ambient_dir(parent, ambient_authority())?;
-    #[cfg(test)]
-    let scope = graph_local.then(|| crate::model::write_target::CheckedScope::capture(parent));
     for _ in 0..128 {
         let name = format!(
             ".tine-publish-stage-{}-{}",
@@ -632,10 +606,6 @@ fn reserve_publish_stage_at(
             SEQ.fetch_add(1, Ordering::Relaxed)
         );
         let path = parent.join(&name);
-        #[cfg(test)]
-        if graph_local {
-            crate::model::assert_checked_target(&path);
-        }
         match root.create_dir(&name) {
             Ok(()) => {
                 let dir = root.open_dir(&name)?;
@@ -645,8 +615,6 @@ fn reserve_publish_stage_at(
                     root,
                     dir,
                     identity,
-                    #[cfg(test)]
-                    scope,
                 });
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -673,10 +641,6 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
             "static-publish output name must be one file",
         ));
     }
-    #[cfg(test)]
-    if stage.scope.is_some() {
-        crate::model::assert_checked_target(&stage.path.join(relative));
-    }
     publish_stage_write_race_hook(stage)?;
     // All generation is relative to the directory handle reserved above. A
     // rename plus symlink/junction replacement of the ambient stage pathname
@@ -687,10 +651,6 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
     {
-        #[cfg(test)]
-        if stage.scope.is_some() {
-            crate::model::assert_checked_target(&stage.path.join(parent));
-        }
         stage.dir.create_dir_all(parent)?;
     }
     let mut file = stage.dir.open_with(relative, &options)?;
@@ -706,15 +666,7 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
     Ok(())
 }
 
-fn remove_publish_stage(
-    root: &Dir,
-    name: &std::ffi::OsStr,
-    #[cfg(test)] graph_target: Option<&Path>,
-) -> io::Result<()> {
-    #[cfg(test)]
-    if let Some(target) = graph_target {
-        crate::model::assert_checked_target(target);
-    }
+fn remove_publish_stage(root: &Dir, name: &std::ffi::OsStr) -> io::Result<()> {
     root.remove_dir_all(name)
 }
 
@@ -776,10 +728,7 @@ fn reserve_publish_recovery(graph: &Graph, root: &Dir) -> io::Result<PublishReco
     use std::time::{SystemTime, UNIX_EPOCH};
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let recovery_rel = Path::new("logseq").join(".tine-trash").join("conflicts");
-    let recovery = graph.root.join(&recovery_rel);
-    graph.ensure_write_target(&recovery)?;
-    #[cfg(test)]
-    crate::model::assert_checked_target(&recovery);
+    let recovery = graph.ensure_write_target(&graph.root.join(&recovery_rel))?;
     root.create_dir_all(&recovery_rel)?;
     let recovery_root = root.open_dir(&recovery_rel)?;
     for rel in [
@@ -799,13 +748,11 @@ fn reserve_publish_recovery(graph: &Graph, root: &Dir) -> io::Result<PublishReco
             "{stamp}-{}__previous-publish",
             SEQ.fetch_add(1, Ordering::Relaxed)
         );
-        #[cfg(test)]
-        crate::model::assert_checked_target(&recovery.join(&name));
         match recovery_root.create_dir(&name) {
             Ok(()) => {
                 tine_files::directory_durability::sync_directory_entry(&recovery)?;
                 return Ok(PublishRecovery {
-                    path: recovery.join(&name),
+                    path: recovery.below(&name),
                     dir: recovery_root.open_dir(&name)?,
                 });
             }
@@ -946,61 +893,12 @@ fn rename_publish_entry(
     recovery: &PublishRecovery,
     name: &str,
 ) -> io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(&recovery.path.join(name));
     root.rename(leaf, &recovery.dir, name)
 }
 
 #[cfg(test)]
-mod rg7_tests {
+mod cleanup_tests {
     use super::*;
-    use crate::model::write_target::clear_checked_target;
-
-    #[test]
-    fn rg7_unchecked_publish_capability_mutations_panic_before_io() {
-        let dir = tempfile::tempdir().unwrap();
-        let graph = Graph::open(dir.path());
-        clear_checked_target();
-        assert!(std::panic::catch_unwind(|| reserve_publish_stage_at(dir.path(), true)).is_err());
-        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
-
-        let stage = reserve_publish_stage(&graph).unwrap();
-        for name in ["index.html", "app/nested.html"] {
-            clear_checked_target();
-            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                write_publish_stage_file(&stage, name, b"new")
-            }))
-            .is_err());
-            assert!(!stage.path.join(name).exists());
-        }
-        clear_checked_target();
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| remove_publish_stage(
-                &stage.root,
-                stage.path.file_name().unwrap(),
-                Some(&stage.path)
-            )))
-            .is_err()
-        );
-        assert!(stage.path.is_dir());
-
-        let recovery = reserve_publish_recovery(&graph, &stage.root).unwrap();
-        fs::create_dir(dir.path().join("publish")).unwrap();
-        for name in ["previous", "invalid-stage"] {
-            clear_checked_target();
-            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                rename_publish_entry(
-                    &stage.root,
-                    std::ffi::OsStr::new("publish"),
-                    &recovery,
-                    name,
-                )
-            }))
-            .is_err());
-            assert!(dir.path().join("publish").is_dir());
-            assert!(!recovery.path.join(name).exists());
-        }
-    }
 
     #[test]
     fn rg7_publish_cleanup_keeps_its_bound_scope_after_another_check() {

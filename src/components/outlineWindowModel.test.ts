@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createComputed, createRoot, createSignal, getOwner, type Owner } from "solid-js";
 import { resetStore } from "../document";
 import { editPages, setDoc, writeRaw, type Node } from "../document/model";
-import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
+import { createOutlineWindowGeometry, createOutlineWindowModel } from "../render/outlineWindowModel";
 import * as documentDoor from "../document";
 
 const row = (id: string, children: string[] = []): Node => ({
