@@ -94,9 +94,11 @@ pub(super) fn delete_old_snapshots(base: &std::path::Path, origin: &str) -> Resu
             .map_err(|e| e.to_string())?;
         }
         // Keep the lock inode: waiters may already have it open.
-        crate::device_io::sync_private_directory(&zip_base(&base)).map_err(|e| e.to_string())?;
+        tine_files::directory_durability::sync_private_directory(&zip_base(&base))
+            .map_err(|e| e.to_string())?;
         if base.exists() {
-            crate::device_io::sync_private_directory(&base).map_err(|e| e.to_string())?;
+            tine_files::directory_durability::sync_private_directory(&base)
+                .map_err(|e| e.to_string())?;
         }
         Ok(())
     })

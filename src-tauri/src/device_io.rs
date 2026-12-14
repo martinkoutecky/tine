@@ -4,9 +4,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use tine_files::atomic_file::atomic_write_new;
-use tine_files::directory_durability;
 use tine_files::no_replace::move_file_noreplace;
-use tine_files::regular_file::{read_app_text, read_bounded};
+use tine_files::regular_file::read_bounded;
 
 /// [`read_bounded`] for a caller-selected image; the caller enforces graph scope.
 pub(crate) fn read_regular_file_bounded(path: &Path, max: u64) -> Result<Vec<u8>, String> {
@@ -51,11 +50,12 @@ pub(crate) fn import_asset_from_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tine_files::directory_durability;
 
     #[test]
     fn namespace_sync_preserves_results_and_uses_the_private_windows_boundary() {
         let dir = tempfile::tempdir().unwrap();
-        sync_private_directory(dir.path()).unwrap();
+        directory_durability::sync_private_directory(dir.path()).unwrap();
         let missing = dir.path().join("missing");
         #[cfg(target_os = "windows")]
         {
@@ -63,7 +63,7 @@ mod tests {
             let before = store.diagnostics()["storage"]["windowsDirectoryFlush"]["apiFailed"]
                 .as_u64()
                 .unwrap();
-            sync_private_directory(&missing).unwrap();
+            directory_durability::sync_private_directory(&missing).unwrap();
             let after = store.diagnostics()["storage"]["windowsDirectoryFlush"]["apiFailed"]
                 .as_u64()
                 .unwrap();
@@ -81,7 +81,7 @@ mod tests {
         ))]
         {
             let expected = directory_durability::sync_directory_witness(&missing).unwrap_err();
-            let actual = sync_private_directory(&missing).unwrap_err();
+            let actual = directory_durability::sync_private_directory(&missing).unwrap_err();
             assert_eq!(actual.kind(), io::ErrorKind::NotFound);
             assert_eq!(actual.kind(), expected.kind());
             assert_eq!(actual.to_string(), expected.to_string());
@@ -116,55 +116,6 @@ mod tests {
             imported.read_exact(&mut b[..count]).unwrap();
             assert_eq!(&a[..count], &b[..count]);
         }
-    }
-
-    #[test]
-    fn atomic_update_retries_on_external_change_without_losing_it() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let path = dir.join("config.edn");
-        fs::write(&path, "{:base 1}\n").unwrap();
-        let lock = std::sync::Mutex::new(());
-        let injected = std::sync::atomic::AtomicBool::new(false);
-        atomic_update_with_hooks(
-            &path,
-            &lock,
-            |content| Ok(content.replace('}', " :mine 3}")),
-            |_| {
-                if !injected.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                    fs::write(&path, "{:base 1 :external 2}\n").unwrap();
-                }
-            },
-            |_| {},
-        )
-        .unwrap();
-        let final_content = fs::read_to_string(&path).unwrap();
-        assert!(final_content.contains(":external 2"));
-        assert!(final_content.contains(":mine 3"));
-    }
-
-    #[test]
-    fn atomic_update_absent_publish_preserves_a_concurrent_creator() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let path = dir.join("config.edn");
-        let lock = std::sync::Mutex::new(());
-        let injected = std::sync::atomic::AtomicBool::new(false);
-        atomic_update_with_hooks(
-            &path,
-            &lock,
-            |content| Ok(content.replace('}', " :mine 3}")),
-            |_| {},
-            |_| {
-                if !injected.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                    fs::write(&path, "{:external 2}\n").unwrap();
-                }
-            },
-        )
-        .unwrap();
-        let final_content = fs::read_to_string(&path).unwrap();
-        assert!(final_content.contains(":external 2"));
-        assert!(final_content.contains(":mine 3"));
     }
 
     #[cfg(unix)]
@@ -297,75 +248,6 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     tine_files::atomic_file::atomic_write(path, bytes)
 }
 
-/// Read–modify–write a small text file (config.edn, device settings) under a lock,
-/// committed via [`atomic_write`]. The ONE guarded path every settings writer goes
-/// through, so the discipline is uniform rather than re-derived per call site:
-///   - a MISSING file is the empty document `{}`, but any OTHER read error
-///     (permission, NFS stale handle, transient I/O) ABORTS — otherwise `edit` would
-///     rebuild the whole file from `{}` and destroy every other key (audit H2);
-///   - the `lock` serializes concurrent writers to the same logical file so a
-///     read-modify-write can't clobber a concurrent one (audit M1/M2);
-///   - `edit` returns the new full contents, or an `Err` to abort without writing;
-///   - the commit is atomic (temp + fsync + rename), so a crash can't truncate it.
-pub(crate) fn atomic_update(
-    path: &Path,
-    lock: &std::sync::Mutex<()>,
-    edit: impl Fn(&str) -> io::Result<String>,
-) -> io::Result<()> {
-    atomic_update_with_hooks(path, lock, edit, |_| {}, |_| {})
-}
-
-fn atomic_update_with_hooks(
-    path: &Path,
-    lock: &std::sync::Mutex<()>,
-    edit: impl Fn(&str) -> io::Result<String>,
-    before_recheck: impl Fn(usize),
-    before_publish: impl Fn(usize),
-) -> io::Result<()> {
-    let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    for attempt in 0..4 {
-        let baseline = match read_app_text(path) {
-            Ok(s) => Some(s),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e),
-        };
-        let next = edit(baseline.as_deref().unwrap_or("{}\n"))?;
-        // The supplied file lock serializes Tine writers; external editors and
-        // sync services do not take it. Re-read immediately before publish and retry the key-local edit on
-        // their new bytes instead of overwriting an external update with our stale
-        // full-file copy.
-        before_recheck(attempt);
-        let current = match read_app_text(path) {
-            Ok(s) => Some(s),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e),
-        };
-        if current != baseline {
-            continue;
-        }
-        before_publish(attempt);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let published = if baseline.is_none() {
-            atomic_write_new(path, next.as_bytes())
-        } else {
-            atomic_write(path, next.as_bytes())
-        };
-        match published {
-            Ok(()) => return Ok(()),
-            Err(error) if baseline.is_none() && error.kind() == io::ErrorKind::AlreadyExists => {
-                continue;
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::WouldBlock,
-        "config changed repeatedly during update",
-    ))
-}
-
 /// Copy regular files and directories; symlinks and special files are skipped
 /// (none of the allowlisted entries contains one, and following one could read
 /// outside the released dir).
@@ -396,20 +278,4 @@ pub(crate) fn publish_directory_entry(from: &Path, to: &Path) -> io::Result<()> 
 
 fn sync_dir(dir: &Path) -> io::Result<()> {
     tine_files::directory_durability::sync_directory_entry(dir)
-}
-
-/// App-data renames need a strong witness. Add Store's best-effort private
-/// flush on Windows; its graph witness is a no-op there. Linux, Android, macOS
-/// and iOS retain the witness classification and error text below: Store's
-/// private helper instead returns the original sync error on Unsupported.
-pub(crate) fn sync_private_directory(dir: &Path) -> io::Result<()> {
-    #[cfg(target_os = "windows")]
-    directory_durability::sync_private_directory(dir)?;
-    match directory_durability::sync_directory_witness(dir)? {
-        directory_durability::DirectoryWitness::Durable => Ok(()),
-        directory_durability::DirectoryWitness::Unsupported => Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            "device directory sync has no durability witness",
-        )),
-    }
 }

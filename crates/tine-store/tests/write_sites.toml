@@ -220,17 +220,7 @@ guard = ""
 test = "src-tauri/src/backup/restore.rs#l9_old_location_backups_restore_verified_bytes_without_rewriting_the_zip"
 oracle = false
 note = "Explicit confirmed removal of recognized snapshots in a revalidated old app-data namespace, under its backup lock. Keep the lock inode for existing waiters. No graph mutation."
-mutations = "device_io::sync_private_directory=2, fs::remove_dir_all=1, fs::remove_file=1"
-
-[[site]]
-file = "src-tauri/src/device_io.rs"
-fn = "sync_private_directory"
-domain = "primitive"
-guard = ""
-test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"
-oracle = false
-note = "App-data caller of the shared private Windows flush, followed by the existing directory witness; Unix Unsupported handling is unchanged. No new sync primitive or graph path."
-mutations = "directory_durability::sync_directory_witness=1, directory_durability::sync_private_directory=1"
+mutations = "directory_durability::sync_private_directory=2, fs::remove_dir_all=1, fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-files/src/root_binding.rs"
@@ -1490,7 +1480,7 @@ domain = "app"
 guard = ""
 test = ""
 oracle = false
-note = "GH #778: create the app-config parent directory for global.css handoff; file creation delegates to the existing global_save/device_io::atomic_update guarded writer. Rust owns the path."
+note = "GH #778: create the app-config parent directory for global.css handoff; file creation delegates to the existing global_save/atomic_file::atomic_update guarded writer. Rust owns the path."
 mutations = "fs::create_dir_all=1"
 
 [[site]]
@@ -1534,7 +1524,7 @@ note = "Caller-selected diagnostic log in application state; disposable and unsy
 mutations = "fs::create_dir_all=1"
 
 [[site]]
-file = "src-tauri/src/device_io.rs"
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "atomic_update_with_hooks"
 domain = "primitive"
 guard = ""
@@ -2045,13 +2035,13 @@ mutations = "atomic_write_private=1, fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/settings.rs"
-fn = "atomic_write_json_with_sync"
+fn = "publish_json"
 domain = "app"
 guard = ""
 test = ""
 oracle = false
-note = "Application settings/session state; temp+sync+rename and migration directory setup."
-mutations = ".create_new=1, .sync_all=1, .write=1, .write_all=1, OpenOptions::new=1, fs::create_dir_all=1, fs::remove_file=1, fs::rename=1"
+note = "Session and workspace JSON publication with separate directory sync outcome."
+mutations = ".publish=1, PreparedWrite::prepare=1, fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/settings.rs"
