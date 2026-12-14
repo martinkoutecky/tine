@@ -500,25 +500,22 @@ fn membership_keeps_the_exact_match_for_names_the_fold_empties() {
     assert!(!crate::asset_refs::is_live("  ", |n| empty_key.contains(n)));
 }
 
-/// The parse prefilter reads each line a bounded number of times: a closer
-/// is never searched for past its line, so a long block of unclosed `[[`,
-/// `{{` or `](<` lines costs O(text bytes) (second review, B3). Counts the
-/// bytes handed to the closer searches.
 #[test]
-fn the_destination_prefilter_never_searches_past_a_line() {
-    use crate::asset_refs::PREFILTER_SEARCHED;
+fn liveness_parses_admitted_text_once_per_format() {
+    use crate::asset_refs::INLINE_PARSES;
+    let parses = |text: &str| {
+        INLINE_PARSES.with(|n| n.set([0; 2]));
+        crate::asset_refs::collect_live_asset_refs(text, &mut HashSet::new());
+        INLINE_PARSES.with(|n| n.get())
+    };
     for unit in ["[[a\n", "{{a\n", "[x](<a\n"] {
         let text = unit.repeat(4096);
-        PREFILTER_SEARCHED.with(|n| n.set(0));
-        let mut live = HashSet::new();
-        crate::asset_refs::collect_live_asset_refs(&text, &mut live);
-        let searched = PREFILTER_SEARCHED.with(|n| n.get());
-        assert!(
-            searched <= 2 * text.len(),
-            "{unit:?}: searched {searched} bytes of {}",
-            text.len()
-        );
+        assert_eq!(parses(&text), [0, 0]);
+        assert_eq!(parses(&format!("{text}.")), [1, 1]);
     }
+    assert_eq!(parses("file://a%2Epdf"), [1, 1]);
+    assert_eq!(parses("assets/x"), [1, 1]);
+    assert_eq!(parses("<img src=\"&#97;ssets/x\">"), [0, 0]);
 }
 
 /// The `file-path` read costs one block parse per format per text that holds

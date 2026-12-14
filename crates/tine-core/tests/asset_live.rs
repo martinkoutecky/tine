@@ -91,7 +91,19 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                     };
                     local_target(Destination::Link { url }, origin)
                 }
-                Inline::Macro { args, .. } if !args.is_empty() => {
+                // PDF macros use argument widening, not the img owner route.
+                Inline::Macro { name, args, .. } if name == "pdf" => {
+                    for arg in args {
+                        let basename = arg.trim().rsplit('/').next().unwrap();
+                        if !basename.is_empty() && !is_live(basename, |key| set.contains(key)) {
+                            failures.push(format!("{format} {text:?} lost {basename:?}"));
+                        }
+                    }
+                    continue;
+                }
+                Inline::Macro { name, args, .. }
+                    if tine_text::render::builtin_macro(&name) == "img" && !args.is_empty() =>
+                {
                     local_target(Destination::Text(&args[0]), Origin::ImgMacro)
                 }
                 _ => continue,
@@ -163,6 +175,68 @@ fn isolated_destinations_keep_owner_assets() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn reader_assets_survive_ambiguous_spans() {
+    let mut failures = Vec::new();
+    for text in [
+        "[x](my part#2.pdf)",
+        "![x](\ta?b.PdF#page=2)",
+        "[x](a %23.PdF#page=2)",
+        "[[ [x](part#2.pdf)",
+        "file://a.pdf",
+        "file://a%2Epdf",
+        "![x](dir#2/doc.p%64f#page=2)",
+        "{{img a#b.p%64f#page=2}}",
+    ] {
+        assert!(!missing(text, &BTreeSet::new()).is_empty(), "{text:?}");
+        failures.extend(missing(text, &live(text)));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn widening_keeps_html_entities_and_pdf_macro_arguments() {
+    for (text, name) in [
+        ("<img src=\"&#97;ssets/x\">", "x"),
+        ("{{pdf a.pdf}}", "a.pdf"),
+    ] {
+        let kept = live(text);
+        assert!(is_live(name, |key| kept.contains(key)), "{text}");
+    }
+}
+
+#[test]
+fn generated_destinations_keep_owner_assets() {
+    fn check(stem: &str) {
+        for ext in [".pdf", ".PdF", ".png", ".p%64f"] {
+            for tail in ["#page=2", "?x=1", ""] {
+                let d = format!("{stem}{ext}{tail}");
+                let mut inputs = forms(&d);
+                inputs.extend([
+                    format!("[x](<{d}>)"),
+                    format!("file://{d}"),
+                    format!("{{{{pdf {d}}}}}"),
+                ]);
+                for input in inputs {
+                    for prefix in ["", "[[ ", "]( ", "{{ ", "[[\n", "](\n", "{{\n"] {
+                        let text = format!("{prefix}{input}");
+                        let failures = missing(&text, &live(&text));
+                        assert!(failures.is_empty(), "{}", failures.join("\n"));
+                    }
+                }
+            }
+        }
+        if stem.len() < 3 {
+            for c in ['a', ' ', '\t', '#', '?', '%', '.'] {
+                check(&format!("{stem}{c}"));
+            }
+        }
+    }
+    for stem in ["", "dir#2/doc", "dir?2/a#b"] {
+        check(stem);
+    }
 }
 
 #[test]

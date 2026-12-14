@@ -17,9 +17,7 @@
 
 use std::collections::HashSet;
 
-use crate::local_target::{
-    before_suffix, local_target, org_media, Destination, LocalTarget, OrgMedia, Origin, Pdf,
-};
+use crate::local_target::{before_suffix, local_target, Destination, LocalTarget, Origin, Pdf};
 use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
@@ -28,8 +26,8 @@ use tine_text::editor_text::{is_js_whitespace, js_trim};
 
 #[cfg(test)]
 thread_local! {
-    /// Bytes the prefilter's closer searches were handed (a cost test's count).
-    pub(crate) static PREFILTER_SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Inline parser calls by format (Markdown, Org).
+    pub(crate) static INLINE_PARSES: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
     /// Block parses the `file-path` read made (a cost test's count).
     pub(crate) static PROPERTY_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -62,16 +60,19 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
 /// views. `into` receives L, the [`live_key`] of every name in L', and each
 /// name whose key is empty as written, so a directory entry is live when
 /// [`is_live`] says so. O(text bytes): one inline parse per format serving
-/// all three answers, skipped unless the text names an `assets` folder, holds
-/// a destination with a dot or an escape, or a Hiccup escape; one block parse
+/// all three answers for texts with an `assets` folder, a dot, a percent
+/// sign or a Hiccup escape. Text widening also covers HTML entities. One block parse
 /// per format when the text holds `file-path` in any case.
 pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
     let has = |needle: &str| memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some();
     let folder = names_assets_folder(text);
     let hiccup = has("[:") && has("\\u");
     let property = text.contains(':') && contains_folded(text, &FILE_PATH);
-    let escaped = text.contains('%') || (text.contains('<') && text.contains('&'));
-    let parse = folder || hiccup || may_have_dotted_destination(text);
+    // A PDF basename needs a literal or encoded dot. Only the parsers
+    // know where a destination starts and ends.
+    let percent = text.contains('%');
+    let escaped = percent || (text.contains('<') && text.contains('&'));
+    let parse = folder || hiccup || text.contains('.') || percent;
     if !(parse || property || escaped) {
         return;
     }
@@ -100,65 +101,6 @@ pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
         };
     }
     into.extend(live);
-}
-
-/// The parse prefilter for the basename rule: whether some destination span
-/// (to its closer, whitespace for `](`, or line end) can name a file by its
-/// basename: a `{{…}}` or non-web `](…)` one holding a `.` or `%`, or a
-/// `[[…]]` one escaped, naming a PDF or read by the owner as a bare Org image
-/// (any other is a page). A necessary condition only. A closer is searched
-/// for within its line only, and spans never overlap, so O(text bytes).
-pub(crate) fn may_have_dotted_destination(text: &str) -> bool {
-    fn until<'a>(tail: &'a [u8], close: &[u8]) -> &'a [u8] {
-        let line = &tail[..memchr::memchr(b'\n', tail).unwrap_or(tail.len())];
-        count!(PREFILTER_SEARCHED, line.len());
-        &line[..memchr::memmem::find(line, close).unwrap_or(line.len())]
-    }
-    fn web(dest: &[u8]) -> bool {
-        let scheme = dest.iter().take_while(|c| c.is_ascii_alphabetic()).count();
-        scheme > 1
-            && dest[scheme..].starts_with(b"://")
-            && !dest[..scheme].eq_ignore_ascii_case(b"file")
-    }
-    let b = text.as_bytes();
-    let mut at = 0;
-    while let Some(i) = b
-        .get(at..)
-        .and_then(|rest| memchr::memchr3(b'[', b'{', b']', rest))
-    {
-        let start = at + i;
-        let rest = &b[start..];
-        let span = match rest {
-            [b'[', b'[', tail @ ..] => Some(until(tail, b"]]")),
-            [b'{', b'{', tail @ ..] => Some(until(tail, b"}}")),
-            [b']', b'(', b'<', tail @ ..] => Some(until(tail, b">")),
-            [b']', b'(', tail @ ..] if !web(tail) => {
-                let end = tail
-                    .iter()
-                    .position(|c| c.is_ascii_whitespace())
-                    .unwrap_or(tail.len());
-                Some(&tail[..end])
-            }
-            _ => None,
-        };
-        // A `[[…]]` destination is a page unless the owner reads it as a
-        // bare Org image, or it names a PDF.
-        let named = |span: &[u8]| {
-            if rest.starts_with(b"[[") {
-                let dest = String::from_utf8_lossy(until(span, b"]["));
-                let media = |s| !matches!(org_media(s), OrgMedia::Other);
-                let prefix = before_suffix(&dest);
-                return dest.contains('%') || media(&dest) || (prefix != dest && media(prefix));
-            }
-            span.iter().any(|&c| c == b'.' || c == b'%')
-        };
-        match span {
-            Some(span) if named(span) => return true,
-            Some(span) => at = start + 2 + span.len(),
-            None => at = start + 1,
-        }
-    }
-    false
 }
 
 /// The key liveness compares a directory entry by: the file-name fold
@@ -313,6 +255,12 @@ fn collect(
     // Preambles carry no format argument. Both parsers may conservatively add
     // accepted targets; neither removes a target recognized by the other.
     for format in ["md", "org"] {
+        #[cfg(test)]
+        INLINE_PARSES.with(|counts| {
+            let mut n = counts.get();
+            n[usize::from(format == "org")] += 1;
+            counts.set(n);
+        });
         if let Some(nodes) = tine_text::bound::parse_inline_bounded(text, format) {
             if let Some(into) = collected.as_deref_mut() {
                 links(&nodes, into);

@@ -235,9 +235,7 @@ pub fn local_target(dest: Destination<'_>, origin: Origin) -> LocalTarget {
             Url::BlockRef { v } => return LocalTarget::of(Route::BlockRef { id: v.clone() }),
             // OG `show-link?`: a bare Org reference to an asset or media file
             // is an image, so a file rather than a page.
-            Url::PageRef { v }
-                if origin == Origin::OrgBare && matches!(org_media(v), OrgMedia::Image) =>
-            {
+            Url::PageRef { v } if origin == Origin::OrgBare && org_bare_image(v) => {
                 (v.clone(), false)
             }
             // Design: a bare Org drive link names the drive file, not a page.
@@ -582,15 +580,7 @@ fn page_icon(value: &str) -> LocalTarget {
     }
 }
 
-pub(crate) enum OrgMedia {
-    Image,
-    Pdf,
-    Other,
-}
-
-/// Bare Org images and possible PDF links share the resolved extension.
-/// A PDF is never a bare image, but can open an asset by basename. O(bytes).
-pub(crate) fn org_media(target: &str) -> OrgMedia {
+fn org_bare_image(target: &str) -> bool {
     let lead = target
         .bytes()
         .take_while(|b| matches!(b, b'.' | b'/'))
@@ -607,15 +597,11 @@ pub(crate) fn org_media(target: &str) -> OrgMedia {
         &local_path
     };
     if is_pdf(path) {
-        return OrgMedia::Pdf;
+        return false;
     }
     let ext = extension(path);
     let has = |list: &[&str]| list.iter().any(|known| known.eq_ignore_ascii_case(ext));
-    if (local || has(OG_ORG_MEDIA)) && !has(&["mp4", "ogg", "webm"]) {
-        OrgMedia::Image
-    } else {
-        OrgMedia::Other
-    }
+    (local || has(OG_ORG_MEDIA)) && !has(&["mp4", "ogg", "webm"])
 }
 
 const OG_ORG_MEDIA: &[&str] = &[
