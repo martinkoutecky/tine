@@ -41,9 +41,9 @@ type MergeArgs<K extends keyof Commands> = Args<K> & {
   decisions: Record<string, MergeDecision>;
   preChoice: "mine" | "theirs" | "union";
 };
-export type SyncConflictArgs = MergeArgs<"resolve_sync_conflict">;
-export type DuplicateConflictArgs = MergeArgs<"resolve_duplicate_journal_day">;
-export type MarkerConflictArgs = MergeArgs<"resolve_vcs_marker_conflict">;
+type SyncConflictArgs = MergeArgs<"resolve_sync_conflict">;
+type DuplicateConflictArgs = MergeArgs<"resolve_duplicate_journal_day">;
+type MarkerConflictArgs = MergeArgs<"resolve_vcs_marker_conflict">;
 type LiveConflictArgs = MergeArgs<"merge_live_conflict">;
 type CommandResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
 type GraphReadResult<K extends keyof Commands> = Promise<WindowRead<Commands[K]["result"]>>;

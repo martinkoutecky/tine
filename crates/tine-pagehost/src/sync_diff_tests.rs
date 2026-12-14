@@ -306,7 +306,11 @@ fn table(rows: &[DiffRow]) -> Vec<(RowKind, Option<Diff3Verdict>, Option<String>
     let mut out = Vec::new();
     fn rec(rows: &[DiffRow], out: &mut Vec<(RowKind, Option<Diff3Verdict>, Option<String>)>) {
         for r in rows {
-            out.push((r.kind, r.verdict, r.suggestion.clone()));
+            out.push((
+                r.kind,
+                r.verdict,
+                serde_json::json!(r.suggestion).as_str().map(str::to_owned),
+            ));
             rec(&r.children, out);
         }
     }
@@ -542,7 +546,7 @@ fn diff3_disjoint_edits_offer_a_merged_body() {
     let row = &d.rows[0];
     assert_eq!(row.kind, RowKind::Modified);
     assert_eq!(row.verdict, Some(Diff3Verdict::BothChanged));
-    assert_eq!(row.suggestion.as_deref(), Some("merged"));
+    assert_eq!(serde_json::json!(row.suggestion).as_str(), Some("merged"));
     let proposal = row.merged.as_ref().expect("a merged proposal");
     assert_eq!(proposal.source, MergedSource::Computed);
     assert!(
@@ -609,7 +613,10 @@ fn diff3_one_sided_rows_keep_their_side_suggestion() {
     let base = parse(&format!("- Desktop 5\n{ID}"));
     let mine = parse(&format!("- Desktop\n{ID}"));
     let d = diff3_docs(&base, &mine, &base);
-    assert_eq!(d.rows[0].suggestion.as_deref(), Some("mine"));
+    assert_eq!(
+        serde_json::json!(d.rows[0].suggestion).as_str(),
+        Some("mine")
+    );
     assert!(d.rows[0].merged.is_none());
 }
 
@@ -756,7 +763,10 @@ fn merge3_applies_the_merged_body_and_honors_child_decisions() {
         "- Desktop 5 kk\n{ID}\t- the child line THERE\n\t\tid:: aaaaaaaa-0000-0000-0000-0000000000cd\n"
     ));
     let d = diff3_docs(&base, &mine, &theirs);
-    assert_eq!(d.rows[0].suggestion.as_deref(), Some("merged"));
+    assert_eq!(
+        serde_json::json!(d.rows[0].suggestion).as_str(),
+        Some("merged")
+    );
     let dec = HashMap::from([
         ("0".to_string(), "merged".to_string()),
         ("0.0".to_string(), "theirs".to_string()),
@@ -864,7 +874,7 @@ fn diff3_offers_the_artifact_where_the_computed_merge_declines() {
     // The verdict is untouched — the artifact fills a conflict, it never
     // reclassifies one.
     assert_eq!(row.verdict, Some(Diff3Verdict::BothChanged));
-    assert_eq!(row.suggestion.as_deref(), Some("merged"));
+    assert_eq!(serde_json::json!(row.suggestion).as_str(), Some("merged"));
     let proposal = row.merged.as_ref().expect("an artifact proposal");
     assert_eq!(proposal.source, MergedSource::Artifact);
     assert!(proposal.text.starts_with("the quick brown fox leapt"));
@@ -1424,7 +1434,10 @@ fn opening_decisions(rows: &[DiffRow], out: &mut HashMap<String, String>) {
         if r.kind != RowKind::Unchanged {
             out.insert(
                 r.id.clone(),
-                r.suggestion.clone().unwrap_or_else(|| no_loss.to_owned()),
+                serde_json::json!(r.suggestion)
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| no_loss.to_owned()),
             );
         }
         opening_decisions(&r.children, out);

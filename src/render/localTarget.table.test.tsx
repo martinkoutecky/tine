@@ -240,3 +240,43 @@ describe("AssetName is made only by the owner's wrapper", () => {
     expect(name).toBe("photo.png");
   });
 });
+
+describe("Markdown asset paths end before a raw query or fragment", () => {
+  for (const [tail, page] of [["#page=2", 2], ["?x=1", undefined], ["?x=1#page=2", 2],
+    ["#page=0", undefined], ["#page=2x", undefined], ["?next=/a.jpg", undefined]] as const) {
+    it.each(["doc", "part%232"])("opens %s.pdf once at the requested page for " + tail, (stem) => {
+      const file = decodeURIComponent(stem) + ".pdf";
+      const dest = "../assets/" + stem + ".pdf" + tail;
+      const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+      const host = document.createElement("div");
+      document.body.append(host);
+      const dispose = render(() => <InlineText text={`![Paper](${dest})`} format="md" />, host);
+      try {
+        host.querySelector("a")!.click();
+        expect(open).toHaveBeenCalledOnce();
+        expect(open.mock.calls[0][0]).toBe(file);
+        expect(open.mock.calls[0][1]).toBe("Paper");
+        expect(open.mock.calls[0][2]).toBe(page);
+        expect(localTarget({ text: dest }, "md-embed").pdf).toEqual({ kind: "asset_reader", name: file });
+      } finally { dispose(); }
+    });
+  }
+  it("uses the basename for an unlabelled bare PDF and keeps its page", () => {
+    const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispose = render(() => <InlineText text="![](doc.pdf#page=2)" format="md" />, host);
+    try {
+      const link = host.querySelector("a")!;
+      expect(link.textContent).toContain("doc.pdf");
+      expect(link.textContent).not.toContain("#page");
+      link.click();
+      expect(open).toHaveBeenCalledWith("doc.pdf", "doc.pdf", 2);
+    } finally { dispose(); }
+  });
+
+  it.each(["#page=2", "?x=1", "?x=1#page=2"])("opens a non-PDF file with %s", async tail => {
+    const source = `[File](../assets/part%232.txt${tail})`;
+    expect(await rendered({ ...rows[0], source, format: "md", origin: "md-link" })).toBe("attachment:part#2.txt");
+  });
+});

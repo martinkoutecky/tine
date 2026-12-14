@@ -1,5 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
+import type { AppPlatform, Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
@@ -668,7 +668,7 @@ export function App(): JSX.Element {
     let disposed = false;
     let uninstall: () => void = () => {};
     void (async () => {
-      let native: Owned<"android" | "ios" | "desktop">;
+      let native: Owned<AppPlatform>;
       try {
         native = await readOwned(ownedWhen(() => !disposed), backend().appPlatform());
       } catch {

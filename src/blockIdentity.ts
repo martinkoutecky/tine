@@ -2,7 +2,7 @@ import type { BlockDto, Format } from "./types";
 import { blockRegions, type BlockIdentityFacts } from "./render/parse";
 import { knownIdentityAbsent } from "./render/facets";
 
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isBlockRefUuid(id: string): boolean {
   return UUID_RE.test(id);

@@ -10,7 +10,7 @@ import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../render/parse";
 
 export { existingBlockId } from "../../blockIdentity";
-import { blockDtoExternalId, existingBlockId, isBlockRefUuid, UUID_RE } from "../../blockIdentity";
+import { blockDtoExternalId, existingBlockId, isBlockRefUuid } from "../../blockIdentity";
 
 /** The identity other blocks and persisted UI state must use for a loaded node.
  * A freshly-created node keeps its transient `b…` store key for the whole live
@@ -180,7 +180,7 @@ export function blockRef(id: string): LoadedBlockRef {
   };
 }
 
-export { UUID_RE, isBlockRefUuid };
+export { isBlockRefUuid };
 
 /** Stamp exactly `committed`, flush, and return the stamped id once it is on
  * disk. A block that already carries a different id resolves null. */

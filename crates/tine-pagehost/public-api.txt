@@ -257,6 +257,23 @@ impl serde_core::ser::Serialize for tine_pagehost::sync_diff::RowKind
 pub fn tine_pagehost::sync_diff::RowKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::RowKind
 pub fn tine_pagehost::sync_diff::RowKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_pagehost::sync_diff::Suggestion
+pub tine_pagehost::sync_diff::Suggestion::Merged
+pub tine_pagehost::sync_diff::Suggestion::Mine
+pub tine_pagehost::sync_diff::Suggestion::Theirs
+impl core::clone::Clone for tine_pagehost::sync_diff::Suggestion
+pub fn tine_pagehost::sync_diff::Suggestion::clone(&self) -> tine_pagehost::sync_diff::Suggestion
+impl core::cmp::Eq for tine_pagehost::sync_diff::Suggestion
+impl core::cmp::PartialEq for tine_pagehost::sync_diff::Suggestion
+pub fn tine_pagehost::sync_diff::Suggestion::eq(&self, &tine_pagehost::sync_diff::Suggestion) -> bool
+impl core::fmt::Debug for tine_pagehost::sync_diff::Suggestion
+pub fn tine_pagehost::sync_diff::Suggestion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_pagehost::sync_diff::Suggestion
+impl core::marker::StructuralPartialEq for tine_pagehost::sync_diff::Suggestion
+impl serde_core::ser::Serialize for tine_pagehost::sync_diff::Suggestion
+pub fn tine_pagehost::sync_diff::Suggestion::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::Suggestion
+pub fn tine_pagehost::sync_diff::Suggestion::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_pagehost::sync_diff::BlockView
 pub tine_pagehost::sync_diff::BlockView::child_count: usize
 pub tine_pagehost::sync_diff::BlockView::text: alloc::string::String
@@ -275,7 +292,7 @@ pub tine_pagehost::sync_diff::DiffRow::id: alloc::string::String
 pub tine_pagehost::sync_diff::DiffRow::kind: tine_pagehost::sync_diff::RowKind
 pub tine_pagehost::sync_diff::DiffRow::merged: core::option::Option<tine_pagehost::sync_diff::MergedProposal>
 pub tine_pagehost::sync_diff::DiffRow::mine: core::option::Option<tine_pagehost::sync_diff::BlockView>
-pub tine_pagehost::sync_diff::DiffRow::suggestion: core::option::Option<alloc::string::String>
+pub tine_pagehost::sync_diff::DiffRow::suggestion: core::option::Option<tine_pagehost::sync_diff::Suggestion>
 pub tine_pagehost::sync_diff::DiffRow::theirs: core::option::Option<tine_pagehost::sync_diff::BlockView>
 pub tine_pagehost::sync_diff::DiffRow::verdict: core::option::Option<tine_pagehost::sync_diff::Diff3Verdict>
 impl core::clone::Clone for tine_pagehost::sync_diff::DiffRow

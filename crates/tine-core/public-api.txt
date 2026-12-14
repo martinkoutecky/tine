@@ -393,6 +393,7 @@ pub fn tine_core::local_target::LocalTarget::eq(&self, &tine_core::local_target:
 impl core::fmt::Debug for tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::LocalTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::local_target::LocalTarget
+pub const tine_core::local_target::ASSET_TAIL: [char; 2]
 pub fn tine_core::local_target::asset_rel_path(&str) -> core::option::Option<alloc::string::String>
 pub fn tine_core::local_target::complex_destination(&str, &str) -> alloc::string::String
 pub fn tine_core::local_target::local_target(tine_core::local_target::Destination<'_>, tine_core::local_target::Origin) -> tine_core::local_target::LocalTarget

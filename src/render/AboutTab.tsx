@@ -1,3 +1,4 @@
+import type { AppPlatform } from "../ipc.gen";
 import { settingLabel, settingAttributes } from "../components/settingsField";
 import { settings } from "../components/settingDefinitions";
 // About: build/project information and device-local update controls.
@@ -53,7 +54,7 @@ export function AboutTab(): JSX.Element {
   // The package manager that built this copy (TINE_PACKAGED_BY, tine#187).
   const [packager, setPackager] = createSignal<string | null>(null);
   const updatesManaged = () => storeManaged() || packager() !== null;
-  const [nativePlatform, setNativePlatform] = createSignal<"loading" | "desktop" | "android" | "ios" | "unavailable">(
+  const [nativePlatform, setNativePlatform] = createSignal<"loading" | AppPlatform | "unavailable">(
     isTauri() ? "loading" : "unavailable"
   );
 

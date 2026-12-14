@@ -1,6 +1,6 @@
 const MAX_CLIPBOARD_FILES: usize = 32;
 use crate::state::{slot_for_context, GraphContext};
-use tine_ops::assets::ASSET_INGRESS_MAX_BYTES;
+use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB};
 
 /// Resolve through the same Store containment gate used by asset openers.
 /// Only a graph-relative asset name crosses IPC; never trust an image src path.
@@ -651,8 +651,7 @@ fn clipboard_request_bytes(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, Str
     let check_len = |len: usize| {
         if len == 0 || len > ASSET_INGRESS_MAX_BYTES {
             return Err(format!(
-                "image is empty or exceeds {} MiB clipboard limit",
-                ASSET_INGRESS_MAX_BYTES >> 20
+                "image is empty or exceeds {ASSET_INGRESS_MAX_MIB} MiB clipboard limit"
             ));
         }
         Ok(())

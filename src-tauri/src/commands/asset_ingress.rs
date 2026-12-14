@@ -23,7 +23,7 @@ fn decoded_base64_len(input: &str) -> Option<usize> {
 
 pub(crate) fn decode_asset_b64(b64: &str) -> Result<Vec<u8>, String> {
     use base64::Engine;
-    let mib = ASSET_INGRESS_MAX_BYTES >> 20;
+    let mib = tine_ops::assets::ASSET_INGRESS_MAX_MIB;
     let too_large = || format!("asset payload exceeds {mib} MiB ingress limit");
     let max_encoded = ASSET_INGRESS_MAX_BYTES.div_ceil(3) * 4;
     if b64.len() > max_encoded

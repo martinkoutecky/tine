@@ -17,7 +17,7 @@
 
 use std::collections::HashSet;
 
-use crate::local_target::{local_target, Destination, LocalTarget, Origin};
+use crate::local_target::{before_suffix, local_target, Destination, LocalTarget, Origin};
 use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
@@ -576,11 +576,6 @@ fn insert_tail(tail: &str, into: &mut HashSet<String>) {
             }
         }
     }
-}
-
-/// The text before the first `?` or `#`.
-fn before_suffix(s: &str) -> &str {
-    s.find(['?', '#']).map_or(s, |i| &s[..i])
 }
 
 /// `%5C` (any case) read as `/`.

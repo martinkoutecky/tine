@@ -346,7 +346,7 @@ fn resolving_markers_can_apply_a_confirmed_merged_body() {
         .iter()
         .find(|r| r.merged.is_some())
         .expect("a merged proposal");
-    assert_eq!(row.suggestion.as_deref(), Some("merged"));
+    assert_eq!(serde_json::json!(row.suggestion).as_str(), Some("merged"));
     assert_eq!(
         row.merged.as_ref().unwrap().text,
         "the shared desktop machine label kk"

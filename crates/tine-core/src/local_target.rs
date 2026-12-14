@@ -342,6 +342,19 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
             href: dest.to_owned(),
         });
     }
+    let path = if matches!(origin, Origin::MdLink | Origin::MdEmbed)
+        && decision == SchemeRoute::Relative
+    {
+        before_suffix(text)
+    } else {
+        text
+    };
+    let attachment = (decision == SchemeRoute::Relative)
+        .then(|| attachment_name(path))
+        .flatten();
+    if attachment.is_some() || (!path.contains(['/', '\\']) && is_pdf(path)) {
+        text = path;
+    }
     let decoded = decode_once(text).replace('\\', "/");
     let mut target = if is_drive(&decoded) {
         if decoded.as_bytes().get(2) != Some(&b'/') {
@@ -351,10 +364,7 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
         LocalTarget::of(Route::Drive {
             path: normalize_drive(&decoded),
         })
-    } else if let Some(name) = matches!(decision, SchemeRoute::Relative)
-        .then(|| attachment_name(text))
-        .flatten()
-    {
+    } else if let Some(name) = attachment {
         let pdf = is_pdf(&name.0).then(|| Pdf::AssetReader { name: name.clone() });
         let mut target = LocalTarget::of(Route::Attachment { name });
         target.pdf = pdf;
@@ -416,7 +426,7 @@ fn file_url(url: &str, origin: Origin) -> LocalTarget {
     // A `file://` URL names a PDF when its path ends in `.pdf` and it carries
     // no query or fragment (no URL parser: it would double the wasm module).
     let pdf = after_file_slashes(url).is_some()
-        && query_start(url) == url.len()
+        && before_suffix(url) == url
         && !url.contains("%00")
         && is_pdf(&percent_decode(url));
     if origin.opens_pdf_reader() && pdf {
@@ -585,14 +595,15 @@ const OG_ORG_MEDIA: &[&str] = &[
 ];
 /// The extension, ignoring a `?`/`#` tail. O(bytes).
 fn ext_of(name: &str) -> &str {
-    extension(name.get(..query_start(name)).unwrap_or_default())
+    extension(before_suffix(name))
 }
 
-/// Where a URL's query or fragment starts (the length when it has neither).
-fn query_start(url: &str) -> usize {
-    url.bytes()
-        .position(|b| b == b'?' || b == b'#')
-        .unwrap_or(url.len())
+/// Raw URL delimiters shared with parser-independent media classification.
+pub const ASSET_TAIL: [char; 2] = ['?', '#'];
+
+/// Split before decoding so escaped delimiters remain filename characters.
+pub(crate) fn before_suffix(url: &str) -> &str {
+    url.split(ASSET_TAIL).next().unwrap_or_default()
 }
 
 fn extension(name: &str) -> &str {

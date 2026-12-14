@@ -323,7 +323,7 @@ verdict?: Diff3Verdict,
  * `"merged"` (see [`DiffRow::merged`]).
  * Never auto-applied — the UI only pre-selects it for the user to confirm.
  */
-suggestion?: "mine" | "theirs" | "merged", 
+suggestion?: Suggestion, 
 /**
  * A merged body proposed for a `BothChanged` row: composed from two
  * disjoint edits of one unambiguous base, or lifted from a merge tool's
@@ -1942,6 +1942,7 @@ modified: number,
  * What the click must still find: the lock's size and times.
  */
 token: string, };
+export type Suggestion = "mine" | "theirs" | "merged";
 export type SyncConflict = { 
 /**
  * Graph-root-relative path of the conflict copy file.

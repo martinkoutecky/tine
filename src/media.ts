@@ -7,6 +7,7 @@ import { assetNameFormat } from "./assetSettings";
 import type { Format } from "./types";
 
 import { appNow } from "./journal";
+import { ASSET_TAIL } from "./render/wasm/lsdoc_wasm_bytes";
 import { asset_rel_path } from "./render/wasm/lsdoc_wasm.js";
 // Image extensions Tine renders as <img> (unchanged from the prior inline check).
 export const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
@@ -18,9 +19,14 @@ export const AUDIO_EXTS = ["mp3", "ogg", "oga", "wav", "m4a", "flac", "wma", "aa
 
 export type MediaKind = "image" | "video" | "audio";
 
+/** Raw path before the first query or fragment. O(destination bytes), before URL decoding. */
+export function mediaPath(dest: string): string {
+  return dest.split(ASSET_TAIL, 1)[0];
+}
+
 /** Lowercased extension (no dot) of a filename or URL, ignoring any `?`/`#` tail. */
 export function extOf(nameOrUrl: string): string {
-  const q = nameOrUrl.split(/[?#]/)[0];
+  const q = mediaPath(nameOrUrl);
   const dot = q.lastIndexOf(".");
   return dot >= 0 ? q.slice(dot + 1).toLowerCase() : "";
 }

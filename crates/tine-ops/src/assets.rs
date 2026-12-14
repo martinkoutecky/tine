@@ -20,7 +20,8 @@ const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.
 const MIB: usize = 1024 * 1024;
 
 /// Inclusive byte ceiling for buffered ingress, clipboard images and local image reads.
-pub const ASSET_INGRESS_MAX_BYTES: usize = 64 * MIB;
+pub const ASSET_INGRESS_MAX_MIB: usize = 64;
+pub const ASSET_INGRESS_MAX_BYTES: usize = ASSET_INGRESS_MAX_MIB * MIB;
 /// Inclusive byte ceiling for the JPEG file handed off by native photo capture.
 pub const MAX_PHOTO_BYTES: u64 = 64 * MIB as u64;
 /// Inclusive byte ceiling for encoded voice recordings.

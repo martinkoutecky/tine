@@ -98,14 +98,17 @@ fn external(root: &Path, text: &str) {
 
 fn preselected(rows: &[DiffRow], out: &mut HashMap<String, String>) {
     for row in rows {
-        let choice = row.suggestion.clone().unwrap_or_else(|| {
-            if row.kind == RowKind::Unchanged {
-                "mine"
-            } else {
-                "both"
-            }
-            .to_owned()
-        });
+        let choice = serde_json::json!(row.suggestion)
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                if row.kind == RowKind::Unchanged {
+                    "mine"
+                } else {
+                    "both"
+                }
+                .to_owned()
+            });
         out.insert(row.id.clone(), choice);
         preselected(&row.children, out);
     }

@@ -10,7 +10,7 @@ import { t } from "../i18n";
 // depth cap must render without a component per nesting level (I-22).
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import type { MergeDecision } from "../types";
-import type { DiffRow, MergedProposal, RowKind } from "../ipc.gen";
+import type { DiffRow, MergedProposal, RowKind, Suggestion } from "../ipc.gen";
 
 import { appNow } from "../journal";
 /** Why this body is on offer. The two sources carry different guarantees:
@@ -194,7 +194,7 @@ export function DiffRowView(props: {
   // Expansion is per-row and opt-in, so a logbook-heavy block cannot claim a
   // phone screen until the user asks it to.
   const [expanded, setExpanded] = createSignal(false);
-  const seg = (value: MergeDecision, label: string, side: "mine" | "theirs" | "merged", short?: string) => (
+  const seg = (value: MergeDecision, label: string, side: Suggestion, short?: string) => (
     <button
       class="sync-merge-seg"
       classList={{ active: dec() === value }}
@@ -229,7 +229,7 @@ export function DiffRowView(props: {
   };
   const bodies = createMemo(() => {
     const r = row();
-    const out: { side: "mine" | "theirs" | "merged"; label: string; lines: string[] }[] = [];
+    const out: { side: Suggestion; label: string; lines: string[] }[] = [];
     if (r.mine) out.push({ side: "mine", label: props.labels.mine, lines: r.mine.text.split("\n") });
     if (r.theirs) out.push({ side: "theirs", label: props.labels.theirs, lines: r.theirs.text.split("\n") });
     if (r.merged) out.push({ side: "merged", label: t("diff-rows-merged"), lines: r.merged.text.split("\n") });

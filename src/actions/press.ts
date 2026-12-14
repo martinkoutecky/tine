@@ -12,12 +12,12 @@ const CONTROLS = [
   ".query-collapse, .query-title-editable, .query-page, .query-crumb, .qt-page, .query-table th",
 ].join(", ");
 
-function controlInHost(e: MouseEvent, selector: string): boolean {
+function controlInHost(e: MouseEvent): boolean {
   const host = e.currentTarget as Element;
   const target = e.target as Element | null;
   if (!target || !host.contains(target)) return false;
   for (let el: Element | null = target; el && el !== host; el = el.parentElement) {
-    if (el.matches?.(selector)) return true;
+    if (el.matches?.(CONTROLS)) return true;
   }
   return false;
 }
@@ -62,7 +62,7 @@ export function takeTextPress(e: MouseEvent,
   // the surface before its own click could run (GH #619). `FloatingPortal`
   // severs that chain; this is the second line, ported from master 2617ff194.
   if (target && !host.contains(target)) return false;
-  if (controlInHost(e, CONTROLS)) return false;
+  if (controlInHost(e)) return false;
   for (let node = target; node; node = node.parentElement) {
     if (isHTMLElementNode(node) && pressIsOnHorizontalScrollbar(node, e)) return false;
     if (node === host) break;
@@ -78,7 +78,7 @@ export function takeTextPress(e: MouseEvent,
 
 /** Whether a control inside the receiving sheet surface owns the gesture. */
 export function sheetControlAt(e: MouseEvent): boolean {
-  return controlInHost(e, CONTROLS);
+  return controlInHost(e);
 }
 
 /** Sidebar form controls keep their press instead of reordering their row. */

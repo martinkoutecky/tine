@@ -10,7 +10,7 @@ Tab
 Where
 WindowGeometry  # why: restore window bounds; batch-navigation
 WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
-activePane  # why: route zoom keys using the current focus marker; batch-pane-focus
+activePane  # why: route zoom keys using the focused pane's current route; batch-pane-focus
 adjustPaneSize
 allPaneIds
 appBackAvailable  # why: probe swipe availability; batch-navigation
@@ -41,7 +41,6 @@ installSessionActivity  # why: track mobile activity; batch-crate-wnavigation-7b
 installWorkspacePersistence  # why: connect workspace saves to navigation; batch-navigation
 installWorkspaceWindowCloser
 installWorkspaceWindowSession  # why: wire window restoration at startup; batch-navigation
-isTineLinkId  # why: check CLI link identity; batch-navigation
 layoutHasMultiplePanes
 layoutPaneIds
 layoutRoot

@@ -1,3 +1,4 @@
+import type { AppPlatform } from "../ipc.gen";
 import type { SafeCloseCoordinator, SafeClosePrepareResult } from "./safeClose";
 import { dispatchAppBack, type AppBackDeps, type AppBackDisposition } from "./appBack";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";
@@ -37,7 +38,7 @@ export function dispatchAndroidBack(
 }
 
 export interface AndroidBackInstallDeps extends AndroidBackDispatchDeps {
-  platform(): Promise<"android" | "ios" | "desktop">;
+  platform(): Promise<AppPlatform>;
   subscribe(handler: (payload: AndroidBackPayload) => void): Promise<AndroidBackListener>;
   setupFailed?(error: unknown): void;
 }

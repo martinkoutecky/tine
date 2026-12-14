@@ -3,10 +3,10 @@ import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { focusedPaneId, resetPaneLayoutToSingle } from "../../navigation/panes";
-import type { Route } from "../../routeTypes";
+import { makePdfRoute } from "../../navigation/router";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../zoom";
 import { activePane, current as currentRouter, installPaneFocusTracking } from "../../navigation";
-import { focusZoomPane } from "./QuickSwitcher.zoom.test.support";
+import { checkDocumentZoom, focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 
 let dispose: (() => void) | undefined;
 let stopTracking: () => void;
@@ -16,7 +16,6 @@ afterEach(() => {
   dispose?.();
   dispose = undefined;
   closeSwitcher();
-  focusZoomPane("notes");
   stopTracking();
   zoomReset();
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
@@ -26,12 +25,11 @@ afterEach(() => {
 describe("Reset interface zoom command (GH #522)", () => {
   it.each([
     { name: "enlarged notes", adjust: zoomIn, current: { kind: "page", name: "Notes", pageKind: "page", block: "focused-block" } },
-    // og shows PDFs in their own pane (activePane) rather than as a pane route.
-    { name: "reduced PDF", adjust: zoomOut, current: { kind: "journals" }, pdf: true },
+    { name: "reduced PDF", adjust: zoomOut, current: makePdfRoute("paper.pdf", "Paper") },
     { name: "already default", adjust: zoomReset, current: { kind: "journals" } },
-  ] satisfies { name: string; adjust: () => void; current: Route; pdf?: boolean }[])("resets $name through the searchable palette without navigating", async ({ adjust, current, pdf }) => {
+  ] as const)("resets $name through the searchable palette without navigating", async ({ adjust, current }) => {
     resetPaneLayoutToSingle({ tabs: [{ history: [current], pos: 0, pinned: false }], activeIndex: 0 });
-    focusZoomPane(pdf ? "pdf" : "notes");
+    focusZoomPane();
     adjust();
     if (interfaceZoom() !== 1) {
       expect(localStorage.getItem("logseq-claude.zoom")).toBe(String(interfaceZoom()));
@@ -58,18 +56,18 @@ describe("Reset interface zoom command (GH #522)", () => {
     expect(focusedPaneId()).toBe(previousPane);
   });
 
-  // og keeps the PDF in its own pane (activePane), where master routes PDFs inside
-  // panes; the ownership contract is the same: the focused PDF owns Ctrl+0.
-  it("keeps Ctrl+0 owned by the focused PDF pane and working for notes", () => {
+  it("keeps Ctrl+0 owned by the focused PDF pane and working for notes", async () => {
     zoomIn();
-    focusZoomPane("pdf");
+    currentRouter().openInNewTab(makePdfRoute("paper.pdf", "Paper"), true);
+    focusZoomPane();
     const uninstall = installInterfaceZoomKeys(activePane);
     try {
       const pdfKey = new KeyboardEvent("keydown", { key: "0", ctrlKey: true, cancelable: true });
       window.dispatchEvent(pdfKey);
       expect(pdfKey.defaultPrevented).toBe(false);
       expect(interfaceZoom()).toBe(1.1);
-      focusZoomPane("notes");
+      await checkDocumentZoom();
+      currentRouter().openInNewTab({ kind: "journals" }, true);
       const notesKey = new KeyboardEvent("keydown", { key: "0", ctrlKey: true, cancelable: true });
       window.dispatchEvent(notesKey);
       expect(notesKey.defaultPrevented).toBe(true);

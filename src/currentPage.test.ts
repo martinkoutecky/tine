@@ -17,9 +17,9 @@ vi.mock("./backend", async (original) => ({
 vi.mock("./binding", async (original) => ({
   ...await original<typeof import("./binding")>(), captureBinding: () => ({ backendGeneration: state.generation }),
 }));
-vi.mock("./navigation", async (original) => ({
-  ...await original<typeof import("./navigation")>(),
-  current: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })),
+vi.mock("./navigation/panes", async (original) => ({
+  ...await original<typeof import("./navigation/panes")>(),
+  focusedRouter: vi.fn(() => ({ paneId: "focused-pane", route: () => state.route })),
 }));
 vi.mock("./windowRealm", async (original) => ({
   ...await original<typeof import("./windowRealm")>(),
@@ -34,7 +34,7 @@ vi.mock("./document", async (original) => ({
   node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored,
 }));
 import { currentPage as snapshot, subscribeCurrentPage } from "./navigation/currentPage";
-import { current as currentRouter } from "./navigation";
+import { focusedRouter as currentRouter } from "./navigation/panes";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 const currentPage = () => snapshot(uuid);

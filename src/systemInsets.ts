@@ -1,5 +1,6 @@
 import { isTauri } from "./backend";
-import { platformKind, type PlatformKind } from "./nativeChrome";
+import type { AppPlatform } from "./ipc.gen";
+import { platformKind } from "./nativeChrome";
 
 /** Which layer excludes the system bars: the native Android content root, or
  *  the page through CSS env(safe-area-inset-*). */
@@ -11,7 +12,7 @@ export type SystemInsetOwner = "native-viewport" | "css-viewport";
  * cutout insets; a browser (including Android Chrome viewing a published
  * export) and iOS keep CSS ownership. Pure; O(1).
  */
-export function systemInsetOwner(nativeHost: boolean, platform: PlatformKind): SystemInsetOwner {
+export function systemInsetOwner(nativeHost: boolean, platform: AppPlatform): SystemInsetOwner {
   return nativeHost && platform === "android" ? "native-viewport" : "css-viewport";
 }
 
@@ -24,7 +25,7 @@ export function systemInsetOwner(nativeHost: boolean, platform: PlatformKind): S
 export function installSystemInsetOwner(
   root: HTMLElement = document.documentElement,
   nativeHost: boolean = isTauri(),
-  platform: PlatformKind = platformKind,
+  platform: AppPlatform = platformKind,
 ): SystemInsetOwner {
   const owner = systemInsetOwner(nativeHost, platform);
   root.dataset.systemInsets = owner;

@@ -1,3 +1,4 @@
+import type { AppPlatform } from "./ipc.gen";
 import { browserPlatform } from "./browserPlatform";
 // Window-chrome preferences (device-local, persisted in tine-settings.json via the
 // generic app_bool backend so native startup can read them before a WebView exists).
@@ -32,10 +33,8 @@ declare global {
   var __TINE_NATIVE_FRAME__: boolean | undefined;
   // Set by Tauri before frontend code runs (src-tauri/src/lib.rs), from the
   // build's own `app_platform()`. See platformKind below.
-  var __TINE_PLATFORM__: "android" | "ios" | "desktop" | undefined;
+  var __TINE_PLATFORM__: AppPlatform | undefined;
 }
-
-export type PlatformKind = "android" | "ios" | "desktop";
 
 // The user agent cannot answer "what am I running on". iPadOS 13+ serves a
 // desktop-class `Macintosh; Intel Mac OS X` UA from a stock WKWebView, so an
@@ -49,7 +48,7 @@ export type PlatformKind = "android" | "ios" | "desktop";
 //
 // The UA branch is the fallback for contexts Tauri never initializes: the
 // browser dev server, the mock backend and unit tests.
-function detectPlatformKind(): PlatformKind {
+function detectPlatformKind(): AppPlatform {
   const injected = typeof globalThis !== "undefined" ? globalThis.__TINE_PLATFORM__ : undefined;
   if (injected === "android" || injected === "ios" || injected === "desktop") return injected;
   const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : "";
@@ -61,7 +60,7 @@ function detectPlatformKind(): PlatformKind {
 
 /** What the app runs on, decided by the build (UA only outside Tauri).
  *  Evaluated once at module load; O(1). */
-export const platformKind: PlatformKind = detectPlatformKind();
+export const platformKind: AppPlatform = detectPlatformKind();
 
 /** Android or iOS: a mobile OS that owns the window. Identity, not layout and
  *  not input: UI features ask `viewportClass.ts` (room) and `inputCapability.ts`

@@ -57,7 +57,10 @@ fn seeded(rows: &[DiffRow], out: &mut HashMap<String, String>) {
             };
             out.insert(
                 row.id.clone(),
-                row.suggestion.clone().unwrap_or_else(|| no_loss.to_owned()),
+                serde_json::json!(row.suggestion)
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| no_loss.to_owned()),
             );
         }
         seeded(&row.children, out);

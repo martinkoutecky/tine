@@ -1004,28 +1004,29 @@ pub(crate) fn local_clock() -> LocalClock {
 }
 
 #[derive(serde::Serialize)]
-#[cfg_attr(
-    test,
-    derive(ts_rs::TS),
-    ts(type = "\"android\" | \"ios\" | \"desktop\"")
-)]
-pub(crate) struct AppPlatform(&'static str);
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub(crate) enum AppPlatform {
+    Android,
+    Ios,
+    Desktop,
+}
 
 impl std::fmt::Debug for AppPlatform {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(formatter)
+        formatter.write_str(&serde_json::to_string(self).map_err(|_| std::fmt::Error)?)
     }
 }
 
 #[tine_interface::command]
 pub(crate) fn app_platform() -> AppPlatform {
-    AppPlatform(if cfg!(target_os = "android") {
-        "android"
+    if cfg!(target_os = "android") {
+        AppPlatform::Android
     } else if cfg!(target_os = "ios") {
-        "ios"
+        AppPlatform::Ios
     } else {
-        "desktop"
-    })
+        AppPlatform::Desktop
+    }
 }
 
 #[cfg(test)]

@@ -269,13 +269,16 @@ fn preselected(diff: &tine_pagehost::sync_diff::SyncConflictDiff) -> HashMap<Str
     diff.rows
         .iter()
         .map(|row| {
-            let choice = row.suggestion.clone().unwrap_or_else(|| {
-                if matches!(row.kind, tine_pagehost::sync_diff::RowKind::Unchanged) {
-                    "mine".to_owned()
-                } else {
-                    "both".to_owned()
-                }
-            });
+            let choice = serde_json::json!(row.suggestion)
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    if matches!(row.kind, tine_pagehost::sync_diff::RowKind::Unchanged) {
+                        "mine".to_owned()
+                    } else {
+                        "both".to_owned()
+                    }
+                });
             (row.id.clone(), choice)
         })
         .collect()
@@ -482,7 +485,7 @@ fn a_syncthing_copy_resolves_three_way_with_the_ledger_base() {
         .iter()
         .find(|r| r.merged.is_some())
         .expect("a merged proposal");
-    assert_eq!(row.suggestion.as_deref(), Some("merged"));
+    assert_eq!(serde_json::json!(row.suggestion).as_str(), Some("merged"));
     let decisions = preselected(&diff);
     let host = running_host(&slot, &dir);
     conflicts::resolve_sync_conflict(
@@ -554,7 +557,7 @@ fn a_copy_arriving_with_the_winner_admission_pins_the_ancestor() {
     assert!(diff
         .rows
         .iter()
-        .any(|r| r.suggestion.as_deref() == Some("merged")));
+        .any(|r| serde_json::json!(r.suggestion).as_str() == Some("merged")));
     drop(slot);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -588,7 +591,7 @@ fn a_base_equal_to_the_copys_own_bytes_is_not_used_as_the_ancestor() {
     assert!(
         diff.rows
             .iter()
-            .all(|row| row.suggestion.as_deref() != Some("mine")),
+            .all(|row| serde_json::json!(row.suggestion).as_str() != Some("mine")),
         "no row may pre-select discarding this device's edit: {:?}",
         diff.rows
     );

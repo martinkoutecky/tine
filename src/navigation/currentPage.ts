@@ -4,7 +4,10 @@ import { authoredBlockId } from "../document";
 import { editingId } from "../editorController";
 import type { CurrentPage } from "../ipc.gen";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";
-import { blockLink, isTineLinkId, pageLink, current as currentRouter, routedPage } from "./index";
+import { isBlockRefUuid } from "../blockIdentity";
+import { blockLink, pageLink } from "./deepLinks";
+import { focusedRouter as currentRouter } from "./panes";
+import { routedPage } from "./open";
 import { activeElement, activeWindowId } from "../windowRealm";
 
 /** Snapshot the most recently focused graph window's active pane, whether or not
@@ -26,7 +29,7 @@ export function currentPage(graphId: string): CurrentPage {
     : editing ? element?.closest("[data-page-name]")?.getAttribute("data-page-name") : null;
   if (name) {
     const authored = editing && key ? authoredBlockId(key) : null;
-    const block_url = authored && isTineLinkId(authored) ? blockLink(authored) : null;
+    const block_url = authored && isBlockRefUuid(authored) ? blockLink(authored) : null;
     return { kind: "current-page", name, url: pageLink(name, graphId), block_url };
   }
   return { kind: "no-current-page", reason: "journals" };

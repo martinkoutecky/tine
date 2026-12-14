@@ -1,12 +1,13 @@
 use std::fs;
 use std::path::Path;
-use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, MAX_RECORDING_BYTES};
+use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB, MAX_RECORDING_BYTES};
 use tine_query::{
     macro_text::{format_macro_literal, format_query_macro},
     FormFamily,
 };
 
 fn window_constant_declarations() -> String {
+    let tail: String = tine_core::local_target::ASSET_TAIL.iter().collect();
     let markers = serde_json::to_string(&(tine_text::MARKERS, tine_text::DONE_MARKERS)).unwrap();
     let macro_names = serde_json::to_string(&tine_base::macro_names::QUERY_MACRO_NAMES).unwrap();
     let query_opener = serde_json::to_string(tine_query::BEGIN_QUERY_OPENER).unwrap();
@@ -30,6 +31,8 @@ fn window_constant_declarations() -> String {
          export const EXPORTS_OVERVIEW = {exports_overview};\n\
          export const MACRO_LITERAL_TEMPLATES = {macro_literals} as const;\n\
          export const BEGIN_QUERY_OPENER = {query_opener};\n\
+         export const ASSET_TAIL = /[{tail}]/;\n\
+         export const ASSET_INGRESS_MAX_MIB = {ASSET_INGRESS_MAX_MIB};\n\
          export const ASSET_INGRESS_MAX_BYTES = {ASSET_INGRESS_MAX_BYTES};\n\
          export const DESKTOP_RECORDING_MAX_BYTES = {MAX_RECORDING_BYTES};\n"
     )

@@ -1,12 +1,10 @@
+import { isBlockRefUuid } from "../blockIdentity";
 import type { LinkRequest } from "../ipc.gen";
 
 /** External addresses are open-only: the parser admits exactly graph, page or
  * block navigation. Cost O(URL bytes); malformed/unrecognised inputs throw.
  * The graph UUID is authority; folder names never participate in resolution. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Whether an existing identity is linkable. O(ID bytes), no I/O or mutation. */
-export const isTineLinkId = (text: string) => UUID.test(text);
-const checked = (text: string) => { if (!isTineLinkId(text)) throw new Error("Invalid Tine link ID"); return text; };
+const checked = (text: string) => { if (!isBlockRefUuid(text)) throw new Error("Invalid Tine link ID"); return text; };
 /** Graph ids are minted lower-case, so the graph id is folded to that spelling. */
 const uuid = (text: string) => checked(text).toLowerCase();
 /** A block id is the AUTHORED `id::` spelling, and the store looks blocks up by

@@ -1,12 +1,12 @@
 import { appNow, journalTitle } from "../journal";
-import { pageTarget, current, open, whereOf, type Where } from "./index";
-import { openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
+import { open, whereOf, type Where } from "./open";
+import { focusedRouter as current, openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
 import { backend } from "../backend";
 import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage } from "../document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { t } from "../i18n";
-import { journalFeedDestination, selectedJournalDay, type DayDestination } from "../routeTypes";
+import { pageTarget, journalFeedDestination, selectedJournalDay, type DayDestination } from "../routeTypes";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
 export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {

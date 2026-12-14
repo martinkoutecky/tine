@@ -576,7 +576,7 @@ mod tests {
             .rows
             .iter()
             .filter(|r| r.kind != crate::sync_diff::RowKind::Unchanged)
-            .map(|r| r.suggestion.clone())
+            .map(|r| serde_json::json!(r.suggestion).as_str().map(str::to_owned))
             .collect();
         // EVERY decidable row is decided by the ancestor — nothing is left as a
         // true both-changed conflict, so the gesture is glance-and-confirm.

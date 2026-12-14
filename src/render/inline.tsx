@@ -15,7 +15,7 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { assetRelPath, isOgOrgPageRefImageTarget, isPdfTarget, mediaKind } from "../media";
+import { assetRelPath, isOgOrgPageRefImageTarget, isPdfTarget, mediaKind, mediaPath } from "../media";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
@@ -84,7 +84,7 @@ import { readOr } from "../resourceRead";
 import { fileLinkTarget, fileUrlTitle } from "./relativeFileLink";
 import { externalPdfPath, relativePdfFileUrl } from "./externalPdfPath";
 import { ExternalPdfLink } from "./ExternalPdfLink";
-import { PdfAssetLink, pdfFilenameFromDest } from "./PdfAssetLink";
+import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";
 import { galleryFor } from "../imageGallery";
 import { queryMacroRenderRun } from "./queryMacroRender";
@@ -433,7 +433,8 @@ function renderLink(
     return <AssetImage url={dest} decision={decision} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
   // Beta: a literal drive prefix names a drive file, never an attachment.
-  const assetTarget = relative && !/^[a-z]:/i.test(dest) ? assetLinkRel(dest) : null;
+  const path = relative && format !== "org" ? mediaPath(dest) : dest;
+  const assetTarget = relative && !/^[a-z]:/i.test(dest) ? assetLinkRel(path) : null;
   const fileTarget = assetTarget === null && (relative || decision === "file")
     ? fileLinkTarget(dest, decision) : null;
   if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return <ShareMedia url={dest} />;
@@ -450,19 +451,21 @@ function renderLink(
   }
   const pdf = isPdfTarget(dest);
   const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
+  const mediaUrl = assetTarget !== null ? path : dest;
+  const pdfLink = (label?: string) => <PdfAssetLink dest={path} tail={dest.slice(path.length)} label={label} spanAttrs={spanAttrs} />;
   if (s.image && (relative || web)) {
     const { width, height } = parseImageMetaBrace(s.metadata);
     const alt = s.label && s.label.length ? inlineLabel(s.label, "drawn") : "";
-    if (assetPdf) return <PdfAssetLink dest={dest} label={alt} spanAttrs={spanAttrs} />;
+    if (assetPdf) return pdfLink(alt);
     const k = mediaKind(dest);
     if (k === "video" || k === "audio")
-      return <MediaEmbed url={dest} external={web} kind={k} alt={alt} width={width} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
-    if (!pdf) return <AssetImage url={dest} decision={decision} alt={alt} width={width} height={height} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+      return <MediaEmbed url={mediaUrl} external={web} kind={k} alt={alt} width={width} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+    if (!pdf) return <AssetImage url={mediaUrl} decision={decision} alt={alt} width={width} height={height} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
   // GH #457: a plain file path resolves from the graph folder, preserving
   // authored parent traversal (relativeFileLink.ts); an asset link
   // keeps the asset routes below and a bare `x.pdf` keeps the reader route.
-  if (fileTarget !== null && (!pdf || /[/\\]/.test(dest))) {
+  if (fileTarget !== null && (!pdf || /[/\\]/.test(path))) {
     return (
       <span class="link-copy-wrap">
         <RelativeFileLink dest={dest} decision={decision} target={fileTarget} spanAttrs={spanAttrs}>
@@ -472,10 +475,7 @@ function renderLink(
       </span>
     );
   }
-  if (assetPdf) {
-    const labelStr = s.label && s.label.length ? inlineLabel(s.label, "drawn") : pdfFilenameFromDest(dest);
-    return <PdfAssetLink dest={dest} label={labelStr} spanAttrs={spanAttrs} />;
-  }
+  if (assetPdf) return pdfLink(s.label?.length ? inlineLabel(s.label, "drawn") : undefined);
   // OG parity (og-1.0.0 block.cljs:989-1011 show-link? -> :1213 media-link;
   // util/text.cljs:31 media-link?): a BARE http(s) URL ending in a media
   // extension auto-renders inline as media. Keyed on s.full (OG full_text) so a

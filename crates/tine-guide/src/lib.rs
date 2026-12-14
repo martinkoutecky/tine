@@ -720,6 +720,8 @@ mod pdf_workspace_guide_tests {
         let pdf = include_str!("templates/pdf.md");
         for detail in [
             "Opening and reading a PDF changes no graph files",
+            "![Paper](doc.pdf#page=2)",
+            "**Ctrl/Cmd + 0** fits the page width",
             "created when you first highlight or annotate",
             "tab in a companion pane",
             "same one-pane history",

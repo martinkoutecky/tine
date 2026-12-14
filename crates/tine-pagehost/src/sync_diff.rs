@@ -105,6 +105,16 @@ pub struct MergedProposal {
     pub source: MergedSource,
 }
 
+/// A choice justified by the common base, subject to user confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Suggestion {
+    Mine,
+    Theirs,
+    Merged,
+}
+
 /// One aligned position in the block trees. `id` is a stable path ("2.1" = 2nd
 /// child of the 3rd row) that the resolve step reproduces exactly, so the UI's
 /// per-row decisions map back onto the same blocks.
@@ -128,11 +138,8 @@ pub struct DiffRow {
     /// `"merged"` (see [`DiffRow::merged`]).
     /// Never auto-applied — the UI only pre-selects it for the user to confirm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(
-        feature = "ts",
-        ts(optional, type = "\"mine\" | \"theirs\" | \"merged\"")
-    )]
-    pub suggestion: Option<String>,
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub suggestion: Option<Suggestion>,
     /// A merged body proposed for a `BothChanged` row: composed from two
     /// disjoint edits of one unambiguous base, or lifted from a merge tool's
     /// own suggestion region. Present only on 3-way diffs.
@@ -380,34 +387,31 @@ fn keep_one_of_a_block_suggested_away_twice(rows: &mut [DiffRow]) {
         std::collections::HashSet::new(),
         std::collections::HashSet::new(),
     );
-    each(
-        rows,
-        &mut |row| match (row.kind, row.suggestion.as_deref()) {
-            (RowKind::Removed | RowKind::Modified, Some("mine")) => {
-                if let Some(theirs) = &row.theirs {
-                    theirs_away.insert(theirs.text.clone());
-                }
+    each(rows, &mut |row| match (row.kind, row.suggestion) {
+        (RowKind::Removed | RowKind::Modified, Some(Suggestion::Mine)) => {
+            if let Some(theirs) = &row.theirs {
+                theirs_away.insert(theirs.text.clone());
             }
-            (RowKind::Modified, Some("theirs")) => {
-                if let Some(mine) = &row.mine {
-                    mine_away_by_modified.insert(mine.text.clone());
-                }
+        }
+        (RowKind::Modified, Some(Suggestion::Theirs)) => {
+            if let Some(mine) = &row.mine {
+                mine_away_by_modified.insert(mine.text.clone());
             }
-            _ => {}
-        },
-    );
+        }
+        _ => {}
+    });
     if theirs_away.is_empty() {
         return;
     }
     each(rows, &mut |row| {
         let body = |side: &Option<BlockView>| side.as_ref().map(|s| s.text.clone());
-        match (row.kind, row.suggestion.as_deref()) {
-            (RowKind::Added, Some("theirs"))
+        match (row.kind, row.suggestion) {
+            (RowKind::Added, Some(Suggestion::Theirs))
                 if body(&row.mine).is_some_and(|t| theirs_away.contains(&t)) =>
             {
                 flag(row)
             }
-            (RowKind::Removed, Some("mine"))
+            (RowKind::Removed, Some(Suggestion::Mine))
                 if body(&row.theirs).is_some_and(|t| mine_away_by_modified.contains(&t)) =>
             {
                 flag(row)
@@ -439,8 +443,8 @@ fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
                     let mine_changed = base_mine.is_none_or(|b| b.raw() != mine.raw());
                     let theirs_changed = base_theirs.is_none_or(|b| b.raw() != theirs.raw());
                     let (verdict, suggestion) = match (mine_changed, theirs_changed) {
-                        (true, false) => (Diff3Verdict::MineOnly, Some("mine")),
-                        (false, true) => (Diff3Verdict::TheirsOnly, Some("theirs")),
+                        (true, false) => (Diff3Verdict::MineOnly, Some(Suggestion::Mine)),
+                        (false, true) => (Diff3Verdict::TheirsOnly, Some(Suggestion::Theirs)),
                         (true, true) => (Diff3Verdict::BothChanged, None),
                         // Both sides equal their base yet differ from each
                         // other: the two maps paired this row with DIFFERENT
@@ -449,12 +453,12 @@ fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
                         (false, false) => (Diff3Verdict::BothChanged, None),
                     };
                     row.verdict = Some(verdict);
-                    row.suggestion = suggestion.map(str::to_string);
+                    row.suggestion = suggestion;
                     if let (true, true) = (mine_changed, theirs_changed) {
                         if let Some(proposal) =
                             proposals.body((base_mine, base_theirs), mine, theirs)
                         {
-                            row.suggestion = Some("merged".to_string());
+                            row.suggestion = Some(Suggestion::Merged);
                             row.merged = Some(proposal);
                         }
                     }
@@ -467,12 +471,14 @@ fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
             Node::Mine { block, .. } => {
                 let (verdict, suggestion) =
                     match proposals.base.mine.get(&(*block as *const DocBlock)) {
-                        None => (Diff3Verdict::MineOnly, Some("mine")),
-                        Some(b) if *b == *block => (Diff3Verdict::TheirsOnly, Some("theirs")),
+                        None => (Diff3Verdict::MineOnly, Some(Suggestion::Mine)),
+                        Some(b) if *b == *block => {
+                            (Diff3Verdict::TheirsOnly, Some(Suggestion::Theirs))
+                        }
                         Some(_) => (Diff3Verdict::BothChanged, None),
                     };
                 row.verdict = Some(verdict);
-                row.suggestion = suggestion.map(str::to_string);
+                row.suggestion = suggestion;
             }
             // Removed row (conflict-only). Absent from base → theirs added it
             // (suggest pulling it in). Present and unchanged → mine deleted it
@@ -480,12 +486,12 @@ fn annotate_rows(rows: &mut [DiffRow], nodes: &[Node], proposals: &Proposals) {
             Node::Theirs { block, .. } => {
                 let (verdict, suggestion) =
                     match proposals.base.theirs.get(&(*block as *const DocBlock)) {
-                        None => (Diff3Verdict::TheirsOnly, Some("theirs")),
-                        Some(b) if *b == *block => (Diff3Verdict::MineOnly, Some("mine")),
+                        None => (Diff3Verdict::TheirsOnly, Some(Suggestion::Theirs)),
+                        Some(b) if *b == *block => (Diff3Verdict::MineOnly, Some(Suggestion::Mine)),
                         Some(_) => (Diff3Verdict::BothChanged, None),
                     };
                 row.verdict = Some(verdict);
-                row.suggestion = suggestion.map(str::to_string);
+                row.suggestion = suggestion;
             }
         }
     }

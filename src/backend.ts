@@ -21,7 +21,7 @@ import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks } from "./nativeTineLinks";
 import { CLIPBOARD_BYTE_LIMIT_ERROR, clipboardImageToPng } from "./clipboardImage";
-import { ASSET_INGRESS_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
+import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "./render/wasm/lsdoc_wasm_bytes";
 
 // Encode asset bytes as one base64 string for save_* and Android image-copy
 // IPC (Android cannot receive raw InvokeBody). The old
@@ -40,7 +40,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export type { Backend, GitAutocommitStatus } from "./backendInterface";
-import type { AliasOpenRefusal, Backend, ConfirmOptions, DuplicateConflictArgs, MarkerConflictArgs, SyncConflictArgs } from "./backendInterface";
+import type { AliasOpenRefusal, Backend, ConfirmOptions } from "./backendInterface";
 
 
 export type { BackupInfo, DebugInfo, DiagnosticReport, GpuEnv, InstalledPluginRecord, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad } from "./ipc.gen";
@@ -78,7 +78,7 @@ export type IpcCallArgs<K extends keyof Commands> = OneName<K> extends true
 /** A generated native call passed to a module that owns its request flow. */
 export type TypedCall = <K extends keyof Commands>(cmd: K, ...args: IpcCallArgs<K>) => Promise<Commands[K]["result"]>;
 
-const ingressLimitError = (subject: string) => new Error(`${subject} exceeds ${ASSET_INGRESS_MAX_BYTES / (1024 * 1024)} MiB ingress limit`);
+const ingressLimitError = (subject: string) => new Error(`${subject} exceeds ${ASSET_INGRESS_MAX_MIB} MiB ingress limit`);
 
 class TauriBackend extends NativePassThrough implements Backend {
   private invoke!: {
@@ -377,9 +377,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     dropDisplayedFor({ path });
     return this.call("rename_file_to_page", { path, newName });
   }
-  resolveSyncConflict(winner: SyncConflictArgs["winner"], conflict: SyncConflictArgs["conflict"], decisions: SyncConflictArgs["decisions"],
-    baseRev: SyncConflictArgs["baseRev"], conflictRev: SyncConflictArgs["conflictRev"], _kinds: EditKinds,
-    preChoice?: SyncConflictArgs["preChoice"], mergeBaseRev?: NonNullable<SyncConflictArgs["mergeBaseRev"]>) {
+  resolveSyncConflict(...[winner, conflict, decisions, baseRev, conflictRev, _kinds, preChoice, mergeBaseRev]: Parameters<Backend["resolveSyncConflict"]>) {
     return this.call("resolve_sync_conflict", {
       winner,
       conflict,
@@ -390,9 +388,7 @@ class TauriBackend extends NativePassThrough implements Backend {
       preChoice: preChoice ?? "union",
     });
   }
-  resolveDuplicateJournalDay(canonical: DuplicateConflictArgs["canonical"], stray: DuplicateConflictArgs["stray"],
-    decisions: DuplicateConflictArgs["decisions"], baseRev: DuplicateConflictArgs["baseRev"], strayRev: DuplicateConflictArgs["strayRev"],
-    _kinds: EditKinds, preChoice?: DuplicateConflictArgs["preChoice"]) {
+  resolveDuplicateJournalDay(...[canonical, stray, decisions, baseRev, strayRev, _kinds, preChoice]: Parameters<Backend["resolveDuplicateJournalDay"]>) {
     return this.call("resolve_duplicate_journal_day", {
       canonical, stray, decisions, baseRev, strayRev, preChoice: preChoice ?? "union",
     });
@@ -400,8 +396,7 @@ class TauriBackend extends NativePassThrough implements Backend {
   trashSyncConflict(conflict: string) {
     return this.call("trash_sync_conflict", { conflict });
   }
-  resolveVcsMarkerConflict(path: MarkerConflictArgs["path"], decisions: MarkerConflictArgs["decisions"],
-    baseRev: MarkerConflictArgs["baseRev"], _kinds: EditKinds, preChoice?: MarkerConflictArgs["preChoice"]) {
+  resolveVcsMarkerConflict(...[path, decisions, baseRev, _kinds, preChoice]: Parameters<Backend["resolveVcsMarkerConflict"]>) {
     return this.call("resolve_vcs_marker_conflict", { path, decisions, baseRev, preChoice: preChoice ?? "union" });
   }
   importAsset(path: string, name: string | undefined, bindingGeneration: number) {
