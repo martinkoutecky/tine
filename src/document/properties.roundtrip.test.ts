@@ -1,9 +1,10 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
 import { setGraphMeta } from "../graphSession";
 import { beginPageHeaderEdit, moveBlocksRelative, resetStore, setRaw } from "./index";
 import { loadSingle } from "./workingSet";
-import { pageToDto } from "./convert";
+import * as text from "../text";
+import { pageToDto, projectPage } from "./convert";
 import { doc } from "./model";
 import { readPageProperty, setPageProperty, setBlockProperty, setSchedule } from "./edits/properties";
 import { rawWithBlockId, existingBlockId } from "./edits/identity";
@@ -85,4 +86,43 @@ describe("property mutation across page formats", () => {
     expect(doc.byId[header]?.children).toEqual(["body"]);
     expect(pageToDto("Test")).toBeNull();
   });
+});
+
+function markedHeader() {
+  loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: "tags:: old\n\nPreamble", blocks: [], format: "md" });
+  return beginPageHeaderEdit("Test")!;
+}
+
+it("projectPage reports the root it folded", () => {
+  const id = markedHeader();
+  setRaw(id, "\nproject:: Apollo\n\n");
+  expect(projectPage("Test")).toMatchObject({
+    fold: { id, text: "project:: Apollo" }, dto: { pre_block: "project:: Apollo\n\nPreamble", blocks: [] },
+  });
+  setRaw(id, "invalid draft");
+  expect(projectPage("Test")).toBeNull();
+  setRaw(id, "");
+  expect(projectPage("Test")).toMatchObject({ fold: null, dto: { pre_block: "\n\nPreamble", blocks: [] } });
+});
+
+it.each(["tags:: work", "plain"])("projectPage reports a flagless first root only when promoted (%s)", raw => {
+  loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: null, format: "md",
+    blocks: [{ id: "first", raw, collapsed: false, children: [] }] });
+  const result = projectPage("Test")!;
+  expect(result.fold).toEqual(raw === "plain" ? null : { id: "first", text: raw });
+  expect(result.dto.blocks.map(b => b.id)).toEqual(raw === "plain" ? ["first"] : []);
+  expect(result.dto.pre_block).toBe(raw === "plain" ? null : raw);
+});
+
+it("projectPage canonicalizes a marked header as often as develop's pageToDto", () => {
+  markedHeader();
+  // Validation and projection each canonicalize the marked text once.
+  const canonicalize = vi.spyOn(text, "canonicalPageHeaderDraft");
+  try {
+    expect(pageToDto("Test")?.pre_block).toBe("tags:: old\n\nPreamble");
+    expect(canonicalize).toHaveBeenCalledTimes(2);
+    canonicalize.mockClear();
+    expect(projectPage("Test")?.fold?.text).toBe("tags:: old");
+    expect(canonicalize).toHaveBeenCalledTimes(2);
+  } finally { canonicalize.mockRestore(); }
 });

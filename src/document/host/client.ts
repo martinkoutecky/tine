@@ -15,7 +15,7 @@ import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait } from "../../ipc.gen";
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
-import { inFileFormat } from "../convert";
+import { inFileFormat, type Fold } from "../convert";
 import { STALE_VERSION, type HostPort } from "./protocol";
 import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
 
@@ -38,8 +38,9 @@ export type Content = { kind: "page"; dto: PageDto } | { kind: "no-file" };
 /** The document side (P2b wires it to `workingSet`/`convert`). */
 export interface DocumentPort {
   facts(name: string): PageFacts | null;
-  /** The page's current text as a DTO, captured synchronously at send. */
-  dto(name: string): PageDto | null;
+  /** The page's current text as a DTO, captured synchronously at send, with the
+   * root that projection folded into its pre-block (`projectPage`). */
+  project(name: string): { dto: PageDto; fold: Fold | null } | null;
   /** Replace the page's text (host content, or a move's planned text). */
   install(name: string, content: Content): void;
   /** Content holds outside the client: a block move in flight or a component
@@ -89,17 +90,24 @@ interface Watch {
   dead: boolean;
 }
 
-/** Whether `dto`'s outline contains every id: the text as sent, never the
- * window's document (a move in flight sends an older text). O(blocks of `dto`). */
-function dtoHolds(dto: PageDto, ids: readonly string[]): boolean {
-  const missing = new Set(ids);
+/** The blocks a sent text holds: every id of its outline, plus the root its
+ * producer folded into the pre-block when the pre-block still begins with the
+ * fold's text as whole lines, where the projection put it (a reviewed union can
+ * rewrite it; an equal line further down is someone else's). The text as sent,
+ * never the window's document, and never an earlier send's fold.
+ * O(blocks + fold text). */
+function heldIds(dto: PageDto, fold: Fold | null): Set<string> {
+  const ids = new Set<string>();
   const pending = [...dto.blocks];
-  while (missing.size && pending.length) {
+  while (pending.length) {
     const block = pending.pop()!;
-    missing.delete(block.id);
+    ids.add(block.id);
     pending.push(...block.children);
   }
-  return missing.size === 0;
+  const text = fold?.text.replace(/\n+$/, "");
+  const pre = dto.pre_block ?? "";
+  if (fold && text && (pre === text || pre.startsWith(`${text}\n`))) ids.add(fold.id);
+  return ids;
 }
 
 /** Whether host text is what "always ask" asks about: the host's last disk
@@ -465,21 +473,23 @@ export class HostClient {
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
-   * planned texts become both pages' text, sent on their versions. */
-  move(source: string, receiver: string, sourceDto: PageDto, receiverDto: PageDto, kinds: EditKinds): Promise<Answered> {
+   * planned texts become both pages' text, sent on their versions; `folds` are
+   * the roots their projections folded into their pre-blocks. */
+  move(source: string, receiver: string, sourceDto: PageDto, receiverDto: PageDto, kinds: EditKinds,
+    folds: readonly [Fold | null, Fold | null] = [null, null]): Promise<Answered> {
     const a = this.pages.get(source);
     const b = this.pages.get(receiver);
     const ready = (page: Page | undefined): page is Page =>
       !!page?.on && page.phase.kind === "idle" && page.editSeq === page.sentSeq && page.stash.length === 0;
     if (source === receiver || !ready(a) || !ready(b)) return Promise.resolve({ took: false, refusal: "endpoint-busy" });
-    const before = [this.doc.dto(source), this.doc.dto(receiver)] as const;
+    const before = [this.doc.project(source)?.dto, this.doc.project(receiver)?.dto] as const;
     this.doc.install(source, { kind: "page", dto: sourceDto });
     this.doc.install(receiver, { kind: "page", dto: receiverDto });
     for (const page of [a, b]) { page.editSeq += 1; this.editClock += 1; }
     const id = this.nextId++;
     for (const page of [a, b]) page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page) };
-    this.sent(a, id, sourceDto);
-    this.sent(b, id, receiverDto);
+    this.sent(a, id, sourceDto, folds[0]);
+    this.sent(b, id, receiverDto, folds[1]);
     const answers = Promise.all([a, b].map((page) => new Promise<Answered>((resolve) => page.answered.push(resolve))));
     void this.host.move(this.session, id, [a.key!, sourceDto, a.version ?? STALE_VERSION],
       [b.key!, receiverDto, b.version ?? STALE_VERSION], kinds).then((refusal) => {
@@ -559,8 +569,10 @@ export class HostClient {
   /** Apply a reviewed merge. `merge` is the read-only native producer (it may
    * take a while); the review is rechecked only after it returns and the page's
    * own request is answered, immediately before the synchronous capture, so input
-   * typed during the merge is never replaced by it. */
-  async submitReviewed(ticket: ReviewTicket, merge: () => Promise<PageDto>): Promise<Answered | "review-stale"> {
+   * typed during the merge is never replaced by it. `fold` is the root the
+   * reviewed draft's projection folded into its pre-block, when the resolution
+   * keeps the draft's pre-block (never for "theirs"). */
+  async submitReviewed(ticket: ReviewTicket, merge: () => Promise<PageDto>, fold: Fold | null = null): Promise<Answered | "review-stale"> {
     const merged = await merge();
     await this.whenIdle(ticket.name);
     const page = this.pages.get(ticket.name);
@@ -578,7 +590,7 @@ export class HostClient {
     this.editClock += 1;
     this.doc.install(page.name, { kind: "page", dto: merged });
     return this.request(page, "submit", (id) =>
-      this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged);
+      this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged, fold);
   }
 
   // ------------------------------------------------------------- creation (R4)
@@ -638,12 +650,13 @@ export class HostClient {
    * reports the page's own-save version EQUAL to the newest version the host
    * took, and the DTO it took held them: a later version proves nothing (Use
    * disk leaves the page clean at one without them), an older one is not the
-   * text the page holds now, and the window's document is never consulted. A
-   * watch keeps that one version, however long a save stays blocked. A session
-   * change, a release or a drop of the page forgets it. The returned handle
-   * keeps neither the page nor this client alive. Null without client state
-   * for the page. While watched, each send of the page walks its DTO once per
-   * live watch; each published revision costs O(1). */
+   * text the page holds now. The window's document speaks only through the fold
+   * its projection reports with the text it sends (`heldIds`). A watch keeps
+   * that one version, however long a save stays blocked, and keeps the page
+   * open until it is proved or released. A session change, a release or a
+   * successful discard (Use disk) ends it. Null without client state for the page.
+   * A watched send walks its outline once and checks each watched id.
+   * Publication checks one version per watch. */
   watchBlocks(name: string, ids: readonly string[]): BlockWatch | null {
     const page = this.pages.get(name);
     if (!page || !ids.length) return null;
@@ -651,24 +664,34 @@ export class HostClient {
     page.watches.push(watch);
     return {
       get proved() { return watch.proved; },
-      release: () => { watch.dead = true; watch.ids = []; watch.sent = null; watch.held = null; },
+      release: () => {
+        watch.dead = true; watch.ids = []; watch.sent = null; watch.held = null;
+        queueMicrotask(() => this.maybeClose(page));
+      },
     };
   }
 
-  /** The text request `id` hands `dto` to the host for `page`. */
-  private sent(page: Page, id: number, dto: PageDto): void {
+  /** The text request `id` hands `dto`, whose producer folded `fold` into its pre-block, to the host for `page`. */
+  private sent(page: Page, id: number, dto: PageDto, fold: Fold | null): void {
     if (!page.watches.length) return;
     page.watches = page.watches.filter((watch) => !watch.dead);
-    for (const watch of page.watches) watch.sent = { id, holds: dtoHolds(dto, watch.ids) };
+    if (!page.watches.length) return;
+    const held = heldIds(dto, fold);
+    for (const watch of page.watches) watch.sent = { id, holds: watch.ids.every((block) => held.has(block)) };
   }
 
   /** The host's own save wrote `version` of the page at `key`. */
   private witnessed(key: string, version: number): void {
-    for (const watch of this.byKey.get(key)?.watches ?? []) {
-      if (watch.held === version) watch.proved = true;
+    const page = this.byKey.get(key);
+    if (!page) return;
+    let proved = false;
+    for (const watch of page.watches) {
+      if (!watch.dead && watch.held === version && !watch.proved) watch.proved = proved = true;
       // Own-save versions only rise: an older taken version is never written now.
       if (watch.held !== null && watch.held < version) watch.held = null;
     }
+    // The page stayed open for this watch (`maybeClose`); it may close now.
+    if (proved) queueMicrotask(() => this.maybeClose(page));
   }
 
   /** The page's taken versions no longer name this binding's host buffers. */
@@ -785,6 +808,9 @@ export class HostClient {
     if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
+      // Use disk can retain ids on an equal install. End the watch before
+      // considering a close or a later own save of those ids.
+      if (request === "discard" && result.refusal === null && !watch.proved) watch.dead = true;
       if (watch.sent?.id !== answer.id) continue;
       // The host's buffer is this text now: an earlier taken version is superseded.
       if (answer.took) watch.held = watch.sent.holds ? answer.version : null;
@@ -1013,20 +1039,22 @@ export class HostClient {
     if (page.timer) { clearTimeout(page.timer); page.timer = null; }
     page.burst = null;
     if (!page.on || page.phase.kind !== "idle" || page.editSeq === page.sentSeq || this.pages.get(page.name) !== page) return;
-    const dto = this.doc.dto(page.name);
-    if (!dto) return;
+    const text = this.doc.project(page.name);
+    if (!text) return;
+    const { dto } = text;
     const kinds = page.kinds.length ? page.kinds : ["replace-page" as const];
     page.kinds = [];
     void this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, dto,
-      page.version ?? STALE_VERSION, null, [kinds[0], ...kinds.slice(1)]), kinds, dto);
+      page.version ?? STALE_VERSION, null, [kinds[0], ...kinds.slice(1)]), kinds, dto, text.fold);
   }
 
   /** Capture synchronously and send; resolves with the request's answer. `dto` is
-   * the page text this request hands to the host, when it hands one. */
+   * the page text this request hands to the host, when it hands one, and `fold`
+   * the root its producer folded into its pre-block. */
   private request(page: Page, request: Request, call: (id: number) => Promise<PageRefusal | null>,
-    kinds: readonly EditKind[] = [], dto?: PageDto): Promise<Answered> {
+    kinds: readonly EditKind[] = [], dto?: PageDto, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
-    if (dto) this.sent(page, id, dto);
+    if (dto) this.sent(page, id, dto, fold);
     page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page) };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
@@ -1106,7 +1134,10 @@ export class HostClient {
       || page.editSeq > page.sentSeq || page.timer || this.terminal(page)
       // The host still owes this page's save (a failed attempt): it stays
       // open, so its notice stays live and the close prompt lists it (Q-TS5).
-      || (page.notice?.failures ?? 0) > 0) return;
+      || (page.notice?.failures ?? 0) > 0
+      // A capture not yet proved stays watched: a closed page could not see
+      // the version that holds it come back (a block moved out and back).
+      || page.watches.some((watch) => !watch.dead && !watch.proved)) return;
     // Host content a hold (pin, move) kept back is installed before the close;
     // while the hold lasts the page stays open, so its release still installs
     // it. A push held for the user's decision is the document's (holdsPush).

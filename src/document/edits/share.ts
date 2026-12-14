@@ -10,7 +10,8 @@ import { asOutlineBlock, captureTime, shapeShare } from "../../shareShape";
 import type { PageRead } from "../../types";
 import { admitRead } from "../readAdmission";
 import { trackAssetWrite } from "../assetWrites";
-import { flushPage } from "../host/wiring";
+import { flushPage, watchCapture } from "../host/wiring";
+import { pageInstanceGeneration } from "../instance";
 import { formatForPage, pageByName } from "../model";
 import { admitSelectedJournalDay } from "../workingSet";
 import { appendToJournalDay, appendToSelectedJournalDay } from "./capture";
@@ -88,30 +89,31 @@ const retry = { kind: "pending", message: "share-ingest-shared-item-retry" } as 
 const elsewhere = { kind: "pending", message: null } as const;
 const stale = { kind: "refused", message: null } as const;
 
-/** Results of the label-only replay path and its save and acknowledgement steps. */
-type Outcome = "done" | "kept" | "elsewhere" | "stale";
+interface WatchedShare {
+  day: string;
+  path: string | undefined;
+  instance: number | null;
+  ids: string[];
+  watch: ReturnType<typeof watchCapture>;
+}
 
-/** This process's appends per item, for the bound graph only (cleared when
- *  the binding goes): the day, the root block ids, and whether the flush
- *  reached disk. */
-const appended = new Map<string, { day: string; path?: string; ids: string[]; durable: boolean }>();
-clearOnBindingInvalidated(() => appended.clear());
+function adoptAdmittedPath(entry: WatchedShare): ReturnType<typeof pageByName> {
+  const page = pageByName(entry.day);
+  if (entry.path === undefined && page && pageInstanceGeneration(entry.day) === entry.instance) {
+    entry.path = page.id ?? page.proposalPath;
+  }
+  return page;
+}
 
-/** A process restart forgets `appended` (tests that simulate one). */
-export function resetShareAppendsForTests(): void {
+const appended = new Map<string, WatchedShare>();
+clearOnBindingInvalidated(clearWatchedShares);
+
+function clearWatchedShares(): void {
+  for (const { watch } of appended.values()) watch?.release();
   appended.clear();
 }
 
-/** The item's blocks from this process's append, still in the loaded slot. */
-function stillInStore(entry: { day: string; ids: string[] }): boolean {
-  const roots = pageByName(entry.day)?.roots ?? [];
-  return entry.ids.length > 0 && entry.ids.every((id) => roots.includes(id));
-}
-
-function stillInSelectedFile(entry: { day: string; path?: string; ids: string[] }): boolean {
-  const page = pageByName(entry.day);
-  return entry.path !== undefined && (page?.id ?? page?.proposalPath) === entry.path && stillInStore(entry);
-}
+export { clearWatchedShares as resetShareAppendsForTests };
 
 function basename(path: string): string {
   return path.split(/[\\/]/).pop() ?? "";
@@ -155,51 +157,47 @@ async function appendToDay(
   const graph = graphMeta()?.root;
   if (!graph) return stale;
   const reveal = !prior && content.source === "android";
-  let ordinal = prior?.ordinal;
   let prepared = prior;
   if (!prepared) {
     const started = appNow();
-    ordinal = localDayKey(started);
-    prepared = { graph, day: journalTitle(started), markdown: null, assets: [], armed: null, written: false, ordinal };
+    prepared = { graph, day: journalTitle(started), markdown: null, assets: [], armed: null, written: false, ordinal: localDayKey(started) };
     await inbox.prepare(id, prepared);
     if (!owner()) return stale;
-  } else if (ordinal === undefined) {
-    return shareAppendOutcome(await ingestLegacyShare(inbox, id, content, prepared, owner));
   }
-  if (prepared.written) {
-    // Its block reached disk before this record did: flush whatever of that
-    // day is still pending here (in its own graph only), then acknowledge.
-    // A later edit or removal of the block is the user's (never re-appended).
-    const mine = appended.get(id);
-    if (prepared.graph === graph && mine && stillInSelectedFile(mine)) {
-      const flushed = await saveDay(owner, mine.day);
-      if (flushed !== "done") return shareAppendOutcome(flushed);
-    }
-    await inbox.commit(id);
-    return shareWritten(mine?.ids);
-  }
-  if (prepared.graph !== graph) return elsewhere;
   const mine = appended.get(id);
-  if (mine?.durable) {
-    return shareAppendOutcome(await acknowledge(inbox, id, prepared), mine.ids);
-  }
+  if (prepared.written) return acknowledge(inbox, id, prepared, mine);
+  if (prepared.graph !== graph) return elsewhere;
+  if (mine?.watch?.proved) return acknowledge(inbox, id, prepared, mine);
+
   const nativeOwner = bindingOwner(owner);
-  const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
-  if (read.kind === "stale") return stale;
-  const selected = selectedJournalDay(read.value);
-  if (!selected) return retry;
-  const { page, target: destination } = selected;
-  if (prepared.destination) {
-    if (destination.path !== prepared.destination.path
-      || destination.proposed !== prepared.destination.proposed) return retry;
-  } else {
-    prepared = { ...prepared, destination: { path: destination.path, proposed: destination.proposed } };
-    await inbox.prepare(id, prepared);
-    if (!owner()) return stale;
+  let selected: ReturnType<typeof selectedJournalDay> = null;
+  if (prepared.ordinal !== undefined) {
+    const read = await readOwned(nativeOwner, backend().journalDay(prepared.ordinal));
+    if (read.kind === "stale") return stale;
+    selected = selectedJournalDay(read.value);
+    if (!selected) return retry;
+    const { path, proposed } = selected.target;
+    if (prepared.destination) {
+      if (path !== prepared.destination.path || proposed !== prepared.destination.proposed) return retry;
+    } else {
+      prepared = { ...prepared, destination: { path, proposed } };
+      await inbox.prepare(id, prepared);
+      if (!owner()) return stale;
+    }
+  }
+  if (mine) {
+    const page = adoptAdmittedPath(mine);
+    if (!page || (page.id ?? page.proposalPath) !== mine.path
+      || (mine.path === undefined && pageInstanceGeneration(mine.day) !== mine.instance)
+      || (selected && selected.target.path !== mine.path)) return retry;
+    mine.watch ??= watchCapture(mine.day, mine.ids);
+    const flushed = await writeOwned(owner, flushPage(mine.day));
+    if (flushed.kind === "stale") return stale;
+    return mine.watch?.proved ? acknowledge(inbox, id, prepared, mine) : retry;
   }
   if (prepared.markdown === null) {
     // 2. Import and shape once; recorded before any append.
-    const shaped = await shape(content, prepared.day, owner, page);
+    const shaped = await shape(content, prepared.day, owner, selected?.page);
     if (shaped === "stale") return stale;
     // Nothing to write (a template that drops every field): keep the item.
     if (shaped.markdown === null) return retry;
@@ -207,119 +205,49 @@ async function appendToDay(
     await inbox.prepare(id, prepared);
     if (!owner()) return stale;
   }
+  // 3. Arm inside the admitted read, then append into exactly the recorded day.
   const record = prepared;
-  const markdown = prepared.markdown;
+  const { markdown } = record;
   if (markdown === null) return retry;
-  if (mine && mine.path === destination.path && stillInSelectedFile(mine)) {
-    // The earlier flush failed; these blocks are ours: save them, no copy.
-    const saved = await saveDay(owner, mine.day);
-    if (saved !== "done") return shareAppendOutcome(saved);
-    mine.durable = true;
-    return shareAppendOutcome(await acknowledge(inbox, id, record), mine.ids);
-  }
-  appended.delete(id);
-  // 3. Arm inside the admitted read, then append into exactly the recorded day.
-  const admission = await admitRead(nativeOwner, () => Promise.resolve(selected), ({ page }) => [page.name],
-    selected => admitSelectedJournalDay(selected, "Nothing was captured into it."));
-  if (admission.kind === "stale") return stale;
-  if (!admission.value) return retry;
   let armed = record;
-  const entry = { day: admission.value.name, path: destination.path, ids: [] as string[], durable: false };
-  const written = await writeOwned(owner, appendToSelectedJournalDay(admission.value, markdown, async (before) => {
+  const arm = async (before: string | null) => {
     armed = { ...record, armed: { before } };
     await inbox.prepare(id, armed);
     return true;
-  }, (ids) => {
-    entry.ids = ids;
-    appended.set(id, entry);
-  }));
+  };
+  const inserted = (ids: string[], day: string) => {
+    if (!ids.length) return;
+    const page = pageByName(day);
+    appended.set(id, { day, path: page?.id ?? page?.proposalPath, instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
+  };
+  let append: Promise<boolean>;
+  if (selected) {
+    const selection = selected;
+    const admission = await admitRead(nativeOwner, () => Promise.resolve(selection), ({ page }) => [page.name],
+      day => admitSelectedJournalDay(day, "Nothing was captured into it."));
+    if (admission.kind === "stale") return stale;
+    if (!admission.value) return retry;
+    const { name } = admission.value;
+    append = appendToSelectedJournalDay(admission.value, markdown, arm, ids => inserted(ids, name));
+  } else {
+    append = appendToJournalDay(record.day, markdown, arm, ids => inserted(ids, record.day));
+  }
+  const written = await writeOwned(owner, append);
   if (written.kind === "stale") return stale;
-  if (!written.value) return retry;
-  entry.durable = true;
-  const saved = pageByName(entry.day);
-  const day = reveal && saved?.id === entry.path ? loadedDayDestination(saved) : undefined;
-  await acknowledge(inbox, id, armed);
-  return shareWritten(entry.ids, day && entry.ids.length ? { day, owner } : undefined);
+  const entry = appended.get(id);
+  if (entry) adoptAdmittedPath(entry);
+  if (!entry?.watch?.proved) return retry;
+  const saved = reveal ? pageByName(entry.day) : undefined;
+  const day = saved && saved.id === entry.path ? loadedDayDestination(saved) : undefined;
+  return acknowledge(inbox, id, armed, entry, day && { day, owner });
 }
 
-function shareAppendOutcome(outcome: Outcome, blockIds: readonly string[] = []): ShareAppend {
-  if (outcome === "stale") return stale;
-  if (outcome === "kept") return retry;
-  if (outcome === "elsewhere") return elsewhere;
-  return shareWritten(blockIds);
-}
-
-async function ingestLegacyShare(
-  inbox: ShareRecoveryStore, id: string, content: ShareContent, prepared: ShareRecovery, owner: WriteOwner,
-): Promise<Outcome> {
-  const graph = graphMeta()?.root;
-  if (!graph) return "stale";
-  if (prepared.written) {
-    // Its block reached disk before this record did: flush whatever of that
-    // day is still pending here (in its own graph only), then acknowledge.
-    // A later edit or removal of the block is the user's (never re-appended).
-    if (prepared.graph === graph) {
-      const flushed = await saveDay(owner, prepared.day);
-      if (flushed !== "done") return flushed;
-    }
-    await inbox.commit(id);
-    return "done";
-  }
-  if (prepared.graph !== graph) return "elsewhere";
-  if (prepared.markdown === null) {
-    // 2. Import and shape once; recorded before any append.
-    const shaped = await shape(content, prepared.day, owner);
-    if (shaped === "stale") return "stale";
-    // Nothing to write (a template that drops every field): keep the item.
-    if (shaped.markdown === null) return "kept";
-    prepared = { ...prepared, markdown: shaped.markdown, assets: shaped.assets };
-    await inbox.prepare(id, prepared);
-    if (!owner()) return "stale";
-  }
-  const record = prepared;
-  const markdown = prepared.markdown;
-  if (markdown === null) return "kept";
-  const mine = appended.get(id);
-  if (mine && mine.day === record.day) {
-    if (mine.durable) return acknowledge(inbox, id, record);
-    if (stillInStore(mine)) {
-      // The earlier flush failed; these blocks are ours: save them, no copy.
-      const saved = await saveDay(owner, record.day);
-      if (saved !== "done") return saved;
-      mine.durable = true;
-      return acknowledge(inbox, id, record);
-    }
-  }
-  appended.delete(id);
-  // 3. Arm inside the admitted read, then append into exactly the recorded day.
-  let armed = record;
-  const entry = { day: record.day, ids: [] as string[], durable: false };
-  const written = await writeOwned(owner, appendToJournalDay(record.day, markdown, async (before) => {
-    armed = { ...record, armed: { before } };
-    await inbox.prepare(id, armed);
-    return true;
-  }, (ids) => {
-    entry.ids = ids;
-    appended.set(id, entry);
-  }));
-  if (written.kind === "stale") return "stale";
-  if (!written.value) return "kept";
-  entry.durable = true;
-  return acknowledge(inbox, id, armed);
-}
-
-/** Save journal `day` of the bound graph through the audited path: "done"
- *  once it is on disk (a no-op when nothing is pending). */
-async function saveDay(owner: () => boolean, day: string): Promise<Outcome> {
-  const saved = await writeOwned(owner, flushPage(day));
-  if (saved.kind === "stale") return "stale";
-  return saved.value ? "done" : "kept";
-}
-
-/** 4. The block is on disk: record `written`, then remove the item. */
-async function acknowledge(inbox: ShareRecoveryStore, id: string, record: ShareRecovery): Promise<Outcome> {
-  await inbox.prepare(id, { ...record, written: true });
+/** 4. Record the observed publication before removing the item. */
+async function acknowledge(inbox: ShareRecoveryStore, id: string, record: ShareRecovery, entry?: WatchedShare,
+  reveal?: { day: DayDestination; owner: WriteOwner }): Promise<ShareAppend> {
+  entry?.watch?.release();
+  if (!record.written) await inbox.prepare(id, { ...record, written: true });
   await inbox.commit(id);
-  appended.delete(id);
-  return "done";
+  if (appended.get(id) === entry) appended.delete(id);
+  return shareWritten(entry?.ids, reveal);
 }

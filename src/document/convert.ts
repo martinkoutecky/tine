@@ -258,13 +258,18 @@ function isPromotablePageHeaderRoot(node: Node): boolean {
   return node.children.length === 0 && isPropertiesOnly(canonicalRaw);
 }
 
+/** The root a projection folded into the page's pre-block, and the text it
+ *  contributed there. Evidence of that one projection, never of a later text. */
+export interface Fold { id: string; text: string }
+
 /** Page `p`'s pre-block and outline roots as its file holds them: a marked
  *  page-header root (`beginPageHeaderEdit`) folds back into the pre-block,
  *  with the terminal newlines Enter leaves in the live editor removed. Null
  *  for an invalid header draft, which never reaches the disk. O(1). */
-export function foldMarkedPageHeader(p: ReadonlyFeedPage): { preBlock: string | null; rootIds: readonly string[] } | null {
+export function foldMarkedPageHeader(p: ReadonlyFeedPage):
+  { preBlock: string | null; rootIds: readonly string[]; fold: Fold | null } | null {
   const first = doc.byId[p.roots[0]];
-  if (!first?.originatedFromPageHeader) return { preBlock: p.preBlock, rootIds: p.roots };
+  if (!first?.originatedFromPageHeader) return { preBlock: p.preBlock, rootIds: p.roots, fold: null };
   // Tolerate only Enter's authoring artifacts (blank edge lines) at the disk firewall; keep the
   // strict shared display predicate and live raw intact. The exit toast reports
   // this same predicate (`pageHeaderDraftProblem`).
@@ -273,7 +278,8 @@ export function foldMarkedPageHeader(p: ReadonlyFeedPage): { preBlock: string | 
   // Exact raw is authoritative here: ordinary toDto trimming must never eat a
   // page-header value or its separator trivia. An empty draft deletes the
   // header and emits no stray outline bullet.
-  return { preBlock: canonicalRaw ? canonicalRaw + (p.preBlock ?? "") : p.preBlock, rootIds: p.roots.slice(1) };
+  return { preBlock: canonicalRaw ? canonicalRaw + (p.preBlock ?? "") : p.preBlock, rootIds: p.roots.slice(1),
+    fold: canonicalRaw ? { id: first.id, text: canonicalRaw } : null };
 }
 
 /** The blank placeholder of a page body `rootIds`: its one root when that is a
@@ -295,11 +301,17 @@ export function lonePlaceholder(rootIds: readonly string[]): string | null {
  * an absent page or invalid page-header draft; the save caller leaves an
  * invalid draft dirty for retry. Reads only the in-memory document. */
 export function pageToDto(pageName: string): PageDto | null {
+  return projectPage(pageName)?.dto ?? null;
+}
+
+/** `pageToDto` with the root it folded into the pre-block, if any: for
+ *  the host to identify that root in the sent text. */
+export function projectPage(pageName: string): { dto: PageDto; fold: Fold | null } | null {
   const p = loadedPage(pageName);
   if (!p) return null;
   const folded = foldMarkedPageHeader(p);
   if (!folded) return null;
-  let { rootIds, preBlock } = folded;
+  let { rootIds, preBlock, fold } = folded;
   const first = doc.byId[p.roots[0]];
   if (first && !first.originatedFromPageHeader && !p.preBlock && isPromotablePageHeaderRoot(first)) {
     // GH #198: a flagless "properties-only first bullet" (empty preBlock) IS the
@@ -313,9 +325,10 @@ export function pageToDto(pageName: string): PageDto | null {
     // the identical canonical preamble. Mirrors Rust's promotability rule.
     preBlock = first.raw.replace(/\n+$/, "");
     rootIds = rootIds.slice(1);
+    fold = { id: first.id, text: preBlock };
   }
   const blocks = (lonePlaceholder(rootIds) ? [] : rootIds).map(toDto);
-  return {
+  return { fold, dto: {
     name: p.name,
     kind: p.kind,
     title: p.title,
@@ -324,7 +337,7 @@ export function pageToDto(pageName: string): PageDto | null {
     format: p.format,
     guide: p.guide,
     read_only: p.readOnly,
-  };
+  } };
 }
 
 // ---------------------------------------------------------------------------

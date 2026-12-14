@@ -3,6 +3,7 @@
 // host tests.
 
 import type { Format, PageDto, PageKind } from "../../types";
+import type { Fold } from "../convert";
 import { HostClient, type AssetWrites, type BaselineRev, type Content, type DocumentPort, type PageFacts } from "./client";
 import type { EditKinds } from "../../editKind";
 import type { HostPort } from "./protocol";
@@ -174,6 +175,14 @@ export class FakeDoc implements DocumentPort {
   }
 
   dto(name: string): PageDto | null { return this.pages.get(name)?.dto ?? null; }
+
+  /** The root a test says the page's projection folds into its pre-block. */
+  readonly folds = new Map<string, Fold>();
+
+  project(name: string): { dto: PageDto; fold: Fold | null } | null {
+    const dto = this.dto(name);
+    return dto ? { dto, fold: this.folds.get(name) ?? null } : null;
+  }
 
   install(name: string, content: Content): void {
     const doc = this.pages.get(name);

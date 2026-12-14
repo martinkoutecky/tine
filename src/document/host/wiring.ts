@@ -26,7 +26,7 @@ import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
 import { assetWritesStarted, pendingAssetWrites } from "../assetWrites";
-import { aliasDraftBlocks, appendAliasDraft, emptyPage, pageToDto, replaceLandedAliasDraft } from "../convert";
+import { aliasDraftBlocks, appendAliasDraft, emptyPage, pageToDto, projectPage, replaceLandedAliasDraft, type Fold } from "../convert";
 import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen } from "../graphRewriteState";
@@ -140,7 +140,11 @@ const documentPort: DocumentPort = {
     return { instance, path: page.id ?? page.proposalPath ?? null, proposalDay: !page.id && page.proposalPath ? page.day : undefined,
       kind: page.kind, format: page.format ?? "md", rev };
   },
-  dto: (name) => speculation.get(name) ?? pageToDto(name),
+  project(name) {
+    // A planned move's held-apart text: its fold travels with the move's steps.
+    const held = speculation.get(name);
+    return held ? { dto: held, fold: null } : projectPage(name);
+  },
   install(name, content) {
     const dto = content.kind === "page" ? content.dto : null;
     if (transferPages.has(name)) {
@@ -718,9 +722,9 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   if (choice === "disk") return (await c.discard(name)).refusal === null;
   const disk = c.disk(name);
   const ticket = disk && c.reviewTicket(name, disk.kind === "no-file" ? "absent" : disk.rev);
-  const dto = pageToDto(name);
-  if (!ticket || !dto) return false;
-  const answer = await c.submitReviewed(ticket, async () => dto);
+  const text = projectPage(name);
+  if (!ticket || !text) return false;
+  const answer = await c.submitReviewed(ticket, async () => text.dto, text.fold);
   if (answer === "review-stale") {
     pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
     return false;
@@ -753,12 +757,14 @@ export async function applyLiveResolution(name: string, generation: number, revi
   conflictRev: string, mergeBaseRev: string | undefined, decisions: Record<string, MergeDecision>,
   preChoice: "mine" | "theirs" | "union"): Promise<"installed" | "saving" | "kept" | "gone"> {
   const c = host();
-  const now = pageToDto(name);
-  if (!c || pageInstanceGeneration(name) !== generation || !now || !sameLiveDraft(now, reviewed)) return "kept";
+  const now = projectPage(name);
+  if (!c || pageInstanceGeneration(name) !== generation || !now || !sameLiveDraft(now.dto, reviewed)) return "kept";
   const ticket = c.reviewTicket(name, conflictRev);
   if (!ticket) return "gone";
+  // "theirs" takes the file's pre-block: equal text there is not this draft's fold.
   const answer = await c.submitReviewed(ticket,
-    () => backend().mergeLiveConflict(path, reviewed, conflictRev, mergeBaseRev, decisions, preChoice));
+    () => backend().mergeLiveConflict(path, reviewed, conflictRev, mergeBaseRev, decisions, preChoice),
+    preChoice === "theirs" ? null : now.fold);
   if (answer === "review-stale") return "kept";
   if (!answer.took) return "gone";
   // Taken: the page now holds the resolution. A false barrier only means its
@@ -952,7 +958,12 @@ export function persistTransfer(before: ReadonlyMap<string, PageDto>, kinds: Edi
     return true;
   });
   const endpoints = [...new Set(moves.flat())];
-  const after = new Map(endpoints.map((name) => [name, pageToDto(name)] as const));
+  const after = new Map<string, PageDto | null>(), folds = new Map<string, Fold | null>();
+  for (const name of endpoints) {
+    const text = projectPage(name);
+    after.set(name, text?.dto ?? null);
+    folds.set(name, text?.fold ?? null);
+  }
   const c = host();
   // No page host (startup before the bind finishes, or a failed bind): a block
   // moving between pages needs the host's planned sequence, so the move is
@@ -974,11 +985,12 @@ export function persistTransfer(before: ReadonlyMap<string, PageDto>, kinds: Edi
   for (const name of before.keys()) if (!c || !after.has(name)) markDirty(name, kinds);
   if (!c || !endpoints.length) return Promise.resolve({ receiver: null });
   const list: EditKinds = typeof kinds === "string" ? [kinds] : kinds;
-  return transfer(c, endpoints, before, after as Map<string, PageDto>, moves, list);
+  return transfer(c, endpoints, before, after as Map<string, PageDto>, folds, moves, list);
 }
 
 async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<string, PageDto>,
-  after: ReadonlyMap<string, PageDto>, moves: readonly TransferEdge[], kinds: EditKinds): Promise<TransferResult> {
+  after: ReadonlyMap<string, PageDto>, folds: ReadonlyMap<string, Fold | null>, moves: readonly TransferEdge[],
+  kinds: EditKinds): Promise<TransferResult> {
   const session = c.session;
   for (const name of endpoints) {
     transferPages.add(name);
@@ -990,7 +1002,7 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
   try {
     outcome = await runSequence(c, endpoints, (drained) => {
       const steps = endpoints.every((name) => sameText(drained.get(name)!, before.get(name)!))
-        ? planSteps(endpoints, before, after, moves) : null;
+        ? planSteps(endpoints, before, after, moves, folds) : null;
       planned = !!steps;
       return steps ?? [];
     }, kinds);
@@ -1066,7 +1078,7 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
   try {
     await c.drain([owner]);
     const draft = pageToDto(name);
-    const ownerText = c.doc.dto(owner);
+    const ownerText = c.doc.project(owner)?.dto;
     if (!draft || !ownerText || host() !== c || pageInstanceGeneration(name) !== generation
       || !c.isOpen(owner) || c.busy(owner) || c.conflicted(owner)) return;
     // An editor open on the owner may hold input not yet in the store (an IME

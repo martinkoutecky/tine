@@ -14,18 +14,19 @@ import { pageIdentityKey } from "./pageIdentity";
 // findings 1-3), ported from its scratch repros.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./backend";
-import { bindTestHost } from "./document/host/wiring.test.support";
+import { bindTestHost, mailPage, type TestHost } from "./document/host/wiring.test.support";
 import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
-import { resetStore, pageByName, node, appendToTodayJournal, ensurePageLoaded, flushPage, setRaw } from "./document";
+import { resetStore, pageByName, node, appendToTodayJournal, deleteBlock, ensurePageLoaded, flushPage, resolveConflict, setRaw, moveBlocksRelative, applyLiveResolution, liveConflictDraft, isConflicted } from "./document";
+import { transferInProgress } from "./document/host/wiring";
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
-import { ingestShares } from "./shareIngest";
+import { ingestShares, requestShareIngest } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
 import { nativeTineLinks } from "./nativeTineLinks";
-import type { ShareRecovery } from "./ipc.gen";
+import type { BlockDto as NativeBlock, ShareRecovery } from "./ipc.gen";
 import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
 
@@ -34,6 +35,7 @@ beforeAll(initParser);
 const day = () => journalTitle(appNow());
 /** Files on "disk": root block bodies per graph root and journal day. */
 let files: Map<string, string[]>;
+let preBlocks: Map<string, string | null>;
 let revs: Map<string, number>;
 type ShareContent = Awaited<ReturnType<NonNullable<ReturnType<typeof nativeTineLinks>["inbox"]>["list"]>>["items"][number]["content"];
 type ShareInboxItem = ShareContent & { id: string; prepared?: ShareRecovery };
@@ -43,6 +45,7 @@ let commitFails = false;
 let saveFails = false;
 let saves = 0;
 let imports: string[] = [];
+let host: TestHost;
 
 const key = (name: string, root = graphMeta()!.root) => `${root}|${name}`;
 /** Today's journal (or `name`) in the bound graph, as stored. */
@@ -52,7 +55,8 @@ function dto(name: string): PageDto | null {
   const raws = files.get(key(name));
   if (!raws) return null;
   const rev = revs.get(key(name)) ?? 0;
-  return { name, kind: "journal", title: name, id: `journals/${name}.md`, rev: `r${rev}`, pre_block: null,
+  return { name, kind: "journal", title: name, id: `journals/${name}.md`, rev: `r${rev}`,
+    pre_block: preBlocks.get(key(name)) ?? null,
     blocks: raws.map((raw, i) => ({ id: `${name}-${rev}-${i}`, raw, collapsed: false, children: [] })) } as PageDto;
 }
 
@@ -96,12 +100,14 @@ const disk: FakeDisk = {
     if (saveFails) throw new Error("disk full");
     saves++;
     writeFile(page.name, page.blocks.map((block) => block.raw));
+    preBlocks.set(key(page.name), page.pre_block);
     return `r${revs.get(key(page.name))}`;
   },
 };
 /** Bind the window to a page host over `disk` (a fresh host: nothing held). */
 async function bindHost() {
-  installDiskHost(await bindTestHost(), disk, { retryFailed: true });
+  host = await bindTestHost();
+  installDiskHost(host, disk, { retryFailed: true });
 }
 /** The process restarts: a fresh store reads the journal from disk. */
 async function restart(root = graphMeta()!.root) {
@@ -115,7 +121,7 @@ async function restart(root = graphMeta()!.root) {
 beforeEach(async () => {
   resetShareAppendsForTests();
   bindStore();
-  files = new Map(); revs = new Map(); saves = 0; imports = [];
+  files = new Map(); preBlocks = new Map(); revs = new Map(); saves = 0; imports = [];
   commitFails = false; saveFails = false;
   inbox = new Map();
   recovery = fakeRecovery();
@@ -425,6 +431,146 @@ function crashBeforeWritten() {
     await prepare(id, prepared);
   };
 }
+
+function shareState() {
+  return {
+    disk: journal(),
+    inbox: [...inbox.values()].map(item => item.prepared?.written ? "written" : "pending"),
+    saves,
+    imports: imports.length,
+    selections: vi.mocked(backend().journalDay).mock.calls.length,
+  };
+}
+
+it.each([false, true])("serializes arrivals during an in-flight share, with attachments: %s", async media => {
+  const entered = Promise.withResolvers<void>();
+  const continuation = Promise.withResolvers<void>();
+  share("a", "only once", { resources: media ? [
+    { path: "/inbox/a/one.png", name: "one.png", type: "image/png" },
+    { path: "/inbox/a/two.png", name: "two.png", type: "image/png" },
+  ] : [] });
+  whileArming(() => { entered.resolve(); return continuation.promise; });
+  const first = requestShareIngest();
+  await entered.promise;
+  const replay = requestShareIngest();
+  continuation.resolve();
+  await Promise.all([first, replay]);
+  expect(shareState()).toEqual({
+    disk: [expect.stringContaining("only once")], inbox: [], saves: 1, imports: media ? 2 : 0, selections: 1,
+  });
+  if (media) expect(journal()[0]).toMatch(/one\.png[\s\S]*two\.png/);
+});
+
+it("keeps a share when its inserted block is removed before the host takes it", async () => {
+  writeFile(day(), ["earlier note"]);
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const open = vi.mocked(backend().pageOpen).getMockImplementation()!;
+  vi.mocked(backend().pageOpen).mockImplementationOnce(async (...args) => {
+    started.resolve();
+    await resume.promise;
+    return open(...args);
+  });
+  share("a", "removed before save");
+  const first = ingestShares();
+  await started.promise;
+  const id = pageByName(day())!.roots.find(id => node(id).raw.endsWith("removed before save"));
+  if (id) deleteBlock(id);
+  resume.resolve();
+  await first;
+  expect(id).toBeDefined();
+  expect(pageByName(day())?.roots).not.toContain(id);
+  expect(shareState()).toEqual({ disk: ["earlier note"], inbox: ["pending"], saves: 1, imports: 0, selections: 1 });
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: ["earlier note"], inbox: ["pending"], saves: 1, imports: 0, selections: 2 });
+});
+
+it("keeps a failed share after using the external file", async () => {
+  const name = day();
+  writeFile(name, ["earlier note"]);
+  share("a", "still in inbox");
+  saveFails = true;
+  await ingestShares();
+  expect(inbox.get("a")?.prepared?.written).toBe(false);
+  expect(journal()).toEqual(["earlier note"]);
+
+  writeFile(name, ["edited externally"]);
+  const external = dto(name)!;
+  host.deliver({ key: `journals/${name}.md`, answer: null, page: mailPage(2, external, { conflict: true }) });
+  expect(await resolveConflict(name, "disk")).toBe(true);
+  expect(pageByName(name)!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
+  saveFails = false;
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: ["edited externally"], inbox: ["pending"], saves: 0, imports: 0, selections: 2 });
+});
+
+it.each(["evicted", "reloaded"] as const)("replays a saved share after the page was %s", async replacement => {
+  writeFile(day(), ["earlier note"]);
+  const owed = vi.mocked(backend().pageOwed).getMockImplementation()!;
+  const wait = vi.mocked(backend().pageWait).getMockImplementation()!;
+  crashBeforeWritten();
+  vi.mocked(backend().pageWait).mockImplementationOnce(async (...args) => {
+    const result = await wait(...args);
+    // The own publication is available but the barrier cannot finish its debt check.
+    if (Array.isArray(result) && result.length) vi.mocked(backend().pageOwed).mockRejectedValueOnce(new Error("debt read failed"));
+    return result;
+  });
+  share("a", "already saved");
+  await ingestShares();
+  expect(shared("already saved")).toHaveLength(1);
+  expect(inbox.get("a")?.prepared?.written).toBe(false);
+  vi.mocked(backend().pageOwed).mockImplementation(owed);
+  if (replacement === "evicted") {
+    for (let i = 0; i < 80; i++) {
+      const name = `Visited ${i}`;
+      ensurePageLoaded({ name, title: name, id: `pages/${name}.md`, kind: "page", pre_block: null, blocks: [] });
+    }
+    expect(pageByName(day())).toBeUndefined();
+  } else {
+    writeFile(day(), ["edited externally"]);
+    expect(ensurePageLoaded(dto(day())!)).toBeNull();
+    expect(pageByName(day())!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
+  }
+  const saved = [...journal()];
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: saved, inbox: [], saves: 1, imports: 0, selections: 1 });
+});
+
+it("does not acknowledge a share when the graph changes while arming", async () => {
+  share("a", "leave in A");
+  whileArming(() => { resetStore(); bindStore(); bindGraph("/B"); });
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: [], inbox: ["pending"], saves: 0, imports: 0, selections: 1 });
+  expect(journal(day(), "/g")).toEqual([]);
+});
+
+it("retains a share in an unbound store", async () => {
+  resetStore();
+  bindStore();
+  share("a", "no page host");
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: [], inbox: ["pending"], saves: 0, imports: 0, selections: 1 });
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: [], inbox: ["pending"], saves: 0, imports: 0, selections: 2 });
+});
+
+it.each([false, true])("a written share commits while a later edit has a save error (label-only: %s)", async legacy => {
+  writeFile(day(), ["earlier note"]);
+  share("a", "saved already", legacy ? { prepared: {
+    day: day(), graph: "/g", markdown: "- saved already", assets: [], armed: null, written: false,
+  } } : {});
+  commitFails = true;
+  await ingestShares();
+  expect(inbox.get("a")?.prepared?.written).toBe(true);
+  const note = pageByName(day())!.roots[0];
+  setRaw(note, "later edit");
+  const saved = [...journal()];
+  saveFails = true;
+  commitFails = false;
+  await ingestShares();
+  expect(shareState()).toEqual({ disk: saved, inbox: [], saves: 1, imports: 0, selections: legacy ? 0 : 1 });
+  expect(node(note).raw).toBe("later edit");
+});
 
 it.each([false, true])("replay after a flush before the written marker (existing file: %s)", async existing => {
   if (existing) writeFile(day(), []);
@@ -768,4 +914,258 @@ it("keeps a share pending when another edit creates its proposed file while armi
   await ingestShares();
   expect(journal()).toEqual(["typed today"]);
   expect(inbox.has("a")).toBe(true);
+});
+
+const property = "project:: Apollo";
+const properties = [property, "empty::", "a:: 1\nb:: 2", "alias:: Apollo Notes", "tine.fields:: x"];
+
+it.each(properties.flatMap(text => ["vacant", "empty file"].map(target => [target, text])))("acknowledges a property-only share promoted into pre_block under a {text} template (%s)", async (target, text) => {
+  const name = day();
+  if (target === "empty file") writeFile(name, []);
+  setGraphMeta({ ...graphMeta()!, quick_capture_template_text: "{text}" });
+  share("prop", text);
+  await ingestShares();
+  expect(preBlocks.get(key(name))).toBe(text);
+  expect(journal(name)).toEqual([]);
+  expect(inbox.size).toBe(0);
+  expect(saves).toBe(1);
+  await replayAndRestart();
+  await ingestShares();
+  expect(saves).toBe(1);
+});
+
+it("flushes and commits a fileless label-only share on retry after its first save fails", async () => {
+  const name = day();
+  share("legacy-label", "label retry", {
+    prepared: { graph: "/g", day: name, markdown: "- label retry", assets: [], armed: null, written: false },
+  });
+  saveFails = true;
+  await ingestShares();
+  expect(pageByName(name)?.id).toBe(`journals/${name}.md`);
+  expect(inbox.get("legacy-label")?.prepared?.written).toBe(false);
+  expect(journal(name)).toEqual([]);
+
+  saveFails = false;
+  await ingestShares();
+  expect(journal(name)).toEqual(["label retry"]);
+  expect(inbox.size).toBe(0);
+  expect(saves).toBe(1);
+});
+
+async function failedShare(text = property, before: string[] = [], labelOnly = false) {
+  writeFile(day(), before);
+  setGraphMeta({ ...graphMeta()!, quick_capture_template_text: "{text}" });
+  share("a", text, labelOnly ? { prepared: { graph: "/g", day: day(), markdown: `- ${text}`, assets: [], armed: null, written: false } } : {});
+  saveFails = true;
+  await ingestShares();
+  expect(inbox.get("a")?.prepared?.written).toBe(false);
+  expect(saves).toBe(0);
+  saveFails = false;
+}
+
+async function replayAndRestart(pending?: string) {
+  const count = saves, blocks = journal(), pre = preBlocks.get(key(day()));
+  await ingestShares();
+  expect([...inbox.keys()]).toEqual(pending ? ["a"] : []);
+  if (pending) expect(inbox.get("a")?.prepared?.written).toBe(false);
+  expect(saves).toBe(count);
+  await restart();
+  await ingestShares();
+  expect(inbox.size).toBe(0);
+  expect(saves).toBe(count + Number(!!pending));
+  expect(journal()).toEqual(pending ? [...blocks, pending] : blocks);
+  expect(preBlocks.get(key(day()))).toBe(pre);
+}
+
+function rootIn(name: string, text: string) {
+  const id = pageByName(name)?.roots.find(id => node(id).raw === text);
+  if (!id) throw new Error(`Missing ${text} on ${name}`);
+  return id;
+}
+
+async function source() {
+  writeFile("Src", ["movable", "anchor"]);
+  ensurePageLoaded(dto("Src")!);
+  await flushPage("Src");
+}
+
+async function move(id: string, target: string) {
+  expect(await moveBlocksRelative([id], target, "after")).toBe(true);
+  await vi.waitFor(() => expect(transferInProgress()).toBe(false));
+}
+
+it.each(properties)("acknowledges a folded share published by a cross-page move (%s)", async text => {
+  await source();
+  await failedShare(text);
+  await move(rootIn("Src", "movable"), pageByName(day())!.roots.at(-1)!);
+  expect(journal("Src")).toEqual(["anchor"]);
+  expect(journal()).toEqual(["movable"]);
+  expect(preBlocks.get(key(day()))).toBe(text);
+  await replayAndRestart();
+});
+
+it("acknowledges a folded share first published by an outbound move", async () => {
+  await source();
+  await failedShare(property, ["earlier"]);
+  // Moving the predecessor exposes the captured root for the first time.
+  await move(rootIn(day(), "earlier"), rootIn("Src", "anchor"));
+  expect(journal("Src")).toEqual(["movable", "anchor", "earlier"]);
+  expect(journal()).toEqual([]);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  await replayAndRestart();
+});
+
+it("acknowledges a capture moved out of the journal and back before journal publication", async () => {
+  await source();
+  await failedShare("plain", ["earlier"]);
+  const captured = rootIn(day(), "plain");
+  await move(captured, rootIn("Src", "anchor"));
+  expect(journal()).toEqual(["earlier"]);
+  expect(journal("Src")).toEqual(["movable", "anchor", "plain"]);
+  await move(captured, rootIn(day(), "earlier"));
+  expect(journal()).toEqual(["earlier", "plain"]);
+  expect(journal("Src")).toEqual(["movable", "anchor"]);
+  await replayAndRestart();
+});
+
+it.each([false, true])("acknowledges a share that becomes the folded root when its predecessor is removed (label-only %s)", async labelOnly => {
+  await failedShare(property, ["earlier"], labelOnly);
+  deleteBlock(rootIn(day(), "earlier"));
+  expect(await flushPage(day())).toBe(true);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  expect(journal()).toEqual([]);
+  await replayAndRestart();
+});
+
+it("acknowledges a plain capture edited into a property before publication", async () => {
+  await failedShare("plain thought");
+  setRaw(rootIn(day(), "plain thought"), property);
+  expect(await flushPage(day())).toBe(true);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  expect(journal()).toEqual([]);
+  await replayAndRestart();
+});
+
+it("an edit of a folded share after a failed save is proved by its edited text", async () => {
+  await failedShare();
+  setRaw(rootIn(day(), property), "project:: Apollo 11");
+  expect(await flushPage(day())).toBe(true);
+  expect(preBlocks.get(key(day()))).toBe("project:: Apollo 11");
+  expect(journal()).toEqual([]);
+  await replayAndRestart();
+});
+
+async function useDisk(blocks: string[], pre: string | null = null) {
+  writeFile(day(), blocks);
+  preBlocks.set(key(day()), pre);
+  host.deliver({ key: `journals/${day()}.md`, answer: null, page: mailPage(2, dto(day()), { conflict: true }) });
+  expect(await resolveConflict(day(), "disk")).toBe(true);
+}
+
+it("keeps a share when Use disk installed its line from elsewhere and an unrelated save follows", async () => {
+  await failedShare();
+  await useDisk(["note"], property);
+  setRaw(rootIn(day(), "note"), "edited");
+  expect(await flushPage(day())).toBe(true);
+  expect(journal()).toEqual(["edited"]);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  await replayAndRestart(property);
+});
+
+it("keeps a share abandoned by Use disk when a later equal share is published", async () => {
+  await failedShare();
+  await useDisk(["note"]);
+  deleteBlock(rootIn(day(), "note"));
+  expect(await flushPage(day())).toBe(true);
+  share("b", property);
+  await ingestShares();
+  expect([...inbox.keys()]).toEqual(["a"]);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  expect(journal()).toEqual([]);
+  await replayAndRestart(property);
+});
+
+it.each([false, true])("keeps a share after Use disk onto an equal page holding it (later edit %s)", async edit => {
+  await failedShare("plain", ["note"]);
+  const id = rootIn(day(), "plain");
+  await useDisk(["note", "plain"]);
+  expect(rootIn(day(), "plain")).toBe(id);
+  if (edit) {
+    setRaw(rootIn(day(), "note"), "edited");
+    expect(await flushPage(day())).toBe(true);
+  }
+  expect(journal()).toEqual([edit ? "edited" : "note", "plain"]);
+  await replayAndRestart("plain");
+});
+
+async function merge(choice: "mine" | "theirs" | "union", pre: string, fail = false) {
+  await failedShare();
+  const name = day(), path = `journals/${name}.md`;
+  // For a failed resolution keep the host's baseline revision so the fake
+  // can retry that exact version without a second revision conflict.
+  if (!fail) writeFile(name, ["external"]);
+  preBlocks.set(key(name), choice === "theirs" ? pre : "status:: done");
+  host.deliver({ key: path, answer: null, page: mailPage(999, dto(name), {
+    conflict: true, risk: true, text: { kind: "unchanged" },
+  }) });
+  const draft = liveConflictDraft(name)!;
+  expect(draft.page.pre_block).toBe(property);
+  const copy = (block: PageDto["blocks"][number]): NativeBlock =>
+    ({ ...block, breadcrumb: block.breadcrumb ?? [], children: block.children.map(copy) });
+  vi.spyOn(backend(), "mergeLiveConflict").mockImplementation(async (_path, reviewed) => ({
+    ...reviewed, rev: reviewed.rev ?? null, format: "md", guide: false, read_only: false, pre_block: pre,
+    blocks: [{ id: "m-ext", raw: "external", collapsed: false, children: [], breadcrumb: [] }, ...reviewed.blocks.map(copy)],
+  }));
+  saveFails = fail;
+  const result = await applyLiveResolution(name, draft.generation, draft.page, path, dto(name)!.rev!, undefined, {}, choice);
+  expect(result).toBe(fail ? "saving" : "installed");
+  saveFails = false;
+  expect(isConflicted(name)).toBe(false);
+  if (!fail) {
+    expect(preBlocks.get(key(name))).toBe(pre);
+    expect(journal()).toEqual(["external"]);
+  }
+}
+
+it.each(["mine", "union"] as const)("acknowledges a folded share published by a reviewed merge that keeps it (%s)", async choice => {
+  await merge(choice, choice === "mine" ? property : property + "\nstatus:: done");
+  await replayAndRestart();
+});
+
+it.each([property, "status:: done\n" + property])('keeps a share whose line a reviewed "theirs" took from the file (%s)', async pre => {
+  await merge("theirs", pre);
+  await replayAndRestart(property);
+});
+
+it.each(["status:: done\n" + property, "status:: done\n\n```text\n" + property + "\n```"])(
+  "keeps a share whose union kept its line below the head of the pre-block, or only inside a fenced example (%s)", async pre => {
+    await merge("union", pre);
+    await replayAndRestart(property);
+  });
+
+it.each([
+  ["keeps a share when a reviewed resolution's own save fails and the page is rebuilt", true],
+  ["acknowledges a reviewed resolution published by retrying the same version", false],
+] as const)("%s", async (_scenario, rebuild) => {
+  await merge("mine", property, true);
+  expect(saves).toBe(0);
+  if (rebuild) setRaw(rootIn(day(), "external"), "edited");
+  expect(await flushPage(day())).toBe(true);
+  expect(journal()).toEqual([rebuild ? "edited" : "external"]);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  await replayAndRestart(rebuild ? property : undefined);
+});
+
+it("keeps a share when a move drains a folded header's edit before planning, and the sequence stops", async () => {
+  await source();
+  await failedShare();
+  const header = rootIn(day(), property);
+  setRaw(header, property + "\n");
+  const refused = vi.mocked(backend().pageMove).mockResolvedValueOnce({ reason: "failed", message: "draft unavailable" });
+  await move(rootIn("Src", "movable"), header);
+  expect(refused).toHaveBeenCalledOnce();
+  expect(journal("Src")).toEqual(["movable", "anchor"]);
+  expect(journal()).toEqual([]);
+  expect(preBlocks.get(key(day()))).toBe(property);
+  await replayAndRestart(property);
 });
