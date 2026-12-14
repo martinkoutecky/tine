@@ -97,7 +97,7 @@ it("clicking a request is the decision: the merge runs with no second question",
   (dialog()!.querySelector('[data-choice="merge"]') as HTMLButtonElement).click();
   expect(await done).toBe("merged");
   expect(confirm).not.toHaveBeenCalled();
-  expect(rename).toHaveBeenCalledWith("ML notes", "Machine Learning", "rename-page", "pages/ML notes.md", "pages/Machine Learning.md", []);
+  expect(rename).toHaveBeenCalledWith("ML notes", "Machine Learning", "rename-page", "pages/ML notes.md", "pages/Machine Learning.md", [], undefined, []);
 });
 
 it("offers the merge into every component page, and a refused one says why", async () => {
@@ -115,5 +115,5 @@ it("offers the merge into every component page, and a refused one says why", asy
   expect(dialog()!.textContent).toContain("Merging into “Org Page” is not possible: Couldn't rename: pages/ML notes.md has unresolved conflict markers");
   (dialog()!.querySelector('[data-choice="merge"][data-merge-into="pages/Stats.md"]') as HTMLButtonElement).click();
   expect(await done).toBe("merged");
-  expect(rename).toHaveBeenCalledWith("ML notes", "Stats", "rename-page", "pages/ML notes.md", "pages/Stats.md", []);
+  expect(rename).toHaveBeenCalledWith("ML notes", "Stats", "rename-page", "pages/ML notes.md", "pages/Stats.md", [], undefined, []);
 });

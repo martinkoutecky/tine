@@ -680,7 +680,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 78)
+## Page host (ceiling: 79)
 # Open admits a physical file that appeared after the caller's read. A journal
 # proposal requires the selected ordinal and vacancy under the writer and
 # must refuse that arrival before taking custody.
@@ -783,6 +783,9 @@ fn transaction::HostInputs::pages
 fn page_host::PageHost::inputs
 struct transaction::HostOp
 field transaction::HostOp.inputs
+# HostOp.inputs guards a snapshot of host-held text. Only the window knows
+# which keys still have edits the host never received, even without a snapshot.
+field transaction::HostOp.unsent
 field transaction::HostOp.separate_case_entries
 field transaction::HostOp.pages
 # A written Create carries the interpreted day so apply can reuse the calendar's

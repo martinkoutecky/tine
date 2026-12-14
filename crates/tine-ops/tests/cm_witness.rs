@@ -146,6 +146,7 @@ fn admitted(row: &Value) -> Result<(), String> {
             None,
             into.map_or(RenameChoice::Rename, RenameChoice::MergeInto),
             &[],
+            &[],
         )
         .map_err(|e| e.to_string())?;
         let want = if into.is_some() {
@@ -472,6 +473,7 @@ fn wrong_output(row: &Value) {
         None,
         RenameChoice::MergeInto(&into),
         &[],
+        &[],
     )
     .unwrap();
     assert_eq!(report.outcome, RenameOutcome::Merged);
@@ -530,6 +532,7 @@ fn k_negative_rows_run_without_skips() {
             new,
             None,
             into.map_or(RenameChoice::Rename, RenameChoice::MergeInto),
+            &[],
             &[],
         );
         if name == "folded_occupant" {
@@ -738,6 +741,7 @@ fn both_merge_entries_refuse_mixed_formats_without_writing() {
                 "B",
                 None,
                 RenameChoice::MergeInto("pages/B.org"),
+                &[],
                 &[],
             )
             .unwrap_err()

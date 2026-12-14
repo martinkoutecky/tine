@@ -61,7 +61,7 @@ fn rename(
 ) -> std::io::Result<RenameOutcome> {
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
-    rename_page_as(store, &host, old, new, None, choice, &[]).map(|report| report.outcome)
+    rename_page_as(store, &host, old, new, None, choice, &[], &[]).map(|report| report.outcome)
 }
 
 fn resolve(store: &Store, name: &str) -> Resolved {

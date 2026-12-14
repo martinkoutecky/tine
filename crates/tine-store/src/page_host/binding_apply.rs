@@ -256,6 +256,7 @@ impl PageHost {
             let publications = publications.clone();
             let admission_pages = participants.clone();
             let inputs = op.inputs.clone();
+            let unsent = op.unsent.clone();
             let journal = journal.clone();
             let admit = move |state: &mut HostState| {
                 let keys = &admission_keys;
@@ -278,6 +279,9 @@ impl PageHost {
                 }
                 if !store.view_current(&view) {
                     return Wait::Ready(Err(ApplyRefusal::Changed));
+                }
+                if let Some(why) = retained::unsent(host, &unsent, &admission_pages) {
+                    return Wait::Ready(Err(why));
                 }
                 {
                     let mut unsaved = retained::unsaved(host, keys);

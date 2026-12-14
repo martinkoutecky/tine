@@ -140,7 +140,7 @@ mod device_read_tests {
         assert!(image.contains("refuse_bound_graph_path"));
     }
 
-    fn test_bound_state(root: &std::path::Path) -> AppState {
+    pub(super) fn test_bound_state(root: &std::path::Path) -> AppState {
         let (store, _, _) =
             tine_store::Store::open(root, tine_store::OpenOptions::default()).unwrap();
         let mut graphs = crate::state::GraphRegistry::default();
@@ -543,7 +543,7 @@ mod graph_wide_command_boundary_tests {
             "get_backlinks",
             "get_unlinked_refs",
             "rename_offer",
-            "rename_page",
+            "rename_page<R: tauri::Runtime>",
             "merge_pages",
             "merge_duplicate_journal_day",
             "rename_file_to_page",

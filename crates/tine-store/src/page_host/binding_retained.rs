@@ -93,6 +93,30 @@ pub(in crate::page_host) fn unsaved<'a, F: HostIo>(
     keys.iter().filter(move |key| host.holding(key).unsaved())
 }
 
+/// At locked admission, protect each window key and its exact path. Two
+/// registered keys can spell the same entry after a case-only move.
+pub(in crate::page_host) fn unsent<F: HostIo>(
+    host: &Host<F>,
+    unsent: &BTreeSet<PageKey>,
+    participants: &BTreeMap<PageKey, PageId>,
+) -> Option<ApplyRefusal> {
+    if unsent.is_empty() {
+        return None;
+    }
+    let spelled: BTreeSet<String> = unsent.iter().map(|key| host.fs.spelling(key)).collect();
+    participants.iter().find_map(|(key, page)| {
+        let spelling = host.fs.spelling(key);
+        (unsent.contains(key)
+            || unsent.contains(page.as_str())
+            || spelled.contains(page.as_str())
+            || spelled.contains(&spelling))
+        .then(|| ApplyRefusal::Unsaved {
+            participant: page.clone(),
+            spelling: PageId::from(spelling),
+        })
+    })
+}
+
 impl PageHost {
     /// Register the keys and retain the first requested page for each key.
     pub(super) fn register_all(&self, pages: &[PageId]) -> Option<BTreeMap<PageKey, PageId>> {

@@ -30,7 +30,7 @@ fn renamed(
 ) -> tine_ops::pages::RenameReport {
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
-    rename_page_as(store, &host, old, new, None, choice, &[]).unwrap()
+    rename_page_as(store, &host, old, new, None, choice, &[], &[]).unwrap()
 }
 
 fn config(root: &Path) -> String {
@@ -49,7 +49,16 @@ fn o8_a_failed_step_keeps_the_whole_old_settings_record_and_reports_pages_done()
     let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let directory = root.join("logseq");
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o555)).unwrap();
-    let result = rename_page_as(&store, &host, "A", "B", None, RenameChoice::Rename, &[]);
+    let result = rename_page_as(
+        &store,
+        &host,
+        "A",
+        "B",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    );
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o755)).unwrap();
     let error = result.unwrap_err();
     let applied = tine_ops::pages::RenameReport::applied_before_error(&error).unwrap();

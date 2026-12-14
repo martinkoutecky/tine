@@ -3549,6 +3549,7 @@ fn call21_an_unowned_host_saves_pages_and_writes_no_draft() {
     let moving = HostOp {
         separate_case_entries: false,
         inputs: None,
+        unsent: Default::default(),
         creation_checks: Vec::new(),
         journal_create: None,
         pages: vec![

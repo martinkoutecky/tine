@@ -697,7 +697,9 @@ pub(crate) fn slot_for_window(state: &AppState, window: &str) -> Result<Arc<Grap
         .ok_or_else(|| format!("no graph loaded for window {window}"))
 }
 
-pub(crate) fn slot_for_context(ctx: &GraphContext<'_>) -> Result<Arc<GraphSlot>, String> {
+pub(crate) fn slot_for_context(
+    ctx: &GraphContext<'_, impl Runtime>,
+) -> Result<Arc<GraphSlot>, String> {
     slot_for_bound_window(&ctx.state, ctx.window.label(), ctx.binding_generation)
 }
 
