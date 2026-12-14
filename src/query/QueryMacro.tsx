@@ -24,7 +24,7 @@ import { queryBlockColumns } from "./queryResultColumns";
 import { startEditing } from "../editorController";
 import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
-import { CrossingNotice } from "../components/CrossingNotice";
+import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
 import {
   editEdnTitle,

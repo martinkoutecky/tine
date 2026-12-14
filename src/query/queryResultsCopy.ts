@@ -1,6 +1,6 @@
 import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef } from "../document";
 import { splitPagePreamble } from "../text";
-import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "./queryResultIdentity";
+import { noticeChangedResults, samePreBlockResult, resolveResultRow, referenceExportSource } from "../components/queryResultIdentity";
 import { blockDtoExternalId } from "../blockIdentity";
 import { resultTicket, resultsTicketActionable } from "../queryResultsEpoch";
 import { backend } from "../backend";

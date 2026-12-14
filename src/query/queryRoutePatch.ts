@@ -1,5 +1,6 @@
-import { VIEW_KINDS, normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./query";
-import type { QueryPresentation, QueryRoute } from "./routeTypes";
+import { VIEW_KINDS } from "./queryView";
+import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./queryDisplayDraft";
+import type { QueryPresentation, QueryRoute } from "../routeTypes";
 
 // The pure half of editing a query tab's route (split from router.ts along its seam: it
 // reads no router state). `router.ts` re-exports these names.
