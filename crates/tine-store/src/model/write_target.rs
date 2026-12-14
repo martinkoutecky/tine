@@ -119,6 +119,45 @@ pub(crate) fn checked_write_target(
     }
 }
 
+/// [`checked_write_target`] for a new graph root `root` directly under the
+/// chosen `parent`. On a case-folding volume (Windows, macOS) an existing
+/// folder whose stored case differs from the requested name is that same
+/// folder, and `Store::create_graph` takes it only when it is empty. So that
+/// case alias is contained. Every other target is checked as strictly as any
+/// write target: a page that folds onto another file is still refused.
+pub(crate) fn checked_new_graph_root(parent: &Path, root: &Path) -> io::Result<WriteTarget> {
+    match checked_write_target(parent, root, "new graph parent", None) {
+        Err(error) if error.kind() == io::ErrorKind::InvalidInput && folded_child(parent, root) => {
+            Ok(WriteTarget {
+                path: root.to_path_buf(),
+                bound: parent.components().count(),
+            })
+        }
+        answer => answer,
+    }
+}
+
+/// `root` is a folder (not a link) directly under `parent` that resolves to a
+/// sibling whose name differs only in case: the same entry on a folding volume.
+fn folded_child(parent: &Path, root: &Path) -> bool {
+    let (Some(name), Some(asked_parent)) = (root.file_name(), root.parent()) else {
+        return false;
+    };
+    if asked_parent != parent || !probe_lstat(root).is_ok_and(|metadata| metadata.is_dir()) {
+        return false;
+    }
+    let (Ok(resolved), Ok(folder)) = (probe_canonical(root), probe_canonical(parent)) else {
+        return false;
+    };
+    resolved.parent() == Some(folder.as_path())
+        && resolved
+            .file_name()
+            .and_then(|found| found.to_str().zip(name.to_str()))
+            .is_some_and(|(found, asked)| {
+                found != asked && found.to_lowercase() == asked.to_lowercase()
+            })
+}
+
 /// Pauses before re-probing a target that cannot be inspected (under 50 ms in
 /// all): Windows refuses to open a page for a moment while a save replaces it
 /// (REG-WIN-WRITE-TARGET-TRANSIENT).

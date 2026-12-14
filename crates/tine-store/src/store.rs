@@ -1011,7 +1011,7 @@ impl Store {
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
         let root = crate::path_identity::new_graph_root(parent, destination)?;
-        let new_root = crate::model::checked_write_target(parent, &root, "new graph parent", None)
+        let new_root = crate::model::write_target::checked_new_graph_root(parent, &root)
             .map_err(|error| failed(&root, error))?;
         match crate::model::create_graph_dir(&new_root) {
             Ok(()) => {}
@@ -3314,6 +3314,20 @@ mod graph_name_tests {
         assert!(matches!(error, OpenError::CreateFailed { path, cause }
             if path == child && cause.kind() == std::io::ErrorKind::InvalidInput));
         assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_new_graph_root_may_fold_onto_an_existing_folder() {
+        // A folding volume, simulated: the requested `notes` resolves to the
+        // stored `Notes`. The nightly's Windows run refused it as escaping.
+        let parent = tempfile::tempdir().unwrap();
+        let stored = parent.path().join("Notes");
+        let requested = parent.path().join("notes");
+        fs::create_dir(&stored).unwrap();
+        let created = crate::model::write_target::with_folding_alias(&requested, &stored, || {
+            Store::create_graph(parent.path(), "notes", &[])
+        });
+        assert_eq!(created.unwrap(), requested);
     }
 
     #[test]
