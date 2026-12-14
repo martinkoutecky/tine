@@ -4,8 +4,8 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
 import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
-import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick } from "../navigation";
-import { file, pageTarget, type PageTarget } from "../routeTypes";
+import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick, type Where } from "../navigation";
+import { file, pageTarget, written, type PageTarget } from "../routeTypes";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphMeta } from "../graphSession";
@@ -49,6 +49,20 @@ export function Sidebar(props: {
   graphActions?: GraphNavigationActions;
 } = {}): JSX.Element {
   const [showNs, setShowNs] = createSignal(false);
+
+  async function openFavorite(name: string, kind: PageKind, where: Exclude<Where, "tab">) {
+    if (where === "sidebar") return open(favoriteTarget(name, kind), where);
+    // The host may have seen a move before this window's claims arrived.
+    const read = await readOwned(graphOwner(), backend().getPage(name));
+    if (read.kind === "stale") return;
+    const page = read.value;
+    if (page) open(file(page.id, page.name, page.kind), where);
+    else {
+      const proposal = written(name);
+      open(proposal && !proposal.existing ? proposal.target : favoriteTarget(name, kind), where);
+    }
+    if (where === "here") props.onActiveNavigationComplete?.();
+  }
 
   // `path` disambiguates nested pages that share a basename (#21 Phase 2). It's
   // optional: favorites / recent are keyed by name only, so they match on name
@@ -146,8 +160,8 @@ export function Sidebar(props: {
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
-                  open(favoriteTarget(name, kind), where);
-                  if (where === "here") props.onActiveNavigationComplete?.();
+                  void openFavorite(name, kind, where)
+                    .catch(error => pushToast(msg("page-open-failed", { error: String(error) }), "error"));
                 }}
               />
             </Show>

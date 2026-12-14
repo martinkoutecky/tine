@@ -1740,6 +1740,7 @@ pub tine_store::HostOp::policy: tine_store::Input
 pub tine_store::HostOp::publications: core::option::Option<alloc::sync::Arc<std::sync::poison::mutex::Mutex<alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>>>>
 pub tine_store::HostOp::saved: alloc::vec::Vec<(tine_names::identity::PageId, tine_store::HostSaved)>
 pub tine_store::HostOp::separate_case_entries: bool
+pub tine_store::HostOp::unsent: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl core::clone::Clone for tine_store::HostOp
 pub fn tine_store::HostOp::clone(&self) -> tine_store::HostOp
 impl core::fmt::Debug for tine_store::HostOp

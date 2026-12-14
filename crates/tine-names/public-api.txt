@@ -184,6 +184,7 @@ pub fn tine_names::NameIndex::apply(&mut self, tine_names::NameDelta) -> tine_na
 pub fn tine_names::NameIndex::load(&mut self, tine_names::NameSnapshot) -> tine_names::Install
 pub fn tine_names::NameIndex::new(u64) -> Self
 pub fn tine_names::NameIndex::resolve(&self, &str, bool) -> tine_names::ResolvedWire
+pub fn tine_names::NameIndex::resolve_written(&self, &str) -> core::option::Option<tine_names::WrittenTarget>
 pub struct tine_names::NameOwners
 pub tine_names::NameOwners::claimants: alloc::vec::Vec<tine_names::PageEntry>
 pub tine_names::NameOwners::declarers: alloc::vec::Vec<tine_names::PageId>
@@ -295,6 +296,19 @@ pub fn tine_names::Target<'a>::entry(&self) -> core::option::Option<&'a tine_nam
 pub fn tine_names::Target<'a>::file(&self) -> core::option::Option<&tine_names::PageId>
 pub fn tine_names::Target<'a>::into_named(self) -> core::option::Option<(tine_names::Resolved, core::option::Option<i64>)>
 pub fn tine_names::Target<'a>::unindexed_day(&self) -> core::option::Option<tine_config::date::JournalDate>
+#[non_exhaustive] pub struct tine_names::WrittenTarget
+pub tine_names::WrittenTarget::day: core::option::Option<i64>
+pub tine_names::WrittenTarget::existing: bool
+pub tine_names::WrittenTarget::identity: alloc::string::String
+pub tine_names::WrittenTarget::kind: tine_names::PageKind
+pub tine_names::WrittenTarget::path: tine_names::PageId
+pub tine_names::WrittenTarget::title: alloc::string::String
+impl core::cmp::Eq for tine_names::WrittenTarget
+impl core::cmp::PartialEq for tine_names::WrittenTarget
+pub fn tine_names::WrittenTarget::eq(&self, &tine_names::WrittenTarget) -> bool
+impl core::fmt::Debug for tine_names::WrittenTarget
+pub fn tine_names::WrittenTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_names::WrittenTarget
 pub trait tine_names::IndexedEntries
 pub fn tine_names::IndexedEntries::by_day(&self, i64) -> core::option::Option<&tine_names::PageEntry>
 pub fn tine_names::IndexedEntries::by_file(&self, &tine_names::PageId) -> core::option::Option<&tine_names::PageEntry>

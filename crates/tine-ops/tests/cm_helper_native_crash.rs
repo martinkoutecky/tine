@@ -228,7 +228,17 @@ impl<'a> Window<'a> {
     /// `rename_page`, as the window sends it after the helper saves.
     fn request(&self, old: &str, new: &str, path: &str, merge_into: Option<&str>) {
         let choice = merge_into.map_or(RenameChoice::Rename, RenameChoice::MergeInto);
-        rename_page_as(self.store, self.host, old, new, Some(path), choice, &[]).unwrap();
+        rename_page_as(
+            self.store,
+            self.host,
+            old,
+            new,
+            Some(path),
+            choice,
+            &[],
+            &[],
+        )
+        .unwrap();
         self.published();
     }
 }

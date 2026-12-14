@@ -24,6 +24,11 @@ import type { JournalFeedPage, PageDto, PageRead } from "../types";
 import type { RefGroup } from "../ipc.gen";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
+import { ContextMenu } from "../render/ContextMenu";
+import { openPageContextMenu } from "../ui";
+import { installDiskHost } from "../diskHost.test.support";
+import { loadRoutedPage } from "../document/workingSet";
+import { emptyPage } from "../document/convert";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { layoutPaneIds } from "../navigation/panes";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
@@ -1385,6 +1390,63 @@ describe("page actions entry point", () => {
   // The browser mock refuses the rename probe (ADR 0081): these title renames
   // fake the plain-rename offer the old mock gave.
   beforeEach(() => { vi.spyOn(backend(), "renameOffer").mockResolvedValue({ kind: "rename" }); });
+  it.each(["title", "menu"])("protects a key-only draft through the %s rename and retries after saving", async (entry) => {
+    const dto: PageRead = { name: "Old", kind: "page", title: "Old", pre_block: null,
+      id: "pages/Old.md", blocks: [{ id: "old", raw: "Body", collapsed: false, children: [] }] };
+    loadRoutedPage(dto);
+    loadRoutedPage(emptyPage("Draft", "page"));
+    ensureEmptyBlock("Draft", { afterProperties: true });
+    const draft = pageByName("Draft")!.roots[0];
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
+    vi.spyOn(backend(), "resolvePage").mockImplementation(async (name) => name === "Old"
+      ? { kind: "existing", id: dto.id!, others: [] } : { kind: "absent", id: `pages/${name}.md` });
+    const written: string[] = [];
+    const disk = installDiskHost(await bindTestHost(), {
+      read: () => null,
+      write: (_key, page) => { written.push(page.blocks[0].raw); return "saved"; },
+    });
+    const submit = disk.submit.getMockImplementation()!;
+    let blocked = true;
+    disk.submit.mockImplementation(async (...args) => blocked ? { reason: "failed", message: "disk full" } : submit(...args));
+    vi.spyOn(backend(), "renameWouldChange").mockImplementation(async (_from, _to, texts) => texts.map(() => false));
+    const rename = vi.spyOn(backend(), "renamePage")
+      .mockRejectedValueOnce({ refused: { kind: "pageWriteUnsaved", page: "DRAFT" } })
+      .mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed",
+        touched: [{ path: dto.id!, moved: true }], renamed: [{ from: "Old", to: "New", path: dto.id! }] });
+    mainPaneRouter.openPageTarget(pageTarget({ name: "Old", pageKind: "page", path: dto.id }), { inPlace: true });
+    const { root, dispose } = mount(() => <><PageView /><ContextMenu /></>);
+    const ask = async () => {
+      if (entry === "title") {
+        root.querySelector<HTMLElement>(".page-title")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      } else {
+        openPageContextMenu(10, 10, "Old", "page", true);
+        await vi.waitFor(() => expect(document.querySelector('[data-page-action-id="rename-page"]')).not.toBeNull());
+        document.querySelector<HTMLButtonElement>('[data-page-action-id="rename-page"]')!.click();
+      }
+      await tick();
+      const input = document.querySelector<HTMLInputElement>(entry === "title" ? ".page-title-input" : ".ctx-rename-name")!;
+      input.value = "New";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    };
+    try {
+      await vi.waitFor(() => expect(root.querySelector(".page-title")).not.toBeNull());
+      setRaw(draft, "unsent", { timetracking: false });
+      await vi.waitFor(() => expect(disk.submit).toHaveBeenCalled());
+      await ask();
+      await vi.waitFor(() => expect(toasts().map(t => t.message)).toContain("“DRAFT” has changes Tine could not save. Save or discard them, then try the rename again."));
+      expect(rename.mock.calls[0].slice(5)).toEqual([[], undefined, ["pages/Draft.md"]]);
+      expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
+      expect(written).toEqual([]);
+      blocked = false;
+      setRaw(draft, "unsent edits", { timetracking: false });
+      await flushPage("Draft");
+      expect(written).toEqual(["unsent edits"]);
+      await ask();
+      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New" }));
+      expect(rename.mock.calls[1].slice(5)).toEqual([[], undefined, []]);
+    } finally { dispose(); setToasts([]); }
+  });
   it("discards the first A read after navigating A to B to A", async () => {
     let finishOld!: (page: PageRead | null) => void;
     let finishNew!: (page: PageRead | null) => void;
@@ -1593,7 +1655,7 @@ describe("page actions entry point", () => {
       blurred.dispatchEvent(new FocusEvent("blur", { bubbles: false }));
       await flushMicrotasks();
       expect(rename).toHaveBeenCalledTimes(1);
-      expect(rename).toHaveBeenLastCalledWith("Rename me", "Blurred name", "rename-page", dto.id, undefined, []);
+      expect(rename).toHaveBeenLastCalledWith("Rename me", "Blurred name", "rename-page", dto.id, undefined, [], undefined, []);
       setRaw("rename-root", "typed during rename", { timetracking: false });
       expect(doc.byId["rename-root"].raw).toBe("Body");
       finishFirstRename();

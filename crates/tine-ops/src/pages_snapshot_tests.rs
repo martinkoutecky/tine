@@ -463,7 +463,7 @@ fn general_rename_includes_a_held_referrer_missing_from_the_plan() {
             Ok(first)
         };
         let first = plan(store.whole_graph().unwrap()).unwrap();
-        let report = multi_rename(&store, host, "Old", first, &plan, &[])
+        let report = multi_rename(&store, host, "Old", first, &plan, &[], &[])
             .unwrap()
             .unwrap();
         assert!(report.touched.iter().any(|page| page.path == "pages/r.md"));
@@ -498,6 +498,7 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
             "Old",
             first,
             &|_| unreachable!("unchanged flush must reuse selection"),
+            &[],
             &[],
         )
         .unwrap()
@@ -578,6 +579,7 @@ fn rename_plan_keeps_its_view_during_concurrent_referrer_write() {
             None,
             RenameChoice::Rename,
             &[],
+            &[],
             || {
                 if written.swap(true, Ordering::AcqRel) {
                     return;
@@ -634,6 +636,7 @@ fn a_referrer_delivered_after_the_plan_replans_the_rename() {
             "New",
             None,
             RenameChoice::Rename,
+            &[],
             &[],
             || {
                 if delivered.swap(true, Ordering::AcqRel) {
@@ -1174,6 +1177,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
             None,
             RenameChoice::Rename,
             &[],
+            &[],
             toggle,
         )
     })
@@ -1198,6 +1202,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
             "Space",
             None,
             RenameChoice::Rename,
+            &[],
             &[],
             || {},
         )
@@ -1237,6 +1242,7 @@ fn a_hosted_rename_planned_before_a_config_change_replans() {
         None,
         RenameChoice::Rename,
         &[],
+        &[],
         || {
             if !delivered.swap(true, Ordering::AcqRel) {
                 b2_deliver(&store, &root, B2_LOWBAR);
@@ -1251,4 +1257,404 @@ fn a_hosted_rename_planned_before_a_config_change_replans() {
     assert_eq!(after["Ref.md"], "- see [[Begin/x]]\n");
     drop(host);
     store.close();
+}
+
+fn assert_unsaved(
+    root: &std::path::Path,
+    page: &str,
+    rename: impl FnOnce() -> io::Result<RenameReport>,
+) {
+    let before = b2_tree(root);
+    let error = rename().unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+    assert_eq!(
+        tine_store::host_write::rewrite_refusal(&error),
+        Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": page}))
+    );
+    assert_eq!(error.to_string(), format!("“{page}” has changes Tine could not save. Save or discard them, then try the rename again."));
+    assert_eq!(b2_tree(root), before);
+}
+
+fn rename_with_drafts(
+    store: &Store,
+    host: &PageHost,
+    paths: &[String],
+    keys: &[String],
+) -> io::Result<RenameReport> {
+    rename_page_as(
+        store,
+        host,
+        "T",
+        "U",
+        None,
+        RenameChoice::Rename,
+        paths,
+        keys,
+    )
+}
+
+#[test]
+fn a_window_key_protects_its_entry_wherever_it_is_spelled() {
+    let (_temp, root, store) =
+        b2_graph(&[("pages/a.md", "- see [[T]]\n"), ("pages/T.md", "- t\n")]);
+    if root.join("pages/A.md").exists() {
+        return;
+    }
+    hosted(&store, |host| {
+        let key = open_key(host, "pages/a.md");
+        assert_eq!(key, "pages/a.md");
+        move_open_file(host, &root, &key, "pages/A.md");
+        let keys = [key];
+        for paths in [&[][..], &keys[..]] {
+            assert_unsaved(&root, "A", || {
+                rename_with_drafts(&store, host, paths, &keys)
+            });
+        }
+        // The stale path alone was the original window argument.
+        rename_with_drafts(&store, host, &keys, &[]).unwrap();
+        assert_eq!(text_at(&root, "pages/A.md"), "- see [[U]]\n");
+    });
+}
+
+fn move_open_file(host: &PageHost, root: &std::path::Path, key: &str, to: &str) {
+    let from = PageId::from(key);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while host.read(&from).unwrap().revision.is_none() {
+        assert!(std::time::Instant::now() < deadline, "open completes");
+        std::thread::yield_now();
+    }
+    disk::rename(root.join(key), root.join(to)).unwrap();
+    host.respell_for_tests(key, &from, &PageId::from(to));
+}
+
+fn open_key(host: &PageHost, path: &str) -> String {
+    let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
+    let session = reloaded["session"].as_u64().unwrap();
+    let opened = host
+        .open(
+            session,
+            reloaded["nextId"].as_u64().unwrap(),
+            &PageId::from(path),
+            "r",
+        )
+        .unwrap();
+    serde_json::to_value(opened).unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The checker's first B1 order: the window's missing page `m` is
+/// open (key `pages/m.md`), M appears and is opened, the owner renames M -> m.
+/// On the real host the file at `pages/m.md` is still named by the window's
+/// key, so the write refuses by that key.
+#[test]
+fn b1_a_key_sharing_its_spelling_with_the_written_entry_protects_it() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/T.md", "- t\n"),
+        ("pages/T___child.md", "- t child\n"),
+    ]);
+    hosted(&store, |host| {
+        // The window opens the missing page m; then M appears (sync) and is opened by its exact path.
+        let stuck = open_key(host, "pages/m.md");
+        assert_eq!(stuck, "pages/m.md");
+        disk::write(root.join("pages/M.md"), "- see [[T]]\n").unwrap();
+        disk::write(root.join("pages/M___child.md"), "- child\n").unwrap();
+        if root.join("pages/m.md").exists() {
+            return;
+        }
+        let inventory = store
+            .plan_view()
+            .unwrap()
+            .inventory(tine_store::InventoryScope::All);
+        // The held missing m can keep M out of the scan until Open publishes it.
+        assert!(inventory.0.iter().any(|entry| entry.name == "M___child"));
+        assert_eq!(open_key(host, "pages/M.md"), "pages/M.md");
+        let report = rename_or_merge_page(&store, host, "M", "m", None, None, &[]).unwrap();
+        assert_eq!(report.source_name.as_deref(), Some("M"));
+        assert_eq!(text_at(&root, "pages/m.md"), "- see [[T]]\n");
+        assert!(!root.join("pages/M.md").exists());
+        assert_eq!(open_key(host, "pages/m.md"), stuck);
+        assert_unsaved(&root, "m", || {
+            rename_with_drafts(&store, host, &[], &[stuck])
+        });
+    });
+}
+
+/// The reverse schedule (only `m` open, legacy filenames, owner rename m -> M):
+/// on the real host the move gives `pages/M.md` its own key and the window's
+/// key keeps `pages/m.md`, so no two keys share an entry. The window's text
+/// belongs to `pages/m.md`; writing `pages/M.md` completes, as on develop.
+#[test]
+fn b1_reverse_a_namespace_move_gives_the_destination_its_own_key() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/m.md", "- see [[T]]\n"),
+        ("pages/m___child.md", "- child\n"),
+        ("pages/T.md", "- t\n"),
+        ("pages/T___child.md", "- t child\n"),
+    ]);
+    if root.join("pages/M.md").exists() {
+        return;
+    }
+    hosted(&store, |host| {
+        let stuck = open_key(host, "pages/m.md");
+        assert_eq!(stuck, "pages/m.md");
+        rename_or_merge_page(&store, host, "m", "M", None, None, &[]).unwrap();
+        assert_eq!(text_at(&root, "pages/M.md"), "- see [[T]]\n");
+        assert_eq!(open_key(host, "pages/M.md"), "pages/M.md");
+        rename_page_as(
+            &store,
+            host,
+            "T",
+            "U",
+            None,
+            RenameChoice::Rename,
+            &["pages/m.md".to_owned()],
+            &[stuck],
+        )
+        .expect("the window's key names pages/m.md, not the file written");
+        assert_eq!(text_at(&root, "pages/M.md"), "- see [[U]]\n");
+        assert!(!root.join("pages/m.md").exists());
+    });
+}
+
+fn register_and_close(host: &PageHost, path: &str) -> String {
+    let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
+    let session = reloaded["session"].as_u64().unwrap();
+    let id = reloaded["nextId"].as_u64().unwrap();
+    let opened = host.open(session, id, &PageId::from(path), "r").unwrap();
+    let key = serde_json::to_value(opened).unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    host.close(session, id + 1, &key).unwrap();
+    key
+}
+
+#[test]
+fn b1_namespace_move_with_a_registered_unheld_destination() {
+    let (_temp, root, store) = b2_graph(&[
+        ("logseq/config.edn", B2_LOWBAR),
+        ("pages/m___child.md", "- child\n"),
+        ("pages/T.md", "- t\n"),
+    ]);
+    if root.join("pages/M___child.md").exists() {
+        return;
+    }
+    hosted(&store, |host| {
+        let destination = register_and_close(host, "pages/M.md");
+        assert_eq!(destination, "pages/M.md");
+        disk::write(root.join("pages/m.md"), "- see [[T]]\n").unwrap();
+        let stuck = open_key(host, "pages/m.md");
+        assert_eq!(stuck, "pages/m.md");
+        let report = rename_or_merge_page(&store, host, "m", "M", None, None, &[]).unwrap();
+        assert_eq!(report.renamed.len(), 2);
+        assert_eq!(text_at(&root, "pages/M___child.md"), "- child\n");
+        assert_eq!(text_at(&root, "pages/M.md"), "- see [[T]]\n");
+        assert_eq!(open_key(host, "pages/M.md"), destination);
+        assert_unsaved(&root, "M", || {
+            rename_with_drafts(&store, host, &[], &[stuck])
+        });
+    });
+}
+
+/// The checker's first B1 order, single page: the window's key for `m` is
+/// registered but no longer held, then the owner renames M -> m. On the real
+/// host the file at `pages/m.md` is still named by the window's key, so the
+/// write refuses by that key (the shared-spelling case is the host test
+/// `a_window_key_refuses_a_write_to_its_entry_at_admission`).
+#[test]
+fn b1_wrapper_a_registered_key_sharing_its_spelling_protects_its_file() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/T.md", "- t\n"),
+        ("pages/T___child.md", "- t child\n"),
+    ]);
+    hosted(&store, |host| {
+        let stuck = register_and_close(host, "pages/m.md");
+        disk::write(root.join("pages/M.md"), "- see [[T]]\n").unwrap();
+        if root.join("pages/m.md").exists() {
+            return;
+        }
+        let inventory = store
+            .plan_view()
+            .unwrap()
+            .inventory(tine_store::InventoryScope::All);
+        assert!(inventory.0.iter().any(|entry| entry.name == "M"));
+        rename_or_merge_page(&store, host, "M", "m", None, None, &[]).unwrap();
+        assert_eq!(text_at(&root, "pages/m.md"), "- see [[T]]\n");
+        assert_eq!(open_key(host, "pages/m.md"), stuck);
+        assert_unsaved(&root, "m", || {
+            rename_with_drafts(&store, host, &[], &[stuck])
+        });
+    });
+}
+
+// Capture the rename's initial view before the arrival. The walk replans
+// against the new file, but the refusal names it from that initial view.
+fn assert_arrival_refused(
+    store: &Store,
+    host: &PageHost,
+    root: &std::path::Path,
+    path: &str,
+    arrive: impl FnOnce() -> String,
+) -> String {
+    let plan = |graph| plan_rename(store, graph, "T", "U", None, RenameChoice::Rename, &|| {});
+    let first = plan(store.whole_graph().unwrap()).unwrap();
+    let key = arrive();
+    assert_unsaved(root, path, || {
+        multi_rename(
+            store,
+            host,
+            "T",
+            first,
+            &plan,
+            &[],
+            std::slice::from_ref(&key),
+        )
+        .map(|report| report.unwrap())
+    });
+    key
+}
+
+#[test]
+fn a_fresh_key_and_the_previous_key_string_both_protect_a_new_entry() {
+    let (_temp, root, store) = b2_graph(&[("pages/T.md", "- t\n")]);
+    hosted(&store, |host| {
+        let path = "pages/J.md";
+        let old = open_key(host, path);
+        host.respell_for_tests(&old, &PageId::from(path), &PageId::from("pages/away.md"));
+        let fresh = assert_arrival_refused(&store, host, &root, path, || {
+            disk::write(root.join(path), "- see [[T]]\n").unwrap();
+            open_key(host, path)
+        });
+        assert!(fresh.contains('\0'));
+        for key in [fresh, old] {
+            assert_unsaved(&root, "J", || rename_with_drafts(&store, host, &[], &[key]));
+        }
+    });
+}
+
+#[test]
+fn only_written_entries_of_three_window_drafts_block_a_rename() {
+    for blocked in [Some("A"), Some("B"), None] {
+        let body = |name| {
+            if blocked == Some(name) {
+                "- [[T]]\n"
+            } else {
+                "- untouched\n"
+            }
+        };
+        let (_temp, root, store) = b2_graph(&[
+            ("pages/A.md", body("A")),
+            ("pages/b.md", body("B")),
+            ("pages/J.md", "- [[T]]\n"),
+            ("pages/T.md", "- t\n"),
+        ]);
+        if root.join("pages/B.md").exists() {
+            return;
+        }
+        hosted(&store, |host| {
+            let a = open_key(host, "pages/A.md");
+            let k = open_key(host, "pages/K.md");
+            host.respell_for_tests(
+                &k,
+                &PageId::from("pages/K.md"),
+                &PageId::from("pages/away.md"),
+            );
+            let fresh = open_key(host, "pages/K.md");
+            assert!(fresh.contains('\0'));
+            let b = open_key(host, "pages/b.md");
+            move_open_file(host, &root, &b, "pages/B.md");
+            let rename = || {
+                rename_with_drafts(
+                    &store,
+                    host,
+                    &[a.clone()],
+                    &[a.clone(), fresh.clone(), b.clone()],
+                )
+            };
+            if let Some(page) = blocked {
+                assert_unsaved(&root, page, rename);
+            } else {
+                rename().unwrap();
+                assert_eq!(text_at(&root, "pages/J.md"), "- [[U]]\n");
+                for name in ["A", "B"] {
+                    assert_eq!(text_at(&root, &format!("pages/{name}.md")), "- untouched\n");
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn the_loaded_referrer_is_named_before_either_order_of_window_keys() {
+    let (_temp, root, store) = b2_graph(&[
+        ("pages/T.md", "- t\n"),
+        ("pages/A.md", "- [[T]]\n"),
+        ("pages/B.md", "- [[T]]\n"),
+    ]);
+    hosted(&store, |host| {
+        let mut keys = [open_key(host, "pages/A.md"), open_key(host, "pages/B.md")];
+        for _ in 0..2 {
+            assert_unsaved(&root, "A", || rename_with_drafts(&store, host, &keys, &[]));
+            assert_unsaved(&root, "B", || {
+                rename_with_drafts(&store, host, &["pages/B.md".into()], &keys)
+            });
+            keys.reverse();
+        }
+    });
+}
+
+#[test]
+fn a_missing_destination_is_not_a_touched_source_path() {
+    let (_temp, root, store) = b2_graph(&[("pages/T.md", "- t\n")]);
+    hosted(&store, |host| {
+        let files = ["pages/U.md".to_string()];
+        let report = rename_with_drafts(&store, host, &files, &[]).unwrap();
+        assert_eq!(report.touched.len(), 1);
+        assert_eq!(report.touched[0].path, "pages/T.md");
+        assert_eq!(text_at(&root, "pages/U.md"), "- t\n");
+        assert!(!root.join("pages/T.md").exists());
+    });
+}
+
+#[test]
+fn a_missing_destination_is_protected_by_key() {
+    let (_temp, root, store) = b2_graph(&[("pages/T.md", "- t\n")]);
+    hosted(&store, |host| {
+        let key = open_key(host, "pages/U.md");
+        assert_unsaved(&root, "pages/U.md", || {
+            rename_with_drafts(&store, host, &[], &[key])
+        });
+    });
+}
+
+#[test]
+fn a_file_arriving_or_returning_after_preflight_is_protected_until_saved() {
+    for returning in [false, true] {
+        let (_temp, root, store) = b2_graph(&[("pages/T.md", "- t\n")]);
+        let path = "pages/R.md";
+        let body = "- see [[T]]\n";
+        if returning {
+            disk::write(root.join(path), body).unwrap();
+        }
+        hosted(&store, |host| {
+            let key = open_key(host, path);
+            let key = if returning {
+                for (from, to) in [("R", "Away"), ("Away", "R")] {
+                    rename_or_merge_page(&store, host, from, to, None, None, &[]).unwrap();
+                }
+                key
+            } else {
+                assert_arrival_refused(&store, host, &root, path, || {
+                    disk::write(root.join(path), body).unwrap();
+                    key
+                })
+            };
+            assert_unsaved(&root, "R", || rename_with_drafts(&store, host, &[], &[key]));
+            save_page_unchanged(&store, host, path).unwrap();
+            rename_with_drafts(&store, host, &[], &[]).unwrap();
+            assert_eq!(text_at(&root, path), "- see [[U]]\n");
+        });
+    }
 }
