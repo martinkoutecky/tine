@@ -188,10 +188,12 @@ describe("favorites arrangement in the sidebar", () => {
     rows()[1].dispatchEvent(pointer("pointerdown", 10, 40));
     document.dispatchEvent(pointer("pointerup", 11, 41));
     rows()[1].click();
+    await settle();
     expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
     current().openRoute({ kind: "journals" });
     drag(rows()[0], rows()[2], [10, 10], [10, 85]);
     rows()[2].click();
+    await settle();
     expect(current().route().kind).toBe("journals");
     dispose();
   });
@@ -302,10 +304,12 @@ describe("favorites arrangement in the sidebar", () => {
       document.dispatchEvent(touch("pointerup", 10, 40));
       vi.advanceTimersByTime(10);
       rows()[1].click();
+      await vi.advanceTimersByTimeAsync(0);
       expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
       current().openRoute({ kind: "journals" });
       holdDrag(rows()[0], rows()[2], [10, 10], [10, 85], false);
       rows()[2].click(); // the click a browser fires on the pointer-up of the drag
+      await vi.advanceTimersByTimeAsync(0);
       expect(current().route().kind).toBe("journals");
       vi.advanceTimersByTime(10); // the drag's own cleanup timers must not outlive the case
       dispose();
