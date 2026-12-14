@@ -134,7 +134,7 @@ it("I-2: trash asset checks use the latest publication under the writer; exempla
     expect(writer, RULE).toBeLessThan(source.indexOf("self.prepare_steps("));
   }
   expect(preflight).toMatch(/fn prepare_steps[\s\S]*?\.preflight\(step/);
-  expect(preflight).toContain("self.check_orphan_asset(file, plan)?");
+  expect(preflight).toContain("self.check_orphan_asset(section, file, plan)?");
   expect(checks).toContain("plan.latest(self.store)");
   // `PlanView::latest` is the newest publication, no walk and no older view.
   const planView = readFileSync("crates/tine-store/src/store/plan_view.rs", "utf8");

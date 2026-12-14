@@ -374,9 +374,8 @@ fn a_page_hold_during_the_parse_keeps_the_launch_install() {
     go(root.path());
     wait_hook(&listed);
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         store.graph.hold_unhosted("pages/Later.md");
-        store.publish_retired();
     }
     release_hook(&listed);
     store.whole_graph().unwrap();
@@ -407,9 +406,8 @@ fn race_the_launch_install(during: impl FnOnce(&Arc<Store>)) -> (tempfile::TempD
     go(root.path());
     wait_hook(&listed);
     {
-        let _writer = store.writer.lock().unwrap();
-        store.watch.hold_current("pages/A.md".into());
-        store.publish_retired();
+        let _writer = store.writing();
+        _writer.hold_current("pages/A.md".into());
     }
     release_hook(&listed);
     wait_hook(&installing);
@@ -422,9 +420,8 @@ fn race_the_launch_install(during: impl FnOnce(&Arc<Store>)) -> (tempfile::TempD
 fn a_hold_released_while_the_launch_pass_installs_keeps_the_install() {
     // A page host's close (card hB0p3s), landing in the install's window.
     let (_root, store) = race_the_launch_install(|store| {
-        let _writer = store.writer.lock().unwrap();
-        store.watch.release_hold("pages/A.md");
-        store.publish_retired();
+        let _writer = store.writing();
+        _writer.release_hold("pages/A.md");
     });
     assert_once(&store, "A", "old A");
     assert_eq!(
@@ -516,9 +513,8 @@ fn a_date_titled_pages_file_held_through_the_launch_install_reads_its_title_day(
     go(root.path());
     wait_hook(&listed);
     {
-        let _writer = store.writer.lock().unwrap();
-        store.watch.hold_current(rel.into());
-        store.publish_retired();
+        let _writer = store.writing();
+        _writer.hold_current(rel.into());
     }
     release_hook(&listed);
     wait_hook(&installing);
@@ -526,9 +522,8 @@ fn a_date_titled_pages_file_held_through_the_launch_install_reads_its_title_day(
     let held = day_answers(&store);
     assert_eq!(fs::read(&file).unwrap(), before, "held: nothing written");
     {
-        let _writer = store.writer.lock().unwrap();
-        store.watch.release_hold(rel);
-        store.publish_retired();
+        let _writer = store.writing();
+        _writer.release_hold(rel);
     }
     let deadline = Instant::now() + Duration::from_secs(20);
     while day_answers(&store) != cold && Instant::now() < deadline {
@@ -629,9 +624,8 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
         go(root.path());
         wait_hook(&listed);
         {
-            let _writer = store.writer.lock().unwrap();
-            store.watch.hold_current(rel.into());
-            store.publish_retired();
+            let _writer = store.writing();
+            _writer.hold_current(rel.into());
         }
         release_hook(&listed);
         wait_hook(&installing);
@@ -998,13 +992,12 @@ fn open_and_close_a(store: &Store) {
         .spellings()
         .spell("pages/A.md", "pages/A.md");
     for open in [true, false] {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         if open {
-            store.watch.hold_current("pages/A.md".into());
+            _writer.hold_current("pages/A.md".into());
         } else {
-            store.watch.release_hold("pages/A.md");
+            _writer.release_hold("pages/A.md");
         }
-        store.publish_retired();
     }
 }
 

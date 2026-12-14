@@ -64,6 +64,42 @@ fn gh964_large_page_typing_without_cli_publishes() {
     live.host.stop();
 }
 
+#[test]
+fn a_spelling_move_publishes_once_before_success_or_sync_error() {
+    for fail_sync in [false, cfg!(unix)] {
+        let live = Live::new(&[("pages/old.md", "- old\n")]);
+        live.store.stop_watcher_for_tests();
+        let (key, _) = live.open("pages/old.md");
+        let changes = live.store.subscribe();
+        if fail_sync {
+            live.store.inject_fault(crate::FaultPoint::DirectorySyncIo);
+        }
+        let dst = PageId::from("pages/Old.md");
+        let reply = live.host.move_spelling(
+            PageId::from("pages/old.md"),
+            dst.clone(),
+            key,
+            bytes("- old\n"),
+            None,
+            None,
+        );
+        let view = live.store.whole_graph().unwrap();
+        assert_eq!(view.rev().0, changes.start_rev().0 + 1);
+        assert!(
+            matches!(view.resolve(Request::legacy("old", PageKind::Page)),
+            tine_names::Resolved::Existing { id, .. } if id == dst)
+        );
+        if fail_sync {
+            assert_eq!(reply, Err(ApplyRefusal::Uncertain));
+        } else {
+            assert_eq!(reply, Ok(view.rev()));
+        }
+        assert_eq!(changes.try_recv().unwrap().unwrap().graph_rev, view.rev());
+        assert!(changes.try_recv().unwrap().is_none());
+        live.host.stop();
+    }
+}
+
 /// Replacement for a_request_queued_before_a_spelling_move_applies_to_the_same_page_after_it:
 /// the driver refuses unsaved input rather than handing it to an external writer.
 #[test]
@@ -712,7 +748,7 @@ fn entry_first_retained_key_crash_worker() {
     let lock = graph.page_lock(&graph.root.join(dst.as_str()));
     host.driver
         .shared
-        .call_writer(&store, move |state| {
+        .call_writer(&store, move |_, state| {
             fs::rename(graph.root.join(src.as_str()), graph.root.join(dst.as_str())).unwrap();
             let host = &mut state.progress.host;
             host.fs.spell(&key, dst.as_str());

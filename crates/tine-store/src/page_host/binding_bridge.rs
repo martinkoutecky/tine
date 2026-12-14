@@ -55,7 +55,7 @@ impl Sink for Bridge {
         if let Some(writing) = writing {
             writing.contain(|writing| {
                 for (key, _, observed) in delivery.claimed {
-                    store.watch.hold_observed(key, observed);
+                    writing.hold_observed(key, observed);
                 }
                 for publication in delivery.publications {
                     #[cfg(feature = "test-faults")]
@@ -80,7 +80,7 @@ impl Sink for Bridge {
                 }
                 for (key, _) in delivery.evicted {
                     if owner(&key) == Owner::Watcher {
-                        store.watch.release_hold(&key);
+                        writing.release_hold(&key);
                     }
                 }
                 // After the publications: a confirmed read aligns the stamp
@@ -91,7 +91,6 @@ impl Sink for Bridge {
                         store.watch.reconcile_raced(&raced);
                     }
                 }
-                store.publish_retired();
             });
         }
         for (key, mail, facts) in delivery.mail {

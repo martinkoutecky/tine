@@ -20,6 +20,8 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[path = "retirement_tests.rs"]
+mod retirement_tests;
 #[path = "runtime_id_own_save_tests.rs"]
 mod runtime_id_own_save_tests;
 #[path = "s36_creation_tests.rs"]
@@ -2196,8 +2198,7 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
     // rereads the file only if the race reached the stamp.
     {
         let _writer = store.writing();
-        store.watch.release_hold("pages/c.md");
-        store.publish_retired();
+        _writer.release_hold("pages/c.md");
     }
     let view = store.whole_graph().unwrap();
     let raw = view.corpus(None, false).pages[0].document.roots[0]

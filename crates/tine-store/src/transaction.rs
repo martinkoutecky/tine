@@ -58,7 +58,7 @@ use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
     remove_graph_file, replace_if, trash_stamp, Withdrawal, WriteTarget,
 };
-use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
+use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError, Writing};
 use tine_names::{FileId, PageId};
 
 /// Content staged for a new file. Streams are bounded while being copied.
@@ -598,10 +598,13 @@ impl OneChange<'_> {
         let plan = &mut self.0;
         plan.await_reference_publication();
         let writing = plan.store.writing();
-        let names = plan.preflight_names().map_err(|(_, why)| why)?;
+        let names = plan.preflight_names(&writing).map_err(|(_, why)| why)?;
         let pages = writing.pages(&names);
         let _guards = pages.lock();
-        let result = plan.prepare_steps().map(|_| ()).map_err(|(_, why)| why);
+        let result = plan
+            .prepare_steps(&writing)
+            .map(|_| ())
+            .map_err(|(_, why)| why);
         plan.spelling_entries.borrow_mut().clear();
         result
     }
@@ -1692,7 +1695,7 @@ impl<'a> PagePlan<'a> {
         let writing = self.store.writing();
         timing.writer_acquired();
         let rev = || self.store.changes.rev();
-        let names = match self.preflight_names() {
+        let names = match self.preflight_names(&writing) {
             Ok(names) => names,
             Err((step, why)) => {
                 return TxOutcome::NotCommitted {
@@ -1707,7 +1710,7 @@ impl<'a> PagePlan<'a> {
         let pages = writing.pages(&names);
         let mut landing = writing.landing();
         let _guards = pages.lock();
-        let plans = match self.prepare_steps() {
+        let plans = match self.prepare_steps(&writing) {
             Ok(plans) => plans,
             Err((step, why)) => {
                 return TxOutcome::NotCommitted {

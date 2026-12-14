@@ -56,8 +56,8 @@ Layout, one directory per item:
   - `armed`: `{before}`, recorded inside the admitted read the append uses,
     immediately before the insert: the day file's content revision (null
     when absent). Diagnostic only: recovery never compares content;
-  - `written`: set as soon as the append's flush returned ok, before the
-    commit.
+  - `written`: set once `watchCapture` witnesses Tine's own publication of the
+    appended blocks, before the commit.
 - `.trash-<id>/`: a committed item between its rename and its removal.
 - `.committed-<id>`: an empty tombstone the commit writes durably before the
   item leaves; a listing removes it after 30 days. The Android producer
@@ -100,22 +100,25 @@ states, each durable in `prepared.json` before the next step (review round 2):
    journal's revision. If the revision still matches, it inserts the block
    and starts the audited save without yielding. A changed revision leaves
    the share pending for a new selection;
-4. written: recorded right after the flush returned ok;
+4. written: recorded once `watchCapture` witnesses Tine's own publication of the appended blocks;
 5. commit: tombstone, then remove the item.
 
 Recovery never acknowledges an item on content equality:
-- `written`: commit the item. If this process still holds the appended
-  blocks of that file in the recorded graph, flush their page before commit.
-  A later edit or removal of the block is the user's;
+- `written`: commit the item. A later edit or removal of the block is the user's;
 - recorded graph is not the bound one: keep the item silently until that
   graph is bound (no toast, no import, no write into another graph);
 - an unwritten item re-asks the day owner for the recorded ordinal. If its
   first read failed, it records the first available destination on retry.
   Once the destination is recorded, it appends to the same concrete path
   or the same still-vacant proposal. A changed answer keeps the item pending.
-- within one process, the block ids from the item's append identify its
-  pending flush. A successful flush authorizes writing the marker and
-  acknowledging the item without another append.
+- within one process, `watchCapture` tracks the block ids from the item's
+  append. When a send's projection folds a captured root into the pre-block,
+  that send holds the root only if the pre-block begins with its contributed
+  text as whole lines. Equal text from another source or elsewhere in the
+  pre-block gives no credit. Use disk ends an unproved watch.
+  Observed own publication authorizes writing the marker and
+  acknowledging the item without another append; while unproved, the item
+  remains pending for that binding without a second insert.
 A failed write keeps the item and shows an error toast.
 
 Producers save a share whole or refuse it with a message: at most 32 files,

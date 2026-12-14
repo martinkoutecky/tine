@@ -200,7 +200,7 @@ mod tests {
             let _writer = store.writing();
             let generation = store.graph.cache_generation();
             let held = store.graph.held.epoch();
-            store.watch.release_hold(page.as_str());
+            _writer.release_hold(page.as_str());
             assert_ne!(store.graph.held.epoch(), held);
             assert_eq!(store.graph.cache_generation(), generation);
             store
@@ -245,7 +245,7 @@ mod tests {
         {
             let _writer = store.writing();
             let generation = store.graph.cache_generation();
-            store.watch.release_hold(page.as_str());
+            _writer.release_hold(page.as_str());
             assert_eq!(store.graph.cache_generation(), generation);
             store
                 .changes
@@ -290,9 +290,9 @@ mod tests {
         {
             let _writer = store.writing();
             if shutdown {
-                store.watch.release_holds();
+                _writer.release_holds();
             } else {
-                store.watch.release_hold(page.as_str());
+                _writer.release_hold(page.as_str());
             }
             store
                 .changes

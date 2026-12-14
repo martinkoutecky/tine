@@ -31,8 +31,8 @@
 //! authority it moves (the keys' spellings and their colliding leaves, which
 //! become or stop being `Unknown`); an owner's absent publication settles
 //! its path the same way. The settled paths go to the next snapshot capture,
-//! which the transition's caller publishes under the writer
-//! ([`crate::Store::publish_retired`]), so no view acquired after it shows a
+//! which the write section the transition ran in publishes
+//! ([`crate::store::Writing::publish_retired`]), so no view acquired after it shows a
 //! pre-transition row. A disk disappearance never removes a held page's
 //! row. File times are file metadata, not content: every installed row
 //! records its file's time (E109).

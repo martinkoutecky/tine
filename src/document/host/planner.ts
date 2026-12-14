@@ -3,10 +3,15 @@
 
 import type { EditKinds } from "../../editKind";
 import type { PageDto } from "../../types";
+import type { Fold } from "../convert";
 import type { Answered, HostClient } from "./client";
 import type { PublishedNeed } from "../../ipc.gen";
 
-export interface SequenceStep { source: string; receiver: string; sourceDto: PageDto; receiverDto: PageDto }
+export interface SequenceStep {
+  source: string; receiver: string; sourceDto: PageDto; receiverDto: PageDto;
+  /** The roots the endpoints' projections folded into the pre-blocks both DTOs carry. */
+  folds?: readonly [Fold | null, Fold | null];
+}
 
 export type SequenceOutcome =
   | { ok: true; completed: number; receiver: PublishedNeed | null }
@@ -35,10 +40,10 @@ export async function runSequence(
     await client.drain(endpoints);
     const stuck = endpoints.filter((name) => !client.isOpen(name) || client.busy(name) || client.conflicted(name));
     if (stuck.length) return { ok: false, completed: 0, reason: "not-drained", pages: stuck };
-    const drained = new Map(endpoints.map((name) => [name, client.doc.dto(name)!] as const));
+    const drained = new Map(endpoints.map((name) => [name, client.doc.project(name)!.dto] as const));
     const steps = plan(drained);
     for (const [i, step] of steps.entries()) {
-      const answer = await client.move(step.source, step.receiver, step.sourceDto, step.receiverDto, kinds);
+      const answer = await client.move(step.source, step.receiver, step.sourceDto, step.receiverDto, kinds, step.folds);
       if (!answer.took)
         return { ok: false, completed: i, reason: "refused", pages: steps.slice(i).map((rest) => rest.source),
           refusal: answer.refusal };

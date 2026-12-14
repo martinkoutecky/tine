@@ -45,10 +45,10 @@ impl PagePlan<'_> {
         self.await_reference_publication();
         let deadline = tine_base::clock::Instant::now() + PLANNING_WAIT;
         let writing = self.store.writing_by(deadline).ok_or_else(planning_busy)?;
-        let names = self.preflight_names().map_err(|(_, why)| why)?;
+        let names = self.preflight_names(&writing).map_err(|(_, why)| why)?;
         let pages = writing.pages(&names);
         let _guards = pages.lock_by(deadline).ok_or_else(planning_busy)?;
-        let prepared = self.prepare_steps().map_err(|(_, why)| why)?;
+        let prepared = self.prepare_steps(&writing).map_err(|(_, why)| why)?;
         let mut op = HostOp {
             separate_case_entries: false,
             inputs: None,

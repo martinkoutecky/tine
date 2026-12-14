@@ -1030,9 +1030,14 @@ unindexed until the owner publishes.
 Every ownership change (hold, release, respelling, owner absence, a first
 publication that fails) is one transition under the cache lock: it settles
 every row whose authority it changes, the key's spellings and the colliding
-entries that become unknown, with their error rows, and the writer section
-that ran it publishes a snapshot when it settled any, so a view acquired
-after it never shows the old row. A release rereads the files it withheld,
+entries that become unknown, with their error rows. The write section
+publishes any remaining settled rows at its end, including host shutdown.
+Transition callers leave publication to the section. A rename publishes
+before reading its reply revision and the driver publishes before answering
+a writer command. A contained work panic resumes after the section ends.
+A section unwinding with a panic skips publication. After a failed load
+publication waits for a successful refresh. Before the first view the
+section defers the rows to that view. A release rereads the files it withheld,
 and a released page's file unless its installed row is the revision the
 watcher last observed there, unchanged since; a change the watcher observed
 while the page was held always rereads (GH #623: a rename releases every

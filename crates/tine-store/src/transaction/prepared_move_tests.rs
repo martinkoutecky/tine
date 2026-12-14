@@ -176,8 +176,8 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         },
     );
     tx.check(&from, check("old", moved_reading));
-    let _writer = store.writing();
-    let prepared = tx.prepare_steps().map_err(|(_, why)| why).unwrap();
+    let writer = store.writing();
+    let prepared = tx.prepare_steps(&writer).map_err(|(_, why)| why).unwrap();
     assert_eq!(
         prepared[0].new.as_deref(),
         Some("- see [[New]] and #New\n".as_bytes())
@@ -207,6 +207,17 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
             "PC-9: the model's reading outlived its step's check"
         );
     }
-    drop(_writer);
+    drop(writer);
     store.close();
+}
+
+/// A plan's checks run only in its own store's write section: its view,
+/// set-aside reads and section come from one store.
+#[test]
+#[should_panic(expected = "another store's write section")]
+fn a_plan_refuses_another_stores_section() {
+    let (_a, store) = graph(PAGE);
+    let (_b, other) = graph(PAGE);
+    let plan = store.page_plan(None);
+    let _ = plan.preflight_names(&other.writing());
 }

@@ -80,7 +80,6 @@ fn hold_open(store: &Store, key: &str, edit: impl FnOnce()) {
     edit();
     store.graph.held.spellings().spell(key, key);
     store.graph.hold_current(key.into());
-    store.publish_retired();
 }
 
 /// The owner's publication of held `key` (None: no file).
@@ -249,6 +248,26 @@ fn an_owner_publication_during_a_build_stays_current() {
     store.close();
 }
 
+#[test]
+fn a_section_publishes_a_retired_row_before_any_refresh() {
+    let (_temp, store) = graph(&[("pages/a.md", b"title:: Disk\n- a\n")]);
+    store.stop_watcher_for_tests();
+    assert_eq!(page(&store, "Disk").as_deref(), Some("pages/a.md"));
+    {
+        let writing = store.writing();
+        store
+            .graph
+            .held
+            .spellings()
+            .spell("pages/a.md", "pages/a.md");
+        writing.hold_observed("pages/a.md".into(), None);
+        assert!(store.graph.has_retired());
+    }
+    assert_eq!(page(&store, "Disk"), None);
+    assert!(!store.graph.has_retired());
+    store.close();
+}
+
 /// R1: a new hold whose first publication never lands leaves nothing
 /// about the page installed, through a rebuild and a published snapshot.
 #[test]
@@ -324,7 +343,6 @@ fn hold_claimed(store: &Store, key: &str, observed: Option<&str>) {
     store.graph.held.spellings().spell(key, key);
     let observed = observed.map(|bytes| Arc::from(bytes.as_bytes()));
     store.graph.hold_observed(key.into(), observed);
-    store.publish_retired();
 }
 
 /// A claim (an operation's page) whose owner observed the installed row's
@@ -513,8 +531,6 @@ fn a_discovery_error_never_lands_after_a_hold() {
         std::thread::spawn(move || {
             hold(&store, "pages/a.md");
             publish(&store, "pages/a.md", Some("title:: Owner\n- owner\n"));
-            let _writer = store.writing();
-            store.publish_retired();
         })
     };
     // The holder runs to its end, or waits for the read's decision.

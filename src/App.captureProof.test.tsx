@@ -5,7 +5,8 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
 import { backend } from "./backend";
 import { installDiskHost } from "./diskHost.test.support";
-import { deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
+import { appNow, journalTitle, localDayKey } from "./journal";
+import { applyLiveResolution, liveConflictDraft, deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
 import { HostClient } from "./document/host/client";
 import { bindHost, transferInProgress } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -165,23 +166,65 @@ it("a capture moved away and back is judged by the text that was sent, not by wh
   } finally { g.dispose(); }
 });
 
-// T13 (fourth design check): a listed false negative. A properties-only first
-// block of an empty page is written as the page's preamble, which carries no
-// block id, so no sent text "holds" it. The retry errs safe: text kept.
+// T13: the sent projection identifies a properties-only root in the preamble.
 it.each([
-  ["tags:: work", UNPROVED],
-  ["plain capture", { ok: true }],
-] as const)("a capture into a new page whose first save failed (%s)", async (raw, ack) => {
+  ["tags:: work", "Inbox"],
+  ["empty::", "Inbox"],
+  ["a:: 1\nb:: 2", "Inbox"],
+  ["tags:: work", ""],
+  ["plain capture", "Inbox"],
+] as const)("a capture into a new page whose first save failed (%s)", async (raw, title) => {
   const g = await graph([], { retryFailed: true });
+  const path = title ? "pages/Inbox.md" : "journals/today.md";
+  if (!title) {
+    const name = journalTitle(appNow()), day = localDayKey();
+    vi.spyOn(backend(), "journalDay").mockResolvedValue({ source: null,
+      page: { name, title: name, id: path, day, rev: null, proposed: true, kind: "journal", pre_block: null, blocks: [] },
+      journal: { day, proposed: true, unreadable: null } });
+  }
   try {
-    const payload = await g.capture(`new-page-${raw}`, `- ${raw}`);
+    const payload = await g.capture(`new-page-${title}-${raw}`, `- ${raw.replaceAll("\n", "\n  ")}`, title);
     acked(payload.id, UNSAVED);
     expect(g.files.size).toBe(0);
+    expect(g.state.revision).toBe(0);
     g.state.writable = () => true;
     await h.receive!({ payload });
-    acked(payload.id, ack);
-    const written = [...g.files.values()][0];
-    expect(raw === "tags:: work" ? written.pre_block : written.blocks[0].raw).toBe(raw);
+    acked(payload.id, { ok: true });
+    const written = g.files.get(path)!;
+    expect(raw === "plain capture" ? written.blocks[0].raw : written.pre_block).toBe(raw);
+    expect(g.state.revision).toBe(1);
+    expect(await backend().captureReceipt(payload.id, "status", 11)).toBe("saved");
+    await h.receive!({ payload });
+    acked(payload.id, { ok: true });
+    expect(g.state.revision).toBe(1);
+  } finally { g.dispose(); }
+});
+
+it('a reviewed "theirs" leaves a capture unconfirmed even with equal properties', async () => {
+  const g = await graph([file("Inbox")]);
+  const path = "pages/Inbox.md";
+  const external = { ...file("Inbox", [block("external")]), pre_block: "tags:: work", rev: "outside" };
+  const submit = backend().pageSubmit.bind(backend());
+  g.disk.submit.mockImplementationOnce((...args) => {
+    g.files.set(path, external);
+    return submit(...args);
+  });
+  vi.spyOn(backend(), "mergeLiveConflict").mockResolvedValue({
+    ...external, guide: false, read_only: false, format: "md",
+    blocks: [{ id: "external", raw: "external", collapsed: false, children: [], breadcrumb: [] }],
+  });
+  try {
+    const payload = await g.capture("theirs", "- tags:: work");
+    acked(payload.id, UNSAVED);
+    const draft = liveConflictDraft("Inbox")!;
+    expect(draft.page.pre_block).toBe("tags:: work");
+    g.state.writable = () => true;
+    expect(await applyLiveResolution("Inbox", draft.generation, draft.page, path, "outside", undefined, {}, "theirs")).toBe("installed");
+    await h.receive!({ payload });
+    acked(payload.id, UNPROVED);
+    expect(g.files.get(path)?.pre_block).toBe("tags:: work");
+    expect(g.on("Inbox")).toEqual(["external"]);
+    expect(await backend().captureReceipt(payload.id, "status", 11)).toBe("pending");
   } finally { g.dispose(); }
 });
 

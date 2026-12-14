@@ -33,12 +33,17 @@ impl<'a> PagePlan<'a> {
             })
     }
 
-    pub(super) fn preflight_names(&self) -> Result<Vec<FileId>, (usize, Why)> {
+    pub(super) fn preflight_names(
+        &self,
+        section: &Writing<'_>,
+    ) -> Result<Vec<FileId>, (usize, Why)> {
+        debug_assert!(section.is_of(self.store), "another store's write section");
         if self.store.is_closed() {
             return Err((0, Why::Refused(Refusal::Closed)));
         }
-        if let Some(TxOutcome::NotCommitted { why, .. }) =
-            self.config_write_failure().or_else(|| self.stale_view())
+        if let Some(TxOutcome::NotCommitted { why, .. }) = self
+            .config_write_failure()
+            .or_else(|| self.stale_view(section))
         {
             return Err((0, why));
         }
@@ -72,7 +77,11 @@ impl<'a> PagePlan<'a> {
     /// rewrite is reused or discarded, the reading and the check after the
     /// check. Nothing later (planning, the host's commit, a refusal) reads
     /// them, and a plan is prepared once (PC-9).
-    pub(super) fn prepare_steps(&mut self) -> Result<Vec<Prepared>, (usize, Why)> {
+    pub(super) fn prepare_steps(
+        &mut self,
+        section: &Writing<'_>,
+    ) -> Result<Vec<Prepared>, (usize, Why)> {
+        debug_assert!(section.is_of(self.store), "another store's write section");
         let mut allocated = HashSet::new();
         let mut prepared = Vec::new();
         let mut titles = validation::TitleIndexes::default();
@@ -95,7 +104,7 @@ impl<'a> PagePlan<'a> {
                 #[allow(unused_mut)]
                 let held = (rewrite, carried);
                 let mut next =
-                    this.preflight(step, &allocated, &mut titles, held, &mut observed)?;
+                    this.preflight(step, section, &allocated, &mut titles, held, &mut observed)?;
                 #[cfg(any(test, feature = "test-faults"))]
                 model_check::writer_bug(step, &mut next);
                 if let Some(check) = &check {
@@ -163,6 +172,7 @@ impl<'a> PagePlan<'a> {
     pub(super) fn preflight(
         &self,
         step: &Step,
+        section: &Writing<'_>,
         allocated: &HashSet<FileId>,
         titles: &mut validation::TitleIndexes,
         certified: (
@@ -499,7 +509,7 @@ impl<'a> PagePlan<'a> {
                 orphan_of,
             } => {
                 if let Some(plan) = orphan_of {
-                    self.check_orphan_asset(file, plan)?;
+                    self.check_orphan_asset(section, file, plan)?;
                 }
                 if file.as_str().starts_with("logseq/.tine-trash/") {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
