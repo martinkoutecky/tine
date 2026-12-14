@@ -1,6 +1,6 @@
 /** Backend API shared by native, mock and published implementations.
  * Re-exported by backend.ts as the public entry point. */
-import type { Events, ExecutionContext, FriendlyPageMatchScope, JournalFilenameMigration, NativePassThrough, PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
+import type { Events, ExecutionContext, JournalFilenameMigration, NativePassThrough, PrintDialect as QueryPrintDialect, Query, QuerySubscription, QueryTextDialect, ViewSettings } from "./ipc.gen";
 import type {
   BacklinkFilterTarget,
   GraphMeta,
@@ -13,13 +13,12 @@ import type {
   QueryPublicationRequest,
   WindowRead,
 } from "./types";
-import type { PreparedGraphFolder } from "./backendTypes";
-import type { Commands, DiagnosticReport, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, InstalledPluginRecord, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, RestoreReply } from "./ipc.gen";
+import type { Commands, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, RestoreReply } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
 import type { DiagnosticFrontendKind, DiagnosticFrontendFields } from "./backendTypes";
-import type { DiskToken, OpenPage, OpenReply, PublishedNeed } from "./ipc.gen";
+import type { OpenPage, OpenReply, PublishedNeed } from "./ipc.gen";
 import type { FileLinkCall, FilePurpose } from "./fileConsentWire";
 
 /** What a native confirmation shows: the action it offers and the way back. */
@@ -34,6 +33,18 @@ export interface ConfirmOptions {
 /** A property-completion facet request (see `queryFacets`). */
 export type FacetScope = { keys: true } | { key: string };
 
+type Args<K extends keyof Commands> = Commands[K]["args"];
+type Submit = Args<"page_submit">;
+type Search = Args<"run_graph_search">;
+// The wire accepts strings, but the window only offers reviewed choices.
+type MergeArgs<K extends keyof Commands> = Args<K> & {
+  decisions: Record<string, MergeDecision>;
+  preChoice: "mine" | "theirs" | "union";
+};
+export type SyncConflictArgs = MergeArgs<"resolve_sync_conflict">;
+export type DuplicateConflictArgs = MergeArgs<"resolve_duplicate_journal_day">;
+export type MarkerConflictArgs = MergeArgs<"resolve_vcs_marker_conflict">;
+type LiveConflictArgs = MergeArgs<"merge_live_conflict">;
 type CommandResult<K extends keyof Commands> = Promise<Commands[K]["result"]>;
 type GraphReadResult<K extends keyof Commands> = Promise<WindowRead<Commands[K]["result"]>>;
 
@@ -51,7 +62,8 @@ export type AliasOpenRefusal = { reason: "alias"; owners: string[] };
 type MockPickerCancellation = { status: "cancelled"; path?: undefined; ext?: undefined };
 
 /** Git status in native windows or the unavailable result from a browser backend. */
-export type GitAutocommitStatus = GitStatus | ({ available: false } & Partial<Record<Exclude<keyof GitStatus, "available">, never>>);
+type WithUnavailable<T> = T | ({ available: false } & Partial<Record<Exclude<keyof T, "available">, never>>);
+export type GitAutocommitStatus = Awaited<ReturnType<Backend["gitAutocommitStatus"]>>;
 
 type Loaded = Extract<NativeLoadGraphResult, { kind: "loaded" }>;
 type BrowserLoadGraph = Omit<Loaded, "meta" | "draft_status" | "published_rev" | "config_problem">
@@ -70,7 +82,8 @@ type WindowWatchStatus = Omit<WatchStatus, "binding_generation">
 interface WindowMethods {
   graphBindingGeneration(): number;
   inspectGraphAccess(path: string): Promise<BrowserGraphAccess>;
-  loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
+  loadGraph(path: Args<"load_graph">["path"],
+    options?: { relocatedFrom: NonNullable<Args<"load_graph">["relocatedFrom"]> }): Promise<LoadGraphResult>;
   /** Native-only, background app-data census after open; never scans the graph. */
   orphanDrafts?: NativePassThrough["orphanDrafts"];
   /** Explicit recovery, with both desktop owner locks and a stopped clean host. */
@@ -80,8 +93,8 @@ interface WindowMethods {
   captureReceipt(id: string, action: "claim" | "saved" | "release" | "forget" | "status", receiptGeneration: number): CommandResult<"capture_receipt">;
   /** Lease the graph selected for this Quick Capture show before issuing
    * graph-scoped reads from its independent WebView, returning its config. */
-  bindCaptureGraph(): Promise<GraphMeta>;
-  installPlugin(manifestJson: string, wasm: Uint8Array): Promise<InstalledPluginRecord>;
+  bindCaptureGraph(): Promise<Commands["capture_graph_binding"]["result"]["meta"] | GraphMeta>;
+  installPlugin(manifestJson: Args<"install_plugin">["manifestJson"], wasm: Uint8Array): CommandResult<"install_plugin">;
   setSystemBarAppearance(dark: boolean, background?: string): CommandResult<"set_system_bar_appearance">;
   /** Scaffold a brand-new demo graph (onboarding "create new graph"); returns
    *  the created graph's root path to then `loadGraph`. Creates the graph in
@@ -98,8 +111,8 @@ interface WindowMethods {
    * ordered lane, so the open keeps its place among the window's requests; an
    * alias name is refused client side (`alias`) without a command. */
   pageOpen(session: number, id: number, page: OpenTarget): Promise<OpenReply | AliasOpenRefusal>;
-  pageSubmit(session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null,
-    kinds: EditKinds): CommandResult<"page_submit">;
+  pageSubmit(session: Submit["session"], id: Submit["id"], key: Submit["key"], dto: Submit["dto"],
+    version: Submit["version"], resolve: Required<Submit>["resolve"], kinds: EditKinds): CommandResult<"page_submit">;
   pageMove(session: number, id: number, source: Commands["page_move"]["args"]["source"], receiver: Commands["page_move"]["args"]["receiver"],
     kinds: EditKinds): CommandResult<"page_move">;
   /** Delete page `name` through the host. The backend checks the held path
@@ -259,40 +272,23 @@ interface WindowMethods {
    *  (row id → mine/theirs/both), via the normal save path, then trash the copy.
    *  `baseRev` guards against the winner changing under the merge (throws
    *  "conflict" if it did). `preChoice`: "mine" | "theirs" | "union". */
-  resolveSyncConflict(
-    winner: string,
-    conflict: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    conflictRev: string,
-    kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union",
-    mergeBaseRev?: string
-  ): CommandResult<"resolve_sync_conflict">;
+  resolveSyncConflict(winner: SyncConflictArgs["winner"], conflict: SyncConflictArgs["conflict"], decisions: SyncConflictArgs["decisions"],
+    baseRev: SyncConflictArgs["baseRev"], conflictRev: SyncConflictArgs["conflictRev"], kinds: EditKinds,
+    preChoice?: SyncConflictArgs["preChoice"], mergeBaseRev?: NonNullable<SyncConflictArgs["mergeBaseRev"]>): CommandResult<"resolve_sync_conflict">;
   /** Discard a conflict copy without merging (move it to the recoverable trash). */
   trashSyncConflict(conflict: string, kind: "delete-page"): CommandResult<"trash_sync_conflict">;
   /** Fold one stray of a duplicate journal day into the day's canonical file
    *  per the reviewed decisions and trash the stray (recoverable). Throws
    *  "conflict" when either file changed since the review. */
-  resolveDuplicateJournalDay(
-    canonical: string,
-    stray: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    strayRev: string,
-    kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union"
-  ): CommandResult<"resolve_duplicate_journal_day">;
+  resolveDuplicateJournalDay(canonical: DuplicateConflictArgs["canonical"], stray: DuplicateConflictArgs["stray"],
+    decisions: DuplicateConflictArgs["decisions"],
+    baseRev: DuplicateConflictArgs["baseRev"], strayRev: DuplicateConflictArgs["strayRev"], kinds: EditKinds,
+    preChoice?: DuplicateConflictArgs["preChoice"]): CommandResult<"resolve_duplicate_journal_day">;
   /** Rewrite a marker-bearing page per the user's decisions, guarded by the
    *  file's `baseRev` ("conflict" if it changed); the pre-resolution bytes are
    *  first staged in the recoverable trash. */
-  resolveVcsMarkerConflict(
-    path: string,
-    decisions: Record<string, MergeDecision>,
-    baseRev: string,
-    kinds: EditKinds,
-    preChoice?: "mine" | "theirs" | "union"
-  ): CommandResult<"resolve_vcs_marker_conflict">;
+  resolveVcsMarkerConflict(path: MarkerConflictArgs["path"], decisions: MarkerConflictArgs["decisions"], baseRev: MarkerConflictArgs["baseRev"],
+    kinds: EditKinds, preChoice?: MarkerConflictArgs["preChoice"]): CommandResult<"resolve_vcs_marker_conflict">;
   /** Review an editor draft whose save was refused against the file as it is
    *  now (og 8e); 3-way when the Concord ledger retains the draft's `baseRev`.
    *  Read-only; `conflict_rev` is the disk revision shown, or "absent". */
@@ -300,29 +296,26 @@ interface WindowMethods {
   /** Merge a reviewed live conflict without writing (read-only): the page the
    *  window then submits with `resolve` = the reviewed disk token (S7).
    *  "conflict" when the disk or the reviewed ledger base moved. */
-  mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
-    decisions: Record<string, MergeDecision>, preChoice: "mine" | "theirs" | "union"): CommandResult<"merge_live_conflict">;
+  mergeLiveConflict(path: LiveConflictArgs["path"], page: LiveConflictArgs["page"], conflictRev: LiveConflictArgs["conflictRev"],
+    mergeBaseRev: Exclude<LiveConflictArgs["mergeBaseRev"], null>, decisions: LiveConflictArgs["decisions"],
+    preChoice: LiveConflictArgs["preChoice"]): CommandResult<"merge_live_conflict">;
   search(query: string, limit: number, lane?: string): GraphReadResult<"search">;
   /** One Rust-authoritative graph scan for bounded page and block hits. Page
    * membership defaults to names/aliases; content and both scan block text.
    * Each Display view sorts before its section limit, then sample caps that
    * limit; omitted views keep relevance order. Cost O(graph text) off the UI
    * thread, plus O(matches log matches) for authored sorts. Native errors reject. */
-  runGraphSearch(
-    source: string,
-    pageLimit: number,
-    blockLimit: number,
-    lane?: string,
-    explain?: boolean,
-    scope?: QueryPageScope,
-    pageMatchScope?: FriendlyPageMatchScope,
-    views?: { page: ViewSettings; block: ViewSettings },
-    transliteration?: boolean
-  ): CommandResult<"run_graph_search">;
+  runGraphSearch(source: Search["source"], pageLimit: Search["pageLimit"], blockLimit: Search["blockLimit"],
+    lane?: NonNullable<Search["lane"]>, explain?: Search["explain"], scope?: NonNullable<Search["scope"]>,
+    pageMatchScope?: NonNullable<Search["pageMatchScope"]>,
+    views?: { page: NonNullable<Search["pageView"]>; block: NonNullable<Search["blockView"]> },
+    transliteration?: NonNullable<Search["transliteration"]>): CommandResult<"run_graph_search">;
   quickSwitch(query: string, limit: number, editor?: { pageName: string; blockId: string; originalRaw: string; session?: string }, transliteration?: boolean): CommandResult<"quick_switch">;
   /** Capture-only page/tag completion capability. It is intentionally not the
    * general graph command route used by the main WebView. */
-  captureQuickSwitch(query: string, limit: number, transliteration?: boolean): Promise<PageEntry[]>;
+  captureQuickSwitch(query: Args<"capture_quick_switch">["query"], limit: Args<"capture_quick_switch">["limit"],
+    transliteration?: NonNullable<Args<"capture_quick_switch">["transliteration"]>):
+    Promise<Commands["capture_quick_switch"]["result"] | PageEntry[]>;
   /** Every template; with `name`, at most the one graph-wide discovery picks
    * for that exact name, answered early when the graph's files settle it. */
   listTemplates(name?: string): GraphReadResult<"list_templates">;
@@ -331,13 +324,15 @@ interface WindowMethods {
   /** Explicit bounded subtree; ordinary resolution is intentionally shallow. */
   previewBlock(uuid: string, maxNodes: number): GraphReadResult<"preview_block">;
   /** Native PDF range reads; browser/published backends retain their byte loader. */
-  pdfAssetSource?(name: string, maxBytes: number, bindingGeneration: number): Promise<import("./pdf").PdfAssetSource>;
+  pdfAssetSource?(name: Args<"stat_asset">["name"], maxBytes: Args<"stat_asset">["maxBytes"],
+    bindingGeneration: number): Promise<import("./pdf").PdfAssetSource>;
   /** Desktop-only bounded read, called only after opening a host-rendered PDF link.
    *  An outside PDF answers `FileConsentAsk` to a `link` call (tine#985). */
-  readExternalPdf?(url: string, bindingGeneration: number, purpose: FilePurpose): Promise<Uint8Array>;
+  readExternalPdf?(url: Args<"read_external_pdf">["url"], bindingGeneration: number,
+    purpose: Args<"read_external_pdf">["purpose"] & FilePurpose): Promise<Uint8Array>;
   /** Native range-aware URL for audio/video. Unlike `readAsset`, this never
    *  copies the whole media file through IPC. */
-  streamAsset(name: string): Promise<string>;
+  streamAsset(name: Args<"stream_asset_path">["name"]): CommandResult<"stream_asset_path">;
   /** Save up to 64 MiB under a unique top-level asset name, without overwriting.
    * Return the chosen assets-relative name. Invalid names and writes reject.
    * Cost O(bytes + collision candidates). */
@@ -381,8 +376,6 @@ interface WindowMethods {
   /** Android native graph-folder picker. Returns a real filesystem path when
    *  picked; never a content URI. */
   pickGraphFolder(): Promise<GraphFolderPickResult | MockPickerCancellation>;
-  /** iOS only: make an app-container (local/iCloud) graph readable before Rust enumerates it. */
-  prepareGraphFolder(path: string): Promise<PreparedGraphFolder>;
   /** Native file picker (asset upload). Null if cancelled / unsupported. */
   pickFile(): Promise<string | null>;
   /** Android: take a photo with the camera (or pick an existing image) → base64
@@ -458,7 +451,7 @@ interface WindowMethods {
   /** `rebuild` (Settings only) ignores every stamp and re-parses every file. */
   rescanGraphNow?(rebuild?: boolean): CommandResult<"rescan_graph_now">;
   /** Settings → Graph → Git (ADR 0078): the bound graph's autocommit status. */
-  gitAutocommitStatus(): Promise<GitAutocommitStatus>;
+  gitAutocommitStatus(): Promise<WithUnavailable<Commands["git_autocommit_status"]["result"]>>;
   /** Native only: delete snapshots at a revalidated old location under its lock. */
   deleteOldBackups?: NativePassThrough["deleteOldBackups"];
   /** Restore a snapshot (graph text at original paths, config, and sidecars; snapshots current
@@ -478,16 +471,19 @@ interface WindowMethods {
   /** The privacy-safe diagnostic report of this run (GH #343): fixed-shape
    *  events only. Build commit/time that are not a hex commit and an ISO
    *  timestamp are dropped by the backend. Never contains graph content. */
-  diagnosticReport(buildCommit: string, buildTime: string): Promise<DiagnosticReport>;
+  diagnosticReport(buildCommit: Args<"diagnostic_report">["buildCommit"],
+    buildTime: Args<"diagnostic_report">["buildTime"]): CommandResult<"diagnostic_report">;
   /** Build the report and save it where the user picks (desktop save
    *  dialog); `false` when cancelled. Mobile rejects: use Copy report. */
-  saveDiagnosticReport(buildCommit: string, buildTime: string): Promise<boolean>;
+  saveDiagnosticReport(buildCommit: Args<"save_diagnostic_report">["buildCommit"],
+    buildTime: Args<"save_diagnostic_report">["buildTime"]): CommandResult<"save_diagnostic_report">;
   /** Drop every recorded diagnostic event of this run and the previous one. */
-  clearDiagnostics(): Promise<void>;
+  clearDiagnostics(): CommandResult<"clear_diagnostics">;
   /** Record one fixed-kind frontend event. The backend drops the event when a
    *  token is outside its closed vocabulary; fields carry no free text. */
-  diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields?: DiagnosticFrontendFields): Promise<void>;
+  diagnosticFrontendEvent(kind: DiagnosticFrontendKind, fields?: DiagnosticFrontendFields): CommandResult<"diagnostic_frontend_event">;
   /** Count one duration under a registered timing name (focus phases, page-load
    *  commands; see focusTiming.ts). Numbers only; native builds only. */
-  diagnosticTimingEvent?(name: string, elapsedMs: number): Promise<void>;
+  diagnosticTimingEvent?(name: Args<"diagnostic_timing_event">["name"],
+    elapsedMs: Args<"diagnostic_timing_event">["elapsedMs"]): CommandResult<"diagnostic_timing_event">;
 }

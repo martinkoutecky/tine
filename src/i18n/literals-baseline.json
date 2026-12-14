@@ -6,7 +6,7 @@
 "src/components/AboutTab.tsx\tjsx-text\tAboutTab\tKo-fi",
 "src/components/AboutTab.tsx\tjsx-text\tAboutTab\tMartin Koutecký",
 "src/components/AboutTab.tsx\tjsx-text\tAboutTab\ttine.page",
-{"site":"src/components/ConflictResolution.tsx\tattr:fallback\tPageConflictResolution\tboth","reason":"MergeDecision enum passed as a component fallback, never displayed."},
+{"site":"src/render/ConflictResolution.tsx\tattr:fallback\tPageConflictResolution\tboth","reason":"MergeDecision enum passed as a component fallback, never displayed."},
 "src/components/ContextMenu.tsx\ttoast\trunFileAction\t{message}",
 "src/components/ContextMenu.tsx\ttoast\tsubmit\t{message}",
 {"site":"src/references/view/ExportModal.tsx\tui-flow\tsourceLabel\tMarkdown","reason":"Markup format name; Markdown syntax stays literal."},

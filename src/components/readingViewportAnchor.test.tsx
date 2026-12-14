@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { captureReadingViewport } from "./readingViewportAnchor";
+import { captureReadingViewport } from "../render/readingViewportAnchor";
 import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
 import { backend } from "../backend";
 

@@ -55,6 +55,8 @@ describe("iOS atomic publication platform boundary", () => {
 
   it("carries an iOS-rebased graph path across the Rust mobile-plugin bridge", () => {
     const bridge = readFileSync("src-tauri/src/ios_folder_picker.rs", "utf8");
-    expect(bridge).toMatch(/struct PrepareGraphFolderResult\s*\{[\s\S]*?path:\s*Option<String>/);
+    const shared = readFileSync("src-tauri/src/android_folder_picker.rs", "utf8");
+    expect(bridge).toMatch(/fn prepare_graph_folder\(&self,\s*path:\s*&str\)\s*->\s*Result<PreparedGraphFolder,\s*String>/);
+    expect(shared).toMatch(/enum PreparedGraphFolder\s*\{\s*Ready\s*\{[\s\S]*?path:\s*Option<String>/);
   });
 });

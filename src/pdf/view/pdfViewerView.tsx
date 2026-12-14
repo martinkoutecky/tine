@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { DiskOrMineChoice } from "../../components/DiskOrMineChoice";
+import { DiskOrMineChoice } from "../../render";
 import { For, Show, type Accessor, type JSX, type Setter } from "solid-js";
 import { isMac } from "../../nativeChrome";
 import { pageTarget, open } from "../../navigation";

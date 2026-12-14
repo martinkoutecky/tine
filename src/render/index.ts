@@ -1,4 +1,5 @@
-/** Window components that draw blocks, properties and references from the existing render model, and the one line that labels an ancestor block. */
+/** Draw blocks, properties, references and ancestor labels. Anchor reading viewports,
+ * show journal days and page load recovery, and present conflict review and resolution. */
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
 export { AstBody, BodySourceContext, calloutLead, renderBlocks } from "./body";
@@ -10,3 +11,12 @@ export { PropertyKey, visiblePageProperties } from "./PropertyKey";
 export { RefBlocks } from "./RefBlocks";
 export { detectMacro, Rendered } from "./Rendered";
 export { locateRenderedSelection, renderedClickOffset, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
+export { ConflictBar } from "./ConflictBar";
+export { ConflictOverview } from "./ConflictOverview";
+export { PageConflictPanel } from "./ConflictResolution";
+export { DiskOrMineChoice } from "./DiskOrMineChoice";
+export { ExternalChangeBar } from "./ExternalChangeBar";
+export { ConflictFileRow } from "./JournalConflictFileRow";
+export { JournalFeedDays } from "./JournalFeedDays";
+export { PageLoadError, createPinnedPathRecovery, obsoleteJournalName, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
+export { captureReadingViewport, readingScrollerSelector } from "./readingViewportAnchor";

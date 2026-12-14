@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { DiskOrMineChoice } from "./DiskOrMineChoice";
-import { ExternalChangeBar } from "./ExternalChangeBar";
+import { DiskOrMineChoice } from "../render/DiskOrMineChoice";
+import { ExternalChangeBar } from "../render/ExternalChangeBar";
 import { holdExternalChange, heldExternalChangeFor, installHeldExternalChangeApplier, clearHeldExternalChanges } from "../conflictPolicy";
 import type { GraphChange } from "../graphAnswers";
 

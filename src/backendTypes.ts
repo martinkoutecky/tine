@@ -26,7 +26,3 @@ export type DiagnosticFrontendFields = Omit<DiagnosticArgs, "kind" | "journalFee
   journalFeedCause?: JournalFeedCause;
   closeReason?: DiscardReason;
 };
-
-export type PreparedGraphFolder =
-  | { status: "ready"; location: "local" | "icloud"; path?: string }
-  | { status: "refused"; location?: undefined };

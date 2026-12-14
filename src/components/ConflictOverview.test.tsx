@@ -6,7 +6,7 @@ import { resetStore } from "../document";
 import { setToasts, toasts } from "../toasts";
 import type { PaneRouter } from "../navigation/router";
 import type { ConflictInventory, ConflictObject, SyncConflict } from "../ipc.gen";
-import { ConflictOverview } from "./ConflictOverview";
+import { ConflictOverview } from "../render/ConflictOverview";
 import { ConflictQueueBadge } from "./Sidebar";
 import { setConflictInventory } from "../conflictQueue";
 
