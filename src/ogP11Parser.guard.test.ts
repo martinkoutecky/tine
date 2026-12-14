@@ -43,7 +43,9 @@ describe("OG-P11 parser ownership", () => {
     expect(store).not.toContain("fn atomic_update_with_hooks(");
     for (const name of ["atomic_update_retries_on_external_change_without_losing_it", "atomic_update_absent_publish_preserves_a_concurrent_creator"]) {
       expect(store).not.toContain(`fn ${name}`);
-      expect(production).toContain(`fn ${name}`);
+      // Stop at the test's own closing brace, before any neighbouring updater call.
+      const body = new RegExp(`^([ \\t]*)fn ${name}\\(\\)\\s*\\{([\\s\\S]*?)^\\1\\}`, "m").exec(production)?.[2];
+      expect(body, name).toMatch(/^\s*atomic_update_with_hooks\s*\(/m);
     }
     expect(production).not.toContain("CONFIG_LOCK");
   });

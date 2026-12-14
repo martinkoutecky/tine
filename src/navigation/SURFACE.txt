@@ -10,7 +10,7 @@ Tab
 Where
 WindowGeometry  # why: restore window bounds; batch-navigation
 WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
-activePane  # why: route zoom keys using the current focus marker; batch-pane-focus
+activePane  # why: route zoom keys using the focused pane's current route; batch-pane-focus
 adjustPaneSize
 allPaneIds
 appBackAvailable  # why: probe swipe availability; batch-navigation

@@ -38,7 +38,7 @@ async function mountEmbed(body: string): Promise<{ root: HTMLElement; dispose: (
 describe("page embed header (GH #439)", () => {
   it("GH #440: an opt-in breadcrumb identifies a block embed's page and ancestors", async () => {
     vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([
-      { page: "Source", kind: "page", blocks: [{ ...leaf("b1", "block row"), breadcrumb: ["Parent", "Child"] }] },
+      { page: "Source", kind: "page", format: "md", blocks: [{ ...leaf("b1", "block row"), breadcrumb: [] }] },
     ] as never);
     vi.spyOn(backend(), "setAppString").mockResolvedValue(undefined);
     const { root, dispose } = await mountEmbed("embed ((b1))");
@@ -49,6 +49,11 @@ describe("page embed header (GH #439)", () => {
       setKnob(knob!, true);
       expect(document.documentElement.classList.contains("tine-embed-breadcrumbs")).toBe(true);
       expect(root.querySelector(".embed-source-breadcrumb")?.textContent).toContain("Source");
+      expect(root.querySelectorAll(".embed-source-breadcrumb .ref-crumb")).toHaveLength(0);
+      const child = { ...leaf("child", "Child"), children: [leaf("b1", "block row")] };
+      expect(loadSingle({ name: "Source", title: "Source", kind: "page", pre_block: null,
+        blocks: [{ ...leaf("parent", "Parent"), children: [child] }] })).toBeNull();
+      expect(root.querySelector(".embed-source-breadcrumb .page-ref")?.textContent).toBe("Source");
       expect(root.querySelector(".embed-source-breadcrumb")?.textContent).toContain("Parent");
       expect(root.querySelector(".embed-source-breadcrumb")?.textContent).toContain("Child");
       setKnob(knob!, undefined);
@@ -75,10 +80,10 @@ describe("page embed header (GH #439)", () => {
       expect(trail.querySelector(".page-ref")?.textContent).toBe("Source");
     } finally { setKnob(knob, undefined); dispose(); }
   });
-  it("uses the source's inline format for an ancestor before the embed page loads", async () => {
+  it("shows only the page until the source loads, then renders Org ancestors in the source format", async () => {
     vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([
       { page: "Org source", kind: "page", format: "org", blocks: [
-        { ...leaf("org-embed", "child"), breadcrumb: ["[[https://example.test][Org link]]", "…"] },
+        { ...leaf("org-embed", "child"), breadcrumb: [] },
       ] },
     ] as never);
     vi.spyOn(backend(), "setAppString").mockResolvedValue(undefined);
@@ -87,6 +92,12 @@ describe("page embed header (GH #439)", () => {
     const { root, dispose } = await mountEmbed("embed ((org-embed))");
     try {
       const trail = root.querySelector(".embed-source-breadcrumb")!;
+      expect(trail.querySelector(".page-ref")?.textContent).toBe("Org source");
+      expect(trail.querySelectorAll(".ref-crumb")).toHaveLength(0);
+      const blank = { ...leaf("org-blank", ""), children: [leaf("org-embed", "child")] };
+      expect(loadSingle({ name: "Org source", title: "Org source", kind: "page", format: "org", pre_block: null,
+        blocks: [{ ...leaf("org-link", "[[https://example.test][Org link]]"), children: [blank] }] })).toBeNull();
+      expect(trail.querySelector(".page-ref")?.textContent).toBe("Org source");
       expect([...trail.querySelectorAll(".ref-crumb")].map(crumb => crumb.textContent)).toEqual(["Org link", "…"]);
       expect(trail.querySelector('a[href="https://example.test"]')?.textContent).toBe("Org link");
     } finally { setKnob(knob, undefined); dispose(); }

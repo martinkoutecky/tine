@@ -462,11 +462,9 @@ export function focusPane(paneId: string) {
   paneRouter(paneId).activateCurrentRoute();
 }
 
-const [zoomPane, setZoomPane] = createSignal<"notes" | "pdf">("notes");
-
-/** The last DOM focus target for zoom keys. O(1); defaults to notes. */
+/** Zoom keys follow the focused pane's current route, including tab changes. */
 export function activePane(): "notes" | "pdf" {
-  return zoomPane();
+  return focusedRouter().route().kind === "pdf" ? "pdf" : "notes";
 }
 
 /** Track foreground interactions in every registered window. Returns the listener cleanup. */
@@ -479,7 +477,6 @@ export function installPaneFocusTracking(): () => void {
     const paneId = container?.getAttribute("data-pane-id") ?? null;
     const windowId = windowIdOf(windowOf(e)) ?? MAIN_WINDOW_ID;
     focusPane(paneId ?? (windowId === MAIN_WINDOW_ID ? "main" : firstPaneId(layoutRoot(windowId)) ?? "main"));
-    setZoomPane(paneId === "pdf" ? "pdf" : "notes");
   };
   const pointerdown = (e: Event) => {
     exitPaneSelect();
