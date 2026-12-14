@@ -49,10 +49,10 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "src/actions is entered through src/actions/index.ts only (tests and mocks excepted)",
+      comment: "Enter actions through index, focusedSurface or focusFullscreen (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/index\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|focusedSurface|focusFullscreen)\\.ts$" },
     },
     {
       name: "document-below-actions",

@@ -4,7 +4,7 @@ import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { blockPageTarget } from "../../routeTypes";
 import { openContextMenu } from "../../ui";
 import { shouldOpenBlockContextMenu } from "../../contextMenuPolicy";
-import { focusedSurfaceOwner } from "../../focusedSurface";
+import { focusedSurfaceOwner } from "../../actions/focusedSurface";
 import { formatForPage, resolveBlockRef, node as docNode } from "../../document";
 import { startEditing, type EditorSelection } from "../../editorController";
 import type { BlockDto, MatchSpan, PageKind, ReferenceBlockEvidence } from "../../types";

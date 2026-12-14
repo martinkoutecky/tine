@@ -1,7 +1,7 @@
 import { createMemo, untrack, type Accessor } from "solid-js";
-import { graphEpoch } from "./graphSession";
-import { bindingIdentity } from "./binding";
-import { answerCurrent, type Stamp } from "./changeKeys";
+import { graphEpoch } from "../graphSession";
+import { bindingIdentity } from "../binding";
+import { answerCurrent, type Stamp } from "../changeKeys";
 
 /** A collapsed section keeps its last answer, with explicit freshness. Opening
  * exposes the accumulated revision once. */

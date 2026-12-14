@@ -4,7 +4,7 @@
  * Exit preserves fullscreen that was on before focus mode. Non-Tauri calls
  * resolve without native work. Native errors reject without retry or rollback;
  * the UI focus signal is separate. O(1) native calls per request. */
-import { isTauri } from "./backend";
+import { isTauri } from "../backend";
 
 let generation = 0;
 let requestedActive = false;

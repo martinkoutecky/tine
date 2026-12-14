@@ -28,7 +28,7 @@ import { setCellSel } from "../sheet/selection";
 import type { PaneSnapshot } from "./router";
 import { clearRecent, recentPages } from "../ui";
 import { journalTitle } from "../journal";
-import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "../paneSelect";
+import { exitPaneSelect, rememberBlockSelectionForPaneReturn } from "../actions/paneSelect";
 import { pdfNavigationIntent, resetPdfNavigationForTest } from "../pdf/pdfNavigation";
 import { invalidateBinding } from "../binding";
 import { takeExternalPdfSource } from "../pdf/externalPdfSource";

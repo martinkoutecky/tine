@@ -42,6 +42,7 @@ export function disposeCapture(): void {
 export async function mockCaptureActions() {
   return {
     ...await vi.importActual("../actions/middleClickPaste"),
+    ...await vi.importActual("../actions/shortcutBindings"),
     ...await vi.importActual("../actions/textareaPrimarySelection"),
     matchesCommand: () => false,
     createOutlineOwner: () => ({}),

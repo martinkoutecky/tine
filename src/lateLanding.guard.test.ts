@@ -106,7 +106,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/plugins/manager.ts#install": ["installPlugin"],
   "src/plugins/registry.ts#verifiedIndex": ["verifyPluginRegistry"],
 };
-// `focusedSurfaceOwner` (src/focusedSurface.ts) is an owner constructor too: it
+// `focusedSurfaceOwner` (src/actions/focusedSurface.ts) is an owner constructor too: it
 // composes graphOwner with the focused router, tab, intent and route. The test
 // below pins that it really does start from graphOwner. `bindingOwner` is the
 // write-side owner (graph binding without the display epoch, R4) from src/owned.ts.
@@ -461,8 +461,8 @@ describe("I-20 owned backend completion syntax", () => {
     expect(lateLandingViolations("src/planted.ts", "function bindingOwner() { return () => true; } async function f() { await readOwned(bindingOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
   it("accepts focusedSurfaceOwner only because it is built on graphOwner", () => {
-    expect(readFileSync("src/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
-    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
+    expect(readFileSync("src/actions/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
+    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './actions/focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
     expect(lateLandingViolations("src/planted.ts", "function focusedSurfaceOwner() { return () => true; } async function f() { await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
 });

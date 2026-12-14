@@ -73,7 +73,7 @@ import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotio
 import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
-import { paneSurface } from "./actions";
+import { paneSurface, installEdgeSwipe, paneSel, samePaneTarget } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri } from "./backend";
@@ -82,7 +82,7 @@ import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishe
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
-import { focusedSurfaceOwner } from "./focusedSurface";
+import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { anchorDecision } from "./linkSchemePolicy";
 import { parserFailed } from "./render/parse";
 import { warnIfSoftwareRendering } from "./gpu";
@@ -107,9 +107,7 @@ import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./c
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
 import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClass";
-import { paneSel, samePaneTarget } from "./paneSelect";
 import { endEdit } from "./editorController";
-import { installEdgeSwipe } from "./edgeSwipe";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
@@ -664,7 +662,7 @@ export function App(): JSX.Element {
   });
 
   // iOS Back and the left-drawer pull share ONE left-edge recognizer
-  // (src/edgeSwipe.ts); the ladder it runs on commit is the same `backDeps`.
+  // (src/actions/edgeSwipe.ts); the ladder it runs on commit is the same `backDeps`.
   onMount(() => {
     if (!isTauri()) return;
     let disposed = false;

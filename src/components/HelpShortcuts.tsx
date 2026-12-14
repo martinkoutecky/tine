@@ -6,8 +6,7 @@ import { closeHelpPopup, closeSettings, helpPopupOpen, openSettings, openWelcome
 import { showHelpButton } from "../navSettings";
 import { graphConfig } from "../graphSession";
 import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "../keybindings";
-import { shortcutBindingsConflict } from "../actions";
-import { bindingAlternatives } from "../shortcutBindings";
+import { shortcutBindingsConflict, bindingAlternatives } from "../actions";
 import type { ShortcutBinding } from "../ipc.gen";
 import { EmojiText } from "../render/emoji";
 import { openGuide } from "../guide";

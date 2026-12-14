@@ -1,7 +1,7 @@
 import { pageTarget } from "./routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
-import type { GraphFolderPickResult, PreparedGraphFolder } from "./backend";
+import type { GraphFolderPickResult, PreparedGraphFolder } from "./ipc.gen";
 import type { Backend, LoadGraphResult } from "./backendInterface";
 import type { GraphMeta } from "./ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";

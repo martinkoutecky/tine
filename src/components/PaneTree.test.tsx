@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
 import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "../navigation/panes";
-import { setPaneSel } from "../paneSelect";
+import { setPaneSel } from "../actions/paneSelect";
 import { resetStore } from "../document";
 import type { PaneSnapshot } from "../navigation/router";
 

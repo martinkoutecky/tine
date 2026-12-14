@@ -31,7 +31,7 @@ import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
 import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { appNow, journalTitle } from "./journal";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
-import { exitPaneSelect, paneSel } from "./paneSelect";
+import { exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { resetStore, setRaw, undo } from "./document";
 import { clearSelection, hasSelection, moveSelection, selectBlock, selectedIds } from "./actions";
 import { loadSingle } from "./document/workingSet";

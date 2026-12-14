@@ -1,4 +1,4 @@
-import { rootIsRtl } from "./render/textDirection";
+import { rootIsRtl } from "../render/textDirection";
 /** Left-edge swipe (GH #501, #492): iOS Back, and the swipe that opens the left
  * drawer (Logseq OG `components/container.cljs`, the closed sidebar's 10px
  * left-edge strip: pending at |dx| > 20, opens at dx > 40, no vertical check).

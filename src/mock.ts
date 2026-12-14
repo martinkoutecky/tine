@@ -405,7 +405,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       mockWorkspaces = data; return "durable";
     },
     async gpuEnv() {
-      return { software_forced: false, appimage: false, flatpak: false, packaged: false, portable: false };
+      return { software_forced: false, appimage: false, flatpak: false, packaged: false, portable: false, packaged_by: null };
     },
     async takeDataHomeFallbackNotice() {
       return null;

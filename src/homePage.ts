@@ -10,7 +10,7 @@ import { graphConfig } from "./graphSession";
 import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { readOwned } from "./owned";
-import { focusedSurfaceOwner } from "./focusedSurface";
+import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { pageTarget, current, open } from "./navigation";
 import { pushToast } from "./toasts";
 

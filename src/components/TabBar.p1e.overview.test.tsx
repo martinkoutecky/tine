@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { installKeybindings } from "../keybindings";
 import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
-import { setPaneSel, paneSel } from "../paneSelect";
+import { setPaneSel, paneSel } from "../actions/paneSelect";
 import { type PaneSnapshot } from "../navigation/router";
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";

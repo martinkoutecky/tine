@@ -84,12 +84,12 @@ try {
   // Enter pane-select and use a real arrow; its selected edge and Enter result
   // have the same physical side, independent of the interface direction.
   await page.evaluate(async () => {
-    const { enterPaneSelect } = await import("/src/paneSelect.ts");
+    const { enterPaneSelect } = await import("/src/actions/paneSelect.ts");
     const { focusedPaneId } = await import("/src/navigation/panes.ts");
     enterPaneSelect(focusedPaneId());
   });
   await page.keyboard.press("ArrowLeft");
-  const selected = await page.evaluate(async () => (await import("/src/paneSelect.ts")).paneSel());
+  const selected = await page.evaluate(async () => (await import("/src/actions/paneSelect.ts")).paneSel());
   check(selected?.side === "left", "keyboard selected physical left edge");
   const edge = await page.locator(".pane-edge-seg-left, .pane-edge-highlight-left").first().boundingBox();
   facts.push({ selected, edge });
