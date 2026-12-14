@@ -51,7 +51,7 @@ export function Sidebar(props: {
   const [showNs, setShowNs] = createSignal(false);
 
   async function openFavorite(name: string, kind: PageKind, where: Exclude<Where, "tab">) {
-    if (where === "sidebar") return open(favoriteTarget(name, kind), where);
+    if (where === "sidebar" || where === "background") return open(favoriteTarget(name, kind), where);
     // The host may have seen a move before this window's claims arrived.
     const read = await readOwned(graphOwner(), backend().getPage(name));
     if (read.kind === "stale") return;

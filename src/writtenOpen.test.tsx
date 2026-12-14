@@ -155,6 +155,74 @@ it("asks the host before the window has claims, even with crossed dates", async 
   expect(current().route()).toMatchObject({ path: journal });
 });
 
+async function moveAndReuse({ disk, api }: Awaited<ReturnType<typeof fixture>>) {
+  await disk.current().write("pages/Moved.md", "title:: Foo\n\n- REAL BODY");
+  await disk.current().write("pages/Foo.md", "title:: Bar\n\n- OTHER BODY");
+  await refreshPageIndex();
+  const { binding, sequence } = JSON.parse(await api.nameSnapshot!());
+  applyNameDelta(JSON.stringify({ binding, from: sequence - 1, to: sequence, edits: null }));
+  await settle();
+  expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Moved.md" });
+}
+
+it.each([["auxclick", { button: 1 }], ["click", { ctrlKey: true }], ["click", { metaKey: true }]] as const)(
+  "opens a background Favorite at activation after path reuse via %s %j", async (event, init) => {
+    const graph = await fixture("Foo");
+    const { api, root, row, follow, saved } = graph;
+    row.dispatchEvent(new MouseEvent(event, { bubbles: true, ...init }));
+    await settle();
+    expect.soft(api.getPage).not.toHaveBeenCalled();
+    expect(vi.mocked(api.getPageByPath).mock.calls.map(([path]) => path)).not.toContain("pages/Foo.md");
+    expect(current().route()).toMatchObject({ name: "Start" });
+    await moveAndReuse(graph);
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect.soft(follow).not.toHaveBeenCalled();
+    expect.soft(root.textContent).not.toContain("OTHER BODY");
+    await edit(root, "REAL BODY", "pages/Moved.md", api);
+    expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("OTHER BODY");
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+it("uses the window's alias owner for a background Favorite while new claims are delayed", async () => {
+  const { disk, row, root, api } = await fixture("Al");
+  await disk.current().write("pages/Owner.md", "- Owner body");
+  await disk.current().write("pages/Al.md", "- New Al body");
+  expect(written("Al")?.target).toMatchObject({ path: "pages/Owner.md" });
+  row.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+  await settle();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(root.textContent).not.toContain("New Al body");
+  await edit(root, "Owner body", "pages/Owner.md", api);
+});
+
+it("keeps the already loaded Favorite in the other pane after path reuse", async () => {
+  const graph = await fixture("Foo");
+  graph.row.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+  await settle();
+  expect(graph.api.getPage).toHaveBeenCalledWith("Foo");
+  expect(graph.root.textContent).toContain("Old body");
+  await moveAndReuse(graph);
+  expect(graph.root.textContent).toContain("Old body");
+  expect(graph.root.textContent).not.toContain("OTHER BODY");
+  expect(graph.follow).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("embeds Foo across path reuse, mounted before move %s", async early => {
+  const graph = await fixture("Keep Spelling");
+  const existing = early ? await embed("Foo") : undefined;
+  await moveAndReuse(graph);
+  const source = existing ?? await embed("Foo");
+  expect(source.textContent).not.toContain("OTHER BODY");
+  if (early) expect(source.textContent).toContain("Old body");
+  else {
+    await edit(source, "REAL BODY", "pages/Moved.md", graph.api);
+    expect((await graph.api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("OTHER BODY");
+  }
+  expect(graph.follow).not.toHaveBeenCalled();
+});
+
 it.each([false, true])("opens and edits the moved Favorite with delayed claims, path reused %s", async reuse => {
   const { api, files, disk, root, row, saved, follow, original } = await fixture("Foo");
   expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
