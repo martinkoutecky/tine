@@ -1177,6 +1177,7 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                         None,
                         pages::RenameChoice::MergeInto(&target_path),
                         &[],
+                        &[],
                     )
                     .unwrap();
                     assert_eq!(
@@ -2078,6 +2079,7 @@ fn a_merge_never_publishes_a_survivor_the_store_cannot_open() {
             "dst",
             None,
             pages::RenameChoice::MergeInto("pages/dst.md"),
+            &[],
             &[],
         )
         .map(drop)

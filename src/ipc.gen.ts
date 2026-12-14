@@ -2391,7 +2391,7 @@ export interface Commands {
   register_unlinked_reference: { args: { subscription: string; target?: string | null }; result: void };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
-  rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null }; result: RenameReport };
+  rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null; unsavedKeys?: Array<string> | null }; result: RenameReport };
   rename_would_change: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   request_app_quit: { args: Record<string, never>; result: void };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };

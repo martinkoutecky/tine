@@ -59,6 +59,56 @@ fn go(root: &Path) {
     fs::remove_file(root.join(".tine-test-pause-load")).unwrap();
 }
 
+#[test]
+fn failed_capture_rebuilds_days_on_creation_but_retitle_waits_for_recovery() {
+    let a = Day(20261213);
+    let b = Day(20261214);
+    for create in [false, true] {
+        let root = graph();
+        let name = "pages/Outside.md";
+        let path = root.path().join(name);
+        if !create {
+            fs::write(&path, "title:: 2026-12-13\n\n- old\n").unwrap();
+            File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(old())
+                .unwrap();
+        }
+        let store = Store::open(root.path(), Default::default()).unwrap().0;
+        let before = store.whole_graph().unwrap().rev();
+        store.watch.stop_background_for_test();
+        let original: Vec<_> = (!create).then_some(a).into_iter().collect();
+        assert_eq!(store.journal_days(), original);
+        // The fault requires two rows so neither row fails its solo probe.
+        fs::write(&path, "title:: 2026-12-14\n\n- changed\n").unwrap();
+        fs::write(root.path().join("pages/A.md"), "- second row\n").unwrap();
+        let faults = &super::snapshot::TEST_PATCH_PANIC_ROOTS;
+        faults.lock().unwrap().push(store.graph.root.clone());
+        let failed = store.refresh(Depth::Bytes);
+        faults.lock().unwrap().retain(|r| r != &store.graph.root);
+        assert_eq!(failed.unwrap(), before);
+        assert!(matches!(
+            store.is_graph_ready(),
+            Err(LoadError::Failed { .. })
+        ));
+        assert_eq!(
+            store.journal_days(),
+            if create { vec![b] } else { original }
+        );
+        assert_eq!(
+            store.journal_id(if create { b } else { a }, false).as_str(),
+            name
+        );
+        assert_ne!(store.refresh(Depth::Bytes).unwrap(), before);
+        assert_eq!(store.journal_days(), [b]);
+        assert_eq!(store.journal_id(b, false).as_str(), name);
+        assert_ne!(store.journal_id(a, false).as_str(), name);
+        store.close();
+    }
+}
+
 fn pause() -> TestPause {
     Arc::new((Mutex::new((false, false)), Condvar::new()))
 }

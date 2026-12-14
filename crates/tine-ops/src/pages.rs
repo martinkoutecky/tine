@@ -357,6 +357,7 @@ pub fn rename_page_expected(
         expected_path,
         RenameChoice::Rename,
         &[],
+        &[],
         #[cfg(test)]
         || {},
     )
@@ -395,6 +396,7 @@ pub fn rename_page_expected(
 /// because rewriting it would turn those edits into a conflict against bytes
 /// the user never saw. Pages it does not touch need not be saved. `WouldBlock`
 /// also reports giving up after pages kept changing under repeated replans.
+/// Callers holding drafts by host key pass those keys to [`rename_page_as`].
 /// The page host (`host`) decides by its own unsaved input as well: every
 /// rename is one host operation of every page it writes (S2), checked before
 /// the first write and completed from its draft after a crash. Either moves
@@ -419,6 +421,7 @@ pub fn rename_or_merge_page(
         expected_path,
         merge_into.map_or(RenameChoice::Rename, RenameChoice::MergeInto),
         unsaved_paths,
+        &[],
     )
 }
 
@@ -501,6 +504,7 @@ fn rename_page_after_inventory(
     expected_path: Option<&str>,
     choice: RenameChoice<'_>,
     unsaved_paths: &[String],
+    unsaved_keys: &[String],
     #[cfg(test)] after_inventory: impl Fn(),
 ) -> io::Result<RenameReport> {
     let old = old.trim();
@@ -541,7 +545,7 @@ fn rename_page_after_inventory(
         // S2, DESIGN §3.1, §3.5), planned again until the host applies it:
         // flush first, except an interrupted title completion, which refuses
         // unsaved input as today. `config.edn`'s home page is a post step.
-        multi_rename(store, host, old, first, &plan, unsaved_paths)
+        multi_rename(store, host, old, first, &plan, unsaved_paths, unsaved_keys)
     })
 }
 
@@ -557,6 +561,7 @@ fn multi_rename(
     mut first: RenamePlan,
     plan: &dyn Fn(tine_store::WholeGraph) -> io::Result<RenamePlan>,
     unsaved_paths: &[String],
+    unsaved_keys: &[String],
 ) -> io::Result<Option<RenameReport>> {
     let single = first.single(store)?.is_some();
     let input = if single { Input::Refuse } else { first.input() };
@@ -645,6 +650,7 @@ fn multi_rename(
                     let mut op = tine_store::host_write::plan(tx)?;
                     op.separate_case_entries = single;
                     op.inputs = inputs.clone();
+                    op.unsent = unsaved_keys.iter().cloned().collect();
                     // A merge's survivor holds the source's blocks: a move's
                     // order, as `merge_pages` declares it.
                     if let Some((src, dst)) = merge {

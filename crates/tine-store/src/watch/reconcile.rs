@@ -722,17 +722,8 @@ impl Core {
             // would build the whole graph here, under the writer. The page
             // already reads from its file; the launch pass takes the row in.
             if !files.is_empty() || unreadable_changed {
-                let config = self.graph.current_config();
-                let journal_set_changed = files.iter().any(|(id, kind, _)| {
-                    matches!(kind, ChangeKind::Created | ChangeKind::Removed)
-                        && tine_config::layout::contains(&config.journals_dir, id.as_str())
-                });
-                self.changes.defer_publication(
-                    Origin::External,
-                    files,
-                    (HashSet::new(), journal_set_changed),
-                    None,
-                );
+                self.changes
+                    .defer_publication(Origin::External, files, HashSet::new(), None);
             }
         } else if !files.is_empty() || config_changed || unreadable_changed {
             self.changes

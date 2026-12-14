@@ -63,7 +63,7 @@ pub(crate) use page_identity::configured_hidden;
 pub(crate) use page_identity::launch_listing_walk;
 pub(crate) use page_identity::{
     graph_text_directory_scannable, graph_text_eligible, graph_text_relative_eligible,
-    graph_text_watch_relevant,
+    graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
     carry_saved_runtime_ids, identify_old_blocks, isolate_page_parse, kept_outline, key_page,

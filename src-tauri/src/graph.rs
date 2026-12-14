@@ -230,7 +230,9 @@ fn open_graph_for_load(
 /// The `dirs` crate it replaces has no Android arm (it falls to `$HOME`) and
 /// is not the app sandbox on mobile. Unit tests keep no checkpoint, so they
 /// never touch the developer's app data.
-pub(crate) fn checkpoint_app_data(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+pub(crate) fn checkpoint_app_data(
+    app: &tauri::AppHandle<impl tauri::Runtime>,
+) -> Option<std::path::PathBuf> {
     if cfg!(test) {
         return None;
     }

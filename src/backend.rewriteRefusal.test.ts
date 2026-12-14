@@ -59,3 +59,13 @@ it.each([
   expect(message).toContain("无法安全读取 pages/unreadable.md");
   expect(message).not.toContain("[object Object]");
 });
+
+it("hands the window's unsent keys to the rename command unchanged", async () => {
+  vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+  invoke.mockResolvedValue({ outcome: "renamed", touched: [], renamed: [] });
+  const { backend } = await import("./backend");
+  await backend().renamePage("Old", "New", "rename-page", undefined, undefined, ["pages/a.md"], undefined, ["pages/a.md", "pages/b.md\u00002"]);
+  const [command, args] = invoke.mock.calls.find(([called]) => called === "rename_page")!;
+  expect(command).toBe("rename_page");
+  expect(args).toMatchObject({ unsavedPaths: ["pages/a.md"], unsavedKeys: ["pages/a.md", "pages/b.md\u00002"] });
+});

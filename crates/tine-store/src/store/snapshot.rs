@@ -777,10 +777,8 @@ impl ChangeFeed {
             without
         });
         let Some(mut snapshot) = captured else {
-            // Any created or removed file may be a day (CM SPEC §2.1).
-            let journal_set_changed = (files.iter())
-                .any(|(_, kind, _)| matches!(kind, ChangeKind::Created | ChangeKind::Removed));
-            if old.is_none() || config_changed || rebuild || journal_set_changed {
+            let presence = files.iter().any(|(_, kind, _)| kind.presence_changed());
+            if old.is_none() || config_changed || rebuild || presence {
                 *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
                     &journals_dir,
                     self.graph.list_pages_shared().as_ref(),
@@ -883,7 +881,10 @@ impl ChangeFeed {
 /// What final publication already observed of the files it published, so
 /// the own-write stamp and the name index need not reopen them (GH #623).
 #[derive(Default)]
-pub(super) struct PublishedObservations {
+pub(crate) struct PublishedObservations {
+    /// A held file appeared or disappeared in this publication. Watcher
+    /// batches forward held paths to their owners before deferring.
+    pub(super) held_presence: bool,
     pub(super) writer_session: Option<u64>,
     /// Per file: metadata stamped before the publication read, with the
     /// revision of the bytes that read returned.
@@ -923,14 +924,8 @@ impl Store {
         let config_changed = observed
             .iter()
             .any(|(id, _)| id.as_str() == "logseq/config.edn");
-        // Any created or removed file may be a day (CM SPEC §2.1), as in
-        // `capture`'s failed-publication path.
-        let journal_set_changed = config_changed
-            || files
-                .iter()
-                .any(|(_, kind, _)| matches!(kind, ChangeKind::Created | ChangeKind::Removed));
         if matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_)) {
-            if journal_set_changed {
+            if config_changed || files.iter().any(|(_, kind, _)| kind.presence_changed()) {
                 self.refresh_journal_ids();
             }
             self.watch.reconcile_raced(&raced);
@@ -939,12 +934,8 @@ impl Store {
         // Before the first complete view, the publication waits for it
         // (`first_view.rs`): the current revision, no change yet.
         if self.defers_publication(config_changed) {
-            self.changes.defer_publication(
-                origin,
-                files,
-                (raced, journal_set_changed),
-                observations.writer_session,
-            );
+            self.changes
+                .defer_publication(origin, files, raced, Some(&observations));
             return (self.changes.rev(), None);
         }
         // A publication that does not wait while changes still do (a config

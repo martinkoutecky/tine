@@ -224,7 +224,7 @@ describe("page embed header (GH #439)", () => {
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(pageRead("PAGE🚙", [leaf("e1", "emoji row")]));
     const { root, dispose } = await mountEmbed("embed [[PAGE🚙]]");
     try {
-      expect(getPage).toHaveBeenCalledWith("PAGE🚙", "page");
+      expect(getPage).toHaveBeenCalledWith("PAGE🚙");
       expect(root.querySelector(".embed-page-header")?.textContent).toContain("PAGE🚙");
       expect(root.textContent).toContain("emoji row");
     } finally {

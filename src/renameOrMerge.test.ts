@@ -26,7 +26,7 @@ it("asks before merging onto an existing page and names the confirmed survivor",
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [] });
   expect(await renameOrMergePage("Old", "New", pageTarget({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).toBe("merged");
   expect(confirm).toHaveBeenCalledWith("Page “New” already exists. Merge “Old” into it?", { okLabel: "Merge pages", cancelLabel: "Cancel" });
-  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", "pages/New.md", []);
+  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", "pages/New.md", [], undefined, []);
   // The question is the backend's (M-Q6: the window never re-derives it).
   expect(asked).toHaveBeenCalledWith("Old", "New", "pages/Old.md");
 });
@@ -50,7 +50,7 @@ it("guards a named rename through confirmation with its originally resolved file
   }));
   expect(result).toBe("merged");
   expect(asked).toHaveBeenCalledWith("Old", "New", "pages/Source.md");
-  expect(renamed).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Source.md", "pages/New.md", []);
+  expect(renamed).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Source.md", "pages/New.md", [], undefined, []);
 });
 
 it("renames without asking when the backend's plan is a plain rename", async () => {
@@ -62,8 +62,8 @@ it("renames without asking when the backend's plan is a plain rename", async () 
   expect(await renameOrMergePage("Old", "old")).toBe("renamed");
   expect(renameOutcomeMessage("renamed", "Old", "old")).toBeNull();
   expect(confirm).not.toHaveBeenCalled();
-  expect(rename).toHaveBeenNthCalledWith(1, "Old", "New", "rename-page", "pages/Old.md", undefined, []);
-  expect(rename).toHaveBeenNthCalledWith(2, "Old", "old", "rename-page", undefined, undefined, []);
+  expect(rename).toHaveBeenNthCalledWith(1, "Old", "New", "rename-page", "pages/Old.md", undefined, [], undefined, []);
+  expect(rename).toHaveBeenNthCalledWith(2, "Old", "old", "rename-page", undefined, undefined, [], undefined, []);
 });
 
 // Rule 2 B1: an alias reaches its owner's page, and a reference-only `from`
@@ -73,7 +73,7 @@ it("retries an entry-first interrupted rename from its still-old displayed title
   const confirm = vi.spyOn(backend(), "confirm");
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "old", to: "Old", path: "pages/Old.md" }], touched: [{ path: "pages/Old.md", moved: false }] });
   expect(await renameOrMergePage("old", "Old", pageTarget({ name: "old", pageKind: "page", path: "pages/Old.md" }))).toBe("renamed");
-  expect(rename).toHaveBeenCalledWith("old", "Old", "rename-page", "pages/Old.md", undefined, []);
+  expect(rename).toHaveBeenCalledWith("old", "Old", "rename-page", "pages/Old.md", undefined, [], undefined, []);
   expect(confirm).not.toHaveBeenCalled();
 });
 
@@ -82,7 +82,7 @@ it("asks before merging from a file-less name into the page the backend names", 
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "Ghost", to: "New", path: null }], touched: [] });
   expect(await renameOrMergePage("Ghost", "New")).toBe("merged");
-  expect(rename).toHaveBeenLastCalledWith("Ghost", "New", "rename-page", undefined, "pages/New.md", []);
+  expect(rename).toHaveBeenLastCalledWith("Ghost", "New", "rename-page", undefined, "pages/New.md", [], undefined, []);
   expect(confirm).toHaveBeenCalledTimes(1);
 });
 
@@ -94,7 +94,7 @@ it("offers a merge into a journal day reached by another date spelling", async (
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "merged", renamed: [{ from: "meeting", to: "2026-10-26", path: null }], touched: [] });
   expect(await renameOrMergePage("meeting", "2026-10-26")).toBe("merged");
   expect(confirm.mock.calls[0][0]).toContain("“Oct 26th, 2026”");
-  expect(rename).toHaveBeenLastCalledWith("meeting", "2026-10-26", "rename-page", undefined, "journals/2026_10_26.md", []);
+  expect(rename).toHaveBeenLastCalledWith("meeting", "2026-10-26", "rename-page", undefined, "journals/2026_10_26.md", [], undefined, []);
 });
 
 // Model r6 O3: an aliasHeld refusal (the offer now carries the alias dialog

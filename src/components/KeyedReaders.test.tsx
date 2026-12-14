@@ -74,7 +74,7 @@ it("a page embed refreshes its canonical page, full and gaps, without get_page a
     if ("gap" in fields) rev += 2;
     publish(fields);
     await vi.waitFor(() => expect(root.textContent).toContain(text));
-    expect(read).toHaveBeenCalledWith("Source", "page");
+    expect(read).toHaveBeenCalledWith("Source");
     read.mockClear();
   }
 });

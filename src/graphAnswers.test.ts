@@ -4,7 +4,7 @@ import type { GraphAnswersChange, GraphChange } from "./graphAnswers";
 import { blockRefCount } from "./references/blockRefCounts";
 import { installPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore, loadFeed, setRaw, flushPage, pageByName } from "./document";
-import { bumpGraphEpoch } from "./graphSession";
+import { bumpGraphEpoch, pageInventoryRev } from "./graphSession";
 import { applyGraphAnswers } from "./graphAnswers";
 import { bindTestHost } from "./document/host/wiring.test.support";
 const one = "00000000-0000-4000-8000-000000000001";
@@ -20,6 +20,11 @@ beforeEach(async () => {
   await vi.waitFor(() => expect(backend().pageInventory).toHaveBeenCalled());
   vi.mocked(backend().pageInventory).mockClear();
   vi.mocked(backend().getBlockRefCounts).mockClear();
+});
+it("a modified page with a fresh inventory revision and no delta refreshes the inventory once", async () => {
+  const before = pageInventoryRev();
+  await applyGraphChange(event(answer(101, true, {})));
+  expect(pageInventoryRev()).toBe(before + 1);
 });
 it("an own save's publication refreshes changed names and only its count targets", async () => {
   loadFeed([{ id: "pages/A.md", rev: "old", name: "A", kind: "page", title: "A", pre_block: null,

@@ -83,11 +83,6 @@ impl Store {
         self.changes.deferred.lock().unwrap().last_rev(file)
     }
 
-    /// A journal file appeared where no publication will name it.
-    pub(super) fn refresh_journal_names(&self) {
-        self.changes.refresh_journal_names();
-    }
-
     pub(crate) fn refresh_journal_ids(&self) {
         let found = journal_ids_from_entries(
             &self.graph.current_config().journals_dir,
@@ -105,8 +100,32 @@ impl ChangeFeed {
             && self.snapshot.read().unwrap().is_none()
     }
 
-    /// The day index from the journal directory's file names (no file opened).
-    fn refresh_journal_names(&self) {
+    /// A deferred presence change can affect the listing by path or by
+    /// ownership. A first owner observation (no deferred kind) can also
+    /// withdraw a previous winner, even without a cached revision.
+    /// Checking the old winner searches the indexed days, O(days).
+    pub(super) fn listing_may_change(
+        &self,
+        id: &FileId,
+        kind: Option<ChangeKind>,
+        held_day: bool,
+    ) -> bool {
+        if held_day || kind.is_some_and(|k| !k.presence_changed()) {
+            return held_day;
+        }
+        let graph = &self.graph;
+        crate::model::journal_listing_covers(
+            (&graph.current_journal_format(), &graph.current_config()),
+            &graph.root,
+            &graph.root.join(id.as_str()),
+        ) || (kind != Some(ChangeKind::Created)
+            && (self.journal_ids.lock().unwrap().values()).any(|day| day.as_str() == id.as_str()))
+    }
+
+    /// The day index from the journal listing: a walk of the graph's
+    /// folders that opens no page outside the journals folder unless its
+    /// file name is a date.
+    pub(super) fn refresh_journal_names(&self) {
         *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
             &self.graph.current_config().journals_dir,
             &self.graph.scan_journal_names(),
@@ -114,18 +133,23 @@ impl ChangeFeed {
     }
 
     /// Defer a publication (see the module doc): a transaction's, or a
-    /// watcher observation's. A journal file created or removed updates the
-    /// day index from the journal directory's file names (no file opened),
-    /// so `journal_id` names it before the first view. The caller holds the
+    /// watcher observation's. A file the journal listing may name
+    /// differently ([`Self::listing_may_change`]) rescans the day index, so
+    /// `journal_id` names it before the first view. The caller holds the
     /// writer.
     pub(crate) fn defer_publication(
         &self,
         origin: Origin,
         mut files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-        (raced, journal_set_changed): (HashSet<PathBuf>, bool),
-        writer_session: Option<u64>,
+        raced: HashSet<PathBuf>,
+        observations: Option<&PublishedObservations>,
     ) {
-        if journal_set_changed {
+        let writer_session = observations.and_then(|obs| obs.writer_session);
+        let held = observations.is_some_and(|obs| obs.held_presence);
+        if files
+            .iter()
+            .any(|(id, kind, _)| self.listing_may_change(id, Some(*kind), held))
+        {
             self.refresh_journal_names();
         }
         let mut deferred = self.deferred.lock().unwrap();

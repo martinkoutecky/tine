@@ -45,6 +45,9 @@ pub struct HostOp {
     pub separate_case_entries: bool,
     /// Optional held-input selection guard, checked before admission effects.
     pub inputs: Option<HostInputs>,
+    /// Host keys of pages a window holds input for that the host never took:
+    /// the operation refuses to write their entries, wherever they are spelled.
+    pub unsent: BTreeSet<String>,
     /// Every page's effect, with the content it was computed from.
     pub pages: Vec<(PageId, Effect, Expected)>,
     /// The edit kinds recorded for its pages (OG-RULES Rule 8).

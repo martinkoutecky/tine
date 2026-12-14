@@ -128,7 +128,7 @@ it.each(cases)("a stuck page blocks a rename only when the rename would touch it
   }
   expect(outcome).toBe("renamed");
   // The stuck page's file is handed to the backend, which refuses to rewrite it.
-  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", undefined, ["pages/Other.md"]);
+  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", undefined, ["pages/Other.md"], undefined, ["pages/Other.md"]);
   // Still stuck, and its unsaved text and undo survive the rename's refresh.
   expect(isDirty("Other") || conflicts().includes("Other")).toBe(true);
   expect(doc.byId.other.raw).toBe("Other draft");
@@ -147,7 +147,7 @@ it("a rename with every page saved sends no unsaved paths and keeps untouched pa
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }], touched: [{ path: "pages/Old.md", moved: true }] });
   const other = doc.byId.other;
   expect(await renameOrMergePage("Old", "New")).toBe("renamed");
-  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", undefined, undefined, []);
+  expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", undefined, undefined, [], undefined, []);
   // Same object: the untouched page was not reloaded or rebuilt.
   expect(doc.byId.other).toBe(other);
   expect(doc.pages.map((loaded) => loaded.name).sort()).toEqual(["Other", "Referrer"]);
@@ -191,7 +191,7 @@ it.each([true, false])("a stuck page blocks a rename exactly when the rename wou
     expect(rename).not.toHaveBeenCalled();
   } else {
     expect(outcome).toBe("renamed");
-    expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", undefined, undefined, ["pages/Other.md"]);
+    expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", undefined, undefined, ["pages/Other.md"], undefined, ["pages/Other.md"]);
   }
   expect(doc.byId.other.raw).toBe("draft about [[old]]");
 });

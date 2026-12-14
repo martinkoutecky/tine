@@ -11,6 +11,11 @@ export class NameIndex {
     load(snapshot: string): number;
     constructor(binding: bigint);
     resolve(name: string, journal: boolean): string;
+    /**
+     * The owner's answer to written text as `[identity, existing, path,
+     * title, kind, day]`, no JSON; `undefined` before a snapshot.
+     */
+    resolve_written(text: string): Array<any> | undefined;
 }
 
 /**
@@ -480,6 +485,7 @@ export interface InitOutput {
     readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_new: (a: bigint) => number;
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
     readonly nested_reference_names: (a: number, b: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
