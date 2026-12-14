@@ -345,7 +345,7 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
     let path = if matches!(origin, Origin::MdLink | Origin::MdEmbed)
         && decision == SchemeRoute::Relative
     {
-        before_suffix(text)
+        literal_asset_pdf(text).unwrap_or_else(|| before_suffix(text))
     } else {
         text
     };
@@ -439,6 +439,13 @@ fn file_url(url: &str, origin: Origin) -> LocalTarget {
 /// separator may be `/`, `\` or an escaped backslash; the remainder is decoded
 /// once and normalized. None when no such folder occurs. O(bytes).
 fn attachment_name(raw: &str) -> Option<AssetName> {
+    let rest = decode_once(attachment_path(raw)?).replace('\\', "/");
+    let mut name = Vec::new();
+    push_segments(&mut name, &rest, false);
+    Some(AssetName(name.join("/")))
+}
+
+fn attachment_path(raw: &str) -> Option<&str> {
     let b = raw.as_bytes();
     let mut start = 0;
     let mut i = 0;
@@ -461,10 +468,7 @@ fn attachment_name(raw: &str) -> Option<AssetName> {
             .get(start..i)
             .is_some_and(|folder| folder.eq_ignore_ascii_case("assets"))
         {
-            let rest = decode_once(raw.get(i + len..).unwrap_or_default()).replace('\\', "/");
-            let mut name = Vec::new();
-            push_segments(&mut name, &rest, false);
-            return Some(AssetName(name.join("/")));
+            return raw.get(i + len..);
         }
         i += len.max(1);
         start = i;
@@ -600,6 +604,21 @@ fn ext_of(name: &str) -> &str {
 
 /// Raw URL delimiters shared with parser-independent media classification.
 pub const ASSET_TAIL: [char; 2] = ['?', '#'];
+
+/// Markdown annotation pointers write literal # and ? in PDF names. Prefer the
+/// last .pdf boundary in that filename, before any path in a query. Returns
+/// None for ordinary URL splitting. O(destination bytes), no decoding or I/O.
+pub fn literal_asset_pdf(url: &str) -> Option<&str> {
+    let first = url.find(ASSET_TAIL)?;
+    attachment_path(url.get(..first)?)?;
+    let suffix = url.get(first..)?;
+    let end = suffix.find(['/', '\\']).unwrap_or(suffix.len());
+    std::iter::once(suffix.len())
+        .chain(suffix.rmatch_indices(ASSET_TAIL).map(|(i, _)| i))
+        .filter(|&i| i > 0 && i <= end)
+        .filter_map(|i| url.get(..first + i))
+        .find(|path| is_pdf(path))
+}
 
 /// Split before decoding so escaped delimiters remain filename characters.
 pub(crate) fn before_suffix(url: &str) -> &str {

@@ -177,6 +177,11 @@ export function link_scheme_prefix_bytes(): number;
 export function linkable_property_names(value: string, is_org: boolean): string[];
 
 /**
+ * Raw Markdown PDF path when a delimiter belongs to the name. O(URL bytes).
+ */
+export function literal_asset_pdf(url: string): string | undefined;
+
+/**
  * The one owner of "which local target does this destination name". A parser
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
@@ -471,6 +476,7 @@ export interface InitOutput {
     readonly link_scheme: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
+    readonly literal_asset_pdf: (a: number, b: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly logbook_apply_marker_transition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];

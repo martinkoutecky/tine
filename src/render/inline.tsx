@@ -29,7 +29,7 @@ import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./
 import { anchorDecision, hasWebUrlPrefix, isSchemeLess, type AnchorDecision } from "../linkSchemePolicy";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
-import { mime_from_path } from "./wasm/lsdoc_wasm";
+import { literal_asset_pdf, mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
 import type { PageKind } from "../types";
 import { timestampText } from "./renderedText";
@@ -433,7 +433,9 @@ function renderLink(
     return <AssetImage url={dest} decision={decision} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
   // Beta: a literal drive prefix names a drive file, never an attachment.
-  const path = relative && format !== "org" ? mediaPath(dest) : dest;
+  const rawPath = relative && format !== "org" ? mediaPath(dest) : dest;
+  const literalPdf = rawPath !== dest ? literal_asset_pdf(dest) : undefined;
+  const path = literalPdf ?? rawPath;
   const assetTarget = relative && !/^[a-z]:/i.test(dest) ? assetLinkRel(path) : null;
   const fileTarget = assetTarget === null && (relative || decision === "file")
     ? fileLinkTarget(dest, decision) : null;
@@ -449,7 +451,7 @@ function renderLink(
       return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
     }
   }
-  const pdf = isPdfTarget(dest);
+  const pdf = literalPdf !== undefined || isPdfTarget(dest);
   const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
   const mediaUrl = assetTarget !== null ? path : dest;
   const pdfLink = (label?: string) => <PdfAssetLink dest={path} tail={dest.slice(path.length)} label={label} spanAttrs={spanAttrs} />;

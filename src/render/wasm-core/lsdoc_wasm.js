@@ -1664,6 +1664,23 @@ function __tine_raw_linkable_property_names(value, is_org) {
 }
 
 /**
+ * Raw Markdown PDF path when a delimiter belongs to the name. O(URL bytes).
+ * @param {string} url
+ * @returns {string | undefined}
+ */
+function __tine_raw_literal_asset_pdf(url) {
+    const ptr0 = passStringToWasm0(url, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.literal_asset_pdf(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
  * The one owner of "which local target does this destination name". A parser
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
@@ -3153,6 +3170,7 @@ export const link_preview_route = __tineGuard("link_preview_route", __tine_raw_l
 export const link_scheme = __tineGuard("link_scheme", __tine_raw_link_scheme);
 export const link_scheme_prefix_bytes = __tineGuard("link_scheme_prefix_bytes", __tine_raw_link_scheme_prefix_bytes);
 export const linkable_property_names = __tineGuard("linkable_property_names", __tine_raw_linkable_property_names);
+export const literal_asset_pdf = __tineGuard("literal_asset_pdf", __tine_raw_literal_asset_pdf);
 export const local_target_json = __tineGuard("local_target_json", __tine_raw_local_target_json);
 export const logbook_apply_marker_transition = __tineGuard("logbook_apply_marker_transition", __tine_raw_logbook_apply_marker_transition);
 export const logbook_info_json = __tineGuard("logbook_info_json", __tine_raw_logbook_info_json);

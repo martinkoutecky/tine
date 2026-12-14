@@ -1190,6 +1190,12 @@ pub fn asset_rel_path(url: &str) -> Option<String> {
     tine_core::local_target::asset_rel_path(url)
 }
 
+/// Raw Markdown PDF path when a delimiter belongs to the name. O(URL bytes).
+#[wasm_bindgen]
+pub fn literal_asset_pdf(url: &str) -> Option<String> {
+    tine_core::local_target::literal_asset_pdf(url).map(str::to_owned)
+}
+
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
 #[wasm_bindgen]
 pub fn pdf_asset_file(path: &str) -> String {

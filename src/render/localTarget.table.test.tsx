@@ -241,24 +241,38 @@ describe("AssetName is made only by the owner's wrapper", () => {
   });
 });
 
-describe("Markdown asset paths end before a raw query or fragment", () => {
+describe("Markdown asset paths preserve literal PDF names before a query or fragment", () => {
+  function checkPdf(name: string, tail: string, page: number | undefined, embed: boolean) {
+    const file = decodeURIComponent(name);
+    const dest = "../assets/" + name + tail;
+    const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispose = render(() => <InlineText text={`${embed ? "!" : ""}[Paper](${dest})`} format="md" />, host);
+    try {
+      host.querySelector("a")!.click();
+      expect(open).toHaveBeenCalledOnce();
+      expect(open.mock.calls[0][0]).toBe(file);
+      expect(open.mock.calls[0][1]).toBe("Paper");
+      expect(open.mock.calls[0][2]).toBe(page);
+      expect(localTarget({ text: dest }, embed ? "md-embed" : "md-link").pdf).toEqual({ kind: "asset_reader", name: file });
+    } finally { dispose(); }
+  }
+
+  for (const delimiter of ["#", "?"]) {
+    for (const stem of ["part", "part.pdf", "part#one"]) {
+      const file = stem + delimiter + "2.PDF";
+      for (const tail of ["", "#page=2"]) {
+        it("follows the annotation link to " + file + tail, () => {
+          checkPdf(file, tail, tail ? 2 : undefined, false);
+        });
+      }
+    }
+  }
   for (const [tail, page] of [["#page=2", 2], ["?x=1", undefined], ["?x=1#page=2", 2],
     ["#page=0", undefined], ["#page=2x", undefined], ["?next=/a.jpg", undefined]] as const) {
-    it.each(["doc", "part%232"])("opens %s.pdf once at the requested page for " + tail, (stem) => {
-      const file = decodeURIComponent(stem) + ".pdf";
-      const dest = "../assets/" + stem + ".pdf" + tail;
-      const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
-      const host = document.createElement("div");
-      document.body.append(host);
-      const dispose = render(() => <InlineText text={`![Paper](${dest})`} format="md" />, host);
-      try {
-        host.querySelector("a")!.click();
-        expect(open).toHaveBeenCalledOnce();
-        expect(open.mock.calls[0][0]).toBe(file);
-        expect(open.mock.calls[0][1]).toBe("Paper");
-        expect(open.mock.calls[0][2]).toBe(page);
-        expect(localTarget({ text: dest }, "md-embed").pdf).toEqual({ kind: "asset_reader", name: file });
-      } finally { dispose(); }
+    it.each(["doc", "part%232", "part#2", "part.pdf?2"])("opens %s.pdf once at the requested page for " + tail, (stem) => {
+      checkPdf(stem + ".pdf", tail, page, true);
     });
   }
   it("uses the basename for an unlabelled bare PDF and keeps its page", () => {
