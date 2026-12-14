@@ -54,7 +54,7 @@ it("I-12: external opening, month stepping and option publication use components
     expect(source).toContain("optionsUpdater(opts, setOpts,");
     expect(source).not.toContain("...patch");
   }
-  const formula = read("src/components/FormulaEditor.tsx");
+  const formula = read("src/editor/FormulaEditor.tsx");
   expect(formula.match(/parseAstText\(value\(\)\)/g)).toHaveLength(1);
   expect(formula.match(/= createAstCommit\(/g)).toHaveLength(2);
   const check = read("crates/tine-store/src/bin/tine-check.rs");

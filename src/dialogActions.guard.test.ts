@@ -209,7 +209,7 @@ describe("action rows go through one primitive (D-20261018-UI1)", () => {
   it("the dialogs this decision names render through the primitive", () => {
     const users = [
       "references/view/ReferenceExportChooser", "query/QueryExportDialog", "components/GraphNamePrompt",
-      "references/view/ShareDialog", "pdf/view/PdfExportDialog", "references/view/ExportModal", "components/FormulaEditor",
+      "references/view/ShareDialog", "pdf/view/PdfExportDialog", "references/view/ExportModal", "editor/FormulaEditor",
       "query/QueryWorkspace", "components/DatePicker", "query/querySheetParts", "components/UnsavedRecovery",
       "components/CssEditor", "render/JournalConflictFileRow", "query/QueryBuilderView",
     ];

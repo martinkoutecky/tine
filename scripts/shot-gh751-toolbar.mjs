@@ -60,7 +60,7 @@ try {
       scroller.scrollTop = 0;
       window.__mainScroll = document.querySelector(".main-content").scrollTop;
     });
-    await page.evaluate(async () => (await import("/src/components/MobileKeyboardToolbar.tsx")).revealFocusedEditorAboveToolbar(document.querySelector("[data-mobile-keyboard-toolbar]").getBoundingClientRect().top));
+    await page.evaluate(async () => (await import("/src/editor/MobileKeyboardToolbar.tsx")).revealFocusedEditorAboveToolbar(document.querySelector("[data-mobile-keyboard-toolbar]").getBoundingClientRect().top));
     const reveal = await page.evaluate(() => ({
       bottom: document.querySelector(".right-sidebar textarea.block-editor").getBoundingClientRect().bottom,
       toolbarTop: document.querySelector("[data-mobile-keyboard-toolbar]").getBoundingClientRect().top,

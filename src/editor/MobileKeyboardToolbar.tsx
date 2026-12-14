@@ -5,7 +5,7 @@ import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBr
 import { runGlobalCommand } from "../keybindings";
 import { touchPrimary } from "../inputCapability";
 import { isRecordingAudio } from "../mediaCapture";
-import { revealCaretAboveKeyboard, scrollToClearToolbar, watchCaretReveal } from "../editor/caretReveal";
+import { revealCaretAboveKeyboard, scrollToClearToolbar, watchCaretReveal } from "./caretReveal";
 import { isElementNode } from "../windowRealm";
 import { cssInterfaceZoom } from "../zoom";
 

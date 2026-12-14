@@ -6,7 +6,7 @@ import { Toasts, Lightbox } from "./Toasts";
 import { AudioOverlay } from "./AudioOverlay";
 import { HelpPopup } from "./HelpShortcuts";
 import { DatePicker } from "./DatePicker";
-import { FormulaEditor } from "./FormulaEditor";
+import { FormulaEditor } from "../editor/FormulaEditor";
 import { RenameAliasDialog } from "./RenameAliasDialog";
 import { RenameHelperDialog } from "./RenameHelperDialog";
 import { PageProps } from "../render/PageProps";

@@ -12,7 +12,7 @@ const out = "target/artifacts/fix-beta-zoom-826";
 const label = process.env.ZOOM_PROOF_LABEL ?? "after";
 const baseline = process.env.ZOOM_PROOF_BASE;
 const baselinePlugin = screenshotBaseline(baseline, [
-  ["src/zoom.ts"], ["src/components/MobileKeyboardToolbar.tsx"], ["src/components/RenderedSelectionToolbar.tsx"],
+  ["src/zoom.ts"], ["src/editor/MobileKeyboardToolbar.tsx"], ["src/components/RenderedSelectionToolbar.tsx"],
   ["src/render/block/selectionToolbarPlacement.ts", "src/components/block/selectionToolbarPlacement.ts"],
   ["src/styles/app.css"], ["src/styles/query.css"], ["src/styles/topbar.css"], ["src/styles/touchGestures.css"], ["src/styles/help.css"],
 ]);

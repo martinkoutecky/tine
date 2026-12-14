@@ -63,10 +63,17 @@ module.exports = {
     },
     {
       name: "editor-engine-index-only",
-      comment: "src/editor's engine (Cm6BlockEditor, EditorGate, cm6*) is entered through src/editor/index.ts only (tests, test setup and mocks excepted)",
+      comment: "src/editor's engine and mobile toolbar are entered through src/editor/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/editor/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
+      to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|MobileKeyboardToolbar|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
+    },
+    {
+      name: "editor-formula-overlays-only",
+      comment: "FormulaEditor stays out of src/editor/index.ts so Quick Capture does not load sheet/navigation; only WindowOverlays mounts it",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/editor/FormulaEditor\\.tsx$" },
     },
     {
       name: "query-entry-only",

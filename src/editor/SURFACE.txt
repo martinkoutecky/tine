@@ -1,4 +1,5 @@
 EditorGate
+MobileKeyboardToolbar  # why: App mounts the mobile editing dock; batch-crate-weditor-E1b
 cm6EditorEnabled
 initCm6EditorSetting
 preloadChosenEditor  # why: the window-start load of the chosen engine; batch-weditor-E4

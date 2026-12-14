@@ -1,5 +1,5 @@
 import { msg, render, t } from "../i18n";
-import { DialogActions } from "./DialogActions";
+import { DialogActions } from "../components/DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";

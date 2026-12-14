@@ -118,7 +118,7 @@ describe("Android system-bar theme synchronization", () => {
     const root = path.resolve(import.meta.dirname, "..");
     const activity = fs.readFileSync(path.join(root,
       "src-tauri/gen/android/app/src/main/java/page/tine/app/MainActivity.kt"), "utf8");
-    const { NATIVE_IME_EVENT } = await import("./components/MobileKeyboardToolbar");
+    const { NATIVE_IME_EVENT } = await import("./editor/MobileKeyboardToolbar");
     expect(activity).toContain("publishIme(insets.isVisible(WindowInsetsCompat.Type.ime()))");
     expect(activity).toContain(`window.dispatchEvent(new CustomEvent('${NATIVE_IME_EVENT}',{detail:$visible}))`);
     expect(activity).toContain("override fun onWebViewCreate(webView: WebView)");
