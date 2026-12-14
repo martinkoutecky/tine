@@ -15,16 +15,49 @@ fn headless_console_checks_every_argument_after_the_program_name() {
         "/graph",
         "capture"
     ]));
-    for cmd in Cli::command().get_subcommands() {
-        for name in std::iter::once(cmd.get_name()).chain(cmd.get_all_aliases()) {
+    let classes = [
+        ("open", false),
+        ("capture", false),
+        ("export", true),
+        ("doctor", true),
+        ("version", true),
+        ("serve", true),
+        ("status", true),
+        ("page", true),
+        ("block", true),
+        ("journal", true),
+        ("refs", true),
+        ("ref", true),
+        ("embed", true),
+        ("search", true),
+        ("query", true),
+        ("pages", true),
+        ("edit", true),
+        ("add", true),
+        ("delete", true),
+        ("move", true),
+        ("prop", true),
+        ("run", true),
+    ];
+    let cli = Cli::command();
+    assert_eq!(cli.get_subcommands().count(), classes.len());
+    for (command, expected) in classes {
+        let cmd = cli
+            .get_subcommands()
+            .find(|c| c.get_name() == command)
+            .unwrap();
+        for name in std::iter::once(command).chain(cmd.get_all_aliases()) {
+            assert_eq!(needs_console(&["tine", name]), expected, "{name}");
             assert_eq!(
                 needs_console(&["tine", "--debug", name]),
-                !matches!(cmd.get_name(), "open" | "capture"),
+                expected,
                 "{name}"
             );
         }
     }
+    assert!(needs_console(&["tine", "export", "static", "/graph"]));
     for arg in ["help", "-h", "--help", "-v", "-V", "--version", "--unknown"] {
+        assert!(needs_console(&["tine", arg]), "{arg}");
         assert!(needs_console(&["tine", "open", arg]), "{arg}");
     }
 }

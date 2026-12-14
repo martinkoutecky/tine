@@ -12,6 +12,13 @@ pub(super) fn read_local_image(
     if !device_bool(app, file_prefs::ALLOW_LOCAL_FILE_IMAGES) {
         return Err("local-file images are disabled".into());
     }
+    let p = image_path(path)?;
+    let p = super::refuse_bound_graph_path(p, &app.state::<AppState>())?;
+    crate::device_io::read_regular_file_bounded(&p, ASSET_INGRESS_MAX_BYTES as u64)
+        .map(tauri::ipc::Response::new)
+}
+
+pub(super) fn image_path(path: &str) -> Result<&std::path::Path, String> {
     let p = std::path::Path::new(path);
     let ext_ok = p
         .extension()
@@ -20,7 +27,5 @@ pub(super) fn read_local_image(
     if !ext_ok {
         return Err("not an image file".into());
     }
-    let p = super::refuse_bound_graph_path(p, &app.state::<AppState>())?;
-    crate::device_io::read_regular_file_bounded(&p, ASSET_INGRESS_MAX_BYTES as u64)
-        .map(tauri::ipc::Response::new)
+    Ok(p)
 }

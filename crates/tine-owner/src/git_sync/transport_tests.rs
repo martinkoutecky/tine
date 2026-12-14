@@ -371,6 +371,23 @@ impl Fixture {
 }
 
 #[test]
+fn repository_admission_cost_per_operation() {
+    use crate::git_open::DISCOVERIES;
+
+    let f = Fixture::new();
+    DISCOVERIES.set(0);
+    let repo = crate::git_autocommit::open_checked(&f.root, &GIT).unwrap();
+    assert_eq!(repo.tip().unwrap().unwrap().id(), f.base);
+    assert_eq!(DISCOVERIES.get(), 1, "autocommit");
+    for sync in [Operation::fetch, Operation::push_upstream] {
+        DISCOVERIES.set(0);
+        AUTOCRLF_READS.set(0);
+        assert_eq!(sync(operation(), &f.root), Outcome::UpToDate);
+        assert_eq!((DISCOVERIES.get(), AUTOCRLF_READS.get()), (1, 1));
+    }
+}
+
+#[test]
 fn file_fetch_updates_only_tracking_ref_and_preserves_dirty_worktree_and_index() {
     let f = Fixture::new();
     assert_eq!(operation().fetch(&f.root), Outcome::UpToDate);

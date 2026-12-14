@@ -1,4 +1,41 @@
 use super::*;
+use crate::model::write_target::deny_target_after;
+
+#[test]
+fn page_temp_checks_directory_and_leaf_independently() {
+    for leaf in [false, true] {
+        let mut f = Fixture::new();
+        let page = f.graph.join("a.md");
+        let denied = if leaf { &page } else { &f.graph };
+        let result = deny_target_after(denied, 0, || f.host.fs.page_temp("a.md", &text("edit")));
+        assert!(result.is_err(), "temp created despite denial at {denied:?}");
+        assert_eq!(fs::read(&page).unwrap(), b"A");
+        assert_eq!(fs::read_dir(&f.graph).unwrap().count(), 3);
+    }
+}
+
+#[test]
+fn page_publish_checks_the_leaf_after_preparing_the_temp() {
+    let mut f = Fixture::new();
+    let page = f.graph.join("a.md");
+    f.host.fs.page_temp("a.md", &text("edit")).unwrap();
+    let result = deny_target_after(&page, 0, || f.host.fs.page_publish("a.md", Some(b"A")));
+    assert!(result.is_err());
+    assert_eq!(fs::read(page).unwrap(), b"A");
+}
+
+#[test]
+fn trash_move_checks_directory_source_again_and_payload_independently() {
+    let mut f = Fixture::new();
+    let page = f.graph.join("a.md");
+    let payload = f.trash.join("payload");
+    for (denied, skip) in [(&f.trash, 0), (&page, 1), (&payload, 0)] {
+        let moved = deny_target_after(denied, skip, || f.host.fs.trash_move("a.md", "payload"));
+        assert!(moved.result.is_err(), "moved despite denial at {denied:?}");
+        assert_eq!(fs::read(&page).unwrap(), b"A");
+        assert!(!payload.exists());
+    }
+}
 
 #[cfg(windows)]
 #[test]

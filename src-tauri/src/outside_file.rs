@@ -509,8 +509,6 @@ pub(crate) fn containment(
         }
         let mut prefix = key.prefix(sem);
         let key_len = prefix.path().as_os_str().len();
-        #[cfg(test)]
-        PREFIX_BYTES.with(|count| count.set(count.get() + key_len - key.root.len()));
         let mut rest: std::collections::VecDeque<OsString> =
             current.parts[key.parts.len()..].iter().cloned().collect();
         while let Some(name) = rest.pop_front() {
@@ -531,7 +529,7 @@ pub(crate) fn containment(
                 prefix.pop();
                 continue;
             }
-            prefix.push(&name);
+            prefix.append(&name);
             let here = prefix.path();
             match probe.kind(here) {
                 Ok(Kind::Dir) => {}
@@ -599,15 +597,9 @@ thread_local! {
 }
 
 impl Prefix {
-    fn push(&mut self, name: &OsStr) {
+    fn append(&mut self, name: &OsStr) {
         #[cfg(test)]
         let before = self.path().as_os_str().len();
-        self.append(name);
-        #[cfg(test)]
-        PREFIX_BYTES.with(|count| count.set(count.get() + self.path().as_os_str().len() - before));
-    }
-
-    fn append(&mut self, name: &OsStr) {
         match self {
             #[cfg(unix)]
             Self::Posix(path) => path.push(name),
@@ -618,6 +610,8 @@ impl Prefix {
                 path.push_str(name.to_str().unwrap_or_default());
             }
         }
+        #[cfg(test)]
+        PREFIX_BYTES.with(|count| count.set(count.get() + self.path().as_os_str().len() - before));
     }
 
     fn pop(&mut self) {

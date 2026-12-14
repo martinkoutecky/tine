@@ -37,14 +37,23 @@ function sourceFiles(dir: string): string[] {
 }
 
 export function crossPageSaveViolations(file: string, source: string): string[] {
+  file = file.replaceAll("\\", "/");
   const functions = [...source.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(/gm)];
   const found: string[] = [];
   for (let i = 0; i < functions.length; i++) {
     const name = functions[i][1];
-    const body = source.slice(functions[i].index, functions[i + 1]?.index ?? source.length);
-    // The kernel iterates the caller's pages. Check the intent at the call site.
-    if (file === "src/document/kernel.ts" && name === "commitBlockEdit") continue;
+    let body = source.slice(functions[i].index, functions[i + 1]?.index ?? source.length);
+    const kernel = file === "src/document/kernel.ts" && name === "commitBlockEdit";
+    if (kernel) {
+      // Only the caller's page loop belongs to the call site. Ignore the declaration too.
+      body = body.slice(functions[i][0].length)
+        .replace(/\bfor\s*\(const page of list\)\s*markDirty\(page, kinds\);/, "");
+    }
     const calls = [...body.matchAll(/\b(?:markDirty|addDirty|flushPage|persistTransfer|commitBlockEdit)\s*\(/g)];
+    if (kernel) {
+      if (calls.length) found.push(`${file}::${name}`);
+      continue;
+    }
     const looping = /\bfor\s*\([^\n]+\)\s*(?:\{\s*)?(?:markDirty|addDirty|flushPage|commitBlockEdit)\s*\(/.test(body);
     // Only known scalar page expressions can bypass review of a block edit.
     const multiple = /\bcommitBlockEdit\s*\([^,]+,(?!\s*(?:pageName|page|\w+\.page|"[^"]*"|'[^']*')\s*,)/.test(body);
@@ -70,6 +79,15 @@ describe("I-3 cross-page save ratchet", () => {
   it("fails a planted new multi-page action", () => {
     expect(() => assertRatchet("src/newAction.ts", "function sweep(pages) { for (const page of pages) markDirty(page); }"))
       .toThrow(/I-3:.*exemplar crates\/tine-ops\/src\/pages\.rs/s);
+  });
+
+  it.each(["/", "\\"])("allows only the caller's page loop in the kernel with %s paths", sep => {
+    const file = ["src", "document", "kernel.ts"].join(sep);
+    const kernel = "function commitBlockEdit(tag, pages) { for (const page of list) markDirty(page, kinds);";
+    expect(crossPageSaveViolations(file, kernel + " }")).toEqual([]);
+    expect(crossPageSaveViolations(file, kernel + " flushPage(other); }")).toEqual(["src/document/kernel.ts::commitBlockEdit"]);
+    expect(crossPageSaveViolations(["src", "document", "history.ts"].join(sep),
+      "function applyEntry() { markDirty(page); flushPage(page); }")).toEqual([]);
   });
 
   it.each([

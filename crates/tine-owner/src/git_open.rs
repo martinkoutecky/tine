@@ -41,6 +41,11 @@ pub fn configure_libgit2() {
     });
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static DISCOVERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The repository holding `path`, found as git finds it, after
 /// [`configure_libgit2`] (so no open depends on another having configured
 /// libgit2 first: Android's owner check). The search goes upward from `path`
@@ -53,6 +58,8 @@ pub fn configure_libgit2() {
 /// ("not a git repository"), never "no repository here".
 pub fn discover(path: &Path) -> Result<Repository, git2::Error> {
     configure_libgit2();
+    #[cfg(test)]
+    DISCOVERIES.set(DISCOVERIES.get() + 1);
     let found = Repository::open_ext(
         path,
         git2::RepositoryOpenFlags::CROSS_FS,
