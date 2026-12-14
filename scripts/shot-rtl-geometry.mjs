@@ -213,7 +213,7 @@ try {
   check(safeArea.toast === "49px" && safeArea.help === "47px" && safeArea.overlayLeft === "39px" && safeArea.overlayRight === "15px", "RTL overlays retain the corresponding physical safe-area inset");
   const popovers = await page.evaluate(async () => {
     await import("/src/styles/query.css");
-    const { fitPopoverToViewport } = await import("/src/components/popoverFit.ts");
+    const { fitPopoverToViewport } = await import("/src/render/popoverFit.ts");
     const result = [];
     for (const x of [8, innerWidth - 58]) {
       const host = document.createElement("div"); host.style.cssText = `position:fixed;left:${x}px;top:150px;width:50px;height:30px`;

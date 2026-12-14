@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { LONG_PRESS_DELAY } from "./longPress";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { current } from "../navigation";

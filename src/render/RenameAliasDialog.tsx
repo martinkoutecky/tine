@@ -5,8 +5,8 @@ import { aliasDialogRequest, type AliasDialogAnswer, type AliasDialogRequest } f
 import { renameRefusalMessage } from "../renameRefusal";
 import type { AliasDialogOffer } from "../types";
 import type { DialogPage, Effect as RenameEffect } from "../ipc.gen";
-import { DialogActions } from "./DialogActions";
-import { RenameDialogFrame } from "./RenameDialogFrame";
+import { DialogActions } from "../components/DialogActions";
+import { RenameDialogFrame } from "../components/RenameDialogFrame";
 
 /** The alias dialog (D-20261106-R13-UI, D-20261115-HELP): the typed name is
  *  only another page's alias, which the model refuses (r6 O3). It shows what

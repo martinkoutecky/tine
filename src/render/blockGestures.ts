@@ -20,10 +20,10 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { blockDropPosition, type BlockDropPosition } from "../editor/blockDrag";
-import { isRtlContext } from "../render/textDirection";
+import { isRtlContext } from "./textDirection";
 import { textareaCaretPoints } from "../editor/caretRows";
 import { documentOf, isElementTag } from "../windowRealm";
-import { rowHostOf, rowPositionOf, type RowHost } from "../render/block/embedRowHost";
+import { rowHostOf, rowPositionOf, type RowHost } from "./block/embedRowHost";
 import { bodyScopeOf } from "../document";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).

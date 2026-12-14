@@ -13,7 +13,7 @@ import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { contextMenu, setContextMenu } from "../ui";
-import { dragId } from "../components/blockGestures";
+import { dragId } from "./blockGestures";
 import { shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { Block } from "./BlockView";
 

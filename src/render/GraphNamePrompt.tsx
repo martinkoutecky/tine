@@ -3,7 +3,7 @@ import { graphNameRequest, type GraphNameRequest } from "../graphNamePrompt";
 import { registerModalLayer } from "../transientLayers";
 import { refuseStaleWrite } from "../binding";
 import { t } from "../i18n";
-import { DialogActions } from "./DialogActions";
+import { DialogActions } from "../components/DialogActions";
 
 export function GraphNamePrompt() {
   return <Show when={graphNameRequest()}>{request => <NameForm request={request()} />}</Show>;

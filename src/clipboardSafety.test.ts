@@ -17,7 +17,7 @@ it("all Cut entry points use the guarded copy-before-delete path", () => {
       .map((match) => `${relative(process.cwd(), path)}:${match[1] ?? "direct cut"}`);
   }).sort();
   expect(sites, "Every Cut must await clipboard success and recheck the source; ContextMenu.tsx Cut block is the exemplar. Add new paths to this guard.").toEqual([
-    "src/components/ContextMenu.tsx:cutBlocks",
+    "src/render/ContextMenu.tsx:cutBlocks",
     "src/cut.ts:direct cut",
     "src/cut.ts:cutBlocks",
     "src/actions/dispatch.ts:cutBlocks",

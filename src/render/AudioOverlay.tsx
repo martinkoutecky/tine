@@ -16,7 +16,7 @@ import { reportUiFailure } from "../uiFailure";
 import { readOr } from "../resourceRead";
 import { assetRelPath } from "../media";
 import { anchorDecision, isSchemeLess } from "../linkSchemePolicy";
-import { mime_from_path } from "../render/wasm/lsdoc_wasm";
+import { mime_from_path } from "./wasm/lsdoc_wasm";
 import { queryAllWindows, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
 

@@ -26,8 +26,8 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
   "src/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
-  "src/components/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
-  "src/components/blockGestures.ts#dropInd": "drop indicator of the same drag",
+  "src/render/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
+  "src/render/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/components/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
   "src/render/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
   "src/render/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
@@ -318,7 +318,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/components/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
   "src/comments/view/CommentParts.tsx#replyFocusRequest": "focuses the mounted reply draft after editor teardown and consumes the request; no graph write. The graphScopedSignal reads null after binding invalidation, and the composer checks its own thread id, surface, request identity and connected input before focusing",
   "src/comments/view/CommentResolutionScope.tsx#replyFocusRequest": "reveals resolved cards only in the mounted page that owns the requested root; no graph write. The graphScopedSignal reads null on binding invalidation, and this component's state dies with its page",
-  "src/components/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
+  "src/render/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
@@ -375,12 +375,12 @@ describe("graph-scoped UI state (I-20)", () => {
       "src/comments/view/CommentNamePrompt.tsx#commentNameRequest",
       "src/components/AssetsSettings.tsx#orphanScan",
       "src/components/DatePicker.tsx#datePicker",
-      "src/components/GraphNamePrompt.tsx#graphNameRequest",
-      "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
-      "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
       "src/editor/FormulaEditor.tsx#formulaEditor",
       "src/references/view/QuickShareAll.tsx#batchOwner",
+      "src/render/GraphNamePrompt.tsx#graphNameRequest",
+      "src/render/RenameAliasDialog.tsx#aliasDialogRequest",
+      "src/render/RenameHelperDialog.tsx#renameHelperRequest",
     ]);
     const picker = readFileSync("src/components/DatePicker.tsx", "utf8");
     expect(picker.match(/if \(!bound\(\)\) return/g)?.length, `${RULE}: both DatePicker write paths check bound()`).toBe(2);

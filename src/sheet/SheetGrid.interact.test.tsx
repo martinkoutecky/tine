@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { useEditorKind } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
 import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";

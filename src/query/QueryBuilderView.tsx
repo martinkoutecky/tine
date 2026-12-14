@@ -12,7 +12,7 @@ import {
 } from "solid-js";
 import { DialogActions } from "../components/DialogActions";
 import { FloatingPortal } from "../components/FloatingPortal";
-import { placeSheetTop } from "../components/popoverFit";
+import { placeSheetTop } from "../render/popoverFit";
 import { backend } from "../backend";
 import {
   builderRoot,

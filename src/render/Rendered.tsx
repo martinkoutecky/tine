@@ -21,7 +21,7 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "./parse";
-import { beginEditGesture } from "../components/blockGestures";
+import { beginEditGesture } from "./blockGestures";
 import { renderedClickOffset } from "./renderedSelection";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { OccurrenceHostContext } from "../references";

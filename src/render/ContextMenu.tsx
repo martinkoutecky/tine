@@ -47,12 +47,12 @@ import { startEditing } from "../editorController";
 import { copyStripCollapsed } from "../copySettings";
 import { copyBlockOutline, writeClipboardText } from "../clipboard";
 import { cutBlocks } from "../cut";
-import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
+import { copyBlockLink, copyTineLink } from "../components/blockLinkCopy";
 import type { PageKind } from "../types";
 import { registerTransientLayer } from "../transientLayers";
 import { openInPageFind } from "../inpageFind";
 import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
-import { isRtlContext } from "../render/textDirection";
+import { isRtlContext } from "./textDirection";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
   void write.then(() => pushToast(okMsg, "success"))

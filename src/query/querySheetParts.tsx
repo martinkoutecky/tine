@@ -56,7 +56,7 @@ import {
 import { backend } from "../backend";
 import { pinyinMatchingEnabled } from "../launcherRanking";
 import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "./index";
-import { fitPopoverToViewport } from "../components/popoverFit";
+import { fitPopoverToViewport } from "../render/popoverFit";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";
 import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyPicker";
 import { PropertyType } from "../render/PropertyType";

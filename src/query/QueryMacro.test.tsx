@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
 import { Block, CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";

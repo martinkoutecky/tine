@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachBlockSwipe, blockSwipeDisabledTarget, swipeDisabledByTags } from "./actions/blockSwipe";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
-import { wireBlockSwipe } from "./components/blockSwipeWiring";
+import { wireBlockSwipe } from "./render/blockSwipeWiring";
 import { outlineMaxDepth } from "./text/outline";
 import { initParser } from "./render/parse";
 import { clearSeededFacets } from "./render/facets";

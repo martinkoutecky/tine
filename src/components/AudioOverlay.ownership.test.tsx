@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { audioPlayer, setAudioPlayer } from "../ui";
-import { AudioOverlay } from "./AudioOverlay";
+import { AudioOverlay } from "../render/AudioOverlay";
 const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 function pointer(type: string, pointerId = 7, x = 25) {
   const event = new MouseEvent(type, { bubbles: true, clientX: x });

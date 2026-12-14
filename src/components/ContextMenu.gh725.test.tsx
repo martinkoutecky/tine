@@ -7,7 +7,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { backend } from "../backend";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";

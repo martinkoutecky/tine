@@ -115,9 +115,9 @@ import {
   SheetContainer,
 } from "../sheet";
 import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
-import { followBlockSwipe } from "../components/blockSwipeWiring";
+import { followBlockSwipe } from "./blockSwipeWiring";
 import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
-import { beginEditGesture, dragId, dropInd } from "../components/blockGestures";
+import { beginEditGesture, dragId, dropInd } from "./blockGestures";
 import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { bodyNeighbor, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";

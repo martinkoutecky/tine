@@ -9,7 +9,7 @@ import { node, pageByName, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeContextMenu, contextMenu } from "../ui";
 import { Block } from "./BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 
 beforeAll(initParser);
 afterEach(() => { endEdit("page-navigation"); closeContextMenu(); resetStore(); document.body.innerHTML = ""; });

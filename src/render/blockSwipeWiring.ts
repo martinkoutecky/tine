@@ -1,14 +1,14 @@
 import { createEffect, onCleanup, untrack } from "solid-js";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
-import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
+import { block_reference_names } from "./wasm/lsdoc_wasm.js";
 import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable } from "../document";
 import { clearSelection, indentSelection, outdentSelection, selectBlock,
   attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "../actions";
 import type { OutlineScope } from "../document";
 import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "../editorCommandBridge";
 import { touchGestures } from "../inputCapability";
-import type { Format } from "../render/ast";
+import type { Format } from "./ast";
 import { openContextMenu } from "../ui";
 import { threadRootOf } from "../document";
 

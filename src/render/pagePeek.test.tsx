@@ -6,7 +6,7 @@ import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { installKeybindings } from "../keybindings";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { closeContextMenu, contextMenu } from "../ui";
 import { current } from "../navigation";
 import { initHoverPreviewSettings } from "../hoverPreviewSettings";

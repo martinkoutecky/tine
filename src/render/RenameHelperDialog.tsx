@@ -2,8 +2,8 @@ import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { refuseStaleWrite } from "../binding";
 import { renameHelperRequest, type RenameHelperRequest } from "../renameHelperDialogs";
-import { DialogActions } from "./DialogActions";
-import { RenameDialogFrame } from "./RenameDialogFrame";
+import { DialogActions } from "../components/DialogActions";
+import { RenameDialogFrame } from "../components/RenameDialogFrame";
 
 /** The day-move and contested-name dialogs (D-20261115-HELP): what Tine knows
  *  about the refused rename, and the legal steps it offers instead. Everything
