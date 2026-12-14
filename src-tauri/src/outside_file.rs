@@ -495,7 +495,7 @@ pub(crate) fn containment(
     let admitted = match sem {
         #[cfg(unix)]
         Semantics::Posix => path.to_path_buf(),
-        Semantics::Windows => input.prefix(sem).into_os_string().into(),
+        Semantics::Windows => PathBuf::from(input.prefix(sem).into_os_string()),
     };
     let unproven = |display: OsString| Containment::Unproven {
         admitted: admitted.clone(),

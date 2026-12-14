@@ -371,6 +371,7 @@ jobs:
         run: |
           $exe = cargo test -p tine --lib --no-run --message-format=json |
             ForEach-Object { $_ | ConvertFrom-Json } |
+            ForEach-Object { if ($_.reason -eq 'compiler-message' -and $_.message.level -eq 'error') { Write-Host $_.message.rendered }; $_ } |
             Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'tine_lib' -and $_.profile.test -and $_.executable } |
             Select-Object -Last 1 -ExpandProperty executable
           if (-not $exe) { throw 'no tine lib test executable' }
@@ -396,6 +397,7 @@ jobs:
         run: |
           $exe = cargo test -p tine --test integration --no-run --message-format=json |
             ForEach-Object { $_ | ConvertFrom-Json } |
+            ForEach-Object { if ($_.reason -eq 'compiler-message' -and $_.message.level -eq 'error') { Write-Host $_.message.rendered }; $_ } |
             Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'integration' -and $_.profile.test -and $_.executable } |
             Select-Object -Last 1 -ExpandProperty executable
           if (-not $exe) { throw 'no tine integration test executable' }
@@ -568,21 +570,21 @@ jobs:
         run: |
           mkdir -p target
           cargo test -p tine --lib --no-run --target x86_64-linux-android \
-            --message-format=json > target/android-git-storage-build.json
+            --message-format=json > target/android-git-storage-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-git-storage-build.json; exit 1; }
           bin=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_lib") | .executable' \
             target/android-git-storage-build.json | tail -n 1)
           test -x "$bin"
           echo "TINE_ANDROID_TEST_BIN=$bin" >> "$GITHUB_ENV"
           # The page host's saves on the same volume (GH #811).
           cargo test -p tine-store --test integration --no-run --target x86_64-linux-android \
-            --message-format=json > target/android-store-build.json
+            --message-format=json > target/android-store-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-store-build.json; exit 1; }
           store=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "integration") | .executable' \
             target/android-store-build.json | tail -n 1)
           test -x "$store"
           echo "TINE_ANDROID_STORE_TEST_BIN=$store" >> "$GITHUB_ENV"
           # F-M3S-1 storage volume acceptance on shared storage (GH #811).
           cargo test -p tine-store --lib --no-run --target x86_64-linux-android \
-            --message-format=json > target/android-store-lib-build.json
+            --message-format=json > target/android-store-lib-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-store-lib-build.json; exit 1; }
           store_lib=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_store") | .executable' \
             target/android-store-lib-build.json | tail -n 1)
           test -x "$store_lib"
@@ -590,7 +592,7 @@ jobs:
           # The file lock's tests compile for Android; the owner crate's run there (seen).
           cargo test -p tine-files --lib --no-run --target x86_64-linux-android
           cargo test -p tine-owner --lib --no-run --target x86_64-linux-android \
-            --message-format=json > target/android-owner-lib-build.json
+            --message-format=json > target/android-owner-lib-build.json || { jq -r 'select(.reason == "compiler-message" and .message.level == "error") | .message.rendered' target/android-owner-lib-build.json; exit 1; }
           owner_lib=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .target.name == "tine_owner") | .executable' \
             target/android-owner-lib-build.json | tail -n 1)
           test -x "$owner_lib"
