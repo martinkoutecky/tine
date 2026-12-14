@@ -881,7 +881,10 @@ impl ChangeFeed {
 /// What final publication already observed of the files it published, so
 /// the own-write stamp and the name index need not reopen them (GH #623).
 #[derive(Default)]
-pub(super) struct PublishedObservations {
+pub(crate) struct PublishedObservations {
+    /// A held file appeared or disappeared in this publication. Watcher
+    /// batches forward held paths to their owners before deferring.
+    pub(super) held_presence: bool,
     pub(super) writer_session: Option<u64>,
     /// Per file: metadata stamped before the publication read, with the
     /// revision of the bytes that read returned.
@@ -932,7 +935,7 @@ impl Store {
         // (`first_view.rs`): the current revision, no change yet.
         if self.defers_publication(config_changed) {
             self.changes
-                .defer_publication(origin, files, raced, observations.writer_session);
+                .defer_publication(origin, files, raced, Some(&observations));
             return (self.changes.rev(), None);
         }
         // A publication that does not wait while changes still do (a config

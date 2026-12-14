@@ -1943,8 +1943,13 @@ impl<'a> PagePlan<'a> {
 mod day_index_tests {
     //! Day listing before the first view, including the private engine commit.
     use super::*;
+    use crate::model::{
+        entry_identity::{LISTINGS, SAME_FILE_CALLS},
+        GRAPH_PREAMBLE_READS,
+    };
     use crate::{model::GRAPH_LIST_CALLS, Day};
     use std::time::{Duration, SystemTime};
+    use tine_files::path_identity::CANONICALIZATIONS;
 
     const DAY: Day = Day(20261214);
     const DATE: &str = "pages/2026_12_14.md";
@@ -1989,6 +1994,7 @@ mod day_index_tests {
         Engine,
         Watcher,
         Holder,
+        Observation,
     }
 
     impl Source {
@@ -2027,7 +2033,7 @@ mod day_index_tests {
                     }
                     store.watch.reconcile_raced(&[path].into_iter().collect());
                 }
-                Self::Holder => {
+                Self::Holder | Self::Observation => {
                     let writing = store.writing();
                     store.graph.held.spellings().spell(name, name);
                     writing.hold_current(name.into());
@@ -2040,13 +2046,16 @@ mod day_index_tests {
                             name,
                             id,
                             bytes.map(Arc::from),
-                            bytes.is_none().then_some(None),
+                            (matches!(self, Self::Holder) && bytes.is_none()).then_some(None),
                             None,
                             None,
                         )
                         .unwrap();
                     assert_eq!(rev, bytes.map(FileRev::from_bytes));
                 }
+            }
+            if matches!(self, Self::Observation) {
+                check(store, None);
             }
             assert_eq!(
                 GRAPH_LIST_CALLS.with(|calls| calls.get()),
@@ -2094,6 +2103,89 @@ mod day_index_tests {
                 store.close();
             }
         }
+    }
+
+    #[test]
+    fn day_listing_before_ready_withdraws_held_winner() {
+        let name = "pages/Held.md";
+        for next in [
+            Some("title:: Ordinary\n\n- notes\n"),
+            Some("- notes\n"),
+            Some("title:: Another name\n\n- notes\n"),
+            None,
+        ] {
+            let (dir, store) = paused();
+            Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
+            check(&store, Some(name));
+            GRAPH_PREAMBLE_READS.set(0);
+            Source::Observation.publish(&store, name, next.map(str::as_bytes), 1);
+            assert_eq!(GRAPH_PREAMBLE_READS.get(), 0);
+            assert!(store
+                .admit_journal_proposal(DAY, &PageId::from(PROPOSAL))
+                .unwrap()
+                .is_some());
+            fs::remove_file(dir.path().join(PAUSE)).unwrap();
+            assert!(store.whole_graph().is_ok());
+            check(&store, None);
+            store.close();
+        }
+    }
+
+    #[test]
+    fn day_listing_before_ready_unrelated_batch() {
+        let (_dir, store) = paused();
+        Source::Holder.publish(&store, "pages/Held.md", Some(b"- held\n"), 0);
+        let counters = [
+            &CANONICALIZATIONS,
+            &LISTINGS,
+            &SAME_FILE_CALLS,
+            &GRAPH_PREAMBLE_READS,
+            &GRAPH_LIST_CALLS,
+        ];
+        for count in [1, 8] {
+            let paths = (0..count)
+                .map(|i| {
+                    let path = store.graph.root.join(format!("pages/other{count}-{i}.md"));
+                    write(&path, b"- other\n");
+                    path
+                })
+                .collect();
+            let _writing = store.writing();
+            for counter in counters {
+                counter.set(0);
+            }
+            store.watch.reconcile_raced(&paths);
+            // One root/parent pair per pass for held identity. The rest
+            // belongs to the watcher's file checks, ten per path.
+            assert_eq!(
+                counters.map(|counter| counter.get()),
+                [10 * count + 2, 0, 0, 0, 0],
+                "{count}"
+            );
+        }
+        // Isolate deferral from reconciliation, including a folded leaf
+        // collision whose identity the watcher already settled.
+        {
+            let _writing = store.writing();
+            let files = ["pages/held.md", "pages/elsewhere.md"].map(|name| {
+                (
+                    FileId::from(name.to_owned()),
+                    crate::ChangeKind::Removed,
+                    None,
+                )
+            });
+            for counter in counters {
+                counter.set(0);
+            }
+            store.changes.defer_publication(
+                crate::Origin::External,
+                files.into(),
+                Default::default(),
+                None,
+            );
+            assert_eq!(counters.map(|counter| counter.get()), [0; 5]);
+        }
+        store.close();
     }
 
     #[test]

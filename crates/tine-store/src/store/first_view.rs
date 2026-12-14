@@ -83,11 +83,6 @@ impl Store {
         self.changes.deferred.lock().unwrap().last_rev(file)
     }
 
-    /// A journal file appeared where no publication will name it.
-    pub(super) fn refresh_journal_names(&self) {
-        self.changes.refresh_journal_names();
-    }
-
     pub(crate) fn refresh_journal_ids(&self) {
         let found = journal_ids_from_entries(
             &self.graph.current_config().journals_dir,
@@ -105,40 +100,32 @@ impl ChangeFeed {
             && self.snapshot.read().unwrap().is_none()
     }
 
-    /// Before the first view: whether `kind` at `id` may change what the
-    /// journal listing names, so the day index is rescanned. A created or
-    /// removed file the listing covers by its place or decoded file name
-    /// (`journal_listing_covers`, today's format and config); a held page,
-    /// which the listing names by its owner's title (`certify`): `owner_day`
-    /// says whether that title is a day, None asks only whether it is held; or
-    /// a removed file the index names for a day. No file read; a removal
-    /// looks through the indexed days, O(days).
-    pub(crate) fn listing_may_change(
+    /// A deferred presence change can affect the listing by path or by
+    /// ownership. A first owner observation (no deferred kind) can also
+    /// withdraw a previous winner, even without a cached revision.
+    /// Checking the old winner searches the indexed days, O(days).
+    pub(super) fn listing_may_change(
         &self,
         id: &FileId,
-        kind: ChangeKind,
-        owner_day: Option<bool>,
+        kind: Option<ChangeKind>,
+        held_day: bool,
     ) -> bool {
-        let graph = &self.graph;
-        if !kind.presence_changed() {
-            return false;
+        if held_day || kind.is_some_and(|k| !k.presence_changed()) {
+            return held_day;
         }
-        let path = graph.root.join(id.as_str());
-        owner_day.unwrap_or_else(|| graph.held_key(&path).is_some())
-            || crate::model::journal_listing_covers(
-                (&graph.current_journal_format(), &graph.current_config()),
-                &graph.root,
-                &path,
-            )
-            || (kind == ChangeKind::Removed
-                && (self.journal_ids.lock().unwrap().values())
-                    .any(|day| day.as_str() == id.as_str()))
+        let graph = &self.graph;
+        crate::model::journal_listing_covers(
+            (&graph.current_journal_format(), &graph.current_config()),
+            &graph.root,
+            &graph.root.join(id.as_str()),
+        ) || (kind != Some(ChangeKind::Created)
+            && (self.journal_ids.lock().unwrap().values()).any(|day| day.as_str() == id.as_str()))
     }
 
     /// The day index from the journal listing: a walk of the graph's
     /// folders that opens no page outside the journals folder unless its
     /// file name is a date.
-    fn refresh_journal_names(&self) {
+    pub(super) fn refresh_journal_names(&self) {
         *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
             &self.graph.current_config().journals_dir,
             &self.graph.scan_journal_names(),
@@ -155,9 +142,14 @@ impl ChangeFeed {
         origin: Origin,
         mut files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
         raced: HashSet<PathBuf>,
-        writer_session: Option<u64>,
+        observations: Option<&PublishedObservations>,
     ) {
-        if (files.iter()).any(|(id, kind, _)| self.listing_may_change(id, *kind, None)) {
+        let writer_session = observations.and_then(|obs| obs.writer_session);
+        let held = observations.is_some_and(|obs| obs.held_presence);
+        if files
+            .iter()
+            .any(|(id, kind, _)| self.listing_may_change(id, Some(*kind), held))
+        {
             self.refresh_journal_names();
         }
         let mut deferred = self.deferred.lock().unwrap();
