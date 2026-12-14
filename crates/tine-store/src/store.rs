@@ -3324,7 +3324,24 @@ mod graph_name_tests {
         let stored = parent.path().join("Notes");
         let requested = parent.path().join("notes");
         fs::create_dir(&stored).unwrap();
-        let created = crate::model::write_target::with_folding_alias(&requested, &stored, || {
+        use crate::model::write_target::{
+            checked_new_graph_root, with_folding_alias, TARGET_PROBES,
+        };
+        let probes = |check: &dyn Fn() -> bool| {
+            TARGET_PROBES.with(|counts| counts.set((0, 0, 0)));
+            let admitted = with_folding_alias(&requested, &stored, check);
+            (admitted, TARGET_PROBES.with(|counts| counts.get()))
+        };
+        // Ordinary containment stays strict; the new root's check admits the
+        // alias from the same probes, with none added.
+        let strict = probes(&|| {
+            crate::model::checked_write_target(parent.path(), &requested, "new graph parent", None)
+                .is_ok()
+        });
+        let new_root = probes(&|| checked_new_graph_root(parent.path(), &requested).is_ok());
+        assert_eq!((strict.0, new_root.0), (false, true));
+        assert_eq!(strict.1, new_root.1);
+        let created = with_folding_alias(&requested, &stored, || {
             Store::create_graph(parent.path(), "notes", &[])
         });
         assert_eq!(created.unwrap(), requested);
