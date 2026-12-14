@@ -1,5 +1,5 @@
-use crate::android_folder_picker::GraphFolderPickResult;
-use serde::{Deserialize, Serialize};
+use crate::android_folder_picker::{GraphFolderPickResult, PreparedGraphFolder};
+use serde::Serialize;
 use tauri::{
     plugin::{Builder, PluginApi, PluginHandle, TauriPlugin},
     AppHandle, Manager, Runtime, State,
@@ -30,16 +30,6 @@ struct PrepareGraphFolderPayload<'a> {
     path: &'a str,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct PrepareGraphFolderResult {
-    status: String,
-    location: Option<String>,
-    // Swift may rebase a remembered graph after iOS moves the app container.
-    // Keep the effective path in the bridge response; omitting this field makes
-    // serde silently discard it and sends the frontend back to the stale UUID.
-    path: Option<String>,
-}
-
 pub(crate) struct IosFolderPicker<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> IosFolderPicker<R> {
@@ -49,7 +39,7 @@ impl<R: Runtime> IosFolderPicker<R> {
             .map_err(|e| e.to_string())
     }
 
-    fn prepare_graph_folder(&self, path: &str) -> Result<PrepareGraphFolderResult, String> {
+    fn prepare_graph_folder(&self, path: &str) -> Result<PreparedGraphFolder, String> {
         self.0
             .run_mobile_plugin("prepareGraphFolder", PrepareGraphFolderPayload { path })
             .map_err(|e| e.to_string())
@@ -64,12 +54,12 @@ pub(crate) async fn pick_graph_folder<R: Runtime>(
     picker.pick_graph_folder()
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn prepare_graph_folder<R: Runtime>(
     _app: AppHandle<R>,
     picker: State<'_, IosFolderPicker<R>>,
     path: String,
-) -> Result<PrepareGraphFolderResult, String> {
+) -> Result<PreparedGraphFolder, String> {
     picker.prepare_graph_folder(&path)
 }
 

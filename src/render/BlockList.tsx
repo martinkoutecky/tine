@@ -18,7 +18,7 @@ import { clearOnBindingInvalidated } from "../binding";
 import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../outlineViewport";
 import { Block, CollapseSurfaceContext, SurfaceContext } from "./BlockView";
 import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
-import { createOutlineWindowGeometry, createOutlineWindowModel } from "../components/outlineWindowModel";
+import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
 import { preserveAboveViewport } from "../scrollContainer";
 import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";

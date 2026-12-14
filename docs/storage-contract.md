@@ -2452,9 +2452,9 @@ launch recovery paths against the graph root.
 A checked target can derive a descendant or a parent directory within
 its bound without probing the disk. `Graph::create_folder_of` takes a
 `WriteTarget` and reads its bound to create missing parent directories
-durably. One writer still supplies a target using its own guard:
-new-graph creation validates the chosen root and handles existing
-entries before deriving scaffold paths.
+durably. Before creating the root or any area directory, new-graph
+creation checks the new root under the user-chosen parent folder to
+obtain a `WriteTarget`. It derives the area directories from that target.
 Path identity remains an assumption between the final check and the OS call.
 
 Direct host publication, graph-local static publication, and restore enforce

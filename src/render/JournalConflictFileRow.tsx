@@ -1,6 +1,6 @@
 import { imeOwnsKey } from "../shortcutKey";
 import { t } from "../i18n";
-import { DialogActions } from "./DialogActions";
+import { DialogActions } from "../components/DialogActions";
 import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
 import { backend } from "../backend";
 import { graphOwner, readOwned } from "../owned";

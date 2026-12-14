@@ -10,7 +10,7 @@ import { backend } from "./backend";
 import { filePref, readFileString } from "./prefs";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
-import { captureReadingViewport, readingScrollerSelector } from "./components/readingViewportAnchor";
+import { captureReadingViewport, readingScrollerSelector } from "./render";
 import { isElementTag, queryAllWindowsAll, requestFrame } from "./windowRealm";
 
 const SETTING = filePref("code_line_wrapping");
