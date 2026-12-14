@@ -1,4 +1,4 @@
-import type { ShortcutBinding } from "./ipc.gen";
+import type { ShortcutBinding } from "../ipc.gen";
 
 /** The legacy "false" binding still disables a command. */
 export function bindingAlternatives(value: ShortcutBinding): string[] {

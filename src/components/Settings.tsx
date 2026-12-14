@@ -61,8 +61,7 @@ import { detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand } f
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
 import { commandDefaults } from "../keybindings";
-import { eventToBindingString, setKeybindingsSuspended } from "../actions";
-import { bindingAlternatives, shortcutValue } from "../shortcutBindings";
+import { eventToBindingString, bindingAlternatives, shortcutValue, setKeybindingsSuspended } from "../actions";
 import { ShortcutsSettingsPane } from "./HelpShortcuts";
 import { Field, Toggle, settingLabel, settingAttributes, settingDescription, settingHint } from "./settingsField";
 import { TraySettings } from "./TraySettings";

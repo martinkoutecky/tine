@@ -12,7 +12,7 @@ import type { PageKind } from "./types";
 import type { OwnedPluginBlockSnapshot } from "./plugins";
 import type { OwnedOccurrence } from "./references";
 import { backend } from "./backend";
-import { setFocusFullscreen } from "./focusFullscreen";
+import { setFocusFullscreen } from "./actions/focusFullscreen";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
 import { resolvePageTarget } from "./pageTargetResolution";

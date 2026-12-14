@@ -19,7 +19,7 @@ import { pushToast } from "./toasts";
 import { openOutboundLink } from "./render/ExternalLink";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
 import { readOwned } from "./owned";
-import { focusedSurfaceOwner } from "./focusedSurface";
+import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { activeElement, isElementTag } from "./windowRealm";
 import { focusedEditorCommandBridge } from "./editorCommandBridge";
 

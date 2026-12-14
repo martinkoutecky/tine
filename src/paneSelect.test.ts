@@ -6,7 +6,7 @@ import {
   readingOrderPanes,
   stepPaneTarget,
   type PaneTarget,
-} from "./paneSelect";
+} from "./actions/paneSelect";
 import type { LayoutNode } from "./navigation/panes";
 
 const roundRect = (r: { x: number; y: number; w: number; h: number }) => ({

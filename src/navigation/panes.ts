@@ -9,16 +9,16 @@ import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
-import { clearSelection } from "../actions";
 import { journalTitle, appNow } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "../viewportClass";
 import {
+  clearSelection,
   exitPaneSelect,
   nearestPane,
   nearestPaneInDirection,
   takeBlockSelectionForPaneReturn,
   type PaneDirection,
-} from "../paneSelect";
+} from "../actions";
 import { graphScopedSignal } from "../binding";
 import { MAIN_WINDOW_ID, activeWindowId, onEachWindow, setActiveWindowId, windowById, windowIdOf, windowOf } from "../windowRealm";
 

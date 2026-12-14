@@ -46,7 +46,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/editorController.ts#activeSurface": "surface key, not graph content",
   "src/pageIndex.ts#held": "read cache keyed by graph generation; resetPageIndex on switch; never written back",
   "src/pageIconBatch.ts#iconMap": "display cache, dropped on a new graph; never written back",
-  "src/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
+  "src/actions/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
   "src/navigation/panes.ts#layouts": "per-window pane layout trees keyed by window id (pane ids, split ratios), not graph content; page routes live in the routers",
   "src/navigation/panes.ts#focusedPanes": "focused pane id per window id, not graph content",
   "src/plugins/registry.ts#registryPersistenceError": "device-local registry message",

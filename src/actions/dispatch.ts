@@ -18,7 +18,7 @@ import { ctrlArrowAlias } from "../ctrlArrowAlias";
 import { documentOf, onEachWindow, selectionOf } from "../windowRealm";
 import { dismissTopTransient, modalOpenIn } from "../transientLayers";
 import { createOutlinePresses } from "./outlinePress";
-import { paneSel, rememberBlockSelectionForPaneReturn } from "../paneSelect";
+import { paneSel, rememberBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
   topSelected, releaseBlankSelection } from "./selection";

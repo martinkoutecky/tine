@@ -11,7 +11,7 @@ import {
 } from "./navigation/panes";
 import { runGlobalCommand } from "./keybindings";
 import type { PaneSnapshot } from "./navigation/router";
-import { exitPaneSelect } from "./paneSelect";
+import { exitPaneSelect } from "./actions/paneSelect";
 
 // Master b653e6768 (GH #282): directional "Move tab to pane" grows the layout
 // when no pane lies that way, instead of silently doing nothing.

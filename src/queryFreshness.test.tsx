@@ -4,7 +4,7 @@ import { backend } from "./backend";
 import { invalidateBinding } from "./binding";
 import { answerCurrent, flushChangeKeys, releaseOutsideChange } from "./changeKeys";
 import { applyChangeSummary, setChangeSummaryBaseline } from "./changeSummary";
-import { createCollapsedRevision } from "./collapsedRevision";
+import { createCollapsedRevision } from "./actions/collapsedRevision";
 import { endEdit, startEditing } from "./editorController";
 import { bumpGraphEpoch, graphEpoch } from "./graphSession";
 import { createAnswerDay, currentDayKey, setCurrentDayKeyForTest } from "./journal";

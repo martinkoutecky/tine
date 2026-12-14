@@ -8,8 +8,8 @@
  * is final (after any navigation the work itself performs). Construction is
  * O(route fields); each check is O(number of extra predicates). Exemplar:
  * `openConfiguredHomePage` in homePage.ts. */
-import { graphOwner, type Owner } from "./owned";
-import { current, sameRoute } from "./navigation";
+import { graphOwner, type Owner } from "../owned";
+import { current, sameRoute } from "../navigation";
 
 export function focusedSurfaceOwner(...live: Owner[]): Owner {
   const router = current();

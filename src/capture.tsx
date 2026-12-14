@@ -25,8 +25,7 @@ import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
 import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
-  installMiddleClickPasteGuard } from "./actions";
-import { bindingAlternatives } from "./shortcutBindings";
+  installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
 import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
 import { backend } from "./backend";

@@ -13,6 +13,7 @@ src/App.tsx isMobilePlatform x1  # why: host-event; session-activity wiring (res
 src/App.tsx osDrawsWindowControls x3  # why: window-chrome; draw our own window controls only where the OS does not; GH #815 limits the new sidebar drag region to custom chrome
 src/App.tsx platform-literal x2  # why: host-event; native host kind selects the edge-swipe back model
 src/App.tsx touchGesturePlatform x1  # why: host-event; edge-swipe back model (iOS history swipe vs Android back event)
+src/actions/edgeSwipe.ts platform-literal x2  # why: host-event; iOS history swipe vs Android back model
 src/actions/keys.ts browserPlatform x1  # why: os-convention; a key event's mod key is Cmd on macOS
 src/actions/keys.ts navigator.platform x1  # why: os-convention; a key event's mod key is Cmd on macOS
 src/components/AllGraphs.tsx canRevealInFileManager x4  # why: native-api; desktop-only graph window and reveal actions share the sidebar's native capability gate
@@ -36,7 +37,6 @@ src/debug.ts platformKind x1  # why: native-api; diagnostic log line names the h
 src/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/document/edits/share.ts platform-literal x1  # why: host-event; legacy Android share handling
-src/edgeSwipe.ts platform-literal x2  # why: host-event; iOS history swipe vs Android back model
 src/editableEmoji.ts browserPlatform x1  # why: os-convention; emoji font stack differs per OS
 src/editableEmoji.ts navigator.userAgent x1  # why: os-convention; emoji font stack differs per OS
 src/editor/editorCompletions.ts isMobilePlatform x1  # why: native-api; both editors' /drawio command launches a desktop-only external editor

@@ -1,5 +1,4 @@
 import { pageTarget } from "./routeTypes";
-import { bindingAlternatives } from "./shortcutBindings";
 import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
@@ -56,6 +55,7 @@ import {
   containingGridCell,
 } from "./sheet";
 import {
+  bindingAlternatives,
   enterPaneSelect,
   exitPaneSelect,
   movePaneSelection,
@@ -65,7 +65,7 @@ import {
   readingOrderPanes,
   takeBlockSelectionForPaneReturn,
   type PaneDirection,
-} from "./paneSelect";
+} from "./actions";
 import { openGuide } from "./guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";

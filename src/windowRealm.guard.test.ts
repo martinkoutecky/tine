@@ -49,7 +49,7 @@ const REALM_ALLOW: Record<string, string> = {
     "The published static export runs in a browser tab with no Tauri and therefore no workspace windows.",
   "src/editor/MobileKeyboardToolbar.tsx *":
     "Mounted only in the main window's overlay layer (App.tsx passes it as WindowOverlays keyboardToolbar); workspace windows host no editing dock.",
-  "src/edgeSwipe.ts *":
+  "src/actions/edgeSwipe.ts *":
     "Installed only on touch platforms (App.tsx returns on platform === 'desktop'); workspace windows are desktop-only.",
   "src/navigation/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",

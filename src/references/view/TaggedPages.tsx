@@ -10,7 +10,7 @@ import { readOr } from "../../resourceRead";
 import { PageRef } from "../../render";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
-import { createCollapsedRevision } from "../../collapsedRevision";
+import { createCollapsedRevision } from "../../actions";
 import { StaleReferenceCount } from "./StaleReferenceCount";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { createGraphResource } from "../../graphResource";

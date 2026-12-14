@@ -1,6 +1,6 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. This file is the only door; production code outside
- * src/actions imports from here, and src/document never imports src/actions
+ * over that selection. focusedSurface and focusFullscreen have separate
+ * entry points to avoid startup cycles. src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -76,3 +76,8 @@ export { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./
 export { bulkCollapseTarget } from "./collapseToggle";
 export { createNearBlockMount } from "./createNearBlockMount";
 export { flashTaskToggle } from "./justToggled";
+export { paneSel, samePaneTarget, enterPaneSelect, exitPaneSelect, movePaneSelection, previousPaneSelectionTarget,
+  nearestPane, nearestPaneInDirection, readingOrderPanes, takeBlockSelectionForPaneReturn, type PaneDirection } from "./paneSelect";
+export { installEdgeSwipe } from "./edgeSwipe";
+export { createCollapsedRevision } from "./collapsedRevision";
+export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
