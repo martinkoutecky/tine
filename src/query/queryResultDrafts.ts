@@ -1,4 +1,4 @@
-import { bindingCurrent, captureBinding, graphScopedSignal } from "./binding";
+import { bindingCurrent, captureBinding, graphScopedSignal } from "../binding";
 
 // Property inputs and promoted preambles can own an editor whose identity is
 // absent from the original answer. Keep that result surface mounted until the

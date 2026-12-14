@@ -43,7 +43,7 @@ use serde::Serialize;
 #[cfg(test)]
 use super::git_run::IndexLock;
 use super::git_run::{
-    open_repo_at, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
+    admit_repo, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
 use crate::git_open::discover;
 use crate::git_status::LastAttempt;
@@ -259,8 +259,8 @@ impl Unusable {
     }
 }
 
-fn failed(error: git2::Error) -> Unusable {
-    Unusable::Failed(format!("git: {}", error.message()))
+pub(crate) fn failed(error: git2::Error) -> Unusable {
+    Unusable::Failed(super::git_run::git_message(error))
 }
 
 fn lock_refused(refusal: LockRefusal) -> Unusable {
@@ -275,14 +275,7 @@ fn lock_refused(refusal: LockRefusal) -> Unusable {
 
 /// Open and check the repository holding `root` for autocommits.
 pub fn open_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Unusable> {
-    match discover(root) {
-        Err(error) if error.code() == git2::ErrorCode::NotFound => {
-            return Err(Unusable::NotARepository)
-        }
-        Err(error) => return Err(failed(error)),
-        Ok(_) => {}
-    }
-    let repo = open_repo_at(root, git).map_err(|error| Unusable::Repository(error.message))?;
+    let repo = admit_repo(root, git)?;
     check_config(&repo)?;
     Ok(repo)
 }

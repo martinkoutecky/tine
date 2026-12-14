@@ -9,7 +9,7 @@ import { readOr, readLatestOr } from "./resourceRead";
 import { bindingIdentity } from "./binding";
 import type { BlockDto, RefGroup, Served } from "./types";
 import { adoptResults, captureResultsTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
-import { resultDrafts } from "./queryResultDrafts";
+import { resultDrafts } from "./query";
 
 export function blocksContainEdit(blocks: BlockDto[], id: string): boolean {
   return blocks.some((block) => block.id === id || blocksContainEdit(block.children, id));

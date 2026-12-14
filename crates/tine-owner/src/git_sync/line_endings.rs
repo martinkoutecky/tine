@@ -78,21 +78,7 @@ fn inspect(repo: &Repo) -> Result<Probe, String> {
         super::Outcome::Refused(reason) => reason,
         other => format!("{other:?}"),
     })?;
-    let config = repo.repo.config().map_err(git_message)?;
-    if config.get_entry("core.autocrlf").is_ok_and(|e| {
-        matches!(
-            e.level(),
-            git2::ConfigLevel::Worktree | git2::ConfigLevel::App
-        )
-    }) {
-        return Err("core.autocrlf is overridden above the repository-local config; turn it off there first".into());
-    }
-    if super::autocrlf_conversion(&config)
-        .map_err(git_message)?
-        .is_none()
-    {
-        return Err("core.autocrlf is not enabled; check the current sync refusal".into());
-    }
+    super::require_replaceable_autocrlf(&repo.repo.config().map_err(git_message)?)?;
     let root = repo.repo.workdir().ok_or("repository has no work tree")?;
     let binding = tine_store::BoundDirectory::new(root).map_err(|e| e.to_string())?;
     let index = repo.repo.index().map_err(git_message)?;

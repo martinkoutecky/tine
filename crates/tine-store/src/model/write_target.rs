@@ -2,10 +2,9 @@
 use super::*;
 
 /// The destination accepted by the graph's path-based mutation wrappers.
-/// [`checked_write_target`] records where the check found the path. Path
-/// identity remains an assumption until the write. [`Self::below`] and
-/// [`Self::folder`] derive paths in memory without the check's probes.
-/// [`Unprobed`] covers creation of a new graph root.
+/// Production targets come from [`checked_write_target`] or derive from a
+/// checked target via [`Self::below`] or [`Self::folder`] without further
+/// probes. Path identity remains an assumption until the write.
 #[derive(Clone, Debug)]
 pub(crate) struct WriteTarget {
     path: PathBuf,
@@ -13,22 +12,7 @@ pub(crate) struct WriteTarget {
     bound: usize,
 }
 
-/// The guard used before a graph root exists.
-pub(crate) enum Unprobed {
-    /// `Store::create_graph`: the folder it is about to create, named by
-    /// `new_graph_root` under a parent the user chose.
-    NewGraphRoot,
-}
-
 impl WriteTarget {
-    /// A new graph root under the user-chosen parent.
-    pub(crate) fn unprobed(path: &Path, _guard: Unprobed) -> Self {
-        Self {
-            path: path.to_path_buf(),
-            bound: path.components().count(),
-        }
-    }
-
     /// The entry `name` (ordinary name parts only) below this checked folder.
     pub(crate) fn below(&self, name: impl AsRef<Path>) -> Self {
         let name = name.as_ref();

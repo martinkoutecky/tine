@@ -9,7 +9,7 @@ import { pushToastUnique } from "../toasts";
 import { t } from "../i18n";
 import { QueryActions } from "./QueryActions";
 import { ShareIcon } from "../references";
-import { openQueryResultsCopy } from "../components/queryResultsCopy";
+import { openQueryResultsCopy } from "./queryResultsCopy";
 import { queryResultsHaveCollapsed } from "./QueryCollapse";
 import { QuickShareExportActions } from "../references";
 import { formatQueryMacro } from "../text";

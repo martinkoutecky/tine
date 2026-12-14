@@ -31,7 +31,7 @@ use git2::{ErrorCode, Oid, Repository, RepositoryState, Signature};
 use serde_json::{json, Value};
 use tine_names::PageId;
 
-use crate::git_autocommit::GitEnvironment;
+use crate::git_autocommit::{failed, GitEnvironment, Unusable};
 use crate::git_identity::user_identity;
 use crate::git_open::{discover, graph_prefix};
 use crate::verbs::Binding;
@@ -176,7 +176,11 @@ fn not_usable(message: impl Into<String>) -> ErrorBody {
 }
 
 pub(crate) fn git_failed(error: git2::Error) -> ErrorBody {
-    crate::write::refused("git", None, format!("git: {}", error.message()))
+    not_usable(git_message(error))
+}
+
+pub(crate) fn git_message(error: git2::Error) -> String {
+    format!("git: {}", error.message())
 }
 
 /// Refuse a run's write before it changes anything when its commits could
@@ -321,37 +325,45 @@ fn open_repo(slot: &impl Binding) -> Result<Repo, ErrorBody> {
 }
 
 pub fn open_repo_at(graph_root: &Path, git: &'static GitEnvironment) -> Result<Repo, ErrorBody> {
-    let repo = match discover(graph_root) {
-        Ok(repo) => repo,
-        Err(error) if error.code() == ErrorCode::NotFound => return Err(not_usable(
+    admit_repo(graph_root, git).map_err(|error| match error {
+        Unusable::NotARepository => not_usable(
             "the graph is not in a git repository; runs need one (`git init` in the graph folder)",
-        )),
-        Err(error) => return Err(git_failed(error)),
-    };
+        ),
+        other => not_usable(other.message()),
+    })
+}
+
+pub(crate) fn admit_repo(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Unusable> {
+    use Unusable::Repository;
+    let repo = discover(root).map_err(|e| match e.code() {
+        ErrorCode::NotFound => Unusable::NotARepository,
+        _ => failed(e),
+    })?;
+    let git_error = |e| Repository(git_message(e));
     if repo.workdir().is_none() {
-        return Err(not_usable("the graph's repository is bare"));
+        return Err(Repository("the graph's repository is bare".into()));
     }
-    if repo.state() != RepositoryState::Clean {
-        return Err(not_usable(format!(
-            "the repository is in the middle of a {:?}; finish it first",
-            repo.state()
+    let state = repo.state();
+    if state != RepositoryState::Clean {
+        return Err(Repository(format!(
+            "the repository is in the middle of a {state:?}; finish it first"
         )));
     }
-    let prefix = graph_prefix(&repo, graph_root).map_err(not_usable)?;
-    let head = repo.find_reference("HEAD").map_err(git_failed)?;
+    let prefix = graph_prefix(&repo, root).map_err(Repository)?;
+    let head = repo.find_reference("HEAD").map_err(git_error)?;
     let Some(branch) = head.symbolic_target().ok().flatten().map(str::to_string) else {
-        return Err(not_usable("HEAD is detached; check out a branch first"));
+        return Err(Repository(
+            "HEAD is detached; check out a branch first".into(),
+        ));
     };
     drop(head);
-    let guard = Arc::new(
-        GitMutationGuard::new(graph_root, &repo, git).map_err(|e| not_usable(e.to_string()))?,
-    );
-    guard.check_git(&repo, &branch).map_err(git_failed)?;
+    let guard = GitMutationGuard::new(root, &repo, git).map_err(|e| Repository(e.to_string()))?;
+    guard.check_git(&repo, &branch).map_err(git_error)?;
     Ok(Repo {
         repo,
         prefix,
         branch,
-        guard,
+        guard: Arc::new(guard),
     })
 }
 
