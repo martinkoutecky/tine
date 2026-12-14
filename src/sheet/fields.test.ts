@@ -291,11 +291,19 @@ describe("writeTagDelta", () => {
 });
 
 describe("cell edits report refusal (I-9)", () => {
+  function silentWrites(files: string[], read: (path: string) => string) {
+    return files.map(file => file.replaceAll("\\", "/"))
+      .filter(file => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== "sheet/fields.ts")
+      .filter(file => /\bwriteField\b/.test(read(file)));
+  }
+
   it("no component calls the silent writeField: user-driven cell writes go through writeFieldVisibly", () => {
-    const offenders = ["src/components", "src/editor", "src/query", "src/render/export", "src/text"]
-      .flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}`))
-      .filter((path) => /\.tsx?$/.test(path) && !/\.test\./.test(path))
-      .filter((path) => /\bwriteField\(/.test(readFileSync(path, "utf8")));
+    const offenders = silentWrites(readdirSync("src", { recursive: true, encoding: "utf8" }),
+      file => readFileSync(`src/${file}`, "utf8"));
     expect(offenders, "I-9: a refused cell write must be shown; use writeFieldVisibly (src/sheet/fields.ts), see SheetTable's FieldCell.commit").toEqual([]);
+  });
+
+  it.each(["render/nested/Cell.tsx", "future/actions/edit.ts"])("rejects a silent write in %s", file => {
+    expect(silentWrites([file], () => 'writeField(id, field, "value")')).toEqual([file]);
   });
 });

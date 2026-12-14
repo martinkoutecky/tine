@@ -1,0 +1,76 @@
+name: App Store administration
+
+# Reads and advances Tine's iOS App Store release through the App Store Connect API
+# (scripts/app-store-connect-release.mjs). TestFlight has its own workflow,
+# ios-testflight-admin.yml. inspect changes nothing; every other action refuses when the
+# store is not in the state it needs. Which version goes to the store, and when, is
+# Martin's decision; this workflow only replaces the clicking.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: inspect, submit (for review), release (after approval), or a phased-release change
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect
+          - submit
+          - release
+          - phased-pause
+          - phased-resume
+          - phased-complete
+      version:
+        description: App Store version, e.g. 0.9.3 (every action but inspect)
+        required: false
+        type: string
+      build_number:
+        description: Full CFBundleVersion to submit, e.g. 0.9.3.59 (submit only)
+        required: false
+        type: string
+      whats_new:
+        description: Release notes users see (submit only)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-administration
+  cancel-in-progress: false
+
+jobs:
+  app-store-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+      APP_STORE_VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      WHATS_NEW: ${{ inputs.whats_new }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Require App Store Connect credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in APPLE_API_KEY APPLE_API_ISSUER APPLE_API_PRIVATE_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::required App Store Connect secret $name is missing"
+              exit 1
+            fi
+          done
+
+      - name: Administer the App Store version
+        env:
+          ACTION: ${{ inputs.action }}
+        run: node scripts/app-store-connect-release.mjs "$ACTION"

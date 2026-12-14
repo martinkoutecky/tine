@@ -7,6 +7,7 @@ import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToS
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../zoom";
 import { activePane, installPaneFocusTracking } from "../../navigation";
 import { focusZoomPane } from "./QuickSwitcher.zoom.test.support";
+import { makePdfRoute } from "../../navigation/router";
 
 let dispose: (() => void) | undefined;
 let uninstallKeys: (() => void) | undefined;
@@ -21,7 +22,6 @@ afterEach(() => {
   dispose = undefined;
   zoomReset();
   setGraphMeta(null);
-  focusZoomPane("notes");
   stopTracking();
   resetPaneLayoutToSingle();
   document.body.replaceChildren();
@@ -48,8 +48,7 @@ describe("Reset zoom through the rendered command palette", () => {
       activeIndex: 0,
     });
     const pdfPane = splitRootAtEdge("right", "main")!;
-    // og shows a PDF in its own pane (activePane below), not as a pane route.
-    paneRouter(pdfPane).openInNewTab({ kind: "page", name: "Paper", pageKind: "page" }, true);
+    paneRouter(pdfPane).openInNewTab(makePdfRoute("paper.pdf", "Paper"), true);
     focusPane(pdfPane);
     const paneIds = layoutPaneIds();
     const snapshots = paneIds.map((id) => paneRouter(id).snapshot());
@@ -83,16 +82,18 @@ describe("Reset zoom through the rendered command palette", () => {
     expect(interfaceZoom()).toBe(1);
     expect(paneIds.map((id) => paneRouter(id).snapshot())).toEqual(snapshots);
 
-    // The new unbound command must not steal the existing PDF key route. og keeps
-    // the PDF viewer as its own pane (activePane) rather than a pane route.
+    // The unbound command must not steal the existing PDF key route.
     uninstallKeys = installInterfaceZoomKeys(activePane);
-    focusZoomPane("pdf");
+    focusZoomPane(pdfPane);
     const pdfPlus = new KeyboardEvent("keydown", { key: "+", ctrlKey: true, cancelable: true });
     window.dispatchEvent(pdfPlus);
     expect(pdfPlus.defaultPrevented).toBe(false);
     expect(interfaceZoom()).toBe(1);
-    focusPane("main");
-    focusZoomPane("notes");
+    const pdfMinus = new KeyboardEvent("keydown", { key: "-", metaKey: true, cancelable: true });
+    window.dispatchEvent(pdfMinus);
+    expect(pdfMinus.defaultPrevented).toBe(false);
+    expect(interfaceZoom()).toBe(1);
+    focusZoomPane("main");
     const notesPlus = new KeyboardEvent("keydown", { key: "+", ctrlKey: true, cancelable: true });
     window.dispatchEvent(notesPlus);
     expect(notesPlus.defaultPrevented).toBe(true);

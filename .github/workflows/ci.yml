@@ -105,6 +105,7 @@ jobs:
         run: |
           node --test scripts/check-privileged-action-pins.test.mjs
           node scripts/check-privileged-action-pins.mjs
+          node scripts/test-store-admin.mjs
           node scripts/test-release-readiness-lib.mjs
           node scripts/test-release-pipeline.mjs
           node scripts/test-env-toolchain-fallback.mjs
