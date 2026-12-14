@@ -40,7 +40,7 @@ import { CommentSurface } from "../../comments";
 import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../../document";
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
-import { retainResultDraft } from "../../queryResultDrafts";
+import { retainResultDraft } from "../../query";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.

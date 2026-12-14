@@ -1,7 +1,7 @@
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../backend";
-import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "../query";
+import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, normalizeQueryPresentation } from "../query";
 import { parseBlockPos, type QueryRoute } from "../routeTypes";
 import { blockPositionRef } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
@@ -14,7 +14,6 @@ import {
   feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./panes";
-import { normalizeQueryPresentation } from "../queryRoutePatch";
 import type { Route } from "../routeTypes";
 import type { WindowGeometry } from "../ipc.gen";
 import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "../ui";
