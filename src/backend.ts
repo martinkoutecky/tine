@@ -13,7 +13,6 @@ import type { PrintDialect as QueryPrintDialect, Query, QueryPageScope, QuerySub
 import type { PageKind } from "./types";
 import { COMMAND_POLICY, NativePassThrough } from "./ipc.gen";
 import type { ByHandCommand, Commands, Highlight, OpenPage, OpenReply } from "./ipc.gen";
-export type { PreparedGraphFolder, GraphFolderPickResult, ClipboardAssetFile, ClipboardFileList, MediaCaptureResult } from "./ipc.gen";
 import { dbg } from "./debug";
 import type { EditKinds } from "./editKind";
 import { browserMockBackend } from "./browserMock";
@@ -339,7 +338,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) return Promise.reject(ingressLimitError("asset"));
     return this.assetCall("save_asset", { name, bytesB64: bytesToBase64(bytes) }, bindingGeneration);
   }
-  async readClipboardImage(): Promise<Uint8Array | null> {
+  async readClipboardImage() {
     try {
       if (await this.appPlatform() === "android") {
         const buf = await this.call("read_android_clipboard_image");
@@ -465,7 +464,7 @@ class TauriBackend extends NativePassThrough implements Backend {
     }
     await this.writeText(text);
   }
-  async copyAssetFileToClipboard(name: string) {
+  async copyAssetFileToClipboard(name: IpcPayload<"copy_asset_file_to_clipboard">["name"]) {
     const generation = this.bindingGeneration;
     const platform = await this.appPlatform();
     if (platform === "android" || platform === "ios") return false;

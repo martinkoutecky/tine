@@ -13,7 +13,7 @@ import type {
   QueryPublicationRequest,
   WindowRead,
 } from "./types";
-import type { Commands, GitStatus, GpuEnv, GraphAccessInspection, GraphFolderPickResult, Highlight, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, RestoreReply } from "./ipc.gen";
+import type { Commands, GitStatus, GraphAccessInspection, GraphFolderPickResult, Highlight, LoadGraphResult as NativeLoadGraphResult, MediaCaptureResult, RestoreReply } from "./ipc.gen";
 import type { EditKinds } from "./editKind";
 import type { SheetExport, SheetScope } from "./sheet";
 import type { NativeTineLinks } from "./nativeTineLinks";
@@ -344,7 +344,8 @@ interface WindowMethods {
   /** Decode an image off the OS clipboard to PNG bytes WITHOUT saving (the
    *  caller seeds the render cache + writes to disk in the background, so the
    *  pasted image appears instantly). Null if the clipboard has no image. */
-  readClipboardImage(): Promise<Uint8Array | null>;
+  readClipboardImage(...args: {} extends Args<"read_android_clipboard_image"> ? [] : [never]):
+    Promise<Commands["read_android_clipboard_image"]["result"] extends ArrayBuffer ? Uint8Array | null : never>;
   /** Stream a device file into assets under a nonempty explicit top-level name,
    * or its source basename. Collisions choose a unique name; return that name.
    * No source-byte cap. Bad source/name or write failures reject.
@@ -395,7 +396,7 @@ interface WindowMethods {
    *  clipboard plugin, not WebKitGTK's native "Copy Image" (which doesn't
    *  actually populate the clipboard, so paste yielded nothing). */
   copyImageToClipboard(bytes: Uint8Array): Promise<void>;
-  copyAssetFileToClipboard(name: string): Promise<boolean>;
+  copyAssetFileToClipboard(name: Args<"copy_asset_file_to_clipboard">["name"]): Promise<boolean>;
   /** Read PDF highlights and view state without creating, rewriting or moving
    * graph files. Prefer the OG-key sidecar; only when absent, consult legacy
    * unless another PDF owns its key. An unavailable asset listing permits legacy
@@ -461,10 +462,6 @@ interface WindowMethods {
    *  alike (the window rebinds either way, S8); null when the stop refused (the
    *  host keeps running) or without a host. `error` says why it failed. */
   restoreBackup(id: string, kind: "replace-page", consumedLastId: number): Promise<RestoreReply>;
-  /** What the backend knows about the rendering path, for the CPU-rendering
-   *  warning (see `gpu.ts`). A silent driver fallback is detected in the webview
-   *  (WebGL renderer); this just supplies why/where context for the message. */
-  gpuEnv(): Promise<Omit<GpuEnv, "packaged_by"> & Partial<Pick<GpuEnv, "packaged_by">>>;
   /** Null removes the device preference through the same guarded update. */
   setAppString(key: string, value: string | null): CommandResult<"set_app_string">;
   applySpellcheck(enabled: boolean, languages: string[]): CommandResult<"apply_spellcheck">;

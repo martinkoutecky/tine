@@ -196,7 +196,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return [];
     },
     async gpuEnv() {
-      return { software_forced: false, appimage: false, flatpak: false, packaged: false, portable: false };
+      return { software_forced: false, appimage: false, flatpak: false, packaged: false, portable: false, packaged_by: null };
     },
     // A published export has no backend clock; the browser's is the authority.
     async localClock() {

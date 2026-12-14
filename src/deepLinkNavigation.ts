@@ -24,7 +24,7 @@ import { focusPageTrailing } from "./components/pageTrailing";
 import { chooseLinkGraph } from "./components/DeepLinkGraphChoice";
 
 import type { LinkDelivery, LinkTarget } from "./ipc.gen";
-export type { LinkDelivery, LinkTarget } from "./ipc.gen";
+export type { LinkTarget } from "./ipc.gen";
 
 /** Resolve one URL and open its existing destination in the focused pane.
  * O(known graph paths/pages/blocks), native scans off the UI thread. A copy
