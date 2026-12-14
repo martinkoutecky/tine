@@ -300,9 +300,8 @@ fn windows_graphs_at_a_drive_or_share_root_hold_their_files() {
 
 #[test]
 fn a_deep_walk_builds_each_probe_path_by_appending_one_name() {
-    // One probe per component, and the bytes the walk appends to its prefix
-    // are the bytes of the final path below the root: linear in depth, not
-    // a rebuild of the whole prefix per probe.
+    // Windows builds the admitted path once and the probe prefix once.
+    // Both append each component exactly once.
     for depth in [64usize, 128] {
         let mut path = String::from("C:\\G");
         let mut entries: Vec<(&'static str, Entry)> = Vec::new();
@@ -320,7 +319,7 @@ fn a_deep_walk_builds_each_probe_path_by_appending_one_name() {
         );
         let appended = PREFIX_BYTES.with(|count| count.get()) - before;
         assert_eq!(fs.probed.len(), depth + 1);
-        assert_eq!(appended, path.len() - "C:\\".len(), "depth {depth}");
+        assert_eq!(appended, 2 * (path.len() - "C:\\".len()), "depth {depth}");
     }
 }
 

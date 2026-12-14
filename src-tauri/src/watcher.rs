@@ -665,6 +665,16 @@ mod tests {
             assert_eq!(change.origin, Origin::Own);
             let payload = config_event_payload(&change, &slot).expect("capture config event");
             assert_eq!(payload["meta"]["preferred_workflow"], workflow);
+            let events = publication_event_payloads(vec![], 7, &change);
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].0, GRAPH_CHANGED_BULK);
+            assert_eq!(
+                events[0].1,
+                serde_json::json!({
+                    "binding_generation": 7, "changes": [], "answers": change
+                })
+            );
+            assert_eq!(events[0].1["answers"]["inventoryChanged"], false);
             assert_eq!(payload["binding_generation"], slot.binding_generation);
         }
     }
@@ -748,12 +758,9 @@ mod tests {
         store.refresh(tine_store::Depth::Stamps).unwrap();
         let change = subscription.try_recv().unwrap().expect("publication");
         let mut answers = serde_json::to_value(&change).unwrap();
-        let name_delta = change.name_delta(7).expect("the referrer was added");
-        answers["nameDelta"] = json!(serde_json::to_string(&name_delta).unwrap());
-        if let Some(delta) = change.inventory_delta().1 {
-            answers["inventoryDelta"] =
-                json!(crate::commands::discovery::inventory_delta_wire(delta));
-        }
+        answers["nameDelta"] = json!(
+            r#"{"binding":7,"from":1,"to":2,"edits":{"set":[["Referrer",false,null,"pages/Referrer.md"]],"ordinary":[["referrer",true]]}}"#
+        );
         let single = publication_event_payloads(vec![page(0), page(1)], 7, &change);
         assert_eq!(single.len(), 2);
         assert_eq!(single[0].1["answers"], answers);
@@ -780,6 +787,33 @@ mod tests {
             assert_eq!(answers["summary"]["full"], false);
         }
         assert!(page_event_payloads(vec![], 7, None).is_empty());
+
+        let inventory = store
+            .whole_graph()
+            .unwrap()
+            .inventory(tine_store::InventoryScope::All);
+        assert!(inventory.0.iter().all(|entry| entry.name != "Missing"));
+        atomic_write(
+            root.path(),
+            REFERRER,
+            &format!("- See (({TARGET})) and [[Missing]]\n"),
+        );
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        let change = subscription
+            .try_recv()
+            .unwrap()
+            .expect("reference publication");
+        let events = publication_event_payloads(vec![page(0)], 7, &change);
+        let mut answers = serde_json::to_value(&change).unwrap();
+        answers["inventoryDelta"] = json!({
+            "keys": ["missing"],
+            "entries": [{
+                "key": "missing", "name": "Missing", "is_journal": false, "day": null,
+                "target": {"kind": "absent", "id": "pages/Missing.md"}
+            }]
+        });
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].1["answers"], answers);
     }
 
     /// REG-OG-C5-L08-B1 (I-9): a rescan whose scan fails returns the failure

@@ -139,6 +139,18 @@ fn write_target_contained(root: &Path, target: &Path) -> io::Result<bool> {
         let (r, l, c) = counts.get();
         counts.set((r + 1, l, c));
     });
+    #[cfg(test)]
+    DENIED_TARGET.with(|fault| {
+        if let Some((path, skip)) = fault.borrow_mut().as_mut() {
+            if path == target {
+                if *skip == 0 {
+                    return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+                }
+                *skip -= 1;
+            }
+        }
+        Ok(())
+    })?;
     // A graph write target never needs `.` or `..`. On Windows, joining `..`
     // onto a verbatim (`\\?\`) canonical root collapses it lexically, so
     // `root\..\x` would compare equal to its own resolution outside the root.
@@ -288,6 +300,7 @@ thread_local! {
     /// API calls, measured without counting the platform's internal syscalls.
     pub(crate) static TARGET_PROBES: std::cell::Cell<(u64, u64, u64)> = const { std::cell::Cell::new((0, 0, 0)) };
     static PROBE_FAULTS: std::cell::RefCell<Vec<(PathBuf, ProbeStep, u32)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static DENIED_TARGET: std::cell::RefCell<Option<(PathBuf, usize)>> = const { std::cell::RefCell::new(None) };
     /// `(path, resolution)`: `path` resolves to `resolution`, as a page a
     /// rename is replacing can on Windows.
     static PROBE_DISPLACED: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -375,6 +388,17 @@ fn probe_canonical(path: &Path) -> io::Result<PathBuf> {
 #[cfg(test)]
 thread_local! {
     static FOLDING_ALIAS: std::cell::RefCell<Option<(PathBuf, PathBuf)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Deny inspection of just this target after the specified successful checks.
+#[cfg(test)]
+pub(crate) fn deny_target_after<T>(path: &Path, skip: usize, run: impl FnOnce() -> T) -> T {
+    DENIED_TARGET.with(|fault| {
+        *fault.borrow_mut() = Some((path.to_owned(), skip));
+        let result = run();
+        *fault.borrow_mut() = None;
+        result
+    })
 }
 
 /// Supply the canonical answer of a folding volume without creating a second

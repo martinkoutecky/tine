@@ -587,8 +587,15 @@ pub(crate) fn autocrlf_conversion(config: &git2::Config) -> Result<Option<String
     autocrlf(config).map(|(conversion, _)| conversion)
 }
 
+#[cfg(test)]
+thread_local! {
+    static AUTOCRLF_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn autocrlf(config: &git2::Config) -> Result<(Option<String>, bool), git2::Error> {
     use git2::ConfigLevel::{App, Worktree};
+    #[cfg(test)]
+    AUTOCRLF_READS.set(AUTOCRLF_READS.get() + 1);
     let entry = match config.get_entry("core.autocrlf") {
         Err(e) if e.code() == git2::ErrorCode::NotFound => return Ok((None, false)),
         result => result?,

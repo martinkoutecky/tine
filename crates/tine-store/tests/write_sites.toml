@@ -97,7 +97,7 @@ file = "crates/tine-store/src/publish.rs"
 fn = "remove_publish_stage"
 domain = "graph"
 guard = "crates/tine-store/src/publish.rs#reserve_publish_stage_at"
-test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
+test = "crates/tine-store/src/publish.rs#rg7_publish_cleanup_keeps_its_bound_scope_after_another_check"
 oracle = false
 note = "Identity-checked stage cleanup uses the parent handle reserved under a graph WriteTarget or a canonical external parent outside the graph."
 mutations = ".remove_dir_all=1"

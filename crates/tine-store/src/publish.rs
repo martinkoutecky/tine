@@ -608,6 +608,8 @@ fn reserve_publish_stage_at(parent: StageParent<'_>) -> io::Result<PublishStage>
         let path = parent.join(&name);
         match root.create_dir(&name) {
             Ok(()) => {
+                #[cfg(test)]
+                STAGES_CREATED.set(STAGES_CREATED.get() + 1);
                 let dir = root.open_dir(&name)?;
                 let identity = dir_identity(&dir, &path)?;
                 return Ok(PublishStage {
@@ -672,6 +674,7 @@ fn remove_publish_stage(root: &Dir, name: &std::ffi::OsStr) -> io::Result<()> {
 
 #[cfg(test)]
 thread_local! {
+    static STAGES_CREATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static PUBLISH_STAGE_WRITE_SWAP: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static PUBLISH_RECOVERY_SWAP: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
@@ -899,6 +902,28 @@ fn rename_publish_entry(
 #[cfg(test)]
 mod cleanup_tests {
     use super::*;
+
+    #[test]
+    fn external_export_refuses_graph_parent_before_staging() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent = dir.path().join("pages");
+        fs::create_dir(&parent).unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let before = STAGES_CREATED.get();
+        let result = store.publish(
+            PublishDest::External {
+                parent: &parent,
+                leaf: "site",
+            },
+            &mut |writer| writer.write("index.html", b"export"),
+        );
+        assert_eq!(STAGES_CREATED.get(), before);
+        assert_eq!(
+            result.unwrap_err().cause.kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        assert_eq!(fs::read_dir(parent).unwrap().count(), 0);
+    }
 
     #[test]
     fn rg7_publish_cleanup_keeps_its_bound_scope_after_another_check() {

@@ -3303,6 +3303,49 @@ mod graph_name_tests {
         assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 0);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn graph_child_link_fails_admission_before_collision() {
+        let parent = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let child = parent.path().join("notes");
+        std::os::unix::fs::symlink(outside.path(), &child).unwrap();
+        let error = Store::create_graph(parent.path(), "notes", &[]).unwrap_err();
+        assert!(matches!(error, OpenError::CreateFailed { path, cause }
+            if path == child && cause.kind() == std::io::ErrorKind::InvalidInput));
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn graph_child_stored_case_follows_the_volume() {
+        let parent = tempfile::tempdir().unwrap();
+        let stored = parent.path().join("Notes");
+        let requested = parent.path().join("notes");
+        fs::create_dir(&stored).unwrap();
+        // A folding volume resolves the requested spelling to the existing
+        // empty folder and keeps its directory entry. A sensitive one creates both.
+        let folds = requested.try_exists().unwrap();
+        assert_eq!(
+            Store::create_graph(parent.path(), "notes", &[]).unwrap(),
+            requested
+        );
+        assert!(requested.join("logseq/config.edn").is_file());
+        assert_eq!(stored.join("logseq/config.edn").is_file(), folds);
+        let mut children: Vec<_> = fs::read_dir(parent.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        children.sort();
+        assert_eq!(
+            children,
+            if folds {
+                vec![stored]
+            } else {
+                vec![stored, requested]
+            }
+        );
+    }
+
     #[test]
     fn creation_refuses_nonempty_and_uses_empty_child() {
         let temp = tempfile::tempdir().unwrap();

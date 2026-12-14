@@ -122,6 +122,19 @@ mod device_read_tests {
     }
 
     #[test]
+    fn read_local_image_admits_only_image_extensions() {
+        for name in ["photo.png", "icon.ICO", "animation.apng"] {
+            assert_eq!(
+                device_reads::image_path(name).unwrap(),
+                std::path::Path::new(name)
+            );
+        }
+        for name in ["photo.png.pdf", "music.mp3", "unknown.xyz", "extensionless"] {
+            assert!(device_reads::image_path(name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
     fn read_local_image_requires_a_bound_root_check_before_metadata() {
         let image = include_str!("commands/device_reads.rs");
         assert!(image.contains("refuse_bound_graph_path"));

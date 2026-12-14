@@ -633,6 +633,55 @@ mod destination_tests {
         store
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn external_assets_admission_precedes_recovery_creation() {
+        let (base, root) = graph("asset-admission");
+        let store = open(&root);
+        let assets = fs::canonicalize(root.join("assets")).unwrap();
+        let error = crate::model::write_target::deny_target_after(&assets, 0, || {
+            store.restore(
+                crate::EditKind::ReplacePage,
+                vec![RestoreFile {
+                    area: Area::Assets,
+                    rel: "new.edn".into(),
+                    bytes: b"{}".to_vec(),
+                }],
+                None,
+            )
+        })
+        .unwrap_err();
+        assert_eq!(error.cause.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(error.done.recovery.len(), 1);
+        assert_eq!(names(&assets), ["old.edn"]);
+        assert_eq!(fs::read(root.join("pages/A.md")).unwrap(), b"- keep me\n");
+        store.close();
+        drop(store);
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn external_assets_reservation_rechecks_graph_after_admission() {
+        let (base, root) = graph("asset-reserve");
+        let store = open(&root);
+        store.stop_watcher_for_tests();
+        let assets = fs::canonicalize(root.join("assets")).unwrap();
+        let target = store.graph.ensure_asset_write_target(&assets).unwrap();
+        fs::rename(&root, base.join("moved")).unwrap();
+        let result = reserve(
+            target,
+            Path::new(ASSET_RECOVERY),
+            "restore",
+            store.graph.root_binding.clone(),
+        );
+        assert!(result.is_err());
+        assert_eq!(names(&assets), ["old.edn"]);
+        store.close();
+        drop(store);
+        fs::remove_dir_all(base).unwrap();
+    }
+
     fn inputs() -> Vec<RestoreFile> {
         let file = |area, rel: &str, bytes: &str| RestoreFile {
             area,
