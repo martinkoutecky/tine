@@ -293,9 +293,7 @@ impl PageHost {
                 }
                 host.fs.spell(&key, dst.as_str());
                 host.locks.insert(key.clone(), lock.clone());
-                store
-                    .graph
-                    .respelled(&key, &store.graph.root.join(src.as_str()));
+                writing.respelled(&key, &store.graph.root.join(src.as_str()));
                 // A clean, unopened page can belong to the watcher.
                 // Publish that entry's new path with its original bytes
                 // synchronously too, through the same final-file observation
@@ -314,16 +312,11 @@ impl PageHost {
                         result = published;
                     }
                 }
-                store.publish_retired();
             }
-            Wait::Ready(
-                result
-                    .map(|()| store.changes.rev())
-                    .map_err(|why| match why {
-                        Why::Conflict { .. } => ApplyRefusal::Changed,
-                        _ => ApplyRefusal::Uncertain,
-                    }),
-            )
+            Wait::Ready(result.map(|()| writing.rev()).map_err(|why| match why {
+                Why::Conflict { .. } => ApplyRefusal::Changed,
+                _ => ApplyRefusal::Uncertain,
+            }))
         };
         match self
             .driver

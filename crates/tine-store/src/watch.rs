@@ -906,6 +906,33 @@ pub(crate) struct WatchHandle {
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
+/// The watcher's side of the ownership transitions, verbs of a write
+/// section on its own store (model/derived_owners.rs has the graph's).
+impl crate::store::Writing<'_> {
+    /// Send held pages' changes to `forward` (STEP3 §5), naming them by
+    /// the keys of `spellings`, the host's table (B1): one owner per store.
+    pub(crate) fn forward_held(
+        &self,
+        forward: Forward,
+        spellings: std::sync::Arc<crate::model::entry_identity::Spellings>,
+    ) {
+        self.attach_spellings(spellings);
+        *self.watch().core.forward.lock().unwrap() = Some(forward);
+    }
+
+    /// Hand `key`'s index back to the watcher, which reconciles its file
+    /// against the owner's last publication at once.
+    pub(crate) fn release_hold(&self, key: &str) {
+        self.watch().reread_released(self.released(key));
+    }
+
+    /// The owner stopped: every held page returns to the watcher.
+    pub(crate) fn release_holds(&self) {
+        *self.watch().core.forward.lock().unwrap() = None;
+        self.watch().reread_released(self.released_all());
+    }
+}
+
 impl WatchHandle {
     pub(crate) fn core_for_load(&self) -> Arc<Core> {
         Arc::clone(&self.core)
@@ -1193,18 +1220,6 @@ impl WatchHandle {
         self.core.assets.note_own(path);
     }
 
-    /// Send held pages' changes to `forward` (STEP3 §5), naming them by
-    /// the keys of `spellings`, the host's table (B1): one owner per store.
-    /// The caller holds the writer.
-    pub(crate) fn forward_held(
-        &self,
-        forward: Forward,
-        spellings: std::sync::Arc<crate::model::entry_identity::Spellings>,
-    ) {
-        self.core.graph.attach_spellings(spellings);
-        *self.core.forward.lock().unwrap() = Some(forward);
-    }
-
     /// Whether `now` (None: no file) shows `path` unchanged since the
     /// watcher's last observation of it, which for a held page is its
     /// owner's last indexed one (`note_own`; a forward leaves a retry
@@ -1265,33 +1280,6 @@ impl WatchHandle {
         }));
     }
 
-    /// Hand `key`'s index to its owner (STEP3 §5). The caller holds the
-    /// writer, which excludes a reconcile already running for it.
-    pub(crate) fn hold(&self, key: String) {
-        self.core.graph.hold(key);
-    }
-
-    /// [`Self::hold`] for a page open: the index keeps the page's row when
-    /// its file is unchanged ([`crate::model::Graph::hold_current`]).
-    pub(crate) fn hold_current(&self, key: String) {
-        self.core.graph.hold_current(key);
-    }
-
-    /// [`Self::hold`] for a claim (an operation's or a recovered draft's
-    /// page): the index keeps the page's row when the bytes its owner observed
-    /// are the row's ([`crate::model::Graph::hold_observed`]).
-    pub(crate) fn hold_observed(&self, key: String, observed: Option<std::sync::Arc<[u8]>>) {
-        self.core.graph.hold_observed(key, observed);
-    }
-
-    /// Hand `key`'s index back to the watcher, which reconciles its file
-    /// against the owner's last publication at once. The caller holds the
-    /// writer.
-    pub(crate) fn release_hold(&self, key: &str) {
-        let paths = self.core.graph.release(key);
-        self.reread_released(paths);
-    }
-
     /// Reconcile released paths at once; one with no installed row (the
     /// owner never published it, or it was withheld) is reread whatever
     /// its stamp, so its disk row returns (REVIEW-3a4 #3).
@@ -1330,14 +1318,6 @@ impl WatchHandle {
     #[cfg(test)]
     pub(crate) fn holds(&self, path: &Path) -> bool {
         self.core.graph.held_key(path).is_some()
-    }
-
-    /// The owner stopped: every held page returns to the watcher. The
-    /// caller holds the writer.
-    pub(crate) fn release_holds(&self) {
-        *self.core.forward.lock().unwrap() = None;
-        let paths = self.core.graph.release_all();
-        self.reread_released(paths);
     }
 
     pub(crate) fn reconcile_raced(&self, paths: &HashSet<PathBuf>) {
@@ -1476,7 +1456,6 @@ mod tests {
         {
             let _writer = store.writing();
             store.graph.hold_unhosted("pages/A.md");
-            store.publish_retired();
         }
         // The owner vanishes after accepting the forward, with no reply.
         *store.watch.core.forward.lock().unwrap() = Some(Box::new(|_, _| {}));
@@ -2581,7 +2560,7 @@ mod tests {
                 Some(crate::model::content_rev("- a\n")),
                 "while held, the owner's row stays installed"
             );
-            store.watch.release_hold("pages/a.md");
+            _writer.release_hold("pages/a.md");
             assert_eq!(
                 store.graph.cached_rev(&path),
                 Some(crate::model::content_rev("- changed while held\n")),

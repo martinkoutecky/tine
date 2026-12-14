@@ -268,7 +268,7 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
         let _writer = store.writing();
         let generation = store.graph.cache_generation();
         let epoch = store.graph.held.epoch();
-        store.watch.release_hold(page.as_str());
+        _writer.release_hold(page.as_str());
         assert_eq!(store.graph.cache_generation(), generation);
         assert_ne!(store.graph.held.epoch(), epoch);
     }

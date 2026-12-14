@@ -39,11 +39,11 @@ impl PagePlan<'_> {
             graph_rev: self.store.changes.rev(),
         })
     }
-    /// The [`Transaction::expect_view`] precondition, under the writer: a
+    /// The [`Transaction::expect_view`] precondition, in the write section: a
     /// publication or a config delivery since the plan's view is a conflict
     /// (in-scope scenario: an external editor or sync service changes a
     /// referrer or `config.edn` between plan and commit; the caller replans).
-    pub(super) fn stale_view(&self) -> Option<TxOutcome> {
+    pub(super) fn stale_view(&self, _section: &Writing<'_>) -> Option<TxOutcome> {
         if self.store.view_current(&self.view) {
             return None;
         }
@@ -59,10 +59,15 @@ impl PagePlan<'_> {
         })
     }
     // Disk/permission failures or an external reference in `plan`'s latest
-    // publication invalidate an orphan claim. The caller holds the writer, so
+    // publication invalidate an orphan claim. The write section is held, so
     // publication cannot race this check and trash; an external edit after
     // the plan's walk and not yet published remains outside this lock.
-    pub(super) fn check_orphan_asset(&self, file: &FileId, plan: &PlanView) -> Result<(), Why> {
+    pub(super) fn check_orphan_asset(
+        &self,
+        section: &Writing<'_>,
+        file: &FileId,
+        plan: &PlanView,
+    ) -> Result<(), Why> {
         let Some(name) = file.as_str().strip_prefix("assets/") else {
             return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
         };
@@ -77,7 +82,7 @@ impl PagePlan<'_> {
                     .into(),
             )
         })?;
-        let check = || self.store.asset_referenced_in(&view, name);
+        let check = || section.asset_referenced_in(&view, name);
         #[cfg(feature = "test-faults")]
         let check = || tine_base::cost_counters::orphan_check(check);
         if check().map_err(|error| Why::Failed(error.into()))? {
