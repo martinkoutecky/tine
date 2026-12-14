@@ -104,14 +104,14 @@ function mountFavorites() {
 }
 
 describe("left-sidebar row hitbox (GH #468)", () => {
-  it("navigates when the blank part of a favorite row is clicked, as it does from the title", () => {
+  it("navigates when the blank part of a favorite row is clicked, as it does from the title", async () => {
     const { dispose, rows } = mountFavorites();
     try {
       clickRow(rows()[1]!);
-      expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Beta" }));
       current().openRoute({ kind: "journals" });
       clickTitle(rows()[1]!);
-      expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Beta" }));
     } finally {
       dispose();
     }
@@ -153,16 +153,16 @@ describe("left-sidebar row hitbox (GH #468)", () => {
     }
   });
 
-  it("middle-clicking the blank part of a row opens a background tab, as the title does", () => {
+  it("middle-clicking the blank part of a row opens a background tab, as the title does", async () => {
     const { dispose, rows } = mountFavorites();
     try {
       const beta = rows()[1]!;
       const before = current().tabs().length;
       beta.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
-      expect(current().tabs()).toHaveLength(before + 1);
+      await vi.waitFor(() => expect(current().tabs()).toHaveLength(before + 1));
       titleOf(beta)
         .dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
-      expect(current().tabs()).toHaveLength(before + 2);
+      await vi.waitFor(() => expect(current().tabs()).toHaveLength(before + 2));
     } finally {
       dispose();
     }
@@ -203,7 +203,9 @@ describe("left-sidebar row hitbox (GH #468)", () => {
       expect(favorites().map((f) => f.name)).toEqual(["Beta", "Alpha", "Gamma"]);
       // The click the browser synthesizes on the grabbed row after the drop must
       // not navigate. This is the assertion the full-row link depends on.
+      const read = vi.spyOn(backend(), "getPage");
       clickRow(rows()[0]!);
+      expect(read).not.toHaveBeenCalled();
       expect(current().route()).toMatchObject({ kind: "journals" });
     } finally {
       dispose();

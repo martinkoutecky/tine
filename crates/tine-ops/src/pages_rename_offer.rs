@@ -575,6 +575,9 @@ fn contested(graph: &tine_store::WholeGraph, name: String, files: Vec<String>) -
 /// [`super::rename_or_merge_page`] with the user's answer to the rename question
 /// ([`rename_offer`]) as a [`RenameChoice`]. Planner, file-context, check and
 /// realization refusals retain their types inside the returned I/O error.
+/// `unsaved_keys` names window drafts by host key. Admission protects each
+/// key, its current entry and any participant whose path equals the key.
+#[allow(clippy::too_many_arguments)]
 pub fn rename_page_as(
     store: &Store,
     host: &PageHost,
@@ -583,6 +586,7 @@ pub fn rename_page_as(
     expected_path: Option<&str>,
     choice: RenameChoice<'_>,
     unsaved_paths: &[String],
+    unsaved_keys: &[String],
 ) -> io::Result<RenameReport> {
     rename_page_after_inventory(
         store,
@@ -592,6 +596,7 @@ pub fn rename_page_as(
         expected_path,
         choice,
         unsaved_paths,
+        unsaved_keys,
         #[cfg(test)]
         || {},
     )

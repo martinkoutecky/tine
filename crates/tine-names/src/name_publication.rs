@@ -457,6 +457,11 @@ pub enum Install {
 }
 
 impl NameIndex {
+    /// The held snapshot's answer to written text; `None` before a snapshot.
+    pub fn resolve_written(&self, text: &str) -> Option<crate::WrittenTarget> {
+        Some(crate::resolve_written(self.claims.as_ref()?, text))
+    }
+
     pub fn new(binding: u64) -> Self {
         Self {
             binding,

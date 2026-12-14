@@ -194,6 +194,59 @@ fn opening_file(
     }
 }
 
+/// What written text opens: the identity (`day:<n>` or `page:<key>`), the
+/// file or proposed path, the shown title, the kind and the day.
+#[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WrittenTarget {
+    pub identity: String,
+    pub existing: bool,
+    pub path: PageId,
+    pub title: String,
+    pub kind: PageKind,
+    pub day: Option<i64>,
+}
+
+/// What written text opens, presented from the one selection
+/// (`resolve_lookup`, CM 2.1 to 2.3): O(the name's buckets and alias
+/// declarers), no I/O. `kind` is the file's kind when a file opens.
+fn resolve_written(read: &NameClaims, text: &str) -> WrittenTarget {
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::written_name_request();
+    let lookup = claims::written_lookup(&read.format, text);
+    let (name, day) = (lookup.name.to_string(), lookup.day);
+    let answer = resolve_lookup(read, lookup, text);
+    let entry = answer
+        .page_owner()
+        .and_then(|id| read.claimant_at(&read.root.join(id.as_str())));
+    let (title, day, kind) = entry
+        .map_or((name, day, PageKind::from_journal(day.is_some())), |e| {
+            (e.name.clone(), e.date_key, e.kind)
+        });
+    let identity = day.map_or_else(
+        || format!("page:{}", page_key(&title)),
+        |day| format!("day:{day}"),
+    );
+    let (existing, path) = match answer {
+        Resolved::Absent { id } => (false, id),
+        found => (
+            true,
+            found
+                .page_owner()
+                .cloned()
+                .expect("a found answer has an owner"),
+        ),
+    };
+    WrittenTarget {
+        identity,
+        existing,
+        path,
+        title,
+        kind,
+        day,
+    }
+}
+
 /// The answer to a named lookup: its claimants, else (except for a non-date
 /// journal request) its alias declarers, else the file it is created as.
 fn resolve_lookup(read: &NameClaims, lookup: ClaimLookup<'_>, name: &str) -> Resolved {

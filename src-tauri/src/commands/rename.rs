@@ -42,15 +42,16 @@ fn window_offer(
 /// `save_first`: explicitly save this exact page normally before the request;
 /// failure stops the sequence. Cost: that one save, then the existing rename.
 #[tine_interface::command]
-pub(crate) async fn rename_page(
+pub(crate) async fn rename_page<R: tauri::Runtime>(
     old: String,
     new: String,
     expected_path: Option<String>,
     merge_into: Option<String>,
     unsaved_paths: Option<Vec<String>>,
     save_first: Option<String>,
-    app: tauri::AppHandle,
-    state: GraphContext<'_>,
+    unsaved_keys: Option<Vec<String>>,
+    app: tauri::AppHandle<R>,
+    state: GraphContext<'_, R>,
 ) -> Result<tine_ops::pages::RenameReport, RewriteError> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -86,6 +87,7 @@ pub(crate) async fn rename_page(
                     expected_path.as_deref(),
                     choice,
                     unsaved_paths.as_deref().unwrap_or_default(),
+                    unsaved_keys.as_deref().unwrap_or_default(),
                 ))
             },
         )

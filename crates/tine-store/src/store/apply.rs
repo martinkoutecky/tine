@@ -16,7 +16,7 @@ pub(crate) struct Landing<'s> {
     own: Vec<Landed>,
     outside: Vec<Landed>,
     observations: PublishedObservations,
-    outside_observed: bool,
+    outside_observations: PublishedObservations,
     move_paths: Option<&'s [&'s FileId]>,
 }
 
@@ -29,7 +29,7 @@ impl<'s> Landing<'s> {
             own: Vec::new(),
             outside: Vec::new(),
             observations: PublishedObservations::default(),
-            outside_observed: false,
+            outside_observations: PublishedObservations::default(),
             move_paths: None,
         }
     }
@@ -79,6 +79,16 @@ impl Writing<'_> {
         // The owner's bytes and the derived row move in one critical section (G).
         let owned = graph.publish_owned(key, bytes.clone(), document);
         let stamps = stamp.map(|stamp| (id.clone(), stamp)).into_iter().collect();
+        // A known removal goes through the deferred publication. An
+        // uncached absence has no change to publish but can retire a day.
+        let first =
+            pending && own.is_none() && deferred.is_none() && kind != Some(ChangeKind::Removed);
+        if first && (kind.is_some() || !known) {
+            let day = matches!(&owned, Ok(Some(entry)) if entry.kind == PageKind::Journal);
+            if store.changes.listing_may_change(&id, None, day) {
+                store.changes.refresh_journal_names();
+            }
+        }
         let Some(kind) = kind else {
             graph.transaction_clear_page_marker(&path);
             let raced = store.watch.note_own_observed(&[(id, rev.clone())], &stamps);
@@ -87,41 +97,31 @@ impl Writing<'_> {
         };
         // The holder takes its mark after installing the owner's row.
         let mut landing = self.landing();
-        let entry = match owned {
-            Ok(entry) => entry,
-            Err(()) => graph.transaction_publish_page_inner(
-                &path,
-                now,
-                document,
-                kind != ChangeKind::Modified,
-            ),
-        };
-        // Before the first view the launch pass announces what changed since
-        // open. An owner's first reading defers and declines a checkpoint.
-        if pending && own.is_none() && now.is_some() && deferred.is_none() {
+        let held = owned.is_ok();
+        let entry = owned.unwrap_or_else(|()| {
+            graph.transaction_publish_page_inner(&path, now, document, kind != ChangeKind::Modified)
+        });
+        if first {
             graph.publication_moved(landing.mark, || vec![path]);
             store.defer_retired();
-            if kind == ChangeKind::Created
-                && tine_config::layout::contains(&graph.current_config().journals_dir, id.as_str())
-            {
-                store.refresh_journal_names();
-            }
             let raced = store.watch.note_own_observed(&[(id, rev.clone())], &stamps);
             store.watch.reconcile_raced(&raced);
             return Ok(rev);
         }
-        landing.observations.stamps = stamps;
-        landing.observations.writer_session = writer_session;
         let landed = (id.clone(), kind, rev.clone());
-        if own.is_some() {
+        let observations = if own.is_some() {
             if let Some(entry) = entry {
                 landing.observations.entries.insert(id, entry);
             }
             landing.own.push(landed);
+            &mut landing.observations
         } else {
             landing.outside.push(landed);
-            landing.outside_observed = true;
-        }
+            &mut landing.outside_observations
+        };
+        observations.stamps = stamps;
+        observations.writer_session = writer_session;
+        observations.held_presence = held && kind.presence_changed();
         landing.publish(false);
         Ok(rev)
     }
@@ -164,10 +164,11 @@ impl<'s> Landing<'s> {
             _ => ChangeKind::Modified,
         };
         let landed = (id.clone(), kind, now.map(FileRev::from_bytes));
-        match origin {
-            Origin::Own => self.own.push(landed),
-            Origin::External => self.outside.push(landed),
-        }
+        let (files, observations) = match origin {
+            Origin::Own => (&mut self.own, &mut self.observations),
+            Origin::External => (&mut self.outside, &mut self.outside_observations),
+        };
+        files.push(landed);
         if !page {
             return;
         }
@@ -175,6 +176,7 @@ impl<'s> Landing<'s> {
         let owned = graph
             .held_key(path)
             .and_then(|key| graph.publish_owned(&key, now.map(Arc::from), None).ok());
+        observations.held_presence |= owned.is_some() && kind.presence_changed();
         let entry = match owned {
             Some(entry) => entry,
             None => {
@@ -196,7 +198,7 @@ impl<'s> Landing<'s> {
             own,
             outside,
             observations,
-            outside_observed,
+            outside_observations,
             move_paths,
         } = self;
         if !own.is_empty() || !outside.is_empty() {
@@ -212,15 +214,8 @@ impl<'s> Landing<'s> {
         }
         let mut rev = store.changes.rev();
         let mut change = None;
-        // A holder's outside observation carries its stamp and session.
-        // A writer's surviving outside files have their own publication.
-        let (own_observations, outside_observations) = if outside_observed {
-            (PublishedObservations::default(), observations)
-        } else {
-            (observations, PublishedObservations::default())
-        };
         if always_own || !own.is_empty() {
-            (rev, change) = store.publish_own(own, own_observations);
+            (rev, change) = store.publish_own(own, observations);
         }
         if !outside.is_empty() {
             rev = store

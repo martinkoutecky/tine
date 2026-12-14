@@ -256,10 +256,10 @@ class TauriBackend extends NativePassThrough implements Backend {
   registerQuerySubscription(subscription: string, request: QuerySubscription | null, bindingGeneration: number) {
     return this.call("register_query_subscription", { subscription, request }, bindingGeneration);
   }
-  renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string) {
+  renamePage(old: string, next: string, _kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string, unsavedKeys?: string[]) {
     dropDisplayedFor({ name: old });
     if (mergeInto) dropDisplayedFor({ name: mergeInto });
-    return this.call("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst });
+    return this.call("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst, unsavedKeys });
   }
   publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments = true) {
     return this.call("publish_live", { destination, name, allPages, sheets, includeComments });

@@ -73,11 +73,11 @@ export async function renamePageOnDisk(
     // Delayed intents now fail pageWritable even if they started before this.
     endEdit("graph-switch");
     const prepared = await unsavedPathsFor(from, to);
-    if (!Array.isArray(prepared)) return prepared;
+    if (prepared === "stale" || "unsaved" in prepared) return prepared;
     if (!owner()) return "stale";
     let result;
     try {
-      result = await writeOwned(owner, backend().renamePage(from, to, "rename-page", target?.path ?? target?.expectedPath, mergeInto, prepared, ...(saveFirst ? [saveFirst] : [])));
+      result = await writeOwned(owner, backend().renamePage(from, to, "rename-page", target?.path ?? target?.expectedPath, mergeInto, prepared.paths, saveFirst, prepared.keys));
     } catch (error) {
       if (!owner() && !showRewriteRefusal(error)) pushToast(msg("graph-rewrite-rename-failed", { error: String(error) }), "error");
       throw error;
@@ -180,18 +180,21 @@ export function followRename(renamed: readonly RenamedPage[]): PageFollower {
  * rename would rewrite (a reference that exists only in memory would be
  * missed). Whether it would is the backend's own rename answer
  * (`renameWouldChange`, one IPC per stuck page), never a frontend re-reading:
- * prose that merely contains the name does not count. Those refuse; every
- * other stuck page's file is returned for the backend to leave alone; unknown
- * host debt refuses; a graph switch during the ask answers "stale". O(stuck pages' blocks) after the flush. */
-async function unsavedPathsFor(from: string, to: string): Promise<string[] | { unsaved: string; mentions: boolean } | "stale"> {
-  if (await flushAll()) return [];
+ * prose that merely contains the name does not count. Those refuse; for every
+ * other stuck page the backend is handed the file its text was loaded from and
+ * the host key it is held under, and leaves both alone: the host refuses, at
+ * the rename's admission, to write the entry of such a key wherever its file
+ * is then. Unknown host debt refuses; a graph switch during the ask answers
+ * "stale". O(stuck pages' blocks) after the flush. */
+async function unsavedPathsFor(from: string, to: string): Promise<{ paths: string[]; keys: string[] } | { unsaved: string; mentions: boolean } | "stale"> {
+  const paths: string[] = [], keys: string[] = [];
+  if (await flushAll()) return { paths, keys };
   const owner = bindingOwner();
   const renamed = pageIdentityKey(from);
   const rewritten = (name: string) => {
     const key = pageIdentityKey(name);
     return key === renamed || key.startsWith(`${renamed}/`);
   };
-  const paths: string[] = [];
   const unpublished = await unpublishedPages();
   // The host could not say what it owes (stale binding, stopped host): any
   // page may be unsaved, so the rename refuses.
@@ -206,10 +209,11 @@ async function unsavedPathsFor(from: string, to: string): Promise<string[] | { u
       if (answer.kind === "stale") return "stale";
       if (answer.value.some(Boolean)) return { unsaved: name, mentions: true };
     }
-    const path = loadedPage(name)?.id ?? key;
+    const path = loadedPage(name)?.id;
     if (path) paths.push(path);
+    if (key) keys.push(key);
   }
-  return paths;
+  return { paths, keys };
 }
 
 /** Everything a loaded page holds in memory: its header and every block. */

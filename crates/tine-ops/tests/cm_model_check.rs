@@ -44,7 +44,16 @@ fn tag_rename_preserves_the_surrounding_parse() {
                 );
                 let app_data = tempfile::tempdir().unwrap();
                 let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-                match rename_page_as(&store, &host, "Old", name, None, RenameChoice::Rename, &[]) {
+                match rename_page_as(
+                    &store,
+                    &host,
+                    "Old",
+                    name,
+                    None,
+                    RenameChoice::Rename,
+                    &[],
+                    &[],
+                ) {
                     Ok(report) => {
                         let actual = fs::read_to_string(root.join(&referrer)).unwrap();
                         let expected = body.replace("#Old", &format!("#[[{name}]]"));
@@ -107,7 +116,7 @@ fn macro_tags_decide_nesting_before_selecting_links() {
                         let case = format!(
                             "org={org}, {macro_name}, {argument}, merge={merge}, eol={eol:?}"
                         );
-                        match rename_page_as(&store, &host, old, "New", None, choice, &[]) {
+                        match rename_page_as(&store, &host, old, "New", None, choice, &[], &[]) {
                             Ok(report) => {
                                 let actual = fs::read_to_string(root.join(&ref_path)).unwrap();
                                 let survivor = fs::read_to_string(root.join(&target_path)).unwrap();
@@ -208,7 +217,7 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                     } else {
                         RenameChoice::Rename
                     };
-                    match rename_page_as(&store, &host, "a [[X]]", to, None, choice, &[]) {
+                    match rename_page_as(&store, &host, "a [[X]]", to, None, choice, &[], &[]) {
                         Ok(report) => {
                             let actual = fs::read_to_string(root.join(path)).unwrap();
                             if org {
@@ -248,6 +257,7 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                                     "Final",
                                     None,
                                     RenameChoice::Rename,
+                                    &[],
                                     &[],
                                 )
                                 .unwrap();
@@ -345,7 +355,7 @@ fn macro_property_and_query_readings_keep_their_own_context() {
 fn nested_rename(store: &Arc<Store>, old: &str, new: &str) -> tine_ops::pages::RenameReport {
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(store, app_data.path()).unwrap();
-    rename_page_as(store, &host, old, new, None, RenameChoice::Rename, &[])
+    rename_page_as(store, &host, old, new, None, RenameChoice::Rename, &[], &[])
         .unwrap_or_else(|e| panic!("{old:?} -> {new:?}: {e}"))
 }
 
@@ -393,14 +403,22 @@ fn nested_names_are_left_and_reported_by_the_transaction() {
             );
             let app_data = tempfile::tempdir().unwrap();
             let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-            let report =
-                match rename_page_as(&store, &host, old, "New", None, RenameChoice::Rename, &[]) {
-                    Ok(report) => report,
-                    Err(error) => {
-                        failures.push(format!("{before:?}: refused: {error}"));
-                        continue;
-                    }
-                };
+            let report = match rename_page_as(
+                &store,
+                &host,
+                old,
+                "New",
+                None,
+                RenameChoice::Rename,
+                &[],
+                &[],
+            ) {
+                Ok(report) => report,
+                Err(error) => {
+                    failures.push(format!("{before:?}: refused: {error}"));
+                    continue;
+                }
+            };
             let expected = if ordinary {
                 format!("{prefix}{body}\n{prefix}[[New]]\n")
             } else {
@@ -484,7 +502,16 @@ fn escaped_names_can_be_renamed_again_by_the_transaction() {
         );
         let app_data = tempfile::tempdir().unwrap();
         let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-        match rename_page_as(&store, &host, old, "Final", None, RenameChoice::Rename, &[]) {
+        match rename_page_as(
+            &store,
+            &host,
+            old,
+            "Final",
+            None,
+            RenameChoice::Rename,
+            &[],
+            &[],
+        ) {
             Ok(report) => {
                 let actual = fs::read_to_string(root.join("pages/r.md")).unwrap();
                 if actual != after || !report.site_exceptions.is_empty() {
@@ -595,6 +622,7 @@ fn nested_sites_in_a_merge_referrer_and_source_are_left_and_reported() {
             "New",
             None,
             RenameChoice::MergeInto(target_path),
+            &[],
             &[],
         )
         .unwrap();
@@ -993,7 +1021,16 @@ fn label_spellings(prefix: &str, suffix: &str, org: bool) {
         );
         let app_data = tempfile::tempdir().unwrap();
         let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-        match rename_page_as(&store, &host, "Old", to, None, RenameChoice::Rename, &[]) {
+        match rename_page_as(
+            &store,
+            &host,
+            "Old",
+            to,
+            None,
+            RenameChoice::Rename,
+            &[],
+            &[],
+        ) {
             Err(error) => failures.push(format!("{before:?} -> {to:?}: {error}")),
             Ok(report) => {
                 let spelling = if org
@@ -1103,6 +1140,7 @@ fn unspellable_labels_are_left_and_reported_by_the_transaction() {
             None,
             RenameChoice::Rename,
             &[],
+            &[],
         )
         .unwrap();
         assert!(root.join("pages/New.md").exists());
@@ -1211,8 +1249,17 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
         );
         let app_data = tempfile::tempdir().unwrap();
         let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-        let report =
-            rename_page_as(&store, &host, "Old", to, None, RenameChoice::Rename, &[]).unwrap();
+        let report = rename_page_as(
+            &store,
+            &host,
+            "Old",
+            to,
+            None,
+            RenameChoice::Rename,
+            &[],
+            &[],
+        )
+        .unwrap();
         assert_eq!(report.outcome, RenameOutcome::Renamed);
         assert_eq!(
             fs::read_to_string(root.join(path)).unwrap(),
@@ -1278,8 +1325,17 @@ fn an_unspellable_macro_link_is_reported_as_a_macro_argument() {
     );
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-    let report =
-        rename_page_as(&store, &host, "Old", "a:b", None, RenameChoice::Rename, &[]).unwrap();
+    let report = rename_page_as(
+        &store,
+        &host,
+        "Old",
+        "a:b",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    )
+    .unwrap();
     assert_eq!(
         fs::read_to_string(root.join("pages/r.org")).unwrap(),
         before
@@ -1322,8 +1378,17 @@ fn macro_file_labels_share_the_name_run_and_keep_the_macro_guard() {
             );
             let app_data = tempfile::tempdir().unwrap();
             let host = tine_store::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-            let report =
-                rename_page_as(&store, &host, "Old", to, None, RenameChoice::Rename, &[]).unwrap();
+            let report = rename_page_as(
+                &store,
+                &host,
+                "Old",
+                to,
+                None,
+                RenameChoice::Rename,
+                &[],
+                &[],
+            )
+            .unwrap();
             assert_eq!(fs::read_to_string(root.join(path)).unwrap(), expected);
             assert_eq!(report.site_exceptions.len(), exceptions);
             for site in &report.site_exceptions {

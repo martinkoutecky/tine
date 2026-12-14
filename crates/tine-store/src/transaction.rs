@@ -1938,3 +1938,291 @@ impl<'a> PagePlan<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod day_index_tests {
+    //! Day listing before the first view, including the private engine commit.
+    use super::*;
+    use crate::model::{
+        entry_identity::{LISTINGS, SAME_FILE_CALLS},
+        GRAPH_PREAMBLE_READS,
+    };
+    use crate::{model::GRAPH_LIST_CALLS, Day};
+    use std::time::{Duration, SystemTime};
+    use tine_files::path_identity::CANONICALIZATIONS;
+
+    const DAY: Day = Day(20261214);
+    const DATE: &str = "pages/2026_12_14.md";
+    const PROPOSAL: &str = "journals/2026_12_14.md";
+    const PAUSE: &str = ".tine-test-pause-load";
+
+    fn write(path: &Path, bytes: &[u8]) {
+        fs::write(path, bytes).unwrap();
+        File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
+    }
+
+    fn paused() -> (tempfile::TempDir, Store) {
+        let dir = tempfile::tempdir().unwrap();
+        for folder in ["pages", "journals"] {
+            fs::create_dir(dir.path().join(folder)).unwrap();
+        }
+        write(&dir.path().join(PAUSE), b"");
+        write(&dir.path().join("pages/A.md"), b"- before\n");
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        store.watch.stop_background_for_test();
+        (dir, store)
+    }
+
+    fn check(store: &Store, winner: Option<&str>) {
+        assert_eq!(
+            store.journal_id(DAY, false).as_str(),
+            winner.unwrap_or(PROPOSAL)
+        );
+        assert_eq!(
+            store.journal_days(),
+            winner.map(|_| DAY).into_iter().collect::<Vec<_>>()
+        );
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Source {
+        Engine,
+        Watcher,
+        Holder,
+        Observation,
+    }
+
+    impl Source {
+        fn publish(self, store: &Store, name: &str, bytes: Option<&[u8]>, walks: usize) {
+            let path = store.graph.root.join(name);
+            let id = FileId::from(name.to_owned());
+            if matches!(self, Self::Engine) && !path.exists() {
+                // Separate the create guard's cold twin discovery from the publication walk.
+                let entry = store.graph.entry_for_path_in(&path, Some("")).unwrap();
+                assert!(store.graph.find_entry(&entry.name, entry.kind).is_none());
+            }
+            GRAPH_LIST_CALLS.with(|calls| calls.set(0));
+            match self {
+                Self::Engine => {
+                    let mut plan = store.page_plan(Some(crate::EditKind::ReplacePage));
+                    match (FileRev::from_file(&path), bytes) {
+                        (Ok(rev), Some(text)) => {
+                            // Page replacement is admitted only for a host plan.
+                            plan.for_host = true;
+                            plan.replace_page_bytes(&PageId::from(name), rev, text.to_vec())
+                        }
+                        (Err(err), Some(text)) if err.kind() == io::ErrorKind::NotFound => {
+                            plan.create(&id, Content::Bytes(text.to_vec()))
+                        }
+                        (Ok(rev), None) => plan.trash(&id, rev, TrashIf::Any),
+                        (Err(err), _) => panic!("{err:?}"),
+                    };
+                    let result = plan.commit_timed(&mut crate::launch_diag::SaveTiming::start(1));
+                    assert!(matches!(result, TxOutcome::Committed { .. }), "{result:?}");
+                }
+                Self::Watcher => {
+                    let _writing = store.writing();
+                    match bytes {
+                        Some(text) => write(&path, text),
+                        None => fs::remove_file(&path).unwrap(),
+                    }
+                    store.watch.reconcile_raced(&[path].into_iter().collect());
+                }
+                Self::Holder | Self::Observation => {
+                    let writing = store.writing();
+                    store.graph.held.spellings().spell(name, name);
+                    writing.hold_current(name.into());
+                    match bytes {
+                        Some(text) => write(&path, text),
+                        None => fs::remove_file(&path).unwrap(),
+                    }
+                    let rev = writing
+                        .land_held(
+                            name,
+                            id,
+                            bytes.map(Arc::from),
+                            (matches!(self, Self::Holder) && bytes.is_none()).then_some(None),
+                            None,
+                            None,
+                        )
+                        .unwrap();
+                    assert_eq!(rev, bytes.map(FileRev::from_bytes));
+                }
+            }
+            if matches!(self, Self::Observation) {
+                check(store, None);
+            }
+            assert_eq!(
+                GRAPH_LIST_CALLS.with(|calls| calls.get()),
+                walks,
+                "{self:?} {name} {bytes:?}"
+            );
+            assert!(store.first_view_pending());
+        }
+    }
+
+    #[test]
+    fn day_listing_before_ready() {
+        for source in [Source::Engine, Source::Watcher, Source::Holder] {
+            for (name, text, winner, remove) in [
+                ("pages/A.md", "- edited\n", None, false),
+                ("pages/Ordinary.md", "- new\n", None, false),
+                (DATE, "- notes\n", Some(DATE), false),
+                (DATE, "title:: Ordinary\n\n- notes\n", None, false),
+                (DATE, "- notes\n", Some(DATE), true),
+                (
+                    "pages/Held.md",
+                    "title:: 2026-12-14\n\n- notes\n",
+                    Some("pages/Held.md"),
+                    false,
+                ),
+            ] {
+                if name == "pages/Held.md" && !matches!(source, Source::Holder) {
+                    continue;
+                }
+                let (dir, store) = paused();
+                let walks = usize::from(name == DATE || winner.is_some());
+                source.publish(&store, name, Some(text.as_bytes()), walks);
+                check(&store, winner);
+                if matches!(source, Source::Holder) {
+                    source.publish(&store, name, Some(text.as_bytes()), walks);
+                    check(&store, winner);
+                }
+                if remove {
+                    source.publish(&store, name, None, 1);
+                    check(&store, None);
+                }
+                fs::remove_file(dir.path().join(PAUSE)).unwrap();
+                assert!(store.whole_graph().is_ok());
+                check(&store, if remove { None } else { winner });
+                store.close();
+            }
+        }
+    }
+
+    #[test]
+    fn day_listing_before_ready_withdraws_held_winner() {
+        let name = "pages/Held.md";
+        for next in [
+            Some("title:: Ordinary\n\n- notes\n"),
+            Some("- notes\n"),
+            Some("title:: Another name\n\n- notes\n"),
+            None,
+        ] {
+            let (dir, store) = paused();
+            Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
+            check(&store, Some(name));
+            GRAPH_PREAMBLE_READS.set(0);
+            Source::Observation.publish(&store, name, next.map(str::as_bytes), 1);
+            assert_eq!(GRAPH_PREAMBLE_READS.get(), 0);
+            assert!(store
+                .admit_journal_proposal(DAY, &PageId::from(PROPOSAL))
+                .unwrap()
+                .is_some());
+            fs::remove_file(dir.path().join(PAUSE)).unwrap();
+            assert!(store.whole_graph().is_ok());
+            check(&store, None);
+            store.close();
+        }
+    }
+
+    #[test]
+    fn day_listing_before_ready_unrelated_batch() {
+        let (_dir, store) = paused();
+        Source::Holder.publish(&store, "pages/Held.md", Some(b"- held\n"), 0);
+        let counters = [
+            &CANONICALIZATIONS,
+            &LISTINGS,
+            &SAME_FILE_CALLS,
+            &GRAPH_PREAMBLE_READS,
+            &GRAPH_LIST_CALLS,
+        ];
+        for count in [1, 8] {
+            let paths = (0..count)
+                .map(|i| {
+                    let path = store.graph.root.join(format!("pages/other{count}-{i}.md"));
+                    write(&path, b"- other\n");
+                    path
+                })
+                .collect();
+            let _writing = store.writing();
+            for counter in counters {
+                counter.set(0);
+            }
+            store.watch.reconcile_raced(&paths);
+            // One root/parent pair per pass for held identity. The rest
+            // belongs to the watcher's file checks, ten per path.
+            assert_eq!(
+                counters.map(|counter| counter.get()),
+                [10 * count + 2, 0, 0, 0, 0],
+                "{count}"
+            );
+        }
+        // Isolate deferral from reconciliation, including a folded leaf
+        // collision whose identity the watcher already settled.
+        {
+            let _writing = store.writing();
+            let files = ["pages/held.md", "pages/elsewhere.md"].map(|name| {
+                (
+                    FileId::from(name.to_owned()),
+                    crate::ChangeKind::Removed,
+                    None,
+                )
+            });
+            for counter in counters {
+                counter.set(0);
+            }
+            store.changes.defer_publication(
+                crate::Origin::External,
+                files.into(),
+                Default::default(),
+                None,
+            );
+            assert_eq!(counters.map(|counter| counter.get()), [0; 5]);
+        }
+        store.close();
+    }
+
+    #[test]
+    fn day_listing_miss_does_not_admit_a_second_file() {
+        let (dir, store) = paused();
+        let id = PageId::from(PROPOSAL);
+        let proposal = store.admit_journal_proposal(DAY, &id).unwrap().unwrap();
+        write(&dir.path().join(DATE), b"- outside\n");
+        check(&store, None);
+        assert!(store.admit_journal_proposal(DAY, &id).unwrap().is_none());
+        assert_eq!(
+            store.check_journal_create(&proposal, &id).unwrap(),
+            Some(PageId::from(DATE))
+        );
+        assert!(store.first_view_pending());
+        assert_eq!(
+            fs::read_dir(dir.path().join("journals")).unwrap().count(),
+            0
+        );
+        store.close();
+    }
+
+    #[test]
+    fn day_listing_removal_of_a_released_title_day() {
+        for source in [Source::Watcher, Source::Engine] {
+            let (dir, store) = paused();
+            let name = "pages/Held.md";
+            Source::Holder.publish(&store, name, Some(b"title:: 2026-12-14\n\n- notes\n"), 1);
+            store.writing().release_hold(name);
+            check(&store, Some(name));
+            // Neither the folder nor the stem identifies this removed winner.
+            source.publish(&store, name, None, 1);
+            check(&store, None);
+            fs::remove_file(dir.path().join(PAUSE)).unwrap();
+            assert!(store.whole_graph().is_ok());
+            check(&store, None);
+            store.close();
+        }
+    }
+}

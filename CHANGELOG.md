@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Opening a favorite follows its saved name, including journal dates and aliases. Page embeds show live journal edits, and **Open source** opens the file shown in the embed.
 - When a block appears twice, Find highlights and scrolls to the same copy. If the match moves, Replace asks you to check it and try again. Replace All skips rows that have disappeared (GH #208).
 - In a grid cell, Enter inserts a line break inside display math. When Enter splits at an existing line break, the break becomes the boundary between the cell and its new child (GH #361).
 - Filling a `Due Date` cell on a row without that property writes `due-date` in Markdown and Org. The sheet shows the value under `Due Date`, and edits to an existing property keep its spelling.
@@ -39,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ### Fixed
 - Mobile shares stay in the inbox until Tine confirms its own save included them, including shares saved as page properties (GH #608).
 - Quick Capture now confirms a successful retry when the capture consists entirely of page properties (W-document 5r2).
+- Renaming a page now stops if it would rewrite a referring page with unsaved edits after its file changed spelling (REG-RENAME-UNSENT-KEY).
 - Markdown links such as `../assets/doc.pdf?x=1#page=2` open the PDF at page 2. Links on annotation pages keep literal `#` and `?` in PDF filenames (UI-MARKDOWN-ASSET-TAIL).
 - With a PDF focused, Ctrl/Cmd plus, minus and zero zoom or reset the document while keeping the interface at its current size (UI-ROUTED-PDF-ZOOM).
 - When Enter splits a block, it uses the visible caret even if saving has moved property rows above the body (GH #874).

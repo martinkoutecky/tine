@@ -20,14 +20,14 @@ import { PageRef } from "./inline";
 import { styleKnobValues } from "../styleKnobs";
 import { PeekContext } from "./PeekPopup";
 import { RefBlocks } from "./RefBlocks";
-import type { PageKind, RefGroup } from "../types";
+import type { RefGroup } from "../types";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
 import { t } from "../i18n";
 import type { Span } from "./ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget } from "../navigation";
-import { blockPageTarget, pageTarget as routePageTarget } from "../routeTypes";
+import { blockPageTarget, file, pageTarget as routePageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 
@@ -77,11 +77,11 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (pageName) {
       // Backend miss → the virtual in-app Guide, matched by bare title (the embed
       // carries no source context to remap the name). No-op for real graphs.
-      const result = await readOwned(graphOwner(), backend().getPage(pageName, "page"));
+      const result = await readOwned(graphOwner(), backend().getPage(pageName));
       if (result.kind === "stale") return undefined;
       const p = result.value ?? resolveGuidePageDto(pageName);
       setAnsweredPage(p?.name);
-      return { rev: "0", answer: p ? { page: p.name, kind: "page" as PageKind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null };
+      return { rev: "0", answer: p ? { page: p.name, kind: p.kind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null };
     }
     return { rev: "0", answer: null };
   }, (value, id) => !!value && blocksContainEdit(value.blocks, id), () => true, false,
@@ -102,7 +102,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
     if (!e) return null;
     const uuid = blockTarget();
     const ref = uuid ? blockRefTarget(uuid, e) : null;
-    return ref ? blockPageTarget(ref, ref.uuid) : routePageTarget({ name: e.page, pageKind: e.kind });
+    return ref ? blockPageTarget(ref, ref.uuid) : e.path ? file(e.path, e.page, e.kind) : routePageTarget({ name: e.page, pageKind: e.kind });
   };
   const sourceTrail = () => {
     const e = embedded();

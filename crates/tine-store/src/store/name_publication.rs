@@ -127,6 +127,118 @@ mod tests {
     }
 
     #[test]
+    fn written_snapshot_matches_the_selected_file_or_requested_proposal() {
+        use tine_names::{IndexedEntries, Inventory, Request, Resolved};
+        for (title, stem) in [
+            ("MMM do, yyyy", "yyyy_MM_dd"),
+            ("yyyy-MM-dd", "yyyy_MM_dd"),
+            ("dd-MM-yyyy", "dd-MM-yyyy"),
+            ("yyyy_dd_MM", "yyyy_MM_dd"),
+            ("EEEE, dd.MM.yyyy", "yyyy_MM_dd"),
+            ("yyyy-MM", "yyyy_MM_dd"),
+        ] {
+            let config = format!(
+                r#"{{:journal/page-title-format "{title}" :journal/file-name-format "{stem}"}}"#
+            );
+            let format = JournalFormat::new(Some(stem), Some(title));
+            let date = JournalDate::from_file_stem("2026_11_04").unwrap();
+            let file = format.file_stem(date);
+            let label = format.title(date);
+            let sixth = format.title(date.add_days(2));
+            let journal = format!("journals/{file}.md");
+            let duplicate = format!("journals/{file}.org");
+            for copies in 0..=2 {
+                let mut files: Vec<(&str, &[u8])> = vec![
+                    ("logseq/config.edn", config.as_bytes()),
+                    ("pages/Foo.md", b"- Foo"),
+                    ("pages/Owner.md", b"alias:: Al, [[2026-11-07]]\n\n- Owner"),
+                    ("pages/A.md", b"- Parent"),
+                    ("pages/A%2FB.md", b"- Child"),
+                    ("pages/Über.md", b"- Case"),
+                    ("pages/Café.md", b"- Unicode"),
+                    ("pages/Date title.md", b"title:: 2026-11-06\n\n- Date"),
+                    ("journals/Exports.md", b"- Undated"),
+                ];
+                if copies > 0 {
+                    files.push((&journal, b"alias:: Journal Alias\n\n- Journal"));
+                }
+                if copies == 2 {
+                    files.push((&duplicate, b"* Duplicate"));
+                }
+                let view = graph(&files);
+                let native = &*view._snapshot;
+                let mut index = NameIndex::new(7);
+                assert_eq!(index.resolve_written("Foo"), None);
+                assert_eq!(index.load(snapshot(&view)), Install::Applied);
+                for name in [
+                    "Foo",
+                    "Owner",
+                    "Exports",
+                    "Missing",
+                    "über",
+                    "Café",
+                    "Cafe\u{301}",
+                    "Al",
+                    "Journal Alias",
+                    "2026-11-07",
+                    "A/B",
+                    "A",
+                    &label,
+                    &file,
+                    "2026-11-04",
+                    "Nov 4th, 2026",
+                    "2026-11-4",
+                    "Date title",
+                    "2026-11-06",
+                    "Nov 6th, 2026",
+                    "2026-11-6",
+                    &sixth,
+                    "yyyy-MM",
+                ] {
+                    for text in [
+                        name.to_owned(),
+                        name.to_lowercase(),
+                        format!(" {name} "),
+                        format!("/{name}/"),
+                    ] {
+                        let (answer, requested) = Inventory::Captured(&native.names, None)
+                            .resolve(Request::Written(&text))
+                            .into_named()
+                            .unwrap();
+                        let before = tine_base::cost_counters::name_work().0;
+                        let result = index.resolve_written(&text).unwrap();
+                        assert_eq!(tine_base::cost_counters::name_work().0 - before, 1);
+                        let (expected, kind, day) = if let Resolved::Absent { id, .. } = answer {
+                            assert!(!result.existing);
+                            assert_eq!(result.path, id);
+                            let name = requested.map_or_else(
+                                || text.trim().to_owned(),
+                                |d| native.journal_format.title(JournalDate::from_ordinal(d)),
+                            );
+                            (name, PageKind::from_journal(requested.is_some()), requested)
+                        } else {
+                            let id = answer.page_owner().unwrap();
+                            assert!(result.existing);
+                            assert_eq!(&result.path, id);
+                            let entry = native.by_file(id).unwrap();
+                            (entry.name.clone(), entry.kind, entry.date_key)
+                        };
+                        let identity = day.map_or_else(
+                            || format!("page:{}", page_key(&expected)),
+                            |d| format!("day:{d}"),
+                        );
+                        assert_eq!(
+                            (result.title, result.kind, result.day, result.identity),
+                            (expected, kind, day, identity),
+                            "{text:?} / {title}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn published_name_inputs_match_the_held_resolver_after_edits() {
         let probes = [
             "Alpha",

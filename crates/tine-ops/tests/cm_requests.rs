@@ -114,6 +114,7 @@ fn remaining_rewrite_refusals_keep_context_and_leave_files_unchanged() {
             None,
             RenameChoice::MergeInto("pages/missing.md"),
             &[],
+            &[],
         )
         .unwrap_err();
         assert_eq!(
@@ -129,6 +130,7 @@ fn remaining_rewrite_refusals_keep_context_and_leave_files_unchanged() {
             "C",
             Some("pages/missing.md"),
             RenameChoice::Rename,
+            &[],
             &[],
         )
         .unwrap_err();
@@ -734,7 +736,16 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
         std::thread::yield_now();
     }
     tine_base::cost_counters::reset();
-    let report = rename_page_as(&store, &host, "Foo", "Foo", None, RenameChoice::Rename, &[]);
+    let report = rename_page_as(
+        &store,
+        &host,
+        "Foo",
+        "Foo",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    );
     let unchanged = tine_base::cost_counters::snapshot();
     assert_eq!(report.unwrap().outcome, RenameOutcome::Unchanged);
     assert_eq!(
@@ -745,7 +756,16 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
     assert_eq!(snapshot(&root), before);
     // The control: a refusal is decided on a walked view, which lists.
     tine_base::cost_counters::reset();
-    let refused = rename_page_as(&store, &host, "Ghost", "X", None, RenameChoice::Rename, &[]);
+    let refused = rename_page_as(
+        &store,
+        &host,
+        "Ghost",
+        "X",
+        None,
+        RenameChoice::Rename,
+        &[],
+        &[],
+    );
     assert!(refused.is_err());
     let walked = tine_base::cost_counters::snapshot();
     assert!(walked.listing_stamps > 0, "a walk lists: {walked:?}");

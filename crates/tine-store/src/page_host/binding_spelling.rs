@@ -155,6 +155,7 @@ impl PageHost {
         let keys = participants.keys().cloned().collect();
         let view = op.view.clone();
         let inputs = op.inputs.clone();
+        let unsent = op.unsent.clone();
         let expected = op.pages.clone();
         let store = self.store.clone();
         let deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
@@ -173,6 +174,9 @@ impl PageHost {
             }
             if !store.view_current(&view) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
+            }
+            if let Some(why) = super::retained::unsent(host, &unsent, &participants) {
+                return Wait::Ready(Err(why));
             }
             if let Some(key) = super::retained::unsaved(host, &keys).next() {
                 return Wait::Ready(Err(ApplyRefusal::Unsaved {

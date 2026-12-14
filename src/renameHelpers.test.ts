@@ -154,7 +154,7 @@ it("use the name for this page removes the alias, then renames to the typed name
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer("own");
   expect(await done).toBe("renamed");
-  expect(rename).toHaveBeenCalledWith("ML notes", "ML", "rename-page", "pages/ML notes.md", undefined, []);
+  expect(rename).toHaveBeenCalledWith("ML notes", "ML", "rename-page", "pages/ML notes.md", undefined, [], undefined, []);
   // The dialog's button is the decision: no second native question.
   expect(confirm).not.toHaveBeenCalled();
 });
@@ -166,7 +166,7 @@ it("the dialog's merge is the ordinary merge into the page the name opens, with 
   const done = renameOrMergePage("ML notes", "ML", pageTarget({ name: "ML notes", pageKind: "page", path: "pages/ML notes.md" }));
   await answer({ merge: "pages/Machine Learning.md" });
   expect(await done).toBe("merged");
-  expect(rename).toHaveBeenCalledWith("ML notes", "Machine Learning", "rename-page", "pages/ML notes.md", "pages/Machine Learning.md", []);
+  expect(rename).toHaveBeenCalledWith("ML notes", "Machine Learning", "rename-page", "pages/ML notes.md", "pages/Machine Learning.md", [], undefined, []);
   expect(confirm).not.toHaveBeenCalled();
 });
 
