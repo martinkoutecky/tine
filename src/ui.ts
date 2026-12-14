@@ -1233,11 +1233,9 @@ export function openLightbox(src: string, gallery?: string[]) {
 }
 
 // Expanded audio player overlay (the "Expand" button on an inline audio embed):
-// a dimmed, ~90%-wide panel with a waveform scrubber + skip controls. `url` is the
-// markdown asset URL (resolved to a blob like the inline embed); `name` is the
-// display filename. Null = closed.
+// a dimmed, ~90%-wide panel with a waveform scrubber + skip controls. The source is shared with the inline player. Null = closed.
 export const [audioPlayer, setAudioPlayer] =
-  createSignal<{ url: string; name: string } | null>(null);
+  createSignal<{ source: import("./localTarget").MediaSource; name: string } | null>(null);
 
 export const [switcherOpen, setSwitcherOpen] = createSignal(false);
 export const [switcherPluginBlock, setSwitcherPluginBlock] = createSignal<OwnedPluginBlockSnapshot | null>(null);

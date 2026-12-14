@@ -1,3 +1,4 @@
+import { localTarget, mediaSource } from "../localTarget";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -184,7 +185,7 @@ it("an image macro and audio overlay cannot resolve a custom scheme as an attach
   const read = vi.spyOn(backend(), "readAsset").mockResolvedValue(new Uint8Array([1]));
   const stream = vi.spyOn(backend(), "streamAsset").mockResolvedValue("asset-stream");
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  setAudioPlayer({ url: "foo:assets/voice.mp3", name: "voice" });
+  setAudioPlayer({ source: mediaSource(localTarget({ text: "foo:assets/voice.mp3" }, "md-embed").route), name: "voice" });
   const host = mount(() => <><AstBody raw="{{img foo:assets/photo.png}}" /><AudioOverlay /></>);
   expect(host.querySelector("img")).toBeNull();
   expect.soft(read).not.toHaveBeenCalled();

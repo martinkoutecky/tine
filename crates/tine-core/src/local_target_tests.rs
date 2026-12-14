@@ -27,7 +27,7 @@ fn find<'a>(node: &'a Value, k: &str) -> Option<&'a Value> {
 }
 
 /// The row's destination as production hands it over: the parser's own link
-/// node, the first token of the `img` macro's first argument, or the text.
+/// node, the `img` macro's first argument, or the text.
 fn target_of(row: &Value) -> LocalTarget {
     target_as(row, Origin::parse(row["origin"].as_str().unwrap()).unwrap())
 }
@@ -58,8 +58,7 @@ fn target_as(row: &Value, origin: Origin) -> LocalTarget {
     if origin == Origin::ImgMacro {
         let macro_node = find(&nodes, "macro").unwrap();
         let first = macro_node["args"][0].as_str().unwrap_or("");
-        let url = first.split_whitespace().next().unwrap_or("");
-        return local_target(Destination::Text(url), origin);
+        return local_target(Destination::Text(first), origin);
     }
     match find(&nodes, "link") {
         Some(link) => {
@@ -75,7 +74,7 @@ pub(crate) fn describe(t: &LocalTarget) -> String {
     let route = match t.route() {
         Route::PageRef { name } => format!("page:{name}"),
         Route::BlockRef { id } => format!("block:{id}"),
-        Route::Web => "web".into(),
+        Route::Web { .. } => "web".into(),
         Route::Mail => "mail".into(),
         Route::AppScheme { scheme } => format!("app:{scheme}"),
         Route::Refused => "refused".into(),
@@ -97,10 +96,11 @@ pub(crate) fn describe(t: &LocalTarget) -> String {
     };
     let pdf = match t.pdf() {
         None => String::new(),
-        Some(Pdf::AssetReader { name }) => format!(" pdf=asset:{}", name.as_str()),
-        Some(Pdf::OutsideReader { fallback: None }) => " pdf=outside".into(),
+        Some(Pdf::AssetReader { name, .. }) => format!(" pdf=asset:{}", name.as_str()),
+        Some(Pdf::OutsideReader { fallback: None, .. }) => " pdf=outside".into(),
         Some(Pdf::OutsideReader {
             fallback: Some(name),
+            ..
         }) => format!(" pdf=outside>asset:{}", name.as_str()),
     };
     format!("{route}{pdf}")
@@ -359,9 +359,10 @@ fn liveness_keeps_every_name_any_answerer_gives() {
             names.push((name.as_str().to_owned(), "owner attachment"));
         }
         match owner.pdf() {
-            Some(Pdf::AssetReader { name })
+            Some(Pdf::AssetReader { name, .. })
             | Some(Pdf::OutsideReader {
                 fallback: Some(name),
+                ..
             }) => names.push((name.as_str().to_owned(), "owner pdf")),
             _ => (),
         }
@@ -695,6 +696,13 @@ fn owner_of(url: &Url, origin: Origin) -> String {
 /// the source cannot move it.
 #[test]
 fn complex_destination_is_logseqs_rule() {
+    for suffix in ["3", "search", "page=4"] {
+        let url = parsed(&format!("[[../assets/a.pdf::{suffix}][x]]"), "org");
+        assert_eq!(
+            owner_of(&url, Origin::OrgLink),
+            format!("attachment:a.pdf://:{suffix}")
+        );
+    }
     let cases = [
         (
             "[x](C://docs/note.txt \"see C:docs/note.txt here\")",
@@ -783,5 +791,103 @@ fn complex_destination_reads_the_fields() {
             owner_of(&parsed(a, format), origin),
             owner_of(&parsed(b, format), origin)
         );
+    }
+}
+
+#[test]
+fn repeated_pdf_boundaries_keep_linear_name_bytes() {
+    let kept = |n| {
+        let mut live = HashSet::new();
+        crate::asset_refs::collect_live_asset_refs(
+            &format!("[x](../assets/{}end)", "a.pdf#".repeat(n)),
+            &mut live,
+        );
+        live.iter().map(String::len).sum::<usize>()
+    };
+    let small = kept(200);
+    let large = kept(800);
+    assert!(small > 0 && large <= small * 5, "{small} -> {large}");
+}
+
+#[test]
+fn asset_destination_round_trips() {
+    fn check(name: &str, expected: &str, page: Option<u32>) {
+        let written = asset_destination(name);
+        assert_eq!(pdf_asset_file(&written), name);
+        for origin in [Origin::MdLink, Origin::MdEmbed, Origin::OrgLink] {
+            for (dest, file, number) in [
+                (written.clone(), expected, page),
+                (format!("{written}#page=3"), name, Some(3)),
+            ] {
+                assert_eq!(page_suffix(js_trim(&dest)).1, number);
+                let target = local_target(Destination::Text(&dest), origin);
+                assert_eq!(
+                    target.attachment().map(AssetName::as_str),
+                    Some(file),
+                    "{origin:?} {dest}"
+                );
+                if is_pdf(file) {
+                    assert!(
+                        matches!(target.pdf(),Some(Pdf::AssetReader{page,..}) if *page == number)
+                    );
+                }
+            }
+        }
+    }
+    fn visit(name: &mut String) -> usize {
+        let mut count = 0;
+        if !name.ends_with(' ') && name.split('/').all(|s| !matches!(s, "" | "." | "..")) {
+            check(name, name, None);
+            count += 1;
+        }
+        if name.len() < 5 {
+            for c in "a#?%23./ ".chars() {
+                name.push(c);
+                count += visit(name);
+                name.pop();
+            }
+        }
+        count
+    }
+    assert_eq!(visit(&mut String::new()), 43537);
+    check("a.pdf#page=2", "a.pdf", Some(2));
+    check("a ", "a", None);
+}
+
+#[test]
+fn live_legacy_pdf_prefixes_and_org_images() {
+    assert_eq!(
+        owner_of(&parsed("[[song.ogg?x]]", "org"), Origin::OrgBare),
+        "page:song.ogg?x"
+    );
+    for (dest, name) in [
+        ("part#2.pdf?download=1", "part#2.pdf"),
+        ("part#2.pdf#t=5", "part#2.pdf"),
+        ("a.pdf#x.pdf?y", "a.pdf#x.pdf"),
+        ("a#b.pdf#page=2", "a#b.pdf"),
+        ("x#page=2", "x"),
+    ] {
+        let d = format!("../assets/{dest}");
+        for text in [
+            format!("[x]({d})"),
+            format!("![x]({d})"),
+            format!("[[file:{d}]]"),
+            format!("[[{d}][x]]"),
+            format!("[[{d}]]"),
+            format!("{{{{img {d}}}}}"),
+        ] {
+            assert!(is_live(&text, name), "{text}");
+        }
+    }
+    for (text, name) in [
+        ("[[photo.png?x=1]]", "photo.png"),
+        ("[[photo.png#center]]", "photo.png"),
+        ("[[photo.png?download=paper.pdf]]", "photo.png"),
+        ("[[clip.mp3#t=5]]", "clip.mp3"),
+        ("[[photo.png#page=2]]", "photo.png"),
+        ("Org image [[pic.gif?raw=1]] in prose", "pic.gif"),
+        ("[[sub/photo.png?x=1]]", "photo.png"),
+    ] {
+        assert!(is_live(text, name), "{text}");
     }
 }

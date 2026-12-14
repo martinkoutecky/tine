@@ -137,6 +137,8 @@ fn orphans_and_trash_see_the_file_the_reader_shows() {
         std::fs::create_dir_all(root.join(folder)).unwrap();
     }
     let page = [
+        "- [[photo.png?x=1]]",
+        "- [x](../assets/part#2.pdf?download=1)",
         "- ![x](../ASSETS/upper.png)",
         "- ![x](../assets%5Cbackslash.png)",
         "- ![x](../assets/sub%5Cnested.png)",
@@ -149,6 +151,8 @@ fn orphans_and_trash_see_the_file_the_reader_shows() {
     ];
     std::fs::write(root.join("pages/a.md"), page.join("\n") + "\n").unwrap();
     let shown = [
+        "photo.png",
+        "part#2.pdf",
         "upper.png",
         "backslash.png",
         "macro.png",

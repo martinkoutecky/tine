@@ -15,7 +15,7 @@ afterEach(() => {
   setToasts([]);
 });
 
-it("a missing crop stays a quiet placeholder and loads when sync delivers it", async () => {
+it.each(["book%20one", "part#2", "a%23b", "100%"])("a missing crop of %s stays quiet and loads when sync delivers it", async key => {
   const host = document.createElement("div");
   document.body.append(host);
   setToasts([]);
@@ -25,8 +25,8 @@ it("a missing crop stays a quiet placeholder and loads when sync delivers it", a
     static createObjectURL() { return "blob:arrived-area"; }
     static revokeObjectURL() {}
   });
-  dispose = render(() => <PdfAreaImage page="hls__book%20one" highlightId="area-id" hlPage={3} stamp="123" />, host);
-  const path = "book%20one/3_area-id_123.png";
+  dispose = render(() => <PdfAreaImage page={`hls__${key}`} highlightId="area-id" hlPage={3} stamp="123" />, host);
+  const path = `${key}/3_area-id_123.png`;
   await vi.waitFor(() => expect(read).toHaveBeenCalledWith(path, 32 * 1024 * 1024));
   expect(host.querySelector(".inline-image-missing")).toBeTruthy();
   expect(host.querySelector("img")).toBeNull();

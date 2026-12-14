@@ -150,7 +150,8 @@ pub(crate) fn may_have_dotted_destination(text: &str) -> bool {
                 let dest = String::from_utf8_lossy(until(span, b"]["));
                 return dest.contains('%')
                     || crate::local_target::is_pdf(before_suffix(&dest))
-                    || crate::local_target::org_bare_image(&dest);
+                    || crate::local_target::org_bare_image(&dest)
+                    || crate::local_target::org_bare_image(before_suffix(&dest));
             }
             span.iter().any(|&c| c == b'.' || c == b'%')
         };
@@ -305,10 +306,7 @@ fn collect(
                 Inline::Macro { name, args, .. }
                     if tine_text::render::builtin_macro(name) == "img" =>
                 {
-                    let url = args
-                        .first()
-                        .and_then(|a| a.split_whitespace().next())
-                        .unwrap_or("");
+                    let url = args.first().map_or("", String::as_str);
                     keep(local_target(Destination::Text(url), Origin::ImgMacro), into);
                 }
                 Inline::Emphasis { children, .. }
@@ -483,7 +481,17 @@ fn widen_one(candidate: &str, basename: bool, decode: bool, into: &mut HashSet<S
         }
     }
     let mut spellings: Vec<Cow<str>> = Vec::new();
-    for whole in [candidate, before_suffix(candidate)] {
+    // Retain the last PDF boundary the former Markdown reader used in this filename.
+    let prefix = before_suffix(candidate);
+    let suffix = candidate[prefix.len()..]
+        .split(['/', '\\'])
+        .next()
+        .unwrap_or_default();
+    let pdf = suffix
+        .rmatch_indices(['?', '#'])
+        .map(|(i, _)| &candidate[..prefix.len() + i])
+        .find(|p| crate::local_target::is_pdf(p));
+    for whole in [candidate, prefix].into_iter().chain(pdf) {
         push(&mut spellings, Cow::Borrowed(whole));
         if decode && whole.contains('%') {
             for decoded in [percent_decode(whole), lenient_decode(whole)] {

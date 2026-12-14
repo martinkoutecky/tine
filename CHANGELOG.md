@@ -38,7 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ### Fixed
 - Mobile shares stay in the inbox until Tine confirms its own save included them, including shares saved as page properties (GH #608).
 - Quick Capture now confirms a successful retry when the capture consists entirely of page properties (W-document 5r2).
-- Markdown links such as `../assets/doc.pdf?x=1#page=2` open the PDF at page 2. Links on annotation pages keep literal `#` and `?` in PDF filenames (UI-MARKDOWN-ASSET-TAIL).
+- Asset links now open files such as `Invoice_#12.pdf` and `song#1.mp3` dropped into Logseq. A final `#page=N` opens that PDF page. Elsewhere, `#` and `?` are part of the filename (UI-MARKDOWN-ASSET-TAIL).
 - With a PDF focused, Ctrl/Cmd plus, minus and zero zoom or reset the document while keeping the interface at its current size (UI-ROUTED-PDF-ZOOM).
 - When Enter splits a block, it uses the visible caret even if saving has moved property rows above the body (GH #874).
 - Reopening a block in the right sidebar after moving it or renaming its file outside Tine shows the block again.

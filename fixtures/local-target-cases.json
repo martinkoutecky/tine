@@ -698,7 +698,7 @@
       "source": "[x](C%3A/assets/note.txt)",
       "owner": "drive:C:/assets/note.txt",
       "today": {
-        "renderer": "attachment:note.txt",
+        "renderer": "open:file:///C:/assets/note.txt",
         "collector": [
           "note.txt"
         ],
@@ -707,7 +707,7 @@
         ]
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: decode, then normalize and classify"
       }
@@ -764,7 +764,7 @@
       "source": "![x](C:/assets/photo.png)",
       "owner": "drive:C:/assets/photo.png",
       "today": {
-        "renderer": "image:photo.png",
+        "renderer": "none",
         "collector": [
           "photo.png"
         ],
@@ -773,7 +773,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: the link rule 'a drive is never an attachment' also holds for images",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -804,7 +804,7 @@
       "source": "![x](%43:%5Cdocs%5Cbad%ZZ.PDF)",
       "owner": "drive:C:/docs/bad%ZZ.PDF pdf=outside",
       "today": {
-        "renderer": "asset-pdf:bad%ZZ.PDF",
+        "renderer": "open:%43:%5Cdocs%5Cbad%ZZ.PDF",
         "collector": [],
         "export": []
       },
@@ -822,7 +822,7 @@
       "source": "![x](C%3a%5Cassets/bad%.png)",
       "owner": "drive:C:/assets/bad%.png",
       "today": {
-        "renderer": "image:bad%.png",
+        "renderer": "none",
         "collector": [
           "bad%.png"
         ],
@@ -831,7 +831,7 @@
         ]
       },
       "change": {
-        "renderer": "decision 1: bad escapes",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: decode, then normalize and classify"
       }
@@ -952,7 +952,7 @@
       "source": "[x](../assets/nested/assets)",
       "owner": "attachment:nested/assets",
       "today": {
-        "renderer": "attachment:",
+        "renderer": "attachment:nested/assets",
         "collector": [
           "nested",
           "nested/assets"
@@ -962,7 +962,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: a nested assets folder is not the root",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -975,7 +975,7 @@
       "source": "[x](../assets/nested/assets/)",
       "owner": "attachment:nested/assets",
       "today": {
-        "renderer": "attachment:",
+        "renderer": "attachment:nested/assets",
         "collector": [
           "nested",
           "nested/assets/"
@@ -985,7 +985,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: a nested assets folder is not the root",
+        "renderer": null,
         "liveness": "settled rule: one owner for renderer, trash and export",
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -1212,12 +1212,12 @@
       "source": "[x](guide.p%64f)",
       "owner": "graph-file:guide.pdf pdf=asset:guide.pdf",
       "today": {
-        "renderer": "graph-file:guide.pdf",
+        "renderer": "asset-pdf:guide.pdf",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: decoding before the PDF test makes guide.p%64f a bare PDF, where the design asks for the graph-root file",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -1230,12 +1230,12 @@
       "source": "![x](guide.p%64f)",
       "owner": "graph-file:guide.pdf pdf=asset:guide.pdf",
       "today": {
-        "renderer": "none",
+        "renderer": "asset-pdf:guide.pdf",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "finding: decoding before the PDF test makes guide.p%64f a bare PDF, where the design asks for the graph-root file",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -1284,12 +1284,12 @@
       "source": "![x](../assets%5Cphoto.png)",
       "owner": "attachment:photo.png",
       "today": {
-        "renderer": "none",
+        "renderer": "image:photo.png",
         "collector": [],
         "export": []
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": "settled rule: decode, then normalize and classify",
         "export": "settled rule: decode, then normalize and classify"
       }
@@ -1320,7 +1320,7 @@
       "source": "![x](../assets/sub%5Cphoto.png)",
       "owner": "attachment:sub/photo.png",
       "today": {
-        "renderer": "image:sub%5Cphoto.png",
+        "renderer": "image:sub/photo.png",
         "collector": [
           "sub%5Cphoto.png",
           "sub\\photo.png"
@@ -1330,7 +1330,7 @@
         ]
       },
       "change": {
-        "renderer": "settled rule: decode, then normalize and classify",
+        "renderer": null,
         "liveness": "settled rule: decode, then normalize and classify",
         "export": "settled rule: decode, then normalize and classify"
       }
@@ -1491,7 +1491,7 @@
       "source": "{{img ../assets/photo.png, 200}}",
       "owner": "attachment:photo.png",
       "today": {
-        "renderer": "image:photo.png,",
+        "renderer": "image:photo.png",
         "collector": [
           "photo.png, 200}}"
         ],
@@ -1500,7 +1500,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: the img macro URL comes from the parser's arguments",
+        "renderer": null,
         "liveness": "settled rule: one owner for renderer, trash and export",
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -1513,7 +1513,7 @@
       "source": "{{img ../assets/photo.png,200}}",
       "owner": "attachment:photo.png",
       "today": {
-        "renderer": "image:photo.png,",
+        "renderer": "image:photo.png",
         "collector": [
           "photo.png,200}}"
         ],
@@ -1522,7 +1522,7 @@
         ]
       },
       "change": {
-        "renderer": "finding: the img macro URL comes from the parser's arguments",
+        "renderer": null,
         "liveness": "settled rule: one owner for renderer, trash and export",
         "export": "settled rule: one owner for renderer, trash and export"
       }
@@ -1731,7 +1731,7 @@
       "source": "![x](../assets/photo%23v2.png)",
       "owner": "attachment:photo#v2.png",
       "today": {
-        "renderer": "image:photo%23v2.png",
+        "renderer": "image:photo#v2.png",
         "collector": [
           "photo#v2.png",
           "photo%23v2.png"
@@ -1741,7 +1741,7 @@
         ]
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -1754,7 +1754,7 @@
       "source": "![x](../assets/photo%3Fv2.png)",
       "owner": "attachment:photo?v2.png",
       "today": {
-        "renderer": "image:photo%3Fv2.png",
+        "renderer": "image:photo?v2.png",
         "collector": [
           "photo%3Fv2.png",
           "photo?v2.png"
@@ -1764,7 +1764,7 @@
         ]
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -1777,7 +1777,7 @@
       "source": "![x](../assets/demo%2520v2.png)",
       "owner": "attachment:demo%20v2.png",
       "today": {
-        "renderer": "image:demo%2520v2.png",
+        "renderer": "image:demo%20v2.png",
         "collector": [
           "demo%20v2.png",
           "demo%2520v2.png"
@@ -1785,7 +1785,7 @@
         "export": []
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: file names decoded once"
       }
@@ -1798,7 +1798,7 @@
       "source": "![x](../assets/demo%252Fv2.png)",
       "owner": "attachment:demo%2Fv2.png",
       "today": {
-        "renderer": "image:demo%252Fv2.png",
+        "renderer": "image:demo%2Fv2.png",
         "collector": [
           "demo%252Fv2.png",
           "demo%2Fv2.png"
@@ -1806,7 +1806,7 @@
         "export": []
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: file names decoded once"
       }
@@ -1819,7 +1819,7 @@
       "source": "![x](../assets/demo%25FFv2.png)",
       "owner": "attachment:demo%FFv2.png",
       "today": {
-        "renderer": "image:demo%25FFv2.png",
+        "renderer": "image:demo%FFv2.png",
         "collector": [
           "demo%25FFv2.png",
           "demo%FFv2.png"
@@ -1827,7 +1827,7 @@
         "export": []
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": "settled rule: file names decoded once"
       }
@@ -1863,7 +1863,7 @@
       "source": "![x](../assets/my%20file.png)",
       "owner": "attachment:my file.png",
       "today": {
-        "renderer": "image:my%20file.png",
+        "renderer": "image:my file.png",
         "collector": [
           "my file.png",
           "my%20file.png"
@@ -1873,7 +1873,7 @@
         ]
       },
       "change": {
-        "renderer": "settled rule: file names decoded once",
+        "renderer": null,
         "liveness": null,
         "export": null
       }
@@ -2453,6 +2453,650 @@
         "renderer": null,
         "liveness": null,
         "export": "decision 6: page icons"
+      }
+    },
+    {
+      "id": "asset-plain-pdf",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/doc.pdf)",
+      "owner": "attachment:doc.pdf pdf=asset:doc.pdf",
+      "today": {
+        "renderer": "asset-pdf:doc.pdf",
+        "collector": [
+          "doc.pdf"
+        ],
+        "export": [
+          "doc.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-page2",
+      "case": "asset",
+      "ordinary": false,
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[../assets/doc.pdf#page=2][x]]",
+      "owner": "attachment:doc.pdf pdf=asset:doc.pdf",
+      "today": {
+        "renderer": "asset-pdf:doc.pdf",
+        "collector": [
+          "doc.pdf#page=2"
+        ],
+        "export": [
+          "doc.pdf#page=2"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains the page suffix.",
+        "export": "The collector retains the page suffix."
+      }
+    },
+    {
+      "id": "asset-query",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/doc.pdf?x=1)",
+      "owner": "attachment:doc.pdf?x=1",
+      "today": {
+        "renderer": "image:doc.pdf?x=1",
+        "collector": [
+          "doc.pdf?x=1"
+        ],
+        "export": [
+          "doc.pdf?x=1"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-query-dot",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/doc.pdf?v=1.5)",
+      "owner": "attachment:doc.pdf?v=1.5",
+      "today": {
+        "renderer": "attachment:doc.pdf?v=1.5",
+        "collector": [
+          "doc.pdf?v=1.5"
+        ],
+        "export": [
+          "doc.pdf?v=1.5"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-nested-hash",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/dir#2/doc.pdf)",
+      "owner": "attachment:dir#2/doc.pdf pdf=asset:dir#2/doc.pdf",
+      "today": {
+        "renderer": "asset-pdf:dir#2/doc.pdf",
+        "collector": [
+          "dir#2",
+          "dir#2/doc.pdf"
+        ],
+        "export": [
+          "dir#2/doc.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-nested-hash-enc",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "img-macro",
+      "source": "{{img ../assets/dir%232/doc.pdf}}",
+      "owner": "attachment:dir#2/doc.pdf pdf=asset:dir#2/doc.pdf",
+      "today": {
+        "renderer": "image:dir#2/doc.pdf",
+        "collector": [
+          "dir#2",
+          "dir#2/doc.pdf}}",
+          "dir%232",
+          "dir%232/doc.pdf}}"
+        ],
+        "export": [
+          "dir#2/doc.pdf}}"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains macro braces.",
+        "export": "The collector retains macro braces."
+      }
+    },
+    {
+      "id": "asset-png-query-pdf",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/photo.png?download=paper.pdf)",
+      "owner": "attachment:photo.png?download=paper.pdf pdf=asset:photo.png?download=paper.pdf",
+      "today": {
+        "renderer": "asset-pdf:photo.png?download=paper.pdf",
+        "collector": [
+          "photo.png?download=paper.pdf"
+        ],
+        "export": [
+          "photo.png?download=paper.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[../assets/part#2.pdf][x]]",
+      "owner": "attachment:part#2.pdf pdf=asset:part#2.pdf",
+      "today": {
+        "renderer": "asset-pdf:part#2.pdf",
+        "collector": [
+          "part#2.pdf"
+        ],
+        "export": [
+          "part#2.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-hash-name-enc",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "img-macro",
+      "source": "{{img ../assets/part%232.pdf}}",
+      "owner": "attachment:part#2.pdf pdf=asset:part#2.pdf",
+      "today": {
+        "renderer": "image:part#2.pdf",
+        "collector": [
+          "part#2.pdf}}",
+          "part%232.pdf}}"
+        ],
+        "export": [
+          "part#2.pdf}}"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains macro braces.",
+        "export": "The collector retains macro braces."
+      }
+    },
+    {
+      "id": "asset-hash-name-enc-page",
+      "case": "asset",
+      "ordinary": false,
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[../assets/part%232.pdf#page=3][x]]",
+      "owner": "attachment:part#2.pdf pdf=asset:part#2.pdf",
+      "today": {
+        "renderer": "asset-pdf:part#2.pdf",
+        "collector": [
+          "part#2.pdf#page=3",
+          "part%232.pdf#page=3"
+        ],
+        "export": [
+          "part#2.pdf#page=3"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains the page suffix.",
+        "export": "The collector retains the page suffix."
+      }
+    },
+    {
+      "id": "asset-hash-name-pdfpdf",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/part.pdf#2.pdf)",
+      "owner": "attachment:part.pdf#2.pdf pdf=asset:part.pdf#2.pdf",
+      "today": {
+        "renderer": "asset-pdf:part.pdf#2.pdf",
+        "collector": [
+          "part.pdf#2.pdf"
+        ],
+        "export": [
+          "part.pdf#2.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-logseq-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[../assets/Invoice_#12_1700000000000_0.pdf][x]]",
+      "owner": "attachment:Invoice_#12_1700000000000_0.pdf pdf=asset:Invoice_#12_1700000000000_0.pdf",
+      "today": {
+        "renderer": "asset-pdf:Invoice_#12_1700000000000_0.pdf",
+        "collector": [
+          "Invoice_#12_1700000000000_0.pdf"
+        ],
+        "export": [
+          "Invoice_#12_1700000000000_0.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-qmark-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[../assets/a?b.pdf][x]]",
+      "owner": "attachment:a?b.pdf pdf=asset:a?b.pdf",
+      "today": {
+        "renderer": "asset-pdf:a?b.pdf",
+        "collector": [
+          "a?b.pdf"
+        ],
+        "export": [
+          "a?b.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-caps",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/doc.PDF)",
+      "owner": "attachment:doc.PDF pdf=asset:doc.PDF",
+      "today": {
+        "renderer": "asset-pdf:doc.PDF",
+        "collector": [
+          "doc.PDF"
+        ],
+        "export": [
+          "doc.PDF"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-img-plain",
+      "case": "asset",
+      "ordinary": true,
+      "format": "org",
+      "origin": "org-bare",
+      "source": "[[../assets/p.png]]",
+      "owner": "attachment:p.png",
+      "today": {
+        "renderer": "image:p.png",
+        "collector": [
+          "p.png"
+        ],
+        "export": [
+          "p.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-img-frag",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/p.png#x)",
+      "owner": "attachment:p.png#x",
+      "today": {
+        "renderer": "image:p.png#x",
+        "collector": [
+          "p.png#x"
+        ],
+        "export": [
+          "p.png#x"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-img-query",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/p.png?x=1)",
+      "owner": "attachment:p.png?x=1",
+      "today": {
+        "renderer": "attachment:p.png?x=1",
+        "collector": [
+          "p.png?x=1"
+        ],
+        "export": [
+          "p.png?x=1"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-img-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/a#b.png)",
+      "owner": "attachment:a#b.png",
+      "today": {
+        "renderer": "image:a#b.png",
+        "collector": [
+          "a#b.png"
+        ],
+        "export": [
+          "a#b.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-img-hash-name-enc",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "img-macro",
+      "source": "{{img ../assets/a%23b.png}}",
+      "owner": "attachment:a#b.png",
+      "today": {
+        "renderer": "image:a#b.png",
+        "collector": [
+          "a#b.png}}",
+          "a%23b.png}}"
+        ],
+        "export": [
+          "a#b.png}}"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains macro braces.",
+        "export": "The collector retains macro braces."
+      }
+    },
+    {
+      "id": "asset-video-t",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/clip.mp4#t=5)",
+      "owner": "attachment:clip.mp4#t=5",
+      "today": {
+        "renderer": "image:clip.mp4#t=5",
+        "collector": [
+          "clip.mp4#t=5"
+        ],
+        "export": [
+          "clip.mp4#t=5"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-backslash-pdf",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](..\\assets\\doc.pdf)",
+      "owner": "attachment:doc.pdf pdf=asset:doc.pdf",
+      "today": {
+        "renderer": "asset-pdf:doc.pdf",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector requires a forward slash after assets.",
+        "export": "The collector requires a forward slash after assets."
+      }
+    },
+    {
+      "id": "asset-backslash-img",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](..\\assets\\p.png)",
+      "owner": "attachment:p.png",
+      "today": {
+        "renderer": "image:p.png",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector requires a forward slash after assets.",
+        "export": "The collector requires a forward slash after assets."
+      }
+    },
+    {
+      "id": "asset-space-name",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/my file.pdf)",
+      "owner": "attachment:my file.pdf pdf=asset:my file.pdf",
+      "today": {
+        "renderer": "asset-pdf:my file.pdf",
+        "collector": [
+          "my file.pdf"
+        ],
+        "export": [
+          "my file.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-pct-name",
+      "case": "asset",
+      "ordinary": false,
+      "format": "md",
+      "origin": "img-macro",
+      "source": "{{img ../assets/100%25.pdf}}",
+      "owner": "attachment:100%.pdf pdf=asset:100%.pdf",
+      "today": {
+        "renderer": "image:100%.pdf",
+        "collector": [
+          "100%.pdf}}",
+          "100%25.pdf}}"
+        ],
+        "export": [
+          "100%.pdf}}"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": "The collector retains macro braces.",
+        "export": "The collector retains macro braces."
+      }
+    },
+    {
+      "id": "asset-audio-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/song#1_1700000000000_0.mp3)",
+      "owner": "attachment:song#1_1700000000000_0.mp3",
+      "today": {
+        "renderer": "media:song#1_1700000000000_0.mp3",
+        "collector": [
+          "song#1_1700000000000_0.mp3"
+        ],
+        "export": [
+          "song#1_1700000000000_0.mp3"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-video-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/clip#2_1700000000000_0.mp4)",
+      "owner": "attachment:clip#2_1700000000000_0.mp4",
+      "today": {
+        "renderer": "media:clip#2_1700000000000_0.mp4",
+        "collector": [
+          "clip#2_1700000000000_0.mp4"
+        ],
+        "export": [
+          "clip#2_1700000000000_0.mp4"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-doc-hash-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/report#1_1700000000000_0.docx)",
+      "owner": "attachment:report#1_1700000000000_0.docx",
+      "today": {
+        "renderer": "attachment:report#1_1700000000000_0.docx",
+        "collector": [
+          "report#1_1700000000000_0.docx"
+        ],
+        "export": [
+          "report#1_1700000000000_0.docx"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      }
+    },
+    {
+      "id": "asset-audio-qmark-name",
+      "case": "asset",
+      "ordinary": true,
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/song?2_1700000000000_0.mp3)",
+      "owner": "attachment:song?2_1700000000000_0.mp3",
+      "today": {
+        "renderer": "media:song?2_1700000000000_0.mp3",
+        "collector": [
+          "song?2_1700000000000_0.mp3"
+        ],
+        "export": [
+          "song?2_1700000000000_0.mp3"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
       }
     }
   ]

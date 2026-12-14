@@ -7,8 +7,6 @@ import { assetNameFormat } from "./assetSettings";
 import type { Format } from "./types";
 
 import { appNow } from "./journal";
-import { ASSET_TAIL } from "./render/wasm/lsdoc_wasm_bytes";
-import { asset_rel_path } from "./render/wasm/lsdoc_wasm.js";
 // Image extensions Tine renders as <img> (unchanged from the prior inline check).
 export const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 // OG's media format sets (deps/.../config.cljs): reused so a clone graph stays
@@ -19,36 +17,18 @@ export const AUDIO_EXTS = ["mp3", "ogg", "oga", "wav", "m4a", "flac", "wma", "aa
 
 export type MediaKind = "image" | "video" | "audio";
 
-/** Raw path before the first query or fragment. O(destination bytes), before URL decoding. */
-export function mediaPath(dest: string): string {
-  return dest.split(ASSET_TAIL, 1)[0];
+/** Lowercased extension of a file name or web path. */
+export function extOf(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-/** Lowercased extension (no dot) of a filename or URL, ignoring any `?`/`#` tail. */
-export function extOf(nameOrUrl: string): string {
-  const q = mediaPath(nameOrUrl);
-  const dot = q.lastIndexOf(".");
-  return dot >= 0 ? q.slice(dot + 1).toLowerCase() : "";
+export function isPdfTarget(name: string): boolean {
+  return extOf(name) === "pdf";
 }
 
-export function isPdfTarget(nameOrUrl: string): boolean {
-  return extOf(nameOrUrl) === "pdf";
-}
-
-// Logseq 6e7afa8eb block.cljs:989–1011,1135–1159. A suffix can occur
-// inside a query or fragment, but the four exclusions use the path.
-const orgMediaExts = [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS, "ico"]
-  .filter(ext => !["avif", "m4v", "ogv", "oga", "opus"].includes(ext));
-const orgMediaSuffix = new RegExp(String.raw`\.(?:${orgMediaExts.join("|")})(?:\?[^#]*)?(?:#.*)?$`, "i");
-
-export function isOgOrgPageRefImageTarget(target: string): boolean {
-  return (/^[./]*assets/.test(target) || orgMediaSuffix.test(target))
-    && !["pdf", "mp4", "ogg", "webm"].includes(extOf(target));
-}
-
-/** Which media kind a filename/URL is, or `null` if it's not embeddable media. */
-export function mediaKind(nameOrUrl: string): MediaKind | null {
-  const e = extOf(nameOrUrl);
+export function mediaKind(name: string): MediaKind | null {
+  const e = extOf(name);
   if (IMAGE_EXTS.includes(e)) return "image";
   if (VIDEO_EXTS.includes(e)) return "video";
   if (AUDIO_EXTS.includes(e)) return "audio";
@@ -233,11 +213,4 @@ export function recordingExt(mime: string): string {
   if (base === "audio/ogg") return "ogg";
   if (base === "audio/mp4") return "m4a";
   return "webm"; // audio/webm and unknown
-}
-
-/** Resolve a graph asset relative to `assets/`, normalizing separators and case
- * of the directory name in O(URL bytes). Null when no asset directory occurs;
- * the backend validates the returned path before reading. */
-export function assetRelPath(url: string): string | null {
-  return asset_rel_path(url) ?? null;
 }

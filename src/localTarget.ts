@@ -17,7 +17,7 @@ export type LocalTargetOrigin =
 export type LocalRoute =
   | { kind: "page_ref"; name: string }
   | { kind: "block_ref"; id: string }
-  | { kind: "web" }
+  | { kind: "web"; path: string; url: string }
   | { kind: "mail" }
   | { kind: "app_scheme"; scheme: string }
   | { kind: "refused" }
@@ -31,8 +31,15 @@ export type LocalRoute =
   | { kind: "refused_malformed" };
 
 export type LocalPdf =
-  | { kind: "asset_reader"; name: AssetName }
-  | { kind: "outside_reader"; fallback: AssetName | null };
+  | { kind: "asset_reader"; name: AssetName; label: string; page?: number }
+  | { kind: "outside_reader"; fallback: AssetName; label: string; page?: number }
+  | { kind: "outside_reader"; fallback: null };
+
+export type MediaSource = { asset: AssetName; web?: never } | { web: string; asset?: never } | null;
+
+export function mediaSource(route: LocalRoute): MediaSource {
+  return route.kind === "attachment" ? { asset: route.name } : route.kind === "web" ? { web: route.url } : null;
+}
 
 export interface LocalTarget {
   route: LocalRoute;

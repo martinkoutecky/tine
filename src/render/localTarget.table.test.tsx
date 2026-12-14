@@ -50,6 +50,21 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it.each([
+  ["![](docs/a%20b.pdf#page=3)", "md", "a b.pdf", "a%20b.pdf"],
+  ["[[../assets/part%232.pdf#page=3][Paper]]", "org", "part#2.pdf", "Paper"],
+] as const)("opens the requested page of %s", (source, format, name, label) => {
+  setGraphMeta(null);
+  const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text={source} format={format} />, host);
+  try {
+    host.querySelector("a")!.click();
+    expect(open).toHaveBeenCalledWith(name, label, 3);
+  } finally { dispose(); setGraphMeta({ root: ROOT } as GraphMeta); }
+});
+
 type Link = Extract<Inline, { k: "link" }>;
 function first(node: unknown, k: string): Record<string, unknown> | null {
   if (!node || typeof node !== "object") return null;
@@ -67,8 +82,8 @@ function destinationOf(row: Row): { destination: LocalDestination; link: Link | 
   const blocks = parseBlock(row.source, row.format === "org");
   if (row.origin === "img-macro") {
     const macro = first(blocks, "macro") as { args: string[] } | null;
-    // The macro's URL is the first token of the parser's first argument.
-    return { destination: { text: macro?.args[0]?.trim().split(/\s+/)[0] ?? "" }, link: null };
+    // The owner reads the parser's first argument.
+    return { destination: { text: macro?.args[0] ?? "" }, link: null };
   }
   const link = first(blocks, "link") as Link | null;
   if (!link) return { destination: { text: row.source }, link: null };
@@ -95,12 +110,12 @@ export function describeTarget(t: LocalTarget): string {
 
 /** The media kind of the owner's file or web URL, from the one classifier
  * (media.ts) the renderer uses; the owner answers no media kind. */
-function mediaOf(row: Row, t: LocalTarget, link: Link | null): MediaKind | null {
+function mediaOf(t: LocalTarget): MediaKind | null {
   const r = t.route;
   if (t.pdf) return null;
   if (r.kind === "attachment") return mediaKind(r.name);
   if (r.kind === "graph_file" || r.kind === "outside_file" || r.kind === "drive") return mediaKind(r.path);
-  if (r.kind === "web") return mediaKind(link ? urlDest(link.url) : row.dest ?? row.source);
+  if (r.kind === "web") return mediaKind(r.path);
   return null;
 }
 
@@ -134,7 +149,7 @@ function projected(row: Row, t: LocalTarget, link: Link | null): string {
   if (row.origin === "html-resource") return r.kind === "drive" || r.kind === "outside_file" ? `local-image:${r.path}` : "browser";
   if (r.kind === "page_ref") return `page:${pageIdentityKey(r.name)}`;
   if (r.kind === "refused" || r.kind === "refused_malformed") return "inert";
-  const media = mediaOf(row, t, link);
+  const media = mediaOf(t);
   const av = media === "audio" || media === "video";
   // A bare Org reference that the owner reads as a file is OG's image form.
   const imageOnly = row.origin === "img-macro"
@@ -241,7 +256,27 @@ describe("AssetName is made only by the owner's wrapper", () => {
   });
 });
 
-describe("Markdown asset paths preserve literal PDF names before a query or fragment", () => {
+it.each(["a%20b.pdf", "a b.pdf", "%61.pdf", "a.pdf"])("keeps the raw label %s without a graph root", label => {
+  setGraphMeta(null);
+  const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text={`![](docs/${label})`} format="md" />, host);
+  try {
+    host.querySelector("a")!.click();
+    expect(open).toHaveBeenCalledWith(decodeURIComponent(label), label);
+  } finally { dispose(); setGraphMeta({ root: ROOT } as GraphMeta); }
+});
+
+it("loads the full web token of a sized image macro", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text="{{img https://example.com/a.png?x=1 100 80}}" />, host);
+  try { expect(host.querySelector("img")?.src).toBe("https://example.com/a.png?x=1"); }
+  finally { dispose(); }
+});
+
+describe("Local asset names keep # and ? except a final positive PDF page", () => {
   function checkPdf(name: string, tail: string, page: number | undefined, embed: boolean) {
     const file = decodeURIComponent(name);
     const dest = "../assets/" + name + tail;
@@ -255,7 +290,7 @@ describe("Markdown asset paths preserve literal PDF names before a query or frag
       expect(open.mock.calls[0][0]).toBe(file);
       expect(open.mock.calls[0][1]).toBe("Paper");
       expect(open.mock.calls[0][2]).toBe(page);
-      expect(localTarget({ text: dest }, embed ? "md-embed" : "md-link").pdf).toEqual({ kind: "asset_reader", name: file });
+      expect(localTarget({ text: dest }, embed ? "md-embed" : "md-link").pdf).toEqual({ kind: "asset_reader", name: file, label: name, page });
     } finally { dispose(); }
   }
 
@@ -269,11 +304,14 @@ describe("Markdown asset paths preserve literal PDF names before a query or frag
       }
     }
   }
-  for (const [tail, page] of [["#page=2", 2], ["?x=1", undefined], ["?x=1#page=2", 2],
-    ["#page=0", undefined], ["#page=2x", undefined], ["?next=/a.jpg", undefined]] as const) {
-    it.each(["doc", "part%232", "part#2", "part.pdf?2"])("opens %s.pdf once at the requested page for " + tail, (stem) => {
-      checkPdf(stem + ".pdf", tail, page, true);
-    });
+  for (const stem of ["doc", "part%232", "part#2", "part.pdf?2"]) {
+    it("opens " + stem + ".pdf at the requested page", () => checkPdf(stem + ".pdf", "#page=2", 2, true));
+    it.each(["?x=1", "?x=1#page=2", "#page=0", "#page=2x", "?next=/a.jpg", "#page=4294967296", "#page=+1"])(
+      "keeps literal text in " + stem + ".pdf%s", async tail => {
+        const source = `![Paper](../assets/${stem}.pdf${tail})`;
+        const name = decodeURIComponent(stem) + ".pdf" + (tail === "?x=1#page=2" ? "?x=1" : tail);
+        expect(await rendered({ ...rows[0], source, format: "md", origin: "md-embed" })).toBe("image:" + name);
+      });
   }
   it("uses the basename for an unlabelled bare PDF and keeps its page", () => {
     const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
@@ -291,6 +329,6 @@ describe("Markdown asset paths preserve literal PDF names before a query or frag
 
   it.each(["#page=2", "?x=1", "?x=1#page=2"])("opens a non-PDF file with %s", async tail => {
     const source = `[File](../assets/part%232.txt${tail})`;
-    expect(await rendered({ ...rows[0], source, format: "md", origin: "md-link" })).toBe("attachment:part#2.txt");
+    expect(await rendered({ ...rows[0], source, format: "md", origin: "md-link" })).toBe("attachment:part#2.txt" + (tail.startsWith("?") ? "?x=1" : ""));
   });
 });

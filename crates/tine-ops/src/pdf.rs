@@ -456,11 +456,6 @@ pub fn hls_page_name(key: &str) -> String {
     format!("hls__{key}")
 }
 
-/// Generate a PDF pointer that resolves back to the literal asset name. O(path bytes).
-fn pdf_asset_pointer(filename: &str) -> String {
-    format!("../assets/{}", filename.replace('%', "%25"))
-}
-
 /// Build the `hls__<key>` index page document for a set of highlights.
 #[cfg(test)]
 pub fn hls_page_document(pdf_filename: &str, label: &str, highlights: &[Highlight]) -> Document {
@@ -526,7 +521,7 @@ pub fn merge_hls_page_for_format(
     removed: &HashSet<String>,
     format: Format,
 ) -> Document {
-    let asset_path = pdf_asset_pointer(pdf_filename);
+    let asset_path = tine_core::local_target::asset_destination(pdf_filename);
     let pointers = match format {
         Format::Md => vec![
             format!("file:: [{label}]({asset_path})"),
@@ -834,6 +829,35 @@ mod tests {
     }
 
     #[test]
+    fn first_highlight_keeps_the_authored_fallback_label() {
+        use tine_core::local_target::{local_target, Destination, Origin, Pdf};
+        for label in ["a%20b.pdf", "a b.pdf"] {
+            let dest = format!("docs/{label}");
+            let target = local_target(Destination::Text(&dest), Origin::MdEmbed);
+            let Some(Pdf::OutsideReader {
+                fallback: Some(file),
+                label: raw,
+                ..
+            }) = target.pdf()
+            else {
+                panic!("{dest}")
+            };
+            for format in [Format::Md, Format::Org] {
+                let doc = hls_page_document_for_format(file.as_str(), raw, &[sample()], format);
+                let expected = match format {
+                    Format::Md => format!(
+                        "file:: [{label}](../assets/a b.pdf)\nfile-path:: ../assets/a b.pdf"
+                    ),
+                    Format::Org => format!(
+                        "#+FILE: [[../assets/a b.pdf][{label}]]\n#+FILE-PATH: ../assets/a b.pdf"
+                    ),
+                };
+                assert_eq!(doc.pre_block.as_deref(), Some(expected.as_str()));
+            }
+        }
+    }
+
+    #[test]
     fn r3_quote_annotations_keep_identity_after_creation_and_refresh() {
         let mut plain = sample();
         plain.text = Some("plain\n".into());
@@ -897,6 +921,51 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn annotation_saves_preserve_literal_and_outside_pointers() {
+        for (file, path) in [
+            ("part#2.pdf", "../assets/part#2.pdf"),
+            (
+                "Invoice_#12_1700000000000_0.pdf",
+                "../assets/Invoice_#12_1700000000000_0.pdf",
+            ),
+            ("doc.pdf", "../../Papers/doc.pdf"),
+            ("x#page=2", "../assets/x#page=2"),
+        ] {
+            for format in [Format::Md, Format::Org] {
+                let mut doc = hls_page_document_for_format(file, file, &[sample()], format);
+                doc.pre_block = Some(match format {
+                    Format::Md => {
+                        format!("file:: [{file}]({path})\ntitle:: Notes\nfile-path:: {path}")
+                    }
+                    Format::Org => {
+                        format!("#+FILE: [[{path}][{file}]]\n#+TITLE: Notes\n#+FILE-PATH: {path}")
+                    }
+                });
+                let serialize = |d: &Document| match format {
+                    Format::Md => tine_text::doc::serialize(d),
+                    Format::Org => tine_text::org::serialize_org(d),
+                };
+                let original = serialize(&doc);
+                for _ in 0..2 {
+                    let parsed = match format {
+                        Format::Md => tine_text::doc::parse(&serialize(&doc)),
+                        Format::Org => tine_text::org::parse_org(&serialize(&doc)),
+                    };
+                    doc = merge_hls_page_for_format(
+                        Some(&parsed),
+                        file,
+                        "New label",
+                        &[sample()],
+                        &HashSet::new(),
+                        format,
+                    );
+                    assert_eq!(serialize(&doc), original, "{file} {format:?}");
+                }
+            }
+        }
     }
 
     #[test]

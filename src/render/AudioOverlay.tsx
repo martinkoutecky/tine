@@ -6,7 +6,7 @@ import { t } from "../i18n";
 // closes. It deliberately does not decode the whole track merely to draw a
 // waveform: long compressed recordings can expand into gigabytes of PCM.
 
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, on, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { audioPlayer, setAudioPlayer } from "../ui";
 import { backend, isTauri } from "../backend";
 import { graphOwner, latestOwner, readOwned } from "../owned";
@@ -14,8 +14,7 @@ import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallb
 import { registerTransientLayer } from "../transientLayers";
 import { reportUiFailure } from "../uiFailure";
 import { readOr } from "../resourceRead";
-import { assetRelPath } from "../media";
-import { anchorDecision, isSchemeLess } from "../linkSchemePolicy";
+import { localTarget, mediaSource } from "../localTarget";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import { queryAllWindows, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
@@ -69,21 +68,13 @@ export function AudioOverlay(): JSX.Element {
   onCleanup(() => { alive = false; });
   // Resolve to a range-aware native URL for graph assets (same path as the inline
   // embed), or the direct URL for external/http audio.
-  const trackUrl = createMemo(() => audioPlayer()?.url ?? null);
-  const source = createMemo(() => {
-    const url = trackUrl();
-    if (!url) return null;
-    const decision = anchorDecision(url);
-    // The browser screenshot fixture supplies its own inline WAV.
-    const external = decision === "web" || (!isTauri() && /^data:audio\//.test(url));
-    return { url, external, asset: isSchemeLess(decision) ? assetRelPath(url) : null };
-  });
+  const source = createMemo(() => audioPlayer()?.source ?? null);
   const [srcResource] = createGraphResource(
     source,
-    async ({ url, external, asset }) => {
-      if (external) return url;
-      if (!asset) return "";
-      const result = await readOwned(graphOwner(() => alive && trackUrl() === url), backend().streamAsset(asset));
+    async (track) => {
+      if (track.web) return track.web;
+      if (!track.asset) return "";
+      const result = await readOwned(graphOwner(() => alive && source() === track), backend().streamAsset(track.asset));
       return result.kind === "current" ? result.value : "";
     }
   );
@@ -108,9 +99,9 @@ export function AudioOverlay(): JSX.Element {
   const retryAsBoundedBlob = () => {
     const track = source();
     if (!track?.asset || tryingBlobFallback || blobFallback()) return;
-    const { url, asset } = track;
+    const { asset } = track;
     tryingBlobFallback = true;
-    const owner = latestOwner(fallbackScope, "blob", graphOwner(() => alive && trackUrl() === url));
+    const owner = latestOwner(fallbackScope, "blob", graphOwner(() => alive && source() === track));
     const abort = new AbortController();
     fallbackAbort = abort;
     void acquireMediaBlobFallback(asset, "audio", mime_from_path(asset), abort.signal).then((lease) => {
@@ -128,14 +119,10 @@ export function AudioOverlay(): JSX.Element {
   // tracks must explicitly end the old fallback lease and invalidate late reads.
   let cancelScrub = () => {};
   onCleanup(() => cancelScrub());
-  let activeUrl: string | null = null;
-  createEffect(() => {
-    const next = audioPlayer()?.url ?? null;
+  createEffect(on(source, () => {
     cancelScrub();
-    if (next === activeUrl) return;
-    activeUrl = next;
     releaseBlobFallback();
-  });
+  }));
 
   let audioEl: HTMLAudioElement | undefined;
   let canvasEl: HTMLCanvasElement | undefined;
@@ -180,7 +167,7 @@ export function AudioOverlay(): JSX.Element {
       (window as unknown as { __tineOpenAudio?: (u: string, n: string) => void }).__tineOpenAudio = (
         u: string,
         n: string
-      ) => setAudioPlayer({ url: u, name: n });
+      ) => setAudioPlayer({ source: /^data:audio\//.test(u) ? { web: u } : mediaSource(localTarget({ text: u }, "md-embed").route), name: n });
     }
   });
 

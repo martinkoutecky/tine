@@ -37,7 +37,7 @@ describe("a stored asset's reference needs no parser", () => {
   it("answers the media kind, any extension case", () => {
     expect(mediaKind("https://example.test/clip.mKv")).toBe("video");
     expect(mediaKind("clip.MKV")).toBe("video");
-    expect(mediaKind("../assets/a.Ogg?x=1")).toBe("audio");
+    expect(mediaKind("../assets/a#1.Ogg")).toBe("audio");
     expect(mediaKind("a.txt")).toBeNull();
   });
 });

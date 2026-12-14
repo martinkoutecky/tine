@@ -10,12 +10,12 @@ import {
 import { DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT } from "./assetSettings";
 
 describe("media helpers", () => {
-  it("mediaKind by extension (case-insensitive, query-tolerant)", () => {
+  it("mediaKind by extension (case-insensitive, literal punctuation)", () => {
     expect(mediaKind("a.png")).toBe("image");
     expect(mediaKind("../assets/clip.MP4")).toBe("video");
     expect(mediaKind("voice.m4a")).toBe("audio");
     expect(mediaKind("doc.pdf")).toBe(null);
-    expect(mediaKind("../assets/x.webm?v=1")).toBe("video");
+    expect(mediaKind("../assets/x?1.webm")).toBe("video");
     expect(mediaKind("plain")).toBe(null);
   });
 

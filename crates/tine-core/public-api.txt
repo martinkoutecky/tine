@@ -321,9 +321,13 @@ impl core::marker::Copy for tine_core::local_target::OutsideReason
 impl core::marker::StructuralPartialEq for tine_core::local_target::OutsideReason
 pub enum tine_core::local_target::Pdf
 pub tine_core::local_target::Pdf::AssetReader
+pub tine_core::local_target::Pdf::AssetReader::label: alloc::string::String
 pub tine_core::local_target::Pdf::AssetReader::name: tine_core::local_target::AssetName
+pub tine_core::local_target::Pdf::AssetReader::page: core::option::Option<u32>
 pub tine_core::local_target::Pdf::OutsideReader
 pub tine_core::local_target::Pdf::OutsideReader::fallback: core::option::Option<tine_core::local_target::AssetName>
+pub tine_core::local_target::Pdf::OutsideReader::label: alloc::string::String
+pub tine_core::local_target::Pdf::OutsideReader::page: core::option::Option<u32>
 impl core::clone::Clone for tine_core::local_target::Pdf
 pub fn tine_core::local_target::Pdf::clone(&self) -> tine_core::local_target::Pdf
 impl core::cmp::Eq for tine_core::local_target::Pdf
@@ -332,6 +336,8 @@ pub fn tine_core::local_target::Pdf::eq(&self, &tine_core::local_target::Pdf) ->
 impl core::fmt::Debug for tine_core::local_target::Pdf
 pub fn tine_core::local_target::Pdf::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::local_target::Pdf
+impl serde_core::ser::Serialize for tine_core::local_target::Pdf
+pub fn tine_core::local_target::Pdf::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub enum tine_core::local_target::Route
 pub tine_core::local_target::Route::AppScheme
 pub tine_core::local_target::Route::AppScheme::scheme: alloc::string::String
@@ -358,6 +364,8 @@ pub tine_core::local_target::Route::PageRelative::path: alloc::string::String
 pub tine_core::local_target::Route::Refused
 pub tine_core::local_target::Route::RefusedMalformed
 pub tine_core::local_target::Route::Web
+pub tine_core::local_target::Route::Web::path: alloc::string::String
+pub tine_core::local_target::Route::Web::url: alloc::string::String
 impl core::clone::Clone for tine_core::local_target::Route
 pub fn tine_core::local_target::Route::clone(&self) -> tine_core::local_target::Route
 impl core::cmp::Eq for tine_core::local_target::Route
@@ -379,6 +387,8 @@ pub fn tine_core::local_target::AssetName::fmt(&self, &mut core::fmt::Formatter<
 impl core::hash::Hash for tine_core::local_target::AssetName
 pub fn tine_core::local_target::AssetName::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for tine_core::local_target::AssetName
+impl serde_core::ser::Serialize for tine_core::local_target::AssetName
+pub fn tine_core::local_target::AssetName::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_core::local_target::LocalTarget
 impl tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::LocalTarget::attachment(&self) -> core::option::Option<&tine_core::local_target::AssetName>
@@ -393,10 +403,8 @@ pub fn tine_core::local_target::LocalTarget::eq(&self, &tine_core::local_target:
 impl core::fmt::Debug for tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::LocalTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::local_target::LocalTarget
-pub const tine_core::local_target::ASSET_TAIL: [char; 2]
-pub fn tine_core::local_target::asset_rel_path(&str) -> core::option::Option<alloc::string::String>
+pub fn tine_core::local_target::asset_destination(&str) -> alloc::string::String
 pub fn tine_core::local_target::complex_destination(&str, &str) -> alloc::string::String
-pub fn tine_core::local_target::literal_asset_pdf(&str) -> core::option::Option<&str>
 pub fn tine_core::local_target::local_target(tine_core::local_target::Destination<'_>, tine_core::local_target::Origin) -> tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::pdf_asset_file(&str) -> alloc::string::String
 pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String

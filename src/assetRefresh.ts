@@ -1,3 +1,4 @@
+import { isPdfTarget, mediaKind } from "./media";
 // Refresh a graph asset's rendered <img> after it changed on disk outside Tine.
 //
 // Two triggers feed the same cache invalidation (`assetCache.refreshAsset`):
@@ -40,15 +41,9 @@ export function refreshAssetOnReturn(rel: string): void {
   install();
 }
 
-const DEFERRED_MEDIA_EXTENSIONS = new Set([
-  "pdf",
-  "mp3", "mpeg", "m4a", "aac", "wav", "ogg", "oga", "opus", "flac",
-  "mp4", "m4v", "webm", "ogv", "mov", "mkv",
-]);
-
 function deferHotSwap(rel: string): boolean {
-  const ext = rel.split(/[?#]/, 1)[0].split(".").pop()?.toLowerCase();
-  return !!ext && DEFERRED_MEDIA_EXTENSIONS.has(ext);
+  const kind = mediaKind(rel);
+  return kind === "video" || kind === "audio" || isPdfTarget(rel);
 }
 
 /** Apply one native watcher publication. Images (and image-like unknown embeds)

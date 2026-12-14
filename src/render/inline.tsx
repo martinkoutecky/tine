@@ -15,7 +15,7 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { assetRelPath, isOgOrgPageRefImageTarget, isPdfTarget, mediaKind, mediaPath } from "../media";
+import { isPdfTarget, mediaKind } from "../media";
 import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
@@ -26,10 +26,11 @@ import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
-import { anchorDecision, hasWebUrlPrefix, isSchemeLess, type AnchorDecision } from "../linkSchemePolicy";
+import { anchorDecision, hasWebUrlPrefix, isSchemeLess } from "../linkSchemePolicy";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
-import { literal_asset_pdf, mime_from_path } from "./wasm/lsdoc_wasm";
+import { localTarget, mediaSource, type MediaSource } from "../localTarget";
+import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
 import type { PageKind } from "../types";
 import { timestampText } from "./renderedText";
@@ -119,7 +120,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
     case "video": return <VideoMacro body={body} />;
     case "tweet": return <TweetMacro body={body} />;
-    case "img": return renderImgMacro(body, blockId);
+    case "img": return renderImgMacro(body, userArgs?.[0] ?? "", blockId);
     case "cloze": return <ClozeMacro body={body} />;
     case "zotero": return <ZoteroMacro body={body} />;
     case "namespace": {
@@ -413,7 +414,8 @@ function renderLink(
     const label = s.label && s.label.length ? inlineLabel(s.label, "drawn") : undefined;
     return <BlockRefView id={url.v} label={label} spanAttrs={spanAttrs} blockId={blockId} span={hostSpan(s, spanMode, macroExpansion)} />;
   }
-  const orgImage = url.type === "page_ref" && format === "org" && isOgOrgPageRefImageTarget(url.v);
+  const orgBare = url.type === "page_ref" && format === "org" ? localTarget({ url }, "org-bare") : null;
+  const orgImage = orgBare && orgBare.route.kind !== "page_ref" && orgBare.route.kind !== "drive";
   const searchDecision = url.type === "search" ? anchorDecision(url.v) : undefined;
   if ((url.type === "page_ref" && !orgImage)
       || (url.type === "search" && searchDecision && isSchemeLess(searchDecision)
@@ -429,14 +431,15 @@ function renderLink(
   const relative = isSchemeLess(decision);
   const web = decision === "web";
   const token: MediaToken = { full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined };
+  const bareWeb = web && hasWebUrlPrefix(s.full.trimStart());
+  const target = orgBare ?? (relative || (web && (s.image || bareWeb))
+    ? localTarget({ url }, format === "org" ? "org-link" : s.image ? "md-embed" : "md-link") : null);
+  const route = target?.route;
+  const source = route ? mediaSource(route) : null;
+  const assetTarget = source?.asset ?? null;
   if (orgImage && (relative || web)) {
-    return <AssetImage url={dest} decision={decision} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+    return <AssetImage source={source} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
-  // Beta: a literal drive prefix names a drive file, never an attachment.
-  const rawPath = relative && format !== "org" ? mediaPath(dest) : dest;
-  const literalPdf = rawPath !== dest ? literal_asset_pdf(dest) : undefined;
-  const path = literalPdf ?? rawPath;
-  const assetTarget = relative && !/^[a-z]:/i.test(dest) ? assetLinkRel(path) : null;
   const fileTarget = assetTarget === null && (relative || decision === "file")
     ? fileLinkTarget(dest, decision) : null;
   if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return <ShareMedia url={dest} />;
@@ -451,23 +454,23 @@ function renderLink(
       return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
     }
   }
-  const pdf = literalPdf !== undefined || isPdfTarget(dest);
-  const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
-  const mediaUrl = assetTarget !== null ? path : dest;
-  const pdfLink = (label?: string) => <PdfAssetLink dest={path} tail={dest.slice(path.length)} label={label} spanAttrs={spanAttrs} />;
-  if (s.image && (relative || web)) {
-    const { width, height } = parseImageMetaBrace(s.metadata);
-    const alt = s.label && s.label.length ? inlineLabel(s.label, "drawn") : "";
-    if (assetPdf) return pdfLink(alt);
-    const k = mediaKind(dest);
-    if (k === "video" || k === "audio")
-      return <MediaEmbed url={mediaUrl} external={web} kind={k} alt={alt} width={width} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
-    if (!pdf) return <AssetImage url={mediaUrl} decision={decision} alt={alt} width={width} height={height} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+  const pdf = target?.pdf;
+  if (pdf && (pdf.kind === "asset_reader" || (pdf.fallback !== null && s.image))) {
+    const name = pdf.kind === "asset_reader" ? pdf.name : pdf.fallback;
+    return <PdfAssetLink name={name} page={pdf.page} fallback={pdf.label} label={s.label?.length ? inlineLabel(s.label, "drawn") : undefined} spanAttrs={spanAttrs} />;
   }
-  // GH #457: a plain file path resolves from the graph folder, preserving
-  // authored parent traversal (relativeFileLink.ts); an asset link
-  // keeps the asset routes below and a bare `x.pdf` keeps the reader route.
-  if (fileTarget !== null && (!pdf || /[/\\]/.test(path))) {
+  // Logseq auto-embeds bare web URLs, leaving labelled links alone.
+  if ((s.image && (relative || web)) || bareWeb) {
+    const path = assetTarget ?? (route && "path" in route ? route.path : "");
+    const kind = mediaKind(path);
+    const { width, height } = parseImageMetaBrace(s.metadata);
+    const alt = s.image && s.label?.length ? inlineLabel(s.label, "drawn") : "";
+    if (kind === "video" || kind === "audio")
+      return <MediaEmbed source={source} kind={kind} alt={source ? alt : path.split("/").pop()} width={width} blockId={blockId} token={token} spanAttrs={spanAttrs} openFile={() => openOutboundLink(dest)} />;
+    if (kind === "image" || (s.image && !pdf && !(web && isPdfTarget(path))))
+      return <AssetImage source={source} alt={alt} width={width} height={height} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+  }
+  if (fileTarget !== null && (/[/\\]/.test(dest) || !isPdfTarget(fileTarget.path))) {
     return (
       <span class="link-copy-wrap">
         <RelativeFileLink dest={dest} decision={decision} target={fileTarget} spanAttrs={spanAttrs}>
@@ -476,18 +479,6 @@ function renderLink(
         <CopyButton text={dest} title={t("links-copy-title")} class="copy-inline" />
       </span>
     );
-  }
-  if (assetPdf) return pdfLink(s.label?.length ? inlineLabel(s.label, "drawn") : undefined);
-  // OG parity (og-1.0.0 block.cljs:989-1011 show-link? -> :1213 media-link;
-  // util/text.cljs:31 media-link?): a BARE http(s) URL ending in a media
-  // extension auto-renders inline as media. Keyed on s.full (OG full_text) so a
-  // labeled [text](x.png) — full_text not http-prefixed — stays a plain link.
-  if (web && !s.image && hasWebUrlPrefix(s.full.trimStart())) {
-    const k = mediaKind(dest);
-    if (k === "image")
-      return <AssetImage url={dest} decision={decision} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
-    if (k === "video" || k === "audio")
-      return <MediaEmbed url={dest} external kind={k} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
   }
   const activate = () => {
     if (assetTarget !== null) void readOwned(graphOwner(), backend().openAsset(assetTarget, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(dest, error));
@@ -572,26 +563,6 @@ export function MathView(props: { tex: string; display: boolean; spanAttrs?: Spa
       </Show>
     </span>
   );
-}
-
-// `assetRelPath` lives in ../media (shared with the PDF annotation reader);
-// re-exported so existing importers keep one door.
-export { assetRelPath };
-
-// A relative link into `assets/` (file, nested directory, or the assets root)
-// decoded for the OS opener (GH #367); the root is "" (`[p](./assets/)` or bare
-// `./assets`). Trailing slashes are dropped so `./assets/dir/` names `dir`.
-// The backend re-validates the name.
-function assetLinkRel(dest: string): string | null {
-  const normalized = dest.replace(/\\/g, "/").replace(/\/+$/, "");
-  if (/(^|\/)assets$/i.test(normalized)) return "";
-  const rel = assetRelPath(normalized);
-  if (rel === null) return null;
-  try {
-    return decodeURIComponent(rel);
-  } catch {
-    return rel;
-  }
 }
 
 // The width `%` CSS resolves against is the nearest BLOCK-level ancestor's
@@ -727,8 +698,7 @@ function mediaResizeGrip(
 // inside a real block (`blockId` set, not the lightbox/capture scratch), a
 // corner grip lets you drag-resize; the result is written back as a width %.
 export function AssetImage(props: {
-  url: string;
-  decision?: AnchorDecision;
+  source: MediaSource;
   alt: string;
   width?: string;
   height?: string;
@@ -737,7 +707,7 @@ export function AssetImage(props: {
   spanAttrs?: SpanDomAttrs;
   onClick?: (event: MouseEvent) => void;
 }): JSX.Element {
-  if (isQuickShareViewer()) return <ShareMedia url={props.url} label={props.alt} />;
+  if (isQuickShareViewer()) return <ShareMedia url={props.source?.web ?? ""} label={props.source?.asset?.split("/").pop() || props.alt} />;
   // Width sizes the WRAPPER, not the <img>: an inline-block sized by a
   // percentage child doesn't shrink to it, so the grip (positioned against the
   // wrapper) would otherwise stay at full column width after a resize. With the
@@ -751,9 +721,7 @@ export function AssetImage(props: {
     ...(props.width ? { width: "100%" } : {}),
     ...(props.height ? { height: props.height } : {}),
   });
-  const decision = props.decision ?? anchorDecision(props.url);
-  const external = decision === "web";
-  const rel = () => isSchemeLess(decision) ? assetRelPath(props.url) : null;
+  const rel = () => props.source?.asset ?? null;
   // Served from a shared, graph-scoped blob cache so repeated references and
   // re-mounts don't re-read the file or mint duplicate blob URLs. The cache owns
   // the URL's lifetime (cleared on graph switch), so we don't revoke on unmount.
@@ -790,7 +758,7 @@ export function AssetImage(props: {
       release?.();
     });
   });
-  const src = () => (external ? props.url : diskSrc());
+  const src = () => props.source?.web ?? diskSrc();
 
   let wrapEl: HTMLSpanElement | undefined;
   let imgEl: HTMLImageElement | undefined;
@@ -799,7 +767,7 @@ export function AssetImage(props: {
   // Hover actions (graph assets in a real block only — like OG's asset action bar):
   // copy the image to the OS clipboard, and trash it (drop the block reference + move
   // the file to the recoverable trash).
-  const assetActions = () => isSchemeLess(decision) && !!props.blockId;
+  const assetActions = () => !!rel() && !!props.blockId;
   const onCopyAsset = (e: MouseEvent) => {
     e.stopPropagation();
     const s = src();
@@ -877,7 +845,7 @@ export function AssetImage(props: {
 
   return (
     <Show
-      when={external || src() || previewUnavailable()}
+      when={src() || previewUnavailable()}
       fallback={<span class="inline-image-missing">🖼 {props.alt || rel()}</span>}
     >
       <span ref={wrapEl} class="inline-image-wrap" style={wrapStyle()} {...(props.spanAttrs ?? {})}>
@@ -930,9 +898,9 @@ export function AssetImage(props: {
 // `{{img url left|right|center}}` (OG). Numeric W/H → px; left/right/center wrap
 // the image in an alignment span (float / centered block); a 4th non-align token is
 // treated as a user CSS class. Reuses AssetImage (graph assets + external URLs).
-function renderImgMacro(body: string, blockId?: string): JSX.Element {
+function renderImgMacro(body: string, argument: string, blockId?: string): JSX.Element {
   const toks = body.replace(/^img\s*/i, "").trim().split(/\s+/).filter(Boolean);
-  const url = toks[0] ?? "";
+  const source = mediaSource(localTarget({ text: argument }, "img-macro").route);
   const ALIGN = new Set(["left", "right", "center"]);
   let width: string | undefined;
   let height: string | undefined;
@@ -946,7 +914,7 @@ function renderImgMacro(body: string, blockId?: string): JSX.Element {
     if (toks[3]) (ALIGN.has(toks[3].toLowerCase()) ? (align = toks[3].toLowerCase()) : (cls = toks[3]));
   }
   const px = (v?: string) => (v ? (/^\d+$/.test(v) ? `${v}px` : v) : undefined);
-  const img = <AssetImage url={url} alt="" width={px(width)} height={px(height)} blockId={blockId} />;
+  const img = <AssetImage source={source} alt="" width={px(width)} height={px(height)} blockId={blockId} />;
   if (!align && !cls) return img;
   const classes: Record<string, boolean> = {};
   if (align) classes[`img-align-${align}`] = true;
@@ -963,8 +931,8 @@ function renderImgMacro(body: string, blockId?: string): JSX.Element {
 // codec — fall back to a click-to-open chip that launches the OS default player.
 // Matches the user's "inline when it works, otherwise open externally" intent.
 function MediaEmbed(props: {
-  url: string;
-  external: boolean;
+  source: MediaSource;
+  openFile: () => Promise<void>;
   kind: "video" | "audio";
   alt?: string;
   width?: string;
@@ -972,18 +940,16 @@ function MediaEmbed(props: {
   token?: MediaToken;
   spanAttrs?: SpanDomAttrs;
 }): JSX.Element {
-  if (isQuickShareViewer()) return <ShareMedia url={props.url} label={props.alt} />;
+  if (isQuickShareViewer()) return <ShareMedia url={props.source?.web ?? ""} label={props.alt} />;
   const [failed, setFailed] = createSignal(false);
   const [blobFallback, setBlobFallback] = createSignal("");
   // Audio has no fullscreen; the "Expand" button (below) opens a wide overlay
   // player with a waveform scrubber instead of stretching the inline control.
-  const external = props.external;
-  const rel = () => external ? null : assetRelPath(props.url);
-  // Graph media uses native range requests; never copy a multi-GB file into a Blob.
+  const rel = () => props.source?.asset ?? null;
+  // Graph media uses native range requests.
   const [blobResource] = createGraphResource(
-    () => (external ? null : rel()),
-    async () => {
-      const r = rel();
+    rel,
+    async (r) => {
       if (!r) return "";
       const result = await readOwned(graphOwner(), backend().streamAsset(r));
       return result.kind === "current" ? result.value : "";
@@ -992,17 +958,13 @@ function MediaEmbed(props: {
   // An asset stream that fails leaves the native element without a src, which
   // is what `blobFallback()` above already exists to cover.
   const blob = () => readOr(blobResource, undefined, "inline audio asset");
-  const src = () => blobFallback() || (external ? props.url : blob());
-  const label = () => {
-    const name = (rel() || props.url).split("/").pop() || props.url;
-    try { return decodeURIComponent(name); }
-    catch { return name; /* An ordinary filename may contain a literal percent. */ }
-  };
+  const src = () => blobFallback() || props.source?.web || blob();
+  const label = () => (rel() || props.source?.web || props.alt || "").split("/").pop() ?? "";
   const open = (e: MouseEvent) => {
     e.stopPropagation();
     const r = rel();
-    if (r && !external) void readOwned(graphOwner(), backend().openAsset(r, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(props.url, error));
-    else void openOutboundLink(props.url);
+    if (r) void readOwned(graphOwner(), backend().openAsset(r, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(r, error));
+    else void props.openFile();
   };
   let tryingBlobFallback = false;
   let blobLease: MediaBlobLease | null = null;
@@ -1026,7 +988,7 @@ function MediaEmbed(props: {
     // used this path before range streaming was introduced; the bound keeps a
     // very large recording from being copied wholesale into WebView memory.
     const canRetry = props.kind === "audio" || r?.toLowerCase().endsWith(".mkv");
-    if (!external && r && canRetry && !tryingBlobFallback && !blobFallback()) {
+    if (r && canRetry && !tryingBlobFallback && !blobFallback()) {
       tryingBlobFallback = true;
       const abort = new AbortController();
       fallbackAbort = abort;
@@ -1103,7 +1065,7 @@ function MediaEmbed(props: {
         <Show when={props.kind === "audio"}>
           <button
             class="media-audio-widen"
-            onClick={(e) => { e.stopPropagation(); setAudioPlayer({ url: props.url, name: label() }); }}
+            onClick={(e) => { e.stopPropagation(); setAudioPlayer({ source: props.source, name: label() }); }}
             title={t("render-open-the-expanded-player-waveform-precise-seeking")}
           >
             {t("render-expand")}</button>

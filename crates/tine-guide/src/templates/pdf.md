@@ -1,7 +1,7 @@
 icon:: 📄
 
 - # PDF annotation
-	- To open a particular page, add a page number to a Markdown link, as in `![Paper](doc.pdf#page=2)`. Encode a literal `#` in the filename as `%23`.
+	- To open a particular page, add a page number to a Markdown link, as in `![Paper](doc.pdf#page=2)`. A `#` in a filename needs no escaping. Only a final `#page=N` opens a page.
 	- With the PDF focused, press **Ctrl/Cmd + plus** or **Ctrl/Cmd + minus** to zoom the document. **Ctrl/Cmd + 0** fits the page width.
 	- Open a PDF that lives in your graph's `assets/` (or drop one in). On desktop it opens as a tab in a companion pane, keeping your notes visible. On a phone it opens in the same one-pane history.
 	- Opening and reading a PDF changes no graph files. Its highlight sidecar and notes page are created when you first highlight or annotate; existing highlights and notes stay available.

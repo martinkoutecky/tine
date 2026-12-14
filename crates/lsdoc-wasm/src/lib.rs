@@ -1184,16 +1184,10 @@ pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
     .unwrap()
 }
 
-/// Assets-relative link target; O(URL bytes), no parse or filesystem I/O.
+/// Write an asset destination in O(name bytes).
 #[wasm_bindgen]
-pub fn asset_rel_path(url: &str) -> Option<String> {
-    tine_core::local_target::asset_rel_path(url)
-}
-
-/// Raw Markdown PDF path when a delimiter belongs to the name. O(URL bytes).
-#[wasm_bindgen]
-pub fn literal_asset_pdf(url: &str) -> Option<String> {
-    tine_core::local_target::literal_asset_pdf(url).map(str::to_owned)
+pub fn asset_destination(name: &str) -> String {
+    tine_core::local_target::asset_destination(name)
 }
 
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.

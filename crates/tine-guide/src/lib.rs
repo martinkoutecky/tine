@@ -721,6 +721,7 @@ mod pdf_workspace_guide_tests {
         for detail in [
             "Opening and reading a PDF changes no graph files",
             "![Paper](doc.pdf#page=2)",
+            "Only a final `#page=N` opens a page.",
             "**Ctrl/Cmd + 0** fits the page width",
             "created when you first highlight or annotate",
             "tab in a companion pane",

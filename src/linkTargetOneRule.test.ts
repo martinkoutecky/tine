@@ -27,6 +27,8 @@ describe("one media classifier", () => {
     const answer = localTarget({ url: JSON.parse(link![1]) }, "md-embed");
     expect(answer).not.toHaveProperty("media");
     expect(answer.route.kind).toBe("web");
+    const url = "https://example.test/clip.mKv?x=1#play";
+    expect(localTarget({ text: url }, "md-embed").route).toEqual({ kind: "web", path: "https://example.test/clip.mKv", url });
     expect(mediaKind("https://example.test/clip.mKv")).toBe("video");
   });
 });

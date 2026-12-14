@@ -19,9 +19,9 @@ export class NameIndex {
 export function absent_link_is_journal(name: string, file_format: string, title_format: string): boolean;
 
 /**
- * Assets-relative link target; O(URL bytes), no parse or filesystem I/O.
+ * Write an asset destination in O(name bytes).
  */
-export function asset_rel_path(url: string): string | undefined;
+export function asset_destination(name: string): string;
 
 /**
  * Authored display lines from the window's already parsed source offsets.
@@ -175,11 +175,6 @@ export function link_scheme_prefix_bytes(): number;
  * OG property tokens, shared with native property atomization. O(value bytes).
  */
 export function linkable_property_names(value: string, is_org: boolean): string[];
-
-/**
- * Raw Markdown PDF path when a delimiter belongs to the name. O(URL bytes).
- */
-export function literal_asset_pdf(url: string): string | undefined;
 
 /**
  * The one owner of "which local target does this destination name". A parser
@@ -447,7 +442,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly asset_rel_path: (a: number, b: number) => [number, number];
+    readonly asset_destination: (a: number, b: number) => [number, number];
     readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
@@ -476,7 +471,6 @@ export interface InitOutput {
     readonly link_scheme: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
-    readonly literal_asset_pdf: (a: number, b: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly logbook_apply_marker_transition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];

@@ -23,7 +23,7 @@ use tine_text::editor_text::js_blank;
 pub(crate) use tine_text::editor_text::js_trim;
 
 /// Where a destination was written. The route can depend on it (Markdown
-/// links never open a PDF reader; embeds and Org links do).
+/// embeds and Org links can open the outside PDF reader).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
     MdLink,
@@ -69,7 +69,7 @@ pub enum Destination<'a> {
 
 /// A name under the graph's `assets/` folder; empty means the folder itself.
 /// Only [`local_target`] makes one.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct AssetName(String);
 
 impl AssetName {
@@ -92,7 +92,10 @@ pub enum Route {
     BlockRef {
         id: String,
     },
-    Web,
+    Web {
+        url: String,
+        path: String,
+    },
     Mail,
     AppScheme {
         scheme: String,
@@ -126,13 +129,25 @@ pub enum Route {
     RefusedMalformed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Pdf {
     /// Tine's reader with highlights, keyed on this name.
-    AssetReader { name: AssetName },
+    AssetReader {
+        name: AssetName,
+        label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        page: Option<u32>,
+    },
     /// The outside-file reader; `fallback` is the asset reader used where the
     /// outside reader is unavailable (mobile, or no graph root).
-    OutsideReader { fallback: Option<AssetName> },
+    OutsideReader {
+        fallback: Option<AssetName>,
+        #[serde(skip_serializing_if = "String::is_empty")]
+        label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        page: Option<u32>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,14 +171,13 @@ impl LocalTarget {
         }
     }
     /// The JSON the TypeScript wrapper reads (`src/localTarget.ts`). Written by
-    /// hand: derived serde code would push the browser parser module over its
-    /// size ceiling. O(answer bytes).
+    /// hand for the route to keep the browser parser small. O(answer bytes).
     pub fn to_json(&self) -> String {
         // The kind with its closing quote, then the field's key when it has one.
         let (head, value) = match &self.route {
             Route::PageRef { name } => (r#"page_ref","name":"#, Some(name.as_str())),
             Route::BlockRef { id } => (r#"block_ref","id":"#, Some(id.as_str())),
-            Route::Web => (r#"web""#, None),
+            Route::Web { path, .. } => (r#"web","path":"#, Some(path.as_str())),
             Route::Mail => (r#"mail""#, None),
             Route::AppScheme { scheme } => (r#"app_scheme","scheme":"#, Some(scheme.as_str())),
             Route::Refused => (r#"refused""#, None),
@@ -183,6 +197,10 @@ impl LocalTarget {
         if let Some(value) = value {
             quote(&mut out, value);
         }
+        if let Route::Web { url, .. } = &self.route {
+            out.push_str(r#","url":"#);
+            quote(&mut out, url);
+        }
         if let Route::OutsideFile { reason, .. } = &self.route {
             out.push_str(if *reason == OutsideReason::Absolute {
                 r#","reason":"absolute""#
@@ -191,22 +209,7 @@ impl LocalTarget {
             });
         }
         out.push_str(r#"},"pdf":"#);
-        match &self.pdf {
-            None => out.push_str("null"),
-            Some(Pdf::AssetReader { name }) => {
-                out.push_str(r#"{"kind":"asset_reader","name":"#);
-                quote(&mut out, name.as_str());
-                out.push('}');
-            }
-            Some(Pdf::OutsideReader { fallback }) => {
-                out.push_str(r#"{"kind":"outside_reader","fallback":"#);
-                match fallback {
-                    Some(name) => quote(&mut out, name.as_str()),
-                    None => out.push_str("null"),
-                }
-                out.push('}');
-            }
-        }
+        out.push_str(&serde_json::to_string(&self.pdf).unwrap_or_default());
         out.push('}');
         out
     }
@@ -251,6 +254,10 @@ pub fn local_target(dest: Destination<'_>, origin: Origin) -> LocalTarget {
             // The parser always fills both fields.
             Url::Complex { .. } => return LocalTarget::of(Route::RefusedMalformed),
         },
+        Destination::Text(arg) if origin == Origin::ImgMacro => {
+            let url = arg.split_whitespace().next().unwrap_or_default();
+            (url.to_owned(), false)
+        }
         Destination::Text(text) => (text.to_owned(), false),
     };
     if origin == Origin::HtmlResource {
@@ -267,7 +274,7 @@ pub fn local_target(dest: Destination<'_>, origin: Origin) -> LocalTarget {
     }
     match decision {
         SchemeRoute::Drop => LocalTarget::of(Route::Refused),
-        SchemeRoute::Web => LocalTarget::of(Route::Web),
+        SchemeRoute::Web => LocalTarget::of(web(text)),
         SchemeRoute::Mail => LocalTarget::of(Route::Mail),
         SchemeRoute::Defer(scheme) => LocalTarget::of(Route::AppScheme { scheme }),
         _ => path_target(&text, decision, origin),
@@ -342,19 +349,14 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
             href: dest.to_owned(),
         });
     }
-    let path = if matches!(origin, Origin::MdLink | Origin::MdEmbed)
-        && decision == SchemeRoute::Relative
-    {
-        literal_asset_pdf(text).unwrap_or_else(|| before_suffix(text))
+    let (text, page) = if decision == SchemeRoute::Relative {
+        page_suffix(text)
     } else {
-        text
+        (text, None)
     };
     let attachment = (decision == SchemeRoute::Relative)
-        .then(|| attachment_name(path))
+        .then(|| attachment_name(text))
         .flatten();
-    if attachment.is_some() || (!path.contains(['/', '\\']) && is_pdf(path)) {
-        text = path;
-    }
     let decoded = decode_once(text).replace('\\', "/");
     let mut target = if is_drive(&decoded) {
         if decoded.as_bytes().get(2) != Some(&b'/') {
@@ -365,10 +367,7 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
             path: normalize_drive(&decoded),
         })
     } else if let Some(name) = attachment {
-        let pdf = is_pdf(&name.0).then(|| Pdf::AssetReader { name: name.clone() });
-        let mut target = LocalTarget::of(Route::Attachment { name });
-        target.pdf = pdf;
-        target
+        LocalTarget::of(Route::Attachment { name })
     } else if decoded.starts_with('/') {
         LocalTarget::of(Route::OutsideFile {
             path: decoded.clone(),
@@ -381,35 +380,30 @@ fn path_target(dest: &str, decision: SchemeRoute, origin: Origin) -> LocalTarget
     } else {
         LocalTarget::of(graph_relative(&decoded))
     };
-    if target.pdf.is_none() && is_pdf(&decoded) {
-        target.pdf = file_pdf(&target.route, &decoded, origin);
+    if is_pdf(target.attachment().map_or(&decoded, AssetName::as_str)) {
+        let last = |s: &str| s.rsplit(['/', '\\']).next().unwrap_or_default().to_owned();
+        let reader = |name| Pdf::AssetReader {
+            name,
+            label: last(text),
+            page,
+        };
+        let graph = matches!(target.route, Route::GraphFile { .. });
+        target.pdf = if let Some(name) = target.attachment() {
+            Some(reader(name.clone()))
+        } else if graph && !decoded.contains('/') {
+            Some(reader(AssetName(decoded)))
+        } else if origin.opens_pdf_reader() {
+            let fallback = graph.then(|| AssetName(last(&decoded)));
+            Some(Pdf::OutsideReader {
+                fallback,
+                label: last(text),
+                page,
+            })
+        } else {
+            None
+        };
     }
     target
-}
-
-/// PDF identity of a file route. O(path bytes).
-fn file_pdf(route: &Route, decoded: &str, origin: Origin) -> Option<Pdf> {
-    let base = decoded
-        .bytes()
-        .rposition(|b| b == b'/')
-        .map_or(0, |i| i + 1);
-    let basename = || AssetName(decoded.get(base..).unwrap_or_default().to_owned());
-    match route {
-        // A bare `x.pdf` keeps Logseq's assets-relative reader.
-        Route::GraphFile { .. } if !decoded.contains('/') => {
-            Some(Pdf::AssetReader { name: basename() })
-        }
-        _ if !origin.opens_pdf_reader() => None,
-        // Pending decision 4 (PDF fallback): where the outside reader is
-        // unavailable, a graph-relative PDF opens the asset reader on its basename.
-        Route::GraphFile { .. } => Some(Pdf::OutsideReader {
-            fallback: Some(basename()),
-        }),
-        Route::OutsideFile { .. } | Route::Drive { .. } => {
-            Some(Pdf::OutsideReader { fallback: None })
-        }
-        _ => None,
-    }
 }
 
 /// The text after a leading `file://` (any case), if it has one.
@@ -430,7 +424,11 @@ fn file_url(url: &str, origin: Origin) -> LocalTarget {
         && !url.contains("%00")
         && is_pdf(&percent_decode(url));
     if origin.opens_pdf_reader() && pdf {
-        target.pdf = Some(Pdf::OutsideReader { fallback: None });
+        target.pdf = Some(Pdf::OutsideReader {
+            fallback: None,
+            label: String::new(),
+            page: None,
+        });
     }
     target
 }
@@ -440,9 +438,16 @@ fn file_url(url: &str, origin: Origin) -> LocalTarget {
 /// once and normalized. None when no such folder occurs. O(bytes).
 fn attachment_name(raw: &str) -> Option<AssetName> {
     let rest = decode_once(attachment_path(raw)?).replace('\\', "/");
-    let mut name = Vec::new();
-    push_segments(&mut name, &rest, false);
-    Some(AssetName(name.join("/")))
+    Some(AssetName(without_current_dir(rest.trim_end_matches('/'))))
+}
+
+// Interior empty segments must reach the backend's name check intact, including
+// the two slashes in a Complex destination constructed from parser fields.
+fn without_current_dir(path: &str) -> String {
+    path.split('/')
+        .filter(|part| *part != ".")
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn attachment_path(raw: &str) -> Option<&str> {
@@ -532,7 +537,7 @@ fn html_resource(src: &str) -> LocalTarget {
         || is_drive(src) && matches!(src.as_bytes().get(2), Some(b'/' | b'\\'));
     if !local {
         return LocalTarget::of(match anchor_route(src) {
-            AnchorRoute::Web => Route::Web,
+            AnchorRoute::Web => web(src.to_owned()),
             AnchorRoute::Drop | AnchorRoute::Defer | AnchorRoute::Mail => Route::Refused,
             _ => Route::Fragment {
                 href: src.to_owned(),
@@ -586,9 +591,14 @@ pub(crate) fn org_bare_image(target: &str) -> bool {
         .as_bytes()
         .get(lead..)
         .is_some_and(|rest| rest.starts_with(b"assets"));
-    // The extension before any `?` or `#` (OG tests the text before `#` and
-    // before `?`; both end at the first of them).
-    let ext = ext_of(target);
+    let local_path;
+    let path = if matches!(anchor_route(target), AnchorRoute::Web) {
+        before_suffix(target)
+    } else {
+        local_path = decode_once(page_suffix(js_trim(target)).0);
+        &local_path
+    };
+    let ext = extension(path);
     let has = |list: &[&str]| list.iter().any(|known| known.eq_ignore_ascii_case(ext));
     (local || has(OG_ORG_MEDIA)) && !has(&["pdf", "mp4", "ogg", "webm"])
 }
@@ -597,27 +607,29 @@ const OG_ORG_MEDIA: &[&str] = &[
     "gif", "svg", "jpeg", "ico", "png", "jpg", "bmp", "webp", "mp3", "ogg", "mpeg", "wav", "m4a",
     "flac", "wma", "aac", "mp4", "webm", "mov", "flv", "avi", "mkv",
 ];
-/// The extension, ignoring a `?`/`#` tail. O(bytes).
-fn ext_of(name: &str) -> &str {
-    extension(before_suffix(name))
+
+const ASSET_TAIL: [char; 2] = ['?', '#'];
+
+fn web(url: String) -> Route {
+    Route::Web {
+        path: before_suffix(&url).to_owned(),
+        url,
+    }
 }
 
-/// Raw URL delimiters shared with parser-independent media classification.
-pub const ASSET_TAIL: [char; 2] = ['?', '#'];
+fn page_suffix(text: &str) -> (&str, Option<u32>) {
+    let Some((path, digits)) = text.rsplit_once("#page=") else {
+        return (text, None);
+    };
+    match digits.parse::<u32>() {
+        Ok(n @ 1..) if !digits.starts_with('+') => (path, Some(n)),
+        _ => (text, None),
+    }
+}
 
-/// Markdown annotation pointers write literal # and ? in PDF names. Prefer the
-/// last .pdf boundary in that filename, before any path in a query. Returns
-/// None for ordinary URL splitting. O(destination bytes), no decoding or I/O.
-pub fn literal_asset_pdf(url: &str) -> Option<&str> {
-    let first = url.find(ASSET_TAIL)?;
-    attachment_path(url.get(..first)?)?;
-    let suffix = url.get(first..)?;
-    let end = suffix.find(['/', '\\']).unwrap_or(suffix.len());
-    std::iter::once(suffix.len())
-        .chain(suffix.rmatch_indices(ASSET_TAIL).map(|(i, _)| i))
-        .filter(|&i| i > 0 && i <= end)
-        .filter_map(|i| url.get(..first + i))
-        .find(|path| is_pdf(path))
+/// Write a PDF pointer or crop destination, escaping literal percent signs.
+pub fn asset_destination(name: &str) -> String {
+    format!("../assets/{}", name.replace('%', "%25"))
 }
 
 /// Split before decoding so escaped delimiters remain filename characters.
@@ -626,9 +638,7 @@ pub(crate) fn before_suffix(url: &str) -> &str {
 }
 
 fn extension(name: &str) -> &str {
-    name.rfind('.')
-        .and_then(|i| name.get(i + 1..))
-        .unwrap_or_default()
+    name.rsplit_once('.').map_or("", |(_, ext)| ext)
 }
 
 pub(crate) fn is_pdf(name: &str) -> bool {
@@ -684,7 +694,7 @@ fn decode_once(s: &str) -> String {
 
 /// Resolve a graph asset relative to `assets/`, normalizing separators and case
 /// of the directory name. None when no asset directory occurs. O(URL bytes).
-pub fn asset_rel_path(url: &str) -> Option<String> {
+fn asset_rel_path(url: &str) -> Option<String> {
     let normalized = url.replace('\\', "/");
     let i = normalized.to_ascii_lowercase().find("assets/")?;
     normalized.get(i + "assets/".len()..).map(str::to_owned)
@@ -696,10 +706,7 @@ pub fn asset_rel_path(url: &str) -> Option<String> {
 pub fn pdf_asset_file(path: &str) -> String {
     let path = percent_decode(path);
     if let Some(rel) = asset_rel_path(&path).filter(|rel| !rel.is_empty()) {
-        rel.split('/')
-            .filter(|part| *part != ".")
-            .collect::<Vec<_>>()
-            .join("/")
+        without_current_dir(&rel)
     } else {
         path.rsplit(['/', '\\'])
             .next()

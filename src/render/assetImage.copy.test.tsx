@@ -1,3 +1,6 @@
+import * as refresh from "../assetRefresh";
+import * as cache from "../assetCache";
+import * as settings from "../mediaEditorSettings";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { onMount } from "solid-js";
@@ -149,6 +152,40 @@ it("keeps a genuinely missing file's placeholder without copy actions", async ()
     expect(host.querySelector(".inline-image-missing")?.textContent).toContain("absent");
     expect(host.querySelector('button[title="Copy image"]')).toBeNull();
   } finally { dispose(); }
+});
+
+it.each(["a#b.png", "a#b.drawio.svg"])("copies, refreshes and edits the mounted asset %s", async name => {
+  let version = 0;
+  vi.stubGlobal("URL", { createObjectURL: () => `blob:${++version}`, revokeObjectURL: vi.fn() });
+  const read = vi.spyOn(backend(), "readAsset").mockResolvedValue(new Uint8Array([1]));
+  const copy = vi.spyOn(backend(), "copyAssetFileToClipboard").mockResolvedValue(true);
+  const edit = vi.spyOn(backend(), "editAssetExternal").mockResolvedValue(undefined);
+  vi.spyOn(settings, "resolveMediaEditorCommand").mockResolvedValue("drawio");
+  const pending = vi.spyOn(refresh, "refreshAssetOnReturn").mockImplementation(() => {});
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <InlineText text={`![](../assets/${name})`} blockId="block" />, host);
+  try {
+    await vi.waitFor(() => expect(host.querySelector("img")?.getAttribute("src")).toBe("blob:1"));
+    host.querySelector<HTMLButtonElement>('button[title="Copy image"]')!.click();
+    await vi.waitFor(() => expect(copy).toHaveBeenCalledWith(name));
+    refresh.applyObservedAssetChanges([name]);
+    await vi.waitFor(() => expect(host.querySelector("img")?.getAttribute("src")).toBe("blob:2"));
+    expect(read.mock.calls.map(([file]) => file)).toEqual([name, name]);
+    if (name.endsWith(".svg")) {
+      host.querySelector<HTMLButtonElement>('button[title="Edit in draw.io"]')!.click();
+      await vi.waitFor(() => expect(pending).toHaveBeenCalledWith(name));
+      expect(edit.mock.calls[0][0]).toBe(name);
+    }
+  } finally { dispose(); }
+});
+
+it("invalidates dropped audio without hot swapping", () => {
+  const name = "song#1_1700000000000_0.mp3";
+  const invalidate = vi.spyOn(cache, "invalidateAsset");
+  const swap = vi.spyOn(cache, "refreshAsset");
+  refresh.applyObservedAssetChanges([name]);
+  expect(invalidate).toHaveBeenCalledWith(name);
+  expect(swap).not.toHaveBeenCalled();
 });
 
 it("refreshes the presentation when an external edit changes preview availability", async () => {

@@ -21,7 +21,9 @@ it.each([
   ["md", "[open](../assets/manual.txt)", "asset", "manual.txt"],
   ["md", "[open](assets/nested/a%2520b.txt)", "asset", "nested/a%20b.txt"],
   ["md", "[open](assets/nested/a%20b.txt)", "asset", "nested/a b.txt"],
-  ["md", "[open](assets/one%20bad%zz.txt)", "asset", "one%20bad%zz.txt"],
+  // The shared decoder keeps a malformed escape literal and decodes each valid escape once.
+  ["md", "[open](assets/one%20bad%zz.txt)", "asset", "one bad%zz.txt"],
+  ["org", "[[assets/one%20bad%zz.txt][open]]", "asset", "one bad%zz.txt"],
   ["md", "[open](ASSETS/a.txt)", "asset", "a.txt"],
   ["md", "[open](assets/nested/a%20b.pdf)", "pdf", "nested/a b.pdf"],
   ["md", "![open](../assets/nested/a%2520b.pdf)", "pdf", "nested/a%20b.pdf"],
@@ -62,7 +64,7 @@ it.each([
   ["md", "[open](C:%2Fassets%2Fnote.txt)", "external", "file:///C:/assets/note.txt"],
   ["md", "[open](C:assets/note.txt)", "graph", "C:assets/note.txt"],
   ["org", "[[C:/assets/note.txt][open]]", "external", "file:///C:///assets/note.txt"],
-] as const)("keeps the Beta %s route for %s", (format, source, route, target) => {
+] as const)("opens the expected %s route for %s", (format, source, route, target) => {
   setGraphMeta({ ...graphMeta()!, root: "/home/test/graph" });
   const asset = vi.spyOn(backend(), "openAsset").mockResolvedValue(undefined);
   const graph = vi.spyOn(backend(), "openGraphFile").mockResolvedValue(undefined);

@@ -89,6 +89,15 @@ async function clickTrash(host: Element) {
 }
 
 describe("trashing an image asset", () => {
+  it("trashes the whole dropped filename", async () => {
+    const { host, dispose } = await mount("see ![](../assets/a#b.png)");
+    try {
+      const { trashAsset } = await fakeBackend(false);
+      await clickTrash(host);
+      expect(trashAsset.mock.calls[0][0]).toBe("a#b.png");
+    } finally { dispose(); }
+  });
+
   it("makes the reference removal durable before the file is trashed", async () => {
     const { host, dispose } = await mount(`see ${IMG}`);
     const { trashAsset, saves } = await fakeBackend(false);
