@@ -22,7 +22,7 @@ const track = {
     { name: "0.9.4", status: "draft", versionCodes: ["9004"] },
   ],
 };
-function rollout(vc, action, pct, input = track, retire = "-") {
+function rollout(vc, action, pct, input = track, retire = "") {
   const r = spawnSync("jq", ["-c", "--arg", "vc", vc, "--arg", "action", action, "--arg", "pct", String(pct), "--arg", "retire", retire,
     "-f", path.join(root, "scripts/play-rollout.jq")], { input: JSON.stringify(input), encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : { error: r.stderr };
@@ -40,16 +40,22 @@ assert.equal(t["9003"].status, "completed");
 assert.equal(t["9003"].userFraction, undefined);
 assert.equal(t["8004"], undefined, "a completed release replaces the earlier completed one");
 assert.equal(t["9004"].status, "draft", "completing one release leaves a draft alone");
-assert.match(rollout("9003", "rollout", 100).error, /retires version code\(s\) 8004, not what retire names/,
+assert.match(rollout("9003", "rollout", 100).error, /completing needs retire/);
+assert.match(rollout("9003", "rollout", 100, track, "8004;x").error, /completing needs retire/);
+assert.match(rollout("9003", "rollout", 50, track, "8004").error, /retire applies only to completing/);
+assert.match(rollout("9003", "halt", 0, track, "-").error, /retire applies only to completing/);
+assert.match(rollout("9003", "rollout", 100, track, "-").error, /retires version code\(s\) 8004, not what retire names/,
   "a completion retires an earlier release only when the dispatch names it");
 assert.match(rollout("9003", "rollout", 100, track, "8000").error, /not what retire names/);
 const firstRelease = structuredClone(track);
 firstRelease.releases.splice(1, 1);
 assert.match(rollout("9003", "rollout", 100, firstRelease, "8004").error, /retires nothing \(retire: -\)/);
-assert.equal(byCode(rollout("9003", "rollout", 100, firstRelease))["9003"].status, "completed");
+assert.equal(byCode(rollout("9003", "rollout", 100, firstRelease, "-"))["9003"].status, "completed");
 const alreadyDone = { ...track, releases: [{ ...track.releases[0], status: "completed", userFraction: undefined }, track.releases[2]] };
 assert.equal(byCode(rollout("9003", "rollout", 100, alreadyDone, "8004"))["9003"].status, "completed",
   "rerunning a completion whose answer was lost reaches the same track");
+assert.deepEqual(rollout("9003", "rollout", 100, alreadyDone, "-"), JSON.parse(JSON.stringify(alreadyDone)),
+  "that rerun leaves the track unchanged, so the workflow commits nothing");
 
 t = byCode(rollout("9003", "halt", 0));
 assert.equal(t["9003"].status, "halted");
@@ -84,7 +90,10 @@ for (const file of ["play-admin.yml", "ms-store-admin.yml"]) {
 }
 const play = fs.readFileSync(path.join(root, ".github/workflows/play-admin.yml"), "utf8");
 assert.match(play, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW"/, "a commit never cancels a review in progress");
-assert.match(play, /--arg retire "\$\{RETIRE:--\}" -f scripts\/play-rollout\.jq/, "the dispatch's retire input reaches the transform");
+assert.match(play, /--arg retire "\$RETIRE" -f scripts\/play-rollout\.jq/, "the dispatch's retire input reaches the transform as given");
+assert.doesNotMatch(play, /\$RETIRE" =~|-n "\$RETIRE"/, "the transform alone decides what retire must be");
+assert.match(play, /'\. == \$before\[0\]' track-new\.json >\/dev\/null; then\n[^\n]*nothing committed"; exit 0/,
+  "an unchanged track is never committed");
 assert.match(play, /^concurrency:\n  group: [\w-]+\n  cancel-in-progress: false$/m, "two runs never hold Play edits at once");
 assert.match(fs.readFileSync(path.join(root, ".github/workflows/ms-store-admin.yml"), "utf8"),
   /certificationReports \/\/ \[\]\) \| length/, "certification report URLs may be signed: keep only their count");
