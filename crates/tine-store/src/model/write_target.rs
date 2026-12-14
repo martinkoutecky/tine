@@ -96,10 +96,30 @@ pub(crate) fn checked_write_target(
     label: &str,
     binding: Option<&tine_files::root_binding::RootBinding>,
 ) -> io::Result<WriteTarget> {
+    checked(root, target, label, binding, false)
+}
+
+/// [`checked_write_target`] for a new graph root `root` under the chosen
+/// `parent`. On a case-folding volume (Windows, macOS) an existing folder whose
+/// stored case differs from the requested name is that same folder, and
+/// `Store::create_graph` takes it only when it is empty, so that case alias of
+/// the root itself is contained. Every other target is checked as strictly as
+/// any write target: a page that folds onto another file is still refused.
+pub(crate) fn checked_new_graph_root(parent: &Path, root: &Path) -> io::Result<WriteTarget> {
+    checked(parent, root, "new graph parent", None, true)
+}
+
+fn checked(
+    root: &Path,
+    target: &Path,
+    label: &str,
+    binding: Option<&tine_files::root_binding::RootBinding>,
+    folded_target: bool,
+) -> io::Result<WriteTarget> {
     if let Some(binding) = binding {
         binding.check()?;
     }
-    match write_target_contained(root, target) {
+    match write_target_contained(root, target, folded_target) {
         Ok(true) => Ok(WriteTarget {
             path: target.to_path_buf(),
             bound: root.components().count(),
@@ -133,7 +153,9 @@ const TARGET_PROBE_PAUSES: [std::time::Duration; 3] = [
 /// through a link that does not resolve. One that cannot be inspected (after
 /// `canonical_existing_ancestor`'s re-probes) is answered as that I/O error:
 /// unverified, which the caller fails, rather than outside, which it refuses.
-fn write_target_contained(root: &Path, target: &Path) -> io::Result<bool> {
+/// With `folded_target`, `target` itself may be a case alias in its own folder
+/// ([`in_own_folder`]): contained, as the same entry on a folding volume.
+fn write_target_contained(root: &Path, target: &Path, folded_target: bool) -> io::Result<bool> {
     #[cfg(test)]
     TARGET_PROBES.with(|counts| {
         let (r, l, c) = counts.get();
@@ -162,7 +184,7 @@ fn write_target_contained(root: &Path, target: &Path) -> io::Result<bool> {
         return Ok(false);
     }
     let canonical_root = canonical_existing_path(root).unwrap_or_else(|_| root.to_path_buf());
-    let (existing, resolved) = match reprobed_existing_ancestor(root, target) {
+    let (existing, resolved, folded) = match reprobed_existing_ancestor(root, target) {
         Ok(found) => found,
         Err(Unresolved::Link(_)) => return Ok(false),
         Err(Unresolved::Io(error)) => return Err(error),
@@ -170,7 +192,9 @@ fn write_target_contained(root: &Path, target: &Path) -> io::Result<bool> {
     let Ok(relative) = existing.strip_prefix(root) else {
         return Ok(false);
     };
-    Ok(resolved == canonical_root.join(relative))
+    let expected = canonical_root.join(relative);
+    Ok(resolved == expected
+        || folded_target && folded && existing == target && resolved.parent() == expected.parent())
 }
 
 /// Why the deepest existing ancestor did not resolve.
@@ -192,15 +216,19 @@ pub(crate) fn canonical_existing_ancestor<'a>(
     root: &Path,
     target: &'a Path,
 ) -> io::Result<(&'a Path, PathBuf)> {
-    reprobed_existing_ancestor(root, target).map_err(|unresolved| match unresolved {
-        Unresolved::Link(error) | Unresolved::Io(error) => error,
-    })
+    reprobed_existing_ancestor(root, target)
+        .map(|(existing, resolved, _)| (existing, resolved))
+        .map_err(|unresolved| match unresolved {
+            Unresolved::Link(error) | Unresolved::Io(error) => error,
+        })
 }
 
+/// The deepest existing ancestor, its resolution, and whether that resolution
+/// is a case alias of its name in its own folder ([`in_own_folder`]).
 fn reprobed_existing_ancestor<'a>(
     root: &Path,
     target: &'a Path,
-) -> Result<(&'a Path, PathBuf), Unresolved> {
+) -> Result<(&'a Path, PathBuf, bool), Unresolved> {
     let mut pauses = TARGET_PROBE_PAUSES.iter();
     loop {
         match existing_ancestor_once(root, target) {
@@ -219,20 +247,21 @@ fn reprobed_existing_ancestor<'a>(
 fn existing_ancestor_once<'a>(
     root: &Path,
     target: &'a Path,
-) -> Result<(&'a Path, PathBuf), Unresolved> {
+) -> Result<(&'a Path, PathBuf, bool), Unresolved> {
     let (existing, metadata) = deepest_existing_entry(root, target).map_err(Unresolved::Io)?;
-    let resolved = match probe_canonical(existing) {
-        Ok(resolved) if metadata.file_type().is_symlink() => resolved,
+    let (resolved, folded) = match probe_canonical(existing) {
+        Ok(resolved) if metadata.file_type().is_symlink() => (resolved, false),
         Ok(resolved) => in_own_folder(existing, resolved).map_err(Unresolved::Io)?,
         Err(error) if metadata.file_type().is_symlink() => return Err(Unresolved::Link(error)),
         Err(error) => match (existing.parent(), existing.file_name()) {
-            (Some(parent), Some(name)) => {
-                probe_canonical(parent).map_err(Unresolved::Io)?.join(name)
-            }
+            (Some(parent), Some(name)) => (
+                probe_canonical(parent).map_err(Unresolved::Io)?.join(name),
+                false,
+            ),
             _ => return Err(Unresolved::Io(error)),
         },
     };
-    Ok((existing, resolved))
+    Ok((existing, resolved, folded))
 }
 
 /// The deepest of `target` and its ancestors that exists without following
@@ -270,13 +299,14 @@ fn deepest_existing_entry<'a>(
 /// went (`\$Extend\$Deleted\…`) rather than where its name is
 /// (REG-WIN-WRITE-TARGET-DISPLACED). An entry that resolves under another name
 /// is answered as its folder's resolution plus its name, unless it is only a
-/// case variant of that name in that same folder, whose resolution stands.
-fn in_own_folder(existing: &Path, resolved: PathBuf) -> io::Result<PathBuf> {
+/// case variant of that name in that same folder, whose resolution stands and
+/// is answered as folded (`true`).
+fn in_own_folder(existing: &Path, resolved: PathBuf) -> io::Result<(PathBuf, bool)> {
     let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
-        return Ok(resolved);
+        return Ok((resolved, false));
     };
     if resolved.file_name() == Some(name) {
-        return Ok(resolved);
+        return Ok((resolved, false));
     }
     let folder = probe_canonical(parent)?;
     let case_variant = resolved.parent() == Some(folder.as_path())
@@ -285,9 +315,9 @@ fn in_own_folder(existing: &Path, resolved: PathBuf) -> io::Result<PathBuf> {
             .and_then(|found| found.to_str().zip(name.to_str()))
             .is_some_and(|(found, asked)| found.to_lowercase() == asked.to_lowercase());
     Ok(if case_variant {
-        resolved
+        (resolved, true)
     } else {
-        folder.join(name)
+        (folder.join(name), false)
     })
 }
 
