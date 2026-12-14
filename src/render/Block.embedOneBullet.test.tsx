@@ -19,7 +19,7 @@ import { doc } from "../document/model";
 import { closeContextMenu, contextMenu } from "../ui";
 import type { BlockDto, Format, PageDto } from "../types";
 import { Block } from "./BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { embedRootFold } from "../components/macroFold";
 import { useEditorKind } from "../tests/editorKind";
 import type { EditorKind } from "../tests/editorDriver";

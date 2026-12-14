@@ -3,7 +3,9 @@ import { createSignal } from "solid-js";
 import { backend } from "./backend";
 import { bindingOwner, readOwned, serializeDurable, writeOwned, type Owned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
-import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, flushSession, parsePersistedSession, prepareWorkspaceRecovery, scheduleSessionSave, setSessionWorkspaceId, type PersistedSession } from "./session";
+import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
+
+const { flush: flushSession, schedule: scheduleSessionSave } = installWorkspacePersistence();
 
 export interface Workspace {
   id: string;

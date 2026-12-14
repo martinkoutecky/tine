@@ -4,6 +4,7 @@
 //! Closed graphs first get a read-only byte/name prefilter; only possible
 //! matches start a full Store. Errors and ambiguous candidates are presented
 //! by the frontend.
+use crate::event_surface::TINE_LINK_PENDING;
 use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -60,7 +61,7 @@ fn queue(app: &tauri::AppHandle, label: &str, delivery: Delivery) {
         .entry(label.into())
         .or_default()
         .push(delivery);
-    let _ = app.emit_to(label, "tine-link-pending", ());
+    let _ = app.emit_to(label, TINE_LINK_PENDING, ());
 }
 pub(crate) fn receive_url(app: &tauri::AppHandle, url: String) {
     if !url.starts_with("tine:") {
@@ -632,6 +633,83 @@ mod tests {
             "{error}"
         );
     }
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_the_open_refuses_stays_a_candidate_and_reports_its_refusal() {
+        // ADR 0071: copies of a graph share its identity, and a link never
+        // silently opens another copy. A copy whose layout the open refuses
+        // still names itself, so the link reports that copy's refusal.
+        use std::os::unix::fs::symlink;
+        let id = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
+        let layouts: [(&str, fn(&std::path::Path), &str); 3] = [
+            (
+                "assets -> the graph's parent",
+                |root| symlink("..", root.join("assets")).unwrap(),
+                "assets directory contains the graph",
+            ),
+            (
+                "assets is a file",
+                |root| std::fs::write(root.join("assets"), b"x").unwrap(),
+                "assets path is not a directory",
+            ),
+            (
+                "logseq -> another folder",
+                |root| {
+                    let moved = root.parent().unwrap().join("moved");
+                    std::fs::rename(root.join("logseq"), &moved).unwrap();
+                    symlink(moved, root.join("logseq")).unwrap()
+                },
+                "logseq directory escapes graph root",
+            ),
+        ];
+        for (name, arrange, refusal) in layouts {
+            let temp = tempfile::tempdir().unwrap();
+            let base = std::fs::canonicalize(temp.path()).unwrap();
+            let roots = [base.join("refused/graph"), base.join("copy/graph")];
+            for root in &roots {
+                std::fs::create_dir_all(root.join("pages")).unwrap();
+                std::fs::create_dir_all(root.join("logseq")).unwrap();
+                std::fs::write(root.join("logseq/tine-graph-id"), format!("{id}\n")).unwrap();
+                std::fs::write(root.join("pages/Home.md"), "- home\n").unwrap();
+            }
+            arrange(&roots[0]);
+            let request = LinkRequest {
+                graph: Some(id.into()),
+                page: Some("Home".into()),
+                block: None,
+            };
+            let known = roots
+                .iter()
+                .map(|root| KnownRoot {
+                    root: root.clone(),
+                    identity: Store::read_link_identity_at(root, LinkProbe::Identity).identity,
+                })
+                .collect();
+            let found = resolve_link_candidates(&request, known, |root, use_probe| {
+                target_in_closed_graph(root, &request, None, use_probe, || {
+                    Store::open(root, Default::default())
+                        .map(|x| x.0)
+                        .map_err(|e| e.to_string())
+                })
+            })
+            .unwrap();
+            assert_eq!(found.len(), 2, "{name}: both copies are candidates");
+            assert_eq!(found[0].root, roots[0].display().to_string(), "{name}");
+            assert!(
+                found[0]
+                    .error
+                    .as_deref()
+                    .is_some_and(|text| text.contains(refusal)),
+                "{name}: {:?}",
+                found[0].error
+            );
+            assert!(
+                found[1].error.is_none() && found[1].path.is_some(),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn closed_graph_without_target_never_opens_a_store() {
         // Copy link persists v4 UUIDs; these must still skip unrelated graphs.

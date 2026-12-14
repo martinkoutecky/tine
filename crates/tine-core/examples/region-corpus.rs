@@ -1,7 +1,7 @@
 //! Read-only corpus gate. Historical projection below is a test oracle, never a writer.
 use std::path::Path;
-use tine_core::doc::{self, DocBlock};
 use tine_text::block_regions::{parse, Edit};
+use tine_text::doc::{self, DocBlock};
 fn check_block(
     b: &DocBlock,
     file: usize,
@@ -13,7 +13,7 @@ fn check_block(
     *index += 1;
     *total += 1;
     let regions = parse(b.raw(), b.is_org());
-    let text = tine_core::render::parse_block(b.raw(), b.is_org());
+    let text = tine_text::render::parse_block(b.raw(), b.is_org());
     let old = visible_minus_properties(b.raw(), &text);
     let next = regions.apply(b.raw(), b.is_org(), Edit::Visible).unwrap();
     if next != old {
@@ -94,7 +94,7 @@ fn walk(dir: &Path, files: &mut usize, total: &mut usize, visible: &mut usize, c
             }
             let raw = std::fs::read_to_string(&path).unwrap();
             let d = if org {
-                tine_core::org::parse_org(&raw)
+                tine_text::org::parse_org(&raw)
             } else {
                 doc::parse(&raw)
             };

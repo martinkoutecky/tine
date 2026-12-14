@@ -237,7 +237,7 @@ impl Snapshot {
         fn get<'a>(
             snapshot: &'a Snapshot,
             path: &str,
-        ) -> Option<&'a (PageEntry, Arc<tine_core::doc::Document>)> {
+        ) -> Option<&'a (PageEntry, Arc<tine_text::doc::Document>)> {
             snapshot
                 .graph
                 .pages

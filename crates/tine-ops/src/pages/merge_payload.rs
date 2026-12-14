@@ -7,13 +7,9 @@ use std::{
     ops::Range,
     sync::Arc,
 };
-use tine_core::{
-    cm_check::Content,
-    doc::native::{NativeDocument as Header, NativeLine as Line},
-    model::PageDto,
-    refs,
-};
+use tine_core::{cm_check::Content, model::PageDto, refs};
 use tine_store::io_error::RealizationError;
+use tine_text::doc::native::{NativeDocument as Header, NativeLine as Line};
 use tine_text::text_trace::{self, Placement, Role, TextTrace, TraceError};
 mod acceptance;
 
@@ -104,7 +100,7 @@ fn join_end(h: &Header) -> usize {
 /// line that normalizing a root's subtree to column 0 removes (P4), and the
 /// lines visited. The source map gives each block's indentation and dedent.
 fn body_prefixes(h: &Header, org: bool) -> (Vec<Range<usize>>, usize) {
-    fn size(b: &tine_core::DocBlock) -> usize {
+    fn size(b: &tine_text::DocBlock) -> usize {
         1 + b.children.iter().map(size).sum::<usize>()
     }
     let (map, mut prefixes, mut lines, mut n) = (&h.map, Vec::new(), 0, 0);
@@ -305,7 +301,7 @@ impl Writer {
         Ok(())
     }
     fn newline(&mut self) {
-        if !self.text.is_empty() && tine_core::doc::line_terminator(&self.text).is_empty() {
+        if !self.text.is_empty() && tine_text::doc::line_terminator(&self.text).is_empty() {
             self.insert(self.eol);
         }
     }

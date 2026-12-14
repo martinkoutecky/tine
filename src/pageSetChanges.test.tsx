@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
+import { backend } from "./backend";
+import type { GraphAnswersChange, GraphChange } from "./graphAnswers";
 import { allPageNames, allPages, installPageIndex, resetPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document";
 import { bumpGraphEpoch } from "./graphSession";

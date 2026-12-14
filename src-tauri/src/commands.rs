@@ -27,7 +27,7 @@ pub(crate) mod block_reference_counts;
 mod browser_core_fixture_tests;
 mod device_reads;
 pub(crate) mod discovery;
-mod templates;
+pub(crate) mod templates;
 
 pub(crate) fn feature_asset_error(error: std::io::Error, slot: &GraphSlot) -> String {
     tine_ops::assets::error_for_user(&slot.store, error)
@@ -270,12 +270,11 @@ pub(crate) async fn page_modified(state: GraphContext<'_>) -> Result<PageModifie
     off_ui_graph_read(&state, |_, view| Ok(page_modified_wire(&view))).await
 }
 
-mod journals_feed;
-pub(crate) use journals_feed::*;
+pub(crate) mod journals_feed;
 mod rename;
 pub(crate) mod written_create;
 pub(crate) use rename::*;
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_page(
     name: String,
     kind: Option<PageKind>,
@@ -395,7 +394,7 @@ pub(crate) async fn copy_guide_into_graph(
     .map_err(|error| error.to_string())?
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_backlinks(
     name: String,
     state: GraphContext<'_>,
@@ -406,7 +405,7 @@ pub(crate) async fn get_backlinks(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_backlink_filter_context(
     name: String,
     targets: Vec<BacklinkFilterTarget>,
@@ -418,27 +417,25 @@ pub(crate) async fn get_backlink_filter_context(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn register_unlinked_reference(
     subscription: String,
     target: Option<String>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
-    crate::state::off_ui(move || {
-        slot.store
-            .register_reader_while_live(
-                subscription,
-                target.map(|name| tine_store::QuerySubscription::Unlinked { name }),
-                &slot.background_cancelled,
-            )
-            .map(|_| ())
-            .map_err(|error| format!("reader subscription failed: {error:?}"))
-    })
-    .await
+    crate::state::off_ui(move || register_unlinked(&slot, subscription, target)).await
 }
 
-#[tauri::command]
+fn register_unlinked(slot: &GraphSlot, id: String, target: Option<String>) -> Result<(), String> {
+    let request = target.map(|name| tine_store::QuerySubscription::Unlinked { name });
+    slot.store
+        .register_reader_while_live(id, request, &slot.background_cancelled)
+        .map(|_| ())
+        .map_err(|error| format!("reader subscription failed: {error:?}"))
+}
+
+#[tine_interface::command]
 pub(crate) async fn get_unlinked_refs(
     name: String,
     state: GraphContext<'_>,
@@ -451,7 +448,7 @@ pub(crate) async fn get_unlinked_refs(
 
 /// The blocks that reference block `uuid`, grouped by page (the badge's referrers
 /// panel). Lazy: called only when a badge is clicked open.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn block_referrers(
     uuid: String,
     state: GraphContext<'_>,
@@ -855,7 +852,7 @@ pub(crate) async fn edit_custom_css(
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn search(
     query: String,
     limit: usize,
@@ -1157,9 +1154,7 @@ pub(crate) async fn off_ui_graph_read<T: Send + 'static>(
 #[cfg(test)]
 mod graph_view_tests;
 
-pub(crate) use templates::{list_template_names, list_templates};
-
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn journal_content_days(state: GraphContext<'_>) -> Result<Vec<i64>, String> {
     off_ui_graph_read(&state, |_, view| {
         Ok(graph_read_wire::journal_content_days(&view))
@@ -1167,7 +1162,7 @@ pub(crate) async fn journal_content_days(state: GraphContext<'_>) -> Result<Vec<
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_block(
     uuid: String,
     state: GraphContext<'_>,
@@ -1180,7 +1175,7 @@ pub(crate) async fn resolve_block(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn resolve_blocks(
     uuids: Vec<String>,
     state: GraphContext<'_>,
@@ -1194,7 +1189,7 @@ pub(crate) async fn resolve_blocks(
 /// Explicit, bounded subtree resolution for hover previews. Ordinary
 /// `resolve_block(s)` stays shallow so a page containing nested references
 /// cannot multiply the same descendants across the IPC bridge.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn preview_block(
     uuid: String,
     max_nodes: usize,
@@ -1206,7 +1201,7 @@ pub(crate) async fn preview_block(
     .await
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_asset(
     name: String,
     max_bytes: u64,
@@ -1334,7 +1329,7 @@ pub(crate) fn tine_open_devtools(window: tauri::WebviewWindow) {
 /// Symlinks resolve before the graph-scope check; non-image extensions,
 /// non-regular files and files over 64 MiB fail with a string error. The
 /// bounded read also stops if a regular file grows after metadata was read.
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_local_image(
     path: String,
     app: tauri::AppHandle,
@@ -2095,7 +2090,7 @@ pub(crate) async fn read_journal_file(
 /// file and so is unreachable by name (#21). External-change reloads use it
 /// too. A read waits for the store writer (a watcher cycle, a save), so it
 /// runs on the blocking pool, never on the main thread (GH #623, I-21).
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn get_page_by_path(
     path: String,
     state: GraphContext<'_>,

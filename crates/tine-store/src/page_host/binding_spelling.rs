@@ -159,7 +159,7 @@ impl PageHost {
         let store = self.store.clone();
         let deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
         let retain = move |state: &mut State<ProductionIo, SystemClock>| {
-            let Ok(_writer) = store.writer.try_lock() else {
+            let Ok(_writing) = store.try_writing() else {
                 return Wait::Until(Some(
                     tine_base::clock::Instant::now() + Duration::from_millis(10),
                 ));
@@ -240,7 +240,7 @@ impl PageHost {
         let moved = move |state: &mut State<ProductionIo, SystemClock>| {
             // Never stall the driver on another thread's writer. The path
             // loop releases its locks on Until and tries again later.
-            let Ok(_writer) = store.writer.try_lock() else {
+            let Ok(writing) = store.try_writing() else {
                 return Wait::Until(Some(
                     tine_base::clock::Instant::now() + Duration::from_millis(10),
                 ));
@@ -305,6 +305,7 @@ impl PageHost {
                     .disk_sourced(&store.graph.root.join(dst.as_str()))
                 {
                     let published = store.page_plan(None).publish_respelled_entry(
+                        &writing,
                         &src.file(),
                         &dst.file(),
                         &bytes,

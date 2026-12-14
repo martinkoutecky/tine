@@ -8,7 +8,7 @@ import { applyChangeSummary } from "../changeSummary";
 import { installResultsPendingGate, resultsSettled } from "../queryResultsEpoch";
 import { createMembershipResource } from "../resultMembership";
 import { answerCurrent, flushChangeKeys, setRefreshEverything, tick } from "../changeKeys";
-import type { ChangeSummary } from "../backendTypes";
+import type { ChangeSummary } from "../changeSummary";
 
 let rev = 0;
 let dispose: (() => void) | undefined;

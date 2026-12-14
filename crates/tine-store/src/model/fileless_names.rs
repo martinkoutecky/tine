@@ -1,8 +1,8 @@
 //! The typed answer for a name with no file (O3, CM-REFONLY, I-12).
 //! Raw evidence/indexes keep their spellings; page consumers read this answer.
-use super::persistent::Map as SharedMap;
 use super::{PageEntry, PageKind, ReadSnapshot};
 use std::collections::{BTreeMap, BTreeSet};
+use tine_base::persistent::Map as SharedMap;
 use tine_config::date::{JournalDate, JournalFormat};
 
 /// Transient support, never checkpointed. Both levels share unchanged tree

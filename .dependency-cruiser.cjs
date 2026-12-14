@@ -49,10 +49,10 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "src/actions is entered through src/actions/index.ts only (tests and mocks excepted)",
+      comment: "Enter actions through index, focusedSurface or focusFullscreen (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/index\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|focusedSurface|focusFullscreen)\\.ts$" },
     },
     {
       name: "document-below-actions",
@@ -63,10 +63,17 @@ module.exports = {
     },
     {
       name: "editor-engine-index-only",
-      comment: "src/editor's engine (Cm6BlockEditor, EditorGate, cm6*) is entered through src/editor/index.ts only (tests, test setup and mocks excepted)",
+      comment: "src/editor's engine and mobile toolbar are entered through src/editor/index.ts only (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/editor/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
+      to: { path: "^src/editor/(Cm6BlockEditor|EditorGate|MobileKeyboardToolbar|cm6[A-Z][^/]*)\\.tsx?$", pathNot: "\\.test\\." },
+    },
+    {
+      name: "editor-formula-overlays-only",
+      comment: "FormulaEditor stays out of src/editor/index.ts so Quick Capture does not load sheet/navigation; only WindowOverlays mounts it",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/editor/FormulaEditor\\.tsx$" },
     },
     {
       name: "query-entry-only",
@@ -150,10 +157,40 @@ module.exports = {
     },
     {
       name: "render-index-only",
-      comment: "The block outline renderer is entered through src/render/index.ts",
+      comment: "The block outline renderer and guarded render views enter through src/render/{index,settingsViews,sidebarViews,overlayViews}.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:AnnotationBody|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx$" },
+      to: { path: "^src/render/(?:ContextMenu|AudioOverlay|RenameAliasDialog|RenameHelperDialog|GraphNamePrompt|CssEditor|blockGestures|blockSwipeWiring|AboutTab|ContentWidthFields|DiagnosticsTab|GitAutocommitSetting|HomePageSetting|JournalFilenamePanel|JournalTemplateField|SidebarFavorites|SidebarTabs|graphRowMenu|ErrorToastHistory|GraphVerification|AnnotationBody|outlineWindowModel|MeasuredContentWindow|readingViewportAnchor|JournalFeedDays|pageLoadRecovery|ConflictBar|ConflictOverview|ConflictResolution|DiffRows|DiskOrMineChoice|ExternalChangeBar|JournalConflictFileRow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
+    },
+    {
+      name: "render-overlay-views-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/overlayViews\\.ts$" },
+    },
+    {
+      name: "render-popover-fit-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "^src/query/(?:QueryBuilderView|querySheetParts)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/popoverFit\\.ts$" },
+    },
+    {
+      name: "render-settings-views-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/settingsViews\\.ts$" },
+    },
+    {
+      name: "render-sidebar-views-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Sidebar|AllGraphs)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/sidebarViews\\.ts$" },
+    },
+    {
+      name: "render-clone-dialog-only",
+      severity: "error",
+      from: { path: "^src/", pathNot: ["^src/render/", "^src/components/(?:Welcome|Sidebar)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/render/CloneGraphDialog\\.tsx$" },
     },
     {
       name: "render-export-index-only",

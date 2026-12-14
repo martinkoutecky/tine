@@ -305,9 +305,10 @@ persistence after power loss. Under SB2/DESK-SCOPE, A-DRAFT-DURABLE is
 Android/iOS mobile-pending. Volatile-store detection is advisory on all five
 targets, never a graph-open refusal or proof that every unflagged store is durable.
 
-The shared `checked_write_target` now checks a process-local root witness;
-graph mkdir callers pass a bound and create descendants one level at a time.
-`Graph::withdraw_file_to_conflict_if` uses that bounded durable creation too.
+`Graph::ensure_write_target` passes the process-local root witness to
+`checked_write_target` for verification. `Graph::create_folder_of`
+reads the bound from the `WriteTarget` and creates missing parent directories
+one level at a time. Conflict withdrawal uses the staged file's target.
 Restore now checks the same binding at entry/reservation and each file move or
 publication. ModelFs adds Bound/Gone/Replaced epochs and root faults between
 modeled syscalls; native conformance replays the graph phase-boundary schedules.

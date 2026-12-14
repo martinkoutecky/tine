@@ -1,8 +1,5 @@
 import { pageTarget } from "./routeTypes";
-import { requestAppQuit } from "./appQuit";
-import { bindingAlternatives } from "./shortcutBindings";
-import type { ShortcutBinding } from "./ipc.gen";
-import { installMouseHistory } from "./mouseHistory";
+import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "./seen/seenState";
 import { seenStepAvailable, stepSeenChange } from "./seen/stepper";
@@ -10,7 +7,6 @@ import { changeCodeWrapping, codeWrapping } from "./codeDisplay";
 import { openWorkspaceCreation } from "./workspaceCreation";
 import { showWorkspaces } from "./navSettings";
 import { adjustSidebarWidth } from "./sidebarSizing";
-import { openTodayInSidebar } from "./journalsNavigation";
 import { openCssEditor, openCssInDefaultApp } from "./cssEditor";
 import { isMobilePlatform } from "./nativeChrome";
 import { openWorkspaceWindow, workspaceWindowsSupported } from "./workspaceWindows";
@@ -29,7 +25,8 @@ import { openSwitcher, closeSwitcher, openCommandPalette, openDevtools, toggleTh
 import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, splitPane, splitPaneAtSeam,
-  splitRootAtEdge, togglePaneMaximize,
+  splitRootAtEdge, togglePaneMaximize, installMouseHistory, routedPage,
+  decodeNavIntent, openTodayInSidebar, requestAppQuit,
 } from "./navigation";
 import { pushToast } from "./toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "./i18n";
@@ -57,8 +54,8 @@ import {
   cellBlockId, handleCellSelectionKey, handleSheetPasteEvent, enterGridEdit, openGridTarget,
   containingGridCell,
 } from "./sheet";
-import { decodeNavIntent } from "./navProtocol";
 import {
+  bindingAlternatives,
   enterPaneSelect,
   exitPaneSelect,
   movePaneSelection,
@@ -68,7 +65,7 @@ import {
   readingOrderPanes,
   takeBlockSelectionForPaneReturn,
   type PaneDirection,
-} from "./paneSelect";
+} from "./actions";
 import { openGuide } from "./guide";
 import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "./references";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
@@ -185,10 +182,7 @@ function enterPaneSelectFromFocus() {
   enterPaneSelect(ids.includes(focused) ? focused : ids[0] ?? "main");
 }
 
-function seenRoutedPage(): string | null {
-  const route = currentRouter().route();
-  return route.kind === "page" ? route.name : null;
-}
+const seenRoutedPage = () => routedPage()?.name ?? null;
 
 /** The page menu's "Open in sidebar" for the focused pane's page. */
 function openCurrentPageInSidebar(): void {
@@ -818,7 +812,6 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
     console.warn("[shortcuts] Ignoring unknown command ids; check shortcut configuration.");
   }
   const commands = installBindings(allCommands, overrides);
-  type MouseHistoryDirection = "back" | "forward";
   // The native build says who owns side-button presses (native_mouse_history.rs); a user agent can be changed (#948).
   const mouseHistorySource = (globalThis as { __TINE_MOUSE_HISTORY__?: string }).__TINE_MOUSE_HISTORY__;
   const nativeMainHistory = "__TAURI_INTERNALS__" in window && (mouseHistorySource === "gtk" || mouseHistorySource === "webview2");
@@ -832,10 +825,11 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   const uninstallPlainPasteMenu = installPlainPasteMenu();
   let unlistenNativeMouseHistory = () => {};
   if ("__TAURI_INTERNALS__" in window) {
-    void Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/window")]).then(
+    const events: Promise<WindowEvents> = import("@tauri-apps/api/event");
+    void Promise.all([events, import("@tauri-apps/api/window")]).then(
       async ([{ listen }, { getCurrentWindow }]) => {
         const target = getCurrentWindow().label;
-        const unlisten = await listen<{ direction: MouseHistoryDirection; target: string }>(
+        const unlisten = await listen(
           "history-navigate",
           (e) => {
             if (!nativeMainHistory || e.payload?.target !== target) return;

@@ -47,11 +47,11 @@ const REALM_ALLOW: Record<string, string> = {
     "Boots the main window's own #root (and the published-snapshot error text) before any workspace window exists.",
   "src/publishedBackend.ts *":
     "The published static export runs in a browser tab with no Tauri and therefore no workspace windows.",
-  "src/components/MobileKeyboardToolbar.tsx *":
+  "src/editor/MobileKeyboardToolbar.tsx *":
     "Mounted only in the main window's overlay layer (App.tsx passes it as WindowOverlays keyboardToolbar); workspace windows host no editing dock.",
-  "src/edgeSwipe.ts *":
+  "src/actions/edgeSwipe.ts *":
     "Installed only on touch platforms (App.tsx returns on platform === 'desktop'); workspace windows are desktop-only.",
-  "src/sessionActivity.ts *":
+  "src/navigation/sessionActivity.ts *":
     "installSessionActivity returns immediately unless deps.isMobile; workspace windows are desktop-only.",
   "src/viewportClass.ts *":
     "Classifies the main shell for drawers, split panes and tabs. Settings supplies its own window.",

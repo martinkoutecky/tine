@@ -128,7 +128,7 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tine_interface::command]
 pub(crate) async fn read_android_clipboard_image(
     app: tauri::AppHandle,
 ) -> Result<tauri::ipc::Response, String> {
@@ -650,10 +650,12 @@ pub(crate) async fn copy_image_to_clipboard(
 fn clipboard_request_bytes(body: &tauri::ipc::InvokeBody) -> Result<Vec<u8>, String> {
     let check_len = |len: usize| {
         if len == 0 || len > ASSET_INGRESS_MAX_BYTES {
-            Err("image is empty or exceeds 64 MiB clipboard limit".to_string())
-        } else {
-            Ok(())
+            return Err(format!(
+                "image is empty or exceeds {} MiB clipboard limit",
+                ASSET_INGRESS_MAX_BYTES >> 20
+            ));
         }
+        Ok(())
     };
     match body {
         tauri::ipc::InvokeBody::Raw(bytes) => {

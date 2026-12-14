@@ -84,7 +84,7 @@ fn paused_submit(live: &Live, arg: &Value) -> Value {
         .submit(session, id, key, &dto, version, resolve.as_ref(), &kinds)
         .err();
     let expected = serialized.ok().and_then(|(bytes, _)| bytes);
-    let _writer = live.store.writer.lock().unwrap();
+    let _writer = live.store.writing();
     let mut queued = live.host.driver.shared.state_for_tests();
     let request = queued
         .progress

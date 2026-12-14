@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { AndroidRootClosePhase, createAndroidRootCloseCoordinator } from "./androidBack";
-import { createSafeCloseCoordinator, type SafeCloseDeps } from "./safeClose";
+import { AndroidRootClosePhase, createAndroidRootCloseCoordinator } from "./navigation/androidBack";
+import { createSafeCloseCoordinator, type SafeCloseDeps } from "./navigation/safeClose";
 import type { DiscardReason } from "./backend";
 
 function deferred<T>() {

@@ -3,7 +3,7 @@ import { unwrap } from "solid-js/store";
 import { adoptResults, resultTicket } from "../queryResultsEpoch";
 import { t } from "../i18n";
 import type { QueryHit, RefGroup } from "../types";
-import { openQueryResultsCopy } from "../components/queryResultsCopy";
+import { openQueryResultsCopy } from "./queryResultsCopy";
 import { QueryPageResultContent } from "./QueryPageResults";
 import { SearchResultRow } from "../references";
 

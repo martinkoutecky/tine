@@ -33,7 +33,7 @@ import { storedAuthorOf } from "../comments";
 import { annotationInfo } from "../editor/annotation";
 import { AnnotationBody } from "./AnnotationBody";
 import { visibleBody } from "./block";
-import { MeasuredContentWindow } from "../components/MeasuredContentWindow";
+import { MeasuredContentWindow } from "./MeasuredContentWindow";
 import { createBulletHistory } from "../seen/bulletHistory";
 
 const MAX_REF_BLOCK_DEPTH = 64;

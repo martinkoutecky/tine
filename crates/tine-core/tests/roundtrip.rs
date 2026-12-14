@@ -2,7 +2,7 @@
 //! Logseq markdown, plus structural and canonicalization checks.
 
 use pretty_assertions::assert_eq;
-use tine_core::{
+use tine_text::{
     doc::{self, DocBlock},
     org,
 };

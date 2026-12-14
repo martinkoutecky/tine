@@ -52,7 +52,7 @@ pub(crate) fn parent_prefixes(name: &str) -> impl Iterator<Item = (&str, String)
 
 /// Whether a page file holding `doc` supplies its name's prefixes: its
 /// content is not blank (OG's `extract` skips blank content).
-pub(crate) fn document_supplies_parents(doc: &tine_core::doc::Document) -> bool {
+pub(crate) fn document_supplies_parents(doc: &tine_text::doc::Document) -> bool {
     !doc.roots.is_empty()
         || doc
             .pre_block

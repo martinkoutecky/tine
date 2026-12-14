@@ -25,6 +25,8 @@ pub(crate) async fn name_snapshot(state: super::GraphContext<'_>) -> Result<Stri
 /// entry shape as `page_inventory_wire`. Claimed (file) entries never travel
 /// here: a claim change publishes no delta and the window refetches.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "PageInventoryDelta"))]
 pub(crate) struct InventoryDeltaWire {
     keys: Vec<String>,
     entries: Vec<PageInventoryEntryWire>,

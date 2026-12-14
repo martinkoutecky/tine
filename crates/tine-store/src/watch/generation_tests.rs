@@ -158,7 +158,7 @@ fn launch_observes_an_edit_after_parse_even_with_a_busy_writer() {
         *store.graph.warm_after_install_pause.lock().unwrap() = Some(Arc::clone(&paused));
         fs::remove_file(dir.path().join(".tine-test-pause-load")).unwrap();
         wait(&paused);
-        let writer = busy.then(|| store.writer.lock().unwrap());
+        let writer = busy.then(|| store.writing());
         write_page(dir.path(), "A", "- arrived after parse [[Target]]\n");
         release(&paused);
         drop(writer);

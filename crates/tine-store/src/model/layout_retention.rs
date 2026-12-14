@@ -25,8 +25,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use tine_core::doc::{self, DocBlock, Document, SerializeOpts};
-use tine_core::BlockId;
+use tine_text::doc::{self, DocBlock, Document, SerializeOpts};
+use tine_text::BlockId;
 
 use super::line_endings;
 
@@ -243,7 +243,7 @@ const LAYOUT_WS: [char; 3] = [' ', '\t', '\x0c'];
 fn is_unbulleted_heading_line(line: &str) -> bool {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::parse();
-    tine_core::doc::is_unbulleted_heading_line(line)
+    tine_text::doc::is_unbulleted_heading_line(line)
 }
 
 /// An old block's pre-order position and its physical lines.
@@ -766,10 +766,10 @@ impl Emitter<'_> {
 #[cfg(test)]
 mod org_terminator_tests {
     use super::restore_org;
-    use tine_core::org::{parse_org, serialize_org_detect};
+    use tine_text::org::{parse_org, serialize_org_detect};
 
     /// Save `edit` of `source`'s model the way the store does.
-    fn save(source: &str, edit: impl FnOnce(&mut tine_core::doc::Document)) -> String {
+    fn save(source: &str, edit: impl FnOnce(&mut tine_text::doc::Document)) -> String {
         let old = parse_org(source);
         let mut doc = old.clone();
         edit(&mut doc);
@@ -781,7 +781,7 @@ mod org_terminator_tests {
     #[test]
     fn a_uniform_ending_save_does_no_matching() {
         let matches = || super::BLOCK_MATCHES.with(std::cell::Cell::get);
-        let reversed = |d: &mut tine_core::doc::Document| d.roots.reverse();
+        let reversed = |d: &mut tine_text::doc::Document| d.roots.reverse();
         let lines: Vec<String> = (0..2_000).map(|i| format!("* b{i}")).collect();
         let before = matches();
         let saved = save(&(lines.join("\r\n") + "\r\n"), reversed);
@@ -806,7 +806,7 @@ mod org_terminator_tests {
             save("* a\r* b", |d| d.roots[0].set_raw("a!".to_string())),
             "* a!\r* b"
         );
-        let added = |d: &mut tine_core::doc::Document| {
+        let added = |d: &mut tine_text::doc::Document| {
             let mut n = d.roots[0].clone();
             n.set_raw("n".to_string());
             d.roots.insert(1, n);

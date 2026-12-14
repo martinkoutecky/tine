@@ -5,9 +5,9 @@
 //! every rule the writer rewrites has an observed kind.
 
 use super::*;
-use crate::reference_evidence::RewriteTarget;
 use std::collections::HashMap;
 use tine_query::FormFamily;
+use tine_text::reference_evidence::RewriteTarget;
 
 const NAMES: FileNameFormat = FileNameFormat::TripleLowbar;
 const MD: Format = Format::Md;
@@ -183,9 +183,9 @@ fn case(old: &str, new: &str, before: &str, after: &str, wrong: &str, format: Fo
 
 fn first_raw(text: &str, format: Format) -> String {
     let doc = if format == ORG {
-        crate::org::parse_org(text)
+        tine_text::org::parse_org(text)
     } else {
-        crate::doc::parse(text)
+        tine_text::doc::parse(text)
     };
     doc.roots[0].raw().to_owned()
 }
@@ -196,7 +196,7 @@ fn first_raw(text: &str, format: Format) -> String {
 /// (the matches are exhaustive).
 #[test]
 fn every_rewriter_rule_has_an_observed_kind() {
-    use crate::reference_evidence::reference_rule::RULES;
+    use tine_text::reference_evidence::reference_rule::RULES;
     let rules: &[(&str, &str, SiteKind)] = &[
         ("explicit_link", "- [[Old]]\n", SiteKind::Link),
         ("explicit_nested_link", "- [[a [[Old]]]]\n", SiteKind::Link),
@@ -221,7 +221,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
     all.sort_unstable();
     assert_eq!(named, all, "a reference rule without an observed kind");
     for (rule, text, kind) in rules {
-        let doc = crate::doc::parse(text);
+        let doc = tine_text::doc::parse(text);
         let evidence = doc.roots[0].projection();
         assert!(
             evidence
@@ -243,7 +243,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
         ("- {{cloze [[a [[Old]]]]}}\n", MD),
     ] {
         let targets =
-            crate::reference_evidence::rename_targets(&first_raw(text, format), format == ORG);
+            tine_text::reference_evidence::rename_targets(&first_raw(text, format), format == ORG);
         assert!(!targets.is_empty(), "{text:?}");
         for t in &targets {
             assert!(kinds(text, format).contains(&target_kind(t)), "{text:?}");
@@ -269,9 +269,9 @@ fn every_rewriter_rule_has_an_observed_kind() {
     ] {
         let raw = first_raw(text, format);
         let doc = if format == ORG {
-            crate::org::parse_org(text)
+            tine_text::org::parse_org(text)
         } else {
-            crate::doc::parse(text)
+            tine_text::doc::parse(text)
         };
         let projection = doc.roots[0].projection();
         let mut reported: Vec<String> = projection
@@ -280,7 +280,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
             .iter()
             .map(|r| r.name.clone())
             .chain(
-                crate::reference_evidence::rename_targets(&raw, format == ORG)
+                tine_text::reference_evidence::rename_targets(&raw, format == ORG)
                     .into_iter()
                     .filter_map(|t| match t {
                         RewriteTarget::MacroLink(p) => Some(p.reference.name),

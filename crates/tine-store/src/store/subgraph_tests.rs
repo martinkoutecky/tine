@@ -5,8 +5,8 @@ use crate::{InventoryScope, OpenOptions, Store, WatchMode, WholeGraph};
 use std::path::Path;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_core::doc::Document;
 use tine_names::{PageKind, Request};
+use tine_text::doc::Document;
 
 /// Every file under `root`, graph-relative, with its bytes (hidden and
 /// non-page files included: the listing must leave them out itself).
@@ -38,8 +38,8 @@ fn documents(files: Vec<(String, Vec<u8>)>) -> Vec<(String, Arc<Document>)> {
         .map(|(rel, bytes)| {
             let text = String::from_utf8_lossy(&bytes);
             let document = match Format::from_path(Path::new(&rel)) {
-                Format::Org => tine_core::org::parse_org(&text),
-                _ => tine_core::doc::parse(&text),
+                Format::Org => tine_text::org::parse_org(&text),
+                _ => tine_text::doc::parse(&text),
             };
             (rel, Arc::new(document))
         })

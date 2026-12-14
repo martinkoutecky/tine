@@ -1,8 +1,9 @@
 //! One comparison of allocation's intended description with the output reader.
 use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
-use tine_core::{lsdoc::ast::Block, refs, DocBlock};
+use tine_core::{lsdoc::ast::Block, refs};
 use tine_store::io_error::RealizationError;
+use tine_text::DocBlock;
 
 #[cfg(test)]
 #[path = "../merge_acceptance_tests.rs"]
@@ -91,7 +92,7 @@ impl Intended {
         // that output root, outside its literal regions, escaped it.
         let directive = |root: &DocBlock| {
             let is_directive = |b: &Block| matches!(b, Block::Directive { .. });
-            let ast = tine_core::render::parse_text_bounded(root.raw(), true);
+            let ast = tine_text::render::parse_text_bounded(root.raw(), true);
             ast.is_none_or(|ast| ast.blocks.iter().any(is_directive))
         };
         let quoted = read.document.roots.get(target_roots);
@@ -251,7 +252,7 @@ fn prose(
 ) -> Result<(), RealizationFailure> {
     raw.clear();
     append(w, file, h.prose.clone().unwrap(), raw)?;
-    if tine_core::doc::normalize_line_endings(raw) != actual.raw() || !actual.children.is_empty() {
+    if tine_text::doc::normalize_line_endings(raw) != actual.raw() || !actual.children.is_empty() {
         return Err(RealizationError::BodyLaw.at(file.into()));
     }
     Ok(())

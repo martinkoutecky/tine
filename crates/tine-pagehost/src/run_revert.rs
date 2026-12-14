@@ -21,13 +21,13 @@ use std::collections::HashMap;
 
 use crate::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
 use tine_base::format::Format;
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_names::PageId;
 use tine_store::Store;
+use tine_text::doc::Document;
 
 use crate::conflicts::dto;
-use tine_core::doc::parse_page;
+use tine_text::doc::parse_page;
 
 /// One agent commit's effect on the page: its text before and after.
 /// An absent side (the commit created or deleted the file) is empty text.
@@ -331,7 +331,7 @@ mod tests {
     use super::*;
 
     fn texts(doc: &Document) -> Vec<String> {
-        fn walk(blocks: &[tine_core::doc::DocBlock], depth: usize, out: &mut Vec<String>) {
+        fn walk(blocks: &[tine_text::doc::DocBlock], depth: usize, out: &mut Vec<String>) {
             for b in blocks {
                 out.push(format!("{}{}", "  ".repeat(depth), b.raw().trim_end()));
                 walk(&b.children, depth + 1, out);

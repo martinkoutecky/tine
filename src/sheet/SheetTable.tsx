@@ -1,5 +1,5 @@
 import { focusOnMount } from "../focusOnMount";
-import { ownSelectionSurface, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
+import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInRange, primaryPress, sheetControlAt, takeTextPress } from "../actions";
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
@@ -9,17 +9,15 @@ import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { captureResultDraft, noticeChangedResults, resultWriteTarget } from "../components/queryResultIdentity";
-import { retainResultDraft } from "../queryResultDrafts";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, pageByName, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
+import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting } from "../document";
 import { facetsOf } from "../render/facets";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
-import { isLegacyBareColumnList } from "../query";
+import { isLegacyBareColumnList, retainResultDraft } from "../query";
 import { editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../editorController";
 import { SheetCellContext, type SheetCellCtx } from "./context";
 import {
-  cellSurfaceKey,
   handleCellSelectionKey,
   clearSelectedSheetInstance,
   registerSheetViewAdapter,
@@ -99,7 +97,7 @@ export function SheetTable(props: {
   onDefaultColumns?: (columns: string[]) => void;
 }): JSX.Element {
   const surfaceId = useContext(SurfaceContext);
-  ownSelectionSurface(cellSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
+  ownSelectionSurface(sheetSurfaceKey(props.ownerId, surfaceId), undefined, surfaceId);
   let tableRef: HTMLDivElement | undefined;
   const [sort, setSort] = createSignal<SortState>(null);
   const [extraFields, setExtraFields] = createSignal<FieldId[]>([]);
@@ -219,7 +217,7 @@ export function SheetTable(props: {
   const baseGridColumns = createMemo(() => [...columns().map((column, index) =>
     tableWidths.widths().has(column) ? `${tableWidths.widths().get(column)}px`
       : index === 0 ? "fit-content(420px)" : "fit-content(320px)"), actionColumn()].join(" "));
-  const editingInThisTable = () => editingOwner()?.startsWith(`sheet:${surfaceId}:${props.ownerId}:`) ?? false;
+  const editingInThisTable = () => editingInSheet(editingOwner(), props.ownerId, surfaceId);
   const gridColumns = createMemo(() => {
     const stable = stableColumns();
     if (!stable || tableWidths.resizing()) return baseGridColumns();
@@ -564,7 +562,7 @@ export function SheetTable(props: {
       pushToast(msg("sheet-sheet-table-some-direct-rows-are-not-loaded-no-fields-were-renamed"), "error");
       return false;
     }
-    const page = props.schemaPage ? pageByName(props.schemaPage) : undefined;
+    const page = props.schemaPage ? loadedPage(props.schemaPage) : undefined;
     const result = planSheetFieldRename({
       rowSource: props.rowSource,
       ownerWritable: blockWritable(props.ownerId),
@@ -866,7 +864,7 @@ export function SheetTable(props: {
                   e.stopPropagation();
                   return;
                 }
-                if ((e.target as HTMLElement).closest("input")) return;
+                if (sheetControlAt(e)) return;
                 if (e.detail > 1) return;
                 sortBeforePotentialHeaderDoubleClick = sort();
                 sortHeader(i() + 1);
@@ -1176,16 +1174,13 @@ function TitleCell(props: {
             >
               <Show when={props.query} fallback={<TitleBody row={props.row} />}>
                 <QueryResultTask row={props.row} />
-                {/* Not a <button>: the title holds block content (lists, links, refs), which a button may not
-                    contain. A ref or link inside handles its own click and stops it; any other click opens the
-                    result, and Enter/Space do the same when the row itself has focus. */}
+                {/* The title holds block content and nested controls that a button may not contain. */}
                 <div
                   class="query-result-open"
                   role="button"
                   tabindex="0"
                   onClick={(event) => {
-                    const inner = (event.target as Element | null)?.closest?.("a, button, input, textarea, [role=button]");
-                    if (inner && inner !== event.currentTarget && event.currentTarget.contains(inner)) return;
+                    if (sheetControlAt(event)) return;
                     openQueryResult(props.row, event);
                   }}
                   onKeyDown={(event) => {
@@ -1201,7 +1196,7 @@ function TitleCell(props: {
           }
         >
           <SheetCellContext.Provider value={cell()}>
-            <SurfaceContext.Provider value={cellSurfaceKey(props.ownerId, props.surfaceId)}>
+            <SurfaceContext.Provider value={sheetSurfaceKey(props.ownerId, props.surfaceId)}>
               <Editor id={props.row.id} />
             </SurfaceContext.Provider>
           </SheetCellContext.Provider>
@@ -1320,7 +1315,7 @@ function FieldCell(props: {
   // filled cell keeps its chip handler (which stops propagation, so this no-ops).
   const onCellClick = (e: MouseEvent) => {
     if (!isDateField() || !editable()) return;
-    if ((e.target as HTMLElement).closest(".date-chip")) return; // chip already handles it
+    if (sheetControlAt(e)) return;
     runControlAction(e);
   };
 

@@ -59,7 +59,7 @@ it("appending to an empty today journal undoes in one step (anchor/insert/delete
   const today = journalTitle(new Date());
   const day = localDayKey();
   const dto = { name: today, title: today, kind: "journal" as const, id: "journals/today.md", day, pre_block: null, rev: "read", blocks: [] };
-  const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({ page: dto, journal: { day, proposed: false, unreadable: null } });
+  const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({ source: null, page: dto, journal: { day, proposed: false, unreadable: null } });
   expect(ensurePageLoaded(dto)).toBeNull();
   setDoc("loaded", true);
   // The append lands through the page host, which read the (empty) day shown.

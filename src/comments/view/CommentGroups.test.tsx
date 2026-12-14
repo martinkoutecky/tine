@@ -5,13 +5,14 @@ import { Block, SurfaceContext } from "../../render/BlockView";
 import { blockRegions, initParser } from "../../render/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, resetStore, setRaw } from "../../document";
-import { commentGroups } from "../commentGroups";
+import { commentChildOf } from "../commentChildren";
+import { groupCommentEntries } from "../commentGroups";
 import { editorIn } from "../../tests/editorDriver";
 import { startEditing } from "../../editorController";
 import { backend } from "../../backend";
 import { installKeybindings } from "../../keybindings";
 import { editingId, endEdit } from "../../editorController";
-import { commentAndEdit } from "../commentActions";
+import { createComment } from "../commentActions";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
@@ -60,7 +61,7 @@ it("deleting one grouped thread preserves its neighbor and that neighbor's repli
 });
 it("commenting again focuses the existing reply without writing; New thread explicitly appends a separate root", async () => {
   const el = mount([b("p", "some words", [b("a", "One\ntine.quote:: words")])]);
-  expect(commentAndEdit("p", "some words", 5, 10)).toBe("a");
+  expect(createComment("p", "some words", 5, 10, { surface: null })).toBe("a");
   expect(node("p")!.children).toEqual(["a"]);
   await Promise.resolve();
   expect(document.activeElement).toBe(el.querySelector(".comment-reply-draft"));
@@ -126,7 +127,12 @@ it("groups resolved ranges rather than quote strings and leaves uncertain anchor
     b("stale", "Changed\ntine.quote:: lost"), b("also-stale", "Changed too\ntine.quote:: lost"),
     b("whole", "Whole\ntine.quote:: "), b("also-whole", "Whole too\ntine.quote:: "),
   ])]);
-  expect(commentGroups("p", "md")).toEqual([["ambiguous"], ["also-ambiguous"], ["stale"], ["also-stale"], ["whole", "also-whole"], ["a"], ["z"]]);
+  const groups = () => {
+    const parent = node("p")!;
+    const entries = parent.children.map(id => commentChildOf(id, node(id)!.raw, "md")).filter(entry => entry !== null).filter(entry => !entry.resolved);
+    return groupCommentEntries(parent.raw, entries, "md");
+  };
+  expect(groups()).toEqual([["ambiguous"], ["also-ambiguous"], ["stale"], ["also-stale"], ["whole", "also-whole"], ["a"], ["z"]]);
   // Review round 3 (PC-4): only the shown passage is mounted, so walk the
   // passages with the popup's own controls and ask each for New thread.
   const newThreadPerGroup = () => {
@@ -142,7 +148,7 @@ it("groups resolved ranges rather than quote strings and leaves uncertain anchor
   };
   expect(newThreadPerGroup()).toEqual([false, false, false, false, true, true, true]);
   setRaw("p", "replacement", { timetracking: false });
-  expect(commentGroups("p", "md").filter(ids => ids.includes("a") || ids.includes("z"))).toEqual([["a"], ["z"]]);
+  expect(groups().filter(ids => ids.includes("a") || ids.includes("z"))).toEqual([["a"], ["z"]]);
   expect(newThreadPerGroup().filter(Boolean)).toHaveLength(1);
 });
 it("collapsed subtree chip counts open descendant roots, excludes own threads and all replies, and expands", () => {

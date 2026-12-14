@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { Block } from "./BlockView";
-import { MobileKeyboardToolbar, NATIVE_IME_EVENT, revealFocusedEditorAboveToolbar } from "../components/MobileKeyboardToolbar";
+import { MobileKeyboardToolbar, NATIVE_IME_EVENT, revealFocusedEditorAboveToolbar } from "../editor/MobileKeyboardToolbar";
 import { SheetTable } from "../sheet/SheetTable";
 import { DatePicker } from "../components/DatePicker";
 import { initParser } from "./parse";

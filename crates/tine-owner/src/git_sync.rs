@@ -584,13 +584,29 @@ fn config_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Out
 /// spellings git also reads as false refuse too). The transport, the pull and
 /// the line-endings escape ask this.
 pub(crate) fn autocrlf_conversion(config: &git2::Config) -> Result<Option<String>, git2::Error> {
-    match config.get_entry("core.autocrlf") {
-        Err(error) if error.code() == git2::ErrorCode::NotFound => Ok(None),
-        Err(error) => Err(error),
-        Ok(_) => Ok(match config.get_string("core.autocrlf") {
-            Ok(value) if value.eq_ignore_ascii_case("false") => None,
-            value => Some(value.unwrap_or_default()),
-        }),
+    autocrlf(config).map(|(conversion, _)| conversion)
+}
+
+fn autocrlf(config: &git2::Config) -> Result<(Option<String>, bool), git2::Error> {
+    use git2::ConfigLevel::{App, Worktree};
+    let entry = match config.get_entry("core.autocrlf") {
+        Err(e) if e.code() == git2::ErrorCode::NotFound => return Ok((None, false)),
+        result => result?,
+    };
+    let value = if entry.has_value() {
+        entry.value().unwrap_or_default()
+    } else {
+        ""
+    };
+    let conversion = (!value.eq_ignore_ascii_case("false")).then(|| value.to_owned());
+    Ok((conversion, matches!(entry.level(), Worktree | App)))
+}
+
+fn require_replaceable_autocrlf(config: &git2::Config) -> Result<(), String> {
+    match autocrlf(config).map_err(|e| e.message().to_owned())? {
+        (_, true) => Err("core.autocrlf is overridden above the repository-local config; turn it off there first".into()),
+        (None, false) => Err("core.autocrlf is not enabled; check the current sync refusal".into()),
+        (Some(_), false) => Ok(()),
     }
 }
 

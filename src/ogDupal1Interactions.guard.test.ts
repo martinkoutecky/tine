@@ -21,12 +21,18 @@ describe("OG-DUPAL1 shared computation owners", () => {
     const grid = source("src/sheet/SheetGrid.tsx");
     expect(grid.slice(grid.indexOf("function inSelectedRange"), grid.indexOf("function SheetGridCell"))).not.toMatch(/Math\.min\(sel\.anchor/);
   });
-  it("F10 I-12: clipboard formatting and ancestry belong to edits/serialize.ts shared primitives", () => {
+  it("F10 I-12: clipboard and export share the dashed outline formatter", () => {
+    const clipboard = source("src/document/edits/serialize.ts");
+    const exported = source("src/render/export/exportText.ts");
+    expect(clipboard).not.toMatch(/raw\.split\("\\n"\)/);
+    expect(exported.match(/block\.split\("\\n"\)/g)).toHaveLength(1);
+    expect(clipboard.match(/dashedOutlineBlockLines\(/g)).toHaveLength(2);
+    expect(exported.match(/dashedOutlineBlockLines\(/g)).toHaveLength(2);
+  });
+  it("F10 I-12: clipboard selection ancestry belongs to edits/serialize.ts", () => {
     const text = source("src/document/edits/serialize.ts");
-    expect(text.match(/raw\.split\("\\n"\)/g)).toHaveLength(1);
     // One memoised ancestry walk answers "is an ancestor selected" (GH #793).
     expect(text.match(/doc\.byId\[id\]\?\.parent/g)).toHaveLength(2);
-    expect(text.match(/markdownBlockLines\(/g)).toHaveLength(3);
     expect(text.match(/selectionRoots\(/g)).toHaveLength(3);
   });
 });

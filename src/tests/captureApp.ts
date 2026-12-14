@@ -39,8 +39,11 @@ export function disposeCapture(): void {
 }
 
 /** Actions used by Capture tests that render a stub block instead of an outline. */
-export function mockCaptureActions() {
+export async function mockCaptureActions() {
   return {
+    ...await vi.importActual("../actions/middleClickPaste"),
+    ...await vi.importActual("../actions/shortcutBindings"),
+    ...await vi.importActual("../actions/textareaPrimarySelection"),
     matchesCommand: () => false,
     createOutlineOwner: () => ({}),
     bindOutlineSelection: () => {},

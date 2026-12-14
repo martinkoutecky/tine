@@ -21,12 +21,12 @@ import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, pageByName, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./keybindings";
-import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "./actions";
-import { bindingAlternatives } from "./shortcutBindings";
-import type { Commands, ShortcutBinding } from "./ipc.gen";
+import { matchesCommand, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, installTextareaPrimarySelectionGuard,
+  installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
+import type { Commands, QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { filePref } from "./prefs";
 import { backend } from "./backend";
 import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./launcherRanking";
@@ -43,9 +43,6 @@ import {
   createQuickCaptureRequestId,
   quickCaptureAckMatches,
   shouldRetryQuickCapture,
-  type QuickCaptureAbandon,
-  type QuickCaptureAck,
-  type QuickCaptureRequest,
 } from "./quickCaptureAck";
 import { CAPTURE_SCRATCH_NAME, createCaptureScratchPage } from "./captureSeed";
 // theme.css MUST come first: it defines every CSS variable (--bg-primary,
@@ -58,8 +55,6 @@ import "./lsShimInstall";
 import "./styles/inter.css";
 import "@fontsource-variable/noto-emoji/wght.css";
 import { installEditableEmojiPlatform } from "./editableEmoji";
-import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
-import { installMiddleClickPasteGuard } from "./middleClickPaste";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
 import "./styles/capture.css";
@@ -111,7 +106,7 @@ function Capture() {
     : `Edit as usual, ${formatBinding(submitBinding())} to submit`;
   let titleRef: HTMLInputElement | undefined;
 
-  const roots = () => pageByName(SCRATCH)?.roots ?? [];
+  const roots = () => loadedPage(SCRATCH)?.roots ?? [];
   const selectionScope = { get roots() { return roots(); } };
   const outlineOwner = createOutlineOwner({ surface: "main", scope: selectionScope });
 
@@ -119,14 +114,14 @@ function Capture() {
     // The scratch page has no file, so a re-seed matches the incumbent and is
     // never refused; if it were, no editor would open on another page's block.
     const refused = ensurePageLoaded(createCaptureScratchPage());
-    const root = refused ? undefined : pageByName(SCRATCH)?.roots[0];
+    const root = refused ? undefined : loadedPage(SCRATCH)?.roots[0];
     if (root) startEditing(root, 0, null);
     setReady(true);
   };
 
   // Reset to a single empty block (the page stays loaded; we just clear it).
   const clearScratch = () => {
-    const page = pageByName(SCRATCH);
+    const page = loadedPage(SCRATCH);
     const rid = page?.roots[0];
     if (!page || !rid) return;
     for (const r of page.roots.slice(1)) deleteBlock(r);
@@ -315,7 +310,7 @@ function Capture() {
   type PendingCapture = {
     id: string;
     attemptsStarted: number;
-    payload: QuickCaptureRequest & { bindingGeneration: number };
+    payload: QuickCaptureRequest;
     target: string;
     unlisten?: () => void;
     timer?: number;
@@ -339,7 +334,7 @@ function Capture() {
   const requestTheme = async () => {
     const owner = latestOwner(captureScope, "theme-request", () => captureAlive);
     try {
-      const { emitTo } = await import("@tauri-apps/api/event");
+      const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
       const result = await readOwned(owner, backend().captureTarget());
       if (result.kind === "stale") return;
       await emitTo(result.value, "capture-request-theme", { target: result.value });
@@ -353,7 +348,7 @@ function Capture() {
   const requestShortcuts = async () => {
     const owner = latestOwner(captureScope, "shortcuts-request", () => captureAlive);
     try {
-      const { emitTo } = await import("@tauri-apps/api/event");
+      const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
       const result = await readOwned(owner, backend().captureTarget());
       if (result.kind === "stale") return;
       await emitTo(result.value, "capture-request-shortcuts", { target: result.value });
@@ -510,7 +505,7 @@ function Capture() {
       setCaptureStatus("saving");
       setCaptureMessage("saving…");
       pendingCapture = pending;
-      let eventApi: typeof import("@tauri-apps/api/event");
+      let eventApi: WindowEvents;
       try {
         eventApi = await import("@tauri-apps/api/event");
       } catch {
@@ -545,7 +540,7 @@ function Capture() {
         if (pendingCapture === pending) scheduleTimeout();
       };
       try {
-        const unlisten = await listen<QuickCaptureAck>("quick-capture-ack", (e) => {
+        const unlisten = await listen("quick-capture-ack", (e) => {
           if (!quickCaptureAckMatches(pending.id, e.payload)) return;
           if (!e.payload.ok && !e.payload.landed) {
             retry = undefined;
@@ -598,7 +593,7 @@ function Capture() {
     // The window that took it is told, so it keeps no proof nobody will ask for.
     if (retry?.target) {
       const abandoned: QuickCaptureAbandon = { id: retry.id, target: retry.target };
-      void import("@tauri-apps/api/event").then(({ emitTo }) => emitTo(abandoned.target, "quick-capture-abandon", abandoned))
+      void import("@tauri-apps/api/event").then(({ emitTo }: WindowEvents) => emitTo(abandoned.target, "quick-capture-abandon", abandoned))
         .catch((error) => dbg(`quick-capture-abandon not delivered to ${abandoned.target}: ${String(error)}`));
     }
     retry = undefined;
@@ -669,11 +664,11 @@ function Capture() {
 
     void (async () => {
       try {
-        const { listen } = await import("@tauri-apps/api/event");
-        const unTheme = await listen<{ theme: string }>("capture-apply-theme", (e) =>
+        const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+        const unTheme = await listen("capture-apply-theme", (e) =>
           applyThemeAttr(e.payload.theme)
         );
-        const unKeys = await listen<Record<string, ShortcutBinding>>("capture-apply-shortcuts", (e) => {
+        const unKeys = await listen("capture-apply-shortcuts", (e) => {
           disposeKeys();
           disposeKeys = installKeybindings(e.payload ?? {});
           setShortcuts(e.payload ?? {}); // keep the hint's submit shortcut current

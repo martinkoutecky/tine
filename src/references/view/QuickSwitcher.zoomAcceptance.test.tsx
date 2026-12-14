@@ -1,13 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { closeSwitcher, openCommandPalette, setActivePane, switcherOpen } from "../../ui";
+import { closeSwitcher, openCommandPalette, switcherOpen } from "../../ui";
 import { setGraphMeta } from "../../graphSession";
 import { focusedPaneId, focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "../../navigation/panes";
 import { interfaceZoom, installInterfaceZoomKeys, zoomIn, zoomOut, zoomReset } from "../../zoom";
+import { activePane, installPaneFocusTracking } from "../../navigation";
+import { focusZoomPane } from "./QuickSwitcher.zoom.test.support";
 
 let dispose: (() => void) | undefined;
 let uninstallKeys: (() => void) | undefined;
+let stopTracking: () => void;
+beforeEach(() => { stopTracking = installPaneFocusTracking(); });
 
 afterEach(() => {
   uninstallKeys?.();
@@ -17,7 +21,8 @@ afterEach(() => {
   dispose = undefined;
   zoomReset();
   setGraphMeta(null);
-  setActivePane("notes");
+  focusZoomPane("notes");
+  stopTracking();
   resetPaneLayoutToSingle();
   document.body.replaceChildren();
 });
@@ -80,14 +85,14 @@ describe("Reset zoom through the rendered command palette", () => {
 
     // The new unbound command must not steal the existing PDF key route. og keeps
     // the PDF viewer as its own pane (activePane) rather than a pane route.
-    uninstallKeys = installInterfaceZoomKeys();
-    setActivePane("pdf");
+    uninstallKeys = installInterfaceZoomKeys(activePane);
+    focusZoomPane("pdf");
     const pdfPlus = new KeyboardEvent("keydown", { key: "+", ctrlKey: true, cancelable: true });
     window.dispatchEvent(pdfPlus);
     expect(pdfPlus.defaultPrevented).toBe(false);
     expect(interfaceZoom()).toBe(1);
     focusPane("main");
-    setActivePane("notes");
+    focusZoomPane("notes");
     const notesPlus = new KeyboardEvent("keydown", { key: "+", ctrlKey: true, cancelable: true });
     window.dispatchEvent(notesPlus);
     expect(notesPlus.defaultPrevented).toBe(true);

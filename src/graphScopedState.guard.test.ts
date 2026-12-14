@@ -26,11 +26,11 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
   "src/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
-  "src/components/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
-  "src/components/blockGestures.ts#dropInd": "drop indicator of the same drag",
+  "src/render/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
+  "src/render/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/components/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
-  "src/components/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
-  "src/components/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
+  "src/render/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
+  "src/render/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
   "src/components/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
   "src/components/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
   "src/document/model.ts#collapseEpochState": "a counter compared for equality by embed folds, never written back to a graph; cleared by resetStore (clearCollapseEpochs)",
@@ -46,7 +46,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/editorController.ts#activeSurface": "surface key, not graph content",
   "src/pageIndex.ts#held": "read cache keyed by graph generation; resetPageIndex on switch; never written back",
   "src/pageIconBatch.ts#iconMap": "display cache, dropped on a new graph; never written back",
-  "src/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
+  "src/actions/paneSelect.ts#paneSel": "pane layout target (pane ids, seams), not graph content",
   "src/navigation/panes.ts#layouts": "per-window pane layout trees keyed by window id (pane ids, split ratios), not graph content; page routes live in the routers",
   "src/navigation/panes.ts#focusedPanes": "focused pane id per window id, not graph content",
   "src/plugins/registry.ts#registryPersistenceError": "device-local registry message",
@@ -184,9 +184,9 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/lazyObserve.ts#nearObservers": "one IntersectionObserver per open Tine window; deleted when that window unregisters",
   "src/render/facets.ts#derived": "DERIVED_MAX=1024 LRU",
   "src/sheet/formulaEval.ts#parseCache": "clears above 500, at most 501 expressions",
-  "src/components/FormulaEditor.tsx#CONDITION_OPS": "fixed COMPARISON_OPS + BOOLEAN_OPS vocabulary (8 entries), no additions",
-  "src/components/FormulaEditor.tsx#VALUE_OPS": "fixed ARITHMETIC_OPS vocabulary (5 entries), no additions",
-  "src/components/FormulaEditor.tsx#TRANSFORM_BY_NAME": "fixed TRANSFORMS vocabulary, no additions",
+  "src/editor/FormulaEditor.tsx#CONDITION_OPS": "fixed COMPARISON_OPS + BOOLEAN_OPS vocabulary (8 entries), no additions",
+  "src/editor/FormulaEditor.tsx#VALUE_OPS": "fixed ARITHMETIC_OPS vocabulary (5 entries), no additions",
+  "src/editor/FormulaEditor.tsx#TRANSFORM_BY_NAME": "fixed TRANSFORMS vocabulary, no additions",
   "src/editor/autocomplete.ts#BARE_ORDER": "fixed literal command-label array, one tuple per label, no additions",
   "src/editor/autopair.ts#CLOSERS": "values of the fixed PAIRS literal, no additions",
   "src/markers.ts#OPEN_MARKERS": "subset of the generated task vocabulary, no additions",
@@ -271,8 +271,8 @@ const LEGACY_COLLECTIONS = new Set([
   "src/pdf/pdfOwnership.ts#participants",
   "src/pdf/pdfOwnership.ts#mutations",
   "src/plugins/registry.ts#safetyReportRequests",
-  "src/queryResultCache.ts#inFlight",
-  "src/queryResultCache.ts#resolved",
+  "src/query/queryResultCache.ts#inFlight",
+  "src/query/queryResultCache.ts#resolved",
   "src/references/referenceSectionState.ts#sections",
   "src/references/referenceSectionState.ts#groups",
   "src/reloadOnFocus.ts#waiters",
@@ -313,12 +313,12 @@ export function unprovenPopupConsumers(sources: Sources = repoSources()): string
 const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/comments/view/CommentEntry.tsx#replyFocusRequest": "reveals the mounted block's thread only; no graph write or delayed action. The entry unmounts with its source block and graphScopedSignal clears the request on binding invalidation",
   "src/changeSummary.ts#latest": "read-only publication evidence; graphScopedSignal clears it at binding invalidation, the accessor checks graphEpoch, and it never writes graph content",
-  "src/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and captureResultDraft guards the actual cell write",
+  "src/query/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and captureResultDraft guards the actual cell write",
   "src/components/Page.tsx#upcomingFeed": "reads graph-bound feed metadata for rendering only; the owned feed restart publishes it after its graph/surface admission checks",
   "src/components/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
   "src/comments/view/CommentParts.tsx#replyFocusRequest": "focuses the mounted reply draft after editor teardown and consumes the request; no graph write. The graphScopedSignal reads null after binding invalidation, and the composer checks its own thread id, surface, request identity and connected input before focusing",
   "src/comments/view/CommentResolutionScope.tsx#replyFocusRequest": "reveals resolved cards only in the mounted page that owns the requested root; no graph write. The graphScopedSignal reads null on binding invalidation, and this component's state dies with its page",
-  "src/components/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
+  "src/render/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
   "src/components/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
@@ -342,7 +342,7 @@ describe("graph-scoped UI state (I-20)", () => {
     // createGraphResource keys on graphEpoch itself (src/graphResource.ts).
     expect(calendar).toMatch(/createGraphResource\(\s*\(\) => \(open\(\) \? changed\("journals"\) : null\)/);
     expect(calendar).toMatch(/readOwned\(owner, backend\(\)\.journalContentDays\(\)\)/);
-    const session = readFileSync("src/session.ts", "utf8");
+    const session = readFileSync("src/navigation/session.ts", "utf8");
     expect(session).toMatch(/function sessionSnapshotToken\(\): string \{\s*return JSON\.stringify\(buildPersistedSession\(\),/);
     expect(session).toMatch(/const initialSession = sessionSnapshotToken\(\)/);
     expect(session).toMatch(/const mayApply = \(\) => owner\(\) && sessionSnapshotToken\(\) === initialSession && intentToken\(\) === initialIntent/);
@@ -375,12 +375,12 @@ describe("graph-scoped UI state (I-20)", () => {
       "src/comments/view/CommentNamePrompt.tsx#commentNameRequest",
       "src/components/AssetsSettings.tsx#orphanScan",
       "src/components/DatePicker.tsx#datePicker",
-      "src/components/FormulaEditor.tsx#formulaEditor",
-      "src/components/GraphNamePrompt.tsx#graphNameRequest",
-      "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
-      "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
+      "src/editor/FormulaEditor.tsx#formulaEditor",
       "src/references/view/QuickShareAll.tsx#batchOwner",
+      "src/render/GraphNamePrompt.tsx#graphNameRequest",
+      "src/render/RenameAliasDialog.tsx#aliasDialogRequest",
+      "src/render/RenameHelperDialog.tsx#renameHelperRequest",
     ]);
     const picker = readFileSync("src/components/DatePicker.tsx", "utf8");
     expect(picker.match(/if \(!bound\(\)\) return/g)?.length, `${RULE}: both DatePicker write paths check bound()`).toBe(2);

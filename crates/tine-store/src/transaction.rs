@@ -51,12 +51,12 @@ use validation::{
     validate_page_content, validate_stream,
 };
 
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
+use tine_text::doc::Document;
 
 use crate::model::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, move_file_noreplace,
-    replace_if, trash_stamp, Withdrawal,
+    remove_graph_file, replace_if, trash_stamp, Withdrawal, WriteTarget,
 };
 use crate::store::{Area, FileRev, GraphRev, SaveBase, Store, StoreError};
 use tine_names::{FileId, PageId};
@@ -396,7 +396,7 @@ struct Prepared {
     /// A page save's new bytes as the serializer parsed them (its round-trip
     /// parse), with the path serialization validated, which `PagePlan::plan`
     /// hands its caller (`HostOp::saved`) without resolving the path again.
-    parsed: Option<(PathBuf, tine_core::doc::Document)>,
+    parsed: Option<(PathBuf, tine_text::doc::Document)>,
 }
 
 enum Expected {
@@ -597,17 +597,10 @@ impl OneChange<'_> {
     pub fn validate(&mut self) -> Result<(), Why> {
         let plan = &mut self.0;
         plan.await_reference_publication();
-        let _writer = plan.store.writer.lock().unwrap();
+        let writing = plan.store.writing();
         let names = plan.preflight_names().map_err(|(_, why)| why)?;
-        let locks: Vec<_> = names
-            .iter()
-            .map(|file| {
-                plan.store
-                    .graph
-                    .page_lock(&plan.store.graph.root.join(file.as_str()))
-            })
-            .collect();
-        let _guards: Vec<_> = locks.iter().map(|lock| lock.lock().unwrap()).collect();
+        let pages = writing.pages(&names);
+        let _guards = pages.lock();
         let result = plan.prepare_steps().map(|_| ()).map_err(|(_, why)| why);
         plan.spelling_entries.borrow_mut().clear();
         result
@@ -992,7 +985,7 @@ impl<'a> PagePlan<'a> {
         if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
             return Ok(());
         }
-        let path = self.path(file)?;
+        let path = self.path(file)?.into_path();
         let graph = &self.store.graph;
         let text = match stage {
             ClaimStage::Transaction { absent: false } => None,
@@ -1250,23 +1243,17 @@ impl<'a> PagePlan<'a> {
     /// outside the live page area and uses the audited no-replace publication.
     fn write_trash_copy(&self, id: &FileId, old: &[u8]) -> Result<PathBuf, Why> {
         let path = self.path(id)?;
-        if let Some(parent) = path.parent() {
-            tine_files::directory_durability::create_dir_all_durable(
-                parent,
-                self.store.graph.creation_bound(parent),
-                &self.store.graph.root_binding,
-            )
-            .map_err(|error| failed_trash_dir(error, parent))?;
-        }
+        self.store
+            .create_folder_of(&path)
+            .map_err(|error| failed_trash_dir(error, path.parent().unwrap_or(&path)))?;
         atomic_write_new(&path, old).map_err(failed)?;
-        Ok(path)
+        Ok(path.into_path())
     }
 
     fn fault_collision(&self, path: &Path) {
         if fault(self.store, FaultPoint::NoReplaceCollision) {
-            // An external writer, not a Tine mutation: like fault_twin, it
-            // bypasses the cfg(test) checked-target assertion (on a folding
-            // volume `Old.md` names the checked `old.md` in another spelling).
+            // Simulate an external writer at the requested spelling, which
+            // can be an alias of the checked spelling on a folding volume.
             let _ = tine_files::atomic_file::atomic_write_new(path, b"external collision");
         }
     }
@@ -1297,7 +1284,7 @@ impl<'a> PagePlan<'a> {
         step: &mut Step,
         plan: &Prepared,
         undo: &mut Undo,
-        temps: &mut Vec<PathBuf>,
+        temps: &mut Vec<WriteTarget>,
         fixed_names: &HashSet<FileId>,
     ) -> Result<StepResult, Why> {
         let src = self.path(&plan.src)?;
@@ -1329,14 +1316,7 @@ impl<'a> PagePlan<'a> {
                         rev: FileRev::from_bytes(new),
                     });
                 }
-                if let Some(parent) = src.parent() {
-                    tine_files::directory_durability::create_dir_all_durable(
-                        parent,
-                        self.store.graph.creation_bound(parent),
-                        &self.store.graph.root_binding,
-                    )
-                    .map_err(failed)?;
-                }
+                self.store.create_folder_of(&src).map_err(failed)?;
                 undo.new = Some(Expected::Bytes(new.clone()));
                 if old.is_none() {
                     self.fault_collision(&src);
@@ -1404,15 +1384,8 @@ impl<'a> PagePlan<'a> {
                     if unique {
                         self.twin(&file, None, false)?;
                     }
-                    let path = self.path(&file)?;
-                    if let Some(parent) = path.parent() {
-                        tine_files::directory_durability::create_dir_all_durable(
-                            parent,
-                            self.store.graph.creation_bound(parent),
-                            &self.store.graph.root_binding,
-                        )
-                        .map_err(failed)?;
-                    }
+                    let mut path = self.path(&file)?;
+                    self.store.create_folder_of(&path).map_err(failed)?;
                     let expected = match content {
                         Content::Bytes(bytes) => Expected::Bytes(bytes.clone()),
                         Content::Stream { source, max_bytes } => {
@@ -1422,18 +1395,18 @@ impl<'a> PagePlan<'a> {
                                     tine_files::atomic_file::FixedTempKind::Tx,
                                     &trash_stamp(),
                                 ));
-                            self.check_write_target(&stage).map_err(failed)?;
+                            let stage = self.store.write_target(&file, &stage).map_err(failed)?;
                             if let Err(error) = atomic_copy_file_new(source, &stage, *max_bytes) {
                                 if tine_files::directory_durability::is_directory_sync_failure(
                                     &error,
                                 ) {
-                                    let _ = fs::remove_file(&stage);
+                                    let _ = remove_graph_file(&stage);
                                 }
                                 return Err(failed(error));
                             }
                             temps.push(stage.clone());
-                            self.check_write_target(&path).map_err(failed)?;
-                            Expected::File(stage)
+                            path = self.store.write_target(&file, &path).map_err(failed)?;
+                            Expected::File(stage.into_path())
                         }
                     };
                     undo.src = file.clone();
@@ -1481,14 +1454,9 @@ impl<'a> PagePlan<'a> {
                 self.verify(&plan.src, Some(old), index)?;
                 let trash_id = self.trash_id(&plan.src);
                 let trash = self.path(&trash_id)?;
-                if let Some(parent) = trash.parent() {
-                    tine_files::directory_durability::create_dir_all_durable(
-                        parent,
-                        self.store.graph.creation_bound(parent),
-                        &self.store.graph.root_binding,
-                    )
-                    .map_err(|error| failed_trash_dir(error, parent))?;
-                }
+                self.store
+                    .create_folder_of(&trash)
+                    .map_err(|error| failed_trash_dir(error, trash.parent().unwrap_or(&trash)))?;
                 undo.trash = Some(trash_id.clone());
                 move_file_noreplace(&src, &trash).map_err(|e| collision(&plan.src, e, &src))?;
                 undo.moved = true;
@@ -1524,7 +1492,7 @@ impl<'a> PagePlan<'a> {
         let live = match if spelling_move {
             self.spelled_path(&record.src)
         } else {
-            self.path(&record.src)
+            self.path(&record.src).map(WriteTarget::into_path)
         } {
             Ok(path) => path,
             Err(error) => {
@@ -1537,7 +1505,7 @@ impl<'a> PagePlan<'a> {
         if record.created {
             let (id, path) = match &record.dst {
                 Some(dst) => match self.path(dst) {
-                    Ok(path) => (dst, path),
+                    Ok(path) => (dst, path.into_path()),
                     Err(error) => {
                         rollback
                             .undo_failed
@@ -1548,7 +1516,10 @@ impl<'a> PagePlan<'a> {
                 None => (&record.src, live.clone()),
             };
             if fault(self.store, FaultPoint::UndoLiveWrite) {
-                if let Err(error) = atomic_write(&path, b"external during undo") {
+                // Simulate an external writer as in `fault_collision`.
+                if let Err(error) =
+                    tine_files::atomic_file::atomic_write(&path, b"external during undo")
+                {
                     rollback.undo_failed.push((id.clone(), error.into()));
                 }
             }
@@ -1578,11 +1549,11 @@ impl<'a> PagePlan<'a> {
                 Expected::Bytes(bytes) => self
                     .store
                     .graph
-                    .transaction_withdraw_exact(&path, bytes, "tx-undo"),
+                    .transaction_withdraw_exact(id, &path, bytes, "tx-undo"),
                 Expected::File(stage) => self
                     .store
                     .graph
-                    .withdraw_file_to_conflict_if_matching_file(&path, stage, "tx-undo"),
+                    .withdraw_file_to_conflict_if_matching_file(id, &path, stage, "tx-undo"),
             };
             #[cfg(feature = "test-faults")]
             if result.is_ok() && fault(self.store, FaultPoint::AbortAfterUndoWithdraw) {
@@ -1594,7 +1565,7 @@ impl<'a> PagePlan<'a> {
                     exact_copies.push((staged, record.new.as_ref().expect("undo expected")));
                     if matches!(record.kind, UndoKind::Replace) {
                         if let Some(old) = &record.old {
-                            if let Err(error) = self.restore_old_bytes(&path, old) {
+                            if let Err(error) = self.restore_old_bytes(id, &path, old) {
                                 rollback.undo_failed.push((id.clone(), error.into()));
                             }
                         }
@@ -1603,7 +1574,7 @@ impl<'a> PagePlan<'a> {
                 Ok(Withdrawal::Missing) => {
                     if matches!(record.kind, UndoKind::Replace) {
                         if let Some(old) = &record.old {
-                            if let Err(error) = self.restore_old_bytes(&path, old) {
+                            if let Err(error) = self.restore_old_bytes(id, &path, old) {
                                 rollback.undo_failed.push((id.clone(), error.into()));
                             }
                         }
@@ -1627,7 +1598,7 @@ impl<'a> PagePlan<'a> {
             // `commit` preserves the baseline in recovery.
             if withdrawn && matches!(record.kind, UndoKind::Rename) {
                 if let Some(old) = &record.old {
-                    if let Err(error) = self.restore_old_bytes(&live, old) {
+                    if let Err(error) = self.restore_old_bytes(&record.src, &live, old) {
                         rollback
                             .undo_failed
                             .push((record.src.clone(), error.into()));
@@ -1647,8 +1618,9 @@ impl<'a> PagePlan<'a> {
                 }
             };
             if let Err(error) = self
-                .check_write_target(&live)
-                .and_then(|()| move_file_noreplace(&trash, &live))
+                .store
+                .write_target(&record.src, &live)
+                .and_then(|live| move_file_noreplace(&trash, &live))
             {
                 rollback
                     .undo_failed
@@ -1663,17 +1635,9 @@ impl<'a> PagePlan<'a> {
         }
     }
 
-    fn check_write_target(&self, path: &Path) -> io::Result<()> {
-        if self.store.graph.creation_bound(path) != self.store.graph.root.as_path() {
-            self.store.graph.ensure_asset_write_target(path)
-        } else {
-            self.store.graph.ensure_write_target(path)
-        }
-    }
-
-    fn restore_old_bytes(&self, path: &Path, old: &[u8]) -> io::Result<()> {
-        self.check_write_target(path)?;
-        atomic_write_new(path, old)
+    fn restore_old_bytes(&self, file: &FileId, path: &Path, old: &[u8]) -> io::Result<()> {
+        let path = self.store.write_target(file, path)?;
+        atomic_write_new(&path, old)
     }
 
     fn preserve_old(&self, id: &FileId, bytes: &[u8], rollback: &mut Rollback) {
@@ -1694,17 +1658,8 @@ impl<'a> PagePlan<'a> {
             tine_files::atomic_file::prefixed_name(&format!("{}__tx-old__", trash_stamp()), name)
         ));
         let recovery = self.store.graph.root.join(copy.as_str());
-        self.store.graph.ensure_write_target(&recovery)?;
-        recovery
-            .parent()
-            .map(|parent| {
-                tine_files::directory_durability::create_dir_all_durable(
-                    parent,
-                    &self.store.graph.root,
-                    &self.store.graph.root_binding,
-                )
-            })
-            .unwrap_or(Ok(()))?;
+        let recovery = self.store.own_target(&recovery)?;
+        self.store.create_folder_of(&recovery)?;
         atomic_write_new(&recovery, bytes)?;
         Ok(copy)
     }
@@ -1734,7 +1689,7 @@ impl<'a> PagePlan<'a> {
     fn commit_timed(mut self, timing: &mut crate::launch_diag::SaveTiming) -> TxOutcome {
         self.await_reference_publication();
         timing.publication_waited();
-        let _writer = self.store.writer.lock().unwrap();
+        let writing = self.store.writing();
         timing.writer_acquired();
         let rev = || self.store.changes.rev();
         let names = match self.preflight_names() {
@@ -1749,16 +1704,9 @@ impl<'a> PagePlan<'a> {
                 }
             }
         };
-        let mut landing = self.store.landing();
-        let locks: Vec<_> = names
-            .iter()
-            .map(|id| {
-                self.store
-                    .graph
-                    .page_lock(&self.store.graph.root.join(id.as_str()))
-            })
-            .collect();
-        let _guards: Vec<_> = locks.iter().map(|lock| lock.lock().unwrap()).collect();
+        let pages = writing.pages(&names);
+        let mut landing = writing.landing();
+        let _guards = pages.lock();
         let plans = match self.prepare_steps() {
             Ok(plans) => plans,
             Err((step, why)) => {
@@ -1880,8 +1828,6 @@ impl<'a> PagePlan<'a> {
                             "move bytes changed during undo",
                         ));
                     }
-                    #[cfg(test)]
-                    self.check_write_target(&trash)?;
                     crate::model::remove_graph_file(&trash)?;
                     tine_files::directory_durability::sync_directory_entry(
                         trash.parent().expect("trash parent"),
@@ -1930,7 +1876,7 @@ impl<'a> PagePlan<'a> {
                 let Ok(mut path) = (if spelling_move {
                     self.spelled_path(&id)
                 } else {
-                    self.path(&id)
+                    self.path(&id).map(WriteTarget::into_path)
                 }) else {
                     return false;
                 };
@@ -1966,7 +1912,7 @@ impl<'a> PagePlan<'a> {
             }
         }
         for temp in temps {
-            let _ = fs::remove_file(temp);
+            let _ = remove_graph_file(&temp);
         }
         match failure {
             Some((step, why)) => TxOutcome::NotCommitted {

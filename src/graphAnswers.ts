@@ -1,9 +1,20 @@
 /** Native publication answers, consumed identically by saves and notifications.
  * The caller owns the graph binding. No content metadata is derived here. */
-import type { GraphAnswersChange } from "./backend";
+import type { Events, GraphAnswersChange as NativeGraphAnswersChange } from "./ipc.gen";
 import { graphEpoch, bumpPageAliasRev, bumpPageInventoryRev } from "./graphSession";
 import { patchPageIndex } from "./pageIndex";
-import { applyChangeSummary } from "./changeSummary";
+import { applyChangeSummary, type ChangeSummary } from "./changeSummary";
+
+type AnswerDetails = "pageModified" | "pageBacklinkCounts";
+/** A window or browser publication can carry only the answers it observed. */
+export type GraphAnswersChange = Omit<NativeGraphAnswersChange, AnswerDetails | "summary">
+  & Partial<Pick<NativeGraphAnswersChange, AnswerDetails>> & { summary?: ChangeSummary };
+type NativeGraphChanged = Events["graph-changed"];
+type ChangeContext = "path" | "binding_generation";
+export type GraphChange = Omit<NativeGraphChanged, ChangeContext | "answers">
+  & Partial<Pick<NativeGraphChanged, ChangeContext>> & { answers?: GraphAnswersChange | null };
+export type GraphChangesBulk = Partial<Pick<Events["graph-changed-bulk"], "binding_generation">>
+  & { changes: GraphChange[]; answers?: GraphAnswersChange | null };
 import { applyNameDelta } from "./nameIndex";
 let epoch = -1, inventoryRev = -1n;
 // App-lifetime subscribers: the count badges and lazy All Pages metrics.

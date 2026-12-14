@@ -93,7 +93,7 @@ pub struct Saved {
     /// Page or journal.
     pub kind: tine_names::PageKind,
     /// The new bytes' parse.
-    pub document: tine_core::doc::Document,
+    pub document: tine_text::doc::Document,
 }
 
 /// A host operation's policy for unsaved input on its pages.

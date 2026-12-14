@@ -15,7 +15,7 @@ import { setDoc } from "../document/model";
 import { facetsOf } from "../render/facets";
 import { initParser } from "../render/parse";
 import { setWorkflow } from "../ui";
-import type { BlockDto } from "../types";
+import type { BlockDto } from "../ipc.gen";
 import type { CellView } from "./cellPresentation";
 import type { ViewSettings } from "../query";
 import { computeSheetExport, computeSheetExports, type SheetExport, type SheetInput } from "./staticExport";
@@ -40,7 +40,7 @@ interface Fixture { owner: string; rows: Row[] }
 function dto(raw: string, children: BlockDto[] = []): BlockDto {
   const f = facetsOf(raw, "md");
   return {
-    id: "x", raw, collapsed: false, children,
+    id: "x", raw, collapsed: false, children, breadcrumb: [],
     marker: f.marker ?? undefined, priority: f.priority ?? undefined,
     scheduled: f.scheduled ?? undefined, deadline: f.deadline ?? undefined,
     tags: f.tags, properties: f.properties as [string, string][],

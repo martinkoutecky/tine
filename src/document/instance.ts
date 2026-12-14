@@ -1,4 +1,4 @@
-import { pageByName } from "./model";
+import { loadedPage } from "./model";
 import { createSignal, type Signal } from "solid-js";
 import { invalidatePageRead } from "./readAdmission";
 
@@ -16,7 +16,7 @@ const instanceSignals = new WeakMap<object, Signal<number>>();
 export function activatePageInstance(name: string): number {
   const generation = ++pageInstanceClock;
   pageInstanceGenerations.set(name, generation);
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (page) instanceSignals.get(page)?.[1](generation);
   return generation;
 }
@@ -36,7 +36,7 @@ export function rekeyPageInstance(oldName: string, newName: string): void {
 
 /** Current exact loaded-page generation, or null when that page is absent. */
 export function pageInstanceGeneration(name: string): number | null {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page) return null;
   // Direct setDoc page seeding is supported by model tests and small embedded
   // surfaces; lazily bind it to the same invariant as loader-created pages.

@@ -371,7 +371,7 @@ fn parity(root: &Path) -> (usize, usize) {
     let format = tine_config::date::JournalFormat::new(None, None);
     for page in &corpus.pages {
         physical.insert(page.name.clone());
-        let mut stack: Vec<&tine_core::doc::DocBlock> = page.document.roots.iter().collect();
+        let mut stack: Vec<&tine_text::doc::DocBlock> = page.document.roots.iter().collect();
         while let Some(block) = stack.pop() {
             for reference in block.projection().reference_source().explicit {
                 let key = page_key(&reference.name);

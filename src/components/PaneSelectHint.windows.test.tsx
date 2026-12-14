@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { PaneSelectHint } from "../App";
 import { createWindowLayout, dropWindowLayout, firstPaneId, layoutRoot, resetPaneLayoutToSingle } from "../navigation/panes";
-import { enterPaneSelect, exitPaneSelect } from "../paneSelect";
+import { enterPaneSelect, exitPaneSelect } from "../actions/paneSelect";
 import { MAIN_WINDOW_ID, WindowContext, registerWindow, setActiveWindowId } from "../windowRealm";
 
 const page = { tabs: [{ history: [{ kind: "page" as const, name: "Alpha", pageKind: "page" as const }], pos: 0, pinned: false }], activeIndex: 0 };

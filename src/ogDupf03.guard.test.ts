@@ -11,7 +11,7 @@ it("I-12: native preview/count clients use tine_core::projection; imitate query.
 
 it("I-12: published and mock previews forward to the core's bounded projection", () => {
   const source = readFileSync("src/graphForwards.ts", "utf8");
-  expect(source).toContain('read("preview_block_json", uuid, maxNodes)');
+  expect(source).toContain('read<Reply<"preview_block">>("preview_block_json", uuid, maxNodes)');
   for (const backend of ["src/publishedBackend.ts", "src/mock.ts"]) {
     expect(readFileSync(backend, "utf8")).toMatch(/(\.\.\.|= )graphReads\(/);
   }

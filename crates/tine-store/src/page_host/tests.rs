@@ -1131,6 +1131,18 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
             named && (!gated || (i > 0 && test_gate(lines[i - 1])))
         })
     }
+    fn word_char(c: char) -> bool {
+        c.is_alphanumeric() || c == '_'
+    }
+    fn names(line: &str, name: &str) -> bool {
+        line.match_indices(name).any(|(at, _)| {
+            !line[..at].chars().next_back().is_some_and(word_char)
+                && !line[at + name.len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(word_char)
+        })
+    }
     /// `in_test`: `dir` is a directory module declared under `#[cfg(test)]`
     /// (`mod x;` gated, with `x/mod.rs`), so all of it is test code.
     fn visit(root: &std::path::Path, dir: &std::path::Path, in_test: bool) {
@@ -1177,6 +1189,13 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
             }
             let source = std::fs::read_to_string(&path).unwrap();
             let name = path.file_name().unwrap().to_string_lossy();
+            let store_below_host = relative.starts_with("crates/tine-store/")
+                && !matches!(
+                    relative.as_str(),
+                    "crates/tine-store/src/lib.rs" | "crates/tine-store/src/host_write.rs"
+                )
+                && !name.ends_with("_tests.rs")
+                && name != "tests.rs";
             // Test code: a file a sibling declares under `#[cfg(test)]`, and a
             // top-level `#[cfg(test)] mod … {` up to its closing `}`.
             let mut test_code =
@@ -1195,6 +1214,30 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                     test_code = true;
                 } else if *line == "}" && !test_file {
                     test_code = false;
+                }
+                if store_below_host && !test_code {
+                    if let Some(name) = [
+                        "ApplyRefusal",
+                        "DiskToken",
+                        "DraftOwnership",
+                        "DraftStatus",
+                        "HostRead",
+                        "HostReadError",
+                        "PageHost",
+                        "PageMail",
+                        "PageOperation",
+                        "PublishedRevision",
+                        "Reloaded",
+                        "StopMode",
+                        "StopState",
+                        "Stopped",
+                        "host_write",
+                    ]
+                    .into_iter()
+                    .find(|name| names(line, name))
+                    {
+                        panic!("store names host item {name}: {relative}: {line}");
+                    }
                 }
                 // The host-operation surface (approved by Martin 2026-10-10) is named only
                 // where a page writer hands a host an operation or the binding
@@ -1241,14 +1284,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                     "Stopped",
                 ]
                 .into_iter()
-                .find(|name| {
-                    line.match_indices(name).any(|(at, _)| {
-                        let word =
-                            |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-                        !word(line[..at].chars().next_back())
-                            && !word(line[at + name.len()..].chars().next())
-                    })
-                });
+                .find(|name| names(line, name));
                 if let Some(name) = exported.filter(|_| !test_code) {
                     assert!(
                         CENSUS_CALL_SITES.contains(&relative.as_str())
@@ -1350,7 +1386,25 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
             "page_host/{file} is runtime code the scan misses"
         );
     }
-    for (_, source) in runtime {
+    let machine = [
+        "mod.rs",
+        "draft_worker.rs",
+        "drafts.rs",
+        "holding.rs",
+        "io.rs",
+        "logical.rs",
+        "operations.rs",
+        "order.rs",
+        "progress.rs",
+        "save.rs",
+    ];
+    for file in machine {
+        assert!(
+            runtime.iter().any(|(name, _)| *name == file),
+            "page_host/{file} is machine code the scan misses"
+        );
+    }
+    for (file, source) in runtime {
         for line in source
             .lines()
             .filter(|line| !line.trim_start().starts_with("//"))
@@ -1359,6 +1413,29 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
             assert!(
                 !line.contains("std::fs") && !line.contains("std::io") && !line.contains("cap_std")
             );
+            if machine.contains(&file) {
+                // In the machine files, crate:: paths may name page_host only,
+                // and tine_store:: paths are forbidden.
+                // Outside mod.rs, also ban parent-of-parent paths and the
+                // binding, production, ProductionIo words and driver:: paths.
+                assert!(
+                    !line.contains("tine_store::")
+                        && line.split("crate::").skip(1).all(|path| {
+                            path.split(|c| !word_char(c)).next() == Some("page_host")
+                        }),
+                    "page host machine names outside page_host: {file}: {line}"
+                );
+                if file != "mod.rs" {
+                    assert!(
+                        !line.contains("super::super::")
+                            && !line.contains("driver::")
+                            && !["binding", "production", "ProductionIo"]
+                                .iter()
+                                .any(|name| names(line, name)),
+                        "page host machine names a binding path or skips its parent: {file}: {line}"
+                    );
+                }
+            }
         }
     }
     let adapter = include_str!("production.rs");

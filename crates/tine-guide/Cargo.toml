@@ -24,6 +24,7 @@ serde = { workspace = true }
 
 [dev-dependencies]
 tine-base = { path = "../tine-base" }
+tine-text = { path = "../tine-text" }
 serde_json = { workspace = true }
 
 # Keep all integration cases in one linked executable.

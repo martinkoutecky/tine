@@ -3,7 +3,7 @@
 // Assertions are on the public clipboard text (what a plain-text paste receives).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ContextMenu } from "./components/ContextMenu";
+import { ContextMenu } from "./render/ContextMenu";
 import { backend } from "./backend";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";

@@ -7,7 +7,7 @@ import { blockRegions } from "./parse";
 import type { Format } from "../types";
 
 // The page header's alias list is the store's answer (census Q7): the wasm
-// build of tine-core `page_header::page_alias_spellings`, sorted, one spelling
+// build of tine-text `page_header::page_alias_spellings`, sorted, one spelling
 // per page identity.
 const aliasNames = (text: string | null, format?: Format) => page_alias_spellings(text ?? undefined, undefined, format === "org");
 

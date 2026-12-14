@@ -1,67 +1,98 @@
-BlockTarget
+AppRoute  # why: dispatch native app routes; batch-navigation
 LayoutNode
+NavDirection  # why: type pane and sheet movement; batch-crate-wnavigation-7b
 OpenTarget
 PaneRouter
 PaneSnapshot
-SerializedTab
+ParsedWindow  # why: reopen saved workspace windows; batch-navigation
+PersistedSession  # why: store workspace snapshots; batch-navigation
 Tab
 Where
+WindowGeometry  # why: restore window bounds; batch-navigation
+WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
+activePane  # why: route zoom keys using the current focus marker; batch-pane-focus
 adjustPaneSize
 allPaneIds
+appBackAvailable  # why: probe swipe availability; batch-navigation
+applyParsedSession  # why: switch workspaces; batch-navigation
+blockLink  # why: copy authored block links; batch-navigation
+buildPersistedSession  # why: capture the active workspace; batch-navigation
 closePane
+createAndroidRootCloseCoordinator  # why: coordinate durable Android exit; batch-navigation
+createSafeCloseCoordinator  # why: prepare app closure; batch-crate-wnavigation-7b
 createWindowLayout
 current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
 currentLayoutWindowId
+decodeNavIntent  # why: decode sheet and keyboard gestures; batch-crate-wnavigation-7b
+discardWorkspaceRestoreEvidence  # why: reset graph recovery; batch-navigation
+dispatchAppBack  # why: dispatch the iOS swipe; batch-navigation
 dropWindowLayout
-feedPaneId
+exitAndroidActivity  # why: finish the Android activity; batch-navigation
 firstPaneId
 flushSession
 focusPane
 focusedPaneId
-installSessionPersistence
+graphLink  # why: copy graph links; batch-navigation
+hasRestoredSession  # why: choose the graph landing; batch-navigation
+installAndroidBackHandler  # why: listen for native Back; batch-navigation
+installMouseHistory  # why: install mouse Back and Forward handling per window; batch-crate-wnavigation
+installPaneFocusTracking  # why: track pane focus across registered app windows; batch-pane-focus
+installSessionActivity  # why: track mobile activity; batch-crate-wnavigation-7b
+installWorkspacePersistence  # why: connect workspace saves to navigation; batch-navigation
 installWorkspaceWindowCloser
+installWorkspaceWindowSession  # why: wire window restoration at startup; batch-navigation
+isTineLinkId  # why: check CLI link identity; batch-navigation
 layoutHasMultiplePanes
 layoutPaneIds
 layoutRoot
-layoutWindowIds
 linkAuxClick
 linkMouseDown
-mainLayoutEpoch
-mainPaneRouter
 mainRouter
 makeQueryRoute
-middleClickMouseDown
-mintPdfViewId
 moveActiveTabInDirection
 moveTabToPane
 moveTabToSeamSplit
 moveTabToSplitPane
+navDirectionForKey  # why: map sheet arrow keys; batch-crate-wnavigation-7b
+observeViewportWindow  # why: observe visible blocks and references; batch-crate-wnavigation-7b
 open
+openJournalDay  # why: follow inline journal links; batch-crate-wnavigation-7b
+openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-wnavigation-7b
 openPdf
 openPdfNotes
-openRouteInOtherPane
+openTodayInSidebar  # why: handle the journal shortcut; batch-crate-wnavigation-7b
+pageLink  # why: copy and report page links; batch-navigation
 pageTarget  # why: brand the addresses accepted by navigation; batch-names-interface
 pageTargetFromFeedPage
 pageTargetFromRoute
 pageTargetMatchesLoaded
 paneRouter
+parseAppRoute  # why: recognize app routes; batch-navigation
+parsePersistedSession  # why: validate parked workspaces; batch-navigation
+parseTineLink  # why: resolve external addresses; batch-navigation
+prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
+readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
 removePageTargetAcrossPanes
+requestAppQuit  # why: dispatch the quit command; batch-crate-wnavigation-7b
 resetPaneLayoutToSingle
 resetTabsToJournals
 resolvePageTarget
 resolveRouteBlock
 restorePaneLayout
 restoreSession
-revealOpenJournalsFeed
 rewritePageTargetAcrossPanes
 rewritePagesAcrossPanes
 routeTitle
+routedPage  # why: read the focused pane's page route for query and navigation context; batch-crate-wnavigation
 sameRoute
 scheduleSessionSave
+setSessionWorkspaceId  # why: associate saves with the active workspace; batch-navigation
 setSplitRatio
 splitPane
 splitPaneAtSeam
 splitRootAtEdge
+subscribeCurrentPage  # why: answer native page requests; batch-crate-wnavigation-7b
+tabDepths  # why: indent sidebar tabs; batch-navigation
 togglePaneMaximize
 visibleLayoutNode
 whereOf

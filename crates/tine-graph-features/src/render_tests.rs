@@ -5,7 +5,7 @@ use tine_core::query::wire_parse::QueryTextDialect;
 
 // The property value table (REG-PROP-VALUE-LEAD), read by the publishing flags' test.
 #[allow(dead_code)]
-#[path = "../../tine-core/src/reference_evidence/key_ref_tests.rs"]
+#[path = "../../tine-text/src/reference_evidence/key_ref_tests.rs"]
 mod key_ref_tests;
 
 fn no_refs() -> RefIndex {
@@ -608,7 +608,7 @@ fn publishing_reads_the_page_flags_logseq_reads() {
             name: "P".into(),
             kind: PageKind::Page,
             document: Arc::new(if org {
-                tine_core::org::parse_org(text)
+                tine_text::org::parse_org(text)
             } else {
                 doc::parse(text)
             }),

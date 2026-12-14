@@ -13,7 +13,7 @@ import { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, ty
 import { selectionActionLabel } from "./SelectionActionLabel";
 import { listen, onEachWindow, selectionOf } from "../windowRealm";
 import { trackSelectionToolbarHeight } from "../render/block/selectionToolbarPlacement";
-import { captureRenderedCommentSelection, commentOnRenderedSelection } from "../comments";
+import { captureRenderedCommentSelection, openSelectedComment } from "../comments";
 
 // GH #375 (D-20261018-LP2): on a touch-first device, text selected inside a
 // RENDERED block keeps its native selection, handles and menu; this toolbar
@@ -116,7 +116,7 @@ export function RenderedSelectionToolbar(): JSX.Element {
     if (!snapshot) return;
     const live = locateRenderedSelection(selectionOf(snapshot.root)) ?? snapshot;
     const held = captureRenderedCommentSelection(live);
-    if (held) commentOnRenderedSelection(held);
+    if (held) openSelectedComment(held);
     setTarget(null);
   };
 

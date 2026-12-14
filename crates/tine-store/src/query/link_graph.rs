@@ -34,9 +34,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tine_names::PageKind;
 
-use tine_core::doc::DocBlock;
 use tine_core::reference_occurrences::{visit_reference_targets, ReferenceTarget};
 use tine_query::ir::{Leaf, NearDir, Quant, Rel};
+use tine_text::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 
 use super::{pre_blocks_with_config, PanelResolver};

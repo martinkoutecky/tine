@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parsePersistedSession } from "../session";
+import { parsePersistedSession } from "../navigation/session";
 
 it("restores a PDF as an ordinary pane tab with its own page and zoom", () => {
   const pdf = { kind: "pdf", viewId: "pdf-1", filename: "paper.pdf", label: "Paper", page: 7, scale: 1.75 };

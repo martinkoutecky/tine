@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { AboutTab } from "./AboutTab";
+import { AboutTab } from "../render/AboutTab";
 import { setToasts, toasts } from "../toasts";
 
 const { packagedMock, packagedByMock, getVersionMock, copyVersionMock, isTauriMock, platformKindMock, openExternalMock, checkNowMock, getAppBoolMock, setAppBoolMock, openReleasesMock } = vi.hoisted(() => ({

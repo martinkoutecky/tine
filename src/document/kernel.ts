@@ -1,9 +1,10 @@
 // The window's adapter over the outline kernel (crates/tine-outline/src/outline.rs;
 // outline-kernel DESIGN §6). The kernel owns what an outline edit does to a
 // page; this module marshals the affected pages from the store, asks it, and
-// applies its answer in one store mutation. Undo, dirty marking, the caret and
-// toasts stay with the caller, in the order DESIGN §6 fixes: on refusal stop
-// (no undo entry), pushUndo, apply, markDirty, startEditing.
+// applies its answer in one store mutation. commitOutlineChange records undo,
+// applies the change (with a pending write or batched reparenting), hands
+// off the editor and marks the changed pages dirty.
+import { pushUndo, withUndoUnit } from "./history";
 import { unwrap } from "solid-js/store";
 import type { EditKinds } from "../editKind";
 import type { EditKind } from "../ipc.gen";
@@ -12,11 +13,29 @@ import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../render/parse";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { capturePages, markDirty, pageFrozen, persistTransfer, type TransferResult } from "./host/wiring";
-import { doc, editPages, keySource, keysUsed, pageByName, pageReadOnly, writeRaw, type DocState } from "./model";
+import { doc, editPages, keySource, keysUsed, loadedPage, pageReadOnly, writeRaw, type DocState } from "./model";
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
 import { editorHidePolicy, type HidePolicy } from "../text";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
+
+export function commitBlockEdit(tag: string, pages: string | readonly string[], write: () => void, kinds: EditKind | EditKinds = "save-block"): void {
+  const list = typeof pages === "string" ? [pages] : pages;
+  pushUndo(tag, list as string[]);
+  write();
+  for (const page of list) markDirty(page, kinds);
+}
+
+export function commitOutlineChange(
+  change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[],
+  afterApply?: () => void, aroundApply?: (apply: () => void) => void, beforeApply?: () => void,
+) {
+  const apply = () => aroundApply ? aroundApply(() => applyOutlineChange(change)) : applyOutlineChange(change);
+  if (beforeApply) withUndoUnit(tag, pages, () => { beforeApply(); apply(); });
+  else { pushUndo(tag, pages, preservedIds); apply(); }
+  afterApply?.();
+  return markOutlineDirty(change);
+}
 
 /** Why a verb did nothing (`outline::Reason`). */
 export type OutlineRefusal =
@@ -87,7 +106,7 @@ export const outlineMarshal = { whole: false, fallbacks: 0 };
  *  kernel (outline-kernel gate 2). The arrays are serialized before anything
  *  else runs, so they are not copied. */
 function outlinePage(name: string, reads: readonly OutlineRead[] | null, edited?: EditedBlock) {
-  const page = unwrap(pageByName(name));
+  const page = unwrap(loadedPage(name));
   if (!page) return null;
   const byId = unwrap(doc.byId);
   const blocks: Arena = {};

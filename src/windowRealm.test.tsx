@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show } from "solid-js";
-import { createNearBlockMount } from "./createNearBlockMount";
+import { createNearBlockMount } from "./actions/createNearBlockMount";
 import {
   MAIN_WINDOW_ID,
   WindowContext,

@@ -1,5 +1,5 @@
 import { Rich } from "./i18n/Rich";
-import type { Commands, ShortcutBinding } from "./ipc.gen";
+import type { Commands, ShortcutBinding, WindowEvents } from "./ipc.gen";
 import { installTineLinks } from "./deepLinkNavigation";
 import { installShareIngest } from "./shareIngest";
 import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
@@ -10,7 +10,7 @@ import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon } from "./references";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./components/Page";
 import { QueryWorkspace } from "./query/ui";
-import { ConflictOverview } from "./components/ConflictOverview";
+import { ConflictBar, ConflictOverview, SurfaceContext } from "./render";
 import { AllPages, Namespaces } from "./references";
 import { AllGraphs } from "./components/AllGraphs";
 import { KeyedPdfViewer } from "./pdf";
@@ -24,12 +24,10 @@ import { openWorkspaceMenu } from "./workspaceCreation";
 import { WindowOverlays } from "./components/WindowOverlays";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { CalendarJump } from "./components/CalendarJump";
-import { ConflictBar } from "./components/ConflictBar";
 import { installReloadOnFocus, refreshingFromDisk, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { subscribeAssetChanges } from "./assetRefresh";
 import { initConflictPolicy } from "./conflictPolicy";
 import { RightSidebar } from "./components/RightSidebar";
-import { MobileKeyboardToolbar } from "./components/MobileKeyboardToolbar";
 import { RenderedSelectionToolbar } from "./components/RenderedSelectionToolbar";
 import {
   DrawerBackground,
@@ -51,15 +49,16 @@ import { flushCssEditor } from "./cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
-  flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, middleClickMouseDown, open,
+  flushSession, sameRoute, type PaneRouter, current as currentRouter, linkAuxClick, linkMouseDown, open, routedPage,
   closePane, currentLayoutWindowId, firstPaneId, focusedPaneId, layoutHasMultiplePanes, layoutRoot,
-  visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio,
-  type LayoutNode,
+  visibleLayoutNode, paneRouter, openPdf, openPdfNotes, layoutPaneIds, allPaneIds, setSplitRatio, activePane, installPaneFocusTracking,
+  type LayoutNode, appBackAvailable, dispatchAppBack,
+  createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler,
+  installSessionActivity, createSafeCloseCoordinator, openJournalsFromClick, subscribeCurrentPage,
 } from "./navigation";
 import { pageTarget, type PdfRoute, type QueryRoute } from "./routeTypes";
 import { PaneContext } from "./paneContext";
-import { openJournalsFromClick } from "./journalsNavigation";
-import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installPaneTracker, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
+import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
@@ -74,8 +73,7 @@ import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotio
 import { dismissTopTransient, topTransientLayer } from "./transientLayers";
 import { applyZoom, installInterfaceZoomKeys, installInterfaceZoomWheel } from "./zoom";
 import { flushAll, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, pageByName } from "./document";
-import { paneSurface } from "./actions";
-import { subscribeCurrentPage } from "./currentPage";
+import { paneSurface, installEdgeSwipe, paneSel, samePaneTarget } from "./actions";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri } from "./backend";
@@ -84,7 +82,7 @@ import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishe
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
-import { focusedSurfaceOwner } from "./focusedSurface";
+import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { anchorDecision } from "./linkSchemePolicy";
 import { parserFailed } from "./render/parse";
 import { warnIfSoftwareRendering } from "./gpu";
@@ -101,7 +99,7 @@ import { initAssetSettings } from "./assetSettings";
 import { initMediaEditorSettings } from "./mediaEditorSettings";
 import { initSpellcheckSettings } from "./spellcheckSettings";
 import { initLinkDefault } from "./editor/linkDefault";
-import { initCm6EditorSetting, preloadChosenEditor } from "./editor";
+import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { initNoteLayoutSetting } from "./noteLayoutSetting";
 import { rootIsRtl } from "./render/textDirection";
 import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
@@ -109,20 +107,13 @@ import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./c
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
 import { mobileDrawerMode, pdfTakesOverPane, tabStripFits } from "./viewportClass";
-import { paneSel, samePaneTarget } from "./paneSelect";
-import { SurfaceContext } from "./render";
 import { endEdit } from "./editorController";
-import { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler } from "./androidBack";
-import { appBackAvailable, dispatchAppBack } from "./appBack";
-import { installEdgeSwipe } from "./edgeSwipe";
-import { createSafeCloseCoordinator } from "./safeClose";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { currentPdfOwnership, drainPdfWork, hlsPageName } from "./pdf";
 import type { InvalidRoute } from "./routeTypes";
 import { installBackgroundFlush } from "./backgroundFlush";
-import { installSessionActivity } from "./sessionActivity";
 import { gitLifecycleEdge } from "./gitLifecycle";
 import { initSettingsLayout } from "./settingsLayout";
 import { initCodeDisplay } from "./codeDisplay";
@@ -619,8 +610,8 @@ export function App(): JSX.Element {
   }));
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
-    const current = currentRouter().route();
-    return current.kind === "page" && !pageByName(current.name)?.guide ? current.name : null;
+    const page = routedPage();
+    return page && !pageByName(page.name)?.guide ? page.name : null;
   };
   const topbarActions = {
     calendar: () => openCalendarJump(),
@@ -635,7 +626,7 @@ export function App(): JSX.Element {
   // into the backend log so a remote "bad startup" is diagnosable in one file.
   onMount(() => void initDebug());
 
-  // ONE Back ladder (src/appBack.ts) serves both Back gestures: Android's
+  // ONE Back ladder (src/navigation/appBack.ts) serves both Back gestures: Android's
   // native SafeBack listener (below) and the iOS left-edge swipe (installed
   // after it).  A drawer/transient is never represented by synthetic history;
   // route history remains the fallback.
@@ -671,7 +662,7 @@ export function App(): JSX.Element {
   });
 
   // iOS Back and the left-drawer pull share ONE left-edge recognizer
-  // (src/edgeSwipe.ts); the ladder it runs on commit is the same `backDeps`.
+  // (src/actions/edgeSwipe.ts); the ladder it runs on commit is the same `backDeps`.
   onMount(() => {
     if (!isTauri()) return;
     let disposed = false;
@@ -868,7 +859,7 @@ export function App(): JSX.Element {
     let unsub = () => {};
     let alive = true;
     const owner = ownedWhen(() => alive);
-    void readOwnedResource(owner, backend().onConflictsChanged(() => void refreshSyncConflicts("new")), (u) => u())
+    void readOwnedResource(owner, backend().onConflictsChanged(() => void refreshSyncConflicts(open)), (u) => u())
       .then((result) => { if (result.kind === "current") unsub = result.value; });
     onCleanup(() => { alive = false; unsub(); });
   });
@@ -1003,10 +994,10 @@ export function App(): JSX.Element {
     if (!isTauri()) return;
     let unlisten = () => {};
     void (async () => {
-      const { emitTo, listen } = await import("@tauri-apps/api/event");
+      const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const windowLabel = getCurrentWindow().label;
-      unlisten = await listen<{ target: string }>("capture-request-theme", (e) => {
+      unlisten = await listen("capture-request-theme", (e) => {
         if (e.payload?.target !== windowLabel) return;
         void emitTo("capture", "capture-apply-theme", { theme: theme() });
       });
@@ -1027,7 +1018,7 @@ export function App(): JSX.Element {
     const owner = graphOwner();
     void (async () => {
       try {
-        const { emitTo } = await import("@tauri-apps/api/event");
+        const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const target = await readOwned(owner, backend().captureTarget());
         if (target.kind === "current" && target.value === getCurrentWindow().label) {
@@ -1056,7 +1047,7 @@ export function App(): JSX.Element {
     const owner = latestOwner(captureBroadcastScope, "shortcuts", graphOwner());
     void (async () => {
       try {
-        const { emitTo } = await import("@tauri-apps/api/event");
+        const { emitTo }: WindowEvents = await import("@tauri-apps/api/event");
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const target = await readOwned(owner, backend().captureTarget());
         if (target.kind === "current" && target.value === getCurrentWindow().label) {
@@ -1079,10 +1070,10 @@ export function App(): JSX.Element {
     if (!isTauri()) return;
     let unlisten = () => {};
     void (async () => {
-      const { emitTo, listen } = await import("@tauri-apps/api/event");
+      const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const windowLabel = getCurrentWindow().label;
-      unlisten = await listen<{ target: string }>("capture-request-shortcuts", (e) => {
+      unlisten = await listen("capture-request-shortcuts", (e) => {
         if (e.payload?.target !== windowLabel) return;
         void emitTo("capture", "capture-apply-shortcuts", latestShortcuts);
       });
@@ -1099,8 +1090,9 @@ export function App(): JSX.Element {
   // keeps them for its own zoom).
   onMount(() => {
     applyZoom();
-    onCleanup(installPaneTracker());
-    onCleanup(installInterfaceZoomKeys());
+    onCleanup(installBackupFailureFeedback());
+    onCleanup(installPaneFocusTracking());
+    onCleanup(installInterfaceZoomKeys(activePane));
     onCleanup(installInterfaceZoomWheel());
   });
 
@@ -1177,7 +1169,7 @@ export function App(): JSX.Element {
     ),
     "journals": () => (
       <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} data-pane-focus-neutral onClick={topbarActions.journals}
-        onMouseDown={middleClickMouseDown} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
+        onMouseDown={(e) => linkMouseDown(e, false)} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
         <JournalsIcon />
       </button>
     ),

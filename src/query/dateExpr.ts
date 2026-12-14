@@ -7,7 +7,8 @@ import { msg, render } from "../i18n/index";
 // The grammar is the engine's, not a second one: dateExpr.test.ts reads the same
 // golden file as the Rust resolver (tests/fixtures/i12-date-token-golden.json).
 
-import { DEFAULT_TITLE_FORMAT, journalTitle, appNow, localCalendarDate, parseJournalWith } from "../journal";
+import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
+import { journalTitle, appNow, localCalendarDate, parseJournalWith } from "../journal";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -85,7 +86,7 @@ export function resolveDateToken(tok: string, today = appNow()): Date | null {
     const [year, month, day] = parts;
     date = parseJournalWith(`${year}-${Number(month)}-${Number(day)}`, "yyyy-MM-dd");
   } else if (/^[a-z]{3} /i.test(t)) {
-    date = parseJournalWith(t, DEFAULT_TITLE_FORMAT);
+    date = parseJournalWith(t, GRAPH_CONFIG_DEFAULTS.journal_page_title_format);
   }
   return date ? localCalendarDate(date.y, date.m - 1, date.d) : null;
 }

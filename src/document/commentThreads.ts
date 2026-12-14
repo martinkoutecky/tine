@@ -68,7 +68,7 @@ function readThreadRoot(id: string, format: Format, batch?: ThreadBatch): string
 /** Thread membership for rows in any order, using each block's page format.
  * Includes their source ancestors in the returned map. O(rows + distinct
  * ancestors), no I/O; answers belong to this call and are not retained globally. */
-export function threadRootsOf(ids: readonly string[]): Map<string, string | null> {
+export function threadRootsOf(ids: Iterable<string>): Map<string, string | null> {
   const batch: ThreadBatch = { roots: new Map(), path: [] };
   for (const id of ids) readThreadRoot(id, formatForBlock(id), batch);
   return batch.roots;
@@ -115,6 +115,11 @@ export function commentMessageIds(root: string): string[] {
   return ids;
 }
 
+/** Direct body of a row in a dated thread, in file order. O(children), no I/O. */
+export function commentBodyChildren(id: string): string[] {
+  return (doc.byId[id]?.children ?? []).filter(child => !hasMessageDate(child));
+}
+
 /** The drawn order of a dated thread: each message, its visible ordinary body,
  * then the next message. O(thread blocks) per navigation gesture;
  * caller supplies occurrence folds when the view overrides stored folds. */
@@ -123,7 +128,7 @@ export function commentThreadVisibleOrder(root: string, folded: (id: string) => 
   const body = (id: string) => {
     order.push(id);
     if (!folded(id) && !blockIsOpaqueSheetView(id)) {
-      for (const child of doc.byId[id]?.children ?? []) if (!hasMessageDate(child)) body(child);
+      for (const child of commentBodyChildren(id)) body(child);
     }
   };
   body(root);

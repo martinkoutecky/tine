@@ -1,5 +1,5 @@
 use tine_base::format::Format;
-use tine_core::doc::{self, SerializeOpts};
+use tine_text::doc::{self, SerializeOpts};
 
 #[test]
 fn formatting_detection_uses_only_parser_owned_headers() {

@@ -2,7 +2,7 @@
 // Usage: node scripts/shot-sw-buttons.mjs before|after
 import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import ts from "typescript";
 import assert from "node:assert/strict";
@@ -11,9 +11,13 @@ const phase = process.argv[2] ?? "after";
 const out = `artifacts/sw-buttons/${phase}`;
 mkdirSync(out, { recursive: true });
 const files = ["ContextMenu", "Welcome", "UnsavedRecovery", "DiagnosticsTab", "GraphVerification", "ErrorToastHistory", "FailureBoundary", "PropertyType", "WorkspaceSwitcher", "QueryDisplay", "QueryPlanningDatePick"];
+const dirs = ["src/components", "src/render", "src/query"];
+const paths = phase === "before"
+  ? execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD", ...dirs], { encoding: "utf8" }).split("\n")
+  : dirs.flatMap(dir => readdirSync(dir).map(name => `${dir}/${name}`));
 const specimens = [];
 const sourceText = file => phase === "before" ? execFileSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" }) : readFileSync(file, "utf8");
-for (const file of [...files.map(name => `src/components/${name}.tsx`), "src/App.tsx"]) {
+for (const file of [...files.map(name => paths.find(path => path.endsWith(`/${name}.tsx`))), "src/App.tsx"]) {
   const source = ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const rows = [];
   function visit(node) {

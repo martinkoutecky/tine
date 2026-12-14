@@ -56,7 +56,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const calls: string[] = [];
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
@@ -120,7 +120,7 @@ describe("MobileKeyboardToolbar", () => {
 
   it.each(["main-content", "right-sidebar", "left-sidebar-scroll"])("reveals the focused editor in its own %s scroller (GH #384, GH #751)", async (surface) => {
     geometry.row = { top: 0, bottom: 20 };
-    const { revealFocusedEditorAboveToolbar } = await import("./MobileKeyboardToolbar");
+    const { revealFocusedEditorAboveToolbar } = await import("../editor/MobileKeyboardToolbar");
     const scroller = document.createElement("main");
     scroller.className = surface;
     Object.defineProperty(scroller, "clientHeight", { value: 600 });
@@ -147,7 +147,7 @@ describe("MobileKeyboardToolbar", () => {
 
   it("reveals the editor above its docked formatting row, not only above the dock (GH #375)", async () => {
     geometry.row = { top: 0, bottom: 20 };
-    const { revealFocusedEditorAboveToolbar } = await import("./MobileKeyboardToolbar");
+    const { revealFocusedEditorAboveToolbar } = await import("../editor/MobileKeyboardToolbar");
     const scroller = document.createElement("main");
     scroller.className = "main-content";
     Object.defineProperty(scroller, "clientHeight", { value: 600 });
@@ -177,7 +177,7 @@ describe("MobileKeyboardToolbar", () => {
   it("routes drawer toolbar actions to the current editor after a pane/left/right handoff (GH #751)", async () => {
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const { div, dispose } = mount(render, MobileKeyboardToolbar);
     const calls: string[] = [];
     for (const surface of ["main-content", "left-sidebar-scroll", "right-sidebar"]) {
@@ -207,7 +207,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const calls: string[] = [];
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
@@ -263,7 +263,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
       dispatch: () => true,
@@ -302,7 +302,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const calls: string[] = [];
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
@@ -334,7 +334,7 @@ describe("MobileKeyboardToolbar", () => {
   it("keeps toolbar ownership across an editor handoff and consumes a retargeted click", async () => {
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const calls: string[] = [];
     let unregister = () => {};
     const register = () => bridge.registerFocusedEditorCommandBridge({
@@ -382,7 +382,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const calls: string[] = [];
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
@@ -414,7 +414,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const root = document.documentElement;
     const { dispose } = mount(render, MobileKeyboardToolbar);
     expect(root.hasAttribute("data-mobile-editing-dock")).toBe(false);
@@ -445,7 +445,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = true;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar, NATIVE_IME_EVENT } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar, NATIVE_IME_EVENT } = await import("../editor/MobileKeyboardToolbar");
     const editor = document.createElement("textarea");
     editor.className = "block-editor";
     document.body.appendChild(editor);
@@ -561,7 +561,7 @@ describe("MobileKeyboardToolbar", () => {
     platform.mobile = false;
     const { render } = await import("solid-js/web");
     const bridge = await import("../editorCommandBridge");
-    const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+    const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
     const unregister = bridge.registerFocusedEditorCommandBridge({
       blockId: "b1",
       dispatch: () => true,
@@ -582,7 +582,7 @@ describe("MobileKeyboardToolbar", () => {
       platform.mobile = true;
       const { render } = await import("solid-js/web");
       const bridge = await import("../editorCommandBridge");
-      const { MobileKeyboardToolbar } = await import("./MobileKeyboardToolbar");
+      const { MobileKeyboardToolbar } = await import("../editor/MobileKeyboardToolbar");
       const calls: string[] = [];
       const unregister = bridge.registerFocusedEditorCommandBridge({
         blockId: "b1",

@@ -2,7 +2,7 @@
 // being squeezed to a few px (jsdom has no layout; the Chromium proof is scripts/shot-query-chooser.mjs).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { placePopover, placeSheetTop } from "./popoverFit";
+import { placePopover, placeSheetTop } from "../render/popoverFit";
 
 describe("placePopover", () => {
   it("stays below when it fits there", () => {

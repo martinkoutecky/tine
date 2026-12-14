@@ -1,5 +1,6 @@
 //! Replace the graph's live page, journal, and asset-sidecar set from backup files.
 
+use crate::model::WriteTarget;
 use crate::store::{Area, GraphRev, Store};
 use cap_std::{
     ambient_authority,
@@ -74,12 +75,10 @@ pub struct RestoreFailed {
 
 struct Recovery {
     binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
-    root_path: PathBuf,
+    root_target: WriteTarget,
     root: Dir,
     dir: Dir,
-    path: PathBuf,
-    #[cfg(test)]
-    scope: crate::model::write_target::CheckedScope,
+    path: WriteTarget,
 }
 
 fn fail(phase: &str, cause: io::Error, done: RestoreReport) -> RestoreFailed {
@@ -170,7 +169,7 @@ impl Store {
         mut files: Vec<RestoreFile>,
         graph_text: Option<&[String]>,
     ) -> Result<RestoreReport, RestoreFailed> {
-        let _writer = self.writer.lock().unwrap();
+        let _writing = self.writing();
         let mut done = RestoreReport {
             #[cfg(any(test, feature = "test-faults"))]
             restored: 0,
@@ -299,30 +298,28 @@ impl Store {
             std::process::id(),
             RECOVERY_SEQ.fetch_add(1, Ordering::Relaxed)
         );
-        #[cfg(test)]
-        self.graph
+        let reserve_area = |target, parent| {
+            reserve(
+                target,
+                parent,
+                &recovery_id,
+                self.graph.root_binding.clone(),
+            )
+        };
+        let graph = match self
+            .graph
             .ensure_write_target(&root_path)
-            .expect("bound restore root");
-        let graph = match reserve(
-            &root_path,
-            Path::new("logseq/.tine-trash"),
-            &recovery_id,
-            self.graph.root_binding.clone(),
-        ) {
+            .and_then(|target| reserve_area(target, Path::new("logseq/.tine-trash")))
+        {
             Ok(value) => value,
             Err(error) => return Err(fail("couldn't create restore recovery area", error, done)),
         };
-        done.recovery.push(graph.path.clone());
-        #[cfg(test)]
-        self.graph
+        done.recovery.push(graph.path.to_path_buf());
+        let assets = match self
+            .graph
             .ensure_asset_write_target(&assets_path)
-            .expect("bound restore assets root");
-        let assets = match reserve(
-            &assets_path,
-            Path::new(ASSET_RECOVERY),
-            &recovery_id,
-            self.graph.root_binding.clone(),
-        ) {
+            .and_then(|target| reserve_area(target, Path::new(ASSET_RECOVERY)))
+        {
             Ok(value) => value,
             Err(error) => {
                 return Err(fail(
@@ -332,7 +329,7 @@ impl Store {
                 ))
             }
         };
-        done.recovery.push(assets.path.clone());
+        done.recovery.push(assets.path.to_path_buf());
         #[cfg(feature = "test-faults")]
         if let Err(error) = pause_after_binding_for_test(&root_path) {
             return Err(fail("restore", error, done));
@@ -368,8 +365,6 @@ impl Store {
             } else {
                 &graph
             };
-            #[cfg(test)]
-            let _checked = bound.scope.enter();
             let mut restored = HashSet::new();
             for file in files.iter_mut().filter(|file| file.area == area) {
                 let live_rel = if live_prefix.is_empty() {
@@ -434,10 +429,10 @@ impl Store {
             }
         }
         if let Some(file) = files.iter_mut().find(|file| file.area == Area::Meta) {
-            #[cfg(test)]
-            let _checked = graph.scope.enter();
             let live = Path::new("logseq/config.edn");
-            if let Err(error) = real_parent(&graph.root, Path::new("logseq"), Some(&root_path)) {
+            if let Err(error) =
+                real_parent(&graph.root, Path::new("logseq"), Some(&graph.root_target))
+            {
                 if changed {
                     self.graph.invalidate_cache();
                     done.graph_rev = self.watch.publish_restore(&baseline);
@@ -897,41 +892,37 @@ fn folds_case(dir: &Path) -> bool {
 }
 
 /// Create the recovery root `<parent_rel>/<id>` and make its entry, and every
-/// ancestor entry up to `root_path`, durable before any file is retired into
+/// ancestor entry up to `root_target`, durable before any file is retired into
 /// it. Scenario: power loss after restore published the replacement bytes —
 /// a recovery tree whose directory entries never reached disk loses the only
 /// copy of a retired file (an external editor's edit made after the safety
 /// snapshot). One sync per path component, once per restore.
 fn reserve(
-    root_path: &Path,
+    root_target: WriteTarget,
     parent_rel: &Path,
     id: &str,
     binding: std::sync::Arc<tine_files::root_binding::RootBinding>,
 ) -> io::Result<Recovery> {
     binding.check()?;
-    #[cfg(test)]
-    let scope = crate::model::write_target::CheckedScope::capture(root_path);
-    let root = Dir::open_ambient_dir(root_path, ambient_authority())?;
-    let parent = real_parent(&root, parent_rel, Some(root_path))?;
-    #[cfg(test)]
-    crate::model::assert_checked_target(&root_path.join(parent_rel).join(id));
+    let root = Dir::open_ambient_dir(&root_target, ambient_authority())?;
+    let parent = real_parent(&root, parent_rel, Some(&root_target))?;
+    let parent_target = root_target.below(parent_rel);
+    let path = parent_target.below(id);
     parent.create_dir(id)?;
-    let mut synced = root_path.join(parent_rel);
+    let mut synced = parent_target.into_path();
     loop {
         tine_files::directory_durability::sync_directory_entry(&synced)?;
-        if synced == root_path || !synced.pop() {
+        if synced == *root_target || !synced.pop() {
             break;
         }
     }
     let dir = parent.open_dir(id)?;
     Ok(Recovery {
         binding,
-        root_path: root_path.to_path_buf(),
+        root_target,
         root,
         dir,
-        path: root_path.join(parent_rel).join(id),
-        #[cfg(test)]
-        scope,
+        path,
     })
 }
 
@@ -939,9 +930,9 @@ fn reserve(
 /// (`base` is `root`'s own path) creates missing components and syncs the
 /// parent of each one it creates, so a file later published inside survives
 /// power loss together with its directory chain (scenario as in [`reserve`]).
-fn real_parent(root: &Dir, rel: &Path, create: Option<&Path>) -> io::Result<Dir> {
+fn real_parent(root: &Dir, rel: &Path, create: Option<&WriteTarget>) -> io::Result<Dir> {
     let mut current = root.try_clone()?;
-    let mut current_path = create.map(Path::to_path_buf);
+    let mut current_path = create.map(|target| target.to_path_buf());
     let path_kind = if create.is_some() {
         "restore recovery"
     } else {
@@ -955,8 +946,6 @@ fn real_parent(root: &Dir, rel: &Path, create: Option<&Path>) -> io::Result<Dir>
             ));
         };
         if let Some(parent_path) = current_path.as_mut() {
-            #[cfg(test)]
-            crate::model::assert_checked_target(&parent_path.join(name));
             match current.create_dir(name) {
                 Ok(()) => tine_files::directory_durability::sync_directory_entry(parent_path)?,
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -977,11 +966,6 @@ fn real_parent(root: &Dir, rel: &Path, create: Option<&Path>) -> io::Result<Dir>
 }
 
 fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Result<bool> {
-    #[cfg(test)]
-    {
-        crate::model::assert_checked_target(&recovery.root_path.join(live));
-        crate::model::assert_checked_target(&recovery.path.join(recover));
-    }
     recovery.binding.check()?;
     let name = live
         .file_name()
@@ -995,7 +979,7 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
     match live_parent.symlink_metadata(name) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Ok(meta) if meta.file_type().is_symlink() => {
-            ensure_target_within_root(&recovery.root_path, &recovery.root_path.join(live))?;
+            ensure_target_within_root(&recovery.root_target, &recovery.root_target.join(live))?;
         }
         Ok(meta) if meta.is_file() => {}
         Ok(_) => {
@@ -1046,8 +1030,6 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
             let mut source = live_parent.open(name)?.into_std();
             let mut options = OpenOptions::new();
             options.write(true).create_new(true);
-            #[cfg(test)]
-            crate::model::assert_checked_target(&recovery.path.join(recover));
             let mut copy = recovery_parent
                 .open_with(recovery_name, &options)?
                 .into_std();
@@ -1061,15 +1043,19 @@ fn move_if_present(recovery: &Recovery, live: &Path, recover: &Path) -> io::Resu
 }
 
 fn copy_new(recovery: &Recovery, live: &Path, bytes: &[u8]) -> io::Result<()> {
-    let target = recovery.root_path.join(live);
-    #[cfg(test)]
-    crate::model::assert_checked_target(&target);
     recovery.binding.check()?;
     real_parent(
         &recovery.root,
         live.parent().unwrap_or(Path::new("")),
-        Some(&recovery.root_path),
+        Some(&recovery.root_target),
     )?;
+    if live.file_name().is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "missing live file name",
+        ));
+    }
+    let target = recovery.root_target.below(live);
     // The shared no-replace create: an occupied target is `AlreadyExists`.
     crate::model::atomic_write_new(&target, bytes)?;
     #[cfg(feature = "test-faults")]
@@ -1157,65 +1143,6 @@ fn retire_extras(
         }
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod rg7_tests {
-    use super::*;
-    use crate::model::{checked_write_target, write_target::clear_checked_target};
-    use std::fs;
-
-    #[test]
-    fn rg7_unchecked_restore_capability_mutations_panic_before_io() {
-        let dir = tempfile::tempdir().unwrap();
-        let binding = std::sync::Arc::new(tine_files::root_binding::RootBinding::new(dir.path()));
-        clear_checked_target();
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserve(
-                dir.path(),
-                Path::new("recovery"),
-                "run",
-                binding.clone()
-            )))
-            .is_err()
-        );
-        assert!(!dir.path().join("recovery").exists());
-
-        checked_write_target(dir.path(), dir.path(), "restore fixture", None).unwrap();
-        let recovery = reserve(dir.path(), Path::new("recovery"), "run", binding).unwrap();
-        fs::write(dir.path().join("old.md"), b"kept").unwrap();
-        clear_checked_target();
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| copy_new(
-                &recovery,
-                Path::new("new.md"),
-                b"new"
-            )))
-            .is_err()
-        );
-        assert!(!dir.path().join("new.md").exists());
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| move_if_present(
-                &recovery,
-                Path::new("old.md"),
-                Path::new("old.md")
-            )))
-            .is_err()
-        );
-        assert_eq!(fs::read(dir.path().join("old.md")).unwrap(), b"kept");
-        assert!(!recovery.path.join("old.md").exists());
-
-        let parent = Dir::open_ambient_dir(dir.path(), ambient_authority()).unwrap();
-        assert!(
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| real_parent(
-                &parent,
-                Path::new("unchecked"),
-                Some(dir.path())
-            )))
-            .is_err()
-        );
-        assert!(!dir.path().join("unchecked").exists());
-    }
 }
 
 #[cfg(feature = "test-faults")]

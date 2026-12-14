@@ -56,7 +56,7 @@ pub(crate) enum FileSource {
 /// One memory file's content: its bytes, or a page document serialized on read.
 pub(crate) enum Content {
     Bytes(Arc<Vec<u8>>),
-    Document(Arc<tine_core::doc::Document>),
+    Document(Arc<tine_text::doc::Document>),
 }
 
 /// A reader's view of shared bytes (no copy).
@@ -537,10 +537,10 @@ impl Files {
 }
 
 /// A page document as its file's text.
-pub(crate) fn serialized(document: &tine_core::doc::Document, path: &Path) -> String {
+pub(crate) fn serialized(document: &tine_text::doc::Document, path: &Path) -> String {
     match Format::from_path(path) {
-        Format::Org => tine_core::org::serialize_org(document),
-        _ => tine_core::doc::serialize(document),
+        Format::Org => tine_text::org::serialize_org(document),
+        _ => tine_text::doc::serialize(document),
     }
 }
 

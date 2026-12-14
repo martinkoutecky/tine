@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest, dismissTopTransient } from "../transientLayers";
 import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
 import { anyTaskFilter, encodePropertyLeaf, betweenFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, propertyFilter, taskFilter } from "./queryBuilder";

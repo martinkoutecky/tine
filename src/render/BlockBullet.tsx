@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { blockPageReadOnly } from "../document";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { createBulletHistory } from "../seen/bulletHistory";
-import { beginDrag, bulletDragMoved } from "../components/blockGestures";
+import { beginDrag, bulletDragMoved } from "./blockGestures";
 import { takeBulletPress } from "../actions";
 
 /** The outline's bullet and shared clock tooltip. Git dates load only on

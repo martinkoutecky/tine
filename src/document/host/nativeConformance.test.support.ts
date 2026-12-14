@@ -6,9 +6,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import { setTimeout as deadline, clearTimeout as clearDeadline } from "node:timers";
-import type { GraphAnswersChange } from "../../backend";
+import type { GraphAnswersChange } from "../../graphAnswers";
 import type { PageDto } from "../../types";
-import type { PageMail } from "./protocol";
+import type { PageMail } from "../../ipc.gen";
 
 export const TARGET = "12345678-1234-4234-8234-123456789abc";
 export interface NativeImage {

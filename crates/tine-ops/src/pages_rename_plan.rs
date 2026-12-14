@@ -116,7 +116,7 @@ impl RenamePlan {
                 && marked
                 && source.is_some()
                 && format == Format::Org
-                && !tine_core::org::org_editable(text)
+                && !tine_text::org::org_editable(text)
             {
                 return Err(unwritable(store, id));
             }
@@ -248,7 +248,7 @@ fn may_hold_reference(
     let text = String::from_utf8_lossy(&bytes);
     let org = Format::from_path(file.as_str().as_ref()) == Format::Org;
     if !tine_store::parse_input_depth_within_limit(&text)
-        || (org && !tine_core::org::headline_levels_within_limit(&text, 128))
+        || (org && !tine_text::org::headline_levels_within_limit(&text, 128))
     {
         return text_mentions_a_name(&text, map);
     }

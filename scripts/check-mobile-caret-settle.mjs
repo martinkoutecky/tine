@@ -18,7 +18,7 @@ const reference = process.env.TINE_CARET_BASE_REF;
 const cm6 = process.env.TINE_CARET_ENGINE === "cm6";
 const source = String.raw`
   import { render } from "solid-js/web";
-  import { MobileKeyboardToolbar, NATIVE_IME_EVENT } from "/src/components/MobileKeyboardToolbar.tsx";
+  import { MobileKeyboardToolbar, NATIVE_IME_EVENT } from "/src/editor/MobileKeyboardToolbar.tsx";
   import { registerFocusedEditorCommandBridge } from "/src/editorCommandBridge.ts";
   import { caretViewRow } from "/src/editor/caretReveal.ts";
   import { EditorView } from "@codemirror/view";
@@ -119,7 +119,7 @@ const server = await createServer({
     load(id) {
       if (id === "virtual:caret-settle.tsx") return source;
       if (reference) {
-        for (const file of ["src/components/MobileKeyboardToolbar.tsx", "src/editor/caretReveal.ts", "src/editor/cm6CaretReveal.ts"]) {
+        for (const file of ["src/editor/MobileKeyboardToolbar.tsx", "src/editor/caretReveal.ts", "src/editor/cm6CaretReveal.ts"]) {
           if (id === path.join(root, file)) return execFileSync("git", ["show", reference + ":" + file], { cwd: root, encoding: "utf8" });
         }
       }

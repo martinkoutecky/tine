@@ -1,7 +1,7 @@
 import { pageTarget } from "./routeTypes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
-import type { GraphFolderPickResult, PreparedGraphFolder } from "./backend";
+import type { GraphFolderPickResult, PreparedGraphFolder } from "./ipc.gen";
 import type { Backend, LoadGraphResult } from "./backendInterface";
 import type { GraphMeta } from "./ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
@@ -38,7 +38,7 @@ const templateDay = 20260710;
 const templatePath = "journals/2026_07_10.md";
 function templateJournal(page: PageRead | null, title = "Jul 10th, 2026"): JournalDayAnswer {
   return {
-    page: { ...(page ?? { id: templatePath, name: title, kind: "journal", title, pre_block: null, blocks: [] }), day: templateDay },
+    source: null, page: { ...(page ?? { id: templatePath, name: title, kind: "journal", title, pre_block: null, blocks: [] }), day: templateDay },
     journal: { day: templateDay, proposed: page === null, unreadable: null },
   };
 }
@@ -201,7 +201,7 @@ async function loadHarness(
   vi.doMock("./platform", () => ({ isMobile: () => platform !== "desktop", platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
-  vi.doMock("./session", () => ({ hasRestoredSession: vi.fn(() => false) }));
+  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
   vi.doMock("./editorController", () => ({ endEdit: vi.fn() }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
@@ -458,7 +458,7 @@ describe("GH #621 graph name prompt flow", () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android", namePrompt: true });
     h.api.suggestGraphName.mockResolvedValue("notes-3");
     const { render } = await import("solid-js/web");
-    const { GraphNamePrompt } = await import("./components/GraphNamePrompt");
+    const { GraphNamePrompt } = await import("./render/GraphNamePrompt");
     const host = document.createElement("div"); document.body.append(host);
     const dispose = render(() => <GraphNamePrompt />, host);
     try {
@@ -477,7 +477,7 @@ describe("GH #621 graph name prompt flow", () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { namePrompt: true });
     h.api.createGraph.mockRejectedValueOnce(new Error("Folder is not empty; choose another name."));
     const { render } = await import("solid-js/web");
-    const { GraphNamePrompt } = await import("./components/GraphNamePrompt");
+    const { GraphNamePrompt } = await import("./render/GraphNamePrompt");
     const host = document.createElement("div"); document.body.append(host);
     const dispose = render(() => <GraphNamePrompt />, host);
     try {
@@ -1195,7 +1195,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     if (switching) await harness.loadGraphPath(META.root);
     await settle();
     harness.openPageTarget.mockClear();
-    const { hasRestoredSession } = await import("./session");
+    const { hasRestoredSession } = await import("./navigation/session");
     vi.mocked(hasRestoredSession).mockReturnValue(true);
     await harness.loadGraphPath(switching ? "/tmp/other-graph" : META.root);
     await settle();

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { renameOrMergePage } from "../graph";
 import { resetStore } from "../document";
-import { RenameAliasDialog } from "./RenameAliasDialog";
+import { RenameAliasDialog } from "../render/RenameAliasDialog";
 import type { AliasDialogOffer } from "../types";
 
 // D-20261115-HELP: the alias dialog shows what Tine knows and offers only the

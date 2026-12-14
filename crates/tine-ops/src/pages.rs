@@ -98,7 +98,7 @@ pub fn source_path_for_os_handoff(
         })
 }
 
-use tine_store::host_write::{busy, rename_refusal};
+use tine_store::feature_refusal::{busy, rename_refusal};
 use tine_store::io_error::{
     commit_retry, load_error, retry_on_conflict, store_error, tx_error, MergeRefused,
 };
@@ -887,7 +887,7 @@ fn rename_transaction<'s>(
                 false
             }
         };
-        let org_refuses = org && (changed || own_title) && !tine_core::org::org_editable(&content);
+        let org_refuses = org && (changed || own_title) && !tine_text::org::org_editable(&content);
         if changed && marked && !moved {
             skipped.push(id.as_str().to_owned());
             continue;
@@ -1204,7 +1204,7 @@ pub fn merge_pages(store: &Store, host: &PageHost, src_rel: &str, dst_rel: &str)
 /// [`merge_pages`] whose plan first runs `check`, a refusal of the pairing
 /// that must hold on the disk the plan reads: it runs after the flush of
 /// unsaved input and on every replan, before the merge reads either file.
-pub fn merge_pages_checked(
+fn merge_pages_checked(
     store: &Store,
     host: &PageHost,
     src_rel: &str,
@@ -1331,7 +1331,7 @@ fn merged_survivor(
     }
     if org {
         for (id, text) in [(src, &src_text), (dst, &dst_text)] {
-            if !tine_core::org::org_editable(text) {
+            if !tine_text::org::org_editable(text) {
                 return Err(read_only_org(id.as_str()));
             }
         }

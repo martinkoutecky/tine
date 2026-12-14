@@ -176,7 +176,7 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         },
     );
     tx.check(&from, check("old", moved_reading));
-    let _writer = store.writer.lock().unwrap();
+    let _writer = store.writing();
     let prepared = tx.prepare_steps().map_err(|(_, why)| why).unwrap();
     assert_eq!(
         prepared[0].new.as_deref(),

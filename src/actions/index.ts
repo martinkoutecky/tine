@@ -1,6 +1,6 @@
 /** The window's actions module: which shown rows are selected and the writes
- * over that selection. This file is the only door; production code outside
- * src/actions imports from here, and src/document never imports src/actions
+ * over that selection. focusedSurface and focusFullscreen have separate
+ * entry points to avoid startup cycles. src/document never imports src/actions
  * (`npm run check:window`). SURFACE.txt lists every export; a name not on
  * SURFACE_BASE.txt needs a `# why:` justification.
  *
@@ -10,6 +10,9 @@
  * returns the sole selected subtree root, or null for several roots.
  * `topSelected()` returns those selected roots, O(1) cached read; operations
  * that move/delete subtrees or enter an editor use it to address each unit once.
+ * `commandTargetIds(top)` reads the selection (roots when top), else a live edit or
+ * nothing, at the same cost as the selection read. `menuTargetIds(id)` scans the
+ * selected IDs for membership in a multi-selection, otherwise returning [id].
  * `selectionMarkdown()` returns public clipboard Markdown in selected-root
  * order, always including descendants. O(selected subtree bytes);
  * an empty selection returns an empty string; no save or undo side effects.
@@ -35,6 +38,8 @@
  * block the block selection last started on. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
  * cells a grid draws as selected; each wakes only that grid's readers.
+ * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
+ * the input. `editingInSheet` checks a view's edit prefix. All three cost O(key length).
  *
  * Which command a key names: `installBindings(commands, overrides)` replaces the binding table and returns the global
  * dispatch list; `matchesCommand(e, id)` and `editorCommandFor(e)` match a key event against it (single chords),
@@ -54,11 +59,25 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, selectionClaim, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown, type OutlineSelectionTarget } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, headingTargets, paneSurface, selectCells } from "./selection";
+  setSelectionHeading, headingTargets, commandTargetIds, menuTargetIds, paneSurface, selectCells } from "./selection";
 export { cellSel, outlinedGridSelectionId, replaceCellSelection, clearCellSelection, resetCellSelection } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
+export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { installBindings, matchesCommand, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
   isPermittedTabGesture, isWebviewReloadChord, textFieldOf, hasTextCaret } from "./keys";
 export { installDispatch, setKeybindingsSuspended } from "./dispatch";
 export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takePreviewPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
+export { installTextareaPrimarySelectionGuard, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
+export { installMiddleClickPasteGuard } from "./middleClickPaste";
+export { scrollHome, startEdgeAutoscroll, viewportPoint, type EdgeAutoscroll, EDGE_ZONE_PX, PRESS_ZONE_PX } from "./edgeAutoscroll";
+export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
+export { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
+export { bulkCollapseTarget } from "./collapseToggle";
+export { createNearBlockMount } from "./createNearBlockMount";
+export { flashTaskToggle } from "./justToggled";
+export { paneSel, samePaneTarget, enterPaneSelect, exitPaneSelect, movePaneSelection, previousPaneSelectionTarget,
+  nearestPane, nearestPaneInDirection, readingOrderPanes, takeBlockSelectionForPaneReturn, type PaneDirection } from "./paneSelect";
+export { installEdgeSwipe } from "./edgeSwipe";
+export { createCollapsedRevision } from "./collapsedRevision";
+export { bindingAlternatives, shortcutValue } from "./shortcutBindings";

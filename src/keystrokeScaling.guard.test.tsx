@@ -36,7 +36,7 @@ import { loadSingle } from "./document/workingSet";
 import { applySidebarSession, setRightSidebar } from "./ui";
 import { journalTitle, appNow, currentDayKey } from "./journal";
 import { setGraphMeta } from "./graphSession";
-import { resetSharedQueryResultsForTests } from "./queryResultCache";
+import { resetSharedQueryResultsForTests } from "./query/queryResultCache";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { measure, median, type Measurement } from "./keystrokeProbe.test.support";
@@ -168,7 +168,7 @@ async function mountJournals(n: number): Promise<{ host: HTMLElement; dispose: (
   const pages = [pageDto(today, fx.blocks, "journal"), ...older];
   serve(...pages);
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    pages: pages as never, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true,
+    upcoming: [], pages: pages as never, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true,
   });
   resetTabsToJournals();
   const m = mountInto(() => <PageView />);

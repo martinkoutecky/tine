@@ -40,8 +40,9 @@ no link is parsed: a match preceded by `#`, or by `[[`, is not plain. So
 or digit next to the name blocks the match; see
 `plain_boundaries_match_logseq_ascii_edge_rules`).
 
-The rule is implemented in `plain_search_ranges` and `og_prefix_allows` in
-`crates/tine-core/src/reference_evidence.rs`. There is still one matcher, over
+The rule is implemented in `plain_search_ranges` in
+`crates/tine-text/src/reference_evidence/walk.rs` and `og_prefix_allows` in
+`crates/tine-core/src/reference_occurrences.rs`. There is still one matcher, over
 the cached lsdoc projection, with exact UTF-16 source spans; nothing else in
 0043 changes (evidence shape, one result row per block, scoped invalidation).
 

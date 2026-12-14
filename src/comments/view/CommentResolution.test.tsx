@@ -4,7 +4,7 @@ import { Block } from "../../render/BlockView";
 import { initParser, blockRegions } from "../../render/parse";
 import { loadSingle } from "../../document/workingSet";
 import { node, resetStore, setRaw, undo, flushPage } from "../../document";
-import { createComment, submitReply, setThreadResolved, commentAndEdit } from "../commentActions";
+import { createComment, submitReply, setThreadResolved } from "../commentActions";
 import { endEdit, startEditing } from "../../editorController";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
@@ -14,7 +14,6 @@ import { backend } from "../../backend";
 import type { BlockDto, Format } from "../../types";
 import { CommentSurface } from "./CommentSurface";
 import { quotedSourceRanges } from "../../render/quoteHighlight";
-import { descendantOpenThreads } from "../commentGroups";
 import { editorIn } from "../../tests/editorDriver";
 import { setActiveLocale } from "../../i18n";
 import { pageByName, setDoc } from "../../document/model";
@@ -132,15 +131,18 @@ it("the resolved control follows blocks gaining and losing a quote and roots bec
 it("resolved descendants are excluded from below counts", () => {
   // A body ancestor's below count includes this thread once, never its replies.
   loadSingle({ name: "Ancestor", title: "Ancestor", id: "pages/Ancestor.md", rev: "fixture", kind: "page", format: "md", pre_block: null,
-    blocks: [b("ancestor", "Parent", [b("body", "Body", [b("below", "Hidden\ntine.quote:: Body", [b("deep", "Deep reply")])])])] });
-  expect(descendantOpenThreads("ancestor", "md")).toBe(1);
+    blocks: [{ ...b("ancestor", "Parent", [b("body", "Body", [b("below", "Hidden\ntine.quote:: Body", [b("deep", "Deep reply")])])]), collapsed: true }] });
+  const el = document.createElement("div"); document.body.append(el);
+  dispose = render(() => <Block id="ancestor" />, el);
+  const badge = () => el.querySelector(".comment-below-chip");
+  expect(badge()?.textContent).toBe("1 below");
   setThreadResolved("below", true);
-  expect(descendantOpenThreads("ancestor", "md")).toBe(0);
+  expect(badge()).toBeNull();
 });
 
 it("commenting again on a closed passage reveals its composer without creating or reopening a thread", async () => {
   const el = mount(); setThreadResolved("c", true);
-  expect(commentAndEdit("p", "some words", 5, 10)).toBe("c");
+  expect(createComment("p", "some words", 5, 10, { surface: null })).toBe("c");
   await Promise.resolve();
   expect(node("p")!.children).toEqual(["c"]);
   expect(node("c")!.raw).toContain("tine.resolved:: true");

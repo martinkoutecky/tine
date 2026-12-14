@@ -2,7 +2,11 @@ import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
-import { BlockList } from "../render";
+import {
+  AncestorCrumb, Block, BlockList, ExternalChangeBar, JournalFeedDays, OutlineScopeContext,
+  PageConflictPanel, PageLoadError, PagePropertyValue, PageRef, PropertyKey, captureReadingViewport,
+  createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal,
+} from "../render";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
@@ -11,6 +15,7 @@ import {
   resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, pageTargetMatchesLoaded,
   type PaneRouter, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open,
   whereOf,
+  readJournalTarget,
 } from "../navigation";
 import { file, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
@@ -20,13 +25,12 @@ import { QuickShareAll, ShareIcon } from "../references";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { PageLoadError, createPinnedPathRecovery, pageForMissingTarget, refusedPageOpen, routeAdoptsRead, type PinnedPathRefusal } from "./pageLoadRecovery";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { createTagTableAvailabilityResource, createTagTableResource } from "../tagTable";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, whenPageReplaceable, type PageLoadRefusal } from "../document";
-import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "../actions";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../carry";
 import { backend } from "../backend";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -34,8 +38,6 @@ import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
 import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
-import { readJournalTarget } from "../journalsNavigation";
-import { Block, OutlineScopeContext } from "../render";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { FailureBoundary } from "./FailureBoundary";
@@ -46,7 +48,6 @@ import { TodayTaskSummary } from "../references";
 import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
-import { AncestorCrumb, PageRef } from "../render";
 import { EmojiText } from "../render/emoji";
 import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
@@ -55,18 +56,12 @@ import { tagRef } from "../tags";
 import { copyGuideIntoGraph, ensureGuidePagesLoaded, isGuidePageName } from "../guide";
 import { rendersAsPageHeader } from "../text";
 import { shouldOpenTextContextMenu } from "../contextMenuPolicy";
-import { PagePropertyValue } from "../render";
-import { PropertyKey } from "../render";
-import { PageConflictPanel } from "./ConflictResolution";
 import { readOr } from "../resourceRead";
 import { ResourceFailure } from "./ResourceFailure";
 import type { AuthorNeighbors } from "../render/authorRuns";
 import { pageIdentityKey } from "../pageIdentity";
-import { ExternalChangeBar } from "./ExternalChangeBar";
-import { isElementNode, newIntersectionObserver, onAppReturn, requestFrame, useOwnerWindow, useWindowId } from "../windowRealm";
-import { captureReadingViewport } from "./readingViewportAnchor";
+import { newIntersectionObserver, onAppReturn, requestFrame, useOwnerWindow, useWindowId } from "../windowRealm";
 import { CommentResolutionScope, CommentSurface, MarginContext, createMarginSurface, revealCommentMarginFor } from "../comments";
-import { JournalFeedDays } from "./JournalFeedDays";
 import { SeenHeader, SeenRemoved, SeenRows } from "../seen/SeenHeader";
 import { createPageSeen } from "../seen/pageSeen";
 import { markSeenOnLeave } from "../seen/leave";
@@ -612,7 +607,7 @@ export function PageView(): JSX.Element {
               cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
               throw new Error(pageLoadRefusalMessage(refusal));
             }
-            if (r.path && pageByName(r.name)?.id !== r.path)
+            if (r.path && loadedPage(r.name)?.id !== r.path)
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
@@ -781,7 +776,7 @@ export function PageView(): JSX.Element {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
     if (r.kind !== "page") return [];
-    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : pageByName(r.name);
+    const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
   };
@@ -1059,7 +1054,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     if (id) startEditing(id, docNode(id).raw.length);
   };
   const editPageHeader = (event?: MouseEvent) => {
-    if (isElementNode(event?.target) && event.target.closest("a, button")) return;
+    if (event && !takeTextPress(event, "opening")) return;
     const id = beginPageHeaderEdit(props.page.name);
     if (id) startEditing(id, docNode(id).raw.length, null, editSurface());
   };
@@ -1397,7 +1392,7 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   const addRow = async () => {
     const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
     if (!ok) return;
-    const today = pageByName(journalTitle(appNow()));
+    const today = loadedPage(journalTitle(appNow()));
     const id = today?.roots[today.roots.length - 1];
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };

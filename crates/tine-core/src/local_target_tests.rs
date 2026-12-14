@@ -538,7 +538,7 @@ fn the_file_path_read_parses_each_text_once_per_format() {
     assert_eq!(parses(":PROPERTIES:\n:file-path: d.pdf\n:END:\n"), 2);
     let other_triggers = "![x](../assets/a.png) [[b.pdf]] 50% {{video v.mp4}}";
     assert_eq!(parses(other_triggers), 0);
-    let doc = crate::doc::parse(&"- file-path:: a.pdf\n".repeat(7));
+    let doc = tine_text::doc::parse(&"- file-path:: a.pdf\n".repeat(7));
     PROPERTY_PARSES.with(|n| n.set(0));
     crate::asset_refs::collect_document_live_asset_refs(&doc, &mut HashSet::new());
     assert_eq!(PROPERTY_PARSES.with(|n| n.get()), 14);

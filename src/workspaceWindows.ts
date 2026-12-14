@@ -17,17 +17,16 @@ import { msg } from "./i18n";
 import { createEffect, createRoot } from "solid-js";
 import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/web";
 import { isTauri } from "./backend";
-import type { Commands } from "./ipc.gen";
+import type { Commands, WindowEvents } from "./ipc.gen";
 import { isPublishedExport } from "./publishedBackend";
 import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";
 import {
   createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
-  scheduleSessionSave, type PaneSnapshot,
+  scheduleSessionSave, type PaneSnapshot, type ParsedWindow, type WindowGeometry, type WorkspaceWindowSession,
 } from "./navigation";
 import type { Route } from "./routeTypes";
-import type { ParsedWindow, WindowGeometry, WorkspaceWindowSession } from "./session";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./zoom";
 import { MAX_WORKSPACE_WINDOWS, isHTMLElementNode, mainWindow, registerWindow } from "./windowRealm";
@@ -383,7 +382,7 @@ export function disposeWorkspaceWindowByLabel(label: string): boolean {
 }
 
 /** The window's title-bar close: Rust held the close and named the label
- * (CLOSE_REQUESTED_EVENT in workspace_windows.rs). Disposal waits for input
+ * (WORKSPACE_WINDOW_CLOSE_REQUESTED). Disposal waits for input
  * already on its way to the window to land (inputSettled); any other door
  * arriving meanwhile disposes at once. A repeated request while settling is
  * ignored. Returns false when no open window has that label. */
@@ -401,9 +400,7 @@ export function closeWorkspaceWindowByLabel(label: string): boolean {
 }
 
 /** Wire the doors that close or restore workspace windows. Called once at
- * startup from main.tsx with session.ts's installer (passed in, so modules
- * that only close windows do not load the session machinery); returns the
- * uninstaller. */
+ * startup from main.tsx with the session installer. Returns the uninstaller. */
 export function installWorkspaceWindows(
   installSession: (handlers: WorkspaceWindowSession) => () => void,
 ): () => void {
@@ -427,8 +424,8 @@ export function installWorkspaceWindows(
     const unlisten: (() => void)[] = [];
     let stopped = false;
     void import("@tauri-apps/api/event")
-      .then(({ listen }) => Promise.all([
-        listen<string>("workspace-window-close-requested", (event) => {
+      .then(({ listen }: WindowEvents) => Promise.all([
+        listen("workspace-window-close-requested", (event) => {
           if (!closeWorkspaceWindowByLabel(event.payload)) {
             // Not ours (already disposed): destroy the stray native window.
             void nativeInvoke("workspace_window_destroy", { label: event.payload })
@@ -438,9 +435,9 @@ export function installWorkspaceWindows(
         // A native window can be destroyed without a close request reaching
         // us (the insisted second close, an OS kill, a webview crash) and
         // without `pagehide` firing in its document: Rust reports every popup
-        // destruction (DESTROYED_EVENT in workspace_windows.rs), so the window
+        // destruction, so the window
         // never lingers here as a ghost whose panes nothing renders (review F1).
-        listen<string>("workspace-window-destroyed", (event) => {
+        listen("workspace-window-destroyed", (event) => {
           disposeWorkspaceWindowByLabel(event.payload);
         }),
       ]))

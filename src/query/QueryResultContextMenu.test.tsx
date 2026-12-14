@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { doc, setDoc } from "../document/model";
@@ -19,7 +19,7 @@ import { selectedIds } from "../actions";
 import { editingId } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { loadSingle } from "../document/workingSet";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../transientLayers";
 import { clearClipboardPayload } from "../clipboard";
 import type { ParsedQuery } from "./queryIr";

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { useEditorKind } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { blockProperty, blockIsGridView, resetStore, undo } from "../document";
 import { hasSelection, isSelected, selectBlock, cellSel } from "../actions";
@@ -18,6 +18,8 @@ import { installKeybindings } from "../keybindings";
 import { setFocusedPaneId } from "../navigation/panes";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { commentNameRequest, resetCommentNamePromptForTests } from "../comments/commentNamePrompt";
+import { QuickSwitcher } from "../references/view/QuickSwitcher";
+import { closeSwitcher } from "../ui";
 import {
   colSeamSel,
   handleCellSelectionKey,
@@ -1140,6 +1142,48 @@ describe("SheetGrid interaction", () => {
     expect(activeEditor(root).element.closest('.sheet-cell[data-row="0"][data-col="0"]')).not.toBeNull();
     expect(doc.byId.r1.children).toEqual(["c1", "c2"]);
     dispose();
+  });
+
+  it.each([false, true])("returns palette comment focus to the grid cell (nested=%s)", async nested => {
+    loadSheetDocWithOutlineChild();
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <><Block id="grid" /><QuickSwitcher /></>);
+    setCellSel({ gridId: "grid", row: 0, col: 0 });
+    keydown(window, "Enter");
+    await tick();
+    if (nested) {
+      activeEditor(root).select(5);
+      keydown(activeEditor(root), "ArrowDown");
+      await tick();
+    }
+    const source = nested ? "c1child" : "c1";
+    expect(editingId()).toBe(source);
+    const editor = activeEditor(root);
+    editor.focus();
+    editor.select(0, 3);
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    try {
+      expect(keydown(editor, "P", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+      await tick();
+      const input = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+      expect(document.activeElement).toBe(input);
+      expect(editingId()).toBeNull();
+      input.value = "Comment on selection";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(document.querySelector('[role="option"]')?.textContent).toContain("Comment on selection");
+      keydown(input, "Enter");
+      await tick();
+      const comment = doc.byId[source].children.at(-1)!;
+      expect(blockProperty(comment, "tine.quote")).toBe(nested ? "Chi" : "Alp");
+      const opened = activeEditor(root);
+      expect(document.activeElement).toBe(opened.element);
+      expect(opened.element.closest("[data-sheet-block-id]")?.getAttribute("data-sheet-block-id")).toBe(comment);
+      expect(opened.selection()).toEqual([0, 0]);
+      expect(cellSel("grid")).toMatchObject({ row: 0, col: 0 });
+    } finally {
+      closeSwitcher();
+      hasFocus.mockRestore();
+    }
   });
 
   it("tabs from an actively edited cell through the block-editor ownership path", async () => {

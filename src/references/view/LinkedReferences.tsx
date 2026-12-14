@@ -1,5 +1,4 @@
 import { createReferenceGroupCollapse } from "../referenceGroupCollapse";
-import { bulkCollapseTarget } from "../../collapseToggle";
 import { t } from "../../i18n";
 import { For, Show, createResource, createSignal, createMemo, createEffect, mergeProps, on, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../../backend";
@@ -25,10 +24,9 @@ import { createMembershipResource, groupsContainEdit } from "../../resultMembers
 import { activeSurface } from "../../editorController";
 import { navigationName } from "../../pageIndex";
 import { readPageProperty, setPageProperty } from "../../document";
-import { bindOutlineSelection, createOutlineOwner, registerOutlineBlankZone } from "../../actions";
+import { bindOutlineSelection, createCollapsedRevision, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../../actions";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
-import { createCollapsedRevision } from "../../collapsedRevision";
 import { StaleReferenceCount } from "./StaleReferenceCount";
 import { trackViewportAnchor } from "../../scrollContainer";
 import { pref, updatePref } from "../../prefs";

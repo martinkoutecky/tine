@@ -32,7 +32,6 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use tine_config::date::JournalDate;
-use tine_core::doc::DocBlock;
 use tine_core::query::atom::{
     atom_key, property_atoms, Atom, AtomDeduper, AtomFormat, ParseConfig,
 };
@@ -44,6 +43,7 @@ use tine_names::PageKind;
 use tine_query::ir::format_number;
 use tine_query::ir::{Attr, CmpOp, Filter, Leaf, ObservedType, Quant, Rel, Value};
 use tine_query::text::LikePattern;
+use tine_text::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 use unicode_normalization::UnicodeNormalization;
 

@@ -84,6 +84,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
       }],
       evidence: [{
         block_id: runtimeId,
+        total: 2,
         occurrences: [
           { matched_name: "Target", canonical: "Target", kind: "plain", span: { start: 0, end: 6 }, rule: "plain" },
           { matched_name: "Target", canonical: "Target", kind: "plain", span: { start: 0, end: 6 }, rule: "plain" },
@@ -167,6 +168,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
       blocks: [{ id: `b${index}`, raw: text, collapsed: false, children: [] }],
       evidence: [{
         block_id: `b${index}`,
+        total: 1,
         occurrences: [{
           matched_name: "Target",
           canonical: "Target",

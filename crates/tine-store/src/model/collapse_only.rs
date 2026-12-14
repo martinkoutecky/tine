@@ -8,8 +8,8 @@
 //! or page name. A fold therefore changes no index, memo or claimant, and the
 //! publication carries them instead of re-deriving them.
 use std::sync::Arc;
-use tine_core::doc::{DocBlock, Document};
 use tine_text::block_regions::{edit, Edit};
+use tine_text::doc::{DocBlock, Document};
 
 use super::ReadSnapshot;
 
@@ -139,7 +139,7 @@ type PageSide = (tine_names::PageEntry, Arc<Document>);
 #[cfg(test)]
 mod tests {
     use super::collapse_only;
-    use tine_core::doc::{parse, Document};
+    use tine_text::doc::{parse, Document};
 
     fn doc(text: &str) -> Document {
         parse(text)

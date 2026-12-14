@@ -136,7 +136,7 @@ impl UncertainProofs {
 
 /// The custody source witness's steps, in `page_host::io::WitnessStep`'s
 /// order: closed tokens, no names or paths.
-pub const SOURCE_WITNESS_STEPS: [&str; 8] = [
+const SOURCE_WITNESS_STEPS: [&str; 8] = [
     "containment",
     "open",
     "read",

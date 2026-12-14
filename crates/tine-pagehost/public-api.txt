@@ -338,8 +338,8 @@ pub struct tine_pagehost::sync_diff::TrimmedDiff
 pub tine_pagehost::sync_diff::TrimmedDiff::head: usize
 pub tine_pagehost::sync_diff::TrimmedDiff::rows: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
 pub tine_pagehost::sync_diff::TrimmedDiff::tail: usize
-pub fn tine_pagehost::sync_diff::diff3_docs(&tine_core::doc::Document, &tine_core::doc::Document, &tine_core::doc::Document, core::option::Option<&tine_core::doc::Document>) -> tine_pagehost::sync_diff::SyncConflictDiff
-pub fn tine_pagehost::sync_diff::diff_blocks(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock]) -> alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
-pub fn tine_pagehost::sync_diff::diff_blocks_trimmed(&[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], usize, usize, &mut tine_pagehost::sync_diff::PersistedIds) -> core::option::Option<tine_pagehost::sync_diff::TrimmedDiff>
-pub fn tine_pagehost::sync_diff::diff_docs(&tine_core::doc::Document, &tine_core::doc::Document) -> tine_pagehost::sync_diff::SyncConflictDiff
-pub fn tine_pagehost::sync_diff::merge_blocks3(core::option::Option<&[tine_core::doc::DocBlock]>, &[tine_core::doc::DocBlock], &[tine_core::doc::DocBlock], core::option::Option<&[tine_core::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<tine_core::doc::DocBlock>, tine_pagehost::sync_diff::MergeRefused>
+pub fn tine_pagehost::sync_diff::diff3_docs(&tine_text::doc::Document, &tine_text::doc::Document, &tine_text::doc::Document, core::option::Option<&tine_text::doc::Document>) -> tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::diff_blocks(&[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock]) -> alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
+pub fn tine_pagehost::sync_diff::diff_blocks_trimmed(&[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock], usize, usize, &mut tine_pagehost::sync_diff::PersistedIds) -> core::option::Option<tine_pagehost::sync_diff::TrimmedDiff>
+pub fn tine_pagehost::sync_diff::diff_docs(&tine_text::doc::Document, &tine_text::doc::Document) -> tine_pagehost::sync_diff::SyncConflictDiff
+pub fn tine_pagehost::sync_diff::merge_blocks3(core::option::Option<&[tine_text::doc::DocBlock]>, &[tine_text::doc::DocBlock], &[tine_text::doc::DocBlock], core::option::Option<&[tine_text::doc::DocBlock]>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<tine_text::doc::DocBlock>, tine_pagehost::sync_diff::MergeRefused>

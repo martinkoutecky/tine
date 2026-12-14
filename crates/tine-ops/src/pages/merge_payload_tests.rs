@@ -186,7 +186,7 @@ fn prose_content_comparison_visits_each_observed_byte_once() {
             let dst = page(format!("pages/target.{ext}"), &target);
             let src = page(format!("pages/source.{ext}"), source);
             let prose =
-                tine_core::page_properties::preamble_block(dst.pre_block.as_deref().unwrap(), org)
+                tine_text::page_properties::preamble_block(dst.pre_block.as_deref().unwrap(), org)
                     .unwrap();
             BODY_BYTES.with(|count| count.set(0));
             propose(

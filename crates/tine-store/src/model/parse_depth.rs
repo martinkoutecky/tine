@@ -1,7 +1,7 @@
 //! Pure source depth admission for Markdown and Org page text.
 
 use super::PARSE_INPUT_MAX_DEPTH;
-use tine_core::doc;
+use tine_text::doc;
 
 /// Whether source text is within the parser and renderer nesting ceiling
 /// (`PARSE_INPUT_MAX_DEPTH` = 128 levels, inclusive). List-item columns define

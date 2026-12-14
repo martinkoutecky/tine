@@ -121,7 +121,7 @@ pub fn page_parts_with_property(
 }
 
 /// The alias spellings a page declares (census Q7): the store's own answer,
-/// `tine_core::page_header::page_alias_spellings` (the pre-block, else a
+/// `tine_text::page_header::page_alias_spellings` (the pre-block, else a
 /// properties-only first root; keys `alias`/`aliases`; quoted values skipped;
 /// one spelling per page identity). The page header's alias list shows this.
 /// O(header bytes).
@@ -131,7 +131,7 @@ pub fn page_alias_spellings(
     first_root: Option<String>,
     is_org: bool,
 ) -> Vec<String> {
-    tine_core::page_header::page_alias_spellings(
+    tine_text::page_header::page_alias_spellings(
         pre_block.as_deref(),
         first_root.as_deref(),
         is_org,
@@ -146,7 +146,7 @@ pub fn page_alias_spellings(
 pub fn block_reference_names(raw: &str, is_org: bool) -> Vec<String> {
     let text = BlockText::titled(raw, text_format(is_org));
     let regions = block_regions::from_blocks(raw, is_org, &text);
-    tine_core::reference_evidence::project_with_config(
+    tine_text::reference_evidence::project_with_config(
         raw,
         is_org,
         &text,
@@ -166,11 +166,11 @@ pub fn is_og_built_in_property(key: &str) -> bool {
 }
 
 /// Whether All pages leaves this name out (a UUID, a drawing, an OG built-in
-/// page; I-12: the one answerer, `tine_core::reference_evidence::hidden_from_all_pages`, shared
+/// page; I-12: the one answerer, `tine_text::reference_evidence::hidden_from_all_pages`, shared
 /// with tine-core).
 #[wasm_bindgen]
 pub fn hidden_from_all_pages(name: &str) -> bool {
-    tine_core::reference_evidence::hidden_from_all_pages(name)
+    tine_text::reference_evidence::hidden_from_all_pages(name)
 }
 
 /// The prose of a page preamble after its page header, as UTF-8 byte
@@ -282,7 +282,7 @@ pub fn authored_body_json(
     priority_end: usize,
 ) -> String {
     use block_regions::Range;
-    use tine_core::render::authored::{body_lines, crumb_label};
+    use tine_text::render::authored::{body_lines, crumb_label};
     let mut ranges: Vec<_> = metadata
         .chunks_exact(2)
         .map(|p| Range(p[0] as usize, p[1] as usize))
@@ -347,7 +347,7 @@ pub fn mime_from_path(path: &str) -> String {
 /// Read one block's stored text into lsdoc's render tree, serialized to JSON with
 /// stored positions ([`BlockText::json`]).
 ///
-/// Mirrors `tine_core::render::parse_block` exactly: both call the same read,
+/// Mirrors `tine_text::render::parse_block` exactly: both call the same read,
 /// OG-compatible parsing plus Tine's deliberate correction for line-leading
 /// Markdown inline code containing `::`.
 #[wasm_bindgen]
@@ -512,7 +512,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     {
         let positions = text.positions();
         let start = bundle.len();
-        tine_core::render::visit_visible_tags(blocks, true, |name, span| {
+        tine_text::render::visit_visible_tags(blocks, true, |name, span| {
             bundle.push_str(if bundle.len() == start {
                 ",\"visible_tags\":[["
             } else {
@@ -1074,7 +1074,7 @@ pub fn is_query_macro_name(name: &str) -> bool {
 /// Renderer dispatch for a parser-tokenized macro name, O(name bytes).
 #[wasm_bindgen]
 pub fn builtin_macro(name: &str) -> String {
-    tine_core::render::builtin_macro(name).into()
+    tine_text::render::builtin_macro(name).into()
 }
 
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.

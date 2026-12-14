@@ -39,15 +39,11 @@ impl ProductionIo {
     }
 
     pub(super) fn check_path(&self, path: &Path) -> IoResult<()> {
-        // Shared with the Store, so attachment captures no redundant identity
-        // and cannot accept a replacement since Store::open.
-        crate::model::checked_write_target(
-            &self.graph,
-            path,
-            "graph root",
-            Some(&self.root_binding),
-        )
-        .map_err(failure)
+        self.bound.write_target(path).map(drop).map_err(failure)
+    }
+
+    pub(super) fn check_target(&self, path: &Path) -> IoResult<crate::model::WriteTarget> {
+        self.bound.write_target(path).map_err(failure)
     }
 
     pub(super) fn creating_owner(

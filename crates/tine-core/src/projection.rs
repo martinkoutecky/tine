@@ -1,12 +1,12 @@
 //! Pure document identity and DTO projection.
 
-use crate::block_id::BlockId;
-use crate::doc::{self, DocBlock};
 use crate::model::{BlockDto, PageDto};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use tine_base::format::Format;
 use tine_names::PageKind;
+use tine_text::block_id::BlockId;
+use tine_text::doc::{self, DocBlock};
 use uuid::Uuid;
 
 /// Versioned namespace for file-mode runtime block locators. These UUIDs are
@@ -93,9 +93,9 @@ mod runtime_id_tests {
         }
         for (path, mut doc) in [
             ("pages/tree.md", doc::parse("- first\n  id:: authored-key\n  - child\n    - grandchild\n      - leaf\n  - second child\n  - third child\n- second\n- third\n")),
-            ("pages/tree.org", crate::org::parse_org("* first\n:PROPERTIES:\n:ID: AAAAAAAA-0000-4000-8000-000000000001\n:END:\n** child\n*** grandchild\n**** leaf\n** second child\n** third child\n* second\n* third\n")),
+            ("pages/tree.org", tine_text::org::parse_org("* first\n:PROPERTIES:\n:ID: AAAAAAAA-0000-4000-8000-000000000001\n:END:\n** child\n*** grandchild\n**** leaf\n** second child\n** third child\n* second\n* third\n")),
             ("pages/empty.md", doc::parse("")),
-            ("pages/empty.org", crate::org::parse_org("")),
+            ("pages/empty.org", tine_text::org::parse_org("")),
         ] {
             assign_doc_runtime_ids(&mut doc.roots, "pages/live-owner.md");
             let live = doc.clone();
@@ -310,7 +310,7 @@ pub fn block_to_shallow_dto(b: &DocBlock) -> BlockDto {
         id: block_runtime_id(b),
         has_id: Some(b.projection().regions.id.is_some()),
         own_numbered: b.own_numbered(),
-        raw: b.raw.to_string(),
+        raw: b.raw().to_string(),
         collapsed: b.collapsed(),
         children: Vec::new(),
         breadcrumb: Vec::new(),

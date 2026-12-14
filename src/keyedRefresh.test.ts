@@ -5,7 +5,7 @@ import { applyChangeSummary } from "./changeSummary";
 import { bumpGraphEpoch } from "./graphSession";
 import { resolveBlockBatched } from "./resolveBatch";
 import { pageIcon } from "./pageIconBatch";
-import type { ChangeSummary } from "./backendTypes";
+import type { ChangeSummary } from "./changeSummary";
 
 let rev = 0;
 function publish(fields: Partial<ChangeSummary> = {}) {

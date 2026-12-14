@@ -12,7 +12,7 @@ import { Block } from "../render/BlockView";
 import { CommentNamePrompt } from "./view/CommentNamePrompt";
 import { CommentComposer } from "./view/CommentParts";
 import { backend } from "../backend";
-import { commentOnRenderedSelection } from "./commentActions";
+import { openSelectedComment } from "./commentActions";
 import { commentAuthorName, resetCommentAuthorNameForTests } from "./commentIdentity";
 import { probeGraphGit, resetCommentNamePromptForTests, shouldAskCommentName, initCommentNamePrompt } from "./commentNamePrompt";
 import { blockRegions, initParser } from "../render/parse";
@@ -87,7 +87,7 @@ afterEach(() => {
 describe("the first comment in a git graph, no name", () => {
   it("asks about signing without git or GitHub in Simplified Chinese", async () => {
     await loadLocale("zh-CN"); showLocale("zh-CN");
-    mount([block("p", TEXT)]); gitGraph(); commentOnRenderedSelection(HELD);
+    mount([block("p", TEXT)]); gitGraph(); openSelectedComment(HELD);
     expect(dialog()!.getAttribute("aria-label")).toBe("你的批注应该如何署名？");
     expect(dialog()!.textContent).not.toMatch(/git|github/i);
     expect(children()).toHaveLength(0);
@@ -95,7 +95,7 @@ describe("the first comment in a git graph, no name", () => {
   it("asks first, says the name is a device setting for all graphs, and writes nothing until answered", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).not.toBeNull();
     expect(dialog()!.getAttribute("aria-label")).toBe("How should your comments be signed?");
     expect(dialog()!.textContent).not.toMatch(/git|github/i);
@@ -106,7 +106,7 @@ describe("the first comment in a git graph, no name", () => {
   it("a given name signs this comment, is saved to the device, and is not asked again", async () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     type("  Ada  ");
     submit();
     expect(dialog()).toBeNull();
@@ -119,13 +119,13 @@ describe("the first comment in a git graph, no name", () => {
   it("Skip writes the comment without tine.author::, remembers the refusal on the device, and never asks again", async () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     buttons("Skip").click();
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(1);
     expect(doc.byId[children()[0]].raw).not.toContain("tine.author::");
     await vi.waitFor(() => expect(setApp).toHaveBeenCalledWith("comment_name_prompt_declined", "1"));
-    commentOnRenderedSelection({ ...HELD, start: 0, end: 2 });
+    openSelectedComment({ ...HELD, start: 0, end: 2 });
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(2);
   });
@@ -133,7 +133,7 @@ describe("the first comment in a git graph, no name", () => {
   it("Escape and a click outside the dialog decline, too, and the comment is kept", async () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     document.querySelector<HTMLElement>(".modal-overlay")!.click();
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(1);
@@ -144,7 +144,7 @@ describe("the first comment in a git graph, no name", () => {
   it("a blank name is a decline", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     type("   ");
     submit();
     expect(children()).toHaveLength(1);
@@ -155,10 +155,10 @@ describe("the first comment in a git graph, no name", () => {
   it("the second comment after a saved name is not asked", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     type("Ada");
     submit();
-    commentOnRenderedSelection({ ...HELD, start: 0, end: 2 });
+    openSelectedComment({ ...HELD, start: 0, end: 2 });
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(2);
     expect(doc.byId[children()[1]].raw).toContain("tine.author:: Ada");
@@ -167,7 +167,7 @@ describe("the first comment in a git graph, no name", () => {
   it("a block that changed while the dialog was open is refused, not mis-quoted", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     setRaw("p", "Something else entirely.");
     buttons("Skip").click();
     expect(children()).toHaveLength(0);
@@ -178,7 +178,7 @@ describe("no prompt", () => {
   it("in a graph without git: the comment is written at once", () => {
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: false });
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(1);
   });
@@ -187,7 +187,7 @@ describe("no prompt", () => {
     const status = vi.spyOn(backend(), "gitAutocommitStatus").mockResolvedValue(gitStatus({ interval_minutes: 45 }));
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: undefined });
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(1);
     expect(status).toHaveBeenCalled();
@@ -208,7 +208,7 @@ describe("no prompt", () => {
     mount([block("p", TEXT)]);
     gitGraph();
     resetCommentAuthorNameForTests("Ada");
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).toBeNull();
     expect(doc.byId[children()[0]].raw).toContain("tine.author:: Ada");
   });
@@ -216,7 +216,7 @@ describe("no prompt", () => {
   it("after a decline", () => {
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: true, declined: true });
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(1);
   });
@@ -224,11 +224,11 @@ describe("no prompt", () => {
   it("before the name or the declined flag has loaded from the device settings", () => {
     mount([block("p", TEXT)]);
     resetCommentNamePromptForTests({ repository: true, loaded: false });
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).toBeNull();
     resetCommentAuthorNameForTests("", false);
     resetCommentNamePromptForTests({ repository: true });
-    commentOnRenderedSelection({ ...HELD, start: 0, end: 2 });
+    openSelectedComment({ ...HELD, start: 0, end: 2 });
     expect(dialog()).toBeNull();
     expect(children()).toHaveLength(2);
   });
@@ -246,7 +246,7 @@ describe("the device preference, across graphs", () => {
   it("a decline and a saved name survive a graph switch; only the git answer is forgotten", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     buttons("Skip").click();
     invalidateBinding();
     expect(shouldAskCommentName()).toBe(false);
@@ -260,7 +260,7 @@ describe("the device preference, across graphs", () => {
   it("a graph switch while the dialog is open closes it and drops the comment with a notice", () => {
     mount([block("p", TEXT)]);
     gitGraph();
-    commentOnRenderedSelection(HELD);
+    openSelectedComment(HELD);
     expect(dialog()).not.toBeNull();
     invalidateBinding();
     expect(dialog()).toBeNull();

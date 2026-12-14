@@ -1,5 +1,5 @@
-use tine_core::doc::DocBlock;
 use tine_text::block_regions;
+use tine_text::doc::DocBlock;
 use tine_text::editor_text::{self, HidePolicy};
 
 #[test]

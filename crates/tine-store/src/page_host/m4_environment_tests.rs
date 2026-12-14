@@ -691,7 +691,7 @@ fn sb1_c8_native_unicode_self_alias_rename_keeps_bytes() {
             .unwrap()
             .0;
         {
-            let _writer = store.writer.lock().unwrap();
+            let _writer = store.writing();
             let tx = store.page_plan(None);
             tx.admission_slot(&to, None, Some(&from)).unwrap();
             let (moved, result) = tx.respell_entry(&from, &to, OLD);
@@ -833,13 +833,23 @@ fn m4_c6_native_withdraw_witnesses_durable_chain_and_same_volume_move() {
             fs::write(root.join("pages/prior.md"), OLD).unwrap();
             store
                 .graph
-                .transaction_withdraw_exact(&root.join("pages/prior.md"), OLD, "m4-prior")
+                .transaction_withdraw_exact(
+                    &tine_names::FileId::from("pages/prior.md".to_owned()),
+                    &root.join("pages/prior.md"),
+                    OLD,
+                    "m4-prior",
+                )
                 .unwrap();
         }
         tine_files::directory_durability::take_synced_directories();
         let result = store
             .graph
-            .transaction_withdraw_exact(&source, OLD, "m4-power")
+            .transaction_withdraw_exact(
+                &tine_names::FileId::from(PAGE.to_owned()),
+                &source,
+                OLD,
+                "m4-power",
+            )
             .unwrap();
         let crate::model::Withdrawal::Exact(payload) = result else {
             panic!("withdraw did not keep exact bytes")

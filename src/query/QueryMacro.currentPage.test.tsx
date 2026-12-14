@@ -7,7 +7,7 @@ import { Block } from "../render/BlockView";
 import { QueryMacro } from "./QueryMacro";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { current as currentRouter } from "../navigation";
@@ -124,7 +124,7 @@ function searchFor(id: "rowA" | "rowB"): QueryExecution {
       entity: "block",
       page: "Sheet",
       kind: "page",
-      block: { id, raw: doc.byId[id].raw, collapsed: false, children: [] },
+      block: { id, raw: doc.byId[id].raw, collapsed: false, children: [], breadcrumb: [] },
       is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw,
       evidence: [],
     }],

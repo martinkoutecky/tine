@@ -22,8 +22,8 @@ mod inline_map;
 mod launch_patch;
 mod layout_retention;
 pub(crate) mod persistent;
-use persistent::{EntryList, Map as SharedMap, Pages};
-use tine_core::doc::parse_page;
+use persistent::{EntryList, Pages};
+use tine_text::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
 pub(crate) mod file_source;
@@ -48,10 +48,8 @@ pub(crate) mod unchanged_save;
 #[cfg(test)]
 use calendar_days::doc_has_content;
 pub(crate) mod write_target;
-#[cfg(test)]
-pub(crate) use write_target::assert_checked_target;
 use write_target::path_uses_managed_alias;
-pub(crate) use write_target::{canonical_existing_ancestor, checked_write_target};
+pub(crate) use write_target::{canonical_existing_ancestor, checked_write_target, WriteTarget};
 pub(crate) mod shape_stats;
 mod transaction_publish;
 #[cfg(test)]
@@ -77,12 +75,11 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use tine_base::{format::Format, io_error::IoError};
+use tine_base::{format::Format, io_error::IoError, persistent::Map as SharedMap};
 #[cfg(test)]
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
-use tine_core::doc::{self, DocBlock, Document};
 use tine_core::model::{
     is_sync_conflict, path_is_sync_conflict, ref_groups_estimated_bytes, BoundedRefGroups, PageDto,
     ReferenceKind,
@@ -93,8 +90,9 @@ use tine_core::model::{
 };
 use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_core::reference_occurrences::{BlockSignature, ReferenceFilter};
-use tine_files::path_identity::canonical_existing_path;
-use tine_names::{compare_page_claimants, PageEntry, PageKind};
+use tine_files::{directory_durability, path_identity::canonical_existing_path};
+use tine_names::{compare_page_claimants, FileId, PageEntry, PageKind};
+use tine_text::doc::{self, DocBlock, Document};
 
 /// Maximum source bytes admitted to a page/config/EDN parser or renderer.
 pub const PARSE_INPUT_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -349,7 +347,7 @@ fn validate_parse_bytes_format(bytes: &[u8], org: bool) -> io::Result<&str> {
             "outline nesting exceeds 128 levels",
         ));
     }
-    if org && !tine_core::org::headline_levels_within_limit(text, PARSE_INPUT_MAX_DEPTH) {
+    if org && !tine_text::org::headline_levels_within_limit(text, PARSE_INPUT_MAX_DEPTH) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "Org headline nesting exceeds 128 levels",
@@ -422,7 +420,7 @@ mod depth_contract_tests {
         };
         for source in [deep("```", "````\n"), deep("~~~", "````\n")] {
             // Ask the parser: the outline really is 129 deep after the closer.
-            let parsed = tine_core::doc::parse(&source);
+            let parsed = tine_text::doc::parse(&source);
             let mut deepest = 0usize;
             let mut todo: Vec<_> = parsed.roots.iter().map(|b| (b, 1usize)).collect();
             while let Some((block, depth)) = todo.pop() {
@@ -1960,7 +1958,7 @@ fn visit_block_property_and_evidence_names(
     f: &mut dyn FnMut(&str),
 ) {
     let projection = block.projection();
-    for name in tine_core::reference_evidence::linkable_property_names(
+    for name in tine_text::reference_evidence::linkable_property_names(
         projection.reference_source(),
         &projection.regions,
     ) {
@@ -2014,7 +2012,7 @@ fn visit_document_referenced_names(
     }
     // CM step 2, batch 8: the prose before the first block is the page's
     // first block (OG `with-pre-block-if-exists`), so its names count too.
-    if let Some(preamble) = tine_core::page_properties::document_preamble_block(doc) {
+    if let Some(preamble) = tine_text::page_properties::document_preamble_block(doc) {
         visit_block_referenced_names(&preamble, config, f);
     }
     for block in &doc.roots {
@@ -2082,7 +2080,7 @@ fn reference_signatures(entry: &PageEntry, doc: &Document) -> Arc<Vec<BlockSigna
         .pre_block
         .as_deref()
         .map(|pre| {
-            let (mut text, prose) = tine_core::page_properties::pre_block_parts(pre, is_org);
+            let (mut text, prose) = tine_text::page_properties::pre_block_parts(pre, is_org);
             if let Some(range) = prose {
                 text.push('\n');
                 text.push_str(&pre[range]);
@@ -2412,7 +2410,7 @@ impl PageCacheBuild {
     }
 }
 
-pub(crate) use tine_core::page_properties::document_block_ref_counts;
+pub(crate) use tine_text::page_properties::document_block_ref_counts;
 
 fn leaf_fold(path: &Path) -> Option<String> {
     path.file_name().map(entry_identity::fold_leaf)
@@ -2752,7 +2750,10 @@ impl Graph {
     /// Resolve an `assets` link/junction that lands outside the graph. The
     /// returned path is canonical and therefore suitable for showing to the user
     /// and binding a device-local approval. An in-graph directory (or a missing
-    /// directory that Tine may create normally) returns `None`.
+    /// directory that Tine may create normally) returns `None`. A target that
+    /// is the graph root or a folder above it, by canonical spelling, is
+    /// refused: approving it would hand asset reads and writes every file of
+    /// the graph.
     pub(crate) fn external_assets_target(root: impl AsRef<Path>) -> io::Result<Option<PathBuf>> {
         let root = canonical_existing_path(root.as_ref())?;
         let assets = root.join("assets");
@@ -2763,6 +2764,19 @@ impl Graph {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidInput,
                         format!("assets path is not a directory: {}", assets.display()),
+                    ));
+                }
+                if root.starts_with(&resolved) {
+                    let shown = |path: &Path| {
+                        tine_base::graph_paths::normalize_graph_path(&path.display().to_string())
+                    };
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!(
+                            "assets directory contains the graph: {} resolves to {}",
+                            shown(&assets),
+                            shown(&resolved)
+                        ),
                     ));
                 }
                 Ok((!resolved.starts_with(&root)).then_some(resolved))
@@ -2814,16 +2828,20 @@ impl Graph {
         Ok(graph)
     }
 
+    pub(crate) fn bound_directory(&self) -> crate::BoundDirectory {
+        crate::BoundDirectory::graph(self.root.clone(), self.root_binding.clone())
+    }
+
     /// `InvalidInput`: the target is outside the graph (a refusal). Any other
     /// error: it could not be inspected (a failure the save retries).
-    pub(crate) fn ensure_write_target(&self, target: &Path) -> io::Result<()> {
+    pub(crate) fn ensure_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
         checked_write_target(&self.root, target, "graph root", Some(&self.root_binding))
     }
 
     /// Asset writes have their own capability boundary. Keeping this separate
     /// from `ensure_write_target` means approving external assets cannot widen a
     /// page/config/publish write into the same directory.
-    pub(crate) fn ensure_asset_write_target(&self, target: &Path) -> io::Result<()> {
+    pub(crate) fn ensure_asset_write_target(&self, target: &Path) -> io::Result<WriteTarget> {
         if self.assets_root == self.root.join("assets") {
             return self.ensure_write_target(target);
         }
@@ -2831,11 +2849,20 @@ impl Graph {
         checked_write_target(&self.assets_root, target, "approved assets root", None)
     }
 
-    pub(crate) fn creation_bound(&self, target: &Path) -> &Path {
-        if !self.assets_root.starts_with(&self.root) && target.starts_with(&self.assets_root) {
-            &self.assets_root
+    /// Durably create the folder holding `target`, with every missing folder
+    /// between it and the bound `target` was checked under.
+    pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
+        target.parent().map_or(Ok(()), |dir| {
+            directory_durability::create_dir_all_durable(dir, target.bound(), &self.root_binding)
+        })
+    }
+
+    /// The file id selects the containment check even for a temporary path or parent folder.
+    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
+        if file.as_str().starts_with("assets/") {
+            self.ensure_asset_write_target(path)
         } else {
-            &self.root
+            self.ensure_write_target(path)
         }
     }
 
@@ -3836,22 +3863,24 @@ impl Graph {
     /// Race-safe withdrawal preserves external bytes and names disk/read/restore recovery.
     pub(crate) fn transaction_withdraw_exact(
         &self,
+        file: &FileId,
         path: &Path,
         expected: &[u8],
         reason: &str,
     ) -> io::Result<Withdrawal> {
-        self.withdraw_file_to_conflict_if(path, reason, |staged| {
+        self.withdraw_file_to_conflict_if(file, path, reason, |staged| {
             fs::read(staged).map(|bytes| bytes == expected)
         })
     }
 
     pub(crate) fn withdraw_file_to_conflict_if_matching_file(
         &self,
+        file: &FileId,
         path: &Path,
         expected: &Path,
         reason: &str,
     ) -> io::Result<Withdrawal> {
-        self.withdraw_file_to_conflict_if(path, reason, |staged| {
+        self.withdraw_file_to_conflict_if(file, path, reason, |staged| {
             let mut left = fs::File::open(staged)?;
             let mut right = fs::File::open(expected)?;
             let mut l = [0u8; 64 * 1024];
@@ -3871,6 +3900,7 @@ impl Graph {
 
     fn withdraw_file_to_conflict_if(
         &self,
+        file: &FileId,
         path: &Path,
         reason: &str,
         matches: impl FnOnce(&Path) -> io::Result<bool>,
@@ -3879,26 +3909,14 @@ impl Graph {
         if fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
             return Ok(Withdrawal::Missing);
         }
-        if path.starts_with(&self.assets_root) {
-            self.ensure_asset_write_target(path)?;
-        } else {
-            self.ensure_write_target(path)?;
-        }
+        self.write_target(file, path)?;
         let trash = typed_trash_dir(&self.root, TrashEntryKind::Conflict);
-        self.ensure_write_target(&trash)?;
-        tine_files::directory_durability::create_dir_all_durable(
-            &trash,
-            &self.root,
-            &self.root_binding,
-        )?;
-        let name = path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("file");
-        let staged = trash.join(tine_files::atomic_file::prefixed_name(
-            &format!("{}__{reason}__", trash_stamp()),
-            name,
-        ));
+        let trash = self.ensure_write_target(&trash)?;
+        let name = path.file_name().and_then(|value| value.to_str());
+        let prefix = format!("{}__{reason}__", trash_stamp());
+        let leaf = tine_files::atomic_file::prefixed_name(&prefix, name.unwrap_or("file"));
+        let staged = trash.below(leaf);
+        self.create_folder_of(&staged)?;
         match move_file_noreplace(path, &staged) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -3919,18 +3937,14 @@ impl Graph {
         // A comparison can run arbitrary I/O; recheck the original target
         // before restoring displaced bytes through it.
         let restore = || {
-            if path.starts_with(&self.assets_root) {
-                self.ensure_asset_write_target(path)?;
-            } else {
-                self.ensure_write_target(path)?;
-            }
-            move_file_noreplace(&staged, path)?;
+            let back = self.write_target(file, path)?;
+            move_file_noreplace(&staged, &back)?;
             // Best effort: the bytes are back at `path`, and an error here must
             // not name the trash as their recovery.
-            let _ = sync_dirs(source, Some(trash.as_path()));
+            let _ = sync_dirs(source, Some(&trash));
             Ok::<(), io::Error>(())
         };
-        let compared = sync_dirs(Some(trash.as_path()), source).and_then(|()| matches(&staged));
+        let compared = sync_dirs(Some(&trash), source).and_then(|()| matches(&staged));
         let equal = compared.map_err(|error| match restore() {
             Ok(()) => error,
             Err(restore) => io::Error::new(
@@ -3942,11 +3956,11 @@ impl Graph {
             ),
         })?;
         if equal {
-            return Ok(Withdrawal::Exact(staged));
+            return Ok(Withdrawal::Exact(staged.into_path()));
         }
         match restore() {
             Ok(()) => Ok(Withdrawal::ExternalLive),
-            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(staged)),
+            Err(_) if path.exists() => Ok(Withdrawal::ExternalRecovery(staged.into_path())),
             Err(error) => Err(io::Error::new(
                 error.kind(),
                 format!("restore failed: {error}; recovery: {}", staged.display()),
@@ -4218,9 +4232,9 @@ impl Graph {
     }
 }
 
-pub(crate) use tine_core::page_header::is_page_header_candidate;
-
 fn first_root_is_promotable_page_header(doc: &Document) -> bool {
+    use tine_text::page_header::is_page_header_candidate;
+
     let Some(first) = doc.roots.first() else {
         return false;
     };
@@ -4554,7 +4568,7 @@ pub(crate) fn read_only_org(path: &Path, content: &str) -> bool {
     }
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::parse();
-    !tine_core::org::org_editable(content)
+    !tine_text::org::org_editable(content)
 }
 
 /// Stable (deterministic, seed-free) content hash — FNV-1a/64 as hex. Used as a
@@ -4746,42 +4760,30 @@ pub(crate) fn trash_stamp() -> String {
 /// Atomically move one file without ever replacing an existing destination.
 /// Platform-native no-replace rename semantics ensure the source name and inode
 /// cannot be swapped between a check and an unlink.
-pub(crate) fn move_file_noreplace(src: &Path, dest: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dest);
+pub(crate) fn move_file_noreplace(src: &Path, dest: &WriteTarget) -> io::Result<()> {
     tine_files::no_replace::move_file_noreplace(src, dest)
 }
 
-pub(crate) fn remove_graph_file(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn remove_graph_file(path: &WriteTarget) -> io::Result<()> {
     fs::remove_file(path)
 }
 
-pub(crate) fn remove_graph_dir(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn remove_graph_dir(path: &WriteTarget) -> io::Result<()> {
     fs::remove_dir(path)
 }
 
-pub(crate) fn create_graph_dir(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn create_graph_dir(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir(path)
 }
 
-pub(crate) fn create_graph_dir_all(path: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn create_graph_dir_all(path: &WriteTarget) -> io::Result<()> {
     fs::create_dir_all(path)
 }
 
 /// Atomically publish a newly-created file without clobbering a destination that
 /// appeared after the caller's collision check. The payload is fsynced in a
 /// same-directory temp, then atomically renamed into the final name only if absent.
-pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn atomic_write_new(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
     tine_files::atomic_file::atomic_write_new(path, bytes)
 }
 
@@ -4790,9 +4792,7 @@ pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// the same path (e.g. an autosave and a highlight/rename rewrite) can't truncate
 /// each other's temp; the rename is still atomic. The temp is removed if the
 /// write fails, so a unique name never leaks an orphan behind.
-pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
+pub(crate) fn atomic_write(path: &WriteTarget, bytes: &[u8]) -> io::Result<()> {
     tine_files::atomic_file::atomic_write(path, bytes)
 }
 
@@ -4802,15 +4802,13 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// failure follows a completed rename (`is_directory_sync_failure`). A
 /// changed file is the caller's `changed(absent)` error.
 pub(crate) fn replace_if(
-    path: &Path,
+    path: &WriteTarget,
     bytes: &[u8],
     old: &[u8],
     after_temp_sync: impl FnOnce() -> io::Result<()>,
     changed: impl FnOnce(bool) -> io::Error,
 ) -> io::Result<()> {
     use tine_files::atomic_file::{Mode, PreparedWrite, Published, Source, TempTag};
-    #[cfg(test)]
-    write_target::assert_checked_target(path);
     let mut prepared =
         PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
     after_temp_sync()?;
@@ -4827,9 +4825,7 @@ pub(crate) fn replace_if(
 /// concurrently (temp tag `.restore`). Used by restore after the previous live
 /// inode has been moved to recovery: a sync writer that recreates the live name
 /// wins and the restore aborts instead of clobbering it.
-pub(crate) fn atomic_copy_new(src: &Path, dst: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dst);
+pub(crate) fn atomic_copy_new(src: &Path, dst: &WriteTarget) -> io::Result<()> {
     use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     let input = fs::File::open(src)?;
     PreparedWrite::prepare(
@@ -4847,11 +4843,9 @@ pub(crate) fn atomic_copy_new(src: &Path, dst: &Path) -> io::Result<()> {
 /// pathname and avoids whole-value Android/IPC/base64 amplification.
 pub(crate) fn atomic_copy_file_new(
     input: &mut fs::File,
-    dst: &Path,
+    dst: &WriteTarget,
     max_bytes: u64,
 ) -> io::Result<()> {
-    #[cfg(test)]
-    write_target::assert_checked_target(dst);
     use tine_files::atomic_file::{Mode, PreparedWrite, Source};
     PreparedWrite::prepare(
         dst,
@@ -5114,19 +5108,19 @@ mod tests {
     fn journal_content_asks_the_parser_which_bytes_are_properties() {
         // OG-C5 L12-S1/S1-14: Org stores properties in drawers, so heading prose
         // shaped like a Markdown property is a written day for calendar and carry.
-        let org = tine_core::org::parse_org("* memo:: keep this sentence\n");
+        let org = tine_text::org::parse_org("* memo:: keep this sentence\n");
         assert!(doc_has_content(&org.roots), "Org prose is content");
-        let drawer = tine_core::org::parse_org("* \n:PROPERTIES:\n:id: 6679-abc\n:END:\n");
+        let drawer = tine_text::org::parse_org("* \n:PROPERTIES:\n:id: 6679-abc\n:END:\n");
         assert!(
             !doc_has_content(&drawer.roots),
             "an Org head drawer alone is not"
         );
-        let md = tine_core::doc::parse("- memo:: only a property\n");
+        let md = tine_text::doc::parse("- memo:: only a property\n");
         assert!(
             !doc_has_content(&md.roots),
             "a Markdown property block is not"
         );
-        let fenced = tine_core::doc::parse("- ```\n  key:: literal\n  ```\n");
+        let fenced = tine_text::doc::parse("- ```\n  key:: literal\n  ```\n");
         assert!(
             doc_has_content(&fenced.roots),
             "a fenced property-shaped line is code"
@@ -8824,7 +8818,7 @@ mod tests {
         assert!(org.contains("* text"), "{org}");
         assert!(org.contains(":PROPERTIES:"), "{org}");
         assert!(org.contains(":hl-page: 3"), "{org}");
-        assert!(tine_core::org::org_round_trips(&org));
+        assert!(tine_text::org::org_round_trips(&org));
 
         // Preferred format changes later must not fork the existing annotation
         // page into a second extension.
@@ -10357,6 +10351,48 @@ mod tests {
         let _ = fs::remove_dir_all(&other);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn an_assets_link_to_a_folder_that_contains_the_graph_is_refused() {
+        use std::os::unix::fs::symlink;
+        let parent = crate::test_support::fresh_dir("tine-assets-contains-graph-");
+        let dir = parent.join("nested").join("graph");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::write(dir.join("pages/kept.md"), b"- kept\n").unwrap();
+        let parent = fs::canonicalize(&parent).unwrap();
+        let dir = fs::canonicalize(&dir).unwrap();
+        for target in [parent.clone(), parent.join("nested"), dir.clone()] {
+            symlink(&target, dir.join("assets")).unwrap();
+            // The approval dialog and the approval command read this inspection.
+            let inspected = tine_store::Store::inspect(&dir)
+                .err()
+                .map(|e| e.to_string());
+            assert!(
+                inspected
+                    .as_deref()
+                    .is_some_and(|text| text.contains("assets directory contains the graph")),
+                "inspection of an assets link to {}: {inspected:?}",
+                target.display()
+            );
+            let opened = tine_store::Store::open(
+                &dir,
+                tine_store::OpenOptions {
+                    approved_external_assets: Some(target.clone()),
+                    ..Default::default()
+                },
+            );
+            assert!(
+                matches!(&opened, Err(tine_store::OpenError::UnsafeLayout(text))
+                    if text.contains("assets directory contains the graph")),
+                "open with an approved assets link to {}",
+                target.display()
+            );
+            fs::remove_file(dir.join("assets")).unwrap();
+        }
+        assert_eq!(fs::read(dir.join("pages/kept.md")).unwrap(), b"- kept\n");
+        let _ = fs::remove_dir_all(&parent);
+    }
+
     #[cfg(windows)]
     #[test]
     fn checked_open_accepts_an_approved_windows_assets_junction() {
@@ -10396,6 +10432,56 @@ mod tests {
         let _ = fs::remove_dir(dir.join("assets"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_assets_junction_to_a_folder_that_contains_the_graph_is_refused() {
+        let parent = crate::test_support::fresh_dir("tine-assets-junction-contains-graph-");
+        let dir = parent.join("graph");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::write(dir.join("pages/kept.md"), b"- kept\n").unwrap();
+        for target in [parent.clone(), dir.clone()] {
+            let status = std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &dir.join("assets").display().to_string(),
+                    &target.display().to_string(),
+                ])
+                .status()
+                .unwrap();
+            assert!(status.success(), "mklink /J must create the test junction");
+
+            let inspected = tine_store::Store::inspect(&dir)
+                .err()
+                .map(|e| e.to_string());
+            assert!(
+                inspected
+                    .as_deref()
+                    .is_some_and(|text| text.contains("assets directory contains the graph")
+                        && !text.contains(r"\\?\")),
+                "inspection of an assets junction to {}: {inspected:?}",
+                target.display()
+            );
+            let opened = tine_store::Store::open(
+                &dir,
+                tine_store::OpenOptions {
+                    approved_external_assets: Some(target.clone()),
+                    ..Default::default()
+                },
+            );
+            assert!(
+                matches!(&opened, Err(tine_store::OpenError::UnsafeLayout(text))
+                    if text.contains("assets directory contains the graph")),
+                "open with an approved assets junction to {}",
+                target.display()
+            );
+            fs::remove_dir(dir.join("assets")).unwrap();
+        }
+        assert_eq!(fs::read(dir.join("pages/kept.md")).unwrap(), b"- kept\n");
+        let _ = fs::remove_dir_all(&parent);
     }
 
     #[cfg(unix)]
@@ -11167,13 +11253,18 @@ mod fail_read_rollback_tests {
         fs::write(&path, "- retained bytes\n").unwrap();
         let graph = Graph::open(temp.path());
         let error = graph
-            .withdraw_file_to_conflict_if(&path, "read-failure", |_| {
-                fs::create_dir(&path).unwrap();
-                Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "comparison failed",
-                ))
-            })
+            .withdraw_file_to_conflict_if(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                "read-failure",
+                |_| {
+                    fs::create_dir(&path).unwrap();
+                    Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "comparison failed",
+                    ))
+                },
+            )
             .err()
             .expect("comparison must fail");
         assert!(
@@ -11196,7 +11287,12 @@ mod fail_read_rollback_tests {
 
         tine_files::directory_durability::take_synced_directories();
         let staged = match graph
-            .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
+            .transaction_withdraw_exact(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                b"- bytes\n",
+                "tx-undo",
+            )
             .unwrap()
         {
             Withdrawal::Exact(staged) => staged,
@@ -11217,7 +11313,12 @@ mod fail_read_rollback_tests {
         let staged_before = fs::read_dir(trash).unwrap().count();
         tine_files::directory_durability::fail_next_sync();
         let error = graph
-            .transaction_withdraw_exact(&path, b"- bytes\n", "tx-undo")
+            .transaction_withdraw_exact(
+                &FileId::from("pages/A.md".to_owned()),
+                &path,
+                b"- bytes\n",
+                "tx-undo",
+            )
             .err()
             .expect("a failed directory sync is not a durable withdrawal");
         assert!(!error.to_string().is_empty());

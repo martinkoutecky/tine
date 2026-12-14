@@ -1,7 +1,7 @@
 use super::*;
 use tine_core::model::{BlockDto, PageDto};
 use tine_store::WriteEngine;
-use tine_store::{host_write, Day, EditKind, PageRead, SaveBase, WholeGraph};
+use tine_store::{feature_refusal, host_write, Day, EditKind, PageRead, SaveBase, WholeGraph};
 
 pub struct WrittenProposal {
     pub day: Option<Day>,
@@ -74,7 +74,7 @@ pub fn create_written(store: &Store, host: &PageHost, text: &str) -> io::Result<
             Ok(Some(op))
         },
     );
-    if result.as_ref().is_err_and(host_write::draft_failed) {
+    if result.as_ref().is_err_and(feature_refusal::draft_failed) {
         let (id, proposal) = selected.expect("refused Create has a file");
         return Ok(WrittenCreate::Proposed(
             id,

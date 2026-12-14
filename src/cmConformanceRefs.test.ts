@@ -8,7 +8,7 @@
 // and each block's reference keys from `reference_evidence` (the one answer
 // for "what does this block reference").
 //
-// Checked here: `components/blockSwipeWiring.ts swipeRefNames` (OG's
+// Checked here: `render/blockSwipeWiring.ts swipeRefNames` (OG's
 // `:gestures/disabled-in-block-with-tags` reads the block's refs), per block
 // against the evidence keys.
 //
@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./render/parse";
-import { swipeRefNames } from "./components/blockSwipeWiring";
+import { swipeRefNames } from "./render/blockSwipeWiring";
 
 interface Entry {
   name: string;

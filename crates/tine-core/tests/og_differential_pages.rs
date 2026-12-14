@@ -29,14 +29,14 @@ fn page_serializer_matches_master_ddf408c55_for_ten_tricky_pages() {
     for (input, golden) in inputs.iter().zip(goldens) {
         assert_eq!(input.path, golden.path);
         let actual = if input.format == "org" {
-            tine_core::org::serialize_org_detect(
-                &tine_core::org::parse_org(&input.source),
+            tine_text::org::serialize_org_detect(
+                &tine_text::org::parse_org(&input.source),
                 Some(&input.source),
             )
         } else {
-            tine_core::doc::serialize_with(
-                &tine_core::doc::parse(&input.source),
-                &tine_core::doc::SerializeOpts::detect(Some(&input.source)),
+            tine_text::doc::serialize_with(
+                &tine_text::doc::parse(&input.source),
+                &tine_text::doc::SerializeOpts::detect(Some(&input.source)),
             )
         };
         if actual.as_bytes() != golden.bytes.as_bytes() {

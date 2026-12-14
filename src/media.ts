@@ -25,6 +25,21 @@ export function extOf(nameOrUrl: string): string {
   return dot >= 0 ? q.slice(dot + 1).toLowerCase() : "";
 }
 
+export function isPdfTarget(nameOrUrl: string): boolean {
+  return extOf(nameOrUrl) === "pdf";
+}
+
+// Logseq 6e7afa8eb block.cljs:989–1011,1135–1159. A suffix can occur
+// inside a query or fragment, but the four exclusions use the path.
+const orgMediaExts = [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS, "ico"]
+  .filter(ext => !["avif", "m4v", "ogv", "oga", "opus"].includes(ext));
+const orgMediaSuffix = new RegExp(String.raw`\.(?:${orgMediaExts.join("|")})(?:\?[^#]*)?(?:#.*)?$`, "i");
+
+export function isOgOrgPageRefImageTarget(target: string): boolean {
+  return (/^[./]*assets/.test(target) || orgMediaSuffix.test(target))
+    && !["pdf", "mp4", "ogg", "webm"].includes(extOf(target));
+}
+
 /** Which media kind a filename/URL is, or `null` if it's not embeddable media. */
 export function mediaKind(nameOrUrl: string): MediaKind | null {
   const e = extOf(nameOrUrl);
@@ -75,7 +90,7 @@ export function assetMarkdown(name: string, options: AssetMarkdownOptions = {}):
     if (kind === "image") return `[[${target}]]`;
     return `[[${target}][${orgLabel(label)}]]`;
   }
-  if (extOf(name) === "pdf") return `![${markdownLabel(label)}](${target})`;
+  if (isPdfTarget(name)) return `![${markdownLabel(label)}](${target})`;
   if (kind) return `![](${target})`;
   return `[${markdownLabel(label)}](${target})`;
 }

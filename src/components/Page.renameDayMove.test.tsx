@@ -6,13 +6,14 @@ import { resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
 import { setGraphMeta } from "../graphSession";
-import { mainPaneRouter, resetTabsToJournals } from "../navigation";
+import { resetTabsToJournals } from "../navigation";
+import { mainPaneRouter } from "../navigation/router";
 import { renameHelperRequest } from "../renameHelperDialogs";
 import { initParser } from "../render/parse";
 import { setToasts, toasts } from "../toasts";
 import type { DayMoveOffer, GraphMeta, PageDto, PageRead } from "../types";
 import { closeContextMenu, openPageContextMenu } from "../ui";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { PageView } from "./Page";
 
 const DAY = "Nov 18th, 2026";

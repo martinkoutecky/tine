@@ -7,7 +7,7 @@ import { initParser } from "../../src/render/parse";
 import { setDoc } from "../../src/document/model";
 import { current } from "../../src/navigation";
 import { Block } from "../../src/render/BlockView";
-import { MobileKeyboardToolbar } from "../../src/components/MobileKeyboardToolbar";
+import { MobileKeyboardToolbar } from "../../src/editor/MobileKeyboardToolbar";
 
 await initParser();
 setDoc({ byId: { selection: { id: "selection", raw: "alpha selected omega", page: "QC4 selection",

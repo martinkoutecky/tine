@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BACK_COMMIT_MIN_PX, BACK_FLICK_MIN_PX, DECIDE_PX, DRAWER_OPEN_PX, EDGE_PX,
   createEdgeSwipe, type EdgeSwipeHost,
-} from "./edgeSwipe";
+} from "./actions/edgeSwipe";
 
 function host(over: Partial<EdgeSwipeHost> = {}) {
   const h = {

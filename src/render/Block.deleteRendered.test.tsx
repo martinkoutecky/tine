@@ -9,7 +9,7 @@ import { endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../keybindings";
 import { editorIn } from "../tests/editorDriver";
 import { closeContextMenu } from "../ui";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { Block, Editor } from "./BlockView";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
 import { BlockList } from "./BlockList";

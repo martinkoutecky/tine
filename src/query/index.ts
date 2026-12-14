@@ -1,6 +1,6 @@
-/** Query language and display model. SURFACE.txt lists this entry's exports. */
+/** Query language, display, routes and result drafts. SURFACE.txt lists this entry's exports. */
 export { type Anchor, type Cardinality, type CmpOp, type Diagnostic, type ExecutionContext, type ExplainEmptyResult, type Filter, type ObservedType, type OgQueryHint, type PageRow, type ParsedQuery, type Query, type QueryPrintDialect, type QueryReport, type QueryResult, type QueryStatistics, type QueryTextDialect, type RegistryRow, type RegistrySnapshot, type Source, type Span, isLeafLike, macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect } from "./queryIr";
-export { type AggFn, type FriendlyPageMatchScope, type QueryDisplayDraft, VIEW_KINDS, type ViewKind, type ViewSettings, pageRowFieldValue } from "./queryView";
+export { type AggFn, type FriendlyPageMatchScope, type QueryDisplayDraft, VIEW_KINDS, type ViewKind, type ViewSettings, isQuerySheetFace, pageRowFieldValue, queryBlockFace } from "./queryView";
 export { type QueryAggFn, querySummary } from "./queryAggregate";
 export { effectiveTypeOf, registryRowFor } from "./queryPropertyType";
 export { type GroupChoice, addChild, builderRoot, filterChildren, groupSelected, groupWithPrevious, isDisabledAt, moveAcross, moveSibling, removeAt, replaceAt, setOp, toggleDisabledAt, unwrapAt, wrapAt } from "./queryTree";
@@ -15,3 +15,7 @@ export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMa
 export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMacroSupport";
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 export { noteQueryInput } from "./querySubscription";
+export { nextResultIndex } from "./resultNavigation";
+export { type SidebarQuery, sameSidebarQuery, sidebarQueryKey, validSidebarQuery } from "./sidebarQuery";
+export { type QueryRoutePatch, applyQueryRoutePatch, normalizeQueryPresentation } from "./queryRoutePatch";
+export { resultDrafts, retainResultDraft } from "./queryResultDrafts";

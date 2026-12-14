@@ -7,7 +7,7 @@
 import { createContext, createMemo, createSignal, useContext, type Accessor } from "solid-js";
 import type { CommentIndex } from "./commentIndex";
 import { formatForBlock, node, expandAncestors, threadRootOf } from "../document";
-import { groupCommentEntries, threadOrder } from "./commentGroups";
+import { groupCommentEntries } from "./commentGroups";
 import { focusCommentReply } from "./commentReplyFocus";
 import { revealCommentMargin } from "./commentMargin";
 import { editingId, endEdit } from "../editorController";
@@ -40,7 +40,7 @@ export function createCommentReview(index: CommentIndex, shown: Accessor<boolean
     return [parent, createMemo(() => groupCommentEntries(node(parent)?.raw ?? "",
       children().entries.filter(entry => shown() || !entry.resolved), formatForBlock(parent)))] as const;
   })));
-  const order = createMemo(() => [...parents().values()].flatMap(groups => threadOrder(groups())));
+  const order = createMemo(() => [...parents().values()].flatMap(groups => groups().flat()));
   const [current, setCurrent] = createSignal<string>();
   const rows = new Map<string, { row: HTMLElement; surface: string }>();
   const destination = (step: 1 | -1, from = current()) => {

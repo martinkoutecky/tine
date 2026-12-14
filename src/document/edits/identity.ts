@@ -1,5 +1,5 @@
 import { type BlockDto, type Format, type PageKind } from "../../types";
-import { authoredBlockClaims, doc, formatForBlock, pageByName, setDoc } from "../model";
+import { authoredBlockClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
@@ -10,7 +10,7 @@ import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../render/parse";
 
 export { existingBlockId } from "../../blockIdentity";
-import { blockDtoExternalId, existingBlockId } from "../../blockIdentity";
+import { blockDtoExternalId, existingBlockId, isBlockRefUuid, UUID_RE } from "../../blockIdentity";
 
 /** The identity other blocks and persisted UI state must use for a loaded node.
  * A freshly-created node keeps its transient `b…` store key for the whole live
@@ -78,7 +78,7 @@ function positionOf(roots: readonly string[], target: string): number[] | null {
  * `locator` is for a caller that read `ref.uuid` as a runtime key and nothing
  * else: only the live node under that key, on the ref's page, matches. */
 export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolean; locator?: boolean } = {}): string | null {
-  const owner = pageByName(ref.page);
+  const owner = loadedPage(ref.page);
   if (
     !owner
     || owner.kind !== ref.pageKind
@@ -171,7 +171,7 @@ export async function ensureBlockId(id: string): Promise<string | null> {
  * owner. The UUID can differ from the live store key until the page is reloaded. */
 export function blockRef(id: string): LoadedBlockRef {
   const n = doc.byId[id];
-  const owner = pageByName(n.page);
+  const owner = loadedPage(n.page);
   return {
     uuid: blockExternalId(id) ?? n.id,
     page: n.page,
@@ -180,14 +180,7 @@ export function blockRef(id: string): LoadedBlockRef {
   };
 }
 
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Whether a block reference's id can name a block at all. OG resolves `((id))`
- *  only when `parse-uuid` accepts the id; `(((uuid)))` parses as the id `(uuid`,
- *  which it shows as an invalid reference (GH #589). */
-export function isBlockRefUuid(id: string): boolean {
-  return UUID_RE.test(id);
-}
+export { UUID_RE, isBlockRefUuid };
 
 /** Stamp exactly `committed`, flush, and return the stamped id once it is on
  * disk. A block that already carries a different id resolves null. */
@@ -224,7 +217,7 @@ export function blockPositionRef<T extends LoadedBlockRef>(ref: T): T {
   if (!id || !node) return ref;
   const authored = existingBlockId(node.raw, formatForBlock(id));
   if (authored !== null) return authored === ref.uuid ? ref : { ...ref, uuid: authored };
-  const owner = pageByName(ref.page);
+  const owner = loadedPage(ref.page);
   const pos = owner ? positionOf(owner.roots, id) : null;
   return pos ? { ...ref, blockPos: pos } : ref;
 }

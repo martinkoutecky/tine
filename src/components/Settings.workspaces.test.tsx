@@ -6,7 +6,7 @@ import { App } from "../App";
 import { Settings } from "./Settings";
 import * as ui from "../ui";
 import * as ws from "../workspaces";
-import { buildPersistedSession } from "../session";
+import { buildPersistedSession } from "../navigation/session";
 import { mainPaneRouter } from "../navigation/router";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../keybindings";
 import { initNavSettings, setShowWorkspaces, showWorkspaces } from "../navSettings";

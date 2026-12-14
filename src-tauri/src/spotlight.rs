@@ -279,7 +279,7 @@ fn cut(text: String) -> String {
 
 /// The first non-empty block's visible text, whitespace collapsed, cut to
 /// [`EXCERPT_CHARS`].
-pub(crate) fn excerpt(document: &tine_core::doc::Document) -> String {
+pub(crate) fn excerpt(document: &tine_text::doc::Document) -> String {
     let first = first_excerpt(
         &document.roots,
         &|block| collapsed(block.visible_text()),
@@ -297,7 +297,7 @@ fn entry_with(name: &str, excerpt: String) -> Entry {
     }
 }
 
-pub(crate) fn entry(name: &str, document: &tine_core::doc::Document) -> Entry {
+pub(crate) fn entry(name: &str, document: &tine_text::doc::Document) -> Entry {
     entry_with(name, excerpt(document))
 }
 
@@ -307,7 +307,7 @@ pub(crate) fn entry_for_page(page: &tine_core::model::PageDto) -> Entry {
     let first = first_excerpt(
         &page.blocks,
         &|block| {
-            let mut doc = tine_core::doc::DocBlock::new(block.raw.clone());
+            let mut doc = tine_text::doc::DocBlock::new(block.raw.clone());
             doc.set_org(is_org);
             collapsed(doc.visible_text())
         },
@@ -508,8 +508,8 @@ fn pause_at(index: &Index, site: &'static str) {
 mod tests {
     use super::*;
 
-    fn document(markdown: &str) -> tine_core::doc::Document {
-        tine_core::doc::parse(markdown)
+    fn document(markdown: &str) -> tine_text::doc::Document {
+        tine_text::doc::parse(markdown)
     }
 
     #[test]

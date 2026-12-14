@@ -13,7 +13,7 @@ vi.hoisted(() => { globalThis.__TINE_PLATFORM__ = "android"; });
 vi.mock("../inputCapability", async (original) => ({
   ...(await original<typeof import("../inputCapability")>()), touchPrimary: () => true, touchCapable: () => true,
 }));
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { Block } from "../render/BlockView";
 import { closeContextMenu, closeSwitcher, openContextMenu, openPageContextMenu, openSwitcher, setRecentPages, setRightSidebar } from "../ui";

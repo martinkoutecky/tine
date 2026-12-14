@@ -50,7 +50,7 @@ impl PagePlan<'_> {
             let mut path = match if spelling_move {
                 self.spelled_path(&id)
             } else {
-                self.path(&id)
+                self.path(&id).map(WriteTarget::into_path)
             } {
                 Ok(path) => path,
                 Err(error) => {

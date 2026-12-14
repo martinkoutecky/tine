@@ -25,7 +25,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use tine_config::date::JournalDate;
-use tine_core::doc::{DocBlock, Document};
 use tine_core::model::{BlockDto, RefGroup};
 use tine_core::query::atom::ParseConfig;
 use tine_core::query::path_refs::{PathRefCounts, PathRefVisitor};
@@ -46,6 +45,7 @@ use tine_query::{
     parse_query_input, parse_query_text, resolve_for_execution, QueryDialect, QueryInput,
     ResolvedQuery,
 };
+use tine_text::doc::{DocBlock, Document};
 
 use super::eval::ref_classes::RefClasses;
 use super::eval::{self, CompiledLeaves, EvalCache, EvalCtx};

@@ -46,7 +46,7 @@ pub(crate) fn with_build_graph_text<T>(
     f(&graph, read_back(&graph, pages, refused)?, files)
 }
 
-fn documents(pages: &[CorpusPage]) -> Vec<(String, Arc<tine_core::doc::Document>)> {
+fn documents(pages: &[CorpusPage]) -> Vec<(String, Arc<tine_text::doc::Document>)> {
     pages
         .iter()
         .map(|page| (page.id.as_str().to_owned(), Arc::clone(&page.document)))

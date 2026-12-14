@@ -4,10 +4,10 @@
 // v2 session simply restores flat tabs. A bad link restores as a root; the
 // session is never refused over it.
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./session";
+import { applyParsedSession, buildPersistedSession, parsePersistedSession } from "./navigation/session";
 import { mainRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import type { PaneSnapshot, SerializedTab } from "./navigation/router";
-import { tabDepths } from "./tabTree";
+import { tabDepths } from "./navigation/tabTree";
 import { applySidebarSession } from "./ui";
 import { readFileSync } from "node:fs";
 

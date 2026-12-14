@@ -1,4 +1,4 @@
-import { blockWritable, collapseEpochOf, evictIfNeeded, node, pageByName, pinPageWhileDrafting, setCollapsedDeep, withUndoUnit } from "../document";
+import { blockWritable, collapseEpochOf, evictIfNeeded, node, loadedPage, pinPageWhileDrafting, setCollapsedDeep, withUndoUnit } from "../document";
 import { noticeChangedResults, resolveResultRow } from "../components/queryResultIdentity";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
@@ -54,7 +54,7 @@ export async function collapseQueryResults(groups: RefGroup[], collapsed: boolea
       const held = holds.get(group.page);
       if (held && held.path !== group.path) { holds.delete(group.page); held.release(); }
       const hold = () => { if (!holds.has(group.page)) holds.set(group.page, { path: group.path, release: pinPageWhileDrafting(() => group.page) }); };
-      if (!pageByName(group.page)) hold();
+      if (!loadedPage(group.page)) hold();
       if (!owner() || !await loadSourcePage({ page: group.page, pageKind: group.kind, path: group.path }, t("query-calm-fold-failed"))) return null;
       hold();
     }

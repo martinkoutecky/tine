@@ -61,13 +61,13 @@ fn stage(name: &'static str, start: Instant) -> Stage {
         elapsed_ms: start.elapsed().as_secs_f64() * 1000.,
     }
 }
-fn walk(blocks: &mut [tine_core::DocBlock], f: &impl Fn(&mut tine_core::DocBlock)) {
+fn walk(blocks: &mut [tine_text::DocBlock], f: &impl Fn(&mut tine_text::DocBlock)) {
     for block in blocks {
         f(block);
         walk(&mut block.children, f);
     }
 }
-fn count(blocks: &[tine_core::DocBlock]) -> usize {
+fn count(blocks: &[tine_text::DocBlock]) -> usize {
     blocks.iter().map(|b| 1 + count(&b.children)).sum()
 }
 
@@ -245,7 +245,7 @@ fn main() {
         let doc = std::sync::Arc::get_mut(&mut page.document).unwrap();
         raw_text_length += doc.pre_block.as_ref().map_or(0, String::len);
         drop(doc.pre_block.take());
-        fn clear_raw(blocks: &mut [tine_core::DocBlock], len: &mut usize) {
+        fn clear_raw(blocks: &mut [tine_text::DocBlock], len: &mut usize) {
             for block in blocks {
                 *len += block.raw().len();
                 block.set_raw("");
@@ -279,8 +279,8 @@ fn main() {
                 "store_indexes_caches_and_metadata": stores_indexes_caches,
                 "five_page_dtos": dto_bytes, "five_page_ipc_json_length": ipc_bytes,
                 "five_page_ipc_json_heap_capacity": ipc_heap_bytes },
-            "doc_block_inline_bytes": std::mem::size_of::<tine_core::DocBlock>(),
-            "projection_inline_bytes": std::mem::size_of::<tine_core::doc::BlockProjection>(),
+            "doc_block_inline_bytes": std::mem::size_of::<tine_text::DocBlock>(),
+            "projection_inline_bytes": std::mem::size_of::<tine_text::doc::BlockProjection>(),
         })
     );
 }

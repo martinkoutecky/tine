@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
 import { Block } from "../render/BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
 import * as resultActions from "../query/QueryResultTask";
 import { initParser } from "../render/parse";
@@ -22,7 +22,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../transientLayers";
 import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
 import { editingId, startEditing } from "../editorController";
-import { DRAG_SELECTION_CLASS } from "../dragSelectionGuard";
+import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 vi.mock("../document/host/wiring", () => new Proxy({}, {

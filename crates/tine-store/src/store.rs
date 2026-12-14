@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
-use tine_base::{clock::Instant, io_error::IoError};
+use tine_base::{clock::Instant, io_error::IoError, persistent::Map as SharedMap};
 
 use crate::model::{classify_legacy_trash_entry, trash_dir_kind, trash_root, TrashEntryKind};
 
@@ -56,7 +56,7 @@ use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
 use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Request, Resolved};
 
-use crate::model::{CheckedOpenError, Graph, ReadSnapshot};
+use crate::model::{persistent::EntryList, CheckedOpenError, Graph, ReadSnapshot};
 
 #[cfg(test)]
 pub(crate) type TestPause = Arc<(Mutex<(bool, bool)>, Condvar)>;
@@ -102,7 +102,7 @@ pub struct Store {
     #[cfg(test)]
     pub(crate) held_read_wait: Mutex<Option<std::time::Duration>>,
     pub(crate) graph: Arc<Graph>,
-    pub(crate) writer: Arc<Mutex<()>>,
+    writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     config_state: Arc<RwLock<ConfigState>>,
     journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
@@ -369,8 +369,6 @@ struct FeedState {
     closed: bool,
 }
 
-use crate::model::persistent::{EntryList, Map as SharedMap};
-
 struct Snapshot {
     graph: Arc<ReadSnapshot>,
     rev: GraphRev,
@@ -392,6 +390,7 @@ struct Snapshot {
 }
 
 mod answer_changes;
+pub use answer_changes::GraphAnswers;
 mod asset_inventory;
 // Unix only: the fixture is a FIFO.
 #[cfg(all(test, unix))]
@@ -435,6 +434,8 @@ mod page_lookup;
 #[cfg(test)]
 mod page_open_tests;
 mod page_read;
+mod page_refusal;
+pub use page_refusal::PageRefusal;
 mod plan_view;
 pub use plan_view::PlanView;
 #[cfg(test)]
@@ -446,6 +447,8 @@ mod snapshot;
 use snapshot::PublishedObservations;
 mod apply;
 pub(crate) use apply::Landing;
+mod writing;
+pub(crate) use writing::{NoSection, Writing};
 
 /// Selection for the existing corpus read. Block candidates are a superset:
 /// verify the desired block predicate inside the returned parsed documents.
@@ -876,15 +879,13 @@ fn trash_entry_bytes(path: &std::path::Path) -> std::io::Result<u64> {
 }
 
 fn remove_trash_entry_counted(
-    path: &Path,
+    path: &crate::model::WriteTarget,
     removed_bytes: &mut u64,
-    remove_file: &mut impl FnMut(&Path) -> std::io::Result<()>,
+    remove_file: &mut impl FnMut(&crate::model::WriteTarget) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(path);
     // Post-order with an explicit stack: a directory is removed after its
     // children, and depth costs heap, not stack (I-22).
-    let mut pending = vec![(path.to_path_buf(), false)];
+    let mut pending = vec![(path.clone(), false)];
     while let Some((path, emptied)) = pending.pop() {
         if emptied {
             crate::model::remove_graph_dir(&path)?;
@@ -894,7 +895,7 @@ fn remove_trash_entry_counted(
         if metadata.is_dir() {
             pending.push((path.clone(), true));
             for child in fs::read_dir(&path)? {
-                pending.push((child?.path(), false));
+                pending.push((path.below(child?.file_name()), false));
             }
         } else {
             remove_file(&path)?;
@@ -1010,10 +1011,9 @@ impl Store {
                 "Choose a non-empty graph name without path separators, control characters or <>:\"/\\|?*. Names cannot be . or .., end with a dot or space, or use a Windows device name (CON, NUL, COM1, etc.).")));
         }
         let root = crate::path_identity::new_graph_root(parent, destination)?;
-        #[cfg(test)]
-        crate::model::checked_write_target(parent, &root, "new graph parent", None)
+        let new_root = crate::model::checked_write_target(parent, &root, "new graph parent", None)
             .map_err(|error| failed(&root, error))?;
-        match crate::model::create_graph_dir(&root) {
+        match crate::model::create_graph_dir(&new_root) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 let metadata = fs::symlink_metadata(&root).map_err(|error| failed(&root, error))?;
@@ -1032,7 +1032,7 @@ impl Store {
             Err(error) => return Err(failed(&root, error)),
         }
         for area in ["logseq", "pages", "journals", "assets"] {
-            let dir = root.join(area);
+            let dir = new_root.below(area);
             crate::model::create_graph_dir(&dir).map_err(|error| failed(&dir, error))?;
         }
         let config = root.join("logseq/config.edn");
@@ -1042,7 +1042,7 @@ impl Store {
         let config_bytes = supplied_config
             .map(|(_, _, bytes)| bytes.as_slice())
             .unwrap_or(tine_config::NEW_GRAPH_CONFIG_EDN.as_bytes());
-        crate::model::checked_write_target(&root, &config, "new graph root", None)
+        let config = crate::model::checked_write_target(&root, &config, "new graph root", None)
             .map_err(|error| failed(&config, error))?;
         crate::model::atomic_write_new(&config, config_bytes)
             .map_err(|error| failed(&config, error))?;
@@ -1075,14 +1075,11 @@ impl Store {
                 }
             };
             let path = base.join(rel);
-            crate::model::checked_write_target(&root, &path, "new graph root", None)
+            let path = crate::model::checked_write_target(&root, &path, "new graph root", None)
                 .map_err(|error| failed(&path, error))?;
-            if let Some(parent) = path.parent() {
-                #[cfg(test)]
-                crate::model::checked_write_target(&root, parent, "new graph root", None)
-                    .map_err(|error| failed(parent, error))?;
-                crate::model::create_graph_dir_all(parent)
-                    .map_err(|error| failed(parent, error))?;
+            if let Some(parent) = path.folder() {
+                crate::model::create_graph_dir_all(&parent)
+                    .map_err(|error| failed(&parent, error))?;
             }
             crate::model::atomic_write_new(&path, bytes).map_err(|error| failed(&path, error))?;
         }
@@ -1650,11 +1647,12 @@ impl Store {
             return Err((StoreError::Closed, 0, 0));
         }
         let trash = trash_root(&self.graph.root);
-        self.graph
+        let trash = self
+            .graph
             .ensure_write_target(&trash)
             .map_err(|error| (StoreError::from_io(error), 0, 0))?;
         let mut removed = (0, 0);
-        let entries = match fs::read_dir(trash) {
+        let entries = match fs::read_dir(&trash) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(removed),
             Err(error) => return Err((StoreError::from_io(error), 0, 0)),
@@ -1665,23 +1663,25 @@ impl Store {
             let file_type = entry
                 .file_type()
                 .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
+            let path = trash.below(entry.file_name());
             if file_type.is_dir() {
-                if trash_dir_kind(&entry.path()) != Some(TrashEntryKind::Asset) {
+                if trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
                     continue;
                 }
-                let assets = fs::read_dir(entry.path())
+                let assets = fs::read_dir(&path)
                     .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
                 for asset in assets {
                     let asset = asset
                         .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
-                    remove_trash_entry_counted(&asset.path(), &mut removed.1, &mut |path| {
+                    let asset = path.below(asset.file_name());
+                    remove_trash_entry_counted(&asset, &mut removed.1, &mut |path| {
                         crate::model::remove_graph_file(path)
                     })
                     .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
                     removed.0 += 1;
                 }
             } else if classify_legacy_trash_entry(
-                &entry.path(),
+                &path,
                 file_type,
                 &self.graph.current_journal_format(),
             ) == TrashEntryKind::Asset
@@ -1690,7 +1690,7 @@ impl Store {
                     .metadata()
                     .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?
                     .len();
-                crate::model::remove_graph_file(&entry.path())
+                crate::model::remove_graph_file(&path)
                     .map_err(|error| (StoreError::from_io(error), removed.0, removed.1))?;
                 removed.0 += 1;
                 removed.1 += bytes;
@@ -4662,7 +4662,7 @@ mod rev5_tests {
         fs::write(dir.join("two"), b"def").unwrap();
         let mut bytes = 0;
         let mut calls = 0;
-        crate::model::checked_write_target(&dir, &dir, "purge fixture", None).unwrap();
+        let dir = crate::model::checked_write_target(&dir, &dir, "purge fixture", None).unwrap();
         let failure = remove_trash_entry_counted(&dir, &mut bytes, &mut |path| {
             calls += 1;
             if calls == 2 {

@@ -135,7 +135,12 @@ enum NamespaceMove {
 }
 
 fn rename_empty_target(old: &Path, new: &Path, drafts: bool) -> io::Result<NamespaceMove> {
-    rename_empty_target_with_sync(old, new, drafts, crate::device_io::sync_private_directory)
+    rename_empty_target_with_sync(
+        old,
+        new,
+        drafts,
+        tine_files::directory_durability::sync_private_directory,
+    )
 }
 
 fn rename_empty_target_with_sync(

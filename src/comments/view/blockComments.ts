@@ -16,7 +16,7 @@ import { editingId } from "../../editorController";
 import { createCommentChildren, createCommentIndexFor, type CommentIndex } from "../commentIndex";
 import { NO_COMMENT_CHILDREN } from "../commentChildren";
 import { createQuoteCoverage } from "../../render/quoteHighlight";
-import { datedThreadRoot, hasMessageDate } from "../../document";
+import { commentBodyChildren, datedThreadRoot, hasMessageDate } from "../../document";
 export { commentEditorHide } from "../../text";
 
 interface CommentNode { id: string; raw: string; parent: string | null; children: readonly string[] }
@@ -151,7 +151,7 @@ function parentMarginOutline(node: () => CommentNode, fmt: () => "md" | "org", s
   const outlineChildren = createMemo(() => {
     const n = node();
     if (!n) return [];
-    if (datedThreadRoot(n.id)) return n.children.filter(id => !hasMessageDate(id));
+    if (datedThreadRoot(n.id)) return commentBodyChildren(n.id);
     if (!comments().entries.length) return n.children;
     if (main() || commentMarginHidden()) return n.children.filter(id => id === heldBody() || !comments().has(id));
     // Replies retain file pre-order, even when a hand-nested reply has a quote.

@@ -220,7 +220,7 @@ pub(crate) fn trash_identical_copies(
     }
     match tine_pagehost::conflicts::trash_identical_sync_copies(&slot.store, &slot.conflict_queue) {
         Ok(trashed) if !trashed.is_empty() => {
-            let _ = app.emit_to(label, "conflicts-changed", ());
+            let _ = app.emit_to(label, crate::event_surface::CONFLICTS_CHANGED, ());
         }
         Ok(_) => {}
         Err(error) => crate::debug::diag_private("conflict-refresh-failed", error.to_string()),

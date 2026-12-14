@@ -30,7 +30,7 @@ use tine_names::Request;
 
 use crate::model::{TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL};
 use crate::{Refusal, Why};
-use tine_core::doc::TEST_PROJECTION_PANIC_SENTINEL;
+use tine_text::doc::TEST_PROJECTION_PANIC_SENTINEL;
 
 pub(super) fn graph_with_bad_page(tag: &str, bad: &str, fillers: usize) -> PathBuf {
     let root = crate::test_support::fresh_dir(&format!("tine-load-panic-{tag}-"));
@@ -1001,7 +1001,7 @@ fn a_failed_patch_restores_its_pending_rows_for_recovery() {
 
 /// The page cache's document for `rel`, for identity comparison: the same
 /// `Arc` afterwards means that page was neither re-read nor re-parsed.
-pub(super) fn cached_doc(store: &Store, rel: &str) -> Arc<tine_core::doc::Document> {
+pub(super) fn cached_doc(store: &Store, rel: &str) -> Arc<tine_text::doc::Document> {
     let pages = store
         .graph
         .peek_pages()
@@ -1019,7 +1019,7 @@ fn assert_only_filler_00_lost(
     store: &Arc<Store>,
     root: &Path,
     tag: &str,
-    others: &[(&str, Arc<tine_core::doc::Document>)],
+    others: &[(&str, Arc<tine_text::doc::Document>)],
 ) {
     let view = store.whole_graph().unwrap();
     assert_eq!(
@@ -1071,7 +1071,7 @@ pub(super) fn ready_graph_without_watcher(tag: &str) -> (PathBuf, Arc<Store>) {
     (root, store)
 }
 
-pub(super) fn others_cached(store: &Store) -> Vec<(&'static str, Arc<tine_core::doc::Document>)> {
+pub(super) fn others_cached(store: &Store) -> Vec<(&'static str, Arc<tine_text::doc::Document>)> {
     ["pages/Good.md", "pages/Target.md", "pages/Filler 01.md"]
         .map(|rel| (rel, cached_doc(store, rel)))
         .to_vec()
@@ -1378,7 +1378,7 @@ fn assert_only_the_journal_lost(
     store: &Arc<Store>,
     root: &Path,
     tag: &str,
-    others: &[(&str, Arc<tine_core::doc::Document>)],
+    others: &[(&str, Arc<tine_text::doc::Document>)],
 ) {
     let view = store.whole_graph().unwrap_or_else(|error| {
         panic!("{tag}: one bad journal must not fail the graph: {error:?}")

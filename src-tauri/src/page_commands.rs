@@ -50,6 +50,13 @@ pub(crate) fn log_edit_kinds(page: &str, kinds: &[EditKind]) {
     }
 }
 
+const PAGE_MAIL: &str = "page-mail";
+
+#[cfg(test)]
+pub(crate) fn page_mail_event_signature() -> tine_interface::EventSig {
+    tine_interface::EventSig::new::<PageMail>(PAGE_MAIL, Some("onPageMail"))
+}
+
 /// Where page mail goes: the window that owns the binding (`label`). An
 /// adopting window retargets it (`PageHost::retarget`, S2).
 pub(crate) fn page_mail_sink(
@@ -58,7 +65,7 @@ pub(crate) fn page_mail_sink(
 ) -> impl FnMut(PageMail) + Send + 'static {
     use tauri::Emitter;
     move |mail| {
-        let _ = app.emit_to(label.as_str(), "page-mail", mail);
+        let _ = app.emit_to(label.as_str(), PAGE_MAIL, mail);
     }
 }
 
@@ -439,10 +446,56 @@ mod wire_tests {
 
     #[test]
     fn publication_replies_keep_their_json_forms() {
+        let root = tempfile::tempdir().unwrap();
+        let app = tempfile::tempdir().unwrap();
+        let path = "pages/a.md";
+        std::fs::create_dir(root.path().join("pages")).unwrap();
+        std::fs::write(root.path().join(path), "- before\n").unwrap();
+        let store = std::sync::Arc::new(
+            tine_store::Store::open(root.path(), Default::default())
+                .unwrap()
+                .0,
+        );
+        let host = PageHost::start_for_tests(&store, app.path()).unwrap();
+        let page = PageId::from(path);
+        let binding = serde_json::to_value(host.window_reloaded()).unwrap();
+        let session = binding["session"].as_u64().unwrap();
+        let request = binding["nextId"].as_u64().unwrap();
+        let opened =
+            serde_json::to_value(host.open(session, request, &page, "a").unwrap()).unwrap();
+        let key = opened["key"].as_str().unwrap();
+        let version = host.read(&page).unwrap().revision.unwrap().1;
+        let mut dto = store.page(&page).unwrap().doc;
+        dto.blocks[0].raw = "after".into();
+        host.submit(
+            session,
+            request + 1,
+            key,
+            &dto,
+            version,
+            None,
+            &[EditKind::ReplacePage],
+        )
+        .unwrap();
+        let (operation, revisions, stuck) =
+            host.wait_published(session, &[(key.into(), version + 1, None)], PAGE_WAIT_BOUND);
+        assert_eq!(operation, PageOperation::Applied, "{stuck:?}");
+        assert!(stuck.is_empty());
+        let published = serde_json::json!([{
+            "key": key,
+            "path": path,
+            "rev": "9e1c11ae4509e2a8",
+            "version": version + 1,
+        }])
+        .to_string();
         for (reply, bytes) in [
             (None, "null"),
             (Some(PublishedWait::Unavailable), "false"),
             (Some(PublishedWait::Published(vec![])), "[]"),
+            (
+                Some(PublishedWait::Published(revisions)),
+                published.as_str(),
+            ),
             (
                 Some(PublishedWait::Refused {
                     refused: vec!["pages/a.md".into()],

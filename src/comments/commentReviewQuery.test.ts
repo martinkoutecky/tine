@@ -2,7 +2,7 @@
 // survives the session restore path without disturbing an older or newer reader.
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPersistedSession, parsePersistedSession } from "../session";
+import { buildPersistedSession, parsePersistedSession } from "../navigation/session";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { resetWorkspacesForTest } from "../workspaces";
 import { applySidebarSession, rightSidebar, rightSidebarOpen, setRightSidebar, sidebarItemKey, type SidebarItem, type SidebarQuery } from "../ui";

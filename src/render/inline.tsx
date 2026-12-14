@@ -15,10 +15,9 @@ export { expandTemplate } from "./expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { assetRelPath, extOf, mediaKind } from "../media";
-import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { assetRelPath, isOgOrgPageRefImageTarget, isPdfTarget, mediaKind } from "../media";
+import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
-import { openJournalDay } from "../journalsNavigation";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
 import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
@@ -63,6 +62,7 @@ import { CopyButton } from "./CopyButton";
 export { CopyButton } from "./CopyButton";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
+import { isBlockRefSyntax } from "../blockIdentity";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
@@ -141,27 +141,11 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   );
 }
 
-// OG @ 6e7afa8eb: `show-link?` accepts Org local assets (`^[./]*assets`) or a
-// media extension (components/block.cljs:989-1011; graph_parser/config.cljs:18-21;
-// graph_parser/config.cljs:66-68; frontend/config.cljs:116-127). Its Page_ref
-// branch deliberately keeps only pdf/mp4/ogg/webm out of image-link
-// (components/block.cljs:1135-1159). Keep the original extension sets and the
-// query/fragment-at-end rule instead of treating every Page_ref as an image.
-const OG_ORG_PAGE_REF_MEDIA_SUFFIX = /\.(?:gif|svg|jpeg|ico|png|jpg|bmp|webp|mp3|ogg|mpeg|wav|m4a|flac|wma|aac|mp4|webm|mov|flv|avi|mkv)(?:\?[^#]*)?(?:#.*)?$/i;
-const OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS = new Set(["pdf", "mp4", "ogg", "webm"]);
-
 /** OG `search-link-cp` (block.cljs:1082-1101): Org `[[Page][label]]` and Markdown
  * `[label](Page)` parse as a bare search target, and a target without a `.` is a
  * page reference, unless it is blank, an anchor (`#x`, `*x`) or a block ref. */
-function searchTargetIsPage(v: string): boolean {
-  if (!v.trim() || v[0] === "#" || (v[0] === "*" && v[v.length - 1] !== "*") || v.includes(".")) return false;
-  return !/^\(\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)\)$/i.test(v);
-}
-
-function isOgOrgPageRefImageTarget(target: string): boolean {
-  const isLocalAsset = /^[./]*assets/.test(target);
-  return (isLocalAsset || OG_ORG_PAGE_REF_MEDIA_SUFFIX.test(target))
-    && !OG_ORG_PAGE_REF_IMAGE_EXCLUSIONS.has(extOf(target));
+function isBareSearchTarget(v: string): boolean {
+  return !!v.trim() && v[0] !== "#" && (v[0] !== "*" || v.endsWith("*")) && !v.includes(".");
 }
 
 /** Render a parsed inline run (lsdoc `Inline[]`) to interactive DOM. */
@@ -432,7 +416,8 @@ function renderLink(
   const orgImage = url.type === "page_ref" && format === "org" && isOgOrgPageRefImageTarget(url.v);
   const searchDecision = url.type === "search" ? anchorDecision(url.v) : undefined;
   if ((url.type === "page_ref" && !orgImage)
-      || (url.type === "search" && searchDecision && isSchemeLess(searchDecision) && searchTargetIsPage(url.v))) {
+      || (url.type === "search" && searchDecision && isSchemeLess(searchDecision)
+        && isBareSearchTarget(url.v) && !isBlockRefSyntax(url.v))) {
     // OG `page-reference` brackets a labelled link like a bare one (GH #966).
     const alias = s.label && s.label.length
       ? <PageReferenceLabel>{renderInlines(s.label, blockId, spanMode, macroExpansion, format)}</PageReferenceLabel>
@@ -463,7 +448,7 @@ function renderLink(
       return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
     }
   }
-  const pdf = /\.pdf$/i.test(dest);
+  const pdf = isPdfTarget(dest);
   const assetPdf = relative && pdf && fileTarget?.kind !== "outside";
   if (s.image && (relative || web)) {
     const { width, height } = parseImageMetaBrace(s.metadata);

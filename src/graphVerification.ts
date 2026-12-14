@@ -3,12 +3,6 @@
 // report is pasted text: unsafe paths, bad digests and duplicates are refused.
 export type { GraphVerificationReport } from "./ipc.gen";
 
-export interface GraphVerificationProgress {
-  operationId: string;
-  processed: number;
-  total: number;
-}
-
 export interface GraphVerificationFile {
   path: string;
   length: number;

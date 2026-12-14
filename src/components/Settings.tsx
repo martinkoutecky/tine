@@ -6,16 +6,13 @@ import { Rich } from "../i18n/Rich";
 import { codeWrapping, changeCodeWrapping } from "../codeDisplay";
 import { stickyParents, changeStickyParents } from "../stickyParents";
 import { graphConfigUnreadable } from "../graphConfig";
-import { JournalTemplateField } from "./JournalTemplateField";
+import { AboutTab, ContentWidthFields, DiagnosticsTab, GitAutocommitSetting, HomePageSetting, JournalFilenamePanel, JournalTemplateField } from "../render/settingsViews";
+import { ConflictFileRow } from "../render";
 import { For, Show, Suspense, createEffect, createMemo, createResource, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { DiagnosticsTab } from "./DiagnosticsTab";
 import { PluginsTab } from "../plugins/settingsViews";
 import { QuickShareSettings } from "../references/settingsViews";
-import { AboutTab } from "./AboutTab";
 import { platformKind } from "../platform";
 import { primeQuickShareGate, quickShareOffered } from "../quickShareGate";
-import { JournalFilenamePanel } from "./JournalFilenamePanel";
-import { ConflictFileRow } from "./JournalConflictFileRow";
 import { AnnotationVisibilitySettings } from "./AnnotationVisibilitySettings";
 import { settingsOpen, closeSettings, settingsTabRequest, clearSettingsTabRequest, workflow, changeWorkflow, timetrackingEnabled, changeTimetrackingEnabled, showBrackets, changeShowBrackets, changePreferredFormat, shortcutOverrides, setShortcutOverride, resetShortcutOverride, accentColor, changeAccent, wideMode, toggleWideMode, documentMode, toggleDocumentMode, docModeEnterForNewBlock, changeDocModeEnterForNewBlock, logicalOutdenting, changeLogicalOutdenting, typographyMode, setTypographyMode, autoPairing, setAutoPairing, dimInFocus, setDimInFocus, changeStartOfWeek, carryKeepsContext, setCarryKeepsContext, carryHeader, setCarryHeader, carryDays, setCarryDays, showCarryButtons, setShowCarryButtons, agendaDaysBack, setAgendaDaysBack, agendaDaysAheadInEffect, setAgendaDaysAhead, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, type SettingsTabId } from "../ui";
 import { changeJournalTitleFormat } from "../graph";
@@ -64,18 +61,14 @@ import { detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand } f
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
 import { commandDefaults } from "../keybindings";
-import { eventToBindingString, setKeybindingsSuspended } from "../actions";
-import { bindingAlternatives, shortcutValue } from "../shortcutBindings";
+import { eventToBindingString, bindingAlternatives, shortcutValue, setKeybindingsSuspended } from "../actions";
 import { ShortcutsSettingsPane } from "./HelpShortcuts";
 import { Field, Toggle, settingLabel, settingAttributes, settingDescription, settingHint } from "./settingsField";
 import { TraySettings } from "./TraySettings";
 import { AlwaysAskSetting } from "./AlwaysAskSetting";
-import { ContentWidthFields } from "./ContentWidthFields";
 import { QueryExportLimitSetting } from "../query/QueryExportLimitSetting";
-import { GitAutocommitSetting } from "./GitAutocommitSetting";
 import { SeenSettings } from "./SeenSettings";
 import { GraphPublish } from "../references/settingsViews";
-import { HomePageSetting } from "./HomePageSetting";
 import { LanguageSetting } from "./LanguageSetting";
 import { CommentNameSetting } from "../comments/settingsViews";
 import { LinkSchemeSettings } from "./LinkSchemeSettings";
@@ -949,7 +942,7 @@ function JournalsTab(props: { search: string }): JSX.Element {
         <Show when={graphMeta()?.journal_title_format_refusal}>
           {(reason) => <div class="config-diagnostic" role="status">{t("journal-title-format-refused", { reason: reason(), format: graphConfig().journal_page_title_format })}</div>}
         </Show>
-        <For each={graphMeta()?.journal_config_diagnostics ?? []}>
+        <For each={graphConfig().journal_config_diagnostics}>
           {(message) => <div class="config-diagnostic" role="status">{t("journal-config-diagnostic", { message })}</div>}
         </For>
       </Field>

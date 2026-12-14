@@ -1,9 +1,7 @@
 import { msg, t } from "./i18n";
 import { render } from "solid-js/web";
 import { App } from "./App";
-import "./session";
-import { installWorkspaceWindowSession } from "./session";
-import { restoreSession } from "./navigation";
+import { installWorkspaceWindowSession, restoreSession } from "./navigation";
 import { initParser } from "./render/parse";
 import { applyTheme, applyAccent } from "./ui";
 import { pushToast } from "./toasts";
@@ -30,10 +28,8 @@ import "./lsShimInstall";
 import { installSystemInsetOwner } from "./systemInsets";
 import { installPlatformAttribute } from "./nativeChrome";
 import { installEditableEmojiPlatform } from "./editableEmoji";
-import { installTextareaPrimarySelectionGuard } from "./textareaPrimarySelection";
-import { installMiddleClickPasteGuard } from "./middleClickPaste";
 import { installRenderStallMonitor } from "./renderStalls";
-import { textFieldOf } from "./actions";
+import { textFieldOf, installTextareaPrimarySelectionGuard, installMiddleClickPasteGuard } from "./actions";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
 import "./styles/settingsRows.css"; // right after app.css: its Settings row primitives, split out

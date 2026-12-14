@@ -2,18 +2,27 @@ import type { BlockDto, Format } from "./types";
 import { blockRegions, type BlockIdentityFacts } from "./render/parse";
 import { knownIdentityAbsent } from "./render/facets";
 
-/**
- * The durable identity shipped by the backend for a block result. The DTO's
- * `id` remains the live/runtime identity; its authored `id` property is what
- * persisted references and routes must carry.
- */
-export function blockDtoExternalId(block: Pick<BlockDto, "id" | "properties">): string {
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isBlockRefUuid(id: string): boolean {
+  return UUID_RE.test(id);
+}
+
+export function isBlockRefSyntax(text: string): boolean {
+  return text.length === 40 && text.startsWith("((") && text.endsWith("))") && UUID_RE.test(text.slice(2, -2));
+}
+
+export function blockDtoAuthoredId(block: Pick<BlockDto, "properties">): string | null {
   for (const [key, value] of block.properties ?? []) {
     if (key.trim().toLowerCase() !== "id") continue;
     const authored = value.trim();
     if (authored) return authored;
   }
-  return block.id;
+  return null;
+}
+
+export function blockDtoExternalId(block: Pick<BlockDto, "id" | "properties">): string {
+  return blockDtoAuthoredId(block) ?? block.id;
 }
 
 /** The block's existing durable `id` — a markdown `id:: <uuid>` trailer or an

@@ -571,7 +571,6 @@ fn m2_finding_c1_replaced_root_between_directory_plan_and_finish() {
     let binding = tine_files::root_binding::RootBinding::new(&root);
     let target = root.join("pages/sub");
     crate::model::checked_write_target(&root, &target, "graph root", Some(&binding)).unwrap();
-    crate::model::assert_checked_target(&target);
     let mut creation =
         tine_files::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
     std::fs::rename(&root, temp.path().join("detached")).unwrap();
@@ -595,7 +594,6 @@ fn m2_finding_c2_symlink_between_directory_plan_and_finish() {
     let binding = tine_files::root_binding::RootBinding::new(&root);
     let target = root.join("pages/sub/deep");
     crate::model::checked_write_target(&root, &target, "graph root", Some(&binding)).unwrap();
-    crate::model::assert_checked_target(&target);
     let mut creation =
         tine_files::directory_durability::DirectoryCreation::new(&target, &root).unwrap();
     std::fs::rename(root.join("pages"), temp.path().join("detached-pages")).unwrap();

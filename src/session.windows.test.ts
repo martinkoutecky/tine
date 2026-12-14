@@ -12,7 +12,7 @@ import {
   type ParsedWindow,
   type PersistedSession,
   type WindowGeometry,
-} from "./session";
+} from "./navigation/session";
 import { applySidebarSession } from "./ui";
 import { createWindowLayout, dropWindowLayout, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
@@ -127,11 +127,13 @@ describe("workspace windows in the session (P6)", () => {
 
   it("listens for the event names the native side emits", () => {
     const rust = readFileSync(path.join(__dirname, "..", "src-tauri", "src", "workspace_windows.rs"), "utf8");
+    const registry = readFileSync(path.join(__dirname, "..", "src-tauri", "src", "event_surface.rs"), "utf8");
     const js = readFileSync(path.join(__dirname, "workspaceWindows.ts"), "utf8");
-    for (const constant of ["CLOSE_REQUESTED_EVENT", "DESTROYED_EVENT"]) {
-      const name = new RegExp(`pub\\(crate\\) const ${constant}: &str = "([^"]+)";`).exec(rust)?.[1];
+    for (const constant of ["WORKSPACE_WINDOW_CLOSE_REQUESTED", "WORKSPACE_WINDOW_DESTROYED"]) {
+      const name = new RegExp(`\\b${constant}: String = "([^"]+)"`).exec(registry)?.[1];
       expect(name, constant).toBeTruthy();
-      expect(js).toContain(`listen<string>("${name}"`);
+      expect(rust).toContain(`emit_to(opener, ${constant}, label)`);
+      expect(js).toContain(`listen("${name}"`);
     }
   });
 });

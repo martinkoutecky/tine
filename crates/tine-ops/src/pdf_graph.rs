@@ -157,7 +157,7 @@ fn format(id: &PageId) -> Format {
     Format::from_path(id.as_str().as_ref())
 }
 
-fn dto(id: &PageId, name: &str, doc: &tine_core::doc::Document) -> PageDto {
+fn dto(id: &PageId, name: &str, doc: &tine_text::doc::Document) -> PageDto {
     let mut doc = doc.clone();
     tine_core::projection::assign_doc_runtime_ids(&mut doc.roots, id.as_str());
     PageDto {
@@ -491,7 +491,7 @@ fn annotation(store: &Store, name: &str, old_name: &str, migrate: bool) -> io::R
     if format(&annotation.page) == Format::Org
         && annotation
             .prior()
-            .is_some_and(|raw| !tine_core::org::org_editable(raw))
+            .is_some_and(|raw| !tine_text::org::org_editable(raw))
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
@@ -512,7 +512,7 @@ fn annotation_dto(
     let fmt = format(&annotation.page);
     let prior = annotation
         .prior()
-        .map(|raw| tine_core::doc::parse_page(fmt, raw, false).0);
+        .map(|raw| tine_text::doc::parse_page(fmt, raw, false).0);
     let doc = pdf::merge_hls_page_for_format(
         prior.as_ref(),
         pdf_name,

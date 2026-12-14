@@ -25,6 +25,7 @@ import type {
 } from "../query/queryIr";
 import type { ViewSettings } from "../query";
 import type { RefGroup } from "../types";
+import { wireBlockFixture } from "./wireFixtures";
 
 /** One declared reading: the form, the opaque options map, and which source
  *  variant the engine recognised. */
@@ -130,7 +131,7 @@ export function backendReadsQueries(readings: Record<string, QueryReading>): voi
 export function blockRunResult(groups: RefGroup[], report?: Partial<QueryReport>): QueryResult {
   return {
     anchor: "block",
-    groups,
+    groups: groups.map(group => ({ ...group, blocks: group.blocks.map(wireBlockFixture) })),
     diagnostics: [],
     report: { ran: [], ignored: [], supported: true, ...report },
     total: groups.reduce((sum, group) => sum + group.blocks.length, 0),

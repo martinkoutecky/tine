@@ -1,7 +1,7 @@
 import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, pageByName, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
 import { renderedBlockText, type RenderedTextOptions } from "./render/renderedText";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
@@ -57,7 +57,7 @@ const FIND_REFERENCES_SELECTOR = `[${FIND_REFERENCES_ATTR}]`;
 function countsAsFindContent(element: HTMLElement): boolean {
   if (element.closest(FIND_REFERENCES_SELECTOR)) return false;
   const day = element.closest<HTMLElement>("[data-feed-day]")?.dataset.feedDay;
-  return day === undefined || !!pageByName(day);
+  return day === undefined || !!loadedPage(day);
 }
 
 interface RenderedTextCacheEntry {
@@ -273,7 +273,7 @@ export const inPageFindPendingHosts = state.pendingHosts.count;
  * Find walks loaded roots only and never reads an unloaded day. */
 export function inPageFindRetiredDays(): number {
   if (!layoutPaneIds(visibleLayoutNode()).some(id => paneRouter(id).route().kind === "journals")) return 0;
-  return feedNames().reduce((count, name) => count + (pageByName(name) ? 0 : 1), 0);
+  return feedNames().reduce((count, name) => count + (loadedPage(name) ? 0 : 1), 0);
 }
 
 export type InPageFindReferenceKind = "linked" | "unlinked" | "block";
@@ -401,7 +401,7 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
   const scopes: { id: string; roots: readonly string[]; format: Format }[] = [];
   for (const id of layoutPaneIds(visibleLayoutNode())) {
     const r = paneRouter(id).route();
-    const pages = r.kind === "journals" ? mainPages() : r.kind === "page" ? [pageByName(r.name)].filter((p) => !!p) : [];
+    const pages = r.kind === "journals" ? mainPages() : r.kind === "page" ? [loadedPage(r.name)].filter((p) => !!p) : [];
     for (const page of pages) {
       const root = r.kind === "page" && r.block ? resolveBlockRef({ uuid: r.block, page: r.name, pageKind: r.pageKind, path: r.path }, { navigation: true }) : null;
       scopes.push({ id, roots: root ? [root] : page.roots, format: page.format });
@@ -415,7 +415,7 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
     if (!findScopeElement(id)) continue;
     // A review query shows result rows, not an outline: it opts them in by surface id, like Search.
     if (item.kind === "query") { scopes.push({ id, roots: [], format: "md" }); continue; }
-    const page = pageByName(item.kind === "page" ? item.name : item.page);
+    const page = loadedPage(item.kind === "page" ? item.name : item.page);
     if (!page || (item.path && page.id !== item.path)) continue;
     const root = item.kind === "block" ? resolveBlockRef(item, { navigation: true }) : null;
     scopes.push({ id, roots: item.kind === "block" ? root ? [root] : [] : page.roots, format: page.format });

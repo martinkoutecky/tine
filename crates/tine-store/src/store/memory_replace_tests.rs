@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tine_core::doc::page_parse_calls;
 use tine_names::Request;
 use tine_names::{FileId, PageId, PageKind};
+use tine_text::doc::page_parse_calls;
 
 pub(super) type Files = BTreeMap<String, Vec<u8>>;
 

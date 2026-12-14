@@ -4,10 +4,10 @@
 //! meaning for IR and Friendly rows (`query_plan`) lives here too (I-12).
 
 use tine_config::date::JournalDate;
-use tine_core::doc::DocBlock;
 use tine_core::query::statistics::StatisticsFold;
 use tine_names::{PageEntry, PageKind};
 use tine_query::sort::{lexical_property_sort_text, SortDecor};
+use tine_text::doc::DocBlock;
 use tine_text::property_keys::fold_property_key;
 
 /// Preserve OG's pulled attribute types for an advanced result transform.
@@ -30,7 +30,7 @@ pub(super) fn advanced_sort_row(
 /// other page by the mtime captured with the page table; oldest when unknown.
 pub(super) fn recency(
     entry: &PageEntry,
-    mtimes: &crate::model::persistent::Map<String, std::time::SystemTime>,
+    mtimes: &tine_base::persistent::Map<String, std::time::SystemTime>,
 ) -> i64 {
     if let Some(day) = entry.date_key {
         return JournalDate::from_ordinal(day).to_days() * 86_400;

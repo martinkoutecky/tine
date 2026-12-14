@@ -22,14 +22,14 @@ use std::io;
 use crate::sync_diff::{self, SyncConflictDiff};
 use sha2::{Digest, Sha256};
 use tine_base::format::Format;
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_core::projection::page_dto_document;
 use tine_names::FileId;
 use tine_store::{FileRev, Store};
+use tine_text::doc::Document;
 
 use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused, read_text};
-use tine_core::doc::parse_page;
+use tine_text::doc::parse_page;
 
 /// The disk revision of a missing file.
 pub const ABSENT: &str = "absent";
@@ -151,7 +151,7 @@ pub fn merge_live_conflict(
         return Err(changed_on_disk());
     }
     if let Some((text, _)) = &now {
-        if format(&file) == Format::Org && !tine_core::org::org_editable(text) {
+        if format(&file) == Format::Org && !tine_text::org::org_editable(text) {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "the org file does not round-trip; not merging",

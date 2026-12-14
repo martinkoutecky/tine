@@ -2,7 +2,7 @@ import { localDayKey } from "../../journal";
 import { outlineMaxDepth, outlineDepth, parseOutline, type OutlineNode } from "../../text";
 import { type Format, type PageKind } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
-import { pageByName, formatForPage, doc } from "../model";
+import { loadedPage, formatForPage, doc } from "../model";
 import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
@@ -137,17 +137,17 @@ async function captureOutlineInto(
   const target = await admit(owner);
   if (!target || !owner()) return false;
   const written = target.name;
-  if (!pageByName(written) || !pageWritable(written)) return false;
+  if (!loadedPage(written) || !pageWritable(written)) return false;
   // A builder is spelled for the format of the page this name resolved to.
   const nodes = typeof built === "function"
-    ? built(formatForPage(written), pageByName(written)!.roots.map((id) => doc.byId[id]?.raw ?? ""))
+    ? built(formatForPage(written), loadedPage(written)!.roots.map((id) => doc.byId[id]?.raw ?? ""))
     : built;
   // A builder answers null when what it would add is already there: nothing to write, nothing lost.
   if (nodes === null) return true;
   if (!fits(nodes)) return false;
   if (gate && (!(await gate()) || !owner())) return false;
   // Re-read after the gate's await: the page may have been reloaded meanwhile.
-  const page = pageByName(written);
+  const page = loadedPage(written);
   if (!page || !pageWritable(written)) return false;
   // The slot admission loaded with a file must still hold that file: a clean
   // slot can be replaced by another file of the name (a path-pinned open of a
@@ -174,7 +174,7 @@ async function captureOutlineInto(
     });
     if (!seeded) return false;
   }
-  inserted?.(pageByName(written)?.roots.filter((id) => !prior.has(id)) ?? [], written);
+  inserted?.(loadedPage(written)?.roots.filter((id) => !prior.has(id)) ?? [], written);
   const saved = await flushPage(written);
   return owner() && saved;
 }

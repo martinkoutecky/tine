@@ -3,9 +3,9 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setAudioPlayer } from "../ui";
-import { JournalTemplateField } from "./JournalTemplateField";
-import { ConflictFileRow } from "./JournalConflictFileRow";
-import { AudioOverlay } from "./AudioOverlay";
+import { JournalTemplateField } from "../render/JournalTemplateField";
+import { ConflictFileRow } from "../render/JournalConflictFileRow";
+import { AudioOverlay } from "../render/AudioOverlay";
 import { QueryBuilder } from "../query/QueryBuilderView";
 
 // UI-GRAPH-RESOURCE-OUTLIVES-EPOCH-1112. Each view below reads through

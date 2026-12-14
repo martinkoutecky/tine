@@ -93,6 +93,7 @@ impl PagePlan<'_> {
     /// entry, and must not publish a ghost source row. No writes or undo.
     pub(crate) fn publish_respelled_entry(
         &self,
+        writing: &crate::store::Writing<'_>,
         from: &FileId,
         to: &FileId,
         bytes: &[u8],
@@ -110,7 +111,7 @@ impl PagePlan<'_> {
             (to.as_str().to_owned(), None),
         ]);
         let paths = [from, to];
-        let mut landing = self.store.landing();
+        let mut landing = writing.landing();
         landing.moved_paths(&paths);
         let publication = self.publish_final_files(
             &[plan],
@@ -227,17 +228,16 @@ impl PagePlan<'_> {
         // resolution while still executing the real plain rename and listing.
         let alias_refusal =
             case_only(src, dst) && fault(self.store, FaultPoint::CaseMoveAliasRefusal);
-        if case_only(src, dst) {
+        let to = undo.dst.as_ref().expect("move destination");
+        let checked_dst = if case_only(src, dst) {
             // A folding resolver returns the source's existing spelling for
             // dst. Check the bound parent and source identity, then retain
             // the requested leaf. Only the source's unlisted alias may differ
             // from that leaf; ordinary target containment remains strict.
-            self.check_write_target(src)?;
-            self.check_write_target(dst.parent().unwrap())?;
-            let (existing, resolved) = crate::model::canonical_existing_ancestor(
-                self.store.graph.creation_bound(dst),
-                dst,
-            )?;
+            self.store.write_target(&undo.src, src)?;
+            let folder = self.store.write_target(to, dst.parent().unwrap())?;
+            let (existing, resolved) =
+                crate::model::canonical_existing_ancestor(folder.bound(), dst)?;
             if existing == dst
                 && resolved != dst
                 && !self.source_spelling_alias(src, dst, &resolved)?
@@ -247,13 +247,14 @@ impl PagePlan<'_> {
                     "spelling destination is not the source alias",
                 ));
             }
+            folder.below(dst.file_name().unwrap())
         } else {
-            self.check_write_target(dst)?;
-        }
+            self.store.write_target(to, dst)?
+        };
         let result = if alias_refusal {
             Err(io::Error::from(io::ErrorKind::AlreadyExists))
         } else {
-            move_file_noreplace(src, dst)
+            move_file_noreplace(src, &checked_dst)
         };
         if let Err(error) = result {
             if error.kind() != io::ErrorKind::AlreadyExists || !case_only(src, dst) {
@@ -267,9 +268,9 @@ impl PagePlan<'_> {
                 return Err(error);
             }
             if !fault(self.store, FaultPoint::CaseMoveAliasNoop) {
-                rename_spelling_replace(src, dst).map_err(tine_files::platform_step::at(
-                    "rename source over its folded alias",
-                ))?;
+                rename_spelling_replace(src, &checked_dst).map_err(
+                    tine_files::platform_step::at("rename source over its folded alias"),
+                )?;
             }
             // The fault models a provider returning Ok from rename_replace
             // while silently keeping the old directory spelling.
@@ -285,7 +286,7 @@ impl PagePlan<'_> {
                 // The provider returned success but kept the source's case
                 // (Android shared storage, GS1): move through a name that
                 // differs by more than case.
-                self.respell_through_temporary(src, dst)?;
+                self.respell_through_temporary(undo, src, dst)?;
                 self.spelling_entries
                     .borrow_mut()
                     .remove(src.parent().unwrap());
@@ -315,32 +316,35 @@ impl PagePlan<'_> {
     /// fails too, the bytes stay at the temporary entry and the next host
     /// launch finishes the move ([`Store::complete_case_moves`]). An existing
     /// temporary entry (an earlier unfinished move) refuses, moving nothing.
-    fn respell_through_temporary(&self, src: &Path, dst: &Path) -> io::Result<()> {
+    fn respell_through_temporary(&self, undo: &Undo, src: &Path, dst: &Path) -> io::Result<()> {
         let temp = case_move_temporary(&self.store.graph.root, dst)?;
-        let parent = temp.parent().unwrap();
-        tine_files::directory_durability::create_dir_all_durable(
-            parent,
-            self.store.graph.creation_bound(parent),
-            &self.store.graph.root_binding,
-        )?;
-        self.check_write_target(&temp)?;
+        let temp = self.store.own_target(&temp)?;
+        self.store.create_folder_of(&temp)?;
+        // Recheck before moving in case a folder became a link during creation.
+        let temp = self.store.own_target(&temp)?;
         move_file_noreplace(src, &temp)?;
         sync_move_dirs(self.store, src, &temp)?;
         #[cfg(feature = "test-faults")]
         if fault(self.store, FaultPoint::AbortBetweenCaseMoveSteps) {
             std::process::abort();
         }
-        let second = self.check_write_target(dst).and_then(|()| {
+        let to = undo.dst.as_ref().expect("move destination");
+        let second = self.store.write_target(to, dst).and_then(|dst| {
             if fault(self.store, FaultPoint::CaseMoveTemporaryIo) {
                 Err(io::Error::other("injected case move temporary failure"))
             } else {
-                move_file_noreplace(&temp, dst)
+                move_file_noreplace(&temp, &dst)
             }
         });
         match second {
             Ok(()) => sync_move_dirs(self.store, &temp, dst),
             Err(error) => {
-                if self.check_write_target(src).is_ok() && move_file_noreplace(&temp, src).is_ok() {
+                if self
+                    .store
+                    .write_target(&undo.src, src)
+                    .and_then(|src| move_file_noreplace(&temp, &src))
+                    .is_ok()
+                {
                     let _ = sync_move_dirs(self.store, &temp, src);
                 }
                 Err(error)
@@ -355,7 +359,7 @@ impl PagePlan<'_> {
     /// folded), and is published at once; otherwise it moves into page trash
     /// as `<stamp>__respell__<name>`, never over the listed file. Failures
     /// leave the entry for the next launch; none stops the launch.
-    pub(crate) fn complete_case_moves(&self) {
+    pub(crate) fn complete_case_moves(&self, writing: &crate::store::Writing<'_>) {
         let root = self.store.graph.root.clone();
         let base = root.join(CASE_MOVE_DIR);
         if !fs::symlink_metadata(&base).is_ok_and(|meta| meta.is_dir()) {
@@ -382,7 +386,8 @@ impl PagePlan<'_> {
                 continue;
             };
             let dst = root.join(rel.as_path());
-            match self.complete_case_move(&temp, &dst, &FileId::from(rel_str.into_owned())) {
+            let id = FileId::from(rel_str.into_owned());
+            match self.complete_case_move(writing, &temp, &dst, &id) {
                 Ok(true) => {
                     self.store
                         .graph
@@ -416,7 +421,7 @@ impl PagePlan<'_> {
             all.push(dir);
         }
         for dir in all.into_iter().rev() {
-            if self.check_write_target(&dir).is_ok() {
+            if let Ok(dir) = self.store.own_target(&dir) {
                 let _ = crate::model::remove_graph_dir(&dir);
             }
         }
@@ -424,19 +429,25 @@ impl PagePlan<'_> {
 
     /// One temporary entry: `Ok(true)` moved to `dst` and published,
     /// `Ok(false)` kept in trash because `dst`'s spelling is taken.
-    fn complete_case_move(&self, temp: &Path, dst: &Path, id: &FileId) -> io::Result<bool> {
-        self.check_write_target(temp)?;
+    fn complete_case_move(
+        &self,
+        writing: &crate::store::Writing<'_>,
+        temp: &Path,
+        dst: &Path,
+        id: &FileId,
+    ) -> io::Result<bool> {
+        self.store.own_target(temp)?;
         let parent = dst.parent().unwrap();
         let leaf = dst.file_name().unwrap();
-        let taken = self.check_write_target(parent).is_err()
+        let taken = self.store.own_target(parent).is_err()
             || !fs::symlink_metadata(parent).is_ok_and(|meta| meta.is_dir())
             || fs::read_dir(parent)?.flatten().any(|entry| {
                 let name = entry.file_name();
                 name == leaf || case_only(Path::new(&name), Path::new(leaf))
             });
         if !taken {
-            self.check_write_target(dst)?;
-            move_file_noreplace(temp, dst)?;
+            let checked = self.store.own_target(dst)?;
+            move_file_noreplace(temp, &checked)?;
             sync_move_dirs(self.store, temp, dst)?;
             let bytes = fs::read(dst)?;
             let plan = Prepared {
@@ -449,7 +460,7 @@ impl PagePlan<'_> {
             };
             let before = BTreeMap::from([(id.as_str().to_owned(), None)]);
             let paths = [id];
-            let mut landing = self.store.landing();
+            let mut landing = writing.landing();
             landing.moved_paths(&paths);
             self.publish_final_files(
                 &[plan],
@@ -470,12 +481,10 @@ impl PagePlan<'_> {
                 &format!("{}__respell__", crate::model::trash_stamp()),
                 &name,
             ));
-        tine_files::directory_durability::create_dir_all_durable(
-            trash.parent().unwrap(),
-            self.store.graph.creation_bound(trash.parent().unwrap()),
-            &self.store.graph.root_binding,
-        )?;
-        self.check_write_target(&trash)?;
+        let trash = self.store.own_target(&trash)?;
+        self.store.create_folder_of(&trash)?;
+        // Recheck before moving in case a folder became a link during creation.
+        let trash = self.store.own_target(&trash)?;
         move_file_noreplace(temp, &trash)?;
         sync_move_dirs(self.store, temp, &trash)?;
         Ok(false)
@@ -489,19 +498,13 @@ impl PagePlan<'_> {
     ) -> Result<StepResult, Why> {
         let src = self.path(&plan.src)?;
         let dst_id = plan.dst.as_ref().expect("move destination");
-        let dst = self.spelled_path(dst_id)?;
+        let checked = self.path(dst_id)?;
+        let dst = self.store.spelled_destination(dst_id).map_err(failed)?;
         let old = plan.old.as_deref().expect("move baseline");
         let new = plan.new.as_ref().expect("move bytes");
         self.verify(&plan.src, Some(old), index)?;
         self.verify_move_destination(&plan.src, dst_id, index)?;
-        if let Some(parent) = dst.parent() {
-            tine_files::directory_durability::create_dir_all_durable(
-                parent,
-                self.store.graph.creation_bound(parent),
-                &self.store.graph.root_binding,
-            )
-            .map_err(failed)?;
-        }
+        self.store.create_folder_of(&checked).map_err(failed)?;
         if new.as_slice() == old {
             // Content unchanged: a guarded no-replace rename, so no copy
             // of the source is left in the trash. Undo withdraws the
@@ -546,7 +549,7 @@ impl PagePlan<'_> {
             )));
         }
         self.arm_directory_sync_fault();
-        self.check_write_target(&dst).map_err(failed)?;
+        let dst = self.store.write_target(dst_id, &dst).map_err(failed)?;
         let changed = |absent| match absent {
             true => io::ErrorKind::NotFound.into(),
             false => io::Error::new(
@@ -579,9 +582,7 @@ impl PagePlan<'_> {
     }
 }
 
-fn rename_spelling_replace(src: &Path, dst: &Path) -> io::Result<()> {
-    #[cfg(test)]
-    crate::model::assert_checked_target(dst);
+fn rename_spelling_replace(src: &Path, dst: &WriteTarget) -> io::Result<()> {
     tine_files::atomic_file::rename_replace(src, dst)
 }
 
@@ -602,24 +603,6 @@ pub(crate) fn case_move_temporary(root: &Path, dst: &Path) -> io::Result<PathBuf
 #[cfg(test)]
 mod spelling_tests {
     use super::*;
-
-    #[test]
-    fn rg7_unchecked_folded_spelling_replace_panics_before_rename() {
-        let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("old.md");
-        let dst = dir.path().join("Old.md");
-        fs::write(&src, b"kept").unwrap();
-        crate::model::write_target::clear_checked_target();
-        assert!(std::panic::catch_unwind(|| rename_spelling_replace(&src, &dst)).is_err());
-        assert_eq!(fs::read(src).unwrap(), b"kept");
-        assert_eq!(
-            fs::read_dir(dir.path())
-                .unwrap()
-                .map(|entry| entry.unwrap().file_name())
-                .collect::<Vec<_>>(),
-            [std::ffi::OsString::from("old.md")]
-        );
-    }
 
     #[test]
     fn a_case_move_keeps_the_requested_leaf_when_its_alias_resolves_to_the_source() {
@@ -724,6 +707,41 @@ mod spelling_tests {
         noop_case_move(true);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_temporary_folder_refuses_before_any_folder_is_created() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("pages")).unwrap();
+        fs::write(dir.path().join("pages/old.md"), b"- body\n").unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let root = &store.graph.root;
+        let elsewhere = root.join("elsewhere");
+        fs::create_dir(&elsewhere).unwrap();
+        fs::create_dir_all(root.join("logseq")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, root.join("logseq/.tine-respell")).unwrap();
+
+        let src = root.join("pages/old.md");
+        let dst = root.join("pages/Old.md");
+        let undo = Undo {
+            kind: UndoKind::Rename,
+            src: FileId::from("pages/old.md".to_owned()),
+            dst: Some(FileId::from("pages/Old.md".to_owned())),
+            trash: None,
+            old: None,
+            new: None,
+            new_rev: None,
+            created: false,
+            moved: false,
+        };
+        let result = store
+            .page_plan(None)
+            .respell_through_temporary(&undo, &src, &dst);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert!(fs::read_dir(elsewhere).unwrap().next().is_none());
+        assert_eq!(fs::read(src).unwrap(), b"- body\n");
+        store.close();
+    }
+
     fn launched(files: &[(&str, &str)]) -> (tempfile::TempDir, std::sync::Arc<Store>) {
         let dir = tempfile::tempdir().unwrap();
         for (path, text) in files {
@@ -752,6 +770,43 @@ mod spelling_tests {
             .unwrap_or_default();
         names.sort();
         names
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_launch_checks_a_found_assets_entry_as_a_graph_path() {
+        let base = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(base.path()).unwrap();
+        let (root, ext) = (base.join("g"), base.join("ext"));
+        for dir in [
+            root.join("pages"),
+            root.join("logseq/.tine-respell/assets"),
+            ext.clone(),
+        ] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        std::os::unix::fs::symlink(&ext, root.join("assets")).unwrap();
+        fs::write(root.join("logseq/.tine-respell/assets/Old.md"), "- body\n").unwrap();
+        let options = crate::OpenOptions {
+            approved_external_assets: Some(ext.clone()),
+            ..Default::default()
+        };
+        let store = Store::open(&root, options).unwrap().0;
+        store.page_plan(None).complete_case_moves(&store.writing());
+        assert!(
+            fs::read_dir(&ext).unwrap().next().is_none(),
+            "nothing is written in the approved folder"
+        );
+        let trashed = listed(&root.join("logseq/.tine-trash/pages"));
+        assert!(
+            trashed.len() == 1 && trashed[0].ends_with("__respell__Old.md"),
+            "{trashed:?}"
+        );
+        assert_eq!(
+            fs::read(root.join("logseq/.tine-trash/pages").join(&trashed[0])).unwrap(),
+            b"- body\n"
+        );
+        store.close();
     }
 
     /// GS1: a process stopped between the two halves left the page at its
@@ -791,10 +846,10 @@ mod spelling_tests {
         store.whole_graph().unwrap();
         let spelling = "pages/Moved.md";
         {
-            let _writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             store.graph.hold_unhosted(spelling);
             assert!(!store.snapshot_knows(&store.graph.root.join(spelling)));
-            store.page_plan(None).complete_case_moves();
+            store.page_plan(None).complete_case_moves(&writer);
         }
         let view = store.whole_graph().unwrap();
         assert_eq!(
@@ -936,7 +991,7 @@ mod spelling_tests {
         let dst = root.join("pages/Old.md");
         assert!(store.snapshot_knows(&src));
         {
-            let _writer = store.writer.lock().unwrap();
+            let writer = store.writing();
             let lock = store.graph.page_lock(&src);
             let _guard = lock.lock().unwrap();
             // Fixture for the byte-preserving entry syscall: on Linux the
@@ -945,6 +1000,7 @@ mod spelling_tests {
             store
                 .page_plan(None)
                 .publish_respelled_entry(
+                    &writer,
                     &FileId::from("pages/old.md".to_owned()),
                     &FileId::from("pages/Old.md".to_owned()),
                     b"title:: Old\n- body\n",

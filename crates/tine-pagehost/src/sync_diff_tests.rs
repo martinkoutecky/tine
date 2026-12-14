@@ -1,5 +1,5 @@
 use super::*;
-use tine_core::doc;
+use tine_text::doc;
 
 #[test]
 fn review_json_omits_two_way_fields_and_serializes_three_way_suggestions() {
@@ -732,9 +732,9 @@ fn diff3_offers_no_merged_body_whose_reparse_would_split() {
 /// as two root blocks, so it is refused before Apply ever sees it.
 #[test]
 fn diff3_offers_no_org_merged_body_that_breaks_the_outline() {
-    let base = tine_core::org::parse_org("* alpha\nXbeta gamma\n");
-    let mine = tine_core::org::parse_org("* alpha\nbeta gamma\n");
-    let theirs = tine_core::org::parse_org("* alpha\nX* beta gamma\n");
+    let base = tine_text::org::parse_org("* alpha\nXbeta gamma\n");
+    let mine = tine_text::org::parse_org("* alpha\nbeta gamma\n");
+    let theirs = tine_text::org::parse_org("* alpha\nX* beta gamma\n");
     assert_eq!(base.roots.len(), 1);
     assert_eq!(theirs.roots.len(), 1);
     let d = diff3_docs(&base, &mine, &theirs);
@@ -843,9 +843,9 @@ fn merge3_with_a_base_leaves_the_other_decisions_alone() {
 /// `diff3_overlapping_edits_offer_no_merged_body`) — the only place an
 /// artifact can ever show up.
 fn overlapping() -> (
-    tine_core::doc::Document,
-    tine_core::doc::Document,
-    tine_core::doc::Document,
+    tine_text::doc::Document,
+    tine_text::doc::Document,
+    tine_text::doc::Document,
 ) {
     (
         parse(&format!("- the quick brown fox jumps\n{ID}")),

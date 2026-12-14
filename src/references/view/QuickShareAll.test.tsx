@@ -111,7 +111,7 @@ it("shows mixed saved choices and reviews fresh payloads for either explicit com
 });
 it("saves completed choices together once per definition page after the outputs finish", async () => {
   const { root, upload } = mount();
-  vi.spyOn(documentLayer, "pageByName").mockReturnValue({ kind: "page" } as never);
+  vi.spyOn(documentLayer, "loadedPage").mockReturnValue({ kind: "page" } as never);
   const stage = vi.spyOn(commentChoices, "stageExportComments").mockReturnValue("Project");
   const flush = vi.spyOn(documentLayer, "flushPage").mockResolvedValue(true);
   let finish!: (value: never) => void;

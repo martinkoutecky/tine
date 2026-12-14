@@ -25,7 +25,7 @@ const nested: Filter = { kind: "or", items: [
   propertyFilter("priority", "A"),
 ] };
 const started = performance.now();
-const blocks = Array.from({ length: rowCount }, (_, index) => ["Plan the trip", "Book the train", "Pack the bag"][index] ?? `Travel task ${index}`).map((text, index) => ({ id: `task-${index}`, raw: `TODO ${text}\nowner:: Martin`, marker: "TODO", collapsed: false, children: [], properties: [["owner", "Martin"]] as [string, string][] }));
+const blocks = Array.from({ length: rowCount }, (_, index) => ["Plan the trip", "Book the train", "Pack the bag"][index] ?? `Travel task ${index}`).map((text, index) => ({ id: `task-${index}`, raw: `TODO ${text}\nowner:: Martin`, marker: "TODO", collapsed: false, children: [], breadcrumb: [], properties: [["owner", "Martin"]] as [string, string][] }));
 setDoc({ byId: Object.fromEntries([
   ...queryIds.map(id => [id, { id, raw: '{{query (task TODO) {:title "Travel tasks"}}}', page: "Travel", parent: null, children: [], collapsed: false }]),
   ...blocks.map(block => [block.id, { ...block, page: "Travel", parent: null }]),

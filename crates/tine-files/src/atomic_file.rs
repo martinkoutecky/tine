@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::platform_step::at;
+use super::regular_file::read_app_text;
 
 /// The sequence part of every [`temp_path`] this file makes.
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -1276,6 +1277,69 @@ pub fn sync_file_handle(file: &fs::File) -> io::Result<()> {
     file.sync_all()
 }
 
+/// Edit a small app file under its writer lock. Only a missing file starts
+/// as an empty object. Other read errors and edit errors abort publication.
+/// The edit may run up to four times if another writer changes the baseline
+/// or creates a missing file before the no-replace rename.
+pub fn atomic_update(
+    path: &Path,
+    lock: &std::sync::Mutex<()>,
+    edit: impl Fn(&str) -> io::Result<String>,
+) -> io::Result<()> {
+    atomic_update_with_hooks(path, lock, edit, |_| {}, |_| {})
+}
+
+fn atomic_update_with_hooks(
+    path: &Path,
+    lock: &std::sync::Mutex<()>,
+    edit: impl Fn(&str) -> io::Result<String>,
+    before_recheck: impl Fn(usize),
+    before_publish: impl Fn(usize),
+) -> io::Result<()> {
+    let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    for attempt in 0..4 {
+        let baseline = match read_app_text(path) {
+            Ok(s) => Some(s),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        let next = edit(baseline.as_deref().unwrap_or("{}\n"))?;
+        // The supplied file lock serializes Tine writers; external editors and
+        // sync services do not take it. Re-read immediately before publish and retry the key-local edit on
+        // their new bytes instead of overwriting an external update with our stale
+        // full-file copy.
+        before_recheck(attempt);
+        let current = match read_app_text(path) {
+            Ok(s) => Some(s),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        if current != baseline {
+            continue;
+        }
+        before_publish(attempt);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let published = if baseline.is_none() {
+            atomic_write_new(path, next.as_bytes())
+        } else {
+            atomic_write(path, next.as_bytes())
+        };
+        match published {
+            Ok(()) => return Ok(()),
+            Err(error) if baseline.is_none() && error.kind() == io::ErrorKind::AlreadyExists => {
+                continue;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "config changed repeatedly during update",
+    ))
+}
+
 /// An unguarded replacing write of `bytes`: for files no
 /// other program writes (app data) and test fixtures. A caller with a base
 /// guards it with [`PreparedWrite::publish_if`].
@@ -1747,5 +1811,54 @@ mod tests {
             Published::Done
         );
         assert_eq!(fs::read(&target).unwrap(), b"mine");
+    }
+
+    #[test]
+    fn atomic_update_retries_on_external_change_without_losing_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let path = dir.join("config.edn");
+        fs::write(&path, "{:base 1}\n").unwrap();
+        let lock = std::sync::Mutex::new(());
+        let injected = std::sync::atomic::AtomicBool::new(false);
+        atomic_update_with_hooks(
+            &path,
+            &lock,
+            |content| Ok(content.replace('}', " :mine 3}")),
+            |_| {
+                if !injected.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    fs::write(&path, "{:base 1 :external 2}\n").unwrap();
+                }
+            },
+            |_| {},
+        )
+        .unwrap();
+        let final_content = fs::read_to_string(&path).unwrap();
+        assert!(final_content.contains(":external 2"));
+        assert!(final_content.contains(":mine 3"));
+    }
+
+    #[test]
+    fn atomic_update_absent_publish_preserves_a_concurrent_creator() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let path = dir.join("config.edn");
+        let lock = std::sync::Mutex::new(());
+        let injected = std::sync::atomic::AtomicBool::new(false);
+        atomic_update_with_hooks(
+            &path,
+            &lock,
+            |content| Ok(content.replace('}', " :mine 3}")),
+            |_| {},
+            |_| {
+                if !injected.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    fs::write(&path, "{:external 2}\n").unwrap();
+                }
+            },
+        )
+        .unwrap();
+        let final_content = fs::read_to_string(&path).unwrap();
+        assert!(final_content.contains(":external 2"));
+        assert!(final_content.contains(":mine 3"));
     }
 }

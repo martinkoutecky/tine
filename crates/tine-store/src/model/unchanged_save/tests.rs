@@ -5,8 +5,8 @@ use super::*;
 use crate::test_host_writer::HostWriter;
 use crate::transaction::WriteEngine;
 use crate::{EditKind, SaveBase, Store};
-use tine_core::doc::page_parse_calls;
 use tine_names::PageId;
+use tine_text::doc::page_parse_calls;
 
 /// Inputs of the existing save tests (`tests/save_layout_retention.rs`, the
 /// A5, GH #163, lone-CR and Org round-trip tests in `model.rs`), plus the
@@ -185,7 +185,7 @@ fn every_refusal_family_of_the_real_save_is_the_pure_functions() {
         .collect();
     let deep_org: String = format!("{} deep\n", "*".repeat(130));
     let huge = format!("- {}", "a".repeat(PARSE_INPUT_MAX_BYTES as usize));
-    let panics = format!("- {}\n", tine_core::doc::TEST_PROJECTION_PANIC_SENTINEL);
+    let panics = format!("- {}\n", tine_text::doc::TEST_PROJECTION_PANIC_SENTINEL);
     let cases: Vec<(&str, &str)> = vec![
         (
             "pages/R.md",

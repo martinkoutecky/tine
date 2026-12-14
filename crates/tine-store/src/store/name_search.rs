@@ -118,7 +118,7 @@ impl WholeGraph {
                     Arc::clone(sessions.entry(identity.unwrap()).or_insert_with(|| {
                         // Parse the original block once per completion lifetime,
                         // and reuse published keys whenever the name still exists.
-                        let mut reference = tine_core::doc::DocBlock::new(original);
+                        let mut reference = tine_text::doc::DocBlock::new(original);
                         if let Some((_, doc)) = self
                             .graph
                             .pages

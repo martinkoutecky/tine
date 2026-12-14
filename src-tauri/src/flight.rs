@@ -561,41 +561,33 @@ pub(crate) fn diagnostic_ipc_event(command: String, phase: String, elapsed_ms: u
 /// window around one focus rescan (IPC round trip, wait for the completion
 /// event, graph-change applications, whole refresh, and how long the "Refreshing
 /// changes from disk" notice was visible), and the rest are page-load commands
-/// reported by the frontend, each also kept separately for calls made within
-/// ten seconds after a window focus return (`.afterFocus`). The frontend
-/// mirror is `TIMED_COMMANDS` in `src/backend.ts` plus `FOCUS_PHASES` in
-/// `src/focusTiming.ts`; a test keeps the lists equal. Names
-/// are source literals: nothing a user typed can become one (I-5).
-pub(crate) const TIMING_NAMES: [&str; 19] = [
-    "focus.apply",
-    "focus.banner",
-    "focus.ipc",
-    "focus.total",
-    "focus.wait",
-    "get_backlinks",
-    "get_backlinks.afterFocus",
-    "get_page",
-    "get_page.afterFocus",
-    "get_page_by_path",
-    "get_page_by_path.afterFocus",
-    "journal_feed_page",
-    "journal_feed_page.afterFocus",
-    "page_inventory",
-    "page_inventory.afterFocus",
-    "rescan.queue",
-    "rescan.scan",
-    "search",
-    "search.afterFocus",
+/// reported by the frontend. The command registry generates names for all
+/// timed calls and for those soon after a window focus return (`.afterFocus`).
+/// Each slice is sorted and consists of static names (I-5).
+const TIMING_NAMES: &[&[&str]] = &[
+    &[
+        "focus.apply",
+        "focus.banner",
+        "focus.ipc",
+        "focus.total",
+        "focus.wait",
+        "rescan.queue",
+        "rescan.scan",
+    ],
+    crate::COMMAND_TIMING_NAMES,
 ];
 
 /// Count one duration under a registered timing name; any other name is
 /// dropped. O(log n), bounded memory (one fixed-size histogram per name).
 pub(crate) fn record_timing(name: &str, elapsed: Duration) {
-    let Some(name) = TIMING_NAMES.iter().find(|known| **known == name) else {
+    let Some(name) = TIMING_NAMES
+        .iter()
+        .find_map(|names| names.binary_search(&name).ok().map(|index| names[index]))
+    else {
         return;
     };
     if let Ok(mut timings) = TIMINGS.lock() {
-        timings.entry(*name).or_default().record(elapsed);
+        timings.entry(name).or_default().record(elapsed);
     }
 }
 
@@ -1525,7 +1517,12 @@ mod tests {
         assert!(!text.contains("secret") && !text.contains("someone"));
         let latency = latency_report();
         for name in latency["latency"].as_object().unwrap().keys() {
-            assert!(TIMING_NAMES.contains(&name.as_str()), "{name}");
+            assert!(
+                TIMING_NAMES
+                    .iter()
+                    .any(|names| names.contains(&name.as_str())),
+                "{name}"
+            );
         }
     }
 
@@ -1583,29 +1580,38 @@ mod tests {
         }
     }
 
-    /// The frontend names every command it times from its own list; the two
-    /// lists must stay equal, and a timed command must be a registered one.
+    /// The recorder accepts exactly the generated window commands and focus phases.
     #[test]
     fn the_timing_names_equal_the_frontend_list() {
-        let frontend = concat!(
-            include_str!("../../src/focusTiming.ts"),
-            include_str!("../../src/backend.ts")
-        );
-        for name in TIMING_NAMES {
+        let (_, phases) = include_str!("../../src/focusTiming.ts")
+            .split_once("export const FOCUS_PHASES = [")
+            .unwrap();
+        let (phases, _) = phases.split_once(']').unwrap();
+        let mut expected: Vec<_> = phases
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_owned)
+            .collect();
+        for &command in crate::TIMED_COMMANDS {
             assert!(
-                frontend.contains(&format!("\"{name}\""))
-                    || name.ends_with(".afterFocus")
-                    || name.starts_with("rescan."),
-                "src/backend.ts (TIMED_COMMANDS) or src/focusTiming.ts (FOCUS_PHASES) must list {name}"
+                crate::command_surface::is_known_command(command),
+                "{command}"
             );
-            if let Some(command) = name.strip_suffix(".afterFocus") {
-                assert!(
-                    crate::command_surface::is_known_command(command),
-                    "{command}"
-                );
-            } else if !name.starts_with("focus.") && !name.starts_with("rescan.") {
-                assert!(crate::command_surface::is_known_command(name), "{name}");
-            }
+            expected.extend([command.to_owned(), format!("{command}.afterFocus")]);
+        }
+        let mut recorded: Vec<_> = TIMING_NAMES
+            .iter()
+            .copied()
+            .flatten()
+            .copied()
+            .filter(|name| !name.starts_with("rescan."))
+            .collect();
+        expected.sort_unstable();
+        recorded.sort_unstable();
+        assert_eq!(recorded, expected);
+        for names in TIMING_NAMES {
+            assert!(names.windows(2).all(|pair| pair[0] < pair[1]));
         }
     }
 

@@ -1,7 +1,7 @@
 import { msg } from "./i18n";
 import { backend } from "./backend";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
-import { focusedSurfaceOwner } from "./focusedSurface";
+import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { pageTarget, open } from "./navigation";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";

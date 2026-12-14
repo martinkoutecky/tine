@@ -1,6 +1,6 @@
-use tine_core::doc::DocBlock;
 use tine_core::model::block_dto_estimated_bytes;
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_text::doc::DocBlock;
 
 #[test]
 fn bounded_projection_keeps_preorder_and_shared_budgets() {

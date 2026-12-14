@@ -30,6 +30,7 @@ const occ = (start: number): ReferenceOccurrence => ({
 });
 const evidence = (n: number): ReferenceBlockEvidence => ({
   block_id: "b1",
+  total: n,
   occurrences: Array.from({ length: n }, (_, i) => occ(i * 10)),
 });
 
@@ -47,6 +48,23 @@ describe("OccurrenceControls (GH #200: no redundant count/jump for a single ment
     expect(host.querySelector(".reference-occurrence-controls")).not.toBeNull();
     expect(host.textContent ?? "").toContain("3 mentions");
     expect(host.querySelectorAll(".reference-occurrence-jump").length).toBe(3);
+  });
+
+  it("shows the full count when only some occurrences have jump targets", () => {
+    const host = document.createElement("div");
+    const capped = { ...evidence(3), total: 7 };
+    render(() => <OccurrenceControls evidence={capped} onOccurrence={() => {}} visible={3} />, host);
+    expect(host.textContent ?? "").toContain("7 mentions");
+    expect(host.querySelectorAll(".reference-occurrence-jump")).toHaveLength(3);
+  });
+
+  it("counts the jump targets when the evidence omits the total", () => {
+    const host = document.createElement("div");
+    const { block_id, occurrences } = evidence(3);
+    const item = { block_id, occurrences } as ReferenceBlockEvidence;
+    render(() => <OccurrenceControls evidence={item} onOccurrence={() => {}} />, host);
+    expect(host.textContent ?? "").toContain("3 mentions");
+    expect(host.querySelectorAll(".reference-occurrence-jump")).toHaveLength(3);
   });
 });
 
@@ -185,6 +203,7 @@ describe("occurrence jumps land on a selection, not a collapsed caret", () => {
     const raw = "related:: Alpha，Beta";
     const item: ReferenceBlockEvidence = {
       block_id: "page-property:Page:source",
+      total: 1,
       occurrences: [{ matched_name: "Beta", canonical: "beta", kind: "explicit",
         span: { start: 16, end: 20 }, rule: "implicit_linkable_property" }],
     };
@@ -203,6 +222,7 @@ describe("occurrence jumps land on a selection, not a collapsed caret", () => {
     const raw = "Headline :Plugins:";
     const item: ReferenceBlockEvidence = {
       block_id: "org-headline",
+      total: 1,
       occurrences: [{ matched_name: "Plugins", canonical: "plugins", kind: "explicit",
         span: { start: 10, end: 17 }, rule: "explicit_tag" }],
     };

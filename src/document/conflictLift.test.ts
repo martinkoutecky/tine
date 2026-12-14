@@ -7,12 +7,13 @@
 // entry point (applyGraphChange) must leave a host-held page to that mail.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../render/parse";
-import { backend, type GraphChange } from "../backend";
+import { backend } from "../backend";
+import type { GraphChange } from "../graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExternalChangeUiHandler, isConflicted, pageByName, resetStore, setRaw } from "./index";
 import { doc } from "./model";
 import { setToasts } from "../toasts";
 import type { PageDto } from "../types";
-import type { MailPage } from "./host/protocol";
+import type { MailPage } from "../ipc.gen";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, type TestHost } from "./host/wiring.test.support";
 

@@ -22,10 +22,9 @@ import {
   visibleLayoutNode,
   windowOfPane,
 } from "./panes";
-import { installPaneTracker } from "../ui";
 import { MAIN_WINDOW_ID, activeWindowId, mainWindow, registerWindow, setActiveWindowId } from "../windowRealm";
 import type { PaneSnapshot } from "./router";
-import { current } from ".";
+import { current, installPaneFocusTracking } from ".";
 
 const page = (name: string): PaneSnapshot => ({
   tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }],
@@ -100,7 +99,7 @@ describe("per-window pane layouts", () => {
   });
 
   it("a click outside every pane in a workspace window keeps that window's own pane", () => {
-    const stop = installPaneTracker();
+    const stop = installPaneFocusTracking();
     cleanups.push(stop);
     const ws = openWorkspace("ws-3-1");
     const second = splitPane(ws.paneId, "row")!;

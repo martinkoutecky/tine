@@ -1207,7 +1207,7 @@ fn page_input(path: &str, bytes: &[u8]) -> Result<(), PullOutcome> {
         return Err(bad("the outline nests over 128 levels"));
     }
     if Format::from_path(Path::new(path)) == Format::Org
-        && !tine_core::org::headline_levels_within_limit(text, 128)
+        && !tine_text::org::headline_levels_within_limit(text, 128)
     {
         return Err(bad("the Org headlines nest over 128 levels"));
     }

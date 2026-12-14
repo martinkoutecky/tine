@@ -11,7 +11,7 @@ import { endEdit } from "../../editorController";
 import { setGraphMeta } from "../../graphSession";
 import { installKeybindings } from "../../keybindings";
 import { resetNearObserverForTests } from "../../lazyObserve";
-import { exitPaneSelect } from "../../paneSelect";
+import { exitPaneSelect } from "../../actions/paneSelect";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { initParser } from "../../render/parse";
 import { mainPaneRouter, resetTabsToJournals } from "../../navigation/router";

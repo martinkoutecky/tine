@@ -291,7 +291,7 @@ pub fn header_entries(lines: &[GenLine], org: bool) -> Vec<Entry> {
         return header
             .enumerate()
             .flat_map(|(n, l)| {
-                tine_core::page_header::page_property_lines(&l.content, org)
+                tine_text::page_header::page_property_lines(&l.content, org)
                     .into_iter()
                     .map(move |(key, value)| Entry {
                         line: n,
@@ -397,12 +397,12 @@ pub fn expected(case: &Case) -> Expected {
 }
 
 fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
-    tine_core::page_header::page_header_text(
+    tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_core::page_header::page_property_lines(header, org))
+    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
     .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
     .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
     .collect()
@@ -483,7 +483,7 @@ fn header_alias_lines<'a>(output: &'a str, org: bool) -> Vec<&'a str> {
             *line
         };
         let body = content.trim_end_matches(['\r', '\n']);
-        if tine_core::page_header::page_property_lines(body, org)
+        if tine_text::page_header::page_property_lines(body, org)
             .iter()
             .any(|(k, v)| {
                 tine_text::property_keys::is_page_alias_property_key(k)
@@ -538,7 +538,7 @@ pub fn check_output(
         } else {
             let end = ending(fields[0]);
             let eof_completion =
-                want.end_own.is_empty() && end == tine_core::doc::line_convention(&case.dst_text());
+                want.end_own.is_empty() && end == tine_text::doc::line_convention(&case.dst_text());
             if end != want.end_own && !eof_completion {
                 fail(
                     "field-ending",
@@ -562,7 +562,7 @@ pub fn check_output(
             .take_while(|l| l.header)
             .map(|l| l.prefix.len() + l.content.len() + l.end.len())
             .sum();
-        let view = tine_core::org::lone_cr_to_lf(&source[..head_end]);
+        let view = tine_text::org::lone_cr_to_lf(&source[..head_end]);
         let regions = tine_text::block_regions::parse_document(&view, true);
         let head = &source[..head_end];
         let page = tine_text::Layout::preamble_only(head, tine_text::Format::Org);
@@ -679,7 +679,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
     let mut quoted = String::new();
     let mut required = std::collections::HashMap::new();
     let refs_of =
-        |block: &tine_core::DocBlock,
+        |block: &tine_text::DocBlock,
          counts: &mut std::collections::HashMap<(&'static str, String), usize>| {
             for r in block.projection().reference_source().explicit {
                 if !matches!(r.rule, "explicit_task_marker" | "explicit_priority") {
@@ -716,7 +716,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
             } else {
                 format!("{content}\n")
             };
-            for (_, block) in tine_core::page_properties::pre_block_projections(&text, true) {
+            for (_, block) in tine_text::page_properties::pre_block_projections(&text, true) {
                 refs_of(&block, &mut required);
             }
             quoted.push_str(&format!("{content}\n"));
@@ -726,7 +726,7 @@ pub fn model_refusal(case: &Case) -> Option<&'static str> {
         // The model's `leftoverUnkeepable` with Tine's reader as the
         // observation: the quote must read the references the lines had.
         let read =
-            tine_core::org::parse_org(&format!("* x\n*\n#+BEGIN_QUOTE\n{quoted}#+END_QUOTE\n"));
+            tine_text::org::parse_org(&format!("* x\n*\n#+BEGIN_QUOTE\n{quoted}#+END_QUOTE\n"));
         let mut actual = std::collections::HashMap::new();
         if let Some(block) = read.roots.get(1) {
             refs_of(block, &mut actual);

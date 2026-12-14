@@ -1,4 +1,5 @@
 import { msg } from "../i18n";
+import { isBlockRefSyntax } from "../blockIdentity";
 import { collapseCommandRow, queryResultFolds, queryResultLists, type CommandCollapseSurface } from "../collapseCommandSurface";
 import {
   blockHasFoldableBody,
@@ -10,7 +11,7 @@ import {
   formatForBlock,
   insertOutlineAfter,
   insertOutlineBefore,
-  pageByName,
+  loadedPage,
   pasteClipboardPayload,
   setCollapsed,
   setEmbedRootFold,
@@ -21,7 +22,7 @@ import {
   setBlockProperty,
   node as docNode,
 } from "../document";
-import { hasSelection, mergeSelection, selectedIds, topSelected } from "../actions";
+import { commandTargetIds, hasSelection, mergeSelection, selectedIds } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing } from "../editorController";
@@ -41,14 +42,6 @@ import { embedHostSource, embedRootFold } from "../components/macroFold";
 // either mode. None has a default binding (OG binds none of them); each is a
 // palette command and rebindable in Settings > Keyboard shortcuts.
 // ---------------------------------------------------------------------------
-
-/** The blocks a keyboard block command acts on: the complete selected subtrees,
- *  else the block being edited, else none. */
-export function commandTargetIds(): string[] {
-  if (hasSelection()) return selectedIds();
-  const editing = editingId();
-  return editing && docNode(editing) ? [editing] : [];
-}
 
 /** GH #576: copy `((uuid))` for every selected block (or the edited block), the
  *  selection-mode twin of builtin Mod+C. Same door as the context menu's "Copy
@@ -101,7 +94,7 @@ function ancestorsIn(id: string, set: ReadonlySet<string>): boolean {
  *  The caret follows the copy when a single block is being edited, so repeated
  *  presses stack duplicates. Returns the first inserted root above, or the last below. */
 export async function duplicateTargetBlocks(side: "below" | "above" = "below"): Promise<string | null> {
-  const roots = hasSelection() ? topSelected() : commandTargetIds();
+  const roots = commandTargetIds(true);
   if (!roots.length) return null;
   const last = side === "above" ? roots[0] : roots[roots.length - 1];
   const wasEditing = !hasSelection() && editingId() === last;
@@ -130,7 +123,7 @@ export async function duplicateTargetBlocks(side: "below" | "above" = "below"): 
  *  places Enter+Tab cannot (an embedded block with no children: Enter makes a
  *  sibling outside the embed). A collapsed target opens so the child shows. */
 export function insertChildIntoTarget(): string | null {
-  const ids = hasSelection() ? topSelected() : commandTargetIds();
+  const ids = commandTargetIds(true);
   const id = ids[ids.length - 1];
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
@@ -187,12 +180,12 @@ interface FoldWalk {
 }
 
 function foldWalk(pageFallback: boolean): FoldWalk | null {
-  let parents: string[] = hasSelection() ? topSelected() : commandTargetIds();
+  let parents: string[] = commandTargetIds(true);
   let pageRoots: string[] | null = null;
   if (!parents.length) {
     if (!pageFallback) return null;
     const route = current().route();
-    pageRoots = route.kind === "page" ? [...(pageByName(route.name)?.roots ?? [])] : null;
+    pageRoots = route.kind === "page" ? [...(loadedPage(route.name)?.roots ?? [])] : null;
     if (!pageRoots) return null;
     parents = [];
   }
@@ -374,8 +367,6 @@ export function searchSelectedText(): void {
   openSwitcher({ prefill: text });
 }
 
-const BLOCK_REF_RE = /^\(\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)\)$/i;
-
 /** GH #448, "Paste as link": the edit that makes the clipboard text a link. A
  *  URL (http(s)/mailto) or a block ref `((uuid))` wraps a non-empty selection as
  *  `[selection](target)` (Org: `[[target][selection]]`), so a block ref becomes
@@ -389,7 +380,7 @@ export function pasteAsLinkEdit(
   format: "md" | "org",
 ): Edit | null {
   const target = clipboard.trim();
-  if (!isPasteableUrl(target) && !BLOCK_REF_RE.test(target)) return null;
+  if (!isPasteableUrl(target) && !isBlockRefSyntax(target)) return null;
   if (start !== end) return wrapLink(text, start, end, target, format);
   const next = text.slice(0, start) + target + text.slice(end);
   const caret = start + target.length;

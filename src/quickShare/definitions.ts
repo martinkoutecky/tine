@@ -8,7 +8,7 @@
 import { backend } from "../backend";
 import {
   admitRead, appendQueryBlock, blockProperty, blockWritable, childIds, deleteBlock, ensurePageLoaded, flushPage, formatForPage,
-  node, pageByName, pageRoots, queryBlockRaw, reportPageLoadRefusal, setBlockProperty,
+  node, loadedPage, pageRoots, queryBlockRaw, reportPageLoadRefusal, setBlockProperty,
 } from "../document";
 import { SHARE_PROPERTY, ensureExportsPage, locateExportsPages } from "../exportsPage";
 import { formatMacroLiteral, queryMacroExtents } from "../text";
@@ -101,7 +101,7 @@ export async function markSharePending(target: ShareDefinitionTarget, shareId: s
   bound();
   if (!appended) {
     // The record id is fresh, so a block carrying it on this page is the one this call appended.
-    if (pageByName(page)) for (const id of pageBlocks(page)) if (blockProperty(id, SHARE_PROPERTY) === value) deleteBlock(id);
+    if (loadedPage(page)) for (const id of pageBlocks(page)) if (blockProperty(id, SHARE_PROPERTY) === value) deleteBlock(id);
     throw new Error(`couldn't write to ${page}`);
   }
   return page;
@@ -204,12 +204,12 @@ async function rewriteShareProperty(needle: string, matches: (value: string) => 
   if (!owner()) return [];
   const pages = new Map<string, PageKind>();
   for (const group of answer.groups) if (group.blocks.some((block) => block.raw.includes(needle))) pages.set(group.page, group.kind);
-  for (const name of extra) if (!pages.has(name)) pages.set(name, pageByName(name)?.kind ?? "page");
+  for (const name of extra) if (!pages.has(name)) pages.set(name, loadedPage(name)?.kind ?? "page");
   const changed: string[] = [];
   const failed: string[] = [];
   for (const [name, kind] of pages) {
     if (!owner()) return changed;
-    if (!pageByName(name)) {
+    if (!loadedPage(name)) {
       const loaded = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], dto => dto ? ensurePageLoaded(dto) : "missing");
       if (loaded.kind === "stale") return changed;
       if (loaded.value === "missing") continue;

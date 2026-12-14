@@ -20,11 +20,11 @@ import { blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBl
 import { createQueryFold } from "../components/macroFold";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
-import { queryBlockColumns } from "../queryResultColumns";
+import { queryBlockColumns } from "./queryResultColumns";
 import { startEditing } from "../editorController";
 import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
-import { CrossingNotice } from "../components/CrossingNotice";
+import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
 import {
   editEdnTitle,
@@ -44,7 +44,9 @@ import {
   savedDslToFriendlySearch,
   displayPropertyPatch,
   isLegacyBareColumnList,
+  isQuerySheetFace,
   mergeQueryAggregateValue,
+  queryBlockFace,
 } from "./index";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
 import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES } from "../text";
@@ -54,17 +56,17 @@ import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from 
 import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";
 import type { Format, QueryHit, QueryPublicationRequest, RefGroup, Served } from "../types";
-import { sharedQueryResult } from "../queryResultCache";
-import { bothFamilies } from "../queryTwin";
-import { queryCurrentPage } from "../queryCurrentPage";
+import { sharedQueryResult } from "./queryResultCache";
+import { bothFamilies } from "./queryTwin";
+import { configuredHomePage } from "../homePage";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { PublishedQueryLimitError } from "../publishedGraphRpc";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
 import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
-import { createAnswerDay } from "../journal";
-import { current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
+import { createAnswerDay, currentDayKey, journalTitle, localDateFromDayKey } from "../journal";
+import { linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
@@ -290,14 +292,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     const current = reading();
     return current && parsed.latest?.request.argument === arg() ? current.current_page_tokens : undefined;
   };
-  const focusedTextPage = () => {
-    const route = currentRouter().route();
-    return route.kind === "page" ? route.name : undefined;
-  };
+  const focusedPageName = () => routedPage()?.name;
   const executionArg = createMemo<string | null>(() => {
     const tokens = currentPageTokens();
     if (!tokens?.length) return null;
-    const pageName = focusedTextPage();
+    const pageName = focusedPageName();
     if (!pageName) return null; // no focused page: leave verbatim, like templates
     const authored = arg();
     let previous = 0;
@@ -322,14 +321,14 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     const landed = executionParsed.latest;
     return landed && landed.request.argument === executionArg() ? landed.reading : undefined;
   };
-  // A typed advanced `:current-page` input binds OG's current page (#301).
-  // Master: a typed `:current-page` input binds the focused pane's page; every
-  // other query runs bound to the page the query block is on.
+  // OG's resolve-input binds typed `:current-page` to the routed page, Home or the reactive today (#301).
+  // Other queries bind to the page the query block is on.
   const executionContext = (query = reading()): ExecutionContext | undefined => {
-    const source = props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
-    const page = query?.current_page_input
-      ? queryCurrentPage()
-      : source;
+    let page = props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
+    if (query?.current_page_input) {
+      const focused = focusedPageName();
+      page = focused?.trim() ? focused : (configuredHomePage() ?? journalTitle(localDateFromDayKey(currentDayKey())));
+    }
     return page ? { current_page: page } : undefined;
   };
   // What exporting or sharing this block starts from: its query text, host properties and page.
@@ -342,7 +341,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     return { argument: arg(), dialect: macroTextDialect(macroName()),
       properties: [...hostProperties(), ...legacyDisplay],
       currentPage: executionContext()?.current_page,
-      textualCurrentPage: currentPageTokens()?.length ? focusedTextPage() : undefined,
+      textualCurrentPage: currentPageTokens()?.length ? focusedPageName() : undefined,
       hostBlockId: props.blockId, name: titleText() };
   };
   const friendlySearch = createMemo(() => {
@@ -354,8 +353,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const detachedOwnerId = createUniqueId();
   const sheetOwnerId = () => props.blockId ?? detachedOwnerId;
   const currentView = (): QueryView => reading()?.view.view ?? "list";
-  const blockFace = (): QueryView => runnable()?.block_presentation ?? currentView();
-  const sheetFace = () => blockFace() === "table" || blockFace() === "board";
+  const blockFace = (): QueryView => queryBlockFace(runnable()?.block_presentation, currentView());
+  const sheetFace = () => isQuerySheetFace(blockFace());
   const legacyTable = () => blockFace() === "list"
     && hostProperty("tine.view") === null
     && (reading()?.legacy_table ?? false);

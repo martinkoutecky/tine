@@ -1,12 +1,12 @@
 //! Match projected reference evidence against page names without reparsing the block.
 
 use crate::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
-use crate::reference_evidence::{ProjectedPageRef, ReferenceSource};
 use crate::refs;
 use std::ops::Range;
 use std::sync::OnceLock;
 use tine_names::page_key;
 use tine_text::property_keys::fold_property_key;
+use tine_text::reference_evidence::{ProjectedPageRef, ReferenceSource};
 
 mod plain_match;
 mod signature;
@@ -409,7 +409,7 @@ pub fn occurrences(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reference_evidence::project;
+    use tine_text::reference_evidence::project;
 
     #[test]
     fn property_page_keys_follow_the_og_controls() {
@@ -445,7 +445,7 @@ mod tests {
     }
 
     fn evidence(raw: &str, names: &[&str]) -> Vec<ReferenceOccurrence> {
-        let parsed = crate::render::parse_projection(raw, false);
+        let parsed = tine_text::render::parse_projection(raw, false);
         let projected = project(raw, false, &parsed.0);
         occurrences(
             raw,
@@ -561,7 +561,7 @@ mod tests {
     #[test]
     fn explicit_property_syntax_is_not_duplicated_or_promoted_from_custom_values() {
         let raw = "tags:: [[Target]]\nalias:: #Target\ncustom:: Target\naliases:: \"Target\"";
-        let parsed = crate::render::parse_projection(raw, false);
+        let parsed = tine_text::render::parse_projection(raw, false);
         let projected = project(raw, false, &parsed.0);
         let target = projected
             .explicit
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn occurrence_construction_is_capped_while_scanning_many_matches() {
         let raw = "Target ".repeat(50_000);
-        let parsed = crate::render::parse_projection(&raw, false);
+        let parsed = tine_text::render::parse_projection(&raw, false);
         let projected = project(&raw, false, &parsed.0);
         reset_occurrence_constructions();
         let got = occurrences_of_kind(
@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn occurrence_cap_reports_total_and_truncation() {
         let raw = "Target ".repeat(70);
-        let parsed = crate::render::parse_projection(&raw, false);
+        let parsed = tine_text::render::parse_projection(&raw, false);
         let projected = project(&raw, false, &parsed.0);
         let got = occurrences_of_kind_bounded(
             &raw,

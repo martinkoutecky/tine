@@ -24,7 +24,7 @@ import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { toasts, setToasts } from "../toasts";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { flushPage, resetStore, setRaw, toggleUndoRedoMode, undo } from "../document";
 import { bindTestHost, submittedPages } from "../document/host/wiring.test.support";
 import { historyPageOnlyMode } from "../document/history";

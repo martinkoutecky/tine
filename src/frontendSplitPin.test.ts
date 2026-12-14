@@ -3,7 +3,8 @@ import { backend } from "./backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./carry";
 import { journalTitle, localDayKey } from "./journal";
 import { loadedDayDestination } from "./routeTypes";
-import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, markDirty, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
+import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
+import { markDirty } from "./document/host/wiring";
 import { moveSelectionItems, selectBlock, extendSelectionTo, selectedIds, outdentSelection } from "./actions";
 import { forgetPage } from "./document/workingSet";
 import { loadSingle } from "./document/workingSet";
@@ -200,7 +201,7 @@ describe("carry chooses source days and persists through host moves", () => {
   const journal = (offset: number, blocks: BlockDto[]) => ({ ...page(title(offset), blocks), day: localDayKey(date(offset)) });
   const serveDays = (...pages: PageRead[]) => vi.spyOn(backend(), "journalDay").mockImplementation(async day => {
     const page = pages.find(p => p.day === day) ?? null;
-    return { page: structuredClone(page), journal: { day, proposed: page?.proposed ?? false, unreadable: null } };
+    return { source: null, page: structuredClone(page), journal: { day, proposed: page?.proposed ?? false, unreadable: null } };
   });
 
   it("carryDaysBack skips absent days and moves every touched day into today", async () => {

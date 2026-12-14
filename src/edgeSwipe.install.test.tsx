@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installEdgeSwipe } from "./edgeSwipe";
+import { installEdgeSwipe } from "./actions/edgeSwipe";
 
 function touch(type: string, x: number, y: number, target: EventTarget = document.body, ts = 0) {
   const t = { clientX: x, clientY: y, identifier: 1, target };

@@ -7,6 +7,7 @@
 //! operation id (the frontend ignores other operations) and are emitted at most
 //! every 100 ms.
 
+use crate::event_surface::{GraphVerificationProgress, GRAPH_VERIFICATION_PROGRESS};
 use crate::state::{slot_for_context, GraphContext};
 use serde::Serialize;
 use std::collections::{hash_map::Entry, HashMap};
@@ -31,14 +32,6 @@ impl Drop for Registration {
             jobs.remove(&self.0);
         }
     }
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Progress {
-    operation_id: String,
-    processed: usize,
-    total: usize,
 }
 
 #[derive(Serialize)]
@@ -110,8 +103,8 @@ pub(crate) async fn create_graph_verification(
             }
             last = Instant::now();
             let _ = window.emit(
-                "graph-verification-progress",
-                Progress {
+                GRAPH_VERIFICATION_PROGRESS,
+                GraphVerificationProgress {
                     operation_id: operation_id.clone(),
                     processed,
                     total,

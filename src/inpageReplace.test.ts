@@ -4,7 +4,8 @@
 // host's ordinary save. UI-INPAGE-FIND-REPLACE-208.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
-import { backend, type GraphChange } from "./backend";
+import { backend } from "./backend";
+import type { GraphChange } from "./graphAnswers";
 import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";
 import { doc } from "./document/model";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";

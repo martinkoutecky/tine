@@ -566,9 +566,9 @@ mod tests {
         );
         let sides = parse_vcs_marker_sides(content, Format::Md).expect("conflicted");
         let diff = crate::sync_diff::diff3_docs(
-            &tine_core::doc::parse(sides.base.as_deref().expect("ancestor recovered")),
-            &tine_core::doc::parse(&sides.mine),
-            &tine_core::doc::parse(&sides.theirs),
+            &tine_text::doc::parse(sides.base.as_deref().expect("ancestor recovered")),
+            &tine_text::doc::parse(&sides.mine),
+            &tine_text::doc::parse(&sides.theirs),
             None,
         );
         assert!(diff.three_way);
@@ -591,8 +591,8 @@ mod tests {
         let sides = parse_vcs_marker_sides(GIT_2WAY, Format::Md).expect("conflicted");
         assert!(sides.base.is_none());
         let diff = crate::sync_diff::diff_docs(
-            &tine_core::doc::parse(&sides.mine),
-            &tine_core::doc::parse(&sides.theirs),
+            &tine_text::doc::parse(&sides.mine),
+            &tine_text::doc::parse(&sides.theirs),
         );
         assert!(!diff.three_way);
         assert!(!diff.blocks_identical);

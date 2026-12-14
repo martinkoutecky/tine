@@ -5,7 +5,6 @@ HistoryRouteContext
 Node
 OutlineScope
 PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file took its name slot; batchJ1
-PageMail  # why: backend wire type of the page host protocol; batch-og-s3b
 PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous paste edit; batch-outline-paste
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
 ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
@@ -46,6 +45,7 @@ carryUnfinished
 childIds
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
+commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentThreadVisibleOrder  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentsFirst  # why: a block's comments show and navigate right under it, before its other children, when drawn inline (GH #110); batch-fix-margin-comments
@@ -126,7 +126,6 @@ loadedPageByPath  # why: day routes find their held file without looking up its 
 lookupOutlinePasteIds  # why: reports off-screen ID holders for an editor outline paste; batch-outline-paste
 mainPages
 makeOwnNumberedList
-markDirty
 mergeBlocks  # why: merge the blocks the block selection supplies; the caller selects the survivor, then shows the notice; batch-crate-wactions-1
 mergeWithNext  # why: Delete at block end forward-merges (GH #213); batch17a
 mergeWithPrev
@@ -212,6 +211,7 @@ stopOwnNumberedListOnEmptyEnter
 storedFold  # why: the bullet's fold including a query's authored default, read by Block and the query arrow; batch-og-query-fold-arrow
 subscribeOwnerFlush  # why: the window answers its graph owner's flush before a CLI write (CLI slice 2); batch-cli-slice2
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
+threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
 toggleBlockProperty
 toggleCollapse
 toggleListItemAtIndex

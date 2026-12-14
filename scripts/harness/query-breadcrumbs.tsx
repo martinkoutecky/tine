@@ -36,7 +36,7 @@ b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({
 });
 b.queryRun = async (): ReturnType<typeof b.queryRun> => ({ rev: "0", answer: { anchor: "block", groups: [
   { page: "Shopping", kind: "page", blocks: [task, next].map(block => ({ ...block, breadcrumb: ["Weekly groceries"] })) },
-  { page: "Bakery", kind: "page", blocks: [other] },
+  { page: "Bakery", kind: "page", blocks: [{ ...other, breadcrumb: [] }] },
 ], diagnostics: [], report: { ran: [], ignored: [], supported: true }, total: 3, exceeded: false } });
 b.queryRegistry = async () => ({ rev: "0", answer: { generation: 1, rows: [] } });
 b.queryOgExpressible = async () => true;

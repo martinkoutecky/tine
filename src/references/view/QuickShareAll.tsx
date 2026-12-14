@@ -8,7 +8,7 @@ import { finishSharePending, markSharePending, pendingRecordId, shareGistId, sha
 import { QUICK_SHARE_OFF, quickShareErrorText, type QuickSharePrepared } from "../../quickShare/commands";
 import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "../../types";
 import { exportSheets } from "../../sheet";
-import { initQueryExportBudget, queryExportBudgetBytes } from "../../queryExportBudget";
+import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
 import { registerModalLayer } from "../../transientLayers";
@@ -17,7 +17,7 @@ import { pushToast } from "../../toasts";
 import { dbg } from "../../debug";
 import { FolderExportMembership } from "./FolderExportMembership";
 import { stageExportComments } from "../../comments";
-import { ensurePageLoaded, flushPage, pageByName, pageLoadRefusalMessage } from "../../document";
+import { ensurePageLoaded, flushPage, loadedPage, pageLoadRefusalMessage } from "../../document";
 
 const [batchOwner, setBatchOwner] = graphScopedSignal<object>("binding");
 
@@ -201,7 +201,7 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
       if (!persistOwner()) break;
       try {
         const first = sources.values().next().value!;
-        if (pageByName(page)?.kind !== first.kind) {
+        if (loadedPage(page)?.kind !== first.kind) {
           const loaded = await readOwned(persistOwner, backend().getPage(page, first.kind));
           if (loaded.kind === "stale") break;
           if (!loaded.value) throw new Error(t("export-definition-cannot-edit"));

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { backend } from "../../backend";
 import { initParser } from "../../render/parse";
-import type { BlockDto, QueryExportBatch } from "../../types";
+import type { BlockDto, QueryExportBatch } from "../../ipc.gen";
 import type { ExportNode } from "../../render/export/exportText";
 import { warmExportResolutionsOwned } from "./ExportModal";
 import { graphOwner } from "../../owned";
@@ -16,6 +16,7 @@ const shallow = (id: string): BlockDto => ({
   raw: id,
   collapsed: false,
   children: [],
+  breadcrumb: [],
 });
 
 beforeAll(async () => {

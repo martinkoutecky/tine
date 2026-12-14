@@ -21,7 +21,7 @@ it("I-12: static queries substitute the owning page and published homes carry th
 });
 it("I-15: the model obtains document/layout together through doc::parse_page", () => {
   const model = source("crates/tine-store/src/model.rs");
-  const parsedText = source("crates/tine-core/src/doc.rs");
+  const parsedText = source("crates/tine-text/src/doc.rs");
   expect(model).not.toContain("SerializeOpts::detect(");
   const reader = parsedText.split("pub(crate) fn read_document(")[1].split("\npub use")[0];
   expect(reader).not.toContain("SerializeOpts::detect(");

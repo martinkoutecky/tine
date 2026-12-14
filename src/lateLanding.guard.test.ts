@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { backendMembers } from "./backendMembers.test.support";
 
 function productionSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -105,7 +106,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/plugins/manager.ts#install": ["installPlugin"],
   "src/plugins/registry.ts#verifiedIndex": ["verifyPluginRegistry"],
 };
-// `focusedSurfaceOwner` (src/focusedSurface.ts) is an owner constructor too: it
+// `focusedSurfaceOwner` (src/actions/focusedSurface.ts) is an owner constructor too: it
 // composes graphOwner with the focused router, tab, intent and route. The test
 // below pins that it really does start from graphOwner. `bindingOwner` is the
 // write-side owner (graph binding without the display epoch, R4) from src/owned.ts.
@@ -188,12 +189,12 @@ const OWNER_PARAM_HELPERS = new Set([
   "src/carry.ts#ensureLoaded",
   "src/capture.tsx#Capture.refreshCaptureConfig", // both callers pass their latestOwner show/submit token
   "src/references/view/ExportModal.tsx#warmMacro",
-  "src/components/queryResultsCopy.ts#readSourcePage", // its caller passes graphOwner(current)
+  "src/query/queryResultsCopy.ts#readSourcePage", // its caller passes graphOwner(current)
   "src/references/view/ExportModal.tsx#warmQueryMacros",
   "src/document/workingSet.ts#admitPageFile",
   "src/journalFeedRead.ts#readJournalFeedWindow",
   "src/guide.ts#markGuideAnnounced",
-  "src/queryTwin.ts#bothFamilies",
+  "src/query/queryTwin.ts#bothFamilies",
 ]);
 
 function functionName(node: ts.Node): string {
@@ -403,12 +404,9 @@ describe("I-20 owned backend completion syntax", () => {
     }
   });
   it("keeps durable backend writes out of readOwned", () => {
-    const backendSource = ts.createSourceFile("src/backendInterface.ts", readFileSync("src/backendInterface.ts", "utf8"), ts.ScriptTarget.Latest, true);
-    const api = backendSource.statements.find((statement): statement is ts.InterfaceDeclaration =>
-      ts.isInterfaceDeclaration(statement) && statement.name.text === "Backend");
-    const methods = api?.members.filter(ts.isMethodSignature).map((method) => method.name.getText(backendSource)) ?? [];
+    const { methods } = backendMembers();
     expect([...DURABLE_BACKEND_METHODS, ...NON_DURABLE_BACKEND_METHODS].sort(),
-      "I-9: classify every Backend method as durable or non-durable; exemplar renamePage").toEqual(methods.sort());
+      "I-9: classify every Backend method as durable or non-durable; exemplar renamePage").toEqual([...methods].sort());
     const violations = productionSources("src").flatMap((file) => durableReadViolations(file, readFileSync(file, "utf8")));
     expect(violations, "I-9: durable writes use writeOwned; exemplar Settings BackupsTab.saveKeep").toEqual([]);
     expect(durableReadViolations("src/planted.ts", "readOwned(graphOwner(), backend().setBackupKeep(3))")).toHaveLength(1);
@@ -463,8 +461,8 @@ describe("I-20 owned backend completion syntax", () => {
     expect(lateLandingViolations("src/planted.ts", "function bindingOwner() { return () => true; } async function f() { await readOwned(bindingOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
   it("accepts focusedSurfaceOwner only because it is built on graphOwner", () => {
-    expect(readFileSync("src/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
-    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
+    expect(readFileSync("src/actions/focusedSurface.ts", "utf8")).toMatch(/return graphOwner\(/);
+    expect(lateLandingViolations("src/planted.ts", "import { focusedSurfaceOwner } from './actions/focusedSurface'; import { readOwned } from './owned'; async function safe() { const r = await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); if (r.kind === 'stale') return; setPage(r.value); }")).toHaveLength(0);
     expect(lateLandingViolations("src/planted.ts", "function focusedSurfaceOwner() { return () => true; } async function f() { await readOwned(focusedSurfaceOwner(), backend().getPage('a', 'page')); }")).not.toHaveLength(0);
   });
 });

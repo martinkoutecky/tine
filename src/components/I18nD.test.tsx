@@ -2,7 +2,7 @@ import { pageTarget } from "../routeTypes";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Settings } from "./Settings";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { CarryActions } from "./Page";
 import { closeSettings, openSettings, closeContextMenu, openPageContextMenu } from "../ui";
 import { resetStore, type FeedPage } from "../document";

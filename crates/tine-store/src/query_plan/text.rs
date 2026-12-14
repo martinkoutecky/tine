@@ -8,7 +8,7 @@ pub(super) fn pre_blocks_with_config(
     pre: &str,
     config: &tine_core::query::atom::ParseConfig,
 ) -> Vec<DocBlock> {
-    use tine_core::page_properties::{pre_block_projections, PreBlockKind};
+    use tine_text::page_properties::{pre_block_projections, PreBlockKind};
     let org = Format::from_path(&entry.path) == Format::Org;
     pre_block_projections(pre, org)
         .into_iter()

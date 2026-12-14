@@ -15,6 +15,7 @@ pub(super) struct UnindexedDay {
 
 /// Provenance of a page answer, carried from the content-selection seam.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum PageReadSource {
     /// An unheld file read.

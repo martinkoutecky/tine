@@ -15,7 +15,7 @@ beforeAll(initParser);
 afterEach(async () => {
   endEdit("blur");
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(),
+    upcoming: [], pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey(),
   });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
@@ -36,9 +36,9 @@ const day = (name: string, id: string): PageRead => ({ id: `journals/${id}.md`, 
 it("scrolling pages older days while a deferred feed restart waits for the editor", async () => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const today = day(journalTitle(new Date()), "fp-today");
-  const first: JournalFeedPage = { pages: [today, day("Jan 3rd, 2000", "fp-3"), day("Jan 2nd, 2000", "fp-2")],
+  const first: JournalFeedPage = { upcoming: [], pages: [today, day("Jan 3rd, 2000", "fp-3"), day("Jan 2nd, 2000", "fp-2")],
     view_rev: "1", as_of_day: currentDayKey(), done: false, next_before_day: 10_957 };
-  const older: JournalFeedPage = { pages: [day("Jan 1st, 2000", "fp-1")], as_of_day: currentDayKey(), done: true, next_before_day: null, view_rev: "1" };
+  const older: JournalFeedPage = { upcoming: [], pages: [day("Jan 1st, 2000", "fp-1")], as_of_day: currentDayKey(), done: true, next_before_day: null, view_rev: "1" };
   const feed = vi.spyOn(backend(), "journalFeedPage").mockImplementation(async (_limit, before) => before == null ? first : older);
   const diagnostic = vi.spyOn(backend(), "diagnosticFrontendEvent").mockResolvedValue();
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);

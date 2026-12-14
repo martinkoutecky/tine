@@ -5,7 +5,7 @@ import { msg, render } from "./i18n";
 // is resolved, so the only draft is the open page's text, which the resolver
 // reads at each review. Derived on every read; nothing here is stored.
 import { createSignal, untrack } from "solid-js";
-import { conflicts, liveConflictDraft, pageByName } from "./document";
+import { conflicts, liveConflictDraft, loadedPage } from "./document";
 import { conflictForPage, conflictQueue, syncConflicts } from "./conflictQueue";
 import type { ConflictObject, PageKind } from "./ipc.gen";
 
@@ -58,7 +58,7 @@ export function pageConflictToResolve(name: string, path: string | undefined): R
  *  (master ConflictOverview). O(conflicts). */
 export function liveConflictObjects(): LiveConflict[] {
   return conflicts().flatMap((name) => {
-    const live = liveConflictForPage(name, pageByName(name)?.id);
+    const live = liveConflictForPage(name, loadedPage(name)?.id);
     return live ? [live] : [];
   });
 }

@@ -2,7 +2,7 @@
 //! harness gap H7): the rename's text scanner against the one answer for
 //! "what does this block reference".
 //!
-//! The answerer is `tine_core::reference_evidence` (each block's
+//! The answerer is `tine_text::reference_evidence` (each block's
 //! `projection().reference_source().explicit`, every occurrence with its rule
 //! and source range). The second computer is the rename's rewrite,
 //! `tine_core::refs::rename_rewrite`. Until batch 6 phase B it scanned the
@@ -44,9 +44,9 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use tine_config::FileNameFormat;
-use tine_core::doc::DocBlock;
 use tine_core::refs::{namespace_refs, rename_block_raw, rename_pre_block, rename_rewrite};
 use tine_names::{decode_page_name, encode_page_name, page_key};
+use tine_text::doc::DocBlock;
 
 use super::shared;
 use super::shared::Section;
@@ -376,9 +376,9 @@ fn evidence(text: &str, is_org: bool) -> (Vec<Occ>, BTreeSet<String>) {
     // then the prose before the first block as its own block (CM step 2,
     // batch 8; before it, the declared prose-preamble limit).
     if let Some(pre) = &parsed.pre_block {
-        let raw = tine_core::page_properties::page_property_raw(pre, is_org);
+        let raw = tine_text::page_properties::page_property_raw(pre, is_org);
         if !raw.is_empty() {
-            let header = tine_core::page_properties::property_projection_with_config(
+            let header = tine_text::page_properties::property_projection_with_config(
                 &raw,
                 is_org,
                 &Default::default(),
@@ -386,7 +386,7 @@ fn evidence(text: &str, is_org: bool) -> (Vec<Occ>, BTreeSet<String>) {
             take(&header);
         }
         if let Some(preamble) =
-            tine_core::page_properties::preamble_block_with_config(pre, is_org, &Default::default())
+            tine_text::page_properties::preamble_block_with_config(pre, is_org, &Default::default())
         {
             take(&preamble);
         }

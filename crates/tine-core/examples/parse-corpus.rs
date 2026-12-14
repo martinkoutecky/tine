@@ -1,4 +1,4 @@
-//! Diff-oracle helper: emit `tine_core::render::parse_block` output for every
+//! Diff-oracle helper: emit `tine_text::render::parse_block` output for every
 //! block in a `block-raws.json` ({raw, format} array), as a JSON array of the
 //! trees the window reads (`BlockText::json`: stored positions).
 //!
@@ -24,7 +24,7 @@ fn main() {
         .map(|r| {
             let raw = r.get("raw").and_then(Value::as_str).unwrap_or("");
             let is_org = r.get("format").and_then(Value::as_str) == Some("org");
-            tine_core::render::parse_block(raw, is_org).json()
+            tine_text::render::parse_block(raw, is_org).json()
         })
         .collect();
 

@@ -1,9 +1,9 @@
 // Pages, blocks and views open at a destination, here included, only through `open` in src/navigation/. Production
 // sources under src/ are parsed and the verbs behind it fail outside src/navigation/ (router.ts and panes.ts among
-// it) and their two other owners (ui.ts, routerBridge.ts): an
+// it) and the sidebar's implementation in ui.ts: an
 // import (named or renamed), a namespace or instance member (`ui.openPageInSidebar`, `router.openInNewTab`), a
 // destructured binding, and a string element access (`r["openInNewTab"]`). A name computed at run time is not
-// caught. The one listed exception is the journals feed's fallback when there is no other pane.
+// caught.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -14,10 +14,7 @@ const VERBS = new Set([
   "openPage", "openPageTarget", "openPageAtBlock", "zoomToBlock", "openRoute",
   "openQueryInNewTab", "reusableTab",
 ]);
-const OWNERS = new Set(["src/ui.ts", "src/routerBridge.ts"]);
-const ALLOWED: Record<string, string[]> = {
-  "src/journalsNavigation.ts": ["openRouteInOtherPane"], // the journals feed when there is no other pane
-};
+const OWNERS = new Set(["src/ui.ts"]);
 
 function sourceFiles(dir = "src"): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -31,7 +28,7 @@ function verbUses(file: string, source: string): string[] {
   const found: string[] = [];
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const at = (node: ts.Node, what: string) => {
-    if (!ALLOWED[file]?.includes(what)) found.push(`${file}:${parsed.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${what}`);
+    found.push(`${file}:${parsed.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${what}`);
   };
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node) && VERBS.has(node.text)) at(node, node.text);
@@ -111,7 +108,7 @@ it("catches each form it claims", () => {
     "11: zoomToBlock", "12: openRoute",
   ]);
   expect(uses([["src/plant.ts", '// openInNewTab in a comment\nconst text = "openPageInSidebar";\n']])).toEqual([]);
-  // An allowance is per file and per verb.
+  // The old Journals path has no exception.
   expect(uses([["src/journalsNavigation.ts", 'openRouteInOtherPane({ kind: "journals" });\nopenInNewTab({ kind: "journals" });']]))
-    .toEqual(["src/journalsNavigation.ts:2: openInNewTab"]);
+    .toEqual(["src/journalsNavigation.ts:1: openRouteInOtherPane", "src/journalsNavigation.ts:2: openInNewTab"]);
 });

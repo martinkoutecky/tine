@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const RULE = "I-20: an async write or navigation must prove its captured graph and route/tab owner; exemplar src/components/ContextMenu.tsx MakeTemplate";
+const RULE = "I-20: an async write or navigation must prove its captured graph and route/tab owner; exemplar src/render/ContextMenu.tsx MakeTemplate";
 
 function section(file: string, start: string, end: string): string {
   const source = readFileSync(file, "utf8");
@@ -18,8 +18,8 @@ function check(file: string, start: string, end: string, rules: RegExp[]) {
 
 describe("async ownership guard", () => {
   it("pins graph-bound component and module continuations", () => {
-    check("src/components/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
-    check("src/components/blockGestures.ts", "export function beginDrag(", "// --- Click / drag gesture", [/captureBinding\(\)/, /bindingCurrent\(binding\) && dragMoved/]);
+    check("src/render/ContextMenu.tsx", "function MakeTemplate(", "function PageMenu(", [/bindingOwner\(\)/, /readOwned\(owner, backend\(\)\.listTemplateNames/, /existing\.kind === "stale"\) return/]);
+    check("src/render/blockGestures.ts", "export function beginDrag(", "// --- Click / drag gesture", [/captureBinding\(\)/, /bindingCurrent\(binding\) && dragMoved/]);
     // Every panel write (Field, bool, Remove, AddRow) goes through writeOne: graph session + subject instance.
     check("src/render/PageProps.tsx", "function writeOne(", "function scopeLabel(", [/bindingCurrent\(binding\)/, /subjectOf\(scope\) !== subject/]);
     check("src/components/WorkspaceSwitcher.tsx", "  const remove = async", "  return (", [/bindingOwner\(\)/, /confirmed\.kind === "stale"/, /writeOwned\(owner, deleteWorkspace/]);
@@ -28,13 +28,13 @@ describe("async ownership guard", () => {
     check("src/graph.ts", "async function injectCustomCss(", "export async function switchGraph(", [/graphOwner\(\)/, /readOwned\(owner, backend\(\)\.readCustomCss\(\)\)/, /if \(!owner\(\)\) return/]);
     check("src/components/Page.tsx", "function PageSection(", "  return (\n    <div class=\"page-section\"", [/routeIntentRevision\(\)/, /backendGeneration/, /router\.activeId\(\)/]);
     check("src/inpageFind.ts", "export async function revealInPageFindMatch(", "interface TextPart", [/captureBinding\(\)/, /sameRoute\(paneRouter\(paneId\)\.route\(\), route\)/, /if \(!current\(\)\) return false/]);
-    check("src/focusFullscreen.ts", "export function setFocusFullscreen(", "  return task;", [/request !== generation/, /ownsFullscreen/, /tail\.then/]);
+    check("src/actions/focusFullscreen.ts", "export function setFocusFullscreen(", "  return task;", [/request !== generation/, /ownsFullscreen/, /tail\.then/]);
     check("src/ui.ts", "export async function enterFocusMode(", "export function toggleTheme", [/setFocusFullscreen\(true\)/, /setFocusFullscreen\(false\)/]);
     check("src/mediaEditorSettings.ts", "export async function detectMediaEditorCommand", "export async function initMediaEditorSettings", [/latestOwner\(commandProbes, ed\.settingKey, revisionOwner\(key, currentRevision\(key\)\)\)/, /readOwned\(owner, backend\(\)\.detectMediaEditor/, /result\.kind === "stale"/, /command: mediaEditorCommand\(ed\.settingKey\), applied: false/]);
     const restore = readFileSync("src/backupRestore.ts", "utf8");
     expect(restore, `${RULE}: backup restore must retain its graph owner across confirmation and writes`).toMatch(/bindingOwner\(\)[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"[\s\S]*writeOwned\(owner, backend\(\)\.restoreBackup/);
     expect(restore, `${RULE}: an old restore must not release a newer graph transition`).toMatch(/if \(transitioning && ownsTransition\(\)\) setGraphTransitioning\(false\)/);
-    const session = readFileSync("src/session.ts", "utf8");
+    const session = readFileSync("src/navigation/session.ts", "utf8");
     expect(session, `${RULE}: session restore must discard a stale graph read`).toMatch(/export async function restoreSession[\s\S]*bindingOwner\(\)[\s\S]*readOwned\(owner, backend\(\)\.loadSession[\s\S]*result\.kind === "stale"/);
   });
 
@@ -50,16 +50,16 @@ describe("async ownership guard", () => {
       /scratchRevision !== submittedRevision/, /scratchMarkdown\(\) !== submittedScratch/, /title\(\) !== submittedTitle/,
       /if \(pendingCapture === pending\) scheduleTimeout\(\)/,
     ]);
-    check("src/components/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
+    check("src/render/ContextMenu.tsx", "function PageMenu(", "export function deletePageMenuLabel(", [
       /const path = props\.path;/,
       /const openedPath = openedPage\?\.id;/,
       /const expectedPath = captured\.path \?\? openedPath \?\? null;[\s\S]*const matchesName = namedTargetMatches\(openedPath\);[\s\S]*readOwned\(owner, backend\(\)\.confirm[\s\S]*confirmed\.kind === "stale"/,
       /pageInstanceGeneration\(name\) !== openedInstance/,
-      /pageByName\(name\)\?\.id !== openedPath/,
-      /pageByName\(name\)\?\.id !== openedPath \|\| !matchesName/,
+      /loadedPage\(name\)\?\.id !== openedPath/,
+      /loadedPage\(name\)\?\.id !== openedPath \|\| !matchesName/,
       /writeOwned\(owner, deletePage\(\s*name, kind, captured\.path,[\s\S]*confirmedPath: expectedPath/,
     ]);
-    const menu = section("src/components/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
+    const menu = section("src/render/ContextMenu.tsx", '<Match when={m().kind === "page"}>', '<Match when={m().kind === "sheet"}>');
     expect(menu, `${RULE}: each newly opened PageMenu owns its own snapshot`).toMatch(/<Show when=\{m\(\)\} keyed>/);
     expect(menu, `${RULE}: PageMenu retains the caller's explicit path`).toMatch(/path=\{\(page as \{ path\?: string \}\)\.path\}/);
     const inline = readFileSync("src/render/inline.tsx", "utf8");

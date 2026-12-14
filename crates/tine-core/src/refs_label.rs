@@ -20,7 +20,7 @@ impl FileLabel {
     /// name their target instead and return `None`. O(link bytes).
     pub fn read(
         raw: &str,
-        reference: &crate::reference_evidence::SlottedPageRef,
+        reference: &tine_text::reference_evidence::SlottedPageRef,
         org: bool,
     ) -> Option<Self> {
         reference.slot.label.as_ref()?;
@@ -104,7 +104,7 @@ pub(crate) fn file_stem_spelling(
     let spelling = tine_names::encode_page_name(to, names);
     let candidate = format!("{}{}{}", &node[..run.start], spelling, &node[run.end..]);
     let reading = |text: &str| {
-        let mut block = crate::doc::DocBlock::new(text);
+        let mut block = tine_text::doc::DocBlock::new(text);
         block.set_org(true);
         block
             .projection()
@@ -119,11 +119,11 @@ pub(crate) fn file_stem_spelling(
     if reading(node) != reading(&candidate) {
         return None;
     }
-    let targets = crate::reference_evidence::rename_targets(&candidate, true);
+    let targets = tine_text::reference_evidence::rename_targets(&candidate, true);
     targets
         .into_iter()
         .any(|target| match target {
-            crate::reference_evidence::RewriteTarget::FileLink(range)
+            tine_text::reference_evidence::RewriteTarget::FileLink(range)
                 if range == (0..candidate.len()) =>
             {
                 crate::model::org_file_link_stem(&candidate)
@@ -165,7 +165,7 @@ fn reads_reference_inner(
     range: Option<Range<usize>>,
     inner: Option<&[(&str, &str)]>,
 ) -> bool {
-    let mut block = crate::doc::DocBlock::new(node);
+    let mut block = tine_text::doc::DocBlock::new(node);
     block.set_org(org);
     let source = block.read_for_rename();
     let mut references = source.explicit.iter().filter(|r| {

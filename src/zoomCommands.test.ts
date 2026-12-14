@@ -9,7 +9,6 @@ import { editingId, endEdit, startEditing } from "./editorController";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
 import { initParser } from "./render/parse";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
-import { zoomedBlock } from "./ui";
 import { current } from "./navigation";
 
 beforeAll(() => initParser());
@@ -39,7 +38,7 @@ it("zooms into the selected block and out one level at a time, down to the page,
   selectBlock("deep");
   expect(runGlobalCommand("editor/zoom-in")).toBe(true);
   expect(zoomedKey()).toBe("deep");
-  expect(zoomedBlock()).not.toBeNull();
+  expect(current().route()).toHaveProperty("block", expect.any(String));
   expect(runGlobalCommand("editor/zoom-out")).toBe(true);
   expect(zoomedKey()).toBe("mid");
   runGlobalCommand("editor/zoom-out");

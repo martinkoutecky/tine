@@ -20,6 +20,10 @@ use serde_json::{json, Value};
 use tauri::Emitter;
 use tine_names::PageKind;
 
+use crate::event_surface::{
+    CurrentPageRequest, OwnerFlushRequest, OwnerPageRename, OWNER_CURRENT_PAGE_REQUEST,
+    OWNER_FLUSH_REQUEST, OWNER_PAGE_RENAMED,
+};
 use tine_owner::verbs::Diag;
 use tine_owner::write::Flushed;
 
@@ -151,8 +155,13 @@ impl WindowLink {
         self.waiting.lock().unwrap().insert(id, answer);
         let sent = self.app.emit_to(
             self.label.as_str(),
-            "owner-flush-request",
-            json!({ "id": id, "page": name, "all": all, "binding_generation": self.binding_generation }),
+            OWNER_FLUSH_REQUEST,
+            json!(OwnerFlushRequest {
+                id,
+                page: name,
+                all,
+                binding_generation: self.binding_generation
+            }),
         );
         let outcome = match sent {
             Err(_) => Flushed::NoAnswer,
@@ -188,8 +197,12 @@ impl WindowLink {
         self.current.ask_current_page(&store, |id, graph_id| {
             self.app.emit_to(
                 self.label.as_str(),
-                "owner-current-page-request",
-                json!({"id": id, "binding_generation": self.binding_generation, "graph_id": graph_id}),
+                OWNER_CURRENT_PAGE_REQUEST,
+                CurrentPageRequest {
+                    binding_generation: self.binding_generation,
+                    graph_id,
+                    id,
+                },
             )
         })
     }
@@ -211,10 +224,14 @@ impl WindowLink {
     ) {
         let _ = self.app.emit_to(
             self.label.as_str(),
-            "owner-page-renamed",
-            json!({
-                "old":old,"name":new,"path":path,"kind":kind,"report":report,
-                "binding_generation":self.binding_generation,
+            OWNER_PAGE_RENAMED,
+            json!(OwnerPageRename {
+                old,
+                name: new,
+                path,
+                kind,
+                report,
+                binding_generation: self.binding_generation,
             }),
         );
     }

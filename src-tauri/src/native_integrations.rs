@@ -21,6 +21,8 @@ use tauri::{
     AppHandle, Manager, Runtime,
 };
 
+use tine_interface::NATIVE_INTEGRATIONS_PLUGIN;
+
 // LOAD-BEARING although it names nothing: keeps the Swift package's rlib (and
 // its static library) in the link. See ios_folder_picker.rs for the full story.
 #[cfg(target_os = "ios")]
@@ -28,9 +30,6 @@ extern crate tine_ios_native_integrations;
 
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_tine_native_integrations);
-
-/// The JavaScript plugin name; `src/nativeTineLinks.ts` listens on it.
-pub(crate) const PLUGIN_NAME: &str = "native-integrations";
 
 pub(crate) struct NativeIntegrations<R: Runtime> {
     handle: PluginHandle<R>,
@@ -92,7 +91,7 @@ fn register<R: Runtime, C: serde::de::DeserializeOwned>(
 }
 
 pub(crate) fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new(PLUGIN_NAME)
+    Builder::new(NATIVE_INTEGRATIONS_PLUGIN)
         .setup(|app, api| {
             app.manage(NativeIntegrations {
                 handle: register(api)?,

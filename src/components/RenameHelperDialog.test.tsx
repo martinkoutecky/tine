@@ -5,7 +5,7 @@ import { backend } from "../backend";
 import { renameOrMergePage } from "../graph";
 import { resetStore } from "../document";
 import { initParser } from "../render/parse";
-import { RenameHelperDialog } from "./RenameHelperDialog";
+import { RenameHelperDialog } from "../render/RenameHelperDialog";
 import type { ContestedOffer, DayMoveOffer, PageRead } from "../types";
 
 // D-20261111-CMDF, -MOA, D-20261019-M2(6), D-20261115-HELP: the day-move and

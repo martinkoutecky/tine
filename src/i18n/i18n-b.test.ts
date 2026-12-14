@@ -4,7 +4,8 @@ import { t } from "./index";
 import { scanSource } from "../../scripts/i18n-literals.mjs";
 
 const files = import.meta.glob([
-  "../components/{FormulaEditor,PdfExportDialog,PdfViewer,pdfHighlightState,pdfOutline,pdfViewerView}.ts*",
+  "../editor/FormulaEditor.tsx",
+  "../components/{PdfExportDialog,PdfViewer,pdfHighlightState,pdfOutline,pdfViewerView}.ts*",
   "../editor/{autocomplete,dateExpr,linkDefault,properties,queryAggregate,searchQuery,selectionActions,templateVars}.ts",
   "../render/{BlockView,BlockReferences,PeekPopup,body,inline,rawHtml}.tsx",
   "../sheet/{conversions,mutations,selection,tableColumnResize}.ts*",
@@ -18,7 +19,7 @@ it("editor, PDF and rendering UI text uses the catalog while graph syntax stays 
   const templateSyntax = new Set(["today", "yesterday", "tomorrow", "current page", "time"]);
   const remaining = sites.filter((site: { file: string; owner: string; text: string }) =>
     !(site.file === "src/editor/autocomplete.ts" && site.owner === "COMMAND_DEFINITIONS" && syntax.has(site.text)) &&
-    !(site.file === "src/components/FormulaEditor.tsx" && (site.text === "formula." || site.text === "formula.{}")) &&
+    !(site.file === "src/editor/FormulaEditor.tsx" && (site.text === "formula." || site.text === "formula.{}")) &&
     !(site.file === "src/editor/templateVars.ts" && site.owner === "TEMPLATE_VARS" && templateSyntax.has(site.text)));
   expect(remaining).toEqual([]);
 });

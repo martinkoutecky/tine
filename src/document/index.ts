@@ -11,6 +11,8 @@
  * `isLoaded` read the live Solid store on each call. Call them inside a tracking
  * scope (JSX, memo, effect) to re-render on change; a value read once in setup
  * is a snapshot, not a subscription. Returned values are readonly.
+ * `loadedPage` reads an exact slot. `pageByName` also accepts native identity
+ * matches once the parser is available.
  * `loadRoutedPage` admits the first routed graph page and enables saves even
  * when no journal feed has loaded; O(blocks of that page), and an unsafe
  * replacement leaves the current edit intact. Satellite/scratch loads use
@@ -40,7 +42,7 @@
  * Saving. The graph's page host (tine-store `page_host`) owns every page
  * write; `host/wiring.ts` is this window's client of it and the only caller of
  * the `page_*` commands (I-1). Pages are sent as whole-page snapshots, never
- * as operations. `markDirty` requires an edit kind; the client sends the page
+ * as operations. Each edit specifies its kind. The client sends the page
  * after a short debounce on the version its text was installed at, and the
  * host saves it and answers. A crash-recovery draft exists only while the page
  * is conflicted, its save failed, or a host operation holds it; an ordinary edit
@@ -87,9 +89,8 @@
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
-export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, markDirty, refuseConflictedMove, resolveConflict, sameLiveDraft, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, watchCapture, type UnsavedState } from "./host/wiring";
+export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, refuseConflictedMove, resolveConflict, sameLiveDraft, subscribeOwnerFlush, unsavedDrafts, unsavedPageCount, watchCapture, type UnsavedState } from "./host/wiring";
 export type { Unsettled } from "./host/settle";
-export type { PageMail } from "./host/protocol";
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
 export { replayDeferredExternalReloads, whenPageReplaceable } from "./deferredReload";
@@ -101,7 +102,7 @@ export { emptyPage, formatOfFile, captureEmptyPage, favoritesArrangementPage, fa
 export { depthOf, depthsOf, nextVisible, pageVisibleOrder, prevVisible, selectionOrder, visibleNeighbor, visibleOrder } from "./tree";
 export { commentsFirst } from "./commentOrder";
 export { bodyNeighbor } from "./bodyNavigation";
-export { bodyScopeOf, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf } from "./commentThreads";
+export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
 export type { OutlineScope } from "./tree";
 export { historyReplaying, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";
 export type { HistoryRouteContext } from "./history";

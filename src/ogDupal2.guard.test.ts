@@ -39,9 +39,12 @@ it("I-12: page properties and raw history use the outline kernel to place or rem
   }
 });
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
-  for (const name of ["AboutTab", "HelpShortcuts"]) {
-    const source = read(`src/components/${name}.tsx`);
-    expect(source).toContain('from "./primitives"');
+  for (const [path, prim] of [
+    ["src/render/AboutTab.tsx", "../components/primitives"],
+    ["src/components/HelpShortcuts.tsx", "./primitives"],
+  ] as const) {
+    const source = read(path);
+    expect(source).toContain(`from "${prim}"`);
     expect(source).not.toContain(".openExternal(");
   }
   for (const name of ["CalendarJump", "DatePicker"]) {
@@ -54,20 +57,20 @@ it("I-12: external opening, month stepping and option publication use components
     expect(source).toContain("optionsUpdater(opts, setOpts,");
     expect(source).not.toContain("...patch");
   }
-  const formula = read("src/components/FormulaEditor.tsx");
+  const formula = read("src/editor/FormulaEditor.tsx");
   expect(formula.match(/parseAstText\(value\(\)\)/g)).toHaveLength(1);
   expect(formula.match(/= createAstCommit\(/g)).toHaveLength(2);
   const check = read("crates/tine-store/src/bin/tine-check.rs");
-  expect(check).toContain("use tine_core::org::trailing_newlines;");
+  expect(check).toContain("use tine_text::org::trailing_newlines;");
   expect(check).not.toContain("fn trailing_newlines(");
 });
 it("I-12: board field and formula reference codecs belong to sheet/boardColumns.ts", () => {
-  for (const path of ["src/components/ContextMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
+  for (const path of ["src/render/ContextMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
     const source = read(path);
     expect(source).toContain("formulaReferenceName");
     expect(source).not.toContain("function formulaReferenceName(");
   }
-  const menu = read("src/components/ContextMenu.tsx");
+  const menu = read("src/render/ContextMenu.tsx");
   expect(menu).toContain("groupFieldForToken(props.groupBy)");
   expect(menu).not.toContain('raw.startsWith("formula.")');
 });

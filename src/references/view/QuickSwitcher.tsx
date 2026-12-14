@@ -1,7 +1,6 @@
 import { imeOwnsKey, shortcutKey } from "../../shortcutKey";
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
-import { nextResultIndex } from "../../resultNavigation";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
 import { backend } from "../../backend";
 import { bindingIdentity, captureBinding } from "../../binding";
@@ -10,7 +9,7 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { coalescedRead } from "../../coalescedRead";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
-  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, whereOf,
+  current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, whereOf,
   type Where,
 } from "../../navigation";
 import { blockPageTarget, file, pageTarget } from "../../routeTypes";
@@ -20,7 +19,7 @@ import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
 import { paletteCommands } from "../../keybindings";
 import { fuzzyScore } from "../../editor/autocomplete";
-import { SEARCH_SYNTAX } from "../../query";
+import { nextResultIndex, SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
@@ -162,13 +161,6 @@ export function QuickSwitcher(): JSX.Element {
     };
   };
 
-  const currentPageName = () => {
-    const scope = currentPageScope();
-    if (scope) return scope.name;
-    const r = currentRouter().route();
-    return r.kind === "page" ? r.name : null;
-  };
-
   const commandItems = (q: string): Item[] => {
     const ql = q.trim();
     // Rank the command palette with the same fuzzy score as the slash menu
@@ -257,7 +249,7 @@ export function QuickSwitcher(): JSX.Element {
 
     // Blocks. Gather every match (backend order), then page the whole set so a
     // user who can't narrow the query can still reach all of it via "Load more".
-    const cur = currentPageName();
+    const cur = currentPageScope()?.name ?? routedPage()?.name;
     const all: { item: Item; onCur: boolean }[] = [];
     for (const hit of graphResults()?.hits ?? []) {
       if (pagesOnly() || hit.entity !== "block" || !hit.display_text.trim()) continue;
@@ -325,9 +317,9 @@ export function QuickSwitcher(): JSX.Element {
     if (open && !wasOpen) {
       const origin = currentRouter();
       originPaneId = switcherEmbryo()?.paneId ?? origin.paneId;
-      const originRoute = origin.route();
-      originPageScope = originRoute.kind === "page"
-        ? { name: originRoute.name, pageKind: originRoute.pageKind, path: originRoute.path }
+      const originPage = routedPage(origin.route());
+      originPageScope = originPage
+        ? { name: originPage.name, pageKind: originPage.pageKind, path: originPage.path }
         : null;
       setQuery(switcherEmbryo()?.prefill ?? switcherPrefill());
       setSel(0);

@@ -62,7 +62,7 @@ fn counts() -> serde_json::Value {
         "file_fsyncs": file_syncs, "directory_fsyncs": directories, "fsyncs": file_syncs + directories as u64})
 }
 
-fn blocks(blocks: &[tine_core::DocBlock]) -> usize {
+fn blocks(blocks: &[tine_text::DocBlock]) -> usize {
     blocks
         .iter()
         .map(|block| 1 + self::blocks(&block.children))
@@ -106,7 +106,7 @@ fn measure_anonymized_draft_unit_cost() {
         let Ok(text) = std::str::from_utf8(&bytes) else {
             continue;
         };
-        let count = blocks(&tine_core::doc::parse(text).roots);
+        let count = blocks(&tine_text::doc::parse(text).roots);
         if matches!(count, 1 | 60) {
             samples.entry(count).or_insert((path, bytes));
         }

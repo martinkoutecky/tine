@@ -17,8 +17,8 @@
 
 use std::collections::HashSet;
 
-use crate::doc::{DocBlock, Document};
 use crate::local_target::{local_target, Destination, LocalTarget, Origin};
+use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
 use tine_outline::page_filename::decode_escapes_keeping_malformed as lenient_decode;
@@ -302,7 +302,9 @@ fn collect(
                     owner(label, md, into);
                 }
                 // The macro's URL is the first token of the parser's first argument.
-                Inline::Macro { name, args, .. } if crate::render::builtin_macro(name) == "img" => {
+                Inline::Macro { name, args, .. }
+                    if tine_text::render::builtin_macro(name) == "img" =>
+                {
                     let url = args
                         .first()
                         .and_then(|a| a.split_whitespace().next())

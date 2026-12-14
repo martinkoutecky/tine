@@ -10,10 +10,10 @@ use tine_store::io_error::store_error;
 
 use tine_base::format::Format;
 use tine_core::cm_check;
-use tine_core::doc::native::{NativeAlias, NativeDocument};
 use tine_core::refs;
 use tine_names::PageId;
 use tine_store::Store;
+use tine_text::doc::native::{NativeAlias, NativeDocument};
 
 use super::rename_plan::{name_of, RenamePlan};
 
@@ -100,7 +100,7 @@ fn is_org(id: &PageId) -> bool {
 fn member_line(
     text: &str,
     org: bool,
-    pick: impl Fn(&tine_core::doc::native::NativeLine) -> Option<&NativeAlias>,
+    pick: impl Fn(&tine_text::doc::native::NativeLine) -> Option<&NativeAlias>,
 ) -> Option<MemberLine> {
     let header = NativeDocument::read_with_tags(text, org);
     let mut picked = header

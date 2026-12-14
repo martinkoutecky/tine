@@ -12,8 +12,7 @@ import { backend } from "../../backend";
 import { writeClipboardText } from "../../clipboard";
 import { resolveBlockBatched, resolvedBlockRefSync } from "../../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../../embedTarget";
-import { visibleBody, isRenderHiddenProp } from "../../render/block";
-import { parseBlock, blockRegions, propertyValueInline } from "../../render/parse";
+import { visibleBody } from "../../render/block";
 import { splitTrailingMap } from "../../query";
 import { formFamilyForMacroName, isQueryMacroName } from "../../text";
 import {
@@ -26,10 +25,12 @@ import {
   type MaxDepth,
   exportOpml,
   exportHtml,
-  referenceExportAtDepth,
-  referenceExportCandidates,
+  exportDepthProjection,
+  exportMacroArg as macroArg,
+  exportMacroKey as macroKey,
+  exportPreviewTargets,
 } from "../../render/export";
-import type { Block, Format, Inline, ListItem } from "../../render/ast";
+import type { Format } from "../../render/ast";
 import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../../types";
 import { registerModalLayer } from "../../transientLayers";
 import { activeWindow, listen } from "../../windowRealm";
@@ -107,11 +108,6 @@ function isBuiltInMacro(name: string): boolean {
   return BUILT_IN_MACRO_NAMES.has(n) || isQueryMacroName(n) || n.startsWith("zotero-");
 }
 
-interface WarmTargets {
-  refs: Set<string>;
-  macros: Map<string, { name: string; args: string[] }>;
-}
-
 type WarmedMacro =
   | { kind: "text"; text: string }
   | { kind: "nodes"; nodes: ExportNode[]; emptyText?: string; note?: string; truncation?: string };
@@ -132,14 +128,6 @@ function resolveExportMacro(name: string, args: string[]) {
   const macros = graphMeta()?.macros;
   if (!macros || !Object.prototype.hasOwnProperty.call(macros, name)) return null;
   return { raw: macros[name], templateArgs: args, format: "md" as const };
-}
-
-function macroKey(name: string, args: string[]): string {
-  return JSON.stringify([name.toLowerCase(), args]);
-}
-
-function macroArg(args: string[]): string {
-  return args.join(", ").trim();
 }
 
 /** Project a bounded DTO subtree into the export serializer's read-only forest.
@@ -198,80 +186,6 @@ function literalBuiltInMacroText(name: string, args: string[]): string | null {
   if (n === "cloze") return arg.split(/\\\\/)[0]?.trim() ?? arg;
   if (n === "namespace" || n === "zotero" || n.startsWith("zotero-")) return arg;
   return null;
-}
-
-function collectInlineTargets(inlines: Inline[], targets: WarmTargets): void {
-  for (const s of inlines) {
-    switch (s.k) {
-      case "emphasis":
-      case "subscript":
-      case "superscript":
-      case "tag":
-        collectInlineTargets(s.children, targets);
-        break;
-      case "link":
-        if (s.url.type === "block_ref") targets.refs.add(s.url.v);
-        if (s.label) collectInlineTargets(s.label, targets);
-        break;
-      case "macro": {
-        targets.macros.set(macroKey(s.name, s.args), { name: s.name, args: s.args });
-        if (s.name.toLowerCase() === "embed") {
-          const uuid = embedBlockTarget(macroArg(s.args));
-          if (uuid) targets.refs.add(uuid);
-        }
-        break;
-      }
-    }
-  }
-}
-
-function collectListItemTargets(item: ListItem, targets: WarmTargets): void {
-  if (item.name) collectInlineTargets(item.name, targets);
-  item.content.forEach((b) => collectBlockTargets(b, targets));
-  item.items.forEach((child) => collectListItemTargets(child, targets));
-}
-
-function collectBlockTargets(block: Block, targets: WarmTargets): void {
-  switch (block.kind) {
-    case "paragraph":
-    case "heading":
-    case "bullet":
-      collectInlineTargets(block.inline, targets);
-      break;
-    case "quote":
-    case "custom":
-      block.children.forEach((b) => collectBlockTargets(b, targets));
-      break;
-    case "list":
-      block.items.forEach((item) => collectListItemTargets(item, targets));
-      break;
-    case "table":
-      if (block.header) block.header.forEach((c) => collectInlineTargets(c, targets));
-      block.rows.forEach((r) => r.forEach((c) => collectInlineTargets(c, targets)));
-      break;
-    case "footnote_def":
-      collectInlineTargets(block.inline, targets);
-      break;
-  }
-}
-
-function collectRawTargets(raw: string, format: Format, targets: WarmTargets): void {
-  try {
-    parseBlock(raw, format === "org").forEach((b) => collectBlockTargets(b, targets));
-    for (const property of blockRegions(raw, format).properties) {
-      if (!isRenderHiddenProp(property.key)) collectInlineTargets(propertyValueInline(property, format), targets);
-    }
-  } catch (error) {
-    // Keep the export usable if a malformed block misses pre-warm, and say so (I-9).
-    reportUiFailure("export-preview", error);
-  }
-}
-
-function collectNodeTargets(nodes: ExportNode[], targets: WarmTargets): void {
-  for (const n of nodes) {
-    collectRawTargets(n.raw, n.format ?? "md", targets);
-    collectNodeTargets(n.children, targets);
-  }
 }
 
 async function warmMacro(
@@ -373,10 +287,9 @@ async function warmQueryMacros(
  * and embedded page content. Failed resolutions generally leave the literal
  * macro for export; stale graph ownership stops later phases. */
 export async function warmExportResolutionsOwned(nodes: ExportNode[], warmed: Map<string, WarmedMacro>, owner: Owner, refsOwned: ResolvedRefs = new Map()): Promise<void> {
-  const targets: WarmTargets = { refs: new Set(), macros: new Map() };
+  const targets = exportPreviewTargets(nodes, error => reportUiFailure("export-preview", error));
   const pages: PageReadCache = new Map();
   const seenRefs = new Set<string>(), seenMacros = new Set<string>();
-  collectNodeTargets(nodes, targets);
   // Follow resolved targets too: refs inside refs and embeds share the same
   // graph-owned warming path. Bound work before each native read.
   for (let depth = 0; depth < 6; depth++) {
@@ -394,7 +307,7 @@ export async function warmExportResolutionsOwned(nodes: ExportNode[], warmed: Ma
       if (!owner()) return;
       for (const uuid of refs) {
         const resolved = resolveExportBlockRef(uuid, refsOwned);
-        if (resolved) collectRawTargets(resolved.raw, resolved.format, targets);
+        if (resolved) targets.addBlock(resolved.raw, resolved.format);
       }
     }
     const macros = [...targets.macros.entries()].filter(([key]) => !seenMacros.has(key)).slice(0, 2000 - seenMacros.size);
@@ -406,7 +319,7 @@ export async function warmExportResolutionsOwned(nodes: ExportNode[], warmed: Ma
     if (!owner()) return;
     for (const [key] of macros) {
       const result = warmed.get(key);
-      if (result?.kind === "nodes") collectNodeTargets(result.nodes, targets);
+      if (result?.kind === "nodes") targets.addNodes(result.nodes);
     }
   }
 }
@@ -445,20 +358,9 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
   // the preview recomputes from it as options change. Rendered mode applies the
   // typographic glyphs exactly when the app displays them (not persisted).
   const nodes = "nodes" in props.request ? props.request.nodes : exportNodesFor(props.request.ids);
-  const grouped = "nodes" in props.request && props.request.groupedDepth;
-  let candidates: ExportNode[][] | undefined;
+  const project = exportDepthProjection(nodes, "nodes" in props.request && props.request.groupedDepth);
   const depth = createMemo(() => opts().maxDepth ?? "all");
-  // The page label sits one level above the selected reference roots.
-  const maxDepth = createMemo(() => {
-    const level = depth();
-    return grouped && level !== "all" ? level + 1 : level;
-  });
-  const visibleNodes = createMemo(() => {
-    const level = depth();
-    if (!grouped || level === "all") return nodes;
-    const groups = candidates ??= nodes.map(group => referenceExportCandidates(group.children));
-    return nodes.map((group, index) => ({ ...group, children: referenceExportAtDepth(groups[index], level) }));
-  });
+  const projection = createMemo(() => project(depth()));
   // Name the preserved syntax after the selection's actual format (GH #352).
   const sourceLabel = () => {
     const formats = new Set(nodes.map((n) => n.format ?? "md"));
@@ -498,8 +400,9 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
   const payload = createMemo(() => {
     warmRev();
     expansions = 0;
+    const { nodes: visibleNodes, maxDepth } = projection();
     const markupOptions = {
-      ...opts(), maxDepth: maxDepth(), resolveBlockRef,
+      ...opts(), maxDepth, resolveBlockRef,
       resolveEmbed: (name: string, args: string[]) => {
         const result = warmedMacros.get(macroKey(name, args));
         return result?.kind === "nodes" ? [
@@ -508,9 +411,9 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
         ] : null;
       },
     };
-    if (format() === "opml") return exportOpml(visibleNodes(), markupOptions);
-    if (format() === "html") return exportHtml(visibleNodes(), markupOptions);
-    return exportOutline(visibleNodes(), {
+    if (format() === "opml") return exportOpml(visibleNodes, markupOptions);
+    if (format() === "html") return exportHtml(visibleNodes, markupOptions);
+    return exportOutline(visibleNodes, {
       ...markupOptions,
       typographicGlyphs: typographyMode() === "render",
       resolveBlockRef,

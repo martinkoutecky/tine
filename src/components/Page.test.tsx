@@ -20,7 +20,8 @@ import { doc, setDoc } from "../document/model";
 import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../document/workingSet";
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
 import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
-import type { JournalFeedPage, PageDto, PageRead, RefGroup } from "../types";
+import type { JournalFeedPage, PageDto, PageRead } from "../types";
+import type { RefGroup } from "../ipc.gen";
 import { TagPageTable, TagTableToggle } from "./Page";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
@@ -116,7 +117,7 @@ function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): J
   const today = pages.some(page => unpinned(page).day === day || page.name === name)
     ? undefined : { name, title: name, kind: "journal" as const, id: `journals/${day}.md`, day,
       proposed: true, rev: null, pre_block: null, blocks: [] };
-  return { pages: pages.map(unpinned), today, next_before_day: null, done: true, view_rev: "1", as_of_day: day, ...patch };
+  return { upcoming: [], pages: pages.map(unpinned), today, next_before_day: null, done: true, view_rev: "1", as_of_day: day, ...patch };
 }
 
 describe("F2 merge hidden rows on routed pages and journals", () => {
@@ -943,6 +944,7 @@ describe("tag-page table", () => {
             raw: doc.byId.row.raw,
             collapsed: false,
             children: [],
+            breadcrumb: [],
             marker: "TODO",
             tags: ["Tag"],
             properties: [["owner", "Martin"]],
@@ -2071,7 +2073,7 @@ describe("page route loading", () => {
       blocks: [{ id: fastId, raw: "new route content", collapsed: false, children: [] }],
     };
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-      pages: [], next_before_day: null, done: true,
+      upcoming: [], pages: [], next_before_day: null, done: true,
       view_rev: "1", as_of_day: new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate(),
     });
     let rejectSlow!: (reason: Error) => void;

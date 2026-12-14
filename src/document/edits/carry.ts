@@ -1,12 +1,11 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
-import { doc, pageByName } from "../model";
+import { doc, loadedPage } from "../model";
 import { holdsDayDestination, type DayDestination } from "../../routeTypes";
 import { msg } from "../../i18n";
 import { pushToast } from "../../toasts";
 import { pageHeaderRoot, pagePropertyEdit, pageWritable, readPageProperty } from "./properties";
-import { pushUndo } from "../history";
 import { refuseConflictedMove, type TransferResult } from "../host/wiring";
-import { applyOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange } from "../kernel";
+import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { foldMarkedPageHeader, lonePlaceholder } from "../convert";
 import { draftPinned } from "../workingSet";
 
@@ -49,7 +48,7 @@ export function carryUnfinished(
   const none = { moved: 0, persisted: Promise.resolve(true) };
   const refused = { moved: 0, persisted: Promise.resolve(false) };
   const today = receiver.name;
-  if (!holdsDayDestination(pageByName(today), receiver)) {
+  if (!holdsDayDestination(loadedPage(today), receiver)) {
     pushToast(msg("carry-receiver-unavailable", { page: today }), "error");
     return refused;
   }
@@ -57,7 +56,7 @@ export function carryUnfinished(
     pushToast(msg("carry-shared-journal-title", { page: today }), "error");
     return refused;
   }
-  const pages = new Set(donors.filter(donor => donor.name !== today && holdsDayDestination(pageByName(donor.name), donor)).map(donor => donor.name));
+  const pages = new Set(donors.filter(donor => donor.name !== today && holdsDayDestination(loadedPage(donor.name), donor)).map(donor => donor.name));
   if (refuseConflictedMove([today, ...pages])) return refused;
   if (!pageWritable(today) || [...pages].some(page => !pageWritable(page))) return none;
   const keys: string[] = [];
@@ -76,9 +75,7 @@ export function carryUnfinished(
     noteOutlineRefusal(change.refused);
     return none;
   }
-  pushUndo("carry", [today, ...sources]);
-  applyOutlineChange(change);
-  return { moved: keys.length, persisted: markOutlineDirty(change).then(Boolean) };
+  return { moved: keys.length, persisted: commitOutlineChange(change, "carry", [today, ...sources]).then(Boolean) };
 }
 
 // ---------------------------------------------------------------------------
@@ -88,7 +85,7 @@ export function carryUnfinished(
  *  holds text the store does not have yet (an IME composition, a sheet-cell or
  *  title draft: {@link draftPinned}): the bullet may be where it lands. */
 function destinationPlaceholder(page: string): string | null {
-  const p = pageByName(page);
+  const p = loadedPage(page);
   return p && !draftPinned(page) ? lonePlaceholder(foldMarkedPageHeader(p)?.rootIds ?? []) : null;
 }
 
@@ -103,7 +100,7 @@ function destinationPlaceholder(page: string): string | null {
  *  the header only while it is the day's first root. O(roots + header children). */
 export type DayMovePlan = { header: string | null; blocks: string[] };
 export function dayMovePlan(day: string, header?: string | null): DayMovePlan {
-  const page = pageByName(day);
+  const page = loadedPage(day);
   if (!page) return { header: null, blocks: [] };
   const id = header === undefined ? pageHeaderRoot(page)?.id : header;
   const kept = id && page.roots[0] === id ? id : null;
@@ -139,9 +136,9 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
     noteOutlineRefusal(change.refused);
     return none;
   }
-  pushUndo("move-day", [day, page]);
   const holds = putBack && (readPageProperty(day, putBack.key) ?? "").trim() === (putBack.after ?? "").trim();
-  applyOutlineChange(change);
-  if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
-  return { moved: ids.length, persisted: markOutlineDirty(change) };
+  const persisted = commitOutlineChange(change, "move-day", [day, page], undefined, () => {
+    if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
+  });
+  return { moved: ids.length, persisted };
 }

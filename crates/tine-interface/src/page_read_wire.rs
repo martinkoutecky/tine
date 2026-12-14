@@ -68,14 +68,17 @@ impl PageWire {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PagePathAnswer {
     pub page: Option<PageWire>,
     pub source: Option<PageReadSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub journal: Option<JournalDayRead>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct JournalDayRead {
     day: i64,
     proposed: bool,

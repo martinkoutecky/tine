@@ -1,4 +1,5 @@
-use tine_core::{page_properties::property_projection_with_config, query::atom::ParseConfig};
+use tine_core::query::atom::ParseConfig;
+use tine_text::page_properties::property_projection_with_config;
 
 #[test]
 fn configured_property_atoms_share_reference_names_and_source_spans() {

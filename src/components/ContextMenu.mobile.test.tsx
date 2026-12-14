@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 vi.mock("../inputCapability", async (original) => ({ ...(await original<typeof import("../inputCapability")>()), touchPrimary: () => true }));
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { closeContextMenu, openPageContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

@@ -34,7 +34,7 @@ function answer(groups = 40): RefGroup[] {
     blocks: [{ id: `b${g}`, raw: `a Target mention ${g}`, collapsed: false, children: [
       { id: `c${g}`, raw: `child ${g} #Other`, collapsed: false, children: [], tags: ["Other"] },
     ] }],
-    evidence: [{ block_id: `b${g}`, occurrences: [
+    evidence: [{ block_id: `b${g}`, total: 1, occurrences: [
       { matched_name: "Target", canonical: "Target", kind: "plain" as const, span: { start: 2, end: 8 }, rule: "plain" },
     ] }],
   }));

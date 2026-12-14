@@ -12,11 +12,11 @@ use crate::model::bytes_hold_block_id;
 use crate::model::content_rev;
 use crate::transaction::host_op::{Effect, Expected, HostInputs, HostOp, Input};
 use crate::transaction::WriteEngine;
-use crate::{EditKind, FileRev, Store, Why};
+use crate::{EditKind, FileRev, PageRefusal, Store, Why};
 use std::path::Path;
-use tine_core::doc::Document;
 use tine_core::model::PageDto;
 use tine_names::{FileId, PageId};
+use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
 /// generation and a strictly increasing request id (§3.1).
@@ -31,46 +31,6 @@ pub struct PageHost {
     /// Index publications to fail before the next success (tests).
     #[cfg(test)]
     index_faults: Arc<std::sync::atomic::AtomicU32>,
-}
-
-/// Why a command did not admit its request. Nothing was sent: the window
-/// keeps its text and shows the reason (§3.2, B′).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "reason", rename_all = "kebab-case")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub enum PageRefusal {
-    /// Not a page path, unsafe nesting, or a virtual Guide page.
-    InvalidTarget {
-        /// What was refused.
-        message: String,
-    },
-    /// The file cannot be rewritten safely (an Org file that does not
-    /// round-trip, unresolved VCS markers, a read-only file).
-    ReadOnly {
-        /// Why.
-        message: String,
-    },
-    /// Another file already claims the page's name (`.md` ↔ `.org`).
-    Twin {
-        /// The claiming file.
-        existing: String,
-    },
-    /// The page's bytes are not decodable.
-    Undecodable,
-    /// An unreadable file owns the name.
-    UnreadableOwner {
-        /// The owning file.
-        file: String,
-    },
-    /// A content firewall or read failed (the GH #163 page-header check,
-    /// parse validation, an I/O error).
-    Failed {
-        /// What failed.
-        message: String,
-    },
-    /// The host did not admit the request: admission closed (a switch), a
-    /// stale session, an id out of order, or a stopped host.
-    NotAdmitted,
 }
 
 /// A window session (plan v3 §5, R8): process-unique, drawn at every host
@@ -107,32 +67,6 @@ pub struct Opened {
     /// when the path only collides with a registered entry unproved (the
     /// window then sends its text as stale input, D-b, S5).
     pub(crate) baseline_entry: bool,
-}
-
-impl From<Why> for PageRefusal {
-    fn from(why: Why) -> Self {
-        use crate::Refusal as R;
-        match why {
-            Why::Refused(R::ReadOnly(message)) => Self::ReadOnly { message },
-            Why::Refused(R::Twin { existing }) => Self::Twin {
-                existing: existing.as_str().into(),
-            },
-            Why::Refused(R::Undecodable) => Self::Undecodable,
-            Why::Refused(R::UnreadableOwner { file }) => Self::UnreadableOwner {
-                file: file.as_str().into(),
-            },
-            Why::Refused(R::InvalidTarget(message)) => Self::InvalidTarget { message },
-            Why::Refused(other) => Self::InvalidTarget {
-                message: format!("{other:?}"),
-            },
-            Why::Failed(error) => Self::Failed {
-                message: error.to_string(),
-            },
-            Why::Conflict { file, .. } => Self::Failed {
-                message: format!("{} changed on disk", file.as_str()),
-            },
-        }
-    }
 }
 
 /// How the host stops (§6, §7).
@@ -190,6 +124,7 @@ impl DiskToken {
 
 /// A page's text in a mail.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum MailText {
     /// Exactly the state the window submitted (R3), or a notice-only mail.
@@ -197,6 +132,7 @@ pub enum MailText {
     /// baseline advances with the text the host took (S5).
     Unchanged {
         /// The buffer's revision.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
         rev: Option<FileRev>,
     },
     /// The page has no file.
@@ -204,6 +140,7 @@ pub enum MailText {
     /// The page's bytes, parsed.
     Page {
         /// The parsed page.
+        #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").PageDto"))]
         dto: Box<PageDto>,
     },
     /// Bytes the parser cannot take (they stay the host's buffer).
@@ -215,6 +152,7 @@ pub enum MailText {
 
 /// The host's state of one page, as mailed.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailPage {
     /// The host version of the buffer.
@@ -224,6 +162,7 @@ pub struct MailPage {
     /// The buffer is not known durable on disk.
     pub risk: bool,
     /// The last observed disk state: what Keep mine resolves against.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub disk: Option<DiskToken>,
     /// The buffer's text.
     pub text: MailText,
@@ -231,6 +170,7 @@ pub struct MailPage {
 
 /// A request's typed outcome.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum AnswerOutcome {
     /// The host applied it (Open and Discard apply without taking input).
@@ -244,6 +184,7 @@ pub enum AnswerOutcome {
 
 /// The answer to the window's latest request on a page.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailAnswer {
     /// The request id answered.
@@ -258,6 +199,7 @@ pub struct MailAnswer {
 
 /// A page's save and draft status for the window's indicators.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MailNotice {
     /// Consecutive failed saves.
@@ -289,11 +231,13 @@ pub struct MailNotice {
     /// Another page file claims this page's name or could own it unreadably
     /// (the creating save's owner checks, §3.2, Q9): it failed creation, or appeared beside
     /// it. Cleared once a later save publishes.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub twin: Option<String>,
 }
 
 /// `page-mail` (§3.3). The window checks `session` before applying anything.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PageMail {
     /// The window session it is for (0: none, never current).
@@ -1038,7 +982,7 @@ impl PageHost {
         let admitted = self
             .driver
             .shared
-            .admission_writer(&self.store.writer, move |state| {
+            .admission_writer(&self.store, move |state| {
                 let proposal = if let Some(day) = proposal {
                     Some(
                         store
@@ -1304,9 +1248,9 @@ impl Drop for PageHost {
     /// writes nothing, and a panic here while unwinding would abort.
     fn drop(&mut self) {
         let joined = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.driver.join()));
-        let writer = self.store.writer.lock().unwrap_or_else(|e| e.into_inner());
+        let writing = self.store.writing_after_panic();
         self.store.watch.release_holds();
-        drop(writer);
+        drop(writing);
         if let Err(panic) = joined {
             std::panic::resume_unwind(panic);
         }

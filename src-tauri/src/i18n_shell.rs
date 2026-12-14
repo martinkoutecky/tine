@@ -58,7 +58,7 @@ fn boot_text_assignment(global: &str, settings: Option<&serde_json::Value>) -> S
 static PUBLISH: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Store the frontend's resolved locale and relabel native shell text. Ordered
-/// per webview (`ORDERED_COMMANDS`); across webviews the frontends converge on
+/// per webview (`COMMAND_POLICY.ordered`); across webviews the frontends converge on
 /// one choice through the change broadcast, so the last call carries it.
 #[tine_interface::command]
 pub(crate) async fn set_ui_locale(locale: String, app: tauri::AppHandle) -> Result<(), String> {

@@ -6,7 +6,7 @@ import { type PageFollower, type PageLocation, type RenameTarget } from "../rout
 import { endEdit } from "../editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { invalidateUndoForPage } from "./history";
 import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
@@ -92,7 +92,7 @@ export async function renamePageOnDisk(
 
 /** A CLI rename is already published by this window's page host. Reuse the
  * same working-set and navigation refresh as a rename initiated here. */
-export async function applyOwnerPageRename(rename: import("../types").OwnerPageRename): Promise<void> {
+export async function applyOwnerPageRename(rename: import("../ipc.gen").OwnerPageRename): Promise<void> {
   await refreshAfterRename(rename.old, undefined, rename.report);
 }
 
@@ -206,7 +206,7 @@ async function unsavedPathsFor(from: string, to: string): Promise<string[] | { u
       if (answer.kind === "stale") return "stale";
       if (answer.value.some(Boolean)) return { unsaved: name, mentions: true };
     }
-    const path = pageByName(name)?.id ?? key;
+    const path = loadedPage(name)?.id ?? key;
     if (path) paths.push(path);
   }
   return paths;
@@ -214,7 +214,7 @@ async function unsavedPathsFor(from: string, to: string): Promise<string[] | { u
 
 /** Everything a loaded page holds in memory: its header and every block. */
 function pageTexts(name: string): RenameProbeText[] {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page) return [];
   const org = page.format === "org";
   const texts: RenameProbeText[] = page.preBlock ? [{ raw: page.preBlock, org, preBlock: true }] : [];
@@ -263,7 +263,7 @@ function forgetMovedPages(touched: readonly TouchedPage[]): { name: string; path
 async function reloadRewrittenPages(pages: readonly { name: string; path: string }[]): Promise<void> {
   const owner = bindingOwner();
   await Promise.all(pages.map(async (page) => {
-    const current = () => owner() && pageByName(page.name)?.id === page.path;
+    const current = () => owner() && loadedPage(page.name)?.id === page.path;
     try {
       const result = await readOwned(owner, backend().getPageByPath(page.path));
       if (result.kind === "stale" || !current()) return;

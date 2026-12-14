@@ -8,7 +8,7 @@ vi.mock("../editor/caretRows", () => ({ textareaCaretRow: () => ({ top: 0, botto
 afterEach(() => { document.body.innerHTML = ""; });
 
 it("a tapped line of a tall editor stays on screen when the keyboard toolbar appears (GH #783)", async () => {
-  const { revealFocusedEditorAboveToolbar } = await import("./MobileKeyboardToolbar");
+  const { revealFocusedEditorAboveToolbar } = await import("../editor/MobileKeyboardToolbar");
   const scroller = document.createElement("main");
   scroller.className = "main-content";
   const editor = document.createElement("textarea");

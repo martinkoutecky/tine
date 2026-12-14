@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { JournalFeedDays } from "./JournalFeedDays";
+import { JournalFeedDays } from "../render/JournalFeedDays";
 import { initParser } from "../render/parse";
-import { loadFeed, node, pageByName, resetStore } from "../document";
+import { loadFeed, node, loadedPage, resetStore } from "../document";
 import { backend } from "../backend";
 import type { PageRead } from "../types";
 import { localDayKey } from "../journal";
@@ -35,7 +35,7 @@ it.each([8, 32])("GH #886: a journal observer frame skips unrelated retained slo
     drain();
     const target = [...observer.elements][0];
     observer.callback([{ target, isIntersecting: false }] as IntersectionObserverEntry[], observer as unknown as IntersectionObserver);
-    const probe = vi.spyOn(documentDoor, "pageByName");
+    const probe = vi.spyOn(documentDoor, "loadedPage");
     drain();
     expect(probe).not.toHaveBeenCalled(); // An unmeasured slot cannot nominate any retirement.
   } finally { dispose(); }
@@ -84,10 +84,10 @@ it.each([false, true])("requires every surface to be away, preserves measured pl
     observers[0].emit(() => false);
     observers[1].emit(el => el.getAttribute("data-feed-day") === "Day0");
     await vi.waitFor(() => expect(host.querySelectorAll("[data-feed-retired]")).toHaveLength(16));
-    expect(pageByName("Day0")).toBeDefined();
-    expect(pageByName("Day1")).toBeUndefined();
-    expect(pageByName("Day8")).toBeUndefined();
-    expect(pageByName("Day9")).toBeDefined();
+    expect(loadedPage("Day0")).toBeDefined();
+    expect(loadedPage("Day1")).toBeUndefined();
+    expect(loadedPage("Day8")).toBeUndefined();
+    expect(loadedPage("Day9")).toBeDefined();
     expect(host.querySelector<HTMLElement>('[data-feed-day="Day1"]')?.style.minHeight).toBe("100px");
     const reopened = document.createElement("div"); document.body.append(reopened);
     disposeReopened = render(() => <JournalFeedDays>{content}</JournalFeedDays>, reopened);
@@ -103,7 +103,7 @@ it.each([false, true])("requires every surface to be away, preserves measured pl
     observers[0].emit(el => el.getAttribute("data-feed-day") === "Day1");
     await vi.waitFor(() => expect(host.querySelector('[data-feed-day="Day1"]')?.textContent).toBe("fresh disk content"));
     expect(read).toHaveBeenCalledWith("journals/Day1.md");
-    expect(pageByName("Day0")).toBeDefined();
+    expect(loadedPage("Day0")).toBeDefined();
     expect(host.querySelector('[data-feed-day="Day1"]')?.hasAttribute("data-feed-retired")).toBe(false);
     expect(reloaded.style.minHeight).toBe("100px");
     if (separator) {

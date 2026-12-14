@@ -19,13 +19,13 @@ import {
   type OutlineNode,
   wrapLink,
   isPasteableUrl,
-  videoPasteMacro,
   type Edit,
   splitProps,
   BUILTIN_HIDE,
   SHEET_CELL_HIDE,
   HIDE_ALL,
 } from "../text";
+import { embeddableVideoMacro } from "../videoUrl";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, onMount, onCleanup, type JSX } from "solid-js";
 import { editorCompletions } from "../editor/editorCompletions";
@@ -39,7 +39,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
-import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress } from "../actions";
+import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -115,13 +115,12 @@ import {
   SheetContainer,
 } from "../sheet";
 import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
-import { followBlockSwipe } from "../components/blockSwipeWiring";
+import { followBlockSwipe } from "./blockSwipeWiring";
 import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
-import { beginEditGesture, dragId, dropInd } from "../components/blockGestures";
+import { beginEditGesture, dragId, dropInd } from "./blockGestures";
 import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { bodyNeighbor, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
-import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../textareaPrimarySelection";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
 import { setCollapsedBlocks } from "../document";
 import { CommentMessages } from "../comments";
@@ -325,7 +324,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         ref={(el) => {
           mainEl = el; registerOutlineBlankZone(el);
           // GH #501: touch swipes on the row while a touch input exists, following
-          // it if it appears or goes away (src/blockSwipe.ts).
+          // it if it appears or goes away (src/actions/blockSwipe.ts).
           followBlockSwipe(el, { get id() { return rowHost()?.id ?? props.id; }, get scope() { return rowHost() ? rowHost()!.scope : outlineScope; },
             editorId: props.id, surface: rowHost()?.surface ?? surfaceKey, editing, readOnly: () => blockPageReadOnly(rowHost()?.id ?? props.id) });
         }}
@@ -1165,7 +1164,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const registerFocusedEditorBridge = () => {
     unregisterFocusedEditorBridge?.();
     unregisterFocusedEditorBridge = registerFocusedEditorCommandBridge({
-      blockId: props.id,
+      blockId: props.id, cell: sheetCell ?? undefined,
       dispatch: dispatchMobileEditorCommand,
       blur: () => ref.blur(),
       textSelection: () => (ref && ref.selectionStart !== ref.selectionEnd
@@ -1180,11 +1179,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   onCleanup(unregisterFocusedEditor);
   let sheetCanceling = false;
 
-  const handleSheetCellKey = (e: KeyboardEvent, start: number, end: number, raw: string): boolean => {
+  const handleSheetCellKey = (e: KeyboardEvent, command: string | null, start: number, end: number, raw: string): boolean => {
     if (!sheetCell) return false;
     const grid = editsLikeOutline(sheetCell);
     const handled = sheetKeyIntent(e, {
-      id: props.id, cell: sheetCell, grid, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
+      id: props.id, cell: sheetCell, grid, command, raw, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
         if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
@@ -1263,7 +1262,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
-    if (handleSheetCellKey(e, start, end, raw)) return;
+    if (handleSheetCellKey(e, cmd, start, end, raw)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.
@@ -1628,7 +1627,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     }
     // OG 6e7afa8eb src/main/frontend/handler/paste.cljs:49-57,164-166 wraps
     // recognized bare video URLs only after selected-URL handling has declined.
-    const videoMacro = autoEmbedVideoLinks() ? videoPasteMacro(text) : null;
+    const videoMacro = autoEmbedVideoLinks() ? embeddableVideoMacro(text) : null;
     if (videoMacro && ref.selectionStart === ref.selectionEnd) {
       e.preventDefault();
       const start = ref.selectionStart;

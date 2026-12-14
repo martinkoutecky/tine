@@ -90,26 +90,27 @@ function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
   return cleanInline(raw, n.format ?? "md", {...opts, preserveCommentMetadata: !!n.comment, resolveBlockRef:undefined}).split("\n");
 }
 
+/** Spell one Logseq Markdown block at a zero-based level, from raw text or prepared lines. */
+export function* dashedOutlineBlockLines(block: string | readonly string[], level: number): IterableIterator<string> {
+  const lines = typeof block === "string" ? block.split("\n") : block;
+  const tabs = "\t".repeat(level);
+  yield `${tabs}- ${lines[0] ?? ""}`.replace(/\s+$/, "");
+  for (let i = 1; i < lines.length; i++) yield lines[i] === "" ? "" : `${tabs}  ${lines[i]}`;
+}
+
 /** Serialize an export-node forest to text per `opts`. */
 export function exportOutline(nodes: ExportNode[], opts: ExportOptions): string {
   const out: string[] = [];
   const walk = (n: ExportNode, level: number) => {
-    let lines = blockExportLines(n, opts);
+    const lines = blockExportLines(n, opts);
     // Trailing blank lines left by stripping add nothing; keep at least one line.
     while (lines.length > 1 && lines[lines.length - 1].trim() === "") lines.pop();
-    const first = lines[0] ?? "";
-
     if (opts.indent === "dashes") {
-      const tabs = "\t".repeat(level);
-      out.push(`${tabs}- ${first}`.replace(/\s+$/, ""));
-      for (const l of lines.slice(1)) out.push(l === "" ? "" : `${tabs}  ${l}`);
-    } else if (opts.indent === "spaces") {
-      const pad = "  ".repeat(level);
-      out.push(`${pad}${first}`.replace(/\s+$/, ""));
-      for (const l of lines.slice(1)) out.push(l === "" ? "" : `${pad}${l}`);
+      for (const line of dashedOutlineBlockLines(lines, level)) out.push(line);
     } else {
-      out.push(first.replace(/\s+$/, ""));
-      for (const l of lines.slice(1)) out.push(l);
+      const pad = opts.indent === "spaces" ? "  ".repeat(level) : "";
+      out.push(`${pad}${lines[0] ?? ""}`.replace(/\s+$/, ""));
+      for (let i = 1; i < lines.length; i++) out.push(lines[i] === "" ? "" : pad + lines[i]);
     }
 
     if (opts.newlineAfterBlock) out.push("");

@@ -351,13 +351,13 @@ fn merge_writer_uses_reader_coordinates_without_reading_inputs() {
 #[test]
 fn guard_rejects_aliased_readers_and_input_scans() {
     for source in [
-        "use tine_core::doc::parse as innocent; fn f(s: &str) { innocent(s); }",
-        "use tine_core::doc::physical_lines as place;",
-        "use tine_core::doc::Parser as Source;",
-        "fn f(s: &str) { tine_core::doc::physical_lines(s); }",
+        "use tine_text::doc::parse as innocent; fn f(s: &str) { innocent(s); }",
+        "use tine_text::doc::physical_lines as place;",
+        "use tine_text::doc::Parser as Source;",
+        "fn f(s: &str) { tine_text::doc::physical_lines(s); }",
         "fn f(input: &str) { input.trim(); }",
         "fn f(input: &str) { Header::read(input, false); }",
-        "fn f(input: &str) { tine_core::doc::line_terminator(input); }",
+        "fn f(input: &str) { tine_text::doc::line_terminator(input); }",
         "fn f(input: &str, map: &M) { input.lines(); }",
         // The review's three evasions of the previous deny-list guard.
         "#[cfg(any(unix, windows))]\nmod input_reader { fn f(s: &str) { s.lines(); } }",

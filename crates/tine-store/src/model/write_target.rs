@@ -1,60 +1,92 @@
 //! Bounded containment checks shared by transactions and actual host I/O.
 use super::*;
 
-#[cfg(test)]
-thread_local! {
-    static LAST_CHECKED_TARGET: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+/// The destination accepted by the graph's path-based mutation wrappers.
+/// Production targets come from [`checked_write_target`] or derive from a
+/// checked target via [`Self::below`] or [`Self::folder`] without further
+/// probes. Path identity remains an assumption until the write.
+#[derive(Clone, Debug)]
+pub(crate) struct WriteTarget {
+    path: PathBuf,
+    /// How many components the bound has: [`Self::folder`] never rises above it.
+    bound: usize,
 }
 
-#[cfg(test)]
-pub(crate) fn clear_checked_target() {
-    LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);
-}
-
-/// A directory capability keeps the scope checked when it was bound. Keep
-/// that witness for delayed writes/cleanup even if another check intervenes.
-/// This is test instrumentation only, never a production authority.
-#[cfg(test)]
-#[derive(Clone)]
-pub(crate) struct CheckedScope(PathBuf);
-
-#[cfg(test)]
-impl CheckedScope {
-    pub(crate) fn capture(path: &Path) -> Self {
-        assert_checked_target(path);
-        Self(path.to_path_buf())
-    }
-
-    pub(crate) fn enter(&self) -> CheckedScopeGuard {
-        CheckedScopeGuard(LAST_CHECKED_TARGET.with(|checked| checked.replace(Some(self.0.clone()))))
-    }
-}
-
-#[cfg(test)]
-pub(crate) struct CheckedScopeGuard(Option<PathBuf>);
-
-#[cfg(test)]
-impl Drop for CheckedScopeGuard {
-    fn drop(&mut self) {
-        LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = self.0.take());
-    }
-}
-
-/// RG7: graph mutation primitives must follow a successful containment check
-/// on this thread. Private app-data I/O uses the lower-level primitives.
-#[cfg(test)]
-pub(crate) fn assert_checked_target(target: &Path) {
-    LAST_CHECKED_TARGET.with(|checked| {
+impl WriteTarget {
+    /// The entry `name` (ordinary name parts only) below this checked folder.
+    pub(crate) fn below(&self, name: impl AsRef<Path>) -> Self {
+        let name = name.as_ref();
         assert!(
-            checked
-                .borrow()
-                .as_ref()
-                .is_some_and(|path| target.starts_with(path)),
-            "RG7: graph mutation target {} has no matching containment check (last: {:?})",
-            target.display(),
-            checked.borrow(),
+            name.components()
+                .all(|part| matches!(part, std::path::Component::Normal(_))),
+            "a write target's descendant is named by ordinary parts: {}",
+            name.display()
         );
-    });
+        Self {
+            path: self.path.join(name),
+            bound: self.bound,
+        }
+    }
+
+    /// The folder holding this target, while that is still inside the bound
+    /// the check ran against.
+    pub(crate) fn folder(&self) -> Option<Self> {
+        let parent = self.path.parent()?;
+        (parent.components().count() >= self.bound).then(|| Self {
+            path: parent.to_path_buf(),
+            bound: self.bound,
+        })
+    }
+
+    /// The prefix of this path used as the bound for the containment check.
+    pub(crate) fn bound(&self) -> &Path {
+        let above = self.path.components().count() - self.bound;
+        self.path.ancestors().nth(above).expect("bound")
+    }
+
+    pub(crate) fn into_path(self) -> PathBuf {
+        self.path
+    }
+
+    /// A fixture's target: tests of the primitives themselves, which have no graph.
+    #[cfg(test)]
+    pub(crate) fn for_tests(path: &Path) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            bound: 0,
+        }
+    }
+}
+
+impl crate::store::Store {
+    /// Check a file or a related path with [`Graph::write_target`].
+    pub(crate) fn write_target(&self, file: &FileId, path: &Path) -> io::Result<WriteTarget> {
+        self.graph.write_target(file, path)
+    }
+
+    /// Check internal folders and launch recovery paths against the graph root.
+    pub(crate) fn own_target(&self, path: &Path) -> io::Result<WriteTarget> {
+        self.graph.ensure_write_target(path)
+    }
+
+    /// [`Graph::create_folder_of`], for the write engine.
+    pub(crate) fn create_folder_of(&self, target: &WriteTarget) -> io::Result<()> {
+        self.graph.create_folder_of(target)
+    }
+}
+
+impl std::ops::Deref for WriteTarget {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for WriteTarget {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
 }
 
 /// `Graph::ensure_write_target`'s answer for `root` (named `label`).
@@ -63,18 +95,15 @@ pub(crate) fn checked_write_target(
     target: &Path,
     label: &str,
     binding: Option<&tine_files::root_binding::RootBinding>,
-) -> io::Result<()> {
-    #[cfg(test)]
-    LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);
+) -> io::Result<WriteTarget> {
     if let Some(binding) = binding {
         binding.check()?;
     }
     match write_target_contained(root, target) {
-        Ok(true) => {
-            #[cfg(test)]
-            LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = Some(target.to_path_buf()));
-            Ok(())
-        }
+        Ok(true) => Ok(WriteTarget {
+            path: target.to_path_buf(),
+            bound: root.components().count(),
+        }),
         Ok(false) => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("write target escapes {label}: {}", target.display()),
@@ -386,45 +415,84 @@ pub(super) fn path_uses_managed_alias(root: &Path, target: &Path) -> bool {
 mod write_target_probe_tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
-    fn rg7_unchecked_graph_primitives_panic_before_writing() {
+    fn the_rule_takes_the_bound_from_the_file_id() {
+        let base = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(base.path()).unwrap();
+        let (root, ext) = (base.join("g"), base.join("ext"));
+        fs::create_dir_all(root.join("pages")).unwrap();
+        fs::create_dir_all(&ext).unwrap();
+        std::os::unix::fs::symlink(&ext, root.join("assets")).unwrap();
+        let graph = Graph::open_checked_with_assets_inner(&root, Some(&ext))
+            .unwrap_or_else(|_| panic!("the approved layout opens"));
+        let page = FileId::from("pages/a.md".to_owned());
+        let asset = FileId::from("assets/a.bin".to_owned());
+        let (in_graph, in_assets) = (graph.root.join("pages/a.md"), ext.join("a.bin"));
+        assert!(graph.write_target(&page, &in_graph).is_ok());
+        assert!(graph.write_target(&asset, &in_assets).is_ok());
+        let refused = |answer: io::Result<WriteTarget>| answer.unwrap_err().kind();
+        assert_eq!(
+            refused(graph.write_target(&page, &in_assets)),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            refused(graph.write_target(&asset, &in_graph)),
+            io::ErrorKind::InvalidInput
+        );
+    }
+
+    #[test]
+    fn a_derived_target_stays_inside_its_bound() {
         let root = tempfile::tempdir().unwrap();
-        let source = root.path().join("source.bin");
-        fs::write(&source, b"kept").unwrap();
-        for primitive in 0..8 {
-            LAST_CHECKED_TARGET.with(|checked| *checked.borrow_mut() = None);
-            let target = root.path().join(format!("unchecked-{primitive}"));
-            let result = std::panic::catch_unwind(|| match primitive {
-                0 => atomic_write_new(&target, b"new"),
-                1 => atomic_write(&target, b"new"),
-                2 => atomic_copy_new(&source, &target),
-                3 => move_file_noreplace(&source, &target),
-                4 => remove_graph_file(&source),
-                5 => remove_graph_dir(root.path()),
-                6 => create_graph_dir(&target),
-                _ => create_graph_dir_all(&target),
-            });
-            assert!(result.is_err(), "primitive {primitive} bypassed RG7");
-            assert!(!target.exists(), "the assertion must precede I/O");
-            assert_eq!(fs::read(&source).unwrap(), b"kept");
-        }
+        let bound = root.path().join("b");
+        fs::create_dir(&bound).unwrap();
+        // Doubled separators: equal to the bound by components, longer by bytes.
+        let sep = std::path::MAIN_SEPARATOR;
+        let mut spelled = root.path().as_os_str().to_os_string();
+        spelled.push(format!("{sep}{sep}b"));
+        let spelled = PathBuf::from(spelled);
+        let target = checked_write_target(&bound, &spelled.join("c"), "fixture", None).unwrap();
+        let probes = TARGET_PROBES.with(std::cell::Cell::get);
+        let folder = target.folder().unwrap();
+        assert_eq!(&*folder, bound.as_path());
+        assert_eq!(target.bound(), bound.as_path());
+        assert_eq!(folder.bound(), bound.as_path());
+        assert!(
+            folder.folder().is_none(),
+            "the folder above the bound is not a target"
+        );
+        let nested = folder.below("d/e");
+        assert_eq!(&*nested, bound.join("d/e").as_path());
+        assert_eq!(nested.bound(), bound.as_path());
+        assert!(std::panic::catch_unwind(|| folder.below("../x")).is_err());
+        let dir = nested.folder().unwrap();
+        let file = nested.below("entry");
+        assert_eq!(TARGET_PROBES.with(std::cell::Cell::get), probes);
+
+        create_graph_dir(&dir).unwrap();
+        create_graph_dir_all(&nested).unwrap();
+        atomic_write_new(&file, b"derived").unwrap();
+        remove_graph_file(&file).unwrap();
+        remove_graph_dir(&nested).unwrap();
+        remove_graph_dir(&dir).unwrap();
+        assert!(!dir.exists());
     }
 
     #[test]
     fn rg7_checked_target_and_descendant_can_be_written() {
         let root = tempfile::tempdir().unwrap();
-        checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
-        let target = root.path().join("checked.bin");
+        let folder = checked_write_target(root.path(), root.path(), "fixture", None).unwrap();
+        let target = folder.below("checked.bin");
         atomic_write_new(&target, b"new").unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
-        checked_write_target(root.path(), &target, "fixture", None).unwrap();
+        let target = checked_write_target(root.path(), &target, "fixture", None).unwrap();
         atomic_write(&target, b"updated").unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"updated");
         assert!(
             checked_write_target(root.path(), &root.path().join("../escape"), "fixture", None)
                 .is_err()
         );
-        assert!(std::panic::catch_unwind(|| assert_checked_target(&target)).is_err());
     }
 
     fn graph(tag: &str) -> (PathBuf, Graph) {

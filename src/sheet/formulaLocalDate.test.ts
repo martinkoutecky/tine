@@ -19,7 +19,7 @@ import { setDoc, type FeedPage, type Node } from "../document/model";
 import { facetsOf } from "../render/facets";
 import { initParser } from "../render/parse";
 import { setWorkflow } from "../ui";
-import type { BlockDto } from "../types";
+import type { BlockDto } from "../ipc.gen";
 import type { CellView } from "./cellPresentation";
 import { createFormulaFilterMemo, createFormulaResultsMemo, formulaResultKey, formulaValueText } from "./formulaEval";
 import { computeSheetExports } from "./staticExport";
@@ -85,7 +85,7 @@ function liveRows(c: ZoneCase) {
 
 function dto(raw: string): BlockDto {
   const f = facetsOf(raw, "md");
-  return { id: "x", raw, collapsed: false, children: [], properties: f.properties as [string, string][] };
+  return { id: "x", raw, collapsed: false, children: [], breadcrumb: [], properties: f.properties as [string, string][] };
 }
 
 function viewText(v: CellView): string {

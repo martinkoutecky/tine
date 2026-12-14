@@ -22,7 +22,7 @@ import { CommentIndexContext } from "../commentIndex";
 import { node, type FeedPage } from "../../document";
 import { commentMarginHidden } from "../commentMarginPref";
 import { newResizeObserver, requestFrame } from "../../windowRealm";
-import { groupCommentEntries, threadOrder } from "../commentGroups";
+import { groupCommentEntries } from "../commentGroups";
 import type { CommentChildren } from "../commentChildren";
 import { CommentGroup } from "./CommentGroup";
 import { useResolvedComments } from "./CommentResolutionScope";
@@ -280,7 +280,7 @@ export function createMarginSurface(opts: {
       const ordered = createMemo(() => review?.groups(props.parentId) ?? groupCommentEntries(node(props.parentId)?.raw ?? "",
         props.comments().entries.filter(entry => showResolved() || !entry.resolved), opts.page()?.format ?? "md"));
       const groups = createMemo(() => new Map(ordered().map(ids => [ids[0], ids])));
-      const order = createMemo(() => threadOrder(ordered()));
+      const order = createMemo(() => ordered().flat());
       return <For each={[...groups().keys()]}>{id => <ThreadView id={id} ids={groups().get(id)!} parentId={props.parentId} row={props.row} order={order} />}</For>;
     }
     return (

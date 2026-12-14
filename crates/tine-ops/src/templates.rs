@@ -111,7 +111,7 @@ pub fn named_template_from_files(
             Err(_) => return Ok(NamedTemplate::Unsettled),
         };
         let format = Format::from_path(entry.id.as_str().as_ref());
-        let (doc, _) = tine_core::doc::parse_page(format, &text, false);
+        let (doc, _) = tine_text::doc::parse_page(format, &text, false);
         let mut here = Vec::new();
         tine_core::template::templates_in_document(&doc, &mut |found_name, blocks| {
             if found_name == name {

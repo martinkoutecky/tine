@@ -1,16 +1,16 @@
 import { msg } from "../i18n";
-import { applyGraphAnswers } from "../graphAnswers";
+import { applyGraphAnswers, type GraphChange, type GraphChangesBulk } from "../graphAnswers";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
 import { releaseOutsideChange } from "../changeKeys";
-import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
+import { backend } from "../backend";
 import { captureBinding, bindingCurrent } from "../binding";
 import { installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
 import { bindingOwner, latestOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { bumpPageInventoryRev } from "../graphSession";
-import { readLoadedPublicationPages, loadedPageByPath, pageByName } from "./model";
+import { readLoadedPublicationPages, loadedPageByPath, loadedPage } from "./model";
 import { admitRead, invalidatePageRead, invalidatePageReadKey } from "./readAdmission";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { acceptHeldPush, hostHolds, isConflicted, windowWrotePublication } from "./host/wiring";
@@ -80,7 +80,7 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
  *  or holds are applied (each through the same per-page decision), the journal
  *  feed restarts at most once, and one summary toast replaces per-page work.
  *  Cost O(changes) plus one page read per loaded or shown page. */
-export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; binding_generation?: number; answers?: GraphAnswersChange | null }): Promise<void> {
+export async function applyGraphChangesBulk(bulk: GraphChangesBulk): Promise<void> {
   const binding = captureBinding();
   if (bulk.binding_generation !== undefined && bulk.binding_generation !== binding.backendGeneration) return;
   const previous = changeSummary();
@@ -99,7 +99,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
       if (loaded.kind === "stale") return;
       for (const page of loaded.value) {
         if (!bindingCurrent(binding)) return;
-        if (pageByName(page.name) !== page || hostHolds(page.name)) continue;
+        if (loadedPage(page.name) !== page || hostHolds(page.name)) continue;
         await applyObservedChange({ name: page.name, kind: page.kind, path: page.id, created: false, removed: false }, ui, true, true);
       }
     };
@@ -116,7 +116,7 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
       if (!bindingCurrent(binding)) return;
       const name = (c.path && loadedPageByPath(c.path)?.name) || c.name;
       // A page nothing loads or shows is refetched on navigation anyway.
-      if (!c.removed && !ui?.pageOpen(c.name) && !pageByName(name) && reloadDisposition(name) === "reload") continue;
+      if (!c.removed && !ui?.pageOpen(c.name) && !loadedPage(name) && reloadDisposition(name) === "reload") continue;
       await applyObservedChange(c, batchUi, false);
       if (isConflicted(name)) conflicts++;
     }
@@ -134,11 +134,11 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   const restartJournalFeed = () => {
     if (!own && c.kind === "journal") ui?.restartJournalFeed();
   };
-  const loadedName = own ? pageByName(c.name)?.name : c.path ? loadedPageByPath(c.path)?.name : undefined;
+  const loadedName = own ? loadedPage(c.name)?.name : c.path ? loadedPageByPath(c.path)?.name : undefined;
   const currentName = loadedName ?? c.name;
-  const loaded = pageByName(currentName);
+  const loaded = loadedPage(currentName);
   if (own && c.path && loaded?.id !== c.path) return;
-  const owner = latestOwner(loaded ?? c, "publication", bindingOwner(() => pageByName(currentName) === loaded));
+  const owner = latestOwner(loaded ?? c, "publication", bindingOwner(() => loadedPage(currentName) === loaded));
   // `c.path` names the loaded file only when `loadedName` was found by it.
   const disp = reloadDisposition(currentName, loadedName ? c.path : undefined);
   // A page the host holds for this window takes the change as host mail (its
@@ -174,7 +174,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   // the one SILENT case (a loaded, clean page) into an asked one and changes
   // nothing that already asked or deferred.
   if (!bypassPolicy && alwaysAskHolds(currentName, null, c)) return;
-  if (pageByName(currentName) || ui?.pageOpen(c.name)) {
+  if (loadedPage(currentName) || ui?.pageOpen(c.name)) {
     const exact = c.path && loadedName && (loaded?.day !== undefined || own || loadedName !== c.name) ? c.path : null;
     let disappeared = false;
     const result = await admitRead(owner, () => exact ? backend().getPageByPath(exact) : backend().getPage(c.name, c.kind), dto => [currentName, ...(dto ? [dto.name] : [])], dto => {

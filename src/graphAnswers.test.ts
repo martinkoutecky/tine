@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { backend, type GraphAnswersChange, type GraphChange } from "./backend";
+import { backend } from "./backend";
+import type { GraphAnswersChange, GraphChange } from "./graphAnswers";
 import { blockRefCount } from "./references/blockRefCounts";
 import { installPageIndex } from "./pageIndex";
 import { applyGraphChange, applyGraphChangesBulk, resetStore, loadFeed, setRaw, flushPage, pageByName } from "./document";

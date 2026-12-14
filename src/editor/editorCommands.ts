@@ -1,12 +1,11 @@
 import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, setCollapsed, withBlockMoving } from "../document";
-import { cellOwner, selectBlock, selectBlockSubtree } from "../actions";
+import { selectBlock, selectBlockSubtree } from "../actions";
 import { captureEditIntent, startEditing, type EditorSelection } from "../editorController";
 import { commentFromEditor } from "../comments";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
 import type { CollapseSurfaceApi } from "../render";
 import type { RowHost } from "../render/block/embedRowHost";
-import { editsLikeOutline } from "../sheet";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";
@@ -87,8 +86,7 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
       if (t.capture) return true;
       const s = t.selection();
       t.closeCompletion();
-      commentFromEditor(t.id, { value: t.text(), selectionStart: s.start, selectionEnd: s.end }, t.commit, t.surface,
-        t.cell && editsLikeOutline(t.cell) ? cellOwner(t.cell) : null);
+      commentFromEditor(t.id, { value: t.text(), selectionStart: s.start, selectionEnd: s.end }, t.commit, t.surface, t.cell);
       return true;
     },
     // GH #279: the embed twin of Mod+C; with a text selection the platform's copy runs.

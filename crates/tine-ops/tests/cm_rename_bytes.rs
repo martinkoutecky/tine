@@ -64,11 +64,11 @@ fn sample(root: &Path) -> Vec<String> {
             continue;
         };
         let doc = if rel.ends_with(".org") {
-            tine_core::org::parse_org(&text)
+            tine_text::org::parse_org(&text)
         } else {
-            tine_core::doc::parse(&text)
+            tine_text::doc::parse(&text)
         };
-        let mut stack: Vec<&tine_core::DocBlock> = doc.roots.iter().collect();
+        let mut stack: Vec<&tine_text::DocBlock> = doc.roots.iter().collect();
         while let Some(block) = stack.pop() {
             stack.extend(block.children.iter());
             for r in block.projection().reference_source().explicit {

@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import { createNearBlockMount } from "../createNearBlockMount";
+import { createNearBlockMount } from "../actions";
 import { visibleBody } from "./block";
 import { formatForBlock } from "../document";
 

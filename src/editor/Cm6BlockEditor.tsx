@@ -221,6 +221,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     removeCommandBridge?.();
     removeCommandBridge = registerFocusedEditorCommandBridge({
       blockId: props.id,
+      cell: cell ?? undefined,
       blur: () => view?.contentDOM.blur(),
       replaceText: (text, container) => {
         if (!view || !current() || typing.active() || !container.contains(view.contentDOM)) return false;
@@ -455,7 +456,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       if (leave) showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
-        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original, view!) || sheet?.keydown(navigation, view!)
+        handled = !!runGridOutline(cell, () => leave || clipboard.keydown(original, view!) || sheet?.keydown(navigation, view!, id)
           || id && command(id) || formatting.keydown(original, id) || structure.keydown(navigation, view!));
       } catch (error) {
         // A command that threw (a refused commit, a parser trap before the kernel answered) still

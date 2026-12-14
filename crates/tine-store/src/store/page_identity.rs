@@ -95,8 +95,7 @@ impl Store {
     /// Cost O(path components); see [`Self::occupant_at`] for the probe.
     pub fn move_occupant(&self, to: &FileId) -> Result<Option<FileId>, StoreError> {
         let path = self.path_for_os_handoff(to, false)?;
-        self.ensure_write_target(to, &path)
-            .map_err(StoreError::from_io)?;
+        self.write_target(to, &path).map_err(StoreError::from_io)?;
         let spelled = self.spelled_destination(to).map_err(StoreError::from_io)?;
         self.occupant_at(to, &spelled).map_err(StoreError::from_io)
     }
@@ -137,16 +136,6 @@ impl Store {
         Ok(resolved
             .join(parent.strip_prefix(existing).unwrap())
             .join(candidate.file_name().unwrap()))
-    }
-
-    /// The write-target boundary for `path`, `file`'s checked OS path: the
-    /// approved assets root for `assets/`, the graph root otherwise.
-    pub(crate) fn ensure_write_target(&self, file: &FileId, path: &Path) -> std::io::Result<()> {
-        if file.as_str().starts_with("assets/") {
-            self.graph.ensure_asset_write_target(path)
-        } else {
-            self.graph.ensure_write_target(path)
-        }
     }
 
     /// Type an eligible graph `.md`, `.markdown`, or `.org` file as a page id

@@ -31,7 +31,7 @@ import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen } from "../graphRewriteState";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
-import { doc, pageByName, pageReadOnly, setPageId } from "../model";
+import { doc, loadedPage, pageReadOnly, setPageId } from "../model";
 import { ownerPath } from "../../pageIndex";
 import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
@@ -39,7 +39,8 @@ import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
-import type { HostPort, MailNotice, PageMail } from "./protocol";
+import type { HostPort } from "./protocol";
+import type { MailNotice, PageMail } from "../../ipc.gen";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
 import { resetRefreshReads } from "../../refreshReads";
@@ -130,7 +131,7 @@ function hostPort(): HostPort {
 
 const documentPort: DocumentPort = {
   facts(name) {
-    const page = pageByName(name);
+    const page = loadedPage(name);
     const instance = page ? pageInstanceGeneration(name) : null;
     if (!page || instance === null) return null;
     const known = baseRev.get(name);
@@ -143,7 +144,7 @@ const documentPort: DocumentPort = {
   install(name, content) {
     const dto = content.kind === "page" ? content.dto : null;
     if (transferPages.has(name)) {
-      const page = pageByName(name);
+      const page = loadedPage(name);
       speculation.set(name, dto ?? { ...emptyPage(name, page?.kind ?? "page"), rev: null });
       return;
     }
@@ -176,7 +177,7 @@ function portFor(current: () => boolean): DocumentPort {
  * the page's header (what a save used to adopt). */
 function admittedText(key: string, dto: PageDto): void {
   const name = client?.nameOfKey(key) ?? dto.name;
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page) return;
   if (!page.id) {
     setPageId(name, key);
@@ -212,7 +213,7 @@ export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promi
   }
   if (client !== next) return;
   bound = true;
-  for (const [name, kinds] of early) if (pageByName(name) && kinds.length) next.noteEdit(name, [kinds[0], ...kinds.slice(1)]);
+  for (const [name, kinds] of early) if (loadedPage(name) && kinds.length) next.noteEdit(name, [kinds[0], ...kinds.slice(1)]);
   early.clear();
   if (options.refreshLoaded) await refreshLoadedHostPages(next);
   hostChanged();
@@ -416,7 +417,7 @@ export function unsavedDrafts(): { name: string; state: UnsavedState; path: stri
     state: c?.conflicted(name) ? "Conflict" as const
       : c && (c.busy(name) || c.owes(name)) && !c.isDirty(name) && !c.notice(name)?.saveError ? "Saving" as const
         : "Not saved" as const,
-    path: pageByName(name)?.id ?? null,
+    path: loadedPage(name)?.id ?? null,
     page: pageToDto(name),
   }));
 }
@@ -501,7 +502,7 @@ function reportProblems(c: HostClient | null, names: string[]): void {
 
 /** The dirty funnel: every programmatic page mutation, with its edit kinds. */
 export function markDirty(name: string, kinds: EditKind | EditKinds): void {
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page || pageReadOnly(page) || page.guide || deletedPages.has(name)) return;
   noteQueryInput();
   const c = host();
@@ -540,7 +541,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
       return;
     }
   }
-  if (host() !== c || pageInstanceGeneration(name) !== generation || pageByName(name)?.id !== path) return;
+  if (host() !== c || pageInstanceGeneration(name) !== generation || loadedPage(name)?.id !== path) return;
   if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
     pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
     return;
@@ -598,7 +599,7 @@ export function pageFrozen(name: string): boolean {
     hostRevision();
     return deletedPages.has(name) || transferPages.has(name) || !!client?.isFrozen(name);
   };
-  const page = pageByName(name);
+  const page = loadedPage(name);
   if (!page) return read();
   let frozen = frozenPageReads.get(page);
   if (!frozen || frozen.name !== name) {
@@ -606,7 +607,7 @@ export function pageFrozen(name: string): boolean {
     entry.value = createRoot(dispose => {
       const [value, publish] = createSignal(false);
       createComputed(() => {
-        if (pageByName(name) !== page) {
+        if (loadedPage(name) !== page) {
           if (frozenPageReads.get(page) === entry) frozenPageReads.delete(page);
           dispose(); return;
         }
@@ -626,7 +627,7 @@ export function refuseConflictedMove(pages: Iterable<string>): boolean {
       return true;
     }
     if (host() && !pageToDto(name)) {
-      const header = pageByName(name)?.roots[0];
+      const header = loadedPage(name)?.roots[0];
       if (header) reportInvalidPageHeaderOnExit(header);
       return true;
     }
@@ -817,7 +818,7 @@ export async function createPage(name: string, dto: PageDto,
     throw new Error(refusal ? (message ? renderEnglish(message) : (typeof refusal === "string" ? refusal : refusal.reason))
       : `Couldn't save “${name}”.`);
   }
-  if (pageInstanceGeneration(name) === generation && pageByName(name) && !pageByName(name)!.id) setPageId(name, created.key);
+  if (pageInstanceGeneration(name) === generation && loadedPage(name) && !loadedPage(name)!.id) setPageId(name, created.key);
   // Readers follow the create's precise publication summary through the
   // host-mail data revision, as for any save (D-20261102-PERF row 3).
   bumpPageInventoryRev();
@@ -1002,7 +1003,7 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     // The host's text is the page's text: on success it is the edit itself
     // (compared by block identity, so a successful transfer keeps its nodes).
     for (const [name, text] of held) {
-      const shown = client === c && pageByName(name) ? pageToDto(name) : undefined;
+      const shown = client === c && loadedPage(name) ? pageToDto(name) : undefined;
       if (shown !== undefined && !(shown && sameText(shown, text))) installPageContent(name, text);
     }
     setHostRevision((n) => n + 1);
@@ -1036,7 +1037,7 @@ export function installAliasDraftRouteHandler(handler: (name: string, kind: Page
 function queueAliasLanding(name: string, owners: string[]): void {
   const c = host();
   const owner = ownerPath({ kind: "alias", owners });
-  if (!c || !owner || landing.has(name) || !pageByName(name) || !c.isDirty(name)) return;
+  if (!c || !owner || landing.has(name) || !loadedPage(name) || !c.isDirty(name)) return;
   landing.add(name);
   void landAliasDraft(c, name, owner).finally(() => landing.delete(name));
 }

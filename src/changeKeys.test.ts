@@ -4,7 +4,7 @@ import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installO
 import { bumpGraphEpoch } from "./graphSession";
 import { invalidateBinding } from "./binding";
 import { resetRefreshReads, trackRefreshRead } from "./refreshReads";
-import type { ChangeSummary } from "./backendTypes";
+import type { ChangeSummary } from "./changeSummary";
 
 let rev = 0;
 function stage(fields: Partial<ChangeSummary> = {}) {

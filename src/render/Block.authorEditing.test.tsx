@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { Block } from "./BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { blockRegions, initParser } from "./parse";
 import { facetsOf } from "./facets";
 import { loadSingle } from "../document/workingSet";

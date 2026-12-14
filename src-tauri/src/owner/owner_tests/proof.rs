@@ -30,9 +30,9 @@ fn cli_edit_keeps_builtin_srs_and_configured_hidden_lines() {
         let slot = graph.slot();
         let hidden = |file: &str| {
             let parsed = if org {
-                tine_core::org::parse_org(file)
+                tine_text::org::parse_org(file)
             } else {
-                tine_core::doc::parse(file)
+                tine_text::doc::parse(file)
             };
             let hide = tine_text::editor_text::HidePolicy::Configured {
                 keys: vec!["secret".into()],

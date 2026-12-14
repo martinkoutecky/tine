@@ -5,7 +5,7 @@ import { AstBody } from "./body";
 import { initParser } from "./parse";
 import { LONG_PRESS_DELAY } from "./longPress";
 import { contextMenu, closeContextMenu, openPageContextMenu } from "../ui";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "./ContextMenu";
 import { current } from "../navigation";
 import { pageByName } from "../document";
 import { readFileSync } from "node:fs";

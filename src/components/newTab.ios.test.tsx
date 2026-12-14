@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 vi.hoisted(() => { globalThis.__TINE_PLATFORM__ = "ios"; });
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { closeContextMenu, openContextMenu, openPageContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

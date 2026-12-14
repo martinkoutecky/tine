@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { audioPlayer, setAudioPlayer } from "../ui";
-import { AudioOverlay } from "./AudioOverlay";
+import { AudioOverlay } from "../render/AudioOverlay";
 import { installKeybindings } from "../keybindings";
 import { clearTransientLayersForTest, dismissTopTransient, registerTransientLayer } from "../transientLayers";
 import { setToasts, toasts } from "../toasts";

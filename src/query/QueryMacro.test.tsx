@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { createSignal, type JSX } from "solid-js";
 import { Block, CollapseSurfaceContext, type CollapseSurfaceApi } from "../render/BlockView";
-import { ContextMenu } from "../components/ContextMenu";
+import { ContextMenu } from "../render/ContextMenu";
 import { initParser } from "../render/parse";
 import { backend } from "../backend";
 import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";
@@ -20,7 +20,7 @@ import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "./query
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { searchFilter, taskFilter } from "./queryBuilder";
 import { readEdnOptions } from "./edn";
-import { resetSharedQueryResultsForTests } from "../queryResultCache";
+import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { bumpGraphEpoch } from "../graphSession";
 import { QueryMacro } from "./QueryMacro";
 import * as blockRender from "../render/block";
@@ -981,7 +981,7 @@ describe("QueryMacro sheet integration", () => {
     });
     const execution = (id: "old" | "fresh"): QueryExecution => ({
       hits: [{ entity: "block", page: "Sheet", kind: "page", block: {
-        id, raw: doc.byId[id].raw, collapsed: false, children: [],
+        id, raw: doc.byId[id].raw, collapsed: false, children: [], breadcrumb: [],
       }, is_comment: false, score: 0, match_class: "body_evidence", path: "pages/Sheet.md", display_text: doc.byId[id].raw, evidence: [] }],
       diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
     });

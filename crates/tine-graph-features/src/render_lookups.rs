@@ -15,10 +15,10 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tine_core::doc::{DocBlock, Document};
 use tine_core::{Corpus, CorpusPage};
 use tine_names::PageKind;
 use tine_store::WholeGraph;
+use tine_text::doc::{DocBlock, Document};
 
 #[cfg(test)]
 #[path = "render_namespace_tests.rs"]

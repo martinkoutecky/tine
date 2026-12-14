@@ -1,4 +1,4 @@
-export { captureRenderedCommentSelection, collapseComments, commentFromEditor, commentOnPaletteSelection, commentOnRenderedSelection, rememberEditorSelectionForPalette } from "./commentActions";
+export { captureRenderedCommentSelection, collapseComments, commentFromEditor, commentOnPaletteSelection, noteRenderedCommentCell, openSelectedComment, rememberEditorSelectionForPalette } from "./commentActions";
 export { type CommentChildren } from "./commentChildren";
 export { authorKey, initCommentIdentity } from "./commentIdentity";
 export { type CommentIndex, createCommentChildren } from "./commentIndex";

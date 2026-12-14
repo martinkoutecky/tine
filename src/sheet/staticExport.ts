@@ -8,6 +8,7 @@ import { isCommentBlock } from "../comments";
 // never re-derives grouping, formulas or aggregates (I-12). A sheet that throws
 // exports as `{view: "error"}` and Rust falls back to the plain outline plus a note.
 import { appNow } from "../journal";
+import { isQuerySheetFace, queryBlockFace } from "../query";
 import { facetsFromDto } from "../render/facets";
 import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
 import { formatForPage } from "../document";
@@ -144,11 +145,8 @@ export function computeSheetExport(input: SheetInput, env: ExportEnv): SheetExpo
     const cfg = query
       ? sheetConfig(facetsFromDto(input.owner).properties)
       : childrenSheetConfig(facetsFromDto(input.owner).properties, input.owner.raw);
-    // A query block's face is the query's own presentation, else its `tine.view`
-    // (Macro.tsx `blockFace`); only tables and boards present query rows.
-    const view = query ? (query.presentation ?? cfg.view) : cfg.view;
-    if (query && view !== "table" && view !== "board") return null;
-    if (!view) return null;
+    const view = query ? queryBlockFace(query.presentation, cfg.view) : cfg.view;
+    if (!view || (query && !isQuerySheetFace(view))) return null;
     const rows = query
       ? query.rows.map((dto, ix) => detach(query.pages[ix] ?? input.page, dto, ix))
       : input.rows.map((dto, ix) => detach(input.page, dto, ix))

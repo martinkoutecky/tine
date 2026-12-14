@@ -59,7 +59,7 @@ fn all(rows: &[DiffRow], choice: &str) -> HashMap<String, String> {
 }
 
 fn roots(text: &str) -> Vec<String> {
-    tine_core::doc::parse(text)
+    tine_text::doc::parse(text)
         .roots
         .iter()
         .map(|b| b.raw().trim().to_string())

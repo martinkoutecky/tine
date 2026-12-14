@@ -45,8 +45,8 @@ pub(crate) fn install_global_css_watcher(app: &tauri::AppHandle) -> Result<(), S
     let handle = app.clone();
     let watcher = watch_global_css(&directory, move || {
         let _ = handle.emit(
-            "graph-custom-css-changed",
-            serde_json::json!({ "global": true }),
+            crate::event_surface::CUSTOM_CSS_CHANGED,
+            crate::event_surface::CustomCssChange::GLOBAL,
         );
     })?;
     // Retain the watch for the app lifetime, independently of graph bindings.
@@ -171,7 +171,7 @@ fn global_save(path: &Path, text: &str, revision: Option<&str>) -> Result<String
     }
     // atomic_update rechecks the baseline before rename and retries its closure
     // after an external change. Whole-file edits must refuse that retry.
-    crate::device_io::atomic_update(path, &GLOBAL_CSS_LOCK, |baseline| {
+    tine_files::atomic_file::atomic_update(path, &GLOBAL_CSS_LOCK, |baseline| {
         let exists = match std::fs::symlink_metadata(path) {
             Ok(_) => true,
             Err(e) if e.kind() == io::ErrorKind::NotFound => false,
@@ -237,8 +237,8 @@ pub(crate) async fn save_css_file(
         .await
         .map_err(|e| e.to_string())??;
         let _ = app.emit(
-            "graph-custom-css-changed",
-            serde_json::json!({ "global": true }),
+            crate::event_surface::CUSTOM_CSS_CHANGED,
+            crate::event_surface::CustomCssChange::GLOBAL,
         );
         Ok(saved)
     } else {

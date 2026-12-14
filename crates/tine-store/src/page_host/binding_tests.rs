@@ -1413,7 +1413,7 @@ fn a_restore_stop_saves_every_edit_and_a_fresh_host_reads_the_restored_tree() {
     assert!(host.stop_finish().is_ok());
     // The restore, under the writer, while no host exists.
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         fs::write(root.join(&a), "- restored\n").unwrap();
     }
     let (sender, mail) = mpsc::channel();
@@ -1573,7 +1573,7 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
 fn v3_an_external_return_to_the_pre_save_observation_updates_the_index() {
     let live = Live::new(&[("pages/a.md", "- a\n")]);
     let (key, page) = live.open("pages/a.md");
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     let id = live.submit(&key, "- p\n", page.version, None).unwrap();
     let saved = live.answer(&key, id).page.unwrap().version;
     // A visible rename can still fail the directory-sync publication check.
@@ -1617,7 +1617,7 @@ fn n3_a_watcher_blocked_on_the_writer_is_not_drained() {
     let key = "pages/a.md";
     let drained = |seconds| live.host.quiesce_for_tests(Duration::from_secs(seconds));
     assert!(drained(20), "the fresh host settles");
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     fs::write(live.root.join(key), "- external\n").unwrap();
     assert!(
         !drained(5),
@@ -1674,7 +1674,7 @@ fn n3_an_older_sentinel_does_not_acknowledge_a_newer_drain() {
     let key = "pages/a.md";
     assert!(live.host.quiesce_for_tests(Duration::from_secs(20)));
     live.store.watch.gate_notifications(Some(0));
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     std::thread::scope(|scope| {
         let older = drain(scope, &live, 20);
         until_sentinels(&live, 1);
@@ -1708,7 +1708,7 @@ fn n3_a_late_notification_of_a_completed_drain_acknowledges_only_it() {
         live.store.watch.drained_for_tests(Duration::from_secs(20)),
         "the earlier drain is acknowledged by its sentinel's first notification"
     );
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     fs::write(live.root.join(key), "- external\n").unwrap();
     std::thread::scope(|scope| {
         let later = drain(scope, &live, 3);
@@ -2012,7 +2012,7 @@ fn a_publication_of_bytes_no_parse_may_take_costs_that_file_only() {
             Arc::clone(doc)
         };
         let before = cached(&store);
-        let writer = store.writer.lock().unwrap();
+        let writer = store.writing();
         // The bytes the host read from the file, as it publishes them.
         fs::write(temp.path().join("pages/a.md"), &bytes).unwrap();
         let publication = Publication {
@@ -2024,7 +2024,7 @@ fn a_publication_of_bytes_no_parse_may_take_costs_that_file_only() {
             stamp: None,
         };
         assert!(
-            matches!(index(&store, &publication), Indexing::Indexed(_)),
+            matches!(index(&writer, &publication), Indexing::Indexed(_)),
             "{tag}"
         );
         drop(writer);
@@ -2052,7 +2052,7 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
     fs::write(temp.path().join("pages/a.md"), "title:: First\n- a\n").unwrap();
     let store = Store::open(temp.path(), Default::default()).unwrap().0;
     store.whole_graph().unwrap();
-    let writer = store.writer.lock().unwrap();
+    let writer = store.writing();
     store.graph.hold_unhosted("pages/a.md");
     fs::write(temp.path().join("pages/a.md"), "title:: Disk\n- d\n").unwrap();
     let publication = Publication {
@@ -2063,7 +2063,7 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
         writer_session: None,
         stamp: None,
     };
-    assert!(matches!(index(&store, &publication), Indexing::Indexed(_)));
+    assert!(matches!(index(&writer, &publication), Indexing::Indexed(_)));
     drop(writer);
     let view = store.whole_graph().unwrap();
     assert!(
@@ -2101,7 +2101,7 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
         }
         .ordinal_key(),
     );
-    let writer = store.writer.lock().unwrap();
+    let writer = store.writing();
     store.graph.hold_unhosted("journals/2026-10-02.md");
     fs::write(temp.path().join("journals/2026-10-02.md"), "- delivered\n").unwrap();
     let publication = Publication {
@@ -2112,7 +2112,7 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
         writer_session: None,
         stamp: None,
     };
-    assert!(matches!(index(&store, &publication), Indexing::Indexed(_)));
+    assert!(matches!(index(&writer, &publication), Indexing::Indexed(_)));
     drop(writer);
     assert_eq!(
         store.journal_id(day, false).as_str(),
@@ -2164,11 +2164,11 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
         stamp: None,
     };
     {
-        let _writer = store.writer.lock().unwrap();
+        let writer = store.writing();
         store.graph.hold_unhosted("pages/c.md");
         fs::write(&path, "- own\n").unwrap();
         assert!(matches!(
-            index(&store, &publication(Some((1, None)))),
+            index(&writer, &publication(Some((1, None)))),
             Indexing::Indexed(_)
         ));
         assert!(store
@@ -2182,7 +2182,7 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
             .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600))
             .unwrap();
         assert!(matches!(
-            index(&store, &publication(None)),
+            index(&writer, &publication(None)),
             Indexing::Indexed(_)
         ));
     }
@@ -2195,7 +2195,7 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
     // Released after the first view: its row is the save's, so the release
     // rereads the file only if the race reached the stamp.
     {
-        let _writer = store.writer.lock().unwrap();
+        let _writer = store.writing();
         store.watch.release_hold("pages/c.md");
         store.publish_retired();
     }
@@ -3202,7 +3202,7 @@ fn the_driver_answers_while_another_thread_holds_the_store_writer() {
     let live = Live::new(&[("pages/a.md", "- one\n"), ("pages/b.md", "- b\n")]);
     let (key, page) = live.open("pages/a.md");
     let session = live.host.session();
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     let id = live.submit(&key, "- two\n", page.version, None).unwrap();
     live.until_disk(&key, "- two\n");
     // The save's publication is due, and needs the writer.
@@ -3254,7 +3254,7 @@ fn an_admission_deferred_on_the_writer_is_not_overtaken() {
     let session = live.host.session();
     let (open_id, submit_id) = (live.id(), live.id());
     let dto = live.dto(&key, "- two\n");
-    let writer = live.store.writer.lock().unwrap();
+    let writer = live.store.writing();
     std::thread::scope(|scope| {
         let host = &live.host;
         let b = PageId::from("pages/b.md");
@@ -3317,7 +3317,7 @@ fn the_kinds_sink_runs_outside_the_store_writer() {
         };
         let deadline = Instant::now() + Duration::from_secs(2);
         let taken = loop {
-            if store.writer.try_lock().is_ok() {
+            if store.try_writing().is_ok() {
                 break true;
             }
             if Instant::now() >= deadline {
