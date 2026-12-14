@@ -148,8 +148,9 @@ any other change already waiting in the Console, but it fails rather than cancel
 a review in progress. Every action opens a Play edit, which replaces any edit the
 service account had open, so the workflow is that account's only user and its
 runs never overlap. A failed run may still have changed Play (the commit can
-succeed with its answer lost); rerunning the same dispatch is safe: it reaches
-the same track or refuses before writing. It authenticates with
+succeed with its answer lost). Rerunning that dispatch before any other change to
+the track finds its change already in place and commits nothing; after another
+change, a rerun is a new decision, made from `inspect`. It authenticates with
 **Workload Identity Federation**: GitHub's OIDC token for the job is exchanged
 for a short-lived Google token, so no service-account key exists anywhere.
 

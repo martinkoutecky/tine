@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { IDENTITIES, iosIdentity } from "./lib/app-identity.mjs";
-import { app, bundleId, list, query, request } from "./lib/app-store-connect.mjs";
+import { app, bundleId, list, query, request, whole } from "./lib/app-store-connect.mjs";
 
 const command = process.argv[2] || "inspect";
 const wantedVersion = process.env.TESTFLIGHT_BUILD_NUMBER || "";
@@ -88,13 +88,7 @@ async function state({ wait = false, proveMembership = false } = {}) {
   );
   let publicGroupBuildIds = null;
   if (proveMembership && publicGroup) {
-    const attached = await request(
-      "GET",
-      `/betaGroups/${publicGroup.id}/relationships/builds?${query({ limit: "200" })}`,
-    );
-    if (attached.links?.next) {
-      throw new Error("public beta group build list exceeds one page; cannot prove membership");
-    }
+    const attached = await whole(`/betaGroups/${publicGroup.id}/relationships/builds`, { limit: "200" });
     publicGroupBuildIds = attached.data.map((item) => item.id);
   }
   return {
