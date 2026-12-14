@@ -21,6 +21,10 @@ import { facetsOf } from "./render/facets";
 import type { Format } from "./types";
 import {
   activateInPageFindIndex,
+  findPub,
+  findTargetChanged,
+  mountedRow,
+  refreshInPageFindHighlights,
   findTextOccurrences,
   inPageFindActiveIndex,
   inPageFindBlockText,
@@ -142,7 +146,7 @@ export interface InPageReplaceOutcome {
   replaced: number;
   skipped: number;
   /** Why nothing was written, when that is the answer. */
-  refused?: "no-match" | "other-scope" | "read-only" | "unprovable";
+  refused?: "no-match" | "other-scope" | "read-only" | "unprovable" | "changed";
 }
 
 const replaceState = createRoot(() => {
@@ -195,6 +199,11 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
   const matches = inPageFindMatches();
   const index = inPageFindActiveIndex();
   const match = matches[index];
+  if (findTargetChanged(findPub(), match)) {
+    pushToast(msg("inpage-replace-changed"), "info");
+    void refreshInPageFindHighlights();
+    return { replaced: 0, skipped: 0, refused: "changed" };
+  }
   const query = inPageFindQuery();
   if (!match) return { replaced: 0, skipped: 0, refused: "no-match" };
   const scopeId = inPageFindPaneScopeId();
@@ -224,6 +233,7 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
   const byBlock = new Map<string, number[]>();
   let readOnly = 0;
   for (const match of inPageFindMatches()) {
+    if (match.dom && !mountedRow(match)) continue;
     if (!replaceableInScope(match, scopeId)) continue;
     if (!blockWritable(match.blockId)) { readOnly++; continue; }
     const ordinals = byBlock.get(match.blockId);

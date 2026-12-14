@@ -1,0 +1,291 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { blk, page, mount, installBlockEditorLifecycle } from "./tests/blockEditorTestkit";
+import { ensurePageLoaded, node, undo } from "./document";
+import { setDoc } from "./document/model";
+import { setGraphMeta } from "./graphSession";
+import { resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
+import { setToasts, toasts } from "./toasts";
+import * as find from "./inpageFind";
+import { replaceActiveInPageFindMatch as single, replaceAllInPageFindMatches as all,
+  setInPageReplaceOpen, setInPageReplaceText } from "./inpageReplace";
+import { InPageFind } from "./references/view/InPageFind";
+
+installBlockEditorLifecycle();
+const registry = new Map<string, Range[]>();
+const frames: FrameRequestCallback[] = [];
+const centred: Element[] = [];
+const snapshot = (name: string) => ({
+  tabs: [{ history: [{ kind: "page" as const, name, pageKind: "page" as const }], pos: 0, pinned: false }], activeIndex: 0,
+});
+const row = (id: string, text = "needle") =>
+  `<div class="ls-block" data-block-id="${id}"><div class="block-content">${text}</div></div>`;
+const pane = () => document.querySelector("main")!;
+const refresh = find.refreshInPageFindHighlights;
+const active = () => registry.get("tine-find-active")?.[0]?.startContainer.parentElement?.closest(".ls-block");
+const raws = () => ["a", "b", "c"].map(id => node(id)?.raw);
+const changed = { replaced: 0, skipped: 0, refused: "changed" };
+async function frame() {
+  await Promise.resolve();
+  for (const callback of frames.splice(0)) callback(0);
+  await Promise.resolve();
+  await Promise.resolve();
+}
+function show(a = "needle", b = "needle", html = row("a", a) + row("b", b), foreign = false, query = "needle") {
+  ensurePageLoaded(page("P", foreign ? [blk("a", a)] : [blk("a", a), blk("b", b)]));
+  if (foreign) ensurePageLoaded(page("Q", [blk("b", b), blk("c", b)]));
+  pane().innerHTML = html;
+  find.openInPageFind();
+  find.setInPageFindQuery(query);
+  return refresh();
+}
+function refuse() {
+  const before = raws(), index = find.inPageFindActiveIndex();
+  expect(single("X")).toEqual(changed);
+  expect(raws()).toEqual(before);
+  expect(find.inPageFindActiveIndex()).toBe(index);
+  expect(toasts().at(-1)?.message).toBe("Matches changed; check the highlighted match and replace again");
+}
+function write(id: string, raw: string, action = single) {
+  const before = raws();
+  expect(action("X")).toEqual({ replaced: 1, skipped: 0 });
+  expect(raws()).toEqual(before.map((value, i) => "abc"[i] === id ? raw : value));
+  expect(undo()).toBe(true);
+  expect(raws()).toEqual(before);
+}
+beforeEach(() => {
+  resetPaneLayoutToSingle(snapshot("P"));
+  document.body.innerHTML = '<main data-pane-id="main"></main>';
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+  vi.stubGlobal("CSS", { highlights: registry });
+  vi.stubGlobal("Highlight", class extends Array<Range> {});
+  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) { centred.push(this); });
+});
+afterEach(() => {
+  find.setInPageFindQuery("");
+  find.closeInPageFind({ restoreFocus: false });
+  frames.length = centred.length = 0;
+  setInPageReplaceOpen(false);
+  setInPageReplaceText("");
+  setToasts([]);
+  setGraphMeta(null);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it("c3b2HeldFrameTest refuses a new match above the paint", () => {
+  show("other");
+  expect(active()?.getAttribute("data-block-id")).toBe("b");
+  setDoc("byId", "a", "raw", "needle");
+  pane().firstElementChild!.firstElementChild!.textContent = "needle";
+  expect(find.inPageFindMatches()).toHaveLength(2);
+  refuse();
+  expect(active()).toBe(pane().firstElementChild);
+});
+it("c3b2AgainTest retries after repaint and skips a reintroduced match", () => {
+  show("other");
+  setDoc("byId", "a", "raw", "needle");
+  pane().firstElementChild!.firstElementChild!.textContent = "needle";
+  refuse();
+  expect(single("needle!").replaced).toBe(1);
+  expect(single("X").replaced).toBe(1);
+  expect(raws()).toEqual(["needle!", "X", undefined]);
+  expect(undo()).toBe(true);
+  expect(raws()).toEqual(["needle!", "needle", undefined]);
+});
+it("c3b2YieldTest captures before the yield and drops superseded jobs", async () => {
+  show("needle", "needle", row("a") + row("b").repeat(41));
+  await frame();
+  const job = refresh();
+  setDoc("byId", "a", "raw", "needle twice");
+  await frame();
+  await job;
+  refuse();
+  const old = refresh();
+  setDoc("byId", "a", "raw", "needle latest");
+  const latest = refresh();
+  const before = find.findPub();
+  const pending = frames.splice(0);
+  pending.pop()!(0);
+  await latest;
+  expect(find.findPub()).not.toBe(before);
+  expect(find.findPub().active?.raw).toBe("needle latest");
+  for (const cb of pending) cb(0);
+  await old;
+  expect(find.findPub().active?.raw).toBe("needle latest");
+});
+it("c1b2AccentTest catches an interval shift at ordinal zero", () => {
+  setGraphMeta({ enable_search_remove_accents: false } as never);
+  show("é e", "", row("a", "é e"), false, "e");
+  expect(find.inPageFindMatches()[0].start).toBe(2);
+  setGraphMeta({ enable_search_remove_accents: true } as never);
+  expect(find.inPageFindMatches()[0].start).toBe(0);
+  refuse();
+});
+it("c1b2PaneTest refuses once when the Find pane falls back", () => {
+  restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
+    { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "right" },
+  ] }, new Map([["main", snapshot("P")], ["right", snapshot("R")]]), "right");
+  show("needle", "other");
+  expect(find.inPageFindPaneScopeId()).toBe("right");
+  resetPaneLayoutToSingle(snapshot("P"));
+  refuse();
+  write("a", "X");
+});
+it("intentTest honours Next before repaint", () => {
+  show();
+  find.stepInPageFind(1);
+  write("b", "X");
+});
+it.each([0, 110])("intentTest Enter commits the draft at %i ms", async ms => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { root, dispose } = mount(() => <InPageFind />);
+  try {
+    show("needle", "other", row("a").repeat(41) + row("b", "other"));
+    setInPageReplaceOpen(true);
+    setInPageReplaceText("X");
+    await Promise.resolve();
+    const input = root.querySelector<HTMLInputElement>(".inpage-find-input")!;
+    input.value = "other";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(ms);
+    root.querySelector(".inpage-replace-input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(raws()).toEqual(["needle", "X", undefined]);
+  } finally { dispose(); }
+});
+it("liveTest writes the highlighted occurrence", () => {
+  show();
+  expect(active()).toBe(pane().firstElementChild);
+  write("a", "X");
+});
+it("m1FoldedTest writes an unchanged unmounted match", () => {
+  show("needle a", "", "");
+  write("a", "X a");
+});
+it("c1b1FoldedRawTest refuses changed raw without a DOM record", () => {
+  show("needle a", "", "");
+  setDoc("byId", "a", "raw", "needle b");
+  refuse();
+});
+it.each([false, true])("c1b3GainTest does not gain a row or ordinal, listed %s", async listed => {
+  await show("needle", "needle needle", row("a") + (listed ? row("b") : ""), true);
+  pane().innerHTML = row("a") + row("b", "needle needle");
+  await Promise.resolve();
+  expect(all("X")).toEqual({ replaced: listed ? 2 : 1, skipped: 0 });
+  expect(raws()).toEqual(["X", listed ? "X needle" : "needle needle", "needle needle"]);
+  expect(undo()).toBe(true);
+  expect(raws()).toEqual(["needle", "needle needle", "needle needle"]);
+});
+it.each(["same task", "held frame", "id swap"])("c4b2RemovedTest subtracts a removed row, %s", async mode => {
+  show("needle", "needle", row("a") + row("b"), true);
+  if (mode !== "same task") await Promise.resolve();
+  if (mode === "id swap") pane().lastElementChild!.setAttribute("data-block-id", "c");
+  else pane().lastElementChild!.remove();
+  if (mode === "held frame") await Promise.resolve();
+  expect(find.inPageFindMatches()).toHaveLength(2);
+  write("a", "X", all);
+});
+it.each(["opening", "pending", "gone"])("c1b4UnsettledTest refuses while %s", async mode => {
+  show("", "needle", row("b"), true);
+  if (mode !== "opening") {
+    await Promise.resolve();
+    if (mode === "gone") pane().firstElementChild!.remove();
+    else { pane().insertAdjacentHTML("beforeend", row("b")); await Promise.resolve(); }
+  }
+  refuse();
+});
+it("c1b4SettledTest writes a mounted live embed", async () => {
+  await show("", "needle", row("b"), true);
+  write("b", "X");
+});
+it("c4b3ClearTest publishes an undrawn occurrence through unmount", async () => {
+  await show("other");
+  pane().replaceChildren();
+  await frame();
+  pane().innerHTML = row("a") + row("b");
+  setDoc("byId", "a", "raw", "needle");
+  refuse();
+});
+it.each(["short", "editing", "full", "reverse", "reference", "none"])("c1b5ShortFirstTest %s", async kind => {
+  const full = row("a", "needle needle");
+  const first = kind === "editing" ? '<div class="ls-block" data-block-id="a"></div>'
+    : kind === "reference" ? `<aside data-inpage-find-references="linked">${full}</aside>`
+    : kind === "short" || kind === "none" ? row("a") : full;
+  show("needle needle", "", first + (kind === "none" ? "" : full));
+  if (kind === "reverse") pane().prepend(pane().lastElementChild!);
+  find.stepInPageFind(1);
+  await frame();
+  const copies = pane().querySelectorAll(".ls-block");
+  const target = copies[["short", "editing", "reference"].includes(kind) ? 1 : 0];
+  expect(centred).toEqual([target]);
+  expect(active()).toBe(kind === "none" ? undefined : target);
+  expect([...pane().querySelectorAll(".inpage-find-active-block")]).toEqual(kind === "none" ? [] : [target]);
+  if (kind === "full" || kind === "reverse") expect(registry.get("tine-find")).toHaveLength(3);
+});
+it.each([false, true])("macro hosts draw outline hits only, DOM-only %s", async foreign => {
+  const id = foreign ? "b" : "a";
+  const macro = row(id).replace("block-content", "block-content macro-host");
+  await show(foreign ? "" : "needle", foreign ? "needle" : "", macro, foreign);
+  expect(find.inPageFindMatches()).toHaveLength(foreign ? 0 : 1);
+  expect(active()).toBe(foreign ? undefined : pane().firstElementChild);
+  for (const first of [true, false]) {
+    pane().innerHTML = first ? macro + row(id) : row(id) + macro;
+    await frame();
+    find.setInPageFindQuery("needle");
+    centred.length = 0;
+    await frame();
+    const target = pane().children[foreign && first ? 1 : 0];
+    expect(centred).toEqual([target]);
+    expect(active()).toBe(target);
+    expect(registry.get("tine-find")).toHaveLength(1);
+  }
+});
+it("c1b5RaceTest drops a held reveal when the list moves", async () => {
+  show("other");
+  setDoc("byId", "a", "raw", "needle");
+  pane().firstElementChild!.firstElementChild!.textContent = "needle";
+  await frame();
+  expect(centred).toEqual([]);
+  expect(active()).toBe(pane().firstElementChild);
+});
+it.each([100, 4000])("bounds paint and mount checks for %i hits", async count => {
+  const hits = count / 50;
+  const raw = "needle ".repeat(hits);
+  const blocks = Array.from({ length: 50 }, (_, i) => blk(String(i), raw));
+  ensurePageLoaded(page("P", blocks.slice(0, -1)));
+  ensurePageLoaded(page("Q", blocks.slice(-1)));
+  pane().innerHTML = blocks.map(block => row(block.id, raw)).join("");
+  find.openInPageFind();
+  find.setInPageFindQuery("needle");
+  await frame();
+  await frame();
+  expect(find.inPageFindMatches()).toHaveLength(count);
+  const counters = find.findCountsForTests;
+  const { paints, copies, mounted } = counters;
+  const start = performance.now();
+  const paint = refresh();
+  await frame();
+  await paint;
+  const painted = performance.now();
+  expect(counters.paints - paints).toBe(1);
+  expect(counters.copies - copies).toBe(1);
+  expect(find.findPub().drawn).toBe(true);
+  const result = all("X");
+  const end = performance.now();
+  expect(result).toEqual({ replaced: count, skipped: 0 });
+  expect(counters.mounted - mounted).toBe(hits);
+  expect(blocks.every(block => node(block.id)?.raw === "X ".repeat(hits))).toBe(true);
+  expect(undo()).toBe(true);
+  expect(blocks.every(block => node(block.id)?.raw === raw)).toBe(true);
+  console.log(count, "hits, paint ms", painted - start, "Replace All ms", end - painted);
+});
+it("submits both copies to the overlay, active last", () => {
+  vi.stubGlobal("Highlight", undefined);
+  const submitted: Node[] = [];
+  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value(this: Range) {
+    submitted.push(this.startContainer); return [];
+  } });
+  show("needle", "", row("a").repeat(2));
+  expect(submitted).toEqual([...pane().querySelectorAll(".block-content")].reverse().map(el => el.firstChild));
+});

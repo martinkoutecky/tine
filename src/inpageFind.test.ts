@@ -3,18 +3,16 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "./render/parse";
 import {
   clearInPageFindRenderedTextCacheForTests,
-  collectInPageFindMatches,
+  inPageFindMatches,
   findTextOccurrences,
-  revealInPageFindMatch,
-  scopedInPageFindMatchesForQuery,
-  type InPageFindBlock,
+  stepInPageFind,
   openInPageFind,
   closeInPageFind,
   setInPageFindQuery,
 } from "./inpageFind";
 import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForTests } from "./render/renderedText";
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
-import { resetStore } from "./document";
+import { loadFeed, resetStore } from "./document";
 import { setDoc } from "./document/model";
 import type { PaneSnapshot } from "./navigation/router";
 import { setGraphMeta } from "./graphSession";
@@ -38,7 +36,20 @@ const querySnapshot = (): PaneSnapshot => ({
   activeIndex: 0,
 });
 
+function search(query: string) {
+  openInPageFind();
+  setInPageFindQuery(query);
+  return inPageFindMatches();
+}
+
+function loadBlocks(blocks: import("./types").BlockDto[]) {
+  loadFeed([{ name: "P", title: "P", kind: "page", pre_block: null, format: "md", blocks }]);
+  resetPaneLayoutToSingle(pageSnapshot("P"));
+}
+
 afterEach(() => {
+  setInPageFindQuery("");
+  closeInPageFind({ restoreFocus: false });
   setGraphMeta(null);
   clearInPageFindRenderedTextCacheForTests();
   resetRenderedBlockTextCallCountForTests();
@@ -71,30 +82,32 @@ describe("in-page find model", () => {
   });
 
   it("counts matches in collapsed descendants because it searches the block model", () => {
-    const blocks: InPageFindBlock[] = [
+    const blocks = [
       {
-        id: "parent",
+        id: "parent", collapsed: true,
         raw: "parent without the term\ncollapsed:: true",
         children: [
-          { id: "hidden-child", raw: "needle inside a collapsed branch", children: [] },
-          { id: "hidden-grandchild", raw: "another Needle under the same folded parent", children: [] },
+          { id: "hidden-child", collapsed: false, raw: "needle inside a collapsed branch", children: [] },
+          { id: "hidden-grandchild", collapsed: false, raw: "another Needle under the same folded parent", children: [] },
         ],
       },
     ];
 
-    expect(collectInPageFindMatches(blocks, "needle", "md").map((m) => m.blockId)).toEqual([
+    loadBlocks(blocks);
+    expect(search("needle").map((m) => m.blockId)).toEqual([
       "hidden-child",
       "hidden-grandchild",
     ]);
   });
 
   it("does not count hidden collapsed/id properties as page text", () => {
-    const blocks: InPageFindBlock[] = [
-      { id: "a", raw: "visible body\ncollapsed:: true\nid:: abc", children: [] },
+    const blocks = [
+      { id: "a", collapsed: true, raw: "visible body\ncollapsed:: true\nid:: abc", children: [] },
     ];
 
-    expect(collectInPageFindMatches(blocks, "collapsed", "md")).toEqual([]);
-    expect(collectInPageFindMatches(blocks, "visible", "md")).toHaveLength(1);
+    loadBlocks(blocks);
+    expect(search("collapsed")).toEqual([]);
+    expect(search("visible")).toHaveLength(1);
   });
 
   it("uses non-overlapping browser-style text occurrences", () => {
@@ -117,19 +130,20 @@ describe("in-page find model", () => {
   });
 
   it("keeps the same occurrence order and count across a many-block fixture", () => {
-    const blocks: InPageFindBlock[] = Array.from({ length: 48 }, (_, i) => ({
-      id: `root-${i}`,
+    const blocks = Array.from({ length: 48 }, (_, i) => ({
+      id: `root-${i}`, collapsed: false,
       raw: i % 6 === 0 ? `needle root ${i} needle` : `plain root ${i}`,
       children: [
         {
-          id: `child-${i}`,
+          id: `child-${i}`, collapsed: false,
           raw: i % 10 === 0 ? `child [[Needle Page ${i}]]` : `child ${i}`,
-          children: i % 15 === 0 ? [{ id: `grand-${i}`, raw: `grand needle ${i}`, children: [] }] : [],
+          children: i % 15 === 0 ? [{ id: `grand-${i}`, collapsed: false, raw: `grand needle ${i}`, children: [] }] : [],
         },
       ],
     }));
 
-    const matches = collectInPageFindMatches(blocks, "needle", "md");
+    loadBlocks(blocks);
+    const matches = search("needle");
 
     expect(matches.map((m) => `${m.blockId}:${m.ordinalInBlock}:${m.start}-${m.end}`)).toEqual([
       "root-0:0:0-6",
@@ -161,13 +175,18 @@ describe("in-page find model", () => {
   });
 
   it("reuses per-block rendered text across rapid query revisions", () => {
-    const blocks: InPageFindBlock[] = Array.from({ length: 80 }, (_, i) => ({
-      id: `block-${i}`,
+    const blocks = Array.from({ length: 80 }, (_, i) => ({
+      id: `block-${i}`, collapsed: false,
       raw: `needle target ${i} with [[Needle Page]]`,
       children: [],
     }));
 
-    for (const query of ["n", "ne", "nee", "need"]) collectInPageFindMatches(blocks, query, "md");
+    loadBlocks(blocks);
+    openInPageFind();
+    for (const query of ["n", "ne", "nee", "need"]) {
+      setInPageFindQuery(query);
+      expect(inPageFindMatches()).toHaveLength(160);
+    }
 
     expect(renderedBlockTextCallCountForTests()).toBe(80);
   });
@@ -200,7 +219,7 @@ describe("in-page find model", () => {
     );
     focusPane("pane-2");
 
-    expect(scopedInPageFindMatchesForQuery("needle").map((m) => m.blockId)).toEqual(["feed-block", "pane-block"]);
+    expect(search("needle").map((m) => m.blockId)).toEqual(["feed-block", "pane-block"]);
   });
 
   it("searches visible rows in a persistent query workspace", () => {
@@ -211,7 +230,7 @@ describe("in-page find model", () => {
         <button data-inpage-find-surface="query:block:block-1">Research block needle</button>
       </main>`;
 
-    expect(scopedInPageFindMatchesForQuery("needle").map((match) => match.surfaceId)).toEqual([
+    expect(search("needle").map((match) => match.surfaceId)).toEqual([
       "query:page:Alpha",
       "query:block:block-1",
     ]);
@@ -231,7 +250,7 @@ describe("in-page find model", () => {
         <div data-inpage-find-surface="unlinked:Other">unlinked reference needle</div>
       </main>`;
 
-    const matches = scopedInPageFindMatchesForQuery("needle");
+    const matches = search("needle");
     expect(matches.map((match) => match.blockId)).toContain("body");
     expect(matches.map((match) => match.surfaceId).filter(Boolean)).toEqual([
       "linked:Source",
@@ -259,9 +278,9 @@ describe("in-page find model", () => {
         </div>
       </main>`;
 
-    expect(scopedInPageFindMatchesForQuery("names Query parity near the start").map((match) => match.surfaceId))
+    expect(search("names Query parity near the start").map((match) => match.surfaceId))
       .toEqual(["unlinked:Source"]);
-    expect(scopedInPageFindMatchesForQuery("Show full block")).toEqual([]);
+    expect(search("Show full block")).toEqual([]);
   });
 
   it("counts code text once, not again in the hidden line-gutter mirror", () => {
@@ -281,7 +300,7 @@ describe("in-page find model", () => {
         </div>
       </main>`;
 
-    expect(scopedInPageFindMatchesForQuery("needle")).toHaveLength(1);
+    expect(search("needle")).toHaveLength(1);
   });
 
   it("reveals the exact occurrence, not just the block, in a viewport-tall block (GH #253)", async () => {
@@ -337,7 +356,8 @@ describe("in-page find model", () => {
       for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
       st = 0;
 
-      await revealInPageFindMatch({ blockId: "b1", ordinalInBlock: 1, start: 13, end: 19 });
+      stepInPageFind(1);
+      await vi.waitFor(() => expect(st).toBeGreaterThan(0));
 
       // Scroller center is 400 (clientHeight 800, top 0); occurrence center is 2610.
       expect(scroller.scrollTop).toBeCloseTo(2610 - 400, 5);
