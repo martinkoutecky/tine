@@ -125,7 +125,32 @@ machine, and we sign there:
 ## Google Play Developer API
 
 `.github/workflows/play-admin.yml` reads the app's Play state (tracks, releases,
-rollout) with `action: inspect`; it changes nothing. It authenticates with
+rollout) with `action: inspect`, which changes no release. `action: rollout` sets a
+release's staged rollout (`version_code`, `percent`; 100 completes it), and
+`action: halt` stops one; completing also needs `retire`, below. Play never advances a staged rollout by itself: a
+release left at 20% stays at 20%. Only the named release changes: completing it
+replaces the earlier completed release, and a release completed before it was
+halted resumes only to 100% once a newer rollout has started. Completing
+retires the earlier completed release, and devices only that release served
+lose their install and update path on the track. That is the operator's
+decision, made from the Play Console's device comparison for the release (which
+also lets its creator keep the earlier bundle; a release holding several
+bundles is left to the Console): the dispatch names the version codes it
+retires in `retire` (`-` for none), and the workflow refuses unless they are
+exactly the track's other completed codes; a rerun that finds the release
+already completed, with nothing left to retire, is accepted. The workflow compares no device
+coverage itself, and devices that reach Play's catalog after that comparison
+are not claimed. A
+track with a multi-bundle release, and a named release with country targeting,
+is left to the Console (`scripts/play-rollout.jq`, tested by
+`scripts/test-store-admin.mjs`). The commit, like the Console's own, also sends
+any other change already waiting in the Console, but it fails rather than cancel
+a review in progress. Every action opens a Play edit, which replaces any edit the
+service account had open, so the workflow is that account's only user and its
+runs never overlap. A failed run may still have changed Play (the commit can
+succeed with its answer lost). Rerunning that dispatch before any other change to
+the track finds its change already in place and commits nothing; after another
+change, a rerun is a new decision, made from `inspect`. It authenticates with
 **Workload Identity Federation**: GitHub's OIDC token for the job is exchanged
 for a short-lived Google token, so no service-account key exists anywhere.
 

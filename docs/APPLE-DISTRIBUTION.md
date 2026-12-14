@@ -187,6 +187,49 @@ Wait for each run and inspect the exact build between stages. Completion means
 the selected build is available to testers through the public link; a green
 IPA upload or a `VALID` processing state alone is not completion.
 
+## App Store releases
+
+`.github/workflows/app-store-admin.yml` (script `scripts/app-store-connect-release.mjs`)
+drives the App Store version of the released app (the `release` identity of
+`src-tauri/app-identity.json`, whichever ship the dispatched branch selects),
+with the same App Store Connect key:
+
+- `inspect`: the newest iOS versions with their state, release type, build and
+  phased-release state; changes nothing.
+- `submit` (`version`, `build_number`, `whats_new`): creates or reuses that
+  version, attaches the build, sets the release notes, chooses manual release
+  with a 7-day phased release, and submits it for review.
+- `release` (`version`): releases a version Apple approved (Pending Developer
+  Release). The phased release then advances by itself over 7 days.
+- `phased-pause`, `phased-resume`, `phased-complete` (`version`).
+
+Each action checks the state it needs before its first write and refuses
+otherwise. Two checks come after writes: a new version's localizations exist
+only after `submit` creates it, and the final check of the review submission
+(below) runs just before sending.
+- `release` also needs the version's phased release.
+- `submit` updates an app that has a released version, and only once every other
+  version is released; a first version goes through App Store Connect.
+- `submit` needs an App Store eligible build.
+- `submit` refuses when there is more than one unsent review submission, when the
+  unsent one holds anything but this version, and when a submission is already
+  with Apple, has unresolved issues, or is still being cancelled or completed. A
+  version Apple rejected is answered in App Store Connect.
+- Just before sending, `submit` reads the submission's items again and stops
+  unless they are exactly this version.
+- Any list a decision rests on, the app lookup included, must fit in one page.
+- The release notes go to the app's primary language and to every locale whose
+  notes are empty. A locale with its own text keeps it, and the job log names
+  each locale it kept, never its text.
+- Apple's own validation (metadata, export compliance, note length) can still
+  refuse after earlier writes.
+- Every accepted write is logged as it happens. A failed run may still have
+  changed the store (an answer can be lost). Rerunning the same action with the
+  same inputs is the recovery: it reaches the same state or refuses before
+  writing.
+
+`scripts/test-store-admin.mjs` pins each action's requests against a stubbed API.
+
 ## Integration gates
 
 Before this branch is merged:
