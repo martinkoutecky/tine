@@ -1096,6 +1096,18 @@ class __tine_raw_NameIndex {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
     }
+    /**
+     * The owner's answer to written text as `[identity, existing, path,
+     * title, kind, day]`, no JSON; `undefined` before a snapshot.
+     * @param {string} text
+     * @returns {Array<any> | undefined}
+     */
+    resolve_written(text) {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_resolve_written(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
 }
 
 /**
@@ -2749,6 +2761,10 @@ function __wbg_get_imports() {
             const ret = new Date();
             return ret;
         },
+        __wbg_new_36e147a8ced3c6e0: function() {
+            const ret = new Array();
+            return ret;
+        },
         __wbg_new_47ab770c8bd3b6bb: function(arg0) {
             const ret = new Date(arg0);
             return ret;
@@ -2767,6 +2783,10 @@ function __wbg_get_imports() {
         },
         __wbg_prototypesetcall_d721637c7ca66eb8: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
+        },
+        __wbg_push_f724b5db8acf89d2: function(arg0, arg1) {
+            const ret = arg0.push(arg1);
+            return ret;
         },
         __wbg_static_accessor_GLOBAL_THIS_2fee5048bcca5938: function() {
             const ret = typeof globalThis === 'undefined' ? null : globalThis;

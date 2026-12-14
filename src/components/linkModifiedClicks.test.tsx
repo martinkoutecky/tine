@@ -214,7 +214,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
       setRightSidebar([]);
       const before = tabsCount();
       click(row, { ctrlKey: true });
-      expect(tabsCount()).toBe(before + 1);
+      await vi.waitFor(() => expect(tabsCount()).toBe(before + 1));
       expect(newBackgroundPage()).toBe("Fav One");
     } finally {
       m.dispose();
@@ -372,7 +372,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
     }
   });
 
-  it("Alt+click on a Favorites row opens the page in the other pane", () => {
+  it("Alt+click on a Favorites row opens the page in the other pane", async () => {
     setFavorites([{ name: "Fav One", kind: "page" }]);
     const m = mount(() => <Sidebar />);
     try {
@@ -381,7 +381,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       expect(row).toBeTruthy();
       current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
       click(row, { altKey: true });
-      expect(layoutPaneIds().length).toBe(2);
+      await vi.waitFor(() => expect(layoutPaneIds().length).toBe(2));
       expect(otherPaneRoute()?.name).toBe("Fav One");
       expect(activeRouteName()).toBe("Elsewhere");
       expect(rightSidebar()).toHaveLength(0);
