@@ -11,6 +11,39 @@ use std::path::Path;
 
 use crate::store::Store;
 
+#[cfg(test)]
+pub(crate) mod retirement {
+    use std::cell::Cell;
+    use std::sync::mpsc::{Receiver, Sender};
+
+    #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+    pub(crate) enum Phase {
+        BeforeDrain,
+        Drained,
+        Installed,
+    }
+    pub(crate) use Phase::*;
+
+    thread_local! {
+        pub(crate) static PANIC: Cell<Option<Phase>> = const { Cell::new(None) };
+        pub(crate) static PAUSE: Cell<Option<(Sender<()>, Receiver<()>)>> = const { Cell::new(None) };
+    }
+
+    pub(crate) fn hit(phase: Phase) {
+        if PANIC.get() == Some(phase) {
+            PANIC.set(None);
+            std::panic::panic_any(phase);
+        }
+    }
+
+    pub(crate) fn after_catch() {
+        if let Some((caught, resume)) = PAUSE.take() {
+            caught.send(()).unwrap();
+            resume.recv().unwrap();
+        }
+    }
+}
+
 #[cfg(any(test, feature = "test-faults"))]
 /// Deterministic one-shot failure hooks for tests. Indexed points use a
 /// zero-based transaction step index; an unreachable point stays armed in this

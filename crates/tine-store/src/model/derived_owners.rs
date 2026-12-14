@@ -6,10 +6,39 @@
 
 use super::*;
 
+/// The transitions are verbs of a write section on its own store's graph,
+/// so a section never moves another store's ownership.
+impl crate::store::Writing<'_> {
+    pub(crate) fn attach_spellings(&self, spellings: Arc<Spellings>) {
+        self.graph().attach_spellings(spellings);
+    }
+
+    pub(crate) fn hold_current(&self, key: String) {
+        self.graph().hold_current(key);
+    }
+
+    pub(crate) fn hold_observed(&self, key: String, observed: Option<Arc<[u8]>>) {
+        self.graph().hold_observed(key, observed);
+    }
+
+    pub(crate) fn respelled(&self, key: &str, from: &Path) {
+        self.graph().respelled(key, from);
+    }
+
+    /// [`Graph::release`]; the watcher's [`Self::release_hold`] rereads.
+    pub(crate) fn released(&self, key: &str) -> Vec<PathBuf> {
+        self.graph().release(key)
+    }
+
+    pub(crate) fn released_all(&self) -> Vec<PathBuf> {
+        self.graph().release_all()
+    }
+}
+
 impl Graph {
     /// The running host's spelling table becomes the held keys' (one table,
     /// owned by the host, B1). The caller holds the writer.
-    pub(crate) fn attach_spellings(&self, spellings: Arc<Spellings>) {
+    pub(in crate::model) fn attach_spellings(&self, spellings: Arc<Spellings>) {
         let _cache = self.derived.cache.write().unwrap();
         *self.held.spellings.write().unwrap() = spellings;
         self.held.bump();
@@ -20,9 +49,9 @@ impl Graph {
     /// it released or respelled (None: no change). Every affected path
     /// is then settled:
     /// `spelled`, the keys' spellings before and after, and every installed
-    /// row or error whose leaf collides with one of theirs. The caller holds
-    /// the writer and publishes the settled paths
-    /// ([`crate::Store::publish_retired`]).
+    /// row or error whose leaf collides with one of theirs. The caller is in
+    /// a write section, which publishes the settled paths
+    /// ([`crate::store::Writing::publish_retired`]).
     fn transition(&self, change: impl FnOnce() -> Option<Vec<PathBuf>>) {
         let mut guard = self.derived.cache.write().unwrap();
         let Some(spelled) = change() else { return };
@@ -171,12 +200,8 @@ impl Graph {
     /// Hand `key`'s index to its owner. A new hold settles the page and its
     /// colliding entries (R1, REVIEW-3a4 #3): until its owner publishes,
     /// nothing about them is installed. Holding it again keeps what that
-    /// owner already indexed. The caller holds the writer.
-    pub(crate) fn hold(&self, key: String) {
-        self.hold_indexed(key, None);
-    }
-
-    /// [`Self::hold`] for a page open (STEP3 §5, (G) as amended 2026-10-11):
+    /// owner already indexed. In a write section. This is the hold for a
+    /// page open (STEP3 §5, (G) as amended 2026-10-11):
     /// when the file holds the bytes the installed row was derived from, the
     /// hold starts with them indexed as the owner's. The row stays, nothing
     /// is published, and an Open read of the same bytes changes nothing. The
@@ -184,9 +209,9 @@ impl Graph {
     /// published by that read, which replaces the kept row; until then the
     /// row is the file's previous state, as for any change not yet
     /// reconciled. A file that changed before the hold, or a page not
-    /// installed, is held as by [`Self::hold`]. One read of the page file,
+    /// installed, is held with nothing indexed. One read of the page file,
     /// under the writer, and none for a key already held.
-    pub(crate) fn hold_current(&self, key: String) {
+    pub(in crate::model) fn hold_current(&self, key: String) {
         if self.held.indexed_of(&key).is_some() {
             return; // held already: holding again keeps what it has
         }
@@ -199,15 +224,15 @@ impl Graph {
         self.hold_indexed(key, current);
     }
 
-    /// [`Self::hold`] for a claim, the page an operation or a recovered draft
+    /// The hold for a claim, the page an operation or a recovered draft
     /// takes on ((G) as amended 2026-10-11, extended from opens to claims):
     /// `observed` is the bytes the host read for the page, which its first
     /// publication carries. When they are the bytes the installed row was
     /// derived from, the hold starts with them indexed as the owner's, so the
     /// row stays and that publication changes nothing. Bytes that differ, no
-    /// observation, or a page not installed hold as by [`Self::hold`]. No file
+    /// observation, or a page not installed hold with nothing indexed. No file
     /// read: the owner's own observation is the comparison.
-    pub(crate) fn hold_observed(&self, key: String, observed: Option<Arc<[u8]>>) {
+    pub(in crate::model) fn hold_observed(&self, key: String, observed: Option<Arc<[u8]>>) {
         let path = self.root.join(self.held.spellings().spelling(&key));
         let current = observed.filter(|bytes| {
             let rev = self.cached_rev(&path);
@@ -236,14 +261,14 @@ impl Graph {
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn hold_unhosted(&self, key: &str) {
         self.held.spellings().spell(key, key);
-        self.hold(key.into());
+        self.hold_observed(key.into(), None);
     }
 
     /// Return `key` to the watcher (a transition): the paths its watcher
     /// reconcile rereads, its page file and the entries withheld as
     /// colliding with it, when it was held. Its rows stay the owner's until
     /// then. The caller holds the writer.
-    pub(crate) fn release(&self, key: &str) -> Vec<PathBuf> {
+    pub(in crate::model) fn release(&self, key: &str) -> Vec<PathBuf> {
         let path = self.root.join(self.held.spellings().spelling(key));
         let mut reread = Vec::new();
         self.transition(|| {
@@ -260,7 +285,7 @@ impl Graph {
     /// Return every held key to the watcher and detach the host's spelling
     /// table (a transition): the paths the watcher rereads. The caller
     /// holds the writer.
-    pub(crate) fn release_all(&self) -> Vec<PathBuf> {
+    pub(in crate::model) fn release_all(&self) -> Vec<PathBuf> {
         let mut reread = Vec::new();
         self.transition(|| {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
@@ -288,7 +313,7 @@ impl Graph {
     /// The alias spelling move gave held `key` a new spelling (Q4), a
     /// transition: the rows at `from` go and the owner's bytes are
     /// installed at the new spelling. The caller holds the writer.
-    pub(crate) fn respelled(&self, key: &str, from: &Path) {
+    pub(in crate::model) fn respelled(&self, key: &str, from: &Path) {
         let to = self.root.join(self.held.spellings().spelling(key));
         self.transition(|| {
             self.held

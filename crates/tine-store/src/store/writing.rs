@@ -13,6 +13,17 @@ pub(crate) struct Writing<'s> {
     _held: MutexGuard<'s, ()>,
 }
 
+/// A section ends by publishing what its ownership transitions settled
+/// ([`Writing::publish_retired`]); not while unwinding, where a second panic
+/// would abort.
+impl Drop for Writing<'_> {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            self.publish_retired();
+        }
+    }
+}
+
 /// Why [`Store::try_writing`] gave no section.
 #[derive(Debug)]
 pub(crate) enum NoSection<'s> {
@@ -101,10 +112,58 @@ impl Writing<'_> {
         Landing::start(self.store)
     }
 
-    /// Run `work` in this section and release the lock before resuming a
-    /// panic. Other writers and `Store::close` can still acquire the lock.
+    /// Publish what ownership transitions settled that no publication has
+    /// captured yet (REVIEW-3a4 #2), so no view taken after it shows a
+    /// pre-transition row. The section's end calls it; so does whoever tells
+    /// someone about the section's work before it ends ([`Self::rev`], the
+    /// page host's driver before it answers a command).
+    pub(crate) fn publish_retired(&self) {
+        let store = self.store;
+        // After a failed load nothing publishes until a successful refresh;
+        // that refresh's first view takes the rows.
+        let failed = matches!(*store.load.status.lock().unwrap(), LoadStatus::Failed(_));
+        if failed || !store.graph.has_retired() {
+            return;
+        }
+        if store.defers_publication(false) {
+            store.defer_retired();
+        } else {
+            #[cfg(test)]
+            faults::retirement::hit(faults::retirement::BeforeDrain);
+            store.changes.publish(Origin::External, Vec::new(), false);
+            #[cfg(test)]
+            faults::retirement::hit(faults::retirement::Installed);
+        }
+    }
+
+    /// This section's own store's graph and watcher: what its ownership
+    /// transitions move (watch.rs, model/derived_owners.rs).
+    pub(crate) fn graph(&self) -> &crate::model::Graph {
+        &self.store.graph
+    }
+
+    pub(crate) fn watch(&self) -> &crate::watch::WatchHandle {
+        &self.store.watch
+    }
+
+    /// Whether this is a section of `store`. O(1).
+    pub(crate) fn is_of(&self, store: &Store) -> bool {
+        std::ptr::eq(self.store, store)
+    }
+
+    /// The graph revision naming everything this section did so far.
+    pub(crate) fn rev(&self) -> GraphRev {
+        self.publish_retired();
+        self.store.changes.rev()
+    }
+
+    /// Catch a panic in `work`, then drop the section outside the catch
+    /// before resuming it. A panic publishing at drop poisons the lock
+    /// and replaces any panic from the work.
     pub(crate) fn contain<R>(self, work: impl FnOnce(&Self) -> R) -> R {
         let result = catch_unwind(AssertUnwindSafe(|| work(&self)));
+        #[cfg(test)]
+        faults::retirement::after_catch();
         drop(self);
         result.unwrap_or_else(|panic| resume_unwind(panic))
     }

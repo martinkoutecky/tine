@@ -22,6 +22,7 @@
 use super::binding::{Book, Delivery, Indexing, Publication};
 use super::progress::{Clock, Progress};
 use super::*;
+use crate::store::Writing;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
@@ -334,8 +335,15 @@ type Guard<'a, F, C> = MutexGuard<'a, State<F, C>>;
 /// None: answered (or a notice). Some(at): ask again after the driver's
 /// next step, or at `at` at the latest.
 type Again = Option<Option<Instant>>;
-type Run<F, C> =
-    Box<dyn for<'a> FnMut(&'a Shared<F, C>, Guard<'a, F, C>) -> (Guard<'a, F, C>, Again) + Send>;
+/// A run is handed its command's write section, when it asked for one.
+type Run<F, C> = Box<
+    dyn for<'a, 'w> FnMut(
+            &'a Shared<F, C>,
+            Option<&'w Writing<'w>>,
+            Guard<'a, F, C>,
+        ) -> (Guard<'a, F, C>, Again)
+        + Send,
+>;
 
 /// A request or notice from another thread, run on the driver thread.
 struct Command<F: BindingIo, C: Clock> {
@@ -457,7 +465,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     ) -> Result<R, Unanswered> {
         let mut read = Some(read);
         self.request(deadline, None, |reply| {
-            Box::new(move |_, state| {
+            Box::new(move |_, _, state| {
                 if let Some(read) = read.take() {
                     let _ = reply.send(read(&state));
                 }
@@ -472,7 +480,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
         &self,
         action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
-        self.call_with(None, false, action)
+        self.call_with(None, false, |_, state| action(state))
     }
 
     /// [`Self::call`] for an admission, a request id the host admits only
@@ -486,7 +494,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
         &self,
         action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
-        self.call_with(None, true, action)
+        self.call_with(None, true, |_, state| action(state))
     }
 
     /// [`Self::call`] in a write section of `writer`, which the driver takes
@@ -495,9 +503,9 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     pub fn call_writer<R: Send + 'static>(
         &self,
         writer: &Arc<crate::Store>,
-        action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
+        action: impl FnOnce(&Writing<'_>, &mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
-        self.call_with(Some(writer.clone()), false, action)
+        self.call_with(Some(writer.clone()), false, |w, s| action(w.unwrap(), s))
     }
 
     /// [`Self::admission`] in a write section of `writer`, which the driver
@@ -506,22 +514,26 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     pub fn admission_writer<R: Send + 'static>(
         &self,
         writer: &Arc<crate::Store>,
-        action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
+        action: impl FnOnce(&Writing<'_>, &mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
-        self.call_with(Some(writer.clone()), true, action)
+        self.call_with(Some(writer.clone()), true, |w, s| action(w.unwrap(), s))
     }
 
     fn call_with<R: Send + 'static>(
         &self,
         writer: Option<Arc<crate::Store>>,
         ordered: bool,
-        action: impl FnOnce(&mut State<F, C>) -> R + Send + 'static,
+        action: impl FnOnce(Option<&Writing<'_>>, &mut State<F, C>) -> R + Send + 'static,
     ) -> Result<R, Unanswered> {
         let mut action = Some(action);
         self.request_with(Deadline::Never, writer, ordered, |reply| {
-            Box::new(move |_, mut state| {
+            Box::new(move |_, writing, mut state| {
                 if let Some(action) = action.take() {
-                    let answer = action(&mut state);
+                    let answer = action(writing, &mut state);
+                    // Its section ends after the answer: publish what it settled first.
+                    if let Some(writing) = writing {
+                        writing.publish_retired();
+                    }
                     state.wake();
                     let _ = reply.send(answer);
                 }
@@ -539,7 +551,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
             writer: None,
             ordered: false,
             claim: Arc::new(AtomicU8::new(QUEUED)),
-            run: Box::new(move |_, mut state| {
+            run: Box::new(move |_, _, mut state| {
                 if let Some(action) = action.take() {
                     action(&mut state);
                     state.wake();
@@ -559,7 +571,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
         mut step: impl FnMut(&mut State<F, C>) -> Wait<R> + Send + 'static,
     ) -> Result<R, Unanswered> {
         self.request(deadline, None, |reply| {
-            Box::new(move |_, mut state| match step(&mut state) {
+            Box::new(move |_, _, mut state| match step(&mut state) {
                 Wait::Ready(answer) => {
                     state.wake();
                     let _ = reply.send(answer);
@@ -580,7 +592,7 @@ impl<F: BindingIo + 'static, C: Clock + 'static> Shared<F, C> {
     ) -> Result<R, Unanswered> {
         self.request(deadline, None, |reply| {
             Box::new(
-                move |shared, state| match locked(shared, state, false, &mut step) {
+                move |shared, _, state| match locked(shared, state, false, &mut step) {
                     Locked::Done(mut state, Wait::Ready(answer), _) => {
                         state.wake();
                         let _ = reply.send(answer);
@@ -902,12 +914,12 @@ fn dispatch<F: BindingIo, C: Clock>(
             }
         },
     };
-    let run = move || {
+    let run = move |writing: Option<&Writing<'_>>| {
         if !claim(&command.claim, QUEUED) {
             return Dispatched::Done;
         }
         let state = shared.state.lock().unwrap();
-        let (state, again) = (command.run)(shared, state);
+        let (state, again) = (command.run)(shared, writing, state);
         drop(state);
         debug_assert!(
             again.is_none() || command.writer.is_none(),
@@ -922,8 +934,8 @@ fn dispatch<F: BindingIo, C: Clock>(
     // command panic. The host's drop hands its pages back to the
     // watcher, which rereads them from disk.
     match writing {
-        Some(writing) => writing.contain(|_| run()),
-        None => run(),
+        Some(writing) => writing.contain(|writing| run(Some(writing))),
+        None => run(None),
     }
 }
 
@@ -967,7 +979,7 @@ fn revisit<'a, F: BindingIo, C: Clock>(
         if !claim(&command.claim, PARKED) {
             continue;
         }
-        let (next, again) = (command.run)(shared, state);
+        let (next, again) = (command.run)(shared, None, state);
         state = next;
         kept.extend(park(command, again));
     }

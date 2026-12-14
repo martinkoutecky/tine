@@ -982,7 +982,7 @@ impl PageHost {
         let admitted = self
             .driver
             .shared
-            .admission_writer(&self.store, move |state| {
+            .admission_writer(&self.store, move |writing, state| {
                 let proposal = if let Some(day) = proposal {
                     Some(
                         store
@@ -997,7 +997,7 @@ impl PageHost {
                 } else {
                     None
                 };
-                store.watch.hold_current(held.clone());
+                writing.hold_current(held.clone());
                 let admitted = admit(state, session, request, vec![]);
                 if admitted.is_ok() {
                     if let Some(proposal) = proposal {
@@ -1010,9 +1010,8 @@ impl PageHost {
                     }
                 }
                 if admitted.is_err() && !state.book.owned().contains(&held) {
-                    store.watch.release_hold(&held);
+                    writing.release_hold(&held);
                 }
-                store.publish_retired();
                 admitted
             });
         let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
@@ -1249,7 +1248,7 @@ impl Drop for PageHost {
     fn drop(&mut self) {
         let joined = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.driver.join()));
         let writing = self.store.writing_after_panic();
-        self.store.watch.release_holds();
+        writing.release_holds();
         drop(writing);
         if let Err(panic) = joined {
             std::panic::resume_unwind(panic);

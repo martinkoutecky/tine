@@ -206,7 +206,8 @@ impl Store {
         Ok(DayDestination { day, selection })
     }
 
-    /// Validate the requested proposal under the host's writer before custody.
+    /// Validate the requested proposal before custody. A read only: the
+    /// creating save revalidates it ([`Self::check_journal_create`]).
     pub(crate) fn admit_journal_proposal(
         &self,
         day: Day,
@@ -636,12 +637,11 @@ impl Store {
     /// (A-V4). The caller's later disk edits stay unindexed.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn hold_page(&self, id: &PageId) -> Result<(), StoreError> {
-        let _writer = self.writer.lock().unwrap();
+        let _writing = self.writing();
         let (id, path, _) = self.page_target(id)?;
         let bytes = fs::read(&path).map_err(StoreError::from_io)?;
         self.graph.hold_unhosted(id.as_str());
         let _ = (self.graph).publish_owned(id.as_str(), Some(Arc::from(bytes)), None);
-        self.publish_retired();
         Ok(())
     }
 

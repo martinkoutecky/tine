@@ -735,6 +735,8 @@ impl ChangeFeed {
             .ok()
         };
         let mut pending = PendingFiles::of(&files, &self.graph);
+        #[cfg(test)]
+        super::faults::retirement::hit(super::faults::retirement::Drained);
         let captured = capture(&pending, config_changed).or_else(|| {
             // Parses are isolated per page before this, so this is a Rust
             // index stage. Patch each page alone to learn which one it is. A
@@ -891,23 +893,6 @@ pub(super) struct PublishedObservations {
 }
 
 impl Store {
-    /// Publish what ownership transitions settled that no publication has
-    /// captured yet (REVIEW-3a4 #2): the current snapshot stops showing a
-    /// pre-transition row, also when the owner's first publication fails.
-    /// The caller holds the writer, under which the transitions ran.
-    pub(crate) fn publish_retired(&self) {
-        // After a failed load nothing publishes until a successful refresh;
-        // that refresh's first view takes the rows.
-        if matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_)) {
-            return;
-        }
-        if self.graph.has_retired() && self.defers_publication(false) {
-            self.defer_retired();
-        } else if self.graph.has_retired() {
-            self.changes.publish(Origin::External, Vec::new(), false);
-        }
-    }
-
     /// Whether the published snapshot names a page at `path`.
     pub(crate) fn snapshot_knows(&self, path: &Path) -> bool {
         let snapshot = self.changes.snapshot.read().unwrap();

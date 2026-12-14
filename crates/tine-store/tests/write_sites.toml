@@ -1104,8 +1104,8 @@ note = "Conservative .publish match is in-memory change-feed publication, not fi
 mutations = ".publish=1"
 
 [[site]]
-file = "crates/tine-store/src/store/snapshot.rs"
-fn = "Store::publish_retired"
+file = "crates/tine-store/src/store/writing.rs"
+fn = "Writing::publish_retired"
 domain = "primitive"
 guard = ""
 test = ""

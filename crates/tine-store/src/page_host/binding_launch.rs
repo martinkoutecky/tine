@@ -63,14 +63,11 @@ impl PageHost {
         let store = self.store.clone();
         self.driver
             .shared
-            .call_writer(&self.store, move |state| {
+            .call_writer(&self.store, move |writing, state| {
                 state.progress.host.fs.spell(&key, to.as_str());
                 let lock = store.graph.page_lock(&store.graph.root.join(to.as_str()));
                 state.progress.host.locks.insert(key.clone(), lock);
-                store
-                    .graph
-                    .respelled(&key, &store.graph.root.join(from.as_str()));
-                store.publish_retired();
+                writing.respelled(&key, &store.graph.root.join(from.as_str()));
             })
             .expect("live test host");
     }
@@ -279,13 +276,12 @@ impl PageHost {
         };
         // Recovered pages are held before launch reads them (§5), by the
         // host's keys and spelling table (B1).
-        let watched = store.clone();
-        let held = this.driver.shared.call_writer(&store, move |state| {
-            watched.watch.forward_held(forward, spellings);
+        let driver = &this.driver.shared;
+        let held = driver.call_writer(&store, move |writing, state| {
+            writing.forward_held(forward, spellings);
             for (key, _) in &recovered {
-                watched.watch.hold(key.clone());
+                writing.hold_observed(key.clone(), None);
             }
-            watched.publish_retired();
             let keys = recovered.into_iter().map(|(k, _)| k);
             state.book.own(keys, &state.progress.host)
         });

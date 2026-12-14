@@ -113,19 +113,6 @@ impl Store {
         }
     }
 
-    // The orphan-trash guard holds the writer through this check and the move.
-    // A listing uses its captured view; the guard rechecks the latest view.
-    /// Whether any published page file references asset `name`, as
-    /// [`tine_core::asset_refs::is_live`] compares it. Cost O(log A) on
-    /// the view's asset index plus the set-aside files' bytes; the index is
-    /// built here only if no earlier reader warmed it.
-    pub(crate) fn asset_referenced_in(&self, view: &WholeGraph, name: &str) -> io::Result<bool> {
-        let set_aside = self.set_aside_asset_refs(view)?;
-        Ok(tine_core::asset_refs::is_live(name, |name| {
-            set_aside.contains(name) || view.graph.asset_refs().references(name)
-        }))
-    }
-
     /// Asset references of the files set aside from `view`'s parsed pages,
     /// after refusing any unreadable file in the view or the live graph.
     fn set_aside_asset_refs(&self, view: &WholeGraph) -> io::Result<HashSet<String>> {
@@ -150,6 +137,21 @@ impl Store {
             })?;
         }
         Ok(names)
+    }
+}
+
+impl Writing<'_> {
+    // The orphan-trash guard holds this section through the check and the move.
+    // A listing uses its captured view; the guard rechecks the latest view.
+    /// Whether any published page file references asset `name`, as
+    /// [`tine_core::asset_refs::is_live`] compares it. Cost O(log A) on
+    /// the view's asset index plus the set-aside files' bytes; the index is
+    /// built here only if no earlier reader warmed it.
+    pub(crate) fn asset_referenced_in(&self, view: &WholeGraph, name: &str) -> io::Result<bool> {
+        let set_aside = self.store.set_aside_asset_refs(view)?;
+        Ok(tine_core::asset_refs::is_live(name, |name| {
+            set_aside.contains(name) || view.graph.asset_refs().references(name)
+        }))
     }
 }
 
