@@ -146,8 +146,10 @@ interface WindowMethods {
    *  merges into it in one transaction and refuses if that changed, or if
    *  nothing was asked (model r6 O3). Without it, a `next` another page already has is refused.
    *  `unsavedPaths`: page files whose edits could not be saved; the rename
-   *  refuses, writing nothing, if it would move or rewrite one (GH #535). */
-  renamePage(old: string, next: string, kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string): CommandResult<"rename_page">;
+   *  refuses, writing nothing, if it would move or rewrite one (GH #535).
+   *  `unsavedKeys`: the host keys of such pages; the host refuses the same,
+   *  for the entry of each key wherever its file is when the rename is admitted. */
+  renamePage(old: string, next: string, kind: "rename-page", expectedPath?: string, mergeInto?: string, unsavedPaths?: string[], saveFirst?: string, unsavedKeys?: string[]): CommandResult<"rename_page">;
   renameOffer(old: string, next: string, expectedPath?: string): CommandResult<"rename_offer">;
   renameWouldChange(old: string, next: string, texts: Commands["rename_would_change"]["args"]["texts"]): CommandResult<"rename_would_change">;
   publishQuery(request: QueryPublicationRequest, fingerprint: string, sheets: SheetExport[]): CommandResult<"publish_query">;

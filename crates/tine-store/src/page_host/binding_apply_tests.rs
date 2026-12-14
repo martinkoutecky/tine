@@ -338,6 +338,7 @@ fn op(pages: Vec<(&str, Effect, Expected)>, policy: Input) -> HostOp {
     HostOp {
         separate_case_entries: false,
         inputs: None,
+        unsent: Default::default(),
         creation_checks: Vec::new(),
         journal_create: None,
         pages: pages
@@ -862,6 +863,64 @@ fn a_folded_move_operation_keeps_its_key_and_rewrites_referrers() {
 }
 
 #[test]
+fn a_window_referrer_blocks_the_whole_case_only_namespace_move() {
+    let old = "title:: old\n- [[old]]\n";
+    let live = Live::new(&[
+        ("pages/old.md", old),
+        ("pages/old___child.md", "- child\n"),
+        ("pages/Ref.md", "- [[old]]\n"),
+    ]);
+    let entries = || {
+        fs::read_dir(live.root.join("pages"))
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                (
+                    entry.file_name().into_string().unwrap(),
+                    fs::read(entry.path()).unwrap(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    let before = entries();
+    let (key, _) = live.open("pages/Ref.md");
+    let plan = || {
+        let mut op = folded_op(old);
+        let src = PageId::from("pages/old___child.md");
+        let dst = PageId::from("pages/Old___child.md");
+        op.pages.push((
+            src.clone(),
+            Effect::Delete,
+            Expected::Bytes(bytes("- child\n")),
+        ));
+        op.pages.push((
+            dst.clone(),
+            Effect::Write(bytes("- child\n")),
+            Expected::Absent,
+        ));
+        op.moves.push((dst, src));
+        op
+    };
+    let mut protected = plan();
+    protected.unsent.insert(key);
+    assert_eq!(
+        live.host.apply(protected),
+        Err(unsaved_at(PageId::from("pages/Ref.md")))
+    );
+    assert_eq!(entries(), before);
+    live.host.apply(plan()).unwrap();
+    assert_eq!(
+        entries(),
+        BTreeMap::from([
+            ("Old.md".into(), b"title:: Old\n- [[Old]]\n".to_vec()),
+            ("Old___child.md".into(), b"- child\n".to_vec()),
+            ("Ref.md".into(), b"- [[Old]]\n".to_vec()),
+        ])
+    );
+    live.host.stop();
+}
+
+#[test]
 fn a_folded_move_refuses_unsaved_input_before_any_write() {
     let live = Live::new(&[
         ("pages/old.md", "title:: old\n- [[old]]\n"),
@@ -1201,6 +1260,7 @@ fn a_move_applies_and_a_malformed_operation_is_refused() {
     let live = Live::new(&[("pages/a.md", "- a\n"), ("pages/c.md", "- c\n")]);
     let moving = |source: Expected, moved: Option<(&str, &str)>| HostOp {
         inputs: None,
+        unsent: Default::default(),
         creation_checks: Vec::new(),
         journal_create: None,
         moves: moved
@@ -1450,6 +1510,7 @@ fn several_moves_apply_as_one_operation_and_a_shared_page_is_refused() {
     };
     let moving = |moves: &[(&str, &str)]| HostOp {
         inputs: None,
+        unsent: Default::default(),
         moves: moves
             .iter()
             .map(|(dst, src)| (PageId::from(*dst), PageId::from(*src)))
@@ -1477,5 +1538,48 @@ fn several_moves_apply_as_one_operation_and_a_shared_page_is_refused() {
     assert_eq!(live.disk("pages/d.md"), "- c\n");
     assert!(!live.root.join("pages/a.md").exists());
     assert!(!live.root.join("pages/c.md").exists());
+    live.host.stop();
+}
+
+/// KEY-LOOKUP: a window's unsent input, named by its host key, refuses an
+/// operation that writes its entry, at admission, by key and by the key's
+/// current spelling. An empty set allows the write.
+#[test]
+fn a_window_key_refuses_a_write_to_its_entry_at_admission() {
+    let live = Live::new(&[("pages/a.md", "- one\n"), ("pages/b.md", "- b\n")]);
+    let (key, _) = live.open("pages/a.md");
+    let write = |unsent: &[&str]| {
+        let mut op = op(
+            vec![(
+                "pages/a.md",
+                Effect::Write(bytes("- planned\n")),
+                Expected::Bytes(bytes("- one\n")),
+            )],
+            Input::Refuse,
+        );
+        op.unsent = unsent.iter().map(|k| k.to_string()).collect();
+        op
+    };
+    assert_eq!(
+        live.host.apply(write(&[key.as_str()])),
+        Err(unsaved_at(PageId::from("pages/a.md")))
+    );
+    assert_eq!(live.disk("pages/a.md"), "- one\n");
+    // B1: another registered key spelled now as the written entry (a folded
+    // case move leaves the source key on the destination) refuses too; the
+    // first rule (key membership) let this write through.
+    let (other, _) = live.open("pages/b.md");
+    live.host.respell_for_tests(
+        &other,
+        &PageId::from("pages/b.md"),
+        &PageId::from("pages/a.md"),
+    );
+    assert_eq!(
+        live.host.apply(write(&[other.as_str()])),
+        Err(unsaved_at(PageId::from("pages/a.md")))
+    );
+    assert_eq!(live.disk("pages/a.md"), "- one\n");
+    assert_eq!(live.host.apply(write(&[])), Ok(()));
+    assert_eq!(live.disk("pages/a.md"), "- planned\n");
     live.host.stop();
 }

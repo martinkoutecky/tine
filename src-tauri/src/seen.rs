@@ -90,7 +90,7 @@ pub(crate) async fn mark_graph_seen(
 /// the operation, after it. The record is device-local and disposable: a
 /// failure is logged and never fails or blocks the page operation.
 pub(crate) fn page_gone(
-    app: &tauri::AppHandle,
+    app: &tauri::AppHandle<impl tauri::Runtime>,
     slot: &crate::state::GraphSlot,
     name: Option<&str>,
     paths: &[&str],
@@ -113,7 +113,7 @@ pub(crate) fn page_gone(
 
 /// [`page_gone`] for a rename: the old name, and every file the rename moved.
 pub(crate) fn page_renamed(
-    app: &tauri::AppHandle,
+    app: &tauri::AppHandle<impl tauri::Runtime>,
     slot: &crate::state::GraphSlot,
     old: &str,
     report: &tine_ops::pages::RenameReport,
@@ -160,7 +160,8 @@ mod tests {
             let tail = &source[start..];
             &tail[..tail.find("\n}\n").unwrap()]
         };
-        assert!(body(rename, "rename_page").contains("crate::seen::page_renamed(&app, &slot"));
+        assert!(body(rename, "rename_page<R: tauri::Runtime>")
+            .contains("crate::seen::page_renamed(&app, &slot"));
         let renamed = &include_str!("seen.rs")[include_str!("seen.rs")
             .find("pub(crate) fn page_renamed")
             .unwrap()..];

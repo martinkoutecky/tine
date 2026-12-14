@@ -1407,6 +1407,11 @@ Same-key alias respelling is a rename. Ambiguous target owners still refuse.
 Single-page selection refuses unsaved input only where the rewrite changes
 it, and includes held referrers absent from the index. Admission checks that
 selection's held buffers, versions, saved status, spellings and membership.
+A failed save (disk error, conflict or external edit) can leave a window
+holding text the host never received. Rewriting its file would create a
+conflict. At admission the host also refuses writes to entries the caller
+names by host key, checking each key and its current spelling against the
+participants. An exact match between a key and a participant path also refuses.
 An unchanged flush permits plan reuse only with identical held input and
 unchanged graph revision/config after the attempt's walk (above); otherwise
 selection runs again.

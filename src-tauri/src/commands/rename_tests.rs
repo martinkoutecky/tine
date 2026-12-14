@@ -1,6 +1,61 @@
 use super::*;
 
 #[test]
+fn rename_page_refuses_the_windows_unsaved_key() {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let graph = tempfile::tempdir().unwrap();
+    let pages = graph.path().join("pages");
+    std::fs::create_dir(&pages).unwrap();
+    std::fs::write(pages.join("Old.md"), "- old\n").unwrap();
+    std::fs::write(pages.join("Ref.md"), "- [[Old]]\n").unwrap();
+    let state = crate::commands::device_read_tests::test_bound_state(graph.path());
+    let slot = crate::state::slot_for_window(&state, "main").unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let host = tine_store::PageHost::start_for_tests(&slot.store, data.path()).unwrap();
+    *slot.host.write().unwrap() = crate::state::PageHostSlot::Running(host);
+    let app = mock_builder()
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![super::rename_page])
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let result = tauri::test::get_ipc_response(
+        &window,
+        tauri::webview::InvokeRequest {
+            cmd: "rename_page".into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: if cfg!(any(windows, target_os = "android")) {
+                "http://tauri.localhost"
+            } else {
+                "tauri://localhost"
+            }
+            .parse()
+            .unwrap(),
+            body: tauri::ipc::InvokeBody::Json(json!({
+                "bindingGeneration": slot.binding_generation, "old": "Old", "new": "New",
+                "unsavedPaths": [], "unsavedKeys": ["pages/Ref.md"]
+            })),
+            headers: Default::default(),
+            invoke_key: tauri::test::INVOKE_KEY.into(),
+        },
+    );
+    assert_eq!(
+        result.unwrap_err(),
+        json!({"refused":{"kind":"pageWriteUnsaved","page":"Ref"}})
+    );
+    assert_eq!(
+        std::fs::read_to_string(pages.join("Ref.md")).unwrap(),
+        "- [[Old]]\n"
+    );
+    assert!(pages.join("Old.md").exists());
+    assert!(!pages.join("New.md").exists());
+}
+
+#[test]
 fn names_rewrite_replies_keep_their_serde_shapes() {
     use serde_json::{json, to_value};
     use tine_ops::pages;
@@ -188,6 +243,7 @@ fn ordinary_merge_limitations_name_the_failing_input_at_the_window_boundary() {
                     Some(&src),
                     pages::RenameChoice::MergeInto(&dst),
                     &[],
+                    &[],
                 )
                 .map(|_| ())
             } else {
@@ -274,6 +330,7 @@ fn indented_sources_merge_through_both_command_entries_with_checks_enforced() {
                         "target",
                         Some("pages/source.md"),
                         pages::RenameChoice::MergeInto("pages/target.md"),
+                        &[],
                         &[],
                     ))
                     .map(|_| ())
@@ -415,6 +472,7 @@ fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
                         "target",
                         Some("pages/source.md"),
                         pages::RenameChoice::MergeInto("pages/target.md"),
+                        &[],
                         &[],
                     )
                     .map(|_| ())
@@ -752,6 +810,7 @@ fn explicit_unchanged_save_then_rename_or_merge_has_exact_ordinary_save_then_ren
                     Some("pages/Old.md"),
                     choice,
                     &[],
+                    &[],
                 )
             };
             let refusal = window_answer(rename()).unwrap_err();
@@ -820,6 +879,7 @@ fn a_failed_config_write_after_the_files_moved_reaches_the_window_as_the_rename(
         None,
         tine_ops::pages::RenameChoice::Rename,
         &[],
+        &[],
     ));
     std::fs::set_permissions(&logseq, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!writable, "the injected failure needs a non-root user");
@@ -883,6 +943,7 @@ fn a_rename_refused_for_an_unreadable_config_reaches_the_window_as_its_wire_fami
         "Begin",
         None,
         tine_ops::pages::RenameChoice::Rename,
+        &[],
         &[],
     ))
     .expect_err("a read-only graph refuses the rename");

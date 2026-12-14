@@ -32,7 +32,7 @@ it("explains a first-save refusal and waits for a click before saving and repeat
   clickSave();
   await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(recovered).toHaveBeenCalledWith("renamed"));
-  expect(rename).toHaveBeenLastCalledWith("Old", "New", "rename-page", "pages/Old.md", undefined, [], "pages/referrer.md");
+  expect(rename).toHaveBeenLastCalledWith("Old", "New", "rename-page", "pages/Old.md", undefined, [], "pages/referrer.md", []);
 });
 
 it("another refused file needs another click, with the original merge choice retained", async () => {
@@ -45,7 +45,7 @@ it("another refused file needs another click, with the original merge choice ret
   expect(rename).toHaveBeenCalledTimes(2);
   clickSave();
   await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(3));
-  expect(rename).toHaveBeenLastCalledWith("Old", "New", "rename-page", undefined, "pages/New.md", [], "pages/second.md");
+  expect(rename).toHaveBeenLastCalledWith("Old", "New", "rename-page", undefined, "pages/New.md", [], "pages/second.md", []);
   expect(confirm).toHaveBeenCalledTimes(1);
 });
 

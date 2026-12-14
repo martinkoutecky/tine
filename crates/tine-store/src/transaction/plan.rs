@@ -52,6 +52,7 @@ impl PagePlan<'_> {
         let mut op = HostOp {
             separate_case_entries: false,
             inputs: None,
+            unsent: Default::default(),
             pages: Vec::new(),
             kinds: self.kinds.clone(),
             policy: Input::Refuse,
