@@ -45,6 +45,38 @@ fn write_page(root: &Path, name: &str, bytes: &str) {
         .unwrap();
 }
 
+#[test]
+fn direct_read_classifies_by_published_path() {
+    let (dir, store) = fixture(false);
+    let changes = store.subscribe();
+    write_page(dir.path(), "A", "title:: Renamed\n- edited\n");
+    let id = tine_names::PageId::from("pages/A.md");
+    assert_eq!(store.page(&id).unwrap().doc.name, "Renamed");
+    let change = changes.recv().unwrap();
+    assert!(
+        matches!(change.files.as_slice(), [(file, crate::ChangeKind::Modified, _)] if file == &id.file()),
+        "{:?}",
+        change.files
+    );
+    assert!(matches!(change.inventory_delta(), (true, None)));
+    let named = |name| {
+        store
+            .page_named(Request::legacy(name, PageKind::Page))
+            .unwrap()
+            .map(|read| read.id)
+    };
+    assert_eq!(named("A"), None);
+    assert_eq!(named("Renamed"), Some(id));
+
+    write_page(dir.path(), "New", "- new\n");
+    let new = tine_names::PageId::from("pages/New.md");
+    assert_eq!(store.page(&new).unwrap().id, new);
+    assert!(
+        matches!(changes.recv().unwrap().files.as_slice(), [(file, crate::ChangeKind::Created, _)] if file == &new.file())
+    );
+    store.close();
+}
+
 fn pause() -> TestPause {
     Arc::new((Mutex::new((false, false)), Condvar::new()))
 }

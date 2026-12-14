@@ -162,7 +162,7 @@ impl Store {
         if self.graph.moved_since(before)
             && !matches!(*self.load.status.lock().unwrap(), LoadStatus::Failed(_))
         {
-            self.publish_observed(&read, &path, entry);
+            self.publish_observed(&read, &path);
         }
         Ok(read)
     }
@@ -646,25 +646,11 @@ impl Store {
     }
 
     /// Publish a change `read` observed on disk (its cache entry moved): a
-    /// file the published claimants know is `Modified`, any other `Created`.
-    pub(super) fn publish_observed(&self, read: &PageRead, path: &Path, entry: PageEntry) {
+    /// file the published view names ([`Self::snapshot_knows`]) is
+    /// `Modified`, any other `Created`.
+    pub(super) fn publish_observed(&self, read: &PageRead, path: &Path) {
         let (id, rev) = (&read.id, &read.rev);
-        let known = self
-            .changes
-            .snapshot
-            .read()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|snapshot| {
-                snapshot
-                    .names
-                    .claimants()
-                    .get(&(
-                        entry.kind == PageKind::Journal,
-                        tine_names::page_key(&entry.name),
-                    ))
-                    .is_some_and(|claimants| claimants.iter().any(|claimant| claimant.path == path))
-            });
+        let known = self.snapshot_knows(path);
         let raced = self.watch.note_own(&[(id.file(), Some(rev.clone()))]);
         self.changes.publish(
             Origin::External,

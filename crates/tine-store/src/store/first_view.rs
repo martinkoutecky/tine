@@ -105,7 +105,39 @@ impl ChangeFeed {
             && self.snapshot.read().unwrap().is_none()
     }
 
-    /// The day index from the journal directory's file names (no file opened).
+    /// Before the first view: whether `kind` at `id` may change what the
+    /// journal listing names, so the day index is rescanned. A created or
+    /// removed file the listing covers by its place or decoded file name
+    /// (`journal_listing_covers`, today's format and config); a held page,
+    /// which the listing names by its owner's title (`certify`): `owner_day`
+    /// says whether that title is a day, None asks only whether it is held; or
+    /// a removed file the index names for a day. No file read; a removal
+    /// looks through the indexed days, O(days).
+    pub(crate) fn listing_may_change(
+        &self,
+        id: &FileId,
+        kind: ChangeKind,
+        owner_day: Option<bool>,
+    ) -> bool {
+        let graph = &self.graph;
+        if !kind.presence_changed() {
+            return false;
+        }
+        let path = graph.root.join(id.as_str());
+        owner_day.unwrap_or_else(|| graph.held_key(&path).is_some())
+            || crate::model::journal_listing_covers(
+                (&graph.current_journal_format(), &graph.current_config()),
+                &graph.root,
+                &path,
+            )
+            || (kind == ChangeKind::Removed
+                && (self.journal_ids.lock().unwrap().values())
+                    .any(|day| day.as_str() == id.as_str()))
+    }
+
+    /// The day index from the journal listing: a walk of the graph's
+    /// folders that opens no page outside the journals folder unless its
+    /// file name is a date.
     fn refresh_journal_names(&self) {
         *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
             &self.graph.current_config().journals_dir,
@@ -114,18 +146,18 @@ impl ChangeFeed {
     }
 
     /// Defer a publication (see the module doc): a transaction's, or a
-    /// watcher observation's. A journal file created or removed updates the
-    /// day index from the journal directory's file names (no file opened),
-    /// so `journal_id` names it before the first view. The caller holds the
+    /// watcher observation's. A file the journal listing may name
+    /// differently ([`Self::listing_may_change`]) rescans the day index, so
+    /// `journal_id` names it before the first view. The caller holds the
     /// writer.
     pub(crate) fn defer_publication(
         &self,
         origin: Origin,
         mut files: Vec<(FileId, ChangeKind, Option<FileRev>)>,
-        (raced, journal_set_changed): (HashSet<PathBuf>, bool),
+        raced: HashSet<PathBuf>,
         writer_session: Option<u64>,
     ) {
-        if journal_set_changed {
+        if (files.iter()).any(|(id, kind, _)| self.listing_may_change(id, *kind, None)) {
             self.refresh_journal_names();
         }
         let mut deferred = self.deferred.lock().unwrap();

@@ -222,6 +222,17 @@ pub enum ChangeKind {
     Removed,
 }
 
+impl ChangeKind {
+    /// Created or removed: the file's presence changed. The trigger of the
+    /// fallback refresh of the whole day index from the index list, where no
+    /// capture patches it (a failed load, a failed capture). A fallback only:
+    /// a `Modified` title can move a page between days too, and only a
+    /// capture, or the recovery's rebuild, sees that.
+    pub(crate) fn presence_changed(self) -> bool {
+        matches!(self, ChangeKind::Created | ChangeKind::Removed)
+    }
+}
+
 /// One published graph change; subscriptions deliver revisions in order.
 /// `Change` is `Send + Sync` and can cross worker-thread boundaries.
 /// Its Serialize implementation emits a bounded derived-answer wire: `rev`,

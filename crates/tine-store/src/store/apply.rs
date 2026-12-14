@@ -87,6 +87,7 @@ impl Writing<'_> {
         };
         // The holder takes its mark after installing the owner's row.
         let mut landing = self.landing();
+        let owner_day = matches!(&owned, Ok(Some(entry)) if entry.kind == PageKind::Journal);
         let entry = match owned {
             Ok(entry) => entry,
             Err(()) => graph.transaction_publish_page_inner(
@@ -101,9 +102,7 @@ impl Writing<'_> {
         if pending && own.is_none() && now.is_some() && deferred.is_none() {
             graph.publication_moved(landing.mark, || vec![path]);
             store.defer_retired();
-            if kind == ChangeKind::Created
-                && tine_config::layout::contains(&graph.current_config().journals_dir, id.as_str())
-            {
+            if store.changes.listing_may_change(&id, kind, Some(owner_day)) {
                 store.refresh_journal_names();
             }
             let raced = store.watch.note_own_observed(&[(id, rev.clone())], &stamps);
