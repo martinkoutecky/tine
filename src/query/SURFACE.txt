@@ -31,6 +31,7 @@ QueryListOptions
 QueryPrintDialect
 QueryReport
 QueryResult
+QueryRoutePatch  # why: navigation types atomic query edits; batch-crate-wfeatures-F1c
 QueryStatistics
 QueryTextDialect
 RegistryRow
@@ -44,6 +45,7 @@ ViewKind
 ViewSettings
 addChild
 anyTaskFilter
+applyQueryRoutePatch  # why: router applies query edits; batch-crate-wfeatures-F1c
 betweenFilter
 betweenRowField
 builderLeafKind
@@ -76,6 +78,7 @@ namespaceFilter
 nextResultIndex  # why: quick switcher wraps result selection; batch-crate-wfeatures-F1b
 normalizeFriendlyPageMatchScope
 normalizeQueryDisplayDraft
+normalizeQueryPresentation  # why: session validates restored presentations; batch-crate-wfeatures-F1c
 noteQueryInput  # why: the document host reports accepted edits to the mounted-query scheduler; batch-query
 onPageFilter
 pageRefFilter
@@ -105,7 +108,9 @@ registryRowFor
 removeAt
 replaceAt
 resolveDateToken
+resultDrafts  # why: membership tracks active result editors; batch-crate-wfeatures-F1c
 resultTruncated  # why: query execution shares the truncation check; batch-query
+retainResultDraft  # why: references and sheets retain active editors; batch-crate-wfeatures-F1c
 sameSidebarQuery  # why: sidebar compares review scopes and filters; batch-crate-wfeatures-F1b
 savedDslToFriendlySearch
 searchFilter
