@@ -49,9 +49,7 @@ pub(crate) mod unchanged_save;
 use calendar_days::doc_has_content;
 pub(crate) mod write_target;
 use write_target::path_uses_managed_alias;
-pub(crate) use write_target::{
-    canonical_existing_ancestor, checked_write_target, Unprobed, WriteTarget,
-};
+pub(crate) use write_target::{canonical_existing_ancestor, checked_write_target, WriteTarget};
 pub(crate) mod shape_stats;
 mod transaction_publish;
 #[cfg(test)]
