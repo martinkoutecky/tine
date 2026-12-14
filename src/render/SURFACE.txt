@@ -1,3 +1,4 @@
+AboutTab  # why: show build and update information in settings; batch-crate-wrender-R1c
 AncestorCrumb  # why: draw an ancestor from its loaded block or result label; batch-crate-render
 AssetImage
 AstBody
@@ -7,18 +8,25 @@ BodySourceContext
 BulletOpenContext
 CaptureApi
 CaptureCtx
+CloneGraphDialog  # why: clone a graph from Welcome or the sidebar; batch-crate-wrender-R1c
 CollapseSurfaceApi
 CollapseSurfaceContext
 ConflictBar  # why: show unresolved saves across panes; batch-crate-wrender-R1b
 ConflictFileRow  # why: let settings display a journal conflict file; batch-crate-wrender-R1b
 ConflictOverview  # why: show the conflict queue in the app; batch-crate-wrender-R1b
+ContentWidthFields  # why: adjust page width in settings; batch-crate-wrender-R1c
 CopyButton
+DiagnosticsTab  # why: present diagnostics in settings; batch-crate-wrender-R1c
 DiskOrMineChoice  # why: share whole-file choices with PDF review; batch-crate-wrender-R1b
 Editor
 EmbedNavExitContext
 ExternalChangeBar  # why: show a held disk update on a page; batch-crate-wrender-R1b
+GitAutocommitSetting  # why: configure automatic Git commits; batch-crate-wrender-R1c
+HomePageSetting  # why: choose the graph home page; batch-crate-wrender-R1c
 InlineText
 JournalFeedDays  # why: mount journal feed days in the page view; batch-crate-wrender-R1b
+JournalFilenamePanel  # why: configure journal filenames; batch-crate-wrender-R1c
+JournalTemplateField  # why: select the journal template; batch-crate-wrender-R1c
 LocatedRenderedSelection  # why: toolbar edits require a renderer-validated exact range; batch-rendered-selection
 OutlineScopeContext
 PageConflictPanel  # why: show conflict review for the current page; batch-crate-wrender-R1b
@@ -31,11 +39,14 @@ PropertyKey
 RENDERED_BLOCK_ATTR  # why: the toolbar restores its selection on a rerendered instance; batch-rendered-selection
 RefBlocks
 Rendered
+SidebarFavorites  # why: display sidebar favorites; batch-crate-wrender-R1c
+SidebarTabs  # why: display open tabs in the sidebar; batch-crate-wrender-R1c
 SurfaceContext
 calloutLead
 captureReadingViewport  # why: hold reading position during page and code reflow; batch-crate-wrender-R1b
 createPinnedPathRecovery  # why: retry pinned page reads; batch-crate-wrender-R1b
 detectMacro
+graphRowMenuActions  # why: share graph actions between the sidebar and All Graphs; batch-crate-wrender-R1c
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 obsoleteJournalName  # why: retire obsolete journals in the sidebar; batch-crate-wrender-R1b
 pageForMissingTarget  # why: recover missing targets in page and sidebar views; batch-crate-wrender-R1b

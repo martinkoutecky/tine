@@ -8,9 +8,9 @@ import { closeSettings } from "../ui";
 import { pageTarget, open } from "../navigation";
 import { t } from "../i18n";
 import { Rich } from "../i18n/Rich";
-import { settings } from "./settingDefinitions";
-import { Field, settingHint } from "./settingsField";
-import { ResourceFailure } from "./ResourceFailure";
+import { settings } from "../components/settingDefinitions";
+import { Field, settingHint } from "../components/settingsField";
+import { ResourceFailure } from "../components/ResourceFailure";
 import { createGraphResource } from "../graphResource";
 
 /** Journal template names with on-demand navigation to the selected definition. */

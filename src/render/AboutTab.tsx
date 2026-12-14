@@ -1,5 +1,5 @@
-import { settingLabel, settingAttributes } from "./settingsField";
-import { settings } from "./settingDefinitions";
+import { settingLabel, settingAttributes } from "../components/settingsField";
+import { settings } from "../components/settingDefinitions";
 // About: build/project information and device-local update controls.
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { ownedWhen, readOwned } from "../owned";
@@ -9,7 +9,7 @@ import { isTauri } from "../backend";
 import { platformKind } from "../platform";
 import { checkForUpdateNow, openReleasesPage, isMsixPackaged, packagedBy } from "../update";
 import { checkForUpdatesAutomatically, setCheckForUpdatesAutomatically, initUpdateSettings } from "../updateSettings";
-import { openExternal } from "./primitives";
+import { openExternal } from "../components/primitives";
 import { t, msg, render, type Msg } from "../i18n";
 
 const WEBSITE = "https://tine.page";

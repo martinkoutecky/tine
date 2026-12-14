@@ -153,7 +153,7 @@ module.exports = {
       comment: "The block outline renderer is entered through src/render/index.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|readingViewportAnchor|JournalFeedDays|pageLoadRecovery|ConflictBar|ConflictOverview|ConflictResolution|DiffRows|DiskOrMineChoice|ExternalChangeBar|JournalConflictFileRow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
+      to: { path: "^src/render/(?:AboutTab|CloneGraphDialog|ContentWidthFields|DiagnosticsTab|GitAutocommitSetting|HomePageSetting|JournalFilenamePanel|JournalTemplateField|SidebarFavorites|SidebarTabs|graphRowMenu|ErrorToastHistory|GraphVerification|AnnotationBody|outlineWindowModel|MeasuredContentWindow|readingViewportAnchor|JournalFeedDays|pageLoadRecovery|ConflictBar|ConflictOverview|ConflictResolution|DiffRows|DiskOrMineChoice|ExternalChangeBar|JournalConflictFileRow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
     },
     {
       name: "render-export-index-only",

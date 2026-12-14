@@ -12,7 +12,7 @@ import { registerTransientLayer } from "../transientLayers";
 import { queryAllWindows } from "../windowRealm";
 import { platformKind } from "../platform";
 import { readOr } from "../resourceRead";
-import { CloneGraphDialog } from "./CloneGraphDialog";
+import { CloneGraphDialog } from "../render";
 import { APP_IOS_DISPLAY_NAME } from "../appIdentity";
 
 /** First-run onboarding. Shown (as a full-cover layer) when the app starts with

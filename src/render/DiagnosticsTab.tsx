@@ -1,5 +1,5 @@
-import { settingLabel, settingAttributes, settingDescription } from "./settingsField";
-import { settings } from "./settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription } from "../components/settingsField";
+import { settings } from "../components/settingDefinitions";
 import { msg, t } from "../i18n";
 // Settings → Help & diagnostics: review, copy, save (desktop) or clear the
 // privacy-safe diagnostic report of this run and the previous one (GH #343,
@@ -15,7 +15,7 @@ import { rescanGraphNowFromSettings } from "../reloadOnFocus";
 import { pushToast } from "../toasts";
 import { ErrorToastHistory } from "./ErrorToastHistory";
 import { GraphVerification } from "./GraphVerification";
-import { HelpLinks } from "./HelpShortcuts";
+import { HelpLinks } from "../components/HelpShortcuts";
 import { refreshEverything, setRefreshEverything } from "../changeKeys";
 import "../styles/diagnostics.css";
 
