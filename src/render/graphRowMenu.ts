@@ -2,7 +2,7 @@ import { msg, render } from "../i18n";
 import type { DisplayKnownGraph } from "../ipc.gen";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { ContextMenuAction } from "../ui";
-import { copyTineLink } from "./blockLinkCopy";
+import { copyTineLink } from "../components/blockLinkCopy";
 import { pushToast } from "../toasts";
 import { bindingOwner, writeOwned } from "../owned";
 import { reportGraphOpenFailure } from "../graphOpenFailure";

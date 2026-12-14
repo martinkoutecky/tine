@@ -1,5 +1,5 @@
-import { settingLabel, settingAttributes, settingDescription } from "./settingsField";
-import { settings } from "./settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription } from "../components/settingsField";
+import { settings } from "../components/settingDefinitions";
 import { msg, t } from "../i18n";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { backend } from "../backend";

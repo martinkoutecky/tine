@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { resetStore } from "../document";
 import type { PaneSnapshot } from "../navigation/router";
-import { SidebarTabs } from "./SidebarTabs";
+import { SidebarTabs } from "../render/SidebarTabs";
 import { TabBar } from "./TabBar";
 import { contextMenu, setContextMenu } from "../ui";
 

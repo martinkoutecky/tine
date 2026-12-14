@@ -1,4 +1,4 @@
-import { settings } from "./settingDefinitions";
+import { settings } from "../components/settingDefinitions";
 import { t } from "../i18n";
 import { Show, type JSX } from "solid-js";
 import {
@@ -13,7 +13,7 @@ import {
   standardContentWidth,
   wideContentWidth,
 } from "../contentWidth";
-import { Field } from "./settingsField";
+import { Field } from "../components/settingsField";
 
 // Settings → Appearance → Advanced: the device-local reading-column widths
 // (GH #382). Themes keep ownership of the defaults; only an explicit override

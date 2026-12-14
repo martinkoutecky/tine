@@ -17,16 +17,14 @@ import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
 import { allPageNames, linkTarget } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
-import { SidebarFavorites } from "./SidebarFavorites";
-import { SidebarTabs } from "./SidebarTabs";
+import { CloneGraphDialog } from "../render/CloneGraphDialog";
+import { SidebarFavorites, SidebarTabs, graphRowMenuActions } from "../render/sidebarViews";
 import { favoriteCount } from "../favorites";
 import type { PageKind } from "../types";
 import { registerTransientLayer } from "../transientLayers";
 import { writeClipboardText } from "../clipboard";
 import { canRevealInFileManager } from "../nativeChrome";
-import { graphRowMenuActions } from "./graphRowMenu";
 import { readOr } from "../resourceRead";
-import { CloneGraphDialog } from "./CloneGraphDialog";
 import { ResourceFailure } from "./ResourceFailure";
 import { queryAllWindows } from "../windowRealm";
 

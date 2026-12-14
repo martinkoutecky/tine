@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { ReferenceDisclosure } from "./ReferenceDisclosure";
+import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 // The left sidebar's Favorites list (family 22): one flat run of rows in
 // pre-order, indented by depth. The visible index IS `data-row-index`, so a
 // drop found by elementFromPoint needs no translation, and a label row and a
@@ -18,10 +18,10 @@ import {
   renameFavoriteGroup, setFavoriteRowCollapsed,
 } from "../favorites";
 import { type FavRow, isWithin, itemKind, resolveDrop, visibleRows } from "../favoritesLayout";
-import { SidebarTitle } from "./SidebarTitle";
+import { SidebarTitle } from "../components/SidebarTitle";
 import { pageIcon } from "../pageIconBatch";
 import type { PageKind } from "../types";
-import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "../components/rowReorder";
 import { sidebarControlAt } from "../actions";
 import "../styles/favorites.css";
 
