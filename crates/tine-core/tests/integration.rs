@@ -1,5 +1,8 @@
 //! One integration executable; module names retain each source suite in test filters.
 
+#[path = "asset_live.rs"]
+mod asset_live;
+
 #[path = "author_editing.rs"]
 mod author_editing;
 

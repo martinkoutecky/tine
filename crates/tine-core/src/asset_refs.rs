@@ -9,15 +9,17 @@
 //!   never forgets a spelling the reader may show. Publication copies this
 //!   answer alone;
 //! - the link-target owner ([`crate::local_target`]), asked for every Markdown
-//!   link and embed, Org link and `img` macro the parser reports; only its
-//!   attachments are kept ([`collect_live_asset_refs`]);
+//!   link and embed, Org link and `img` macro the parser reports; attachments
+//!   and PDF reader asset names are kept ([`collect_live_asset_refs`]);
 //! - the widening rule W ([`widen_one`]): one generous rule that holds every
 //!   name any reader, opener or exporter can make of a written destination,
 //!   compared by [`is_live`], so no file a surface uses is offered for trash.
 
 use std::collections::HashSet;
 
-use crate::local_target::{before_suffix, local_target, Destination, LocalTarget, Origin};
+use crate::local_target::{
+    before_suffix, local_target, org_media, Destination, LocalTarget, OrgMedia, Origin, Pdf,
+};
 use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
@@ -53,7 +55,8 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
 
 /// Liveness (orphan listing, trash recheck): L' = L ∪ W. L is
 /// [`collect_asset_refs`] plus the owner's attachments (with the first folder
-/// of each nested one), kept as written; W is the widening rule
+/// of each nested one), kept as written. W adds PDF reader asset names
+/// (including fallbacks) and the widening rule
 /// ([`widen_one`]) over every destination the parsers report, every
 /// `file-path` pointer and every `assets` mention in the text and its decoded
 /// views. `into` receives L, the [`live_key`] of every name in L', and each
@@ -65,26 +68,21 @@ pub fn collect_asset_refs(text: &str, into: &mut HashSet<String>) {
 pub fn collect_live_asset_refs(text: &str, into: &mut HashSet<String>) {
     let has = |needle: &str| memchr::memmem::find(text.as_bytes(), needle.as_bytes()).is_some();
     let folder = names_assets_folder(text);
-    let linked = may_have_dotted_destination(text);
     let hiccup = has("[:") && has("\\u");
     let property = text.contains(':') && contains_folded(text, &FILE_PATH);
     let escaped = text.contains('%') || (text.contains('<') && text.contains('&'));
-    if !(folder || linked || hiccup || property || escaped) {
+    let parse = folder || hiccup || may_have_dotted_destination(text);
+    if !(parse || property || escaped) {
         return;
     }
     let mut live = HashSet::new();
     let mut wide = HashSet::new();
-    if folder || linked || hiccup {
+    if parse {
         let mut targets = HashSet::new();
         // The collector's own answer keeps its own prefilter (`assets/`, which
         // implies the owner's).
         let collected = text.contains("assets/").then_some(&mut live);
-        collect(
-            text,
-            collected,
-            folder.then_some(&mut targets),
-            Some(&mut wide),
-        );
+        collect(text, collected, Some(&mut targets), Some(&mut wide));
         for name in targets {
             if let Some((folder, _)) = name.split_once('/') {
                 live.insert(folder.to_owned());
@@ -148,10 +146,9 @@ pub(crate) fn may_have_dotted_destination(text: &str) -> bool {
         let named = |span: &[u8]| {
             if rest.starts_with(b"[[") {
                 let dest = String::from_utf8_lossy(until(span, b"]["));
-                return dest.contains('%')
-                    || crate::local_target::is_pdf(before_suffix(&dest))
-                    || crate::local_target::org_bare_image(&dest)
-                    || crate::local_target::org_bare_image(before_suffix(&dest));
+                let media = |s| !matches!(org_media(s), OrgMedia::Other);
+                let prefix = before_suffix(&dest);
+                return dest.contains('%') || media(&dest) || (prefix != dest && media(prefix));
             }
             span.iter().any(|&c| c == b'.' || c == b'%')
         };
@@ -281,12 +278,7 @@ fn collect(
             }
         }
     }
-    fn keep(target: LocalTarget, into: &mut HashSet<String>) {
-        if let Some(name) = target.attachment().filter(|n| !n.as_str().is_empty()) {
-            into.insert(name.as_str().to_owned());
-        }
-    }
-    fn owner(nodes: &[Inline], md: bool, into: &mut HashSet<String>) {
+    fn owner(nodes: &[Inline], md: bool, keep: &mut impl FnMut(LocalTarget)) {
         for node in nodes {
             match node {
                 Inline::Link {
@@ -299,21 +291,21 @@ fn collect(
                         (false, _) if label.is_empty() => Origin::OrgBare,
                         (false, _) => Origin::OrgLink,
                     };
-                    keep(local_target(Destination::Link { url }, origin), into);
-                    owner(label, md, into);
+                    keep(local_target(Destination::Link { url }, origin));
+                    owner(label, md, keep);
                 }
                 // The macro's URL is the first token of the parser's first argument.
                 Inline::Macro { name, args, .. }
                     if tine_text::render::builtin_macro(name) == "img" =>
                 {
                     let url = args.first().map_or("", String::as_str);
-                    keep(local_target(Destination::Text(url), Origin::ImgMacro), into);
+                    keep(local_target(Destination::Text(url), Origin::ImgMacro));
                 }
                 Inline::Emphasis { children, .. }
                 | Inline::Subscript { children, .. }
                 | Inline::Superscript { children, .. }
-                | Inline::Tag { children, .. } => owner(children, md, into),
-                Inline::Fnref { definition, .. } => owner(definition, md, into),
+                | Inline::Tag { children, .. } => owner(children, md, keep),
+                Inline::Fnref { definition, .. } => owner(definition, md, keep),
                 _ => (),
             }
         }
@@ -326,7 +318,22 @@ fn collect(
                 links(&nodes, into);
             }
             if let Some(into) = targets.as_deref_mut() {
-                owner(&nodes, format == "md", into);
+                owner(&nodes, format == "md", &mut |target| {
+                    if let Some(name) = target.attachment().filter(|n| !n.as_str().is_empty()) {
+                        into.insert(name.as_str().to_owned());
+                    } else if let Some(wide) = widened.as_deref_mut() {
+                        if let Some(
+                            Pdf::AssetReader { name, .. }
+                            | Pdf::OutsideReader {
+                                fallback: Some(name),
+                                ..
+                            },
+                        ) = target.pdf()
+                        {
+                            wide.insert(name.as_str().to_owned());
+                        }
+                    }
+                });
             }
             if let Some(into) = widened.as_deref_mut() {
                 destinations(&nodes, into);

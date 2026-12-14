@@ -1,7 +1,0 @@
-tine-heavy: no slot free, waiting: cargo test -p tine-ops --lib annotation_saves_preserve_literal_and_outside_pointers orphans_and_trash_see_the_file_the_reader_shows
-tine-heavy: 2026-12-14T16:22:52Z slot 2 after 487s: cargo test -p tine-ops --lib annotation_saves_preserve_literal_and_outside_pointers orphans_and_trash_see_the_file_the_reader_shows
-error: unexpected argument 'orphans_and_trash_see_the_file_the_reader_shows' found
-
-Usage: cargo test [OPTIONS] [TESTNAME] [-- [ARGS]...]
-
-For more information, try '--help'.

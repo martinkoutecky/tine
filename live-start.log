@@ -1,5 +1,0 @@
-tine-heavy: no slot free, waiting: cargo test -p tine-core --test asset_live -- --nocapture
-tine-heavy: 2026-12-14T16:14:19Z slot 3 after 105s: cargo test -p tine-core --test asset_live -- --nocapture
-error: no test target named `asset_live` in `tine-core` package
-help: available test targets:
-    integration

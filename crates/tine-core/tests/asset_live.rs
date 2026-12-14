@@ -1,5 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
-use tine_core::asset_refs::collect_live_asset_refs;
+use tine_core::asset_refs::{collect_live_asset_refs, is_live};
+use tine_core::local_target::{complex_destination, local_target, Destination, Origin, Pdf};
+use tine_core::lsdoc::ast::{Inline, Url};
+
 const DESTS: &[&str] = &[
     "../assets/doc.pdf",
     "../assets/doc.pdf#page=2",
@@ -69,6 +72,99 @@ fn live(text: &str) -> BTreeSet<String> {
     set.into_iter().collect()
 }
 
+fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
+    let mut failures = Vec::new();
+    for format in ["md", "org"] {
+        for node in parse(text, format) {
+            let target = match node {
+                Inline::Link {
+                    ref url,
+                    image,
+                    label,
+                    ..
+                } => {
+                    let origin = match (format, image, label.is_empty()) {
+                        ("md", true, _) => Origin::MdEmbed,
+                        ("md", false, _) => Origin::MdLink,
+                        (_, _, true) => Origin::OrgBare,
+                        _ => Origin::OrgLink,
+                    };
+                    local_target(Destination::Link { url }, origin)
+                }
+                Inline::Macro { args, .. } if !args.is_empty() => {
+                    local_target(Destination::Text(&args[0]), Origin::ImgMacro)
+                }
+                _ => continue,
+            };
+            let pdf = match target.pdf() {
+                Some(Pdf::AssetReader { name, .. })
+                | Some(Pdf::OutsideReader {
+                    fallback: Some(name),
+                    ..
+                }) => Some(name),
+                _ => None,
+            };
+            for name in target.attachment().into_iter().chain(pdf) {
+                let name = name.as_str();
+                if !name.is_empty() && !is_live(name, |key| set.contains(key)) {
+                    failures.push(format!("{format} {text:?} opens {name:?}, kept {set:?}"));
+                }
+            }
+        }
+    }
+    failures
+}
+
+fn parse(text: &str, format: &str) -> Vec<Inline> {
+    tine_text::bound::parse_inline_bounded(text, format).unwrap()
+}
+
+fn fixtures() -> Vec<serde_json::Value> {
+    let table: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json")).unwrap();
+    table["rows"].as_array().unwrap().clone()
+}
+
+#[test]
+fn isolated_destinations_keep_owner_assets() {
+    let mut destinations: Vec<_> = DESTS.iter().map(|d| d.to_string()).collect();
+    for row in fixtures() {
+        let source = row["source"].as_str().unwrap();
+        let nodes = parse(source, row["format"].as_str().unwrap());
+        let dest = row["dest"].as_str().map(str::to_owned).or_else(|| {
+            nodes.into_iter().find_map(|node| match node {
+                Inline::Link { url, .. } => match url {
+                    Url::Search { v } | Url::File { v } | Url::PageRef { v } => Some(v),
+                    Url::Complex {
+                        protocol: Some(p),
+                        link: Some(l),
+                    } => Some(complex_destination(&p, &l)),
+                    _ => None,
+                },
+                Inline::Macro { args, .. } => {
+                    Some(args[0].split_whitespace().next().unwrap().to_owned())
+                }
+                _ => None,
+            })
+        });
+        destinations.push(dest.unwrap_or_else(|| source.to_owned()));
+    }
+    for stem in ["part#2", "a?b", "a#b?c", "dir#2/doc", "dir?2/a#b"] {
+        for ext in ["pdf", "PdF", "p%64f"] {
+            for page in ["", "#page=2"] {
+                destinations.push(format!("{stem}.{ext}{page}"));
+            }
+        }
+    }
+    let mut failures = Vec::new();
+    for dest in destinations {
+        for text in forms(&dest) {
+            failures.extend(missing(&text, &live(&text)));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 #[test]
 fn liveness_sets() {
     let mut texts: Vec<String> = Vec::new();
@@ -76,34 +172,35 @@ fn liveness_sets() {
         texts.extend(forms(d));
     }
     texts.extend(EXTRA_TEXTS.iter().map(|s| s.to_string()));
-    let fixtures: serde_json::Value =
-        serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json")).unwrap();
     texts.extend(
-        fixtures["rows"]
-            .as_array()
-            .unwrap()
+        fixtures()
             .iter()
             .map(|r| r["source"].as_str().unwrap().to_string()),
     );
     for t in &texts {
+        let kept = live(t);
+        assert_eq!(missing(t, &kept), Vec::<String>::new());
         println!(
             "LIVE {} => {}",
             serde_json::to_string(t).unwrap(),
-            serde_json::to_string(&live(t)).unwrap()
+            serde_json::to_string(&kept).unwrap()
         );
     }
 }
 
 #[test]
 fn repeated_pdf_boundaries() {
+    let mut small = 0;
     for n in [200, 800] {
         let text = format!("[x](../assets/{}end)", "a.pdf#".repeat(n));
         let names = live(&text);
-        println!(
-            "COST {n} {} {} {}",
-            text.len(),
-            names.len(),
-            names.iter().map(String::len).sum::<usize>()
-        );
+        assert_eq!(missing(&text, &names), Vec::<String>::new());
+        let bytes = names.iter().map(String::len).sum::<usize>();
+        if n == 200 {
+            small = bytes;
+        } else {
+            assert!(bytes <= small * 5);
+        }
+        println!("COST {n} {} {} {}", text.len(), names.len(), bytes);
     }
 }

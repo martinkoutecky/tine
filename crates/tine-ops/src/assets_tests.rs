@@ -138,6 +138,7 @@ fn orphans_and_trash_see_the_file_the_reader_shows() {
     }
     let page = [
         "- [[photo.png?x=1]]",
+        "- [[only#2.PdF#page=2][x]]",
         "- [x](../assets/part#2.pdf?download=1)",
         "- ![x](../ASSETS/upper.png)",
         "- ![x](../assets%5Cbackslash.png)",
@@ -153,6 +154,7 @@ fn orphans_and_trash_see_the_file_the_reader_shows() {
     let shown = [
         "photo.png",
         "part#2.pdf",
+        "only#2.PdF",
         "upper.png",
         "backslash.png",
         "macro.png",
