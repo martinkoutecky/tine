@@ -21,7 +21,7 @@ const iosInfoPlist = read("src-tauri/Info.ios.plist");
 const iosEntitlements = read("src-tauri/Tine.ios.entitlements");
 const iosPrivacyManifest = read("src-tauri/PrivacyInfo.xcprivacy");
 const currentIos = iosIdentity();
-const aboutTab = read("src/components/AboutTab.tsx");
+const aboutTab = read("src/render/AboutTab.tsx");
 
 function yamlNamedStep(lines, name) {
   const marker = `- name: ${name}`;

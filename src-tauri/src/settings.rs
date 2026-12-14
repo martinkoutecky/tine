@@ -142,7 +142,7 @@ pub(crate) fn update_settings_strict_at(
     path: &std::path::Path,
     mutate: impl Fn(&mut serde_json::Value) -> Result<(), String>,
 ) -> Result<(), String> {
-    crate::device_io::atomic_update(path, &SETTINGS_LOCK, |content| {
+    tine_files::atomic_file::atomic_update(path, &SETTINGS_LOCK, |content| {
         let mut json = decode_settings(content)
             .map_err(|error| {
                 std::io::Error::new(
@@ -520,7 +520,7 @@ pub(crate) fn set_notice_at(
     value: bool,
 ) -> Result<(), String> {
     let path = dir.join("sessions").join(notices_id(root));
-    crate::device_io::atomic_update(&path, &NOTICES_LOCK, |text| {
+    tine_files::atomic_file::atomic_update(&path, &NOTICES_LOCK, |text| {
         let mut json = parse_notices(text);
         let mut keys = json["dismissed"].as_array().cloned().unwrap_or_default();
         keys.retain(|key| key.as_str().is_some_and(|key| key != notice));
@@ -697,37 +697,22 @@ pub(crate) enum WorkspaceSaveOutcome {
     PublishedUnsynced,
 }
 
-fn atomic_write_json_with_sync(
+fn publish_json(
     path: &std::path::Path,
     data: &str,
     sync: impl FnOnce(&std::path::Path) -> std::io::Result<()>,
 ) -> Result<WorkspaceSaveOutcome, String> {
-    use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
+    use tine_files::atomic_file::{Mode, PreparedWrite, Source, TempTag};
     let parent = path.parent().ok_or("JSON file has no parent")?;
     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("data.json");
-    let tmp = parent.join(format!(".{name}.{}.{seq}.tmp", std::process::id()));
-    let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
-        file.write_all(data.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&tmp, path)?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    result.map_err(|e| e.to_string())?;
+    PreparedWrite::prepare(
+        path,
+        Source::Bytes(data.as_bytes()),
+        Mode::Default,
+        TempTag::Replace,
+    )
+    .and_then(|write| write.publish(false))
+    .map_err(|e| e.to_string())?;
     Ok(if sync(parent).is_ok() {
         WorkspaceSaveOutcome::Durable
     } else {
@@ -739,7 +724,7 @@ fn atomic_write_workspaces(
     path: &std::path::Path,
     data: &str,
 ) -> Result<WorkspaceSaveOutcome, String> {
-    atomic_write_json_with_sync(
+    publish_json(
         path,
         data,
         tine_files::directory_durability::sync_directory_entry,
@@ -910,7 +895,7 @@ fn atomic_write_session_with_sync(
     data: &str,
     sync: impl FnOnce(&std::path::Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
-    match atomic_write_json_with_sync(path, data, sync)? {
+    match publish_json(path, data, sync)? {
         WorkspaceSaveOutcome::Durable => Ok(()),
         WorkspaceSaveOutcome::PublishedUnsynced => {
             Err("session directory sync failed after publication".into())
@@ -1094,7 +1079,7 @@ mod tests {
         let path = dir.path().join("workspaces.json");
         let first =
             r#"{"version":1,"activeId":"a","workspaces":[{"id":"a","name":"First","blob":{}}]}"#;
-        let outcome = atomic_write_json_with_sync(&path, first, |_| {
+        let outcome = publish_json(&path, first, |_| {
             Err(std::io::Error::other("injected directory sync I/O failure"))
         })
         .unwrap();

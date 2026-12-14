@@ -8,13 +8,13 @@
 // tree (src/navigation/tabTree.ts); this list only derives depth and what collapse hides.
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { ReferenceDisclosure } from "./ReferenceDisclosure";
+import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { EmojiText } from "../render/emoji";
 import { current as currentRouter, tabDepths, type Tab } from "../navigation";
 import { MAIN_WINDOW_ID } from "../windowRealm";
 import { openActionContextMenu } from "../ui";
-import { closeOffered, tabFullTitle, tabTitle } from "./TabBar";
-import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
+import { closeOffered, tabFullTitle, tabTitle } from "../components/TabBar";
+import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "../components/rowReorder";
 import "../styles/sidebarTabs.css";
 
 const [tabsSectionExpanded, setTabsSectionExpanded] = createSignal(true);

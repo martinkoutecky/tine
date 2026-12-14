@@ -1,14 +1,14 @@
-import { settings } from "./settingDefinitions";
-import { settingDescription } from "./settingsField";
+import { settings } from "../components/settingDefinitions";
+import { settingDescription } from "../components/settingsField";
 import { For, Show, createRenderEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { backend, type GitAutocommitStatus } from "../backend";
 import type { Policy } from "../ipc.gen";
 import { graphMeta } from "../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
-import { Field } from "./settingsField";
-import { DialogActions } from "./DialogActions";
-import { GitSyncFixes } from "./GitSyncNotice";
+import { Field } from "../components/settingsField";
+import { DialogActions } from "../components/DialogActions";
+import { GitSyncFixes } from "../components/GitSyncNotice";
 import { gitLineEndingsProblem, gitStaleLockProblem, gitSyncProblem, gitSyncResult } from "../gitSync";
 import { ignoreLines } from "../gitIgnoreNotice";
 

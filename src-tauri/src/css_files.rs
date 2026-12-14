@@ -171,7 +171,7 @@ fn global_save(path: &Path, text: &str, revision: Option<&str>) -> Result<String
     }
     // atomic_update rechecks the baseline before rename and retries its closure
     // after an external change. Whole-file edits must refuse that retry.
-    crate::device_io::atomic_update(path, &GLOBAL_CSS_LOCK, |baseline| {
+    tine_files::atomic_file::atomic_update(path, &GLOBAL_CSS_LOCK, |baseline| {
         let exists = match std::fs::symlink_metadata(path) {
             Ok(_) => true,
             Err(e) if e.kind() == io::ErrorKind::NotFound => false,

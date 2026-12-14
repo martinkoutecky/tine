@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "../backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setAudioPlayer } from "../ui";
-import { JournalTemplateField } from "./JournalTemplateField";
+import { JournalTemplateField } from "../render/JournalTemplateField";
 import { ConflictFileRow } from "../render/JournalConflictFileRow";
 import { AudioOverlay } from "./AudioOverlay";
 import { QueryBuilder } from "../query/QueryBuilderView";

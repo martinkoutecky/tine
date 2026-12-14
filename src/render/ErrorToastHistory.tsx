@@ -1,5 +1,5 @@
-import { settingLabel, settingAttributes, settingDescription } from "./settingsField";
-import { settings } from "./settingDefinitions";
+import { settingLabel, settingAttributes, settingDescription } from "../components/settingsField";
+import { settings } from "../components/settingDefinitions";
 import { msg, t } from "../i18n";
 // Settings → Help & diagnostics: the last error messages of this session,
 // newest first, each copyable. In memory only (src/errorToastHistory.ts); it is
