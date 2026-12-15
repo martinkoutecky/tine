@@ -174,6 +174,7 @@ export function routeTitle(r: Route): string {
   if (r.kind === "namespaces") return translate("sidebar-namespaces-title");
   if (r.kind === "all-graphs") return translate("command-go-all-graphs");
   if (r.kind === "pdf") return r.label.trim() || r.filename;
+  if (r.kind === "written") return r.text;
   if (r.kind === "invalid") return r.title;
   if (r.kind === "query") {
     const source = r.source.trim().replace(/\s+/g, " ");
@@ -206,11 +207,11 @@ export function sameRoute(a: Route, b: Route): boolean {
   if (a.kind === "pdf") return a.viewId === (b as PdfRoute).viewId;
   // An unadmitted request has no stable destination. A fresh request for
   // the same spelling must run the loader again, including after failure.
-  if (a.kind === "invalid" || (a.kind === "page" && a.pendingWritten)) return a === b;
+  if (a.kind === "invalid" || a.kind === "written") return a === b;
   const bb = b as typeof a;
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
-    && a.day === bb.day && a.proposed === bb.proposed && a.pendingWritten === bb.pendingWritten
+    && a.day === bb.day && a.proposed === bb.proposed
   );
 }
 
@@ -220,7 +221,6 @@ export function sameRoute(a: Route, b: Route): boolean {
 function sameNavigationRoute(a: Route, b: Route): boolean {
   if (sameRoute(a, b)) return true;
   if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
-  if (a.pendingWritten || b.pendingWritten) return false;
   if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
     return a.path === b.path && (a.day === undefined || b.day === undefined || a.day === b.day);
   }
@@ -239,9 +239,9 @@ type ReuseTarget = Route | { favorite: string } | { pdfFile: string } | { notesP
 export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
   return tabs.find((tab) => {
     const route = tabRoute(tab);
-    if ("favorite" in target) return route.kind === "page" && !!route.pendingWritten && route.name === target.favorite;
+    if ("favorite" in target) return route.kind === "written" && route.text === target.favorite;
     if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
-    if ("notesPage" in target) return route.kind === "page" && !route.pendingWritten && route.pageKind === "page" && route.name === target.notesPage;
+    if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
     return sameNavigationRoute(route, target);
   });
 }
@@ -290,7 +290,7 @@ export function makeQueryRoute(
 /** RECENT is a graph-global MRU of pages the user actually brought to the
  *  foreground, not a log of route objects that happened to be constructed. */
 function promoteRecentRoute(r: Route): void {
-  if (r.kind !== "page" || r.pendingWritten || isGuideRouteName(r.name)) return;
+  if (r.kind !== "page" || isGuideRouteName(r.name)) return;
   const { name, pageKind, path, proposed } = r;
   pushRecent({ name, pageKind, ...(path && !proposed ? { path } : {}) });
 }
@@ -749,13 +749,13 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   const targetIdentityMatches = (route: Route, target: PageLocation) =>
-    route.kind === "page" && !route.pendingWritten && route.name === target.name && route.pageKind === target.pageKind
+    route.kind === "page" && route.name === target.name && route.pageKind === target.pageKind
       && (target.path !== undefined ? route.path === target.path : route.path === undefined);
 
   /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place. */
   function rewritePages(follow: PageFollower) {
     const rewrite = (r: Route): Route => {
-      if (r.kind !== "page" || r.pendingWritten) return r;
+      if (r.kind !== "page") return r;
       const to = follow(r);
       return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
     };

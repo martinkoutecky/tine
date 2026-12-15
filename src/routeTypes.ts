@@ -158,10 +158,10 @@ export type Route =
   | QueryRoute
   | PdfRoute
   | InvalidRoute
+  /** No page commands can target this spelling until activation selects a destination. */
+  | { kind: "written"; text: string }
   | (PageLocation & {
     kind: "page";
-    /** A background tab still owns the original spelling until its first admission. */
-    pendingWritten?: true;
     block?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation
      * never writes an `id::`); resolved by position on restore, then settled into `block`. */

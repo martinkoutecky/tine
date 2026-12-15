@@ -346,7 +346,7 @@ it("a late background answer cannot replace a different selection", async () => 
   current().setActiveTab(first);
   await settle();
   expect(root.textContent).toContain("Start body");
-  expect(current().tabs().at(-1)!.history[0]).toMatchObject({ name: "Al", pendingWritten: true });
+  expect(current().tabs().at(-1)!.history[0]).toMatchObject({ kind: "written", text: "Al" });
   current().setActiveTab(second);
   await settle();
   expect(root.textContent).toContain("Owner body");
@@ -362,7 +362,7 @@ it("keeps an edited slot when the Favorite's file moved", async () => {
   await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
   current().setActiveTab(current().tabs().at(-1)!.id);
   await settle();
-  expect(current().route()).toMatchObject({ name: "Foo", pendingWritten: true });
+  expect(current().route()).toMatchObject({ kind: "written", text: "Foo" });
   expect(node(old.blocks[0].id)?.raw).toBe("UNSAVED");
   expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
   expect(root.textContent).not.toMatch(/Wrong body|Moved body|UNSAVED/);
@@ -390,15 +390,14 @@ it("a renamed and copied pending Favorite resolves independently in each pane", 
   expect(second.route()).toMatchObject({ path: "pages/Owner.md" });
 });
 
-it("ignores a pending marker on restored Guides and files", async () => {
+it("rejects malformed saved requests including Guides and file destinations", async () => {
   const { row } = await fixture("Al");
   background(row);
   const raw = JSON.stringify(buildPersistedSession());
-  for (const fields of [{ name: "Tine-guide/Intro" }, { path: "pages/Al.md" }]) {
-    const changed = JSON.stringify(JSON.parse(raw, (_, v) => v?.pendingWritten ? { ...v, ...fields } : v));
-    const restored = parsePersistedSession(changed)!.snapshots.get("main")!.tabs.at(-1)!.history[0];
-    expect(restored).toMatchObject(fields);
-    expect(restored).not.toHaveProperty("pendingWritten");
+  expect(parsePersistedSession(raw)!.snapshots.get("main")!.tabs).toHaveLength(2);
+  for (const fields of [{ text: "Tine-guide/Intro" }, { path: "pages/Al.md" }, { block: "id" }, { text: " " }]) {
+    const changed = JSON.stringify(JSON.parse(raw, (_, v) => v?.kind === "written" ? { ...v, ...fields } : v));
+    expect(parsePersistedSession(changed)!.snapshots.get("main")!.tabs).toHaveLength(1);
   }
 });
 
@@ -529,7 +528,7 @@ it("refuses a persistent disagreement after one snapshot and inventory refresh",
   await settle();
   expect(api.pageInventory).toHaveBeenCalledTimes(1);
   expect(api.nameSnapshot).toHaveBeenCalledTimes(1);
-  expect(current().route()).toMatchObject({ name: "Al", pendingWritten: true });
+  expect(current().route()).toMatchObject({ kind: "written", text: "Al" });
   expect(root.querySelector(".page-load-error")).not.toBeNull();
   expect(root.textContent).not.toContain("Owner body");
   expect(api.pageSubmit).not.toHaveBeenCalled();
@@ -595,4 +594,37 @@ it("retries the active failed Favorite on another plain click without adding his
   expect(current().route()).toMatchObject({ path: "pages/New.md" });
   expect(root.querySelector(".page-load-error")).toBeNull();
   await edit(root, "New body", "pages/New.md", api);
+});
+
+it.each(["transfer", "shadow", "removal"])("offers no current page while an alias %s is pending", async change => {
+  const { row, disk, api } = await fixture("Al");
+  const { runGlobalCommand } = await import("./keybindings");
+  const { rightSidebar } = await import("./ui");
+  const { routedPage, pageTargetFromRoute } = await import("./navigation");
+  await disk.current().write("pages/Owner.md", "- Old owner body");
+  if (change !== "removal") await disk.current().write(change === "shadow" ? "pages/Al.md" : "pages/Recipient.md",
+    (change === "transfer" ? "alias:: Al\n\n" : "") + "- New body");
+  background(row);
+  await settle();
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(api.getPage).mockImplementationOnce(async (...args) => { await wait; return read(...args); });
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  try {
+    expect(runGlobalCommand("sidebar/open-current-page")).toBe(true);
+    await settle();
+    expect(rightSidebar()).toEqual([]);
+    expect(pageTargetFromRoute(current().route())).toBeNull();
+    expect(routedPage()).toBeUndefined();
+    current().zoomOut();
+    expect(current().route()).toMatchObject({ kind: "written", text: "Al" });
+  } finally { release(); }
+  await settle();
+  const name = change === "transfer" ? "Recipient" : "Al";
+  expect(routedPage()?.name).toBe(name);
+  expect(runGlobalCommand("sidebar/open-current-page")).toBe(true);
+  await settle();
+  expect(rightSidebar()[0]).toMatchObject({ name });
 });

@@ -134,7 +134,7 @@ async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where
     return true;
   }
   if (where === "background" && !isGuideRouteName(name)) {
-    focusedRouter().openInNewTab({ kind: "page", name, pageKind, pendingWritten: true });
+    focusedRouter().openInNewTab({ kind: "written", text: name });
     return true;
   }
   if (where === "here" && focusedRouter().reusePendingFavorite(name)) return true;

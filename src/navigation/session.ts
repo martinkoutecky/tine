@@ -200,6 +200,11 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
       ...(o.page !== undefined ? { page: Number(o.page) } : {}),
       ...(o.scale !== undefined ? { scale: Number(o.scale) } : {}) };
   }
+  if (o.kind === "written") {
+    if (typeof o.text !== "string" || !o.text.trim() || o.text.length > 4096 || isGuideRouteName(o.text)
+      || o.path !== undefined || o.block !== undefined || o.blockPos !== undefined) return null;
+    return { kind: "written", text: o.text };
+  }
   if (o.kind !== "page" || typeof o.name !== "string" || o.name.length > 4096
     || (o.pageKind !== "journal" && o.pageKind !== "page")) return null;
   if (o.path !== undefined && (typeof o.path !== "string" || o.path.length > 4096)) return null;
@@ -208,8 +213,6 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.blockPos !== undefined && !blockPos) return null;
   return {
     kind: "page", name: o.name, pageKind: o.pageKind,
-    ...(o.pendingWritten === true && !o.path && !o.block && !blockPos && !isGuideRouteName(o.name)
-      ? { pendingWritten: true as const } : {}),
     ...(o.path ? { path: o.path } : {}),
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),

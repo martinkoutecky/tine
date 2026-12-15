@@ -530,8 +530,8 @@ export function PageView(): JSX.Element {
             recordFeedReason("route-unpublished");
             throw feedError ?? new Error("Journal feed read failed.");
           }
-        } else if (r.pendingWritten) {
-          await admitWrittenRoute(r.name, owned, (selected, admitted) => {
+        } else if (r.kind === "written") {
+          await admitWrittenRoute(r.text, owned, (selected, admitted) => {
             if (admitted) promoting = selected;
             try { router.replaceActiveRoute(selected); }
             finally { promoting = undefined; }
@@ -788,7 +788,7 @@ export function PageView(): JSX.Element {
   const pagesToRender = () => {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
-    if (r.kind !== "page" || r.pendingWritten) return [];
+    if (r.kind !== "page") return [];
     const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];
