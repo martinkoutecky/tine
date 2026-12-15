@@ -5,7 +5,7 @@ import { commentFromEditor } from "../comments";
 import { copyBlockLink } from "../components/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
 import type { CollapseSurfaceApi } from "../render";
-import type { RowHost } from "../render/block/embedRowHost";
+import { rowPosition, selectAtPosition } from "../render/block/embedRowHost";
 import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { indentKeyIntent } from "./keyIntent";
@@ -43,10 +43,10 @@ export type EditorCommandTarget = Omit<Parameters<typeof indentKeyIntent>[3], "s
 export function editorCommandTable(t: EditorCommandTarget): Record<string, () => boolean> {
   const editSurface = () => t.surface.startsWith("embed:") ? t.surface : null;
   // Where this row sits: a whole-block embed's root row stands for its host.
-  const position = (): RowHost => t.rowHost?.(t.id) ?? { id: t.id, scope: t.scope, surface: t.surface };
+  const position = () => rowPosition(t.rowHost, t.id, t.scope, t.surface);
   const publish = () => t.commit(t.text());
   const format = (edit: (text: string, s: EditorSelection) => Edit) => { t.edit(edit(t.text(), t.selection())); return true; };
-  const select = (pick: typeof selectBlock) => { publish(); const row = position(); pick(row.id, row.scope, row.surface); return true; };
+  const select = (pick: typeof selectBlock) => { publish(); selectAtPosition(position(), pick); return true; };
   const move = (dir: -1 | 1) => {
     const s = t.selection(), { id, scope } = position(), restore = t.restoreMoved(s), win = t.element().ownerDocument.defaultView!;
     publish();

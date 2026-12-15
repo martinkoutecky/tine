@@ -39,7 +39,7 @@ import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } f
 import { navigateJournalDown } from "../editor/journalNavigation";
 import { focusMountedEditor } from "../editor/surfaceFocus";
 import { pageByName, blockPageReadOnly, blockWritable, setRaw, makeOwnNumberedList, beginPageHeaderEdit, finishPageHeaderEdit, insertEditorOutline, outlineFits, pasteClipboardPayload, lookupOutlinePasteIds, isBlockMoving, orderedListMarker, depthOf, blockExternalId, pinPageWhileDrafting, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, type PasteIdLookup, node as docNode } from "../document";
-import { selectBlock, isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
+import { isSelected, registerOutlineBlankZone, takeTextPress, PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "../actions";
 import { pasteAsLinkEdit } from "../references";
 import { BlockBullet } from "./BlockBullet";
 import {
@@ -116,7 +116,7 @@ import {
 } from "../sheet";
 import { ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../contextMenuPolicy";
 import { followBlockSwipe } from "./blockSwipeWiring";
-import { bindRowHost, bindRowPosition, type RowHost } from "./block/embedRowHost";
+import { bindRowHost, bindRowPosition, rowPosition, selectAtPosition, type RowHost } from "./block/embedRowHost";
 import { beginEditGesture, dragId, dropInd } from "./blockGestures";
 import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
 import { bodyNeighbor, type PendingEdit } from "../document";
@@ -228,6 +228,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   };
   const embedRow = useContext(EmbedNavExitContext);
   const rowHost = () => embedRow?.rowHost(props.id) ?? null;
+  const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
   bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
   const collapsed = () => hostFolded(collapseSurface, props.id);
   const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
@@ -312,7 +313,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         };
       })()}
       data-block-id={props.id} data-author={storedAuthor() ?? undefined}
-      ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, () => rowHost() ?? { id: props.id, scope: outlineScope, surface: surfaceKey }); }}
+      ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
       data-sticky-parent={stickyParent() ? "" : undefined}
       data-block-ref={parserReady() ? blockExternalId(props.id, propertySession.identity(node().raw, fmt())) ?? props.id : undefined}
     >
@@ -325,8 +326,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           mainEl = el; registerOutlineBlankZone(el);
           // GH #501: touch swipes on the row while a touch input exists, following
           // it if it appears or goes away (src/actions/blockSwipe.ts).
-          followBlockSwipe(el, { get id() { return rowHost()?.id ?? props.id; }, get scope() { return rowHost() ? rowHost()!.scope : outlineScope; },
-            editorId: props.id, surface: rowHost()?.surface ?? surfaceKey, editing, readOnly: () => blockPageReadOnly(rowHost()?.id ?? props.id) });
+          followBlockSwipe(el, { position, editorId: props.id, editing, readOnly: blockPageReadOnly });
         }}
         classList={{
           // Heading level on the row so the bullet column can match the (taller)
@@ -348,7 +348,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           // GH #726: a nested result/embed row owns its menu (contextMenuPolicy).
           if (!ownsBlockContextMenu(e.target, mainEl) || !shouldOpenBlockContextMenu(e.target)) return;
           e.preventDefault();
-          openContextMenu(e.clientX, e.clientY, rowHost()?.id ?? props.id);
+          openContextMenu(e.clientX, e.clientY, position().id);
         }}
       >
         <Show when={!blockEmbedHost() && !bulletless()}>
@@ -364,7 +364,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
               </svg>
             </Show>
           </span>
-          <BlockBullet id={props.id} owner={rowHost()?.id ?? props.id} closed={collapsed() && hasFoldableBody()}
+          <BlockBullet id={props.id} owner={position().id} closed={collapsed() && hasFoldableBody()}
             order={orderMarker()} open={() => bulletOpen ? bulletOpen(props.id) : open(props.id)} />
         </div>
         </Show>
@@ -485,7 +485,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     surfaceKey.startsWith("ref:") || surfaceKey.startsWith("embed:") ? surfaceKey : null;
   const editSurface = () => surfaceKey.startsWith("embed:") ? surfaceKey : null;
   // Where this row sits: a whole-block embed's root row stands for its host (D-20261030-EMB).
-  const position = (): RowHost => embedNavExit?.rowHost(props.id) ?? { id: props.id, scope: outlineScope, surface: surfaceKey };
+  const position = () => rowPosition(embedNavExit?.rowHost, props.id, outlineScope, surfaceKey);
   const { viewPrev, viewNext } = marginNavigation(props.id, outlineScope, surfaceKey, () => pageFmt());
   let ref!: HTMLTextAreaElement;
   let pendingScrollAnchor: ReturnType<typeof captureEditorScrollAnchor> | undefined;
@@ -1416,7 +1416,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       if (revealed !== null) {
         ref.value = revealed; ref.setSelectionRange(revealed.length, revealed.length);
         ref.focus(); autosize();
-      } else { const selected = position(); selectBlock(selected.id, selected.scope, selected.surface); } // exit raw editing into block selection
+      } else selectAtPosition(position()); // exit raw editing into block selection
     }
   };
 
