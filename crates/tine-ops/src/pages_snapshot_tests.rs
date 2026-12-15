@@ -1428,6 +1428,10 @@ fn register_and_close(host: &PageHost, path: &str) -> String {
         .unwrap()
         .to_owned();
     host.close(session, id + 1, &key).unwrap();
+    assert!(
+        host.quiesce_for_tests(std::time::Duration::from_secs(10)),
+        "registered page did not close"
+    );
     key
 }
 

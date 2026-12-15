@@ -492,14 +492,26 @@ async function drawerMotionJourney(browser, platform) {
   await browser.$(drawerToggle("left")).click();
   await waitDrawer(browser, "left");
   const navigation = await browser.executeAsync((done) => {
-    [...document.querySelectorAll("#sidebar-favorites-list .nav-page")].find(row => row.textContent.includes("Fav Alpha")).click();
-    queueMicrotask(() => {
-      const panel = document.querySelector('[data-mobile-drawer-panel="left"]');
-      done({ title: document.querySelector("h1.page-title")?.textContent.trim(), closing: panel?.dataset.drawerMotion, animations: panel?.getAnimations().length, active: document.querySelector(".app-container").dataset.activeDrawer });
+    // Favorites confirm the file with the host. Sample the first closing
+    // mutation, before the next paint, even if the answer arrived via IPC.
+    const panel = document.querySelector('[data-mobile-drawer-panel="left"]');
+    const observer = new MutationObserver(() => {
+      if (panel.dataset.drawerMotion === "open" && panel.isConnected) return;
+      observer.disconnect();
+      clearTimeout(timeout);
+      done({ title: document.querySelector("h1.page-title")?.textContent.trim(), closing: panel.isConnected && panel.dataset.drawerMotion, animations: panel.getAnimations().length, active: document.querySelector(".app-container").dataset.activeDrawer });
     });
+    const timeout = setTimeout(() => {
+      observer.disconnect();
+      done({ error: "drawer never began closing" });
+    }, 4000);
+    observer.observe(panel, { attributes: true, attributeFilter: ["data-drawer-motion"] });
+    observer.observe(panel.parentNode, { childList: true });
+    [...document.querySelectorAll("#sidebar-favorites-list .nav-page")].find(row => row.textContent.includes("Fav Alpha")).click();
   });
   proof.motion.push({ platform, navigation });
-  assert(navigation.title !== "Swipe target" && navigation.closing === "closing" && navigation.animations > 0 && navigation.active === "", "page navigation waited for drawer motion", navigation);
+  assert(!navigation.error, "favorite navigation did not start drawer dismissal", navigation);
+  assert((navigation.title == null || navigation.title === "Fav Alpha") && navigation.closing === "closing" && navigation.animations > 0 && navigation.active === "", "page navigation waited for drawer motion", navigation);
   await browser.waitUntil(async () => (await currentPageTitle(browser)) === "Fav Alpha", { timeout: 8_000, timeoutMsg: "favorite navigation did not reach its destination" });
   note(`${platform}: both phone drawers slide in/out, scrim fades, departing content is inert and unmounts`);
   note(`${platform}: tapping a favorite navigates while the drawer is still sliding out`);
