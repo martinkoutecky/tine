@@ -20,7 +20,7 @@ import {
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
 import type { CollapseSurfaceApi } from "../render";
-import type { RowHost } from "../render/block/embedRowHost";
+import { rowPosition, type RowHost } from "../render/block/embedRowHost";
 import { hostFolded } from "../components/macroFold";
 import { isAnnotationBlock } from "./annotation";
 import { calcSource } from "./calc";
@@ -202,7 +202,7 @@ export function indentKeyIntent(out: boolean, raw: string, selection: EditorSele
     ctx.splice({ from: line.lineStart, to: line.lineStart + removed, insert: out ? "" : "  ", caret }, "input");
     return true;
   }
-  const { id, scope } = ctx.rowHost?.(ctx.id) ?? ctx;
+  const { id, scope } = rowPosition(ctx.rowHost, ctx.id, ctx.scope, ctx.surface ?? undefined);
   if (out ? scope?.forceExpandedRoot === node(id)?.parent : !gridNestedBlock(ctx.id, ctx.cell) && !scope?.navOnly && scope?.roots.includes(id)) return true;
   ctx.commit(raw);
   if (out) outdentBlock(id, selection, ctx.surface, ctx.id);

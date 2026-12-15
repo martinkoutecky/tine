@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachBlockSwipe, blockSwipeDisabledTarget, swipeDisabledByTags } from "./actions/blockSwipe";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta } from "./types";
+import { rowPosition } from "./render/block/embedRowHost";
 import { wireBlockSwipe } from "./render/blockSwipeWiring";
 import { outlineMaxDepth } from "./text/outline";
 import { initParser } from "./render/parse";
@@ -64,7 +65,7 @@ afterEach(() => {
   delete (globalThis as any).__TINE_E2E_TOUCH_GESTURES__;
 });
 const wire = (id: string, over: Partial<Parameters<typeof wireBlockSwipe>[1]> = {}) => {
-  const c = wireBlockSwipe(row, { id, scope: null, editing: () => false, readOnly: () => false, ...over });
+  const c = wireBlockSwipe(row, { position: () => rowPosition(undefined, id, null), editorId: id, editing: () => false, readOnly: () => false, ...over });
   cleanups.push(c);
   return c;
 };
@@ -172,7 +173,7 @@ describe("block swipe commands (real store)", () => {
     loadPage([blk("a", [blk("b"), blk("c")])]);
     const a = doc.pages[0].roots[0], c = doc.byId[a].children[1];
     let readOnly = true;
-    wire(c, { readOnly: () => readOnly, scope: { roots: [a], forceExpandedRoot: a } });
+    wire(c, { readOnly: () => readOnly, position: () => rowPosition(undefined, c, { roots: [a], forceExpandedRoot: a }) });
     fire(row, "touchstart", 200, 300, 0);
     fire(row, "touchmove", 260, 300, 20);
     expect(row.querySelector(".block-swipe-cue")).toBeNull();
@@ -198,7 +199,7 @@ describe("block swipe commands (real store)", () => {
   it("a result scope omitting the previous sibling hides indent", () => {
     loadPage([blk("a"), blk("b"), blk("c")]);
     const [a, , c] = doc.pages[0].roots;
-    wire(c, { scope: { roots: [a, c], navOnly: true } });
+    wire(c, { position: () => rowPosition(undefined, c, { roots: [a, c], navOnly: true }) });
     fire(row, "touchstart", 200, 300, 0);
     fire(row, "touchmove", 260, 300, 20);
     expect(row.querySelector(".block-swipe-cue")).toBeNull();
@@ -436,7 +437,7 @@ describe("user tag opt-out wired to the real store and graph meta", () => {
     const row2 = document.createElement("div"); row2.className = "block-main";
     const b2 = document.createElement("div"); b2.className = "ls-block"; b2.setAttribute("data-block-id", c);
     b2.appendChild(row2); document.body.appendChild(b2);
-    cleanups.push(wireBlockSwipe(row2, { id: c, scope: null, editing: () => false, readOnly: () => false }));
+    cleanups.push(wireBlockSwipe(row2, { position: () => rowPosition(undefined, c, null), editorId: c, editing: () => false, readOnly: () => false }));
     swipe(row2, 80, 0, row2);
     expect(shape()).toEqual([["a"], ["b #kanban", [["c"]]]]);
   });

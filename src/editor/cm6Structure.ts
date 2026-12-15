@@ -1,7 +1,6 @@
 import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, type PendingEdit } from "../document";
-import { selectBlock } from "../actions";
 import { editingId, startEditing, type EditorSelection as CaretSelection } from "../editorController";
 import { navigateJournalDown } from "./journalNavigation";
 import { isPermittedTabGesture, isTabLikeEvent } from "../actions";
@@ -9,7 +8,7 @@ import { editorCommandTable } from "./editorCommands";
 import type { Edit } from "../text";
 import type { EditorNavigationKey } from "../ctrlArrowAlias";
 import { type CollapseSurfaceApi } from "../render";
-import type { RowHost } from "../render/block/embedRowHost";
+import { rowPosition, selectAtPosition, type RowHost } from "../render/block/embedRowHost";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text";
 import { gridNestedBlock, gridEntry, openGridTarget, type SheetCellCtx, type StructuralWriters } from "../sheet";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
@@ -51,8 +50,7 @@ export function cm6Structure(ctx: StructureContext) {
   const navSurface = () => ctx.surface.startsWith("ref:") || ctx.surface.startsWith("embed:") ? ctx.surface : null;
   // Where this row sits: a whole-block embed's root row stands for its host
   // (D-20261030-EMB), as the textarea's `position()` in Block.tsx.
-  const position = (): { id: string; scope: OutlineScope | null; surface?: string } =>
-    ctx.embedExit?.rowHost?.(ctx.id) ?? { id: ctx.id, scope: ctx.scope, surface: ctx.surface };
+  const position = () => rowPosition(ctx.embedExit?.rowHost, ctx.id, ctx.scope, ctx.surface);
   const selection = (v: EditorView): CaretSelection => {
     const s = v.state.selection.main;
     return { start: s.from, end: s.to, direction: s.empty ? "none" : s.anchor > s.head ? "backward" : "forward", codeBodyStart: ctx.code() ?? undefined };
@@ -143,7 +141,7 @@ export function cm6Structure(ctx: StructureContext) {
         && deleteEmptyCodeKey(e, "", { id: ctx.id, scope: ctx.scope ?? null, surface: editSurface(), code: keyMode.code })) return true;
       return outlineKeyIntent(e, read, outlineKeys(v));
     }
-    if (plain && e.key === "Escape") { const selected = position(); selectBlock(selected.id, selected.scope, selected.surface); return true; }
+    if (plain && e.key === "Escape") { selectAtPosition(position()); return true; }
     if (plain && !e.shiftKey && s.empty) {
       const leave = cm6ArrowLeave(e.key, v);
       if (leave) {

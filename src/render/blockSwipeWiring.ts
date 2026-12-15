@@ -3,9 +3,9 @@ import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { block_reference_names } from "./wasm/lsdoc_wasm.js";
 import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable } from "../document";
-import { clearSelection, indentSelection, outdentSelection, selectBlock,
+import { clearSelection, indentSelection, outdentSelection,
   attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "../actions";
-import type { OutlineScope } from "../document";
+import { selectAtPosition, type RowPosition } from "./block/embedRowHost";
 import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "../editorCommandBridge";
 import { touchGestures } from "../inputCapability";
 import type { Format } from "./ast";
@@ -24,13 +24,11 @@ export function swipeRefNames(raw: string, format: Format): string[] {
 export interface BlockRowSwipeDeps {
   /** The block the row's position belongs to: a whole-block embed's root row
    *  stands for its host (D-20261030-EMB). */
-  id: string;
-  /** The block whose editor this row mounts, when it differs from `id`. */
-  editorId?: string;
-  scope: OutlineScope | null | undefined;
-  surface?: string;
+  position(): RowPosition;
+  /** The block whose editor this row mounts. */
+  editorId: string;
   editing(): boolean;
-  readOnly(): boolean;
+  readOnly(id: string): boolean;
 }
 
 /** The block-row swipe for the current owner, following the input capability:
@@ -77,35 +75,37 @@ export function wireBlockSwipe(row: HTMLElement, deps: BlockRowSwipeDeps): () =>
       ),
     editing: deps.editing,
     cueAllowed(action) {
-      if (deps.readOnly()) return false;
-      const block = docNode(deps.id);
+      const { id, scope } = deps.position();
+      if (deps.readOnly(id)) return false;
+      const block = docNode(id);
       if (!block || !pageEditable(block.page)) return false;
-      if (deps.editing() && focusedEditorCommandBridge()?.blockId !== (deps.editorId ?? deps.id)) return false;
+      if (deps.editing() && focusedEditorCommandBridge()?.blockId !== deps.editorId) return false;
       if (action === "actions") return true;
-      if (threadRootOf(deps.id) !== null) return false;
-      if (action === "outdent") return block.parent !== null && deps.scope?.forceExpandedRoot !== block.parent;
+      if (threadRootOf(id) !== null) return false;
+      if (action === "outdent") return block.parent !== null && scope?.forceExpandedRoot !== block.parent;
       const siblings = block.parent === null ? pageRoots(block.page) : childIds(block.parent);
-      const index = siblings.indexOf(deps.id);
-      if (index <= 0 || (deps.scope && nextVisible(siblings[index - 1], deps.scope) === null)) return false;
-      return canIndentBlock(deps.id);
+      const index = siblings.indexOf(id);
+      if (index <= 0 || (scope && nextVisible(siblings[index - 1], scope) === null)) return false;
+      return canIndentBlock(id);
     },
     run(action: BlockSwipeAction, x: number, y: number) {
-      if (deps.readOnly()) return;
+      const position = deps.position();
+      if (deps.readOnly(position.id)) return;
       if (deps.editing()) {
-        if (focusedEditorCommandBridge()?.blockId !== (deps.editorId ?? deps.id)) return;
+        if (focusedEditorCommandBridge()?.blockId !== deps.editorId) return;
         if (action === "indent") dispatchFocusedEditorCommand("editor/indent");
         else if (action === "outdent") dispatchFocusedEditorCommand("editor/outdent");
         // The action menu from an editing row opens on the same block; the
         // editor stays as it is (the menu is a transient layer above it).
-        else openContextMenu(x, y, deps.id);
+        else openContextMenu(x, y, position.id);
         return;
       }
       if (action === "actions") {
-        selectBlock(deps.id, deps.scope ?? null, deps.surface);
-        openContextMenu(x, y, deps.id);
+        selectAtPosition(position);
+        openContextMenu(x, y, position.id);
         return;
       }
-      selectBlock(deps.id, deps.scope ?? null, deps.surface);
+      selectAtPosition(position);
       if (action === "indent") indentSelection();
       else outdentSelection();
       clearSelection();
