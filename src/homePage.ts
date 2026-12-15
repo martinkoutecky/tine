@@ -12,7 +12,7 @@ import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { graphOwner, readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { current, open } from "./navigation";
+import { current, open, allPaneIds, focusedPaneId, paneRouter } from "./navigation";
 import { pushToast } from "./toasts";
 
 /** Configured home page name, trimmed (the backend keeps the config value
@@ -94,10 +94,12 @@ export function goHome(): void {
 
 /** A missing Home never proposes a new page. */
 export async function openHomeBackground(name: string) {
-  const owner = graphOwner();
+  const pane = focusedPaneId();
+  const router = current();
+  const owner = graphOwner(() => allPaneIds().includes(pane) && paneRouter(pane) === router);
   try {
     const read = await readOwned(owner, backend().getPage(name));
-    if (read.kind === "current" && read.value) open(file(read.value.id, read.value.name, read.value.kind), "background");
+    if (read.kind === "current" && read.value) open(file(read.value.id, read.value.name, read.value.kind), "background", { backgroundRouter: router });
   } catch (error) {
     if (owner()) pushToast(msg("home-page-couldn-t-open-the-home-page", { name, error: String(error) }), "error");
   }

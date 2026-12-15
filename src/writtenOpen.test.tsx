@@ -1,3 +1,8 @@
+import { openHomeBackground } from "./homePage";
+import { closePane, focusPane } from "./navigation";
+import { openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
+import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches } from "./inpageFind";
+
 import { setActiveLocale } from "./i18n";
 import { openJournalDay } from "./navigation/journalsNavigation";
 import { InlineText, PageRef } from "./render/inline";
@@ -1246,4 +1251,83 @@ it("Shift retains focus through immediate admission", async () => {
   await settle();
   expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
   expect(document.activeElement).toBe(root.querySelector(".rs-item-toggle"));
+});
+it("Find excludes a cached page until its written card admits it", async () => {
+  const { api, root } = await fixture("Foo");
+  const releasePin = pinPageNearViewport(() => "Foo");
+  cleanup.push(releasePin);
+  loadRoutedPage((await api.getPage("Foo"))!);
+  const release = holdNextRead(api);
+  try {
+    openWrittenSidebar("Foo");
+    await settle();
+    expect(pageByName("Foo")).toBeTruthy();
+    expect(root.querySelector(".rs-item [data-block-id]")).toBeNull();
+    openInPageFind();
+    setInPageFindQuery("Old body");
+    await settle();
+    expect(inPageFindMatches()).toHaveLength(0);
+    release();
+    await settle();
+    expect(root.querySelector(".rs-item [data-block-id]")).toBeTruthy();
+    await vi.waitFor(() => expect(inPageFindMatches()).toHaveLength(1));
+  } finally { release(); closeInPageFind(); }
+});
+
+it.each(["selected", "written", "moved", "drag-pending", "expand-all", "restore"])("late alias respects a newer %s card", async kind => {
+  const { api } = await fixture("Al");
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  vi.mocked(api.getPage).mockImplementation(async (...args) => {
+    const value = await read(...args);
+    if (args[0] === "Al") await wait;
+    return value;
+  });
+  try {
+    openWrittenSidebar("Al");
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    if (kind === "written") openWrittenSidebar("Owner");
+    else openPageInSidebar("Owner", "page", "pages/Owner.md");
+    await settle();
+    expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
+    expect(rightSidebar()[1]).toMatchObject({ name: "Al", written: true });
+    setRightSidebarItemCollapsed(0, true);
+    if (kind === "moved") moveRightSidebarItem(0, 1);
+    if (kind === "drag-pending") moveRightSidebarItem(1, 0);
+    if (kind === "expand-all" || kind === "restore") {
+      moveRightSidebarItem(0, 1);
+      if (kind === "restore") restoreHistorySidebarContext(captureHistorySidebarContext());
+      else setAllRightSidebarItemsCollapsed(false);
+    }
+    await settle();
+    expect(rightSidebar().some(item => item.kind === "page" && item.written)).toBe(true);
+  } finally { release(); }
+  await settle();
+  expect(rightSidebar()).toHaveLength(1);
+  expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md", collapsed: kind !== "expand-all" });
+});
+
+it.each([false, true])("background Home keeps its pane, closed %s", async closed => {
+  const { api } = await fixture("Al");
+  const main = current();
+  const other = splitPane("main", "row", { focusNew: true })!;
+  await settle();
+  const source = paneRouter(other);
+  expect(current()).toBe(source);
+  const before = main.tabs().length, n = source.tabs().length;
+  const release = holdNextRead(api);
+  const request = openHomeBackground("Al");
+  if (closed) closePane(other);
+  else focusPane("main");
+  release();
+  await request;
+  await settle();
+  expect(current()).toBe(main);
+  expect(main.tabs()).toHaveLength(before);
+  if (!closed) {
+    expect(source.tabs()).toHaveLength(n + 1);
+    expect(source.tabs().at(-1)!.history).toMatchObject([{ path: "pages/Owner.md" }]);
+  }
 });

@@ -50,6 +50,8 @@ type ViewRoute = Extract<Route, { kind: "journals" | "conflicts" | "all-pages" |
 interface OpenOptions {
   /** The pane router a site's "here" and "tab" use; the focused pane when absent. */
   router?: PaneRouter;
+  /** Focus at the background gesture, when admission waits for a host read. */
+  backgroundRouter?: PaneRouter;
   /** The pane an other-pane open is taken from; the focused pane when absent. */
   source?: string;
   /** Spelling behind a rendered link, before display resolution. Only for a written page reference. */
@@ -101,7 +103,8 @@ function open(target: ViewRoute, where?: Exclude<Where, "sidebar">, opts?: OpenO
 function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where = "here", opts: OpenOptions = {}): void | Promise<boolean> {
   if (typeof target !== "string" && "favorite" in target) return openFavorite(target, where);
   // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
-  const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
+  const router = () => (where === "here" || where === "tab") && opts.router ||
+    where === "background" && opts.backgroundRouter || focusedRouter();
   if (typeof target !== "string" && !("name" in target)) {
     if (where === "here") router().openRoute(target, opts);
     else if (where === "pane") openRouteInOtherPane(target, opts.source);

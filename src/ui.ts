@@ -488,7 +488,7 @@ export function applySidebarSession(s: SidebarSessionState) {
     && rightSidebarOpen()
     && !sameSidebarItems(rightSidebar(), items)
     && prepareRightSidebarMountedSurfaces();
-  if (items) setRightSidebarRaw(items);
+  if (items) setRightSidebarRaw(rankCards(items, true));
   // Session restoration is also a whole-panel close path, but must not schedule
   // another session save. Keep it on the same visibility boundary as scrim,
   // Escape, Back, toolbar, and explicit close instead of writing the signal.
@@ -785,7 +785,21 @@ function validSidebarItem(i: unknown): i is SidebarItem {
   if (o.kind === "query") return validSidebarQuery(o);
   return false;
 }
-const [rightSidebar, setRightSidebarRaw] = createSignal(pref("rightSidebarItems").filter(validSidebarItem));
+// Opening or toggling one card sets priority. Bulk disclosure, history and drag order
+// keep it. A fresh session starts from stack order, newest first.
+const sidebarOrder = new WeakMap<SidebarItem, number>();
+let sidebarSequence = 0;
+function rankCards(items: SidebarItem[], restored = false) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (restored || !sidebarOrder.has(items[i])) sidebarOrder.set(items[i], ++sidebarSequence);
+  }
+  return items;
+}
+function copyCard(item: SidebarItem, copy: SidebarItem = { ...item }) {
+  sidebarOrder.set(copy, sidebarOrder.get(item) ?? 0);
+  return copy;
+}
+const [rightSidebar, setRightSidebarRaw] = createSignal(rankCards(pref("rightSidebarItems").filter(validSidebarItem)));
 export { rightSidebar };
 export const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ key: string }>();
 function focusOpenedSidebarItem() {
@@ -869,7 +883,7 @@ export function setRightSidebar(items: SidebarItem[]) {
   if (rightSidebarOpen() && rightSidebar().length > 0 && items.length === 0) {
     prepareRightSidebarMountedSurfaces();
   }
-  setRightSidebarRaw(items);
+  setRightSidebarRaw(rankCards(items));
   setPref("rightSidebarItems", items.map(persistedCard));
   scheduleSessionSave();
 }
@@ -878,11 +892,11 @@ export function setRightSidebar(items: SidebarItem[]) {
  * `src/main/frontend/modules/editor/undo_redo.cljs:261-272`
  * (OG commit 6e7afa8eb). */
 export function captureHistorySidebarContext(): HistorySidebarContext {
-  return { open: rightSidebarOpen(), items: rightSidebar().map((item) => ({ ...item })) };
+  return { open: rightSidebarOpen(), items: rightSidebar().map(item => copyCard(item)) };
 }
 
 export function restoreHistorySidebarContext(context: HistorySidebarContext) {
-  const items = context.items.filter(validSidebarItem).map((item) => ({ ...item }));
+  const items = context.items.filter(validSidebarItem).map(item => copyCard(item));
   setRightSidebar(items);
   setRightSidebarOpen(context.open);
 }
@@ -908,18 +922,32 @@ export function openPageInSidebar(
   focusOpenedSidebarItem();
 }
 
+function conflicts(item: SidebarItem, card: SidebarPage) {
+  if (item.pageKind !== card.pageKind) return false;
+  return item.kind === "page" ? !item.written && item.name === card.name
+    : item.page === card.name && item.path !== card.path;
+}
+
+/** Check before the read can change the working set, including on retries. */
+export function claimSidebarSlot(pending: SidebarPage, card: SidebarPage): boolean {
+  const items = rightSidebar();
+  if (!items.includes(pending)) return false;
+  const order = sidebarOrder.get(pending) ?? 0;
+  if (!items.some(i => (sidebarOrder.get(i) ?? 0) > order && conflicts(i, card))) return true;
+  setRightSidebar(items.filter(i => i !== pending));
+  return false;
+}
+
 /** One name slot across page, block and query cards. Promotion replaces
  * only the pending card, without jumping ahead of more recent gestures. */
 export function placeSidebarPage(card: SidebarPage, pending?: SidebarPage) {
   const items = rightSidebar();
   if (pending && !items.includes(pending)) return;
-  const { name, pageKind, path } = card;
-  const compatible = items.filter(item => {
-    if (item === pending) return true;
-    if (item.kind === "page") return item.written || item.name !== name || item.pageKind !== pageKind;
-    return item.page !== name || item.pageKind !== pageKind || item.path === path;
-  });
-  if (pending) setRightSidebar(compatible.map(i => i === pending ? card : i));
+  const { name, pageKind } = card;
+  const compatible = items.filter(item => item === pending || !conflicts(item, card));
+  if (pending) {
+    setRightSidebar(compatible.map(i => i === pending ? copyCard(pending, card) : i));
+  }
   else {
     const existing = items.some(i => i.kind === "page" && !i.written && i.name === name && i.pageKind === pageKind);
     setRightSidebar([existing ? { ...card, collapsed: false } : card, ...compatible]);
@@ -992,7 +1020,7 @@ export function setRightSidebarItemCollapsed(idx: number, collapsed: boolean) {
   setRightSidebar(rightSidebar().map((item, i) => i === idx ? { ...item, collapsed } : item));
 }
 export function setAllRightSidebarItemsCollapsed(collapsed: boolean) {
-  setRightSidebar(rightSidebar().map((item) => ({ ...item, collapsed })));
+  setRightSidebar(rightSidebar().map(item => copyCard(item, { ...item, collapsed })));
 }
 export function closeRightSidebarItem(idx: number) {
   setRightSidebar(rightSidebar().filter((_, i) => i !== idx));
@@ -1008,7 +1036,7 @@ export function closeOtherRightSidebarItems(idx: number) {
 /** Collapse every item except `idx`, which is left as it is (GH #462; og-1.0.0
  *  state.cljs `sidebar-block-collapse-rest!`). */
 export function collapseOtherRightSidebarItems(idx: number) {
-  setRightSidebar(rightSidebar().map((item, i) => i === idx ? item : { ...item, collapsed: true }));
+  setRightSidebar(rightSidebar().map((item, i) => i === idx ? item : copyCard(item, { ...item, collapsed: true })));
 }
 /** Move a right-sidebar item to a new position (GH #211 drag-reorder). Order
  *  persists through the same setRightSidebar owner (localStorage + session). */
