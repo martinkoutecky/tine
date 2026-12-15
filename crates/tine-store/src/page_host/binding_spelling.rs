@@ -77,7 +77,7 @@ impl PageHost {
         // entry move or ordinary content operation can change live state.
         // This also checks clean input and every expected page, even when
         // no recovery copy is needed. Content still gets full admission.
-        self.retain_spelling_bytes(&op, copies)?;
+        self.retain_spelling_bytes(&op, copies, destinations)?;
         // The scope was checked before the first entry effect. Later typing
         // is a later edit; content admission still checks every expected page.
         op.inputs = None;
@@ -131,6 +131,7 @@ impl PageHost {
         &self,
         op: &HostOp,
         copies: Vec<(PageId, Arc<[u8]>)>,
+        destinations: BTreeSet<PageId>,
     ) -> Result<(), ApplyRefusal> {
         let pages: Vec<_> = op.pages.iter().map(|(p, ..)| p.clone()).collect();
         if op.policy == Input::Flush {
@@ -175,7 +176,9 @@ impl PageHost {
             if !store.view_current(&view) {
                 return Wait::Ready(Err(ApplyRefusal::Changed));
             }
-            if let Some(why) = super::retained::unsent(host, &unsent, &participants) {
+            if let Some(why) =
+                super::retained::unsent(host, &unsent, &participants, destinations.iter())
+            {
                 return Wait::Ready(Err(why));
             }
             if let Some(key) = super::retained::unsaved(host, &keys).next() {

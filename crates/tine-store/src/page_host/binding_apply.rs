@@ -280,7 +280,9 @@ impl PageHost {
                 if !store.view_current(&view) {
                     return Wait::Ready(Err(ApplyRefusal::Changed));
                 }
-                if let Some(why) = retained::unsent(host, &unsent, &admission_pages) {
+                if let Some(why) =
+                    retained::unsent(host, &unsent, &admission_pages, std::iter::empty())
+                {
                     return Wait::Ready(Err(why));
                 }
                 {
