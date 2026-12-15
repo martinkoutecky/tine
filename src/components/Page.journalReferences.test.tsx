@@ -377,6 +377,17 @@ it("GH #710: fileless mentions render without writes and Upcoming is opt-in, kee
     await vi.waitFor(() => expect(entry.querySelector(".references-count")?.textContent).toBe("1"));
     expect(entry.querySelector(".ref-collapse.collapsed")).not.toBeNull();
     expect(bodyByDay).not.toHaveBeenCalled();
+    const router = currentRouter();
+    const before = router.activeId();
+    const count = router.tabs().length;
+    bodyByDay.mockClear();
+    entry.querySelector("a")!.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    await vi.waitFor(() => expect(router.tabs().length).toBe(count + 1));
+    expect(bodyByDay).toHaveBeenCalledWith(future.day);
+    expect(router.activeId()).toBe(before);
+    const pending = router.tabs().at(-1)!;
+    expect(pending.history[pending.pos]).toMatchObject({ kind: "page", day: future.day, path: future.id, proposed: true });
+    await router.closeTab(pending.id);
     entry.querySelector("a")!.click();
     await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ day: future.day, path: future.id, proposed: true }));
     // A direct today route also has the opted-in section, independently of

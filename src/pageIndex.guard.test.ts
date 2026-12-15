@@ -180,6 +180,9 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
 
 it("I-12/I-25: link existence reuses resolvedTarget (exemplar src/render/inline.tsx), never a second batch/cache", () => {
   const inline = readFileSync("src/render/inline.tsx", "utf8");
-  expect(inline).toContain('resolvedTarget(link().name, kind())?.kind === "absent"');
+  const missing = inline.slice(inline.indexOf("const missing = () => {"), inline.indexOf("const followTo ="));
+  expect(missing).toContain(`const { name, kind } = link();
+    return resolvedTarget(name, kind)?.kind === "absent";`);
+  expect(missing.match(/\blink\(\)/g)).toHaveLength(1);
   expect(nameAnswererViolations("src/render/inline.tsx", "backend().pageExistsBatch(names); backend().pageInventory();")).toHaveLength(2);
 });

@@ -773,3 +773,24 @@ it("keeps each spelling in its tab title until activation, including after reope
   await settle();
   expect(current().route()).toMatchObject({ path: "pages/Foo.md" });
 });
+
+it("keeps the complete parsed spelling of a nested link in the background", async () => {
+  const { api } = await fixture("Al");
+  const router = current();
+  const before = router.activeId();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const text = "[[a [[b]] c]]";
+  const dispose = render(() => <InlineText text={text} />, host);
+  cleanup.push(() => { dispose(); host.remove(); });
+  await settle();
+  const link = host.querySelector("a.page-ref")!;
+  expect(link).toBeTruthy();
+  vi.mocked(api.getPage).mockClear();
+  background(link);
+  await settle();
+  expect(router.activeId()).toBe(before);
+  expect(router.tabs()).toHaveLength(2);
+  expect(router.tabs().at(-1)!.history).toEqual([{ kind: "written", text }]);
+  expect(api.getPage).not.toHaveBeenCalled();
+});
