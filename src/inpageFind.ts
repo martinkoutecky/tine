@@ -788,8 +788,8 @@ function countedBody(root: HTMLElement, parts: TextPart[], text: string, hits: {
   const inside = new Set<Node>();
   for (const badge of badges) {
     if (inside.has(badge)) continue;
-    const walk = root.ownerDocument.createTreeWalker(badge);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) inside.add(n);
+    const badgeNodes = root.ownerDocument.createTreeWalker(badge);
+    for (let n = badgeNodes.nextNode(); n; n = badgeNodes.nextNode()) inside.add(n);
   }
   const removed = parts.filter(p => inside.has(p.node));
   let body = "", end = 0;
