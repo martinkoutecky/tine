@@ -19,7 +19,9 @@ it(rule + " for asset paths and MIME", () => {
 
 it(rule + " for permalink identity", () => {
   const code = source("src/publishedPermalink.ts");
-  expect(code, rule).toContain("pageLink(target.page)");
+  expect(code, rule).toContain("reads.publishedPage?.(target.page)");
+  expect(code, rule).toContain("file(page.path, page.name, page.kind)");
+  expect(code, rule).not.toContain("pageLink(");
   expect(code, rule).toContain("reads.resolveBlock(target.block)");
   expect(code, rule).not.toMatch(/blockRegions|identityFold|raw\.includes|toLowerCase\(\)/);
 });

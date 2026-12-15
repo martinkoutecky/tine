@@ -29,7 +29,7 @@ import { PageTypingTarget } from "./Page";
 import { UnlinkedReferences } from "../references";
 import { endEditForSurface } from "../editorController";
 import { FailureBoundary } from "./FailureBoundary";
-import { isHTMLElementNode, mainWindow } from "../windowRealm";
+import { documentOf, isHTMLElementNode, mainWindow } from "../windowRealm";
 import { rightSidebarFocusRequest } from "../ui";
 import { QueryMacro } from "../query/QueryMacro";
 import { openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
@@ -203,11 +203,12 @@ export function RightSidebar(): JSX.Element {
                 const key = surfaceKey(item);
                 ownSelectionSurface(key);
                 const collapse = (control: HTMLButtonElement) => {
-                  const keepFocus = mainWindow.document.activeElement === control;
+                  const doc = documentOf(control);
+                  const keepFocus = doc.activeElement === control;
                   const next = !item.collapsed;
                   if (next) prepareSurfaceForUnmount(key);
                   setRightSidebarItemCollapsed(i(), next);
-                  if (keepFocus) queueMicrotask(() => focusDisclosure(key, mainWindow.document));
+                  if (keepFocus) queueMicrotask(() => focusDisclosure(key, doc));
                 };
                 const close = () => {
                   prepareSurfaceForUnmount(key);
