@@ -1662,3 +1662,58 @@ fn a_file_arriving_or_returning_after_preflight_is_protected_until_saved() {
         });
     }
 }
+
+/// A case-only namespace move collapses its writes onto source keys.
+/// Window input at any exact destination still protects the whole move.
+#[test]
+fn namespace_checks_all_destination_drafts_before_the_first_entry_move() {
+    let (_temp, root, store) = b2_graph(&[
+        ("logseq/config.edn", B2_LOWBAR),
+        ("pages/m___a.md", "- first\n"),
+        ("pages/m___z.md", "- last\n"),
+    ]);
+    if root.join("pages/M___z.md").exists() {
+        return;
+    }
+    hosted(&store, |host| {
+        let missing = register_and_close(host, "pages/M.md");
+        let prior = register_and_close(host, "pages/Other.md");
+        host.respell_for_tests(
+            &prior,
+            &PageId::from("pages/Other.md"),
+            &PageId::from("pages/M___a.md"),
+        );
+        disk::write(root.join("pages/m.md"), "- [[m]]\n").unwrap();
+        store.plan_view().unwrap();
+        assert_eq!(open_key(host, "pages/m.md"), "pages/m.md");
+        let rename = |key| {
+            rename_page_as(
+                &store,
+                host,
+                "m",
+                "M",
+                None,
+                RenameChoice::Rename,
+                &[],
+                &[key],
+            )
+        };
+        for (draft, page) in [
+            (missing, "pages/M.md"),
+            ("pages/M___z.md".into(), "pages/M___z.md"),
+            (prior, "pages/M___a.md"),
+            ("pages/m.md".into(), "m"),
+        ] {
+            assert_unsaved(&root, page, || rename(draft));
+        }
+        rename("pages/m___Z.md".into()).unwrap();
+        for (suffix, body) in [
+            ("", "- [[M]]\n"),
+            ("___a", "- first\n"),
+            ("___z", "- last\n"),
+        ] {
+            assert!(!root.join(format!("pages/m{suffix}.md")).exists());
+            assert_eq!(text_at(&root, &format!("pages/M{suffix}.md")), body);
+        }
+    });
+}

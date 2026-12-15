@@ -95,26 +95,39 @@ pub(in crate::page_host) fn unsaved<'a, F: HostIo>(
 
 /// At locked admission, protect each window key and its exact path. Two
 /// registered keys can spell the same entry after a case-only move.
-pub(in crate::page_host) fn unsent<F: HostIo>(
+pub(in crate::page_host) fn unsent<'a, F: HostIo>(
     host: &Host<F>,
     unsent: &BTreeSet<PageKey>,
     participants: &BTreeMap<PageKey, PageId>,
+    mut destinations: impl Iterator<Item = &'a PageId>,
 ) -> Option<ApplyRefusal> {
     if unsent.is_empty() {
         return None;
     }
     let spelled: BTreeSet<String> = unsent.iter().map(|key| host.fs.spelling(key)).collect();
-    participants.iter().find_map(|(key, page)| {
-        let spelling = host.fs.spelling(key);
-        (unsent.contains(key)
-            || unsent.contains(page.as_str())
-            || spelled.contains(page.as_str())
-            || spelled.contains(&spelling))
-        .then(|| ApplyRefusal::Unsaved {
-            participant: page.clone(),
-            spelling: PageId::from(spelling),
+    let protected =
+        |page: &PageId| unsent.contains(page.as_str()) || spelled.contains(page.as_str());
+    participants
+        .iter()
+        .find_map(|(key, page)| {
+            let spelling = host.fs.spelling(key);
+            (unsent.contains(key) || protected(page) || spelled.contains(&spelling)).then(|| {
+                ApplyRefusal::Unsaved {
+                    participant: page.clone(),
+                    spelling: PageId::from(spelling),
+                }
+            })
         })
-    })
+        .or_else(|| {
+            // A spelling move still owns its source key. The destination is an
+            // exact address, not a second registration for that same entry.
+            destinations
+                .find(|page| protected(page))
+                .map(|page| ApplyRefusal::Unsaved {
+                    participant: page.clone(),
+                    spelling: page.clone(),
+                })
+        })
 }
 
 impl PageHost {
