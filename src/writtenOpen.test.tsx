@@ -27,7 +27,7 @@ import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./render/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
-import { written, writtenProposal } from "./routeTypes";
+import { writtenProposal } from "./routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
 import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
@@ -141,8 +141,9 @@ it("carries the selected file's day through Wasm and the requested day for a pro
   expect(index.resolve_written("Journal Alias")).toEqual(["day:20261104", true, journal, title, "journal", 20261104]);
   expect(index.resolve_written("Briefing")).toEqual(["page:briefing", true, "journals/Briefing.md", "Briefing", "journal", null]);
   expect(index.resolve_written("2026-11-07")).toEqual(["page:owner", true, "pages/Owner.md", "Owner", "page", null]);
-  expect(written("2026-11-08")?.target).toMatchObject({ day: 20261108, path: "journals/2026_11_08.md", proposed: true });
-  expect(written("Missing")?.target).toEqual({ name: "Missing", pageKind: "page" });
+  expect(index.resolve_written("2026-11-08")).toMatchObject(["day:20261108", false, "journals/2026_11_08.md", expect.any(String), "journal", 20261108]);
+  expect(writtenProposal((await api.writtenProposal("2026-11-08"))!)).toMatchObject({ day: 20261108, path: "journals/2026_11_08.md", proposed: true });
+  expect(writtenProposal((await api.writtenProposal("Missing"))!)).toEqual({ name: "Missing", pageKind: "page" });
 });
 
 it("drops a click when the window changes graph before the answer", async () => {
@@ -157,7 +158,7 @@ it("drops a click when the window changes graph before the answer", async () => 
 
 it("asks the host before the window has claims, even with crossed dates", async () => {
   const { row } = await fixture("2026_04_11", { crossed: true, cold: true });
-  expect(written("2026_04_11")).toBeUndefined();
+  expect(resolveName("2026_04_11", "journal")).toEqual({ kind: "unknown" });
   row.click();
   await settle();
   expect(current().route()).toMatchObject({ path: journal });
@@ -295,6 +296,24 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     const mounted = await fixture(...args);
     return surface === "Favorite" ? mounted : { ...mounted, row: await writtenLink(args[0]) };
   }
+
+  it("rechecks the proposed page once on a clean miss", async () => {
+    const { api, row } = await mountRequest("Missing");
+    background(row);
+    await settle();
+    vi.mocked(api.getPage).mockClear();
+    vi.mocked(api.writtenProposal).mockClear();
+    vi.mocked(api.pageInventory).mockClear();
+    vi.mocked(api.nameSnapshot!).mockClear();
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect(current().route()).toMatchObject({ kind: "page", name: "Missing" });
+    expect(vi.mocked(api.getPage).mock.calls).toEqual([["Missing"], ["Missing", "page"]]);
+    expect(api.writtenProposal).toHaveBeenCalledTimes(1);
+    expect(api.pageInventory).not.toHaveBeenCalled();
+    expect(api.nameSnapshot).not.toHaveBeenCalled();
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+  });
 
   it("refuses a blank when a file appears between the miss and proposal", async () => {
     const { api, disk, row, root } = await mountRequest("Missing");
@@ -598,7 +617,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("Wrong body");
   });
 
-  it("refuses a persistent disagreement after one snapshot and inventory refresh", async () => {
+  it("refuses a persistent disagreement after one proposal and inventory refresh", async () => {
     const { row, disk, api, root } = await mountRequest("Al");
     background(row);
     const old = await api.pageInventory();
@@ -922,14 +941,20 @@ it.each(["other", "active", "return"])("a day open follows only its original vis
 });
 it("proposes the same unclaimed name and day as the current snapshot under crossed formats", async () => {
   const { api } = await fixture("Foo", { crossed: true, noApril: true, absent: true });
+  const index = new NameIndex(1n);
+  cleanup.push(() => index.free());
+  expect(index.load(await api.nameSnapshot!())).toBe(1);
   for (const name of ["Foo", "Al", " Missing ", "2026_11_04"]) {
-    const held = written(name)!;
+    const [, existing, path, title, pageKind, day] = index.resolve_written(name)!;
     const proposal = await api.writtenProposal(name);
-    if (held.existing) expect(proposal).toBeNull();
-    else expect(writtenProposal(proposal!)).toEqual(held.target);
+    if (existing) expect(proposal).toBeNull();
+    else {
+      const expected = day === null ? { name: title, pageKind } : { name: title, pageKind, day, path, proposed: true };
+      expect(writtenProposal(proposal!)).toEqual(expected);
+    }
   }
-  expect(written("2026_11_04")?.target).toMatchObject({ day: 20260411, path: "journals/2026_04_11.md", proposed: true });
-  expect(written(" Missing ")?.target).toEqual({ name: "Missing", pageKind: "page" });
+  expect(writtenProposal((await api.writtenProposal("2026_11_04"))!)).toMatchObject({ day: 20260411, path: "journals/2026_04_11.md", proposed: true });
+  expect(writtenProposal((await api.writtenProposal(" Missing "))!)).toEqual({ name: "Missing", pageKind: "page" });
 });
 
 function holdNextRead(api: ReturnType<typeof backend>) {
