@@ -236,12 +236,15 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
   return path !== undefined && path === physicalPath(b);
 }
 
-type ReuseTarget = Route | { written: string } | { pdfFile: string } | { notesPage: string };
+type ReuseTarget = Route | { admitted: Route } | { written: string } | { pdfFile: string } | { notesPage: string };
 
 /** Find the first reusable current entry in strip order. Cost is O(tabs), with no I/O. */
 export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
   return tabs.find((tab) => {
     const route = tabRoute(tab);
+    // A window inventory can still point another name at this file after
+    // an external retitle. Reuse must preserve the exact host answer.
+    if ("admitted" in target) return sameRoute(route, target.admitted);
     if ("written" in target) return route.kind === "written" && route.text === target.written;
     if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
     if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
@@ -545,11 +548,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // replacing the pinned view. Zoom (zoomToBlock) navigates in place, so it doesn't
   // pass `sticky`. Programmatic resets (graph switch, post-delete) pass `inPlace`
   // to force the active tab regardless of pin or reuse.
-  function navigate(r: Route, opts: { sticky?: boolean } = {}) {
+  function navigate(r: Route, opts: { sticky?: boolean; admitted?: boolean } = {}) {
     if (navigationInterceptor(paneId, r, opts)) return;
     rememberScroll(); // capture where we are before leaving this entry
     const active = activeTab();
-    if (opts.sticky && reuse(r)) return;
+    if (opts.sticky && reuse(opts.admitted ? { admitted: r } : r)) return;
     if (sameRoute(tabRoute(active), r)) return;
     if (opts.sticky && active.pinned) {
       openInNewTab(r, true);
@@ -1094,7 +1097,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     openWrittenPage(r, admitted, where) {
       if (admitted) admitting = r;
       try {
-        if (where === "here") navigate(r, { sticky: true });
+        if (where === "here") navigate(r, { sticky: true, admitted: true });
         else {
           const source = route();
           replaceActiveRoute(r);

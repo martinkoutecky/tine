@@ -1505,3 +1505,43 @@ it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind =
     expect(current().route()).toMatchObject({ path: "pages/Owner.md" });
   } finally { release(); finish(); }
 });
+
+it.each(["link", "Favorite"])("a stale pathless tab cannot redirect a written %s to a replacement", async surface => {
+  const { api, root, row, disk } = await fixture("Bar");
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  const router = current();
+  router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);
+  const previous = router.tabs().at(-1)!;
+  await settle();
+  expect(router.tabRoute(previous)).toEqual({ kind: "page", name: "Foo", pageKind: "page" });
+  await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Desired body");
+  await disk.current().write("pages/Replacement.md", "title:: Foo\n\n- Replacement body");
+  const replacement = await api.getPageByPath("pages/Replacement.md");
+  expect((await api.getPage("Bar"))?.id).toBe("pages/Foo.md");
+  expect((await api.getPage("Foo"))?.id).toBe("pages/Replacement.md");
+  const click = surface === "link" ? await writtenLink("Bar") : row;
+  click.click();
+  await settle();
+  expect(router.route()).toMatchObject({ name: "Bar", path: "pages/Foo.md" });
+  await edit(root, "Desired body", "pages/Foo.md", api);
+  expect(await api.getPageByPath("pages/Replacement.md")).toEqual(replacement);
+});
+
+
+it("a matching physical tab still wins over a stale name tab", async () => {
+  const { root, row, disk } = await fixture("Bar");
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  const router = current();
+  router.openInNewTab({ kind: "page", name: "Foo", pageKind: "page" }, false);
+  await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Desired body");
+  await disk.current().write("pages/Replacement.md", "title:: Foo\n\n- Replacement body");
+  router.openInNewTab({ kind: "page", name: "Bar", pageKind: "page", path: "pages/Foo.md" }, false);
+  const exact = router.tabs().at(-1)!;
+  await settle();
+  row.click();
+  await settle();
+  expect(router.activeId()).toBe(exact.id);
+  expect(root.textContent).toContain("Desired body");
+});
