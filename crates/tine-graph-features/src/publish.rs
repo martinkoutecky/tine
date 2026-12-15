@@ -40,13 +40,11 @@ fn page_keys<'a>(
     pages.map(|page| tine_names::page_key(&page.name)).collect()
 }
 
-/// The sheet blocks of the named pages (all pages when `None`), each with the
-/// data the app needs to compute it for a static export; bounded per
-/// `render_sheets` limits. A print (names, no scope) reads only the named pages
-/// (fresh) and resolves the rest by key from the published view: cost O(those
-/// pages + what they embed). Every other call reads one `selection_view` and
-/// copies its corpus; a query scope's publication boundary is resolved on that
-/// same view.
+/// Sheet inputs bounded by the `render_sheets` limits. Names select a print
+/// (Print or no scope) and cost O(named pages + what they embed), read fresh.
+/// Live and Query reject any name list, even empty, with `InvalidInput`.
+/// Without names, copy the corpus from one `selection_view` and resolve any
+/// publication boundary on that view.
 pub fn sheet_export_inputs(
     store: &Store,
     pages: Option<&[String]>,
@@ -64,7 +62,16 @@ pub fn sheet_export_inputs(
         }
         None => true,
     };
-    if let (Some(names), None | Some(SheetScope::Print { .. })) = (pages, scope) {
+    if let Some(names) = pages {
+        if matches!(
+            scope,
+            Some(SheetScope::Live { .. } | SheetScope::Query { .. })
+        ) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "names select a print",
+            ));
+        }
         // A print's sheets: the named pages only, read fresh as the print
         // reads them, with no graph-wide refresh or corpus (I-13, D-10).
         let Some((whole, mut corpus)) = crate::print::fresh_named_pages(store, names)? else {
@@ -73,7 +80,7 @@ pub fn sheet_export_inputs(
         crate::output_comments::project(&mut corpus.pages, include_comments);
         let mut graph = RenderGraph::for_pages(&corpus, &whole, store, None);
         graph.include_comments = include_comments;
-        return Ok(render::sheet_inputs(&corpus, pages, Some(&graph), None));
+        return Ok(render::sheet_inputs(&corpus, Some(&graph), None));
     }
     let whole = crate::publish_query::selection_view(store)?;
     let mut corpus = whole.corpus(None, true);
@@ -97,7 +104,6 @@ pub fn sheet_export_inputs(
     };
     Ok(render::sheet_inputs(
         &corpus,
-        pages,
         Some(&graph),
         published.as_ref(),
     ))

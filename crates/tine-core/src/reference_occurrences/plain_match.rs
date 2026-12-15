@@ -69,7 +69,7 @@ impl Needle {
         if name.is_empty() {
             return None;
         }
-        let folded: String = name.to_lowercase().nfc().collect();
+        let folded = tine_base::key_fold::fold_case(name);
         let first_requires_boundary = folded.chars().next().is_some_and(|ch| ch.is_alphanumeric());
         let last_requires_boundary = folded
             .chars()
@@ -424,9 +424,31 @@ pub(super) fn visit_plain_matches(
 }
 
 #[cfg(test)]
+#[path = "../../../tine-base/tests/support/fold_inputs.rs"]
+mod fold_inputs;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::reference_occurrences::{is_og_edge_alphanumeric, og_prefix_allows};
+
+    #[test]
+    fn atom_and_needle_preserve_their_distinct_boundaries() {
+        for text in fold_inputs::fold_inputs() {
+            let atom: String = text.trim().to_lowercase().nfc().collect();
+            assert_eq!(crate::query::atom::atom_key(&text), atom, "{text:?}");
+            let needle = (!text.is_empty()).then(|| text.to_lowercase().nfc().collect::<String>());
+            assert_eq!(Needle::new(&text).map(|n| n.folded), needle, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn highlight_seen_and_file_keys_keep_boundary_boms() {
+        use tine_names::{fold_file_name, page_key};
+        assert_ne!(page_key("hls__paper\u{feff}"), page_key("hls__paper"));
+        assert_ne!(page_key("\u{feff}Foo"), page_key("Foo"));
+        assert_ne!(fold_file_name("\u{feff}Foo.md"), fold_file_name("Foo.md"));
+    }
 
     // GH #623: the start-character pre-rejection must not change which spans
     // match. `reference_visit_plain_matches` is the matcher as it was before the
