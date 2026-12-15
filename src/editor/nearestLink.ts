@@ -18,6 +18,7 @@ export interface NearestLink {
   kind: NearestLinkKind;
   /** The dereferenced target: page name, tag name, block uuid, or the URL. */
   value: string;
+  file?: true;
   /** Offsets of the whole match in the source text. */
   start: number;
   end: number;
@@ -61,12 +62,12 @@ export function nearestLink(text: string, caret: number, options: { includeUrls?
 function collectCandidates(text: string, blocks: Block[], format: Format): NearestLink[] {
   const candidates: NearestLink[] = [];
   const cursor = utf8ToUtf16Cursor(text);
-  const consider = (inline: Inline, kind: NearestLinkKind, value: string) => {
+  const consider = (inline: Inline, kind: NearestLinkKind, value: string, file = false) => {
     const span = inline.span;
     if (!span || !value.trim()) return;
     const start = cursor(span[0]);
     const end = cursor(span[1]);
-    candidates.push({ kind, value: value.trim(), start, end });
+    candidates.push({ kind, value: value.trim(), start, end, ...(file ? { file: true as const } : {}) });
   };
   const inlines = (nodes: readonly Inline[]) => {
     for (const inline of nodes) {
@@ -75,7 +76,7 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
         const url = inline.url;
         if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
           const name = linkTargetName(url.type, url.v, inline.label ? inlineLabel(inline.label, "bare") : "", format === "org");
-          if (name) consider(inline, "page", name);
+          if (name) consider(inline, "page", name, url.type === "file");
         }
         else if (url.type === "block_ref") consider(inline, "block", url.v);
         else if (url.type === "complex") {

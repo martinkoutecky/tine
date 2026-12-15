@@ -92,10 +92,12 @@ function auxMiddle(el: HTMLElement) {
 
 describe("modified-click contract on internal links (GH #283)", () => {
   it("plain click navigates; Shift+click opens the right sidebar", async () => {
+    vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["Target Page", "pages/Target Page.md", null]);
     const { anchor, dispose } = mountPageRef();
     try {
       click(anchor());
-      expect(activeRouteName()).toBe("Target Page");
+      await vi.waitFor(() => expect(activeRouteName()).toBe("Target Page"));
       expect(rightSidebar()).toHaveLength(0);
 
       current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
@@ -124,11 +126,13 @@ describe("modified-click contract on internal links (GH #283)", () => {
   });
 
   it("combined modifiers (shift+ctrl) do not shadow anything — plain click semantics", async () => {
+    vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["Target Page", "pages/Target Page.md", null]);
     const { anchor, dispose } = mountPageRef();
     try {
       const before = tabsCount();
       click(anchor(), { shiftKey: true, ctrlKey: true });
-      expect(activeRouteName()).toBe("Target Page"); // navigated like a plain click
+      await vi.waitFor(() => expect(activeRouteName()).toBe("Target Page")); // navigated like a plain click
       expect(tabsCount()).toBe(before);
       expect(rightSidebar()).toHaveLength(0);
     } finally {
@@ -295,8 +299,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       click(anchor(), { altKey: true });
       expect(layoutPaneIds().length).toBe(2);
       const route = otherPaneRoute();
-      expect(route?.kind).toBe("page");
-      expect(route?.name).toBe("Target Page");
+      expect(route).toEqual({ kind: "written", text: "Target Page" });
       // The origin pane keeps its foreground: a copy, not a move.
       expect(activeRouteName()).toBe("Elsewhere");
       expect(tabsCount()).toBe(mainTabs);
@@ -347,11 +350,11 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       const mainTabs = tabsCount();
       click(anchor(), { altKey: true, ctrlKey: true });
       expect(layoutPaneIds().length).toBe(2);
-      expect(otherPaneRoute()?.name).toBe("Target Page");
+      expect(otherPaneRoute()).toEqual({ kind: "written", text: "Target Page" });
       expect(tabsCount()).toBe(mainTabs);
       // Shift+Alt also goes to the pane, never the sidebar.
       click(anchor(), { altKey: true, shiftKey: true });
-      expect(otherPaneRoute()?.name).toBe("Target Page");
+      expect(otherPaneRoute()).toEqual({ kind: "written", text: "Target Page" });
       expect(rightSidebar()).toHaveLength(0);
       expect(activeRouteName()).toBe("Elsewhere");
     } finally {
@@ -384,7 +387,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       current().openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
       click(row, { altKey: true });
       await vi.waitFor(() => expect(layoutPaneIds().length).toBe(2));
-      expect(otherPaneRoute()?.name).toBe("Fav One");
+      expect(otherPaneRoute()).toEqual({ kind: "written", text: "Fav One" });
       expect(activeRouteName()).toBe("Elsewhere");
       expect(rightSidebar()).toHaveLength(0);
     } finally {

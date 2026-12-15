@@ -15,7 +15,9 @@ export function focusedSurfaceOwner(...live: Owner[]): Owner {
   const router = current();
   const tabId = router.activeId();
   const intent = router.routeIntentRevision();
-  const startingRoute = { ...router.route() };
+  const route = router.route();
+  // Unadmitted requests compare by identity. A copy would be stale immediately.
+  const startingRoute = route.kind === "written" ? route : { ...route };
   return graphOwner(
     () => current() === router && router.activeId() === tabId
       && router.routeIntentRevision() === intent && sameRoute(router.route(), startingRoute),

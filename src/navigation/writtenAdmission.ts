@@ -1,16 +1,16 @@
 import { backend } from "../backend";
 import { admitRead, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport } from "../document";
 import { t } from "../i18n";
-import { pageTargetMatchesLoaded } from "../navigation";
+import { pageTargetMatchesLoaded } from "./router";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { ownerPath, refreshPageIndex, resolvedTarget } from "../pageIndex";
 import { file, writtenProposal, type Route } from "../routeTypes";
 
-/** An unopened tab holds the spelling, not a file. One host read, plus
+/** Resolve the spelling at admission. One host read, plus
  * one proposal read only on a miss. Never follow a retitled path. */
 export async function admitWrittenRoute(name: string, live: Owner,
   promote: (route: Extract<Route, { kind: "page" }>, admitted: boolean) => void,
-  retry: (page: string) => void) {
+  retry: (page: string, message: string) => void) {
   const owner = graphOwner(live);
   const claimed = () => ownerPath(resolvedTarget(name));
   await admitRead(owner, async () => {
@@ -36,8 +36,9 @@ export async function admitWrittenRoute(name: string, live: Owner,
     try {
       const refusal = loadRoutedPage(page);
       if (refusal) {
-        retry(refusal.page);
-        throw new Error(pageLoadRefusalMessage(refusal));
+        const message = pageLoadRefusalMessage(refusal);
+        retry(refusal.page, message);
+        throw new Error(message);
       }
       const selected = file(page.id, page.name, page.kind);
       if (!pageTargetMatchesLoaded(selected, loadedPage(page.name))) throw new Error(t("written-open-unavailable"));

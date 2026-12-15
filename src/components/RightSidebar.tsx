@@ -1,3 +1,4 @@
+import { admitWrittenRoute } from "../navigation/writtenAdmission";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";
@@ -6,7 +7,7 @@ import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext, o
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -16,7 +17,7 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../transientLay
 import { FloatingPortal } from "./FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "./MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";
-import { linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
+import { readJournalTarget, linkAuxClick, linkMouseDown, open as openAt, pageTargetMatchesLoaded, whereOf, type Where } from "../navigation";
 import { EmojiText } from "../render/emoji";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "../render/PageIcon";
@@ -68,12 +69,10 @@ function prepareSurfaceForUnmount(key: string) {
   endEditForSurface("sidebar-collapse", key);
 }
 
-function restoreDisclosureFocus(key: string) {
-  queueMicrotask(() => {
-    const surface = [...mainWindow.document.querySelectorAll<HTMLElement>("[data-sidebar-surface]")]
-      .find((element) => element.dataset.sidebarSurface === key);
-    surface?.querySelector<HTMLButtonElement>("[data-right-sidebar-item-toggle]")?.focus();
-  });
+function focusDisclosure(key: string, doc: Document, preventScroll = false) {
+  const surface = [...doc.querySelectorAll<HTMLElement>("[data-sidebar-surface]")]
+    .find((element) => element.dataset.sidebarSurface === key);
+  surface?.querySelector<HTMLButtonElement>("[data-right-sidebar-item-toggle]")?.focus({ preventScroll });
 }
 
 /** Render open sidebar pages and blocks as live editable surfaces. Opening an
@@ -208,7 +207,7 @@ export function RightSidebar(): JSX.Element {
                   const next = !item.collapsed;
                   if (next) prepareSurfaceForUnmount(key);
                   setRightSidebarItemCollapsed(i(), next);
-                  if (keepFocus) restoreDisclosureFocus(key);
+                  if (keepFocus) queueMicrotask(() => focusDisclosure(key, mainWindow.document));
                 };
                 const close = () => {
                   prepareSurfaceForUnmount(key);
@@ -239,6 +238,7 @@ function useEnsurePage(
   target: () => PageTarget,
   enabled: () => boolean,
   followInventory = false,
+  promote?: (card: SidebarPage) => void,
 ) {
   const uid = createUniqueId();
   const [loadError, setLoadError] = createSignal<string | null>(null);
@@ -247,6 +247,7 @@ function useEnsurePage(
     !loaded.id && obsoleteJournalName(target);
   const page = () => {
     const selection = target();
+    if ("written" in selection && selection.written) return;
     const loaded = loadedPage(selection.name);
     if (!loaded || obsoletePlaceholder(selection, loaded)) return;
     if (followInventory) return pageTargetMatchesLoaded(selection, loaded) ? loaded : undefined;
@@ -265,14 +266,33 @@ function useEnsurePage(
     // only update the body, or two expanded cards can load over each other.
     const loaded = untrack(() => loadedPage(n));
     const matches = () => pageTargetMatchesLoaded(selection, loaded) && loaded && !obsoletePlaceholder(selection, loaded);
-    if (n && !(followInventory && !p ? matches() : untrack(matches))) {
+    const pending = "written" in selection && selection.written;
+    if (n && (pending || !(followInventory && !p ? matches() : untrack(matches)))) {
       let active = true;
       let stopWaiting: (() => void) | undefined;
       onCleanup(() => { active = false; stopWaiting?.(); });
-      void admitRead(graphOwner(() => active && epoch === graphEpoch()), () => p ? backend().getPageByPath(p) : backend().getPage(n, k), dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
+      const live = graphOwner(() => active && epoch === graphEpoch());
+      const wait = (page: string, message: string) => {
+        setLoadError(message);
+        stopWaiting = whenPageReplaceable(page, `sidebar:${uid}`, () => setRetry(count => count + 1));
+      };
+      const failed = () => {
+        if (live() && !stopWaiting) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
+      };
+      if (pending) {
+        if (!promote) return failed();
+        untrack(() => void admitWrittenRoute(n, live, promote, wait).catch(failed));
+        return;
+      }
+      const read = (): Promise<Parameters<typeof ensurePageLoaded>[0] | null> => {
+        if (selection.day !== undefined) return readJournalTarget(selection, live);
+        return p ? backend().getPageByPath(p) : backend().getPage(n, k);
+      };
+      void admitRead(live, read, dto => [n, ...(dto ? [dto.name] : [])], (dto) => {
           // Drop a load that resolved after a graph switch — otherwise it would
           // insert an old-graph page into the new graph's working set.
           if (!active || epoch !== graphEpoch()) return;
+          if (!dto && selection.day !== undefined) throw new Error(t("journal-selection-unavailable"));
           const pageDto = dto ?? pageForMissingTarget(selection);
           if (pageDto) {
             // Alias-map warmup usually canonicalizes before the item is created.
@@ -281,13 +301,10 @@ function useEnsurePage(
             if (!p && k === "page" && pageDto.name !== n) adoptResolvedPageName(n, pageDto.name);
             const refusal = ensurePageLoaded(pageDto);
             if (!refusal) return;
-            setLoadError(pageLoadRefusalMessage(refusal));
-            stopWaiting = whenPageReplaceable(refusal.page, `sidebar:${uid}`, () => setRetry((count) => count + 1));
+            wait(refusal.page, pageLoadRefusalMessage(refusal));
           }
         })
-        .catch(() => {
-          if (active && epoch === graphEpoch()) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
-        });
+        .catch(failed);
     }
   });
   return { page, loadError };
@@ -415,27 +432,34 @@ function PageItem(props: {
   onClose: () => void;
   row: Row;
 }): JSX.Element {
+  let toggle: HTMLButtonElement | undefined;
   const { page, loadError } = useEnsurePage(
     () => stored(props.item),
     () => !props.collapsed,
     true,
+    (card) => {
+      const doc = toggle?.ownerDocument;
+      const focused = doc && doc.activeElement === toggle;
+      placeSidebarPage(card, props.item);
+      if (focused) focusDisclosure(surfaceKey(card), doc, true);
+    },
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
   return (
     <div class="rs-item" data-sidebar-surface={props.surfaceKey} data-row-index={props.row.index} classList={{ collapsed: props.collapsed, "row-drop-before": props.row.before(), "row-drop-after": props.row.after() }}>
       <div class="rs-item-head" onPointerDown={(event) => startRowDrag(props.row.index, event)}>
-        <button class="rs-item-toggle" type="button" aria-label={props.collapsed ? t("right-sidebar-expand-sidebar-item") : t("right-sidebar-collapse-sidebar-item")} aria-expanded={!props.collapsed} aria-controls={bodyId} data-right-sidebar-item-toggle onClick={(event) => props.onToggle(event.currentTarget)}>
+        <button ref={toggle} class="rs-item-toggle" type="button" aria-label={props.collapsed ? t("right-sidebar-expand-sidebar-item") : t("right-sidebar-collapse-sidebar-item")} aria-expanded={!props.collapsed} aria-controls={bodyId} data-right-sidebar-item-toggle onClick={(event) => props.onToggle(event.currentTarget)}>
           <span aria-hidden="true">▸</span>
         </button>
         <a class="rs-item-title" onMouseDown={linkMouseDown} onClick={(e) => {
-          if (rowReorderClickSuppressed()) return;
+          if (props.item.written || rowReorderClickSuppressed()) return;
           // The shift destination (right sidebar) is meaningless for a title
           // already IN the sidebar, so it keeps the ordinary navigation.
           openAt(stored(props.item), whereOf(e, { allows: ["here", "background", "pane"] }));
-        }} onAuxClick={(e) => linkAuxClick(e, () => openAt(stored(props.item), "background"))}>
+        }} onAuxClick={(e) => linkAuxClick(e, () => { if (!props.item.written) openAt(stored(props.item), "background"); })}>
           <Show when={pageIcon(props.item.name)}>{icon => <><PageIcon value={icon()} name={props.item.name} />{" "}</>}</Show><EmojiText text={props.item.name} />
         </a>
-        <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item} collapsed={props.collapsed} onClose={props.onClose} />
+        <ItemActions index={props.row.index} surfaceKey={props.surfaceKey} page={props.item.written ? undefined : props.item} collapsed={props.collapsed} onClose={props.onClose} />
       </div>
       <Show when={!props.collapsed}>
         <Show when={page()} fallback={<div id={bodyId} class="rs-item-body rs-item-loading">{loadError() ?? ""}</div>}>

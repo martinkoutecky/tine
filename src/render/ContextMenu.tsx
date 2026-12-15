@@ -217,6 +217,7 @@ export function ContextMenu(): JSX.Element {
                     name={(page as { name: string }).name}
                     pageKind={(page as { pageKind: "journal" | "page" }).pageKind}
                     path={(page as { path?: string }).path}
+                    written={page.kind === "page" && page.written ? page.name : undefined}
                     fileActions={(page as { fileActions?: boolean }).fileActions ?? false}
                     x={page.x}
                     y={page.y}
@@ -776,6 +777,7 @@ function PageMenu(props: {
   name: string;
   pageKind: PageKind;
   path?: string;
+  written?: string;
   fileActions: boolean;
   x: number;
   y: number;
@@ -901,10 +903,10 @@ function PageMenu(props: {
       .catch(error => { if (owner()) pushToast(msg("delete-failed", { reason: String(error) }), "error"); });
   };
   const items: MenuAction[] = [
-    { id: "open", label: msg("context-menu-ui-open"), run: () => open(target()) },
-    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar") },
-    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background"); pushToast(msg("links-opened-in-new-tab")); } },
-    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow({ ...target(), kind: "page" }) }] : []),
+    { id: "open", label: msg("context-menu-ui-open"), run: () => open(target(), "here", { written: props.written }) },
+    { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar", { written: props.written }) },
+    { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background", { written: props.written }); pushToast(msg("links-opened-in-new-tab")); } },
+    ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow(props.written !== undefined ? { kind: "written", text: props.written } : { ...target(), kind: "page" }) }] : []),
     { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
     ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),

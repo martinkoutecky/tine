@@ -1,9 +1,10 @@
+import { setActiveLocale } from "./i18n";
 import { openJournalDay } from "./navigation/journalsNavigation";
 import { InlineText, PageRef } from "./render/inline";
 import { emptyPage, pinPageNearViewport, pinPageWhileDrafting } from "./document";
 import { invalidatePageRead } from "./document/readAdmission";
 import { routeTitle } from "./navigation/router";
-import { splitPane, paneRouter } from "./navigation/panes";
+import { splitPane, paneRouter, layoutPaneIds } from "./navigation/panes";
 import { buildPersistedSession, parsePersistedSession } from "./navigation/session";
 import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
@@ -29,7 +30,7 @@ import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { written, writtenProposal } from "./routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
-import { recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
+import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
 
 const journal = "journals/2026_11_04.md";
 const title = "Nov 4th, 2026";
@@ -184,7 +185,7 @@ it.each([false, true])("opens and edits the moved Favorite with delayed claims, 
   expect(files.get(config)).toBe(original);
 });
 
-it.each([false, true])("keeps typed miss handling after Al disappears, fresh claims %s", async fresh => {
+it.each([false, true])("admits the new spelling after Al disappears, fresh claims %s", async fresh => {
   const { disk, row, api, saved, follow } = await fixture("Al");
   await disk.current().write("pages/Owner.md", "- Owner body");
   if (fresh) {
@@ -196,7 +197,7 @@ it.each([false, true])("keeps typed miss handling after Al disappears, fresh cla
   row.click();
   await settle();
   expect(api.getPage).toHaveBeenCalledWith("Al");
-  expect(current().route()).toMatchObject({ name: "Owner" });
+  expect(current().route()).toMatchObject({ name: "Al" });
   expect(saved).not.toHaveBeenCalled();
   expect(follow).not.toHaveBeenCalled();
 });
@@ -567,11 +568,17 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     for (let i = 0; i < 80; i++) expect(pageByName("Held " + i)).toBeDefined();
   });
 
-  it.each([false, true])("retries admission and edits the moved file after a draft releases the old slot (close other %s)", async closeOther => {
+  it.each([
+    [false, "en", "Finish or save that edit first"],
+    [true, "en", "Finish or save that edit first"],
+    [true, "zh-CN", "请先完成或保存该编辑"],
+    [true, "fa", "ابتدا آن ویرایش را تمام یا ذخیره کنید"],
+  ] as const)("retries admission and edits the moved file after a draft releases the old slot (close other %s, %s)", async (closeOther, language, instruction) => {
     const { row, root, disk, api } = await mountRequest("Foo");
     expect(loadRoutedPage((await api.getPageByPath("pages/Foo.md"))!)).toBeNull();
     const release = pinPageWhileDrafting(() => "Foo");
     try {
+      await setActiveLocale(language);
       const previous = current().activeId();
       background(row);
       await disk.current().write("pages/Moved.md", "title:: Foo\n\n- Moved body");
@@ -582,10 +589,10 @@ describe.each(["Favorite", "link"])("background %s", surface => {
       const message = root.querySelector(".page-load-error")!.textContent;
       expect(message).toContain("pages/Foo.md");
       expect(message).toContain("pages/Moved.md");
-      expect(message).toContain("Finish or save that edit first");
+      expect(message).toContain(instruction);
       if (closeOther) await current().closeTab(previous);
       expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
-    } finally { release(); }
+    } finally { release(); await setActiveLocale("en"); }
     await settle();
     await edit(root, "Moved body", "pages/Moved.md", api);
     expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("Wrong body");
@@ -923,4 +930,295 @@ it("proposes the same unclaimed name and day as the current snapshot under cross
   }
   expect(written("2026_11_04")?.target).toMatchObject({ day: 20260411, path: "journals/2026_04_11.md", proposed: true });
   expect(written(" Missing ")?.target).toEqual({ name: "Missing", pageKind: "page" });
+});
+
+function holdNextRead(api: ReturnType<typeof backend>) {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  vi.mocked(api.getPage).mockClear().mockImplementationOnce(async (...args) => {
+    const value = await read(...args);
+    await wait;
+    return value;
+  });
+  return release;
+}
+
+it.each(["link", "Favorite"])("immediate %s uses the current host owner after an unseen transfer", async surface => {
+  const { api, root, row, disk, follow } = await fixture("Al");
+  const click = surface === "link" ? await writtenLink("Al") : row;
+  await disk.current().write("pages/Owner.md", "- Retired body");
+  await disk.current().write("pages/Recipient.md", "alias:: Al\n\n- Recipient body");
+  vi.mocked(api.getPage).mockClear();
+  click.click();
+  await settle();
+  expect(root.textContent).not.toContain("Retired body");
+  expect(current().route()).toMatchObject({ name: "Recipient", path: "pages/Recipient.md" });
+  expect(follow).not.toHaveBeenCalled();
+  await edit(root, "Recipient body", "pages/Recipient.md", api);
+});
+
+it.each(["link", "Favorite"])("immediate %s cannot steal a newer visit", async surface => {
+  const { api, row, root } = await fixture("Al");
+  const click = surface === "link" ? await writtenLink("Al") : row;
+  const release = holdNextRead(api);
+  const r = current();
+  try {
+    click.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalled();
+    r.openInNewTab({ kind: "page", name: "Foo", path: "pages/Foo.md", pageKind: "page" }, true);
+    await settle();
+    expect(root.textContent).toContain("Old body");
+  } finally { release(); }
+  await settle();
+  expect(r.route()).toMatchObject({ name: "Foo", path: "pages/Foo.md" });
+  expect(root.textContent).toContain("Old body");
+  expect(api.pageSubmit).not.toHaveBeenCalled();
+});
+
+it.each(["link", "Favorite"])("removed alias on %s does not edit the former owner", async surface => {
+  const { api, root, row, disk } = await fixture("Al");
+  const click = surface === "link" ? await writtenLink("Al") : row;
+  await disk.current().write("pages/Owner.md", "- Retired body");
+  click.click();
+  await settle();
+  const before = current().route();
+  const body = root.querySelector(".page")!;
+  body.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
+  const editor = await vi.waitFor(() => {
+    const active = maybeEditorIn(body as HTMLElement);
+    expect(active).not.toBeNull();
+    return active!;
+  });
+  editor.input("Write through Al");
+  editor.element.blur();
+  expect(before).toMatchObject({ kind: "page", name: "Al" });
+  expect(await flushPage("Al")).toBe(true);
+  const former = await api.getPageByPath("pages/Owner.md");
+  const fresh = await api.getPageByPath("pages/Al.md");
+  expect(former?.blocks.map(b => b.raw)).toEqual(["Retired body"]);
+  expect(fresh?.blocks.map(b => b.raw)).toContain("Write through Al");
+});
+
+it.each(["link", "Favorite"])("Shift on %s opens a pending drawer and edits only the confirmed owner", async surface => {
+  const { api, root, row, disk } = await fixture("Al");
+  const click = surface === "link" ? await writtenLink("Al") : row;
+  await disk.current().write("pages/Owner.md", "- Retired body");
+  await disk.current().write("pages/Recipient.md", "alias:: Al\n\n- Recipient body");
+  const release = holdNextRead(api);
+  try {
+    click.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    expect(rightSidebar()[0]).toMatchObject({ name: "Al", written: true });
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    expect(document.activeElement).toBe(root.querySelector(".rs-item-toggle"));
+    expect(root.querySelector(".rs-item .page-trailing-block-target")).toBeNull();
+    expect(root.querySelector(".rs-item [data-block-id]")).toBeNull();
+  } finally { release(); }
+  await settle();
+  expect(document.activeElement).toBe(root.querySelector(".rs-item-toggle"));
+  expect(rightSidebar()[0]).toMatchObject({ name: "Recipient", path: "pages/Recipient.md" });
+  await edit(root.querySelector(".rs-item")!, "Recipient body", "pages/Recipient.md", api);
+  expect((await api.getPageByPath("pages/Owner.md"))?.blocks[0].raw).toBe("Retired body");
+});
+
+it("closing the pending sidebar before the host reply prevents resurrection", async () => {
+  const { api, row } = await fixture("Al");
+  const release = holdNextRead(api);
+  try {
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    closeRightSidebarItem(0);
+  } finally { release(); }
+  await settle();
+  expect(rightSidebar()).toEqual([]);
+  expect(api.pageSubmit).not.toHaveBeenCalled();
+});
+
+  it.each([true, false])("sidebar first edit of missing crossed day cold %s", async cold => {
+    const { root, row, api } = await fixture("2026_11_04", { crossed: true, noApril: true, cold });
+    const expected = "journals/2026_04_11.md";
+    const before = await api.getPageByPath(journal);
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    await settle();
+    expect(pageByName("2026_11_04")?.proposalPath).toBe(expected);
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+    const body = root.querySelector(".rs-item")!;
+    body.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
+    const editor = await vi.waitFor(() => {
+      const active = maybeEditorIn(body as HTMLElement);
+      expect(active).not.toBeNull();
+      return active!;
+    });
+    editor.input("Only in April");
+    editor.element.blur();
+    expect(await flushPage("2026_11_04")).toBe(true);
+    expect(vi.mocked(api.pageSubmit).mock.calls.map(([, , path]) => path)).toEqual([expected]);
+    expect((await api.getPageByPath(expected))?.blocks.map(b => b.raw)).toContain("Only in April");
+    expect(await api.getPageByPath(journal)).toEqual(before);
+  });
+
+it.each(["link", "Favorite"])("Alt on %s keeps the source and edits the current owner", async surface => {
+  const { api, root, row, disk } = await fixture("Al");
+  const click = surface === "link" ? await writtenLink("Al") : row;
+  await disk.current().write("pages/Owner.md", "- Retired body");
+  await disk.current().write("pages/Recipient.md", "alias:: Al\n\n- Recipient body");
+  const before = current().route();
+  click.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true }));
+  const other = paneRouter(layoutPaneIds()[1]);
+  expect(other.route()).toEqual({ kind: "written", text: "Al" });
+  await settle();
+  expect(current().route()).toEqual(before);
+  expect(other.route()).toMatchObject({ name: "Recipient", path: "pages/Recipient.md" });
+  expect(other.activeTab().history[0]).toEqual(before);
+  await edit(root, "Recipient body", "pages/Recipient.md", api);
+  expect((await api.getPageByPath("pages/Owner.md"))?.blocks[0].raw).toBe("Retired body");
+});
+it("a failed pending tab can be left by opening a different Favorite", async () => {
+  const { row, api, root } = await fixture("Al");
+  vi.mocked(api.getPage).mockRejectedValueOnce(new Error("Transient"));
+  current().openInNewTab({ kind: "written", text: "Foo" }, true);
+  await settle();
+  expect(root.querySelector(".page-load-error")).not.toBeNull();
+  row.click();
+  await settle();
+  expect(current().route()).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
+  expect(root.textContent).toContain("Owner body");
+});
+it("an older pending tab finishing first does not cancel a newer Favorite", async () => {
+  const { row, api, root } = await fixture("Al");
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  let first!: () => void, second!: () => void;
+  const waitFirst = new Promise<void>(resolve => { first = resolve; });
+  const waitSecond = new Promise<void>(resolve => { second = resolve; });
+  vi.mocked(api.getPage).mockClear().mockImplementation(async (...args) => {
+    const value = await read(...args);
+    if (args[0] === "Foo") await waitFirst;
+    if (args[0] === "Al") await waitSecond;
+    return value;
+  });
+  try {
+    current().openInNewTab({ kind: "written", text: "Foo" }, true);
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Foo");
+    row.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    first();
+    await settle();
+    expect(root.textContent).toContain("Old body");
+  } finally { first(); second(); }
+  await settle();
+  expect(current().route()).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
+  expect(root.textContent).toContain("Owner body");
+});
+it("an edit started on the source while a Favorite is waiting keeps the caret", async () => {
+  const { row, api, root } = await fixture("Al");
+  const release = holdNextRead(api);
+  try {
+    row.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    const block = root.querySelector<HTMLElement>(".page [data-block-id]")!;
+    pointerClick(block.querySelector(".block-content")!);
+    const editor = await vi.waitFor(() => editorIn(root, block.dataset.blockId!));
+    editor.input("Keep typing");
+  } finally { release(); }
+  await settle();
+  expect(current().route()).toMatchObject({ name: "Start" });
+  expect(maybeEditorIn(root)).not.toBeNull();
+});
+it("an unrelated replacement of a pending route retires a delayed click", async () => {
+  const { row, api, root } = await fixture("Al");
+  vi.mocked(api.getPage).mockRejectedValueOnce(new Error("Transient"));
+  current().openInNewTab({ kind: "written", text: "Foo" }, true);
+  await settle();
+  expect(root.querySelector(".page-load-error")).not.toBeNull();
+  const release = holdNextRead(api);
+  const next = { kind: "page", name: "Start", path: "pages/Start.md", pageKind: "page" } as const;
+  try {
+    row.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    current().replaceActiveRoute(next);
+    await settle();
+  } finally { release(); }
+  await settle();
+  expect(current().route()).toEqual(next);
+  expect(root.textContent).toContain("Start body");
+});
+it("replaces a pending card in place and drops conflicting page and block owners", async () => {
+  const { root, row, api } = await fixture("Al");
+  const release = holdNextRead(api);
+  try {
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    const pending = rightSidebar()[0];
+    expect(pending).toMatchObject({ name: "Al", written: true });
+    if (pending.kind !== "page") throw new Error("Missing pending card");
+    const foo = { kind: "page", pageKind: "page", name: "Foo", collapsed: true } as const;
+    applySidebarSession({ right: true, items: [
+      foo, pending,
+      { kind: "page", name: "Owner", pageKind: "page", path: "pages/Twin.md", collapsed: true },
+      { kind: "block", page: "Owner", pageKind: "page", path: "pages/Twin.md", uuid: "old", collapsed: true },
+    ] });
+    const first = root.querySelector<HTMLButtonElement>(".rs-item-toggle")!;
+    first.focus();
+    release();
+    await settle();
+    expect(rightSidebar()).toEqual([foo, { kind: "page", name: "Owner", pageKind: "page", path: "pages/Owner.md" }]);
+    expect(document.activeElement).toBe(first);
+  } finally { release(); }
+  await settle();
+  expect(rightSidebar()).toHaveLength(2);
+  expect(api.pageSubmit).not.toHaveBeenCalled();
+});
+
+it("persists a sidebar proposal by spelling under crossed formats", async () => {
+  const { row } = await fixture("2026_11_04", { crossed: true, noApril: true });
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+  await settle();
+  const card = rightSidebar()[0];
+  expect(card).toMatchObject({ day: 20260411, proposed: true, path: "journals/2026_04_11.md" });
+  const persisted = persistedCard(card);
+  expect(persisted).toMatchObject({ name: "2026_11_04", written: true });
+  expect(persisted).not.toHaveProperty("path");
+  expect(persisted).not.toHaveProperty("day");
+});
+it.each([
+  ["en", "Finish or save that edit first"],
+  ["zh-CN", "请先完成或保存该编辑"],
+  ["fa", "ابتدا آن ویرایش را تمام یا ذخیره کنید"],
+] as const)("Shift explains the held file in %s and retries after release", async (language, instruction) => {
+  const { row, disk, root, api } = await fixture("Foo");
+  expect(loadRoutedPage((await api.getPageByPath("pages/Foo.md"))!)).toBeNull();
+  const release = pinPageWhileDrafting(() => "Foo");
+  try {
+    await setActiveLocale(language);
+    await disk.current().write("pages/Moved.md", "title:: Foo\n\n- Moved body");
+    await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    await settle();
+    const card = root.querySelector(".rs-item")!;
+    expect(card.textContent).toContain("pages/Foo.md");
+    expect(card.textContent).toContain("pages/Moved.md");
+    expect(card.textContent).toContain(instruction);
+    expect(card.querySelector("[data-block-id]")).toBeNull();
+    expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+  } finally { release(); await setActiveLocale("en"); }
+  await settle();
+  await edit(root.querySelector(".rs-item")!, "Moved body", "pages/Moved.md", api);
+  expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("Wrong body");
+});
+
+it("Shift retains focus through immediate admission", async () => {
+  const { row, root } = await fixture("Al");
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+  await settle();
+  expect(rightSidebar()[0]).toMatchObject({ name: "Owner", path: "pages/Owner.md" });
+  expect(document.activeElement).toBe(root.querySelector(".rs-item-toggle"));
 });

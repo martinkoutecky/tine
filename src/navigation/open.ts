@@ -30,13 +30,15 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { backend } from "../backend";
-import { graphOwner, readOwned } from "../owned";
+import { captureEditIntent } from "../editorController";
+import { latestOwner } from "../owned";
 import { isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
 import type { PaneRouter } from "./router";
-import { blockPageTarget, file, pageTarget, written, type PageTarget, type Route } from "../routeTypes";
+import { blockPageTarget, pageTarget, type PageTarget, type Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
-import { openBlockInSidebar, openPageInSidebar } from "../ui";
+import { openWrittenSidebar, openBlockInSidebar, openPageInSidebar } from "../ui";
+import { admitWrittenRoute } from "./writtenAdmission";
+import { reportUiFailure } from "../uiFailure";
 import { refClickZoom } from "../copySettings";
 
 /** Where an open lands: in place, a new foreground tab, a new background tab, the other pane, the right sidebar. */
@@ -87,10 +89,10 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
 }
 
 /** Open a page, a block or a view at `where`. A string is a loaded block's id (one no longer loaded opens nothing). The target passes through with the
- *  fields the caller gives; a page target (no block) opens under the name `resolvePageTarget` gives (a
+ *  fields the caller gives; a selected page opens under the name `resolvePageTarget` gives (a
  *  fixed point, so a caller that resolved first gets the same name); a block target is never renamed. A background tab always opens in the
- *  focused pane, not necessarily the one holding the link (GH #87; pane focus tracking keeps the active
- *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
+ *  focused pane, not necessarily the one holding the link (GH #87, pane focus tracking keeps the active
+ *  pane across a middle-button press). Written names may wait for a host read. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
  *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
 function open(target: Favorite, where: Exclude<Where, "tab">): Promise<boolean>;
@@ -110,7 +112,10 @@ function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where =
   if (!t) return;
   const { block: locator, blockPos, ...page } = t;
   if (!locator) {
-    if (opts.written !== undefined && openPending(opts.written, where)) return;
+    if (opts.written !== undefined && !isGuideRouteName(opts.written)) {
+      void openWritten(opts.written, where, opts.source).catch(error => reportUiFailure("page-refresh", error));
+      return;
+    }
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
@@ -129,33 +134,39 @@ function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where =
 }
 
 /** Background creation never selects a file. Reuse an identical spelling only for a plain open. */
-function openPending(name: string, where: Where): boolean {
-  if (isGuideRouteName(name)) return false;
-  if (where === "background") {
-    focusedRouter().openInNewTab({ kind: "written", text: name });
+async function openWritten(name: string, where: Where, source?: string): Promise<boolean> {
+  const router = focusedRouter();
+  if (where === "sidebar") {
+    openWrittenSidebar(name);
     return true;
   }
-  return where === "here" && focusedRouter().reusePendingWritten(name);
+  if (where === "pane") return !!openRouteInOtherPane({ kind: "written", text: name }, source);
+  if (where === "background" || where === "tab") {
+    router.openInNewTab({ kind: "written", text: name }, where === "tab");
+    return true;
+  }
+  if (router.reusePendingWritten(name)) return true;
+  const tab = router.activeTab();
+  const intent = router.routeIntentRevision();
+  const route = router.route();
+  // A prior pending request may finish within this same visit. Changing
+  // tab, moving in history, replacing the request or starting an edit wins.
+  const live = latestOwner(router, "written-open", captureEditIntent(), () =>
+    focusedRouter() === router && router.activeId() === tab.id && router.activeTab().pos === tab.pos &&
+    router.routeIntentRevision() === intent && router.ownsWrittenSource(route));
+  let opened = false;
+  await admitWrittenRoute(name, live, (route, admitted) => {
+    router.openWrittenPage(route, admitted, "here");
+    opened = true;
+  }, () => {});
+  return opened;
 }
 
 type Favorite = { favorite: string; pageKind: PageTarget["pageKind"] };
 
 async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where): Promise<boolean> {
-  const named = pageTarget({ name, pageKind });
-  if (where === "sidebar") {
-    open(named, where);
-    return true;
-  }
-  if (openPending(name, where)) return true;
-  // The host may have seen a move before this window's claims arrived.
-  const read = await readOwned(graphOwner(), backend().getPage(name));
-  if (read.kind === "stale") return false;
-  const page = read.value;
-  if (page) open(file(page.id, page.name, page.kind), where);
-  else {
-    const proposal = written(name);
-    open(proposal && !proposal.existing ? proposal.target : named, where);
-  }
+  if (!isGuideRouteName(name)) return openWritten(name, where);
+  open(pageTarget({ name, pageKind }), where);
   return true;
 }
 

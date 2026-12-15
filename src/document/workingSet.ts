@@ -22,7 +22,7 @@ import { ensureEmptyBlock } from "./edits/blocks";
 import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
-import { renderEnglish } from "../i18n";
+import { render, renderEnglish } from "../i18n";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
@@ -285,9 +285,9 @@ function slotRefusal(dto: WorkingPage): PageLoadRefusal | null {
   return { page: dto.name, holder, requested, reason: "unsaved-work" };
 }
 
-/** Say why a page could not be loaded or written. Pure; O(1). */
+/** Explain the refusal in the current UI language. O(message length). */
 export function pageLoadRefusalMessage(refusal: PageLoadRefusal): string {
-  return renderEnglish(msg("document-load-refused", pageLoadRefusalArgs(refusal)));
+  return render(msg("document-load-refused", pageLoadRefusalArgs(refusal)));
 }
 
 function pageLoadRefusalArgs(refusal: PageLoadRefusal, after = "") {

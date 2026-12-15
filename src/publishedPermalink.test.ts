@@ -14,12 +14,12 @@ async function fixture(files: Record<string, string>) {
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const api = testPublishedBackend(files);
   holder.api = api;
-  const { installPageIndex, allPages, linkTarget } = await import("./pageIndex");
+  const { installPageIndex, allPages } = await import("./pageIndex");
   installPageIndex();
   await vi.waitFor(() => expect(allPages()).toBeDefined());
   const router = createPaneRouter();
   const openHash = (hash: string, paneRouter = router, current = () => true) =>
-    openPublishedPermalink(hash, paneRouter, api, linkTarget, openTarget, current);
+    openPublishedPermalink(hash, paneRouter, api, openTarget, current);
   const open = (target: Parameters<typeof publishedPermalinkHash>[0], current = () => true) =>
     openHash(publishedPermalinkHash(target), router, current);
   return { router, open, openHash };

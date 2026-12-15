@@ -1,8 +1,6 @@
 import type { PaneRouter, open } from "./navigation";
 import { blockPageTarget, file, type Route } from "./routeTypes";
 import type { Backend } from "./backend";
-import type { linkTarget } from "./pageIndex";
-import { ownerPath } from "./inventoryRows";
 
 export type PublishedPermalinkTarget =
   | { kind: "page"; page: string }
@@ -63,13 +61,12 @@ export type OpenPublishedPermalinkResult =
   | { status: "ignored" | "invalid" | "missing" }
   | { status: "opened"; target: PublishedPermalinkTarget; route: Route };
 
-/** Apply a public fragment after graph open. Page links use the core's
- *  inventory routing, and block links use its indexed UUID resolution. */
+/** Apply a public fragment after graph open. Page links use the host's
+ *  written name read, and block links use its indexed UUID resolution. */
 export async function openPublishedPermalink(
   hash: string,
   router: PaneRouter,
-  reads: Pick<Backend, "resolvePage" | "resolveBlock">,
-  pageLink: typeof linkTarget,
+  reads: Pick<Backend, "getPage" | "resolveBlock">,
   go: typeof open,
   current: () => boolean,
 ): Promise<OpenPublishedPermalinkResult> {
@@ -83,11 +80,10 @@ export async function openPublishedPermalink(
     if (!group) return { status: "missing" };
     go(blockPageTarget({ page: group.page, pageKind: group.kind, path: group.path }, target.block), "here", { router, show: "in-page" });
   } else {
-    const link = pageLink(target.page);
-    const path = ownerPath(await reads.resolvePage(link.name, link.kind));
+    const page = await reads.getPage(target.page);
     if (!current()) return { status: "ignored" };
-    if (!path) return { status: "missing" };
-    go(file(path, link.name, link.kind), "here", { router });
+    if (!page) return { status: "missing" };
+    go(file(page.id, page.name, page.kind), "here", { router });
   }
   return { status: "opened", target, route: router.route() };
 }

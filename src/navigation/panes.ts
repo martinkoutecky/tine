@@ -653,7 +653,7 @@ export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId(
     // place so the pane ends up with a single tab whose back-history is the
     // source context (matching the embryo-switcher flow) — openInNewTab here
     // would leave a stray duplicate tab beside the target.
-    if (route.kind === "journals") router.openRoute(route);
+    if (route.kind === "journals" || route.kind === "written") router.openRoute(route);
     else if (route.kind !== "page") router.replaceActiveRoute(route);
     else if (route.block) {
       // A block route means zoom, whereas openPageAtBlock is a whole-page

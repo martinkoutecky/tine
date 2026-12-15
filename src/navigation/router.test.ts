@@ -518,3 +518,13 @@ it.each([true, false])("a confirmed close checks which tab is active at confirma
     expect(router.routeIntentRevision()).toBe(intent + (switched ? 0 : 1));
   } finally { vi.restoreAllMocks(); }
 });
+
+it("owns a written request until a fresh request with the same spelling replaces it", () => {
+  const router = currentRouter();
+  router.openInNewTab({ kind: "written", text: "Al" }, true);
+  const owner = focusedSurfaceOwner();
+  expect(owner()).toBe(true);
+  router.replaceActiveRoute({ kind: "written", text: "Al" });
+  expect(owner()).toBe(false);
+  expect(focusedSurfaceOwner()()).toBe(true);
+});

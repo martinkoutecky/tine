@@ -1,4 +1,4 @@
-import { admitWrittenRoute } from "./writtenAdmission";
+import { admitWrittenRoute } from "../navigation/writtenAdmission";
 import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
@@ -445,9 +445,6 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
-  // Only a synchronous promotion can reuse admission. Revisiting the same
-  // history object after replaceActiveRoute returns always reads again.
-  let promoting: ReturnType<PaneRouter["route"]> | undefined;
   ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
@@ -532,9 +529,7 @@ export function PageView(): JSX.Element {
           }
         } else if (r.kind === "written") {
           await admitWrittenRoute(r.text, owned, (selected, admitted) => {
-            if (admitted) promoting = selected;
-            try { router.replaceActiveRoute(selected); }
-            finally { promoting = undefined; }
+            router.openWrittenPage(selected, admitted, "replace");
           }, page => {
             cancelRetry = whenPageReplaceable(page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
           });
@@ -552,7 +547,7 @@ export function PageView(): JSX.Element {
             });
             if (result.kind === "stale") return;
           }
-        } else if (r !== promoting || !untrack(() => pageTargetMatchesLoaded(stored(r), loadedPage(r.name)))) {
+        } else if (!router.admitting(r) || !untrack(() => pageTargetMatchesLoaded(stored(r), loadedPage(r.name)))) {
           if (isGuidePageName(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;

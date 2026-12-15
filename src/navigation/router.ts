@@ -112,6 +112,9 @@ export interface PaneRouter {
   /** Record the currently displayed route as a real foreground activation.
    *  Session restore/preload deliberately do not call this boundary. */
   activateCurrentRoute(): void;
+  openWrittenPage(r: Extract<Route, { kind: "page" }>, admitted: boolean, where: "replace" | "here"): void;
+  admitting(r: Route): boolean;
+  ownsWrittenSource(r: Route): boolean;
   reusePendingWritten(name: string): boolean;
   openPageTarget(target: PageTarget, opts?: { inPlace?: boolean }): void;
   /** Navigate this pane to a route that is not a page (a PDF tab reads no file until mounted). Cost O(tabs). */
@@ -342,6 +345,7 @@ function listenForMobileHistory(): void {
 export function createPaneRouter(paneId = "main"): PaneRouter {
   let counter = 0;
   let intentRevision = 0;
+  let admitting: Route | undefined;
   const routeIntentRevision = () => intentRevision;
   const newId = () => `tab-${counter++}`;
 
@@ -355,7 +359,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   const [activeId, setActiveId] = createSignal<string>(tabs()[0].id);
   // A return to the same history entry is a fresh visit even if the intermediate
   // view never finished loading. Background tab changes retain the current visit.
-  const routeVisit = createRoot(() => createMemo<{ route: Route; activated?: true }>((previous) => {
+  const routeVisit = createRoot(() => createMemo<{ route: Route; activated?: true; admittedFrom?: Route }>((previous) => {
     const next = tabRoute(activeTab());
     return previous?.route === next ? previous : { route: next };
   }));
@@ -1086,6 +1090,20 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route,
     restoreScrollFor,
     activateCurrentRoute,
+    openWrittenPage(r, admitted, where) {
+      if (admitted) admitting = r;
+      try {
+        if (where === "here") navigate(r, { sticky: true });
+        else {
+          const source = route();
+          replaceActiveRoute(r);
+          if (route() === r) routeVisit().admittedFrom = source;
+        }
+      }
+      finally { admitting = undefined; }
+    },
+    ownsWrittenSource: r => route() === r || routeVisit().admittedFrom === r,
+    admitting: r => !!admitting && sameRoute(r, admitting),
     reusePendingWritten: name => reuse({ written: name }),
     openPageTarget,
     openRoute,
