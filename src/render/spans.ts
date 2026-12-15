@@ -1,6 +1,7 @@
 import { rawOffsetToVisibleOffset, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { typographicSegments } from "./typography";
 import type { Span, SpanMap } from "./ast";
+import { ShownText, type Boundary, type PlainClaim } from "./shown";
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
@@ -24,7 +25,7 @@ export interface SpanDomAttrs {
 }
 
 type SpanDomData =
-  | { kind: "plain"; span: Span; spanMap?: SpanMap }
+  | PlainClaim
   | { kind: "coarse"; start: number; end: number | null };
 
 function clamp(n: number, min: number, max: number): number {
@@ -223,47 +224,6 @@ export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean
     && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
 }
 
-/** DOM-text walk used for click mapping. It treats <br> as "\n" and Twemoji
- *  <img alt="…"> as its alt text, matching the logical rendered plain string. */
-export function renderedTextCaret(
-  root: Node,
-  container: Node,
-  offset: number,
-): { text: string; caret: number | null } {
-  let text = "";
-  let caret: number | null = null;
-  const walk = (n: Node) => {
-    if (n.nodeType === Node.TEXT_NODE) {
-      const t = n.textContent ?? "";
-      if (n === container) caret = text.length + clamp(offset, 0, t.length);
-      text += t;
-      return;
-    }
-    if (n.nodeType !== Node.ELEMENT_NODE) return;
-    const el = n as Element;
-    if (el.tagName === "BR") {
-      if (n === container) caret = text.length;
-      text += "\n";
-      return;
-    }
-    if (el.tagName === "IMG") {
-      const alt = el.getAttribute("alt") ?? "";
-      if (n === container) caret = text.length + (offset <= 0 ? 0 : alt.length);
-      text += alt;
-      return;
-    }
-    const children = Array.from(n.childNodes);
-    if (n === container && offset <= 0) caret = text.length;
-    for (let i = 0; i < children.length; i++) {
-      walk(children[i]);
-      if (n === container && offset === i + 1) caret = text.length;
-    }
-    if (n === container && caret == null) caret = text.length;
-  };
-  walk(root);
-  return { text, caret };
-}
-
 /** The offset inside a whole-block CODE CARD's own text for a click that landed
  *  in it, or null when the click was not inside one.
  *
@@ -281,19 +241,18 @@ export function renderedTextCaret(
  *  clamps the result to the body it is about to edit. */
 export function codeCardOffsetFromRange(
   root: Element,
-  range: Pick<Range, "startContainer" | "startOffset">,
+  range: Boundary,
 ): number | null {
   const code = root.querySelector("pre.code-block > code > .code-text");
   if (!code) return null;
   const container = range.startContainer;
   if (code !== container && !code.contains(container)) return null;
-  const { caret } = renderedTextCaret(code, container, range.startOffset);
-  return caret;
+  return ShownText.read(code, range).caret;
 }
 
 export function editorOffsetFromRenderedRange(
   root: Element,
-  range: Pick<Range, "startContainer" | "startOffset">,
+  range: Boundary,
   raw: string,
   isHidden: HidePolicy,
   format: PropFormat = "md",
@@ -311,11 +270,11 @@ export function editorOffsetFromRenderedRange(
     // the construct instead of before it (GH #34).
     sourceByte = data.start;
     if (data.end != null) {
-      const { text, caret } = renderedTextCaret(el, range.startContainer, range.startOffset);
+      const { text, caret } = ShownText.read(el, range);
       if (caret != null && text.length > 0 && caret * 2 >= text.length) sourceByte = data.end;
     }
   } else {
-    const { text, caret } = renderedTextCaret(el, range.startContainer, range.startOffset);
+    const { text, caret } = ShownText.read(el, range, data);
     if (caret == null) return null;
     sourceByte = sourceByteFromPlainTextByte(
       data.span,
@@ -330,8 +289,12 @@ export function editorOffsetFromRenderedRange(
   return rawOffsetToVisibleOffset(raw, rawUtf16, isHidden, format);
 }
 
-/** Whether the plain span leaf `el` describes `raw`, the block `root` renders,
- *  rather than some other source drawn inside it (a macro expansion, a block
+function leafSegments({ span, spanMap }: PlainClaim): SpanMap {
+  return spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
+}
+
+/** Read the plain leaf only if its ancestry permits it to describe `raw`,
+ *  excluding other sources drawn inside it (a macro expansion, a block
  *  reference's target, an embedded body), whose spans are local to that other
  *  text (GH #375 review). Three checks:
  *  - no element between the leaf and `root` is marked {@link FOREIGN_SOURCE_ATTR};
@@ -340,25 +303,23 @@ export function editorOffsetFromRenderedRange(
  *    whose host span covers only that syntax;
  *  - the leaf's mapped text runs are byte-equal to `raw` at the mapped offsets.
  *  O(leaf bytes + depth). */
-function plainSpanMatchesSource(root: Element, el: Element, data: Extract<SpanDomData, { kind: "plain" }>, rawBytes: Uint8Array): boolean {
-  if (hasForeignSourceWithin(root, el, el === root)) return false;
+function validatedLeaf(root: Element, el: Element, data: PlainClaim, rawBytes: Uint8Array, request: Boundary | "inverse") {
+  if (hasForeignSourceWithin(root, el, el === root)) return null;
   for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
-    if (!root.contains(up)) return false;
+    if (!root.contains(up)) return null;
     const outer = spanDataFromElement(up);
     if (!up.hasAttribute("data-so")) continue;
-    if (!outer) return false;
+    if (!outer) return null;
     const [start, end] = outer.kind === "plain" ? outer.span : [outer.start, outer.end];
-    if (data.span[0] < start || (end != null && data.span[1] > end)) return false;
+    if (data.span[0] < start || (end != null && data.span[1] > end)) return null;
   }
-  const text = UTF8.encode(renderedTextCaret(el, el, 0).text);
-  const segments: SpanMap = data.spanMap && data.spanMap.length > 0
-    ? data.spanMap
-    : [[0, data.span[0], data.span[1] - data.span[0]]];
-  for (const [textOff, sourceOff, len] of segments) {
-    if (sourceOff + len > rawBytes.length || textOff + len > text.length) return false;
-    for (let i = 0; i < len; i++) if (text[textOff + i] !== rawBytes[sourceOff + i]) return false;
+  const shown = ShownText.read(el, request, data);
+  const text = UTF8.encode(shown.text);
+  for (const [textOff, sourceOff, len] of leafSegments(shown.claim!)) {
+    if (sourceOff + len > rawBytes.length || textOff + len > text.length) return null;
+    for (let i = 0; i < len; i++) if (text[textOff + i] !== rawBytes[sourceOff + i]) return null;
   }
-  return true;
+  return { shown, textLength: text.length };
 }
 
 /** The source byte of rendered text byte `textByte` in a plain span, with no
@@ -400,7 +361,7 @@ export function exactSourceByteFromPlainTextByte(
  *  click mapping keeps its own, snapping rules. */
 export function exactEditorOffsetFromRenderedRange(
   root: Element,
-  range: Pick<Range, "startContainer" | "startOffset">,
+  range: Boundary,
   raw: string,
   isHidden: HidePolicy,
   format: PropFormat = "md",
@@ -410,11 +371,12 @@ export function exactEditorOffsetFromRenderedRange(
   const data = el && spanDataFromElement(el);
   if (!el || !data || data.kind !== "plain") return null;
   const rawBytes = UTF8.encode(raw);
-  if (!plainSpanMatchesSource(root, el, data, rawBytes)) return null;
-  const { text, caret } = renderedTextCaret(el, range.startContainer, range.startOffset);
+  const leaf = validatedLeaf(root, el, data, rawBytes, range);
+  if (!leaf) return null;
+  const { text, caret } = leaf.shown;
   if (caret == null) return null;
   const rawByte = exactSourceByteFromPlainTextByte(
-    data.span, data.spanMap, utf16ToUtf8ByteOffset(text, caret), utf8ByteLength(text), edge);
+    data.span, data.spanMap, utf16ToUtf8ByteOffset(text, caret), leaf.textLength, edge);
   if (rawByte == null || rawByte > rawBytes.length) return null;
   return rawOffsetToVisibleOffset(raw, utf8ByteToUtf16Offset(raw, rawByte), isHidden, format);
 }
@@ -440,58 +402,30 @@ export function renderedPointFromEditorOffset(
 ): { node: Node; offset: number } | null {
   const sourceByte = visibleOffsetToRawByte(raw, offset, isHidden, format);
   const rawBytes = UTF8.encode(raw);
-  const candidates: Array<{ el: Element; text: string; textByte: number; atEdge: boolean }> = [];
+  const candidates: Array<{ shown: ShownText; textByte: number; atEdge: boolean }> = [];
   for (const el of Array.from(root.querySelectorAll("[data-so]"))) {
     if (el.querySelector("[data-so]")) continue; // only leaves hold text positions
     const data = spanDataFromElement(el);
-    if (!data || data.kind !== "plain" || !plainSpanMatchesSource(root, el, data, rawBytes)) continue;
-    const text = renderedTextCaret(el, el, 0).text;
-    const textLength = utf8ByteLength(text);
-    const segments: SpanMap = data.spanMap && data.spanMap.length > 0
-      ? data.spanMap
-      : [[0, data.span[0], data.span[1] - data.span[0]]];
-    for (const [textOff, sourceOff, len] of segments) {
+    if (!data || data.kind !== "plain") continue;
+    let leaf: ReturnType<typeof validatedLeaf> = null;
+    for (const [textOff, sourceOff, len] of leafSegments(data)) {
       if (sourceByte < sourceOff || sourceByte > sourceOff + len) continue;
+      leaf ??= validatedLeaf(root, el, data, rawBytes, "inverse");
+      if (!leaf) break;
+      const { shown, textLength } = leaf;
       const textByte = textOff + (sourceByte - sourceOff);
       if (textByte > textLength) continue;
-      candidates.push({ el, text, textByte, atEdge: edge === "start" ? textByte === textLength : textByte === 0 });
+      candidates.push({ shown, textByte, atEdge: edge === "start" ? textByte === textLength : textByte === 0 });
     }
   }
   candidates.sort((a, b) => Number(a.atEdge) - Number(b.atEdge));
   for (const candidate of candidates) {
-    const point = textPointAt(candidate.el, utf8ByteToUtf16Offset(candidate.text, candidate.textByte));
+    const point = candidate.shown.point(utf8ByteToUtf16Offset(candidate.shown.text, candidate.textByte));
     if (!point) continue;
     const back = exactEditorOffsetFromRenderedRange(root, { startContainer: point.node, startOffset: point.offset }, raw, isHidden, format, edge);
     if (back === offset) return point;
   }
   return null;
-}
-
-/** The text node and offset at UTF-16 position `at` of `el`'s rendered text
- *  (the same walk as {@link renderedTextCaret}); null when `at` falls on a
- *  `<br>` or an image's alt text, which no text node holds. */
-function textPointAt(el: Element, at: number): { node: Node; offset: number } | null {
-  let seen = 0;
-  let found: { node: Node; offset: number } | null = null;
-  const walk = (n: Node): boolean => {
-    if (n.nodeType === Node.TEXT_NODE) {
-      const length = (n.textContent ?? "").length;
-      if (at >= seen && at <= seen + length) {
-        found = { node: n, offset: at - seen };
-        return true;
-      }
-      seen += length;
-      return false;
-    }
-    if (n.nodeType !== Node.ELEMENT_NODE) return false;
-    const tag = (n as Element).tagName;
-    if (tag === "BR") { seen += 1; return false; }
-    if (tag === "IMG") { seen += ((n as Element).getAttribute("alt") ?? "").length; return false; }
-    for (const child of Array.from(n.childNodes)) if (walk(child)) return true;
-    return false;
-  };
-  walk(el);
-  return found;
 }
 
 /** Rectangles of one rendered block's content, one per visual line box.
