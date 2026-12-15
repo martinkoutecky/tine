@@ -56,4 +56,4 @@ ref-occurrence-replace-text = جایگزینی با متن
 ref-occurrence-replace-embed = جایگزینی با جاسازی
 ref-occurrence-target-unreadable = بلوک ارجاع‌شده خوانده نشد، پس چیزی تغییر نکرد.
 ref-occurrence-changed = این بلوک پس از نمایش تغییر کرد، پس چیزی ویرایش نشد. دوباره امتحان کنید.
-written-open-unavailable = باز کردن ایمن این صفحه ممکن نبود. دوباره آن را باز کنید.
+written-open-unavailable = باز کردن ایمن این صفحه ممکن نبود. شاید صفحه‌ای دیگر از همین نام پرونده استفاده می‌کند.

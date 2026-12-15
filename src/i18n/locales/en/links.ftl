@@ -74,4 +74,4 @@ ref-occurrence-replace-text = Replace with text
 ref-occurrence-replace-embed = Replace with embed
 ref-occurrence-target-unreadable = The referenced block could not be read, so nothing was changed.
 ref-occurrence-changed = This block changed after it was shown, so nothing was edited. Try again.
-written-open-unavailable = This page could not be opened safely. Try opening it again.
+written-open-unavailable = This page could not be opened safely. Another page may already use the same file name.

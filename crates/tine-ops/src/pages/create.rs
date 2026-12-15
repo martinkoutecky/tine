@@ -34,11 +34,14 @@ pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<W
     (id, Some(WrittenProposal { day, dto }))
 }
 
-/// Return only a vacant name's proposed title, path and day. This checks
-/// the served claims, never creates a page and never reads its contents.
+/// A vacant name can propose a path held by a page with another title.
+/// Check both in the served view, without reading or creating a page.
 pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String, Option<i64>)> {
     let (id, proposal) = written_create_target(view, text);
     let p = proposal?;
+    if !view.vacant_page_path(&id) {
+        return None;
+    }
     Some((p.dto.name, id.as_str().to_owned(), p.day.map(|d| d.0)))
 }
 

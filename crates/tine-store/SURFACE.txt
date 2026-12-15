@@ -518,7 +518,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 39)
+## WholeGraph: Names (ceiling: 40)
 # A published address selects a unique exact title in this graph. page_owner
 # returns only an id. InventoryScope::File resolves the name again and may
 # report a different opening claimant. Return the selected physical entry.
@@ -546,6 +546,9 @@ fn store::WholeGraph::journal_file_id
 # a name-based proposal cannot retain under a lossy filename or title format.
 fn store::WholeGraph::proposed_journal_file
 fn store::WholeGraph::vacant_journal_proposal
+# A proposed path can be occupied under a different title. page_owner
+# returns no owner for an unreadable file and a path need not name a day.
+fn store::WholeGraph::vacant_page_path
 field store::InventoryEntry.name
 field store::InventoryEntry.target
 field store::InventoryEntry.is_journal

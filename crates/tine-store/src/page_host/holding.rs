@@ -46,6 +46,24 @@ impl<F: HostIo> Host<F> {
         Holding { host: self, key }
     }
 
+    /// Admitted requests in application order, including a dequeued request.
+    fn pending_requests(&self) -> impl Iterator<Item = &Request> {
+        self.applying.iter().chain(&self.queue)
+    }
+
+    /// One observation pass. Only an absent page needs a pending Open check.
+    /// Borrow the Open keys once, even for a batch of forwarded reads.
+    pub(super) fn awaiting_open(&self) -> impl Fn(&str) -> bool + '_ {
+        let opening = std::cell::LazyCell::new(|| {
+            self.pending_requests()
+                .inspect(|_| work(Work::Candidates, 1))
+                .filter(|r| matches!(r.kind, RequestKind::Open))
+                .map(|r| r.page.as_str())
+                .collect::<BTreeSet<_>>()
+        });
+        move |key| !self.pages.contains_key(key) && opening.contains(key)
+    }
+
     /// The keys of the held pages.
     pub(super) fn held_keys(&self) -> impl Iterator<Item = &PageKey> {
         self.pages.keys()
@@ -82,9 +100,7 @@ impl<F: HostIo> Host<F> {
         }
         let held = self.pages.get(key);
         let queued = self
-            .applying
-            .iter()
-            .chain(&self.queue)
+            .pending_requests()
             .filter_map(|request| match &request.kind {
                 RequestKind::Submit { version, .. } if request.page == key => Some(*version),
                 RequestKind::Move {
@@ -117,7 +133,7 @@ impl<F: HostIo> Host<F> {
         {
             keys.extend(pages.keys().cloned());
         }
-        for request in self.applying.iter().chain(&self.queue) {
+        for request in self.pending_requests() {
             match &request.kind {
                 RequestKind::Submit { .. } => {
                     keys.insert(request.page.clone());
@@ -141,8 +157,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
     /// or a Move names it as receiver: what the host does with the key next
     /// is still to come. One scan of the queue.
     fn requested(&self) -> bool {
-        let host = self.host;
-        (host.applying.iter().chain(&host.queue)).any(|r| {
+        self.host.pending_requests().any(|r| {
             r.page == self.key
                 || matches!(&r.kind, RequestKind::Move { receiver, .. } if receiver == self.key)
         })
