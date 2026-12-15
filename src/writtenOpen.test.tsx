@@ -1,3 +1,6 @@
+import { invalidatePageRead } from "./document/readAdmission";
+import { splitPane, paneRouter } from "./navigation/panes";
+import { buildPersistedSession, parsePersistedSession } from "./navigation/session";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
@@ -20,7 +23,7 @@ import { ContextMenu } from "./render/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { written } from "./routeTypes";
-import { editorIn } from "./tests/editorDriver";
+import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
 import { applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
 
@@ -56,7 +59,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean } = {}) {
+async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean } = {}) {
   const api = backend();
   const names = [text, "Keep Spelling"];
   const settings = options.crossed ? ':journal/page-title-format "yyyy_dd_MM" :journal/file-name-format "yyyy_MM_dd"' : "";
@@ -66,7 +69,7 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
     ["pages/Owner.md", "alias:: Al, Briefing, [[2026-11-07]]\n\n- Owner body"], ["journals/Briefing.md", "- Briefing body"],
   ]);
   if (!options.absent) files.set(journal, "alias:: Journal Alias\n\n- Journal body");
-  if (options.crossed) files.set("journals/2026_04_11.md", "- April body");
+  if (options.crossed && !options.noApril) files.set("journals/2026_04_11.md", "- April body");
   const disk = openMockGraph(files);
   const host = mockPageHost(disk, () => "Refused");
   const stop = await host.onPageMail(mail => receive(mail));
@@ -259,4 +262,218 @@ it("edits the undated journal file beside a page alias", async () => {
   const source = await embed("Briefing");
   await edit(source, "Briefing body", "journals/Briefing.md", api);
   expect((await api.getPageByPath("pages/Owner.md"))?.blocks[0].raw).toBe("Owner body");
+});
+function background(row: Element, gesture = "middle") {
+  row.dispatchEvent(new MouseEvent(gesture === "middle" ? "auxclick" : "click", {
+    bubbles: true, button: gesture === "middle" ? 1 : 0, ctrlKey: gesture === "Ctrl", metaKey: gesture === "Cmd",
+  }));
+}
+
+async function refreshClaims(api: ReturnType<typeof backend>) {
+  await refreshPageIndex();
+  const { binding, sequence } = JSON.parse(await api.nameSnapshot!());
+  applyNameDelta(JSON.stringify({ binding, from: sequence - 1, to: sequence, edits: null }));
+  await settle();
+}
+
+it.each([
+  ["middle", "Foo", "reuse", "pages/Moved.md", "Moved body"],
+  ["Ctrl", "Foo", "stale", "pages/Moved.md", "Moved body"],
+  ["Cmd", "Foo", "restore", "pages/Moved.md", "Moved body"],
+  ["middle", "Al", "transfer", "pages/New.md", "New body"],
+  ["Ctrl", "Al", "shadow", "pages/Al.md", "New body"],
+  ["Cmd", "Journal Alias", "alias", journal, "Journal body"],
+  ["middle", title, "day", journal, "Journal body"],
+])("opens a background Favorite on activation (%s %s %s)", async (gesture, text, change, path, body) => {
+  const { api, root, row, disk, follow, saved, files, original } = await fixture(text);
+  background(row, gesture);
+  await settle();
+  expect(current().tabs()).toHaveLength(2);
+  const clicks = vi.mocked(api.getPage).mock.calls.length;
+  const session = JSON.stringify(buildPersistedSession());
+  if (text === "Foo") {
+    await disk.current().write(path, "title:: Foo\n\n- Moved body");
+    await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
+  }
+  if (change === "transfer") await disk.current().write("pages/Owner.md", "- Owner body");
+  if (text === "Al") await disk.current().write(path, (change === "transfer" ? "alias:: Al\n\n" : "") + "- New body");
+  if (change !== "stale") await refreshClaims(api);
+  if (change === "restore") resetPaneLayoutToSingle(parsePersistedSession(session)!.snapshots.get("main")!);
+  vi.mocked(api.getPage).mockClear();
+  vi.mocked(api.getPageByPath).mockClear();
+  vi.mocked(api.pageInventory).mockClear();
+  vi.mocked(api.nameSnapshot!).mockClear();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(root.textContent).toContain(body);
+  expect(root.textContent).not.toContain("Wrong body");
+  expect(current().route()).toMatchObject({ path });
+  expect(follow).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
+  expect(files.get(config)).toBe(original);
+  expect(clicks).toBe(0);
+  expect(api.pageInventory).not.toHaveBeenCalled();
+  expect(api.nameSnapshot).not.toHaveBeenCalled();
+  // A real Al also renders the backlink from Owner.
+  expect(vi.mocked(api.getPage).mock.calls).toEqual(change === "shadow" ? [[text], ["Owner", "page"]] : [[text]]);
+  expect(api.getPageByPath).not.toHaveBeenCalled();
+  await edit(root, body, path, api);
+  if (text === "Foo") expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("Wrong body");
+});
+
+it.each([true, false])("does not follow a removed background alias, refreshed %s", async refresh => {
+  const { api, root, row, disk } = await fixture("Al");
+  background(row);
+  await settle();
+  await disk.current().write("pages/Owner.md", "- Owner body");
+  if (refresh) await refreshClaims(api);
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(root.textContent).not.toContain("Owner body");
+  expect(current().route()).toMatchObject({ name: "Al" });
+  expect(root.querySelector(".page-title")?.textContent).toContain("Al");
+});
+
+
+it("a late background answer cannot replace a different selection", async () => {
+  const { api, root, row } = await fixture("Al");
+  background(row);
+  const first = current().activeId();
+  const second = current().tabs().at(-1)!.id;
+  current().setActiveTab(second);
+  expect(api.getPage).toHaveBeenCalledWith("Al");
+  current().setActiveTab(first);
+  await settle();
+  expect(root.textContent).toContain("Start body");
+  expect(current().tabs().at(-1)!.history[0]).toMatchObject({ name: "Al", pendingWritten: true });
+  current().setActiveTab(second);
+  await settle();
+  expect(root.textContent).toContain("Owner body");
+});
+
+it("keeps an edited slot when the Favorite's file moved", async () => {
+  const { api, disk, row, root } = await fixture("Foo");
+  const old = (await api.getPageByPath("pages/Foo.md"))!;
+  expect(loadRoutedPage(old)).toBeNull();
+  setRaw(old.blocks[0].id, "UNSAVED");
+  background(row);
+  await disk.current().write("pages/Moved.md", "title:: Foo\n\n- Moved body");
+  await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(current().route()).toMatchObject({ name: "Foo", pendingWritten: true });
+  expect(node(old.blocks[0].id)?.raw).toBe("UNSAVED");
+  expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+  expect(root.textContent).not.toMatch(/Wrong body|Moved body|UNSAVED/);
+  expect(api.pageSubmit).not.toHaveBeenCalled();
+});
+
+it("a renamed and copied pending Favorite resolves independently in each pane", async () => {
+  const { api, disk, row } = await fixture("Al");
+  background(row);
+  const main = current();
+  main.rewritePages(p => p.name === "Al" ? { name: "Another", pageKind: "page" } : null);
+  const snapshot = parsePersistedSession(JSON.stringify(buildPersistedSession()))!.snapshots.get("main")!;
+  const other = splitPane("main", "row", { snapshot, focusNew: false })!;
+  await settle();
+  const second = paneRouter(other);
+  second.setActiveTab(second.tabs().at(-1)!.id);
+  await settle();
+  expect(second.route()).toMatchObject({ path: "pages/Owner.md" });
+  await disk.current().write("pages/Owner.md", "- Owner body");
+  await disk.current().write("pages/New.md", "alias:: Al\n\n- New body");
+  await refreshClaims(api);
+  main.setActiveTab(main.tabs().at(-1)!.id);
+  await settle();
+  expect(main.route()).toMatchObject({ path: "pages/New.md" });
+  expect(second.route()).toMatchObject({ path: "pages/Owner.md" });
+});
+
+it("ignores a pending marker on restored Guides and files", async () => {
+  const { row } = await fixture("Al");
+  background(row);
+  const raw = JSON.stringify(buildPersistedSession());
+  for (const fields of [{ name: "Tine-guide/Intro" }, { path: "pages/Al.md" }]) {
+    const changed = JSON.stringify(JSON.parse(raw, (_, v) => v?.pendingWritten ? { ...v, ...fields } : v));
+    const restored = parsePersistedSession(changed)!.snapshots.get("main")!.tabs.at(-1)!.history[0];
+    expect(restored).toMatchObject(fields);
+    expect(restored).not.toHaveProperty("pendingWritten");
+  }
+});
+
+it("keeps a removed non-date journal alias as a new ordinary page", async () => {
+  const { row, disk, root } = await fixture("Journal Alias");
+  background(row);
+  await disk.current().write(journal, "- Journal body");
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(current().route()).toMatchObject({ name: "Journal Alias", pageKind: "page" });
+  expect(root.textContent).not.toContain("Journal body");
+  expect(root.querySelector(".page-title")?.textContent).toContain("Journal Alias");
+  expect(pageByName("Journal Alias")?.id).toBeUndefined();
+});
+
+it.each(["Al", "Owner"])("retries a background read when %s changes before admission", async changed => {
+  const { row, api, root } = await fixture("Al");
+  background(row);
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  vi.mocked(api.getPage).mockImplementationOnce(async (...args) => {
+    const old = await read(...args);
+    invalidatePageRead(changed);
+    return old && { ...old, blocks: [{ ...old.blocks[0], raw: "Superseded body" }] };
+  });
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(vi.mocked(api.getPage).mock.calls).toEqual([["Al"], ["Al"]]);
+  expect(root.textContent).toContain("Owner body");
+  expect(root.textContent).not.toContain("Superseded body");
+});
+
+it("returns to the admitted file after the first visit", async () => {
+  const { api, row, root } = await fixture("Foo");
+  background(row);
+  const [first, second] = current().tabs();
+  current().setActiveTab(second.id);
+  await settle();
+  expect(root.textContent).toContain("Old body");
+  current().setActiveTab(first.id);
+  await settle();
+  vi.mocked(api.getPageByPath).mockClear();
+  current().setActiveTab(second.id);
+  await settle();
+  expect(vi.mocked(api.getPageByPath).mock.calls.map(([id]) => id)).toEqual(["pages/Foo.md"]);
+});
+
+it("opens the requested missing journal day as a proposal", async () => {
+  const { row, root } = await fixture(title, { absent: true });
+  background(row);
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(current().route()).toMatchObject({ day: 20261104, proposed: true, path: journal });
+  expect(root.querySelector(".page-title")?.textContent).toContain(title);
+});
+
+it.each([true, false])("first edit of missing crossed day cold %s", async cold => {
+  const { root, row, api } = await fixture("2026_11_04", { crossed: true, noApril: true, cold });
+  const expected = "journals/2026_04_11.md";
+  const before = await api.getPageByPath(journal);
+  background(row);
+  await settle();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(pageByName("2026_11_04")?.proposalPath).toBe(expected);
+  expect(api.pageSubmit).not.toHaveBeenCalled();
+  const body = root.querySelector(".page")!;
+  body.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
+  const editor = await vi.waitFor(() => {
+    const active = maybeEditorIn(body as HTMLElement);
+    expect(active).not.toBeNull();
+    return active!;
+  });
+  editor.input("Only in April");
+  editor.element.blur();
+  expect(await flushPage("2026_11_04")).toBe(true);
+  expect(vi.mocked(api.pageSubmit).mock.calls.map(([, , path]) => path)).toEqual([expected]);
+  expect((await api.getPageByPath(expected))?.blocks.map(b => b.raw)).toContain("Only in April");
+  expect(await api.getPageByPath(journal)).toEqual(before);
 });

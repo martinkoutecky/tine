@@ -99,7 +99,25 @@ export type WrittenAnswer = readonly [identity: string, existing: boolean, path:
 export function resolveWritten(text: string): WrittenAnswer | undefined {
   revision();
   const state = held;
-  return state && bindingCurrent(state.binding) ? state.index.resolve_written(text) as WrittenAnswer | undefined : undefined;
+  return state && bindingCurrent(state.binding) ? answerFor(state.index, text) : undefined;
+}
+
+function answerFor(index: NameIndex, text: string) {
+  return index.resolve_written(text) as WrittenAnswer | undefined;
+}
+
+/** After a host miss the held claims may still use yesterday's journal formats.
+ * Read one fresh O(graph) snapshot without disturbing the live delta stream. */
+export async function recoverWritten(text: string): Promise<WrittenAnswer | undefined> {
+  const api = backend();
+  if (!api.nameSnapshot) return undefined;
+  const binding = captureBinding();
+  const wire = await api.nameSnapshot();
+  if (!bindingCurrent(binding)) return undefined;
+  const index = new NameIndex(BigInt(binding.backendGeneration));
+  try {
+    if (index.load(wire) === APPLIED) return answerFor(index, text);
+  } finally { index.free(); }
 }
 
 export function createNamedResolution(target: Accessor<{ name: string; pageKind: PageKind } | undefined>) {

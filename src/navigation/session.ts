@@ -1,3 +1,4 @@
+import { isGuideRouteName } from "../pageTargetResolution";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../backend";
@@ -207,6 +208,8 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.blockPos !== undefined && !blockPos) return null;
   return {
     kind: "page", name: o.name, pageKind: o.pageKind,
+    ...(o.pendingWritten === true && !o.path && !o.block && !blockPos && !isGuideRouteName(o.name)
+      ? { pendingWritten: true as const } : {}),
     ...(o.path ? { path: o.path } : {}),
     ...(o.block ? { block: o.block } : {}),
     ...(o.block && blockPos ? { blockPos } : {}),

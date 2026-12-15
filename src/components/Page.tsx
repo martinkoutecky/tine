@@ -17,7 +17,7 @@ import {
   whereOf,
   readJournalTarget,
 } from "../navigation";
-import { file, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
+import { file, writtenProposal, loadedDayDestination, pageTarget as routePageTarget, stored, type PageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, followPagesInNavigation, adoptResolvedPageName } from "../ui";
 import { openShareDialog } from "../shareState";
@@ -49,6 +49,7 @@ import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
 import { EmojiText } from "../render/emoji";
+import { ownerPath, refreshPageIndex, resolvedTarget } from "../pageIndex";
 import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
@@ -443,6 +444,9 @@ export function PageView(): JSX.Element {
   // reordering / closing another tab) mutates the `tabs` signal but not the active
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
+  // Only the synchronous route replacement may reuse this admission. A return
+  // to the same history entry must read again, even in the same event turn.
+  let promoting: ReturnType<PaneRouter["route"]> | undefined;
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
   ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
   // A refused path-pinned route recovers when its exact file returns (GH #863).
@@ -539,7 +543,7 @@ export function PageView(): JSX.Element {
             });
             if (result.kind === "stale") return;
           }
-        } else {
+        } else if (r !== promoting || !untrack(() => pageTargetMatchesLoaded(stored(r), loadedPage(r.name)))) {
           if (isGuidePageName(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
@@ -550,9 +554,27 @@ export function PageView(): JSX.Element {
           }
           // A path-pinned route can reach a duplicate-day stray (#21).
           let readSource: PageReadSource | null = null;
-          const result = await admitRead(routeOwner, () => r.path
-            ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
+          let proposal: PageTarget | undefined;
+          const result = await admitRead(routeOwner, () => r.pendingWritten
+            ? backend().getPage(r.name).then(async page => {
+                // A stale alias would hide the new blank page. Only reconcile
+                // inventory (O(graph)) when it contradicts a written miss.
+                if (!page && routeOwner()) {
+                  proposal = await writtenProposal(r.name);
+                  if (proposal && !proposal.path && routeOwner() && ownerPath(resolvedTarget(r.name))) await refreshPageIndex();
+                }
+                return page;
+              })
+            : r.path ? backend().getPageByPath(r.path, source => { readSource = source; }).catch((error: unknown) => { pathRefusal = "unreadable"; throw error; })
             : backend().getPage(r.name, r.pageKind), dto => [r.name, ...(dto ? [dto.name] : [])], dto => {
+            if (r.pendingWritten && !dto) {
+              // Never substitute a stale alias owner after the host reported a miss.
+              if (!proposal || (!proposal.path && ownerPath(resolvedTarget(r.name)))) {
+                throw new Error("The selected page is no longer available.");
+              }
+              router.replaceActiveRoute({ kind: "page", ...proposal });
+              return;
+            }
             // A saved path can use another case spelling on a case-insensitive
             // volume, and a route can guess the wrong kind (GH #863: whether a file
             // is a journal day is the store's answer for its path). Adopt the file's
@@ -582,7 +604,7 @@ export function PageView(): JSX.Element {
               pathRefusal = dto ? "mismatch" : "missing";
               throw new Error("The selected physical page is no longer available at that path.");
             }
-            if (!r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
+            if (!r.pendingWritten && !r.path && dto?.id && dto.name === r.name && dto.kind !== r.pageKind) {
               const to = { name: dto.name, pageKind: dto.kind };
               followPagesInNavigation(p => !p.path && p.name === r.name && p.pageKind === r.pageKind ? to : null);
               rewritePageTargetAcrossPanes(stored(r), to);
@@ -594,7 +616,7 @@ export function PageView(): JSX.Element {
             // click or restored route that raced that map. Re-route once so the
             // exact-keyed working set, tab history, Recent, and editor all own the
             // backend's canonical display name instead of a phantom case variant.
-            if (dto && !r.path && r.pageKind === "page" && dto.name !== r.name) {
+            if (dto && !r.pendingWritten && !r.path && r.pageKind === "page" && dto.name !== r.name) {
               adoptResolvedPageName(r.name, dto.name);
               router.replaceActiveRoute({ ...r, name: dto.name });
               return;
@@ -607,10 +629,21 @@ export function PageView(): JSX.Element {
               cancelRetry = whenPageReplaceable(refusal.page, retryKey, () => { if (owned()) setLoadRetry(v => v + 1); });
               throw new Error(pageLoadRefusalMessage(refusal));
             }
+            if (r.pendingWritten && dto) {
+              const selected = file(dto.id, dto.name, dto.kind);
+              if (!pageTargetMatchesLoaded(selected, loadedPage(dto.name)))
+                throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
+              if (!routeOwner()) return;
+              promoting = { kind: "page", ...selected };
+              try { router.replaceActiveRoute(promoting); }
+              finally { promoting = undefined; }
+              return;
+            }
             if (r.path && loadedPage(r.name)?.id !== r.path)
               throw new Error("The selected file cannot replace a page with an active edit or unsaved changes.");
             return true;
           });
+          if (r.pendingWritten) return;
           if (result.kind === "current" ? !result.value : !pageTargetMatchesLoaded(stored(r), loadedPage(r.name))) return;
         }
         if (!owned()) return;
@@ -775,7 +808,7 @@ export function PageView(): JSX.Element {
   const pagesToRender = () => {
     const r = loadedRoute() ?? currentRoute();
     if (r.kind === "journals") return mainPages();
-    if (r.kind !== "page") return [];
+    if (r.kind !== "page" || r.pendingWritten) return [];
     const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
     const target = pageTargetFromRoute(r);
     return p && target && pageTargetMatchesLoaded(target, p) ? [p] : [];

@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createResource, createSignal, onCleanup, type JSX } from "solid-js";
+import { isGuideRouteName } from "../pageTargetResolution";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
@@ -52,6 +53,9 @@ export function Sidebar(props: {
 
   async function openFavorite(name: string, kind: PageKind, where: Exclude<Where, "tab">) {
     if (where === "sidebar") return open(favoriteTarget(name, kind), where);
+    if (where === "background" && !isGuideRouteName(name)) {
+      return currentRouter().openInNewTab({ kind: "page", name, pageKind: kind, pendingWritten: true });
+    }
     // The host may have seen a move before this window's claims arrived.
     const read = await readOwned(graphOwner(), backend().getPage(name));
     if (read.kind === "stale") return;

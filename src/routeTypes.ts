@@ -1,6 +1,6 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import { resolveWritten } from "./nameIndex";
+import { resolveWritten, recoverWritten, type WrittenAnswer } from "./nameIndex";
 
 declare const pageTargetBrand: unique symbol;
 declare const selectedDay: unique symbol;
@@ -49,7 +49,15 @@ export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: 
 
 /** The route written text opens, from the owner's answer; undefined before the claims snapshot. */
 export function written(text: string) {
-  const answer = resolveWritten(text);
+  return destination(resolveWritten(text));
+}
+
+export async function writtenProposal(text: string) {
+  const fresh = destination(await recoverWritten(text));
+  return fresh && !fresh.existing ? fresh.target : undefined;
+}
+
+function destination(answer: WrittenAnswer | undefined) {
   if (!answer) return undefined;
   const [, existing, path, title, kind, day] = answer;
   const target = day !== null ? dayDestination(title, kind, path, day, !existing)
@@ -152,6 +160,8 @@ export type Route =
   | InvalidRoute
   | (PageLocation & {
     kind: "page";
+    /** A background tab still owns the original spelling until its first admission. */
+    pendingWritten?: true;
     block?: string;
     /** Sibling-index path to `block`, saved in a session for an ID-less block (navigation
      * never writes an `id::`); resolved by position on restore, then settled into `block`. */
