@@ -370,3 +370,31 @@ it.each([100, 500, 1000])("Replace All scans once for %i repeated hits", async c
   expect(undo()).toBe(true);
   expect(node("b")?.raw).toBe(text);
 });
+it.each(["no editor", "leaf", "expanded", "editor second"].flatMap(kind =>
+  ["1 alpha 1 beta", "1\nsecret:: 1", "1\nsecret:: 1 \ue001"].map(raw => ({ kind, raw }))
+))("a badge cannot redirect a DOM-only edit with $kind in $raw", async ({ kind, raw }) => {
+  setGraphMeta({ block_hidden_properties: ["secret"] } as Parameters<typeof setGraphMeta>[0]);
+  try {
+    const child = kind === "expanded" ? row("c", "other") : "";
+    const parent = kind === "no editor" ? "" : '<div class="ls-block" data-block-id="b"><textarea></textarea>' + child + '</div>';
+    const body = raw.split("\n")[0];
+    const copy = row("b", '<a class="block-refs-count">1</a>' + body);
+    await show("other", raw, kind === "editor second" ? copy + parent : parent + copy, true, "1");
+    expect(find.inPageFindMatches().map(m => m.ordinalInBlock)).toEqual(body === "1" ? [0, 1] : [0, 1, 2]);
+    find.activateInPageFindIndex(1);
+    await frame();
+    expect(registry.get("tine-find-active")?.[0]?.startContainer.textContent).toBe(body);
+    expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+    expect(all("X")).toEqual({ replaced: 0, skipped: body === "1" ? 2 : 3, refused: "unprovable" });
+    expect(raws()[1]).toBe(raw);
+  } finally { setGraphMeta(null); }
+});
+
+it("a hit spanning the badge and body cannot replace the first pair inside the body", async () => {
+  const raw = "11 alpha";
+  await show("other", raw, row("b", '<a class="block-refs-count">1</a>' + raw), true, "11");
+  expect(find.inPageFindMatches()).toHaveLength(1);
+  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+  expect(all("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+  expect(raws()[1]).toBe(raw);
+});

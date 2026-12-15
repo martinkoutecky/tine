@@ -19,19 +19,22 @@ export interface InPageFindMatch {
   /** Present for visible non-outline surfaces such as query rows and references. */
   surfaceId?: string;
   dom?: true;
+  /** Require body equality after falling through a row without its own
+   * text. null rejects a badge-shifted count on any DOM-only row. */
+  fallbackBody?: string | null;
   ordinalInBlock: number;
   start: number;
   end: number;
 }
 
-type FindOccurrence = Omit<InPageFindMatch, "dom"> & { findScope: string; raw?: string };
+type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
 type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean };
 
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
 const RENDERED_TEXT_CACHE_LIMIT = 4096;
 const HIGHLIGHT_BLOCK_CHUNK_SIZE = 40;
-const FIND_BLOCK_SELECTOR = ".ls-block[data-block-id],.sheet-cell[data-block-id]:not(.sheet-field-cell)";
+const FIND_BLOCK_SELECTOR = blockSelector();
 
 function findBlockTextRoot(element: HTMLElement): HTMLElement | null {
   // An editing copy may have no read root of its own. Its expanded
@@ -230,13 +233,22 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       // tree. Add each displayed block the outline index did not walk, once.
       // Sheet cells share the block identity, not a second synthetic surface.
       const shown = new Set<string>();
+      const missingRoot = new Set<string>();
       for (const block of element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
-        const id = block.dataset.blockId, root = findBlockTextRoot(block);
-        if (!id || !root || root.matches(".macro-host") || index.byId.has(id) || shown.has(id) || !countsAsFindContent(block)
+        const id = block.dataset.blockId;
+        if (!id || index.byId.has(id) || shown.has(id) || !countsAsFindContent(block)
           || block.closest("[data-inpage-find-surface]")) continue;
+        const root = findBlockTextRoot(block);
+        if (!root) { missingRoot.add(id); continue; }
+        if (root.matches(".macro-host")) continue;
         shown.add(id);
-        findTextOccurrences(searchableTextForRoot(root), index.q, index.accents).forEach((match, ordinalInBlock) => {
-          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, ...match });
+        const { parts, text } = textPartsForRoot(root);
+        const hits = findTextOccurrences(text, index.q, index.accents);
+        if (!hits.length) continue;
+        const body = countedBody(root, parts, text, hits, index.q, index.accents);
+        const fallbackBody = body === null || missingRoot.has(id) ? body : undefined;
+        hits.forEach((match, ordinalInBlock) => {
+          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, fallbackBody, ...match });
         });
       }
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
@@ -317,8 +329,8 @@ export function findPub(): FindPub { return publication; }
 function occurrenceNow(): FindOccurrence | null {
   const match = inPageFindMatches()[state.activeIndex()];
   if (!match) return null;
-  const { scopeId, surfaceId, blockId, ordinalInBlock, start, end } = match;
-  return { findScope: currentFindPaneId(), scopeId, surfaceId, blockId, ordinalInBlock, start, end,
+  const { scopeId, surfaceId, blockId, ordinalInBlock, start, end, dom, fallbackBody } = match;
+  return { findScope: currentFindPaneId(), scopeId, surfaceId, blockId, ordinalInBlock, start, end, dom, fallbackBody,
     raw: surfaceId ? undefined : docNode(blockId)?.raw };
 }
 
@@ -328,7 +340,8 @@ function sameMatch(a: InPageFindMatch, b?: InPageFindMatch) {
 }
 
 function sameOccurrence(a: FindOccurrence | null, b: FindOccurrence | null) {
-  return a === b || !!a && !!b && sameMatch(a, b) && a.findScope === b.findScope && a.raw === b.raw;
+  return a === b || !!a && !!b && sameMatch(a, b) && a.findScope === b.findScope && a.raw === b.raw
+    && a.dom === b.dom && a.fallbackBody === b.fallbackBody;
 }
 
 function findMembershipSettled() { return !!surfaceObserver && !surfaceObserverFrame; }
@@ -502,9 +515,14 @@ function expandAncestorsForFind(blockId: string) {
   }
 }
 
-function blockSelector(id: string): string {
+function blockSelector(id?: string): string {
+  const attr = id === undefined ? "[data-block-id]" : blockAttribute(id);
+  return `.ls-block${attr},.sheet-cell${attr}:not(.sheet-field-cell)`;
+}
+
+function blockAttribute(id: string) {
   const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/"/g, '\\"');
-  return `.ls-block[data-block-id="${esc}"],.sheet-cell[data-block-id="${esc}"]:not(.sheet-field-cell)`;
+  return `[data-block-id="${esc}"]`;
 }
 
 function paneSelector(id: string): string {
@@ -723,6 +741,21 @@ function textPartsForRoot(root: HTMLElement): { parts: TextPart[]; text: string 
     node = walker.nextNode() as Text | null;
   }
   return { parts, text };
+}
+
+/** Keep the badge in Find. For Replace, prove that removing a leading
+ * reference count leaves every hit on the same body characters. */
+function countedBody(root: HTMLElement, parts: TextPart[], text: string, hits: { start: number; end: number }[],
+  query: string, accents: boolean): string | null {
+  const badges = root.querySelectorAll(".block-refs-count");
+  if (!badges.length) return text;
+  if (badges.length !== 1 || !badges[0].contains(parts[0].node)) return null;
+  const offset = parts.find(p => !badges[0].contains(p.node))?.start;
+  if (!offset || hits[0].start < offset) return null;
+  const body = text.slice(offset);
+  const spans = findTextOccurrences(body, query, accents);
+  return spans.length === hits.length && spans.every((span, i) =>
+    span.start + offset === hits[i].start && span.end + offset === hits[i].end) ? body : null;
 }
 
 function searchableTextForRoot(root: HTMLElement): string {
