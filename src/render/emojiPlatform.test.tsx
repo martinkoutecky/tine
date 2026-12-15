@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { installEditableEmojiPlatform } from "../editableEmoji";
 import { EmojiText, emojiSplit } from "./emoji";
-import { renderedTextCaret } from "./spans";
+import { ShownText } from "./shown";
 
 const sample = "😀😐😑🤛❤️💛🧡🔶🔷❌🟢";
 const sequences = "plain # * 012 café 中文 ❤️ 👨‍👩‍👧 👩🏽‍💻 🇨🇿 1️⃣ 🏳️‍🌈";
@@ -33,8 +33,8 @@ describe("platform emoji display", () => {
     );
     // Native runs remain ordinary DOM text for selection and click-to-edit.
     const family = emojiRuns.find((node) => node.textContent === "👨‍👩‍👧")!;
-    const caret = renderedTextCaret(host, family.firstChild!, "👨‍👩‍👧".length);
-    expect(caret).toEqual({ text: sequences, caret: sequences.indexOf("👨‍👩‍👧") + "👨‍👩‍👧".length });
+    const { text: shown, caret } = ShownText.read(host, { startContainer: family.firstChild!, startOffset: "👨‍👩‍👧".length });
+    expect({ text: shown, caret }).toEqual({ text: sequences, caret: sequences.indexOf("👨‍👩‍👧") + "👨‍👩‍👧".length });
   });
 
   it.each([
@@ -47,6 +47,6 @@ describe("platform emoji display", () => {
     dispose = render(() => <EmojiText text={sequences} />, host);
     expect(host.querySelector(".emoji-native")).toBeNull();
     expect(host.querySelectorAll("img.emoji").length).toBeGreaterThan(0);
-    expect(renderedTextCaret(host, host, 0).text).toBe(sequences);
+    expect(ShownText.read(host, { startContainer: host, startOffset: 0 }).text).toBe(sequences);
   });
 });
