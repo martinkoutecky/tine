@@ -61,18 +61,20 @@ fn spawn(host: Host<ModelFs>) -> (Test, SharedClock, mpsc::Receiver<Delivered>) 
 }
 
 fn admit(d: &Test, page: &str, kind: RequestKind) -> u64 {
-    d.shared.with_state_for_tests(|s| {
-        let host = &mut s.progress.host;
-        let id = host.last_admitted + 1;
-        let request = Request {
-            id,
-            generation: host.generation,
-            page: page.into(),
-            kind,
-        };
-        assert_eq!(host.admit(request), Disposition::Applied);
-        id
-    })
+    d.shared.with_state_for_tests(|s| enqueue(s, page, kind))
+}
+
+fn enqueue(s: &mut State<ModelFs, SharedClock>, page: &str, kind: RequestKind) -> u64 {
+    let host = &mut s.progress.host;
+    let id = host.last_admitted + 1;
+    let request = Request {
+        id,
+        generation: host.generation,
+        page: page.into(),
+        kind,
+    };
+    assert_eq!(host.admit(request), Disposition::Applied);
+    id
 }
 
 /// The answer mail for `id`, waiting at most five seconds.
@@ -536,4 +538,44 @@ fn a_spelling_move_while_the_driver_waits_replans_on_the_new_lock() {
         std::thread::sleep(Duration::from_millis(5));
     }
     d.join();
+}
+
+#[test]
+fn a_forwarded_read_waits_for_the_first_open_of_its_key_only() {
+    for dequeued in [false, true] {
+        let mut h = host();
+        open(&mut h, "b.md");
+        let (mut d, _, receive) = spawn(h);
+        let (a, first) = mpsc::channel();
+        let (b, other) = mpsc::channel();
+        let id = d.shared.with_state_for_tests(|s| {
+            let id = enqueue(s, "a.md", RequestKind::Open);
+            let h = &mut s.progress.host;
+            if dequeued {
+                assert_eq!(h.dequeue(), Disposition::Pending);
+            }
+            h.test.paused = true;
+            for (key, done) in [("a.md", a), ("b.md", b)] {
+                s.observe.entry(key.into()).or_default().forwarded = true;
+                s.observed.insert(key.into(), vec![done]);
+            }
+            id
+        });
+        // The driver considers a before b. An unchanged b must still settle.
+        let bound = Duration::from_secs(5);
+        other.recv_timeout(bound).unwrap().unwrap();
+        assert!(
+            matches!(first.try_recv(), Err(mpsc::TryRecvError::Empty)),
+            "settled before Open, dequeued={dequeued}"
+        );
+        d.shared
+            .with_state_for_tests(|s| s.progress.host.test.paused = false);
+        first.recv_timeout(bound).unwrap().unwrap();
+        assert_eq!(answered(&receive, id).0, "a.md");
+        assert_eq!(
+            d.shared.state_for_tests().progress.host.pages["a.md"].buf,
+            text("A")
+        );
+        d.join();
+    }
 }
