@@ -1,7 +1,7 @@
 import { rawOffsetToVisibleOffset, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { typographicSegments } from "./typography";
 import type { Span, SpanMap } from "./ast";
-import { ShownText, type Boundary, type PlainClaim } from "./shown";
+import { ShownText, type Boundary, plainReader, type SpanDomData } from "./shown";
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
@@ -24,9 +24,7 @@ export interface SpanDomAttrs {
   "data-sce"?: string;
 }
 
-type SpanDomData =
-  | PlainClaim
-  | { kind: "coarse"; start: number; end: number | null };
+const bindPlain = plainReader(spanDataFromElement, hasForeignSourceWithin, UTF8, utf16ToUtf8ByteOffset);
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -45,32 +43,6 @@ export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number 
   return UTF8_DECODER.decode(bytes.subarray(0, clamp(byteOffset, 0, bytes.length))).length;
 }
 
-export function sourceByteFromPlainTextByte(
-  span: Span,
-  spanMap: SpanMap | undefined,
-  textByteOffset: number,
-  textByteLength: number,
-): number | null {
-  if (textByteOffset < 0 || textByteOffset > textByteLength) return null;
-  if (!spanMap || spanMap.length === 0) {
-    const source = span[0] + textByteOffset;
-    return source <= span[1] ? source : null;
-  }
-
-  let lastSourceEnd: number | null = null;
-  for (const [textOff, sourceOff, len] of spanMap) {
-    if (textByteOffset < textOff) return sourceOff; // uncovered rendered gap: snap forward.
-    if (len > 0 && textByteOffset >= textOff && textByteOffset < textOff + len) {
-      return sourceOff + (textByteOffset - textOff);
-    }
-    if (textByteOffset === textOff + len && textByteOffset === textByteLength) {
-      return sourceOff + len;
-    }
-    lastSourceEnd = sourceOff + len;
-  }
-  return lastSourceEnd != null && textByteOffset <= textByteLength ? lastSourceEnd : null;
-}
-
 export function encodeSpanMap(spanMap: SpanMap): string {
   return spanMap.map(([textOff, sourceOff, len]) => `${textOff}:${sourceOff}:${len}`).join(";");
 }
@@ -79,9 +51,11 @@ function decodeSpanMap(value: string | null): SpanMap | undefined | null {
   if (!value) return undefined;
   const out: SpanMap = [];
   for (const part of value.split(";")) {
-    const nums = part.split(":").map((n) => Number(n));
-    if (nums.length !== 3 || nums.some((n) => !Number.isInteger(n) || n < 0)) return null;
-    out.push(nums as [number, number, number]);
+    const a = part.indexOf(":"), b = part.indexOf(":", a + 1);
+    if (a < 0 || b < 0 || part.indexOf(":", b + 1) >= 0) return null;
+    const t = Number(part.slice(0, a)), s = Number(part.slice(a + 1, b)), n = Number(part.slice(b + 1));
+    if (!Number.isInteger(t) || !Number.isInteger(s) || !Number.isInteger(n) || t < 0 || s < 0 || n < 0) return null;
+    out.push([t, s, n]);
   }
   return out;
 }
@@ -274,14 +248,7 @@ export function editorOffsetFromRenderedRange(
       if (caret != null && text.length > 0 && caret * 2 >= text.length) sourceByte = data.end;
     }
   } else {
-    const { text, caret } = ShownText.read(el, range, data);
-    if (caret == null) return null;
-    sourceByte = sourceByteFromPlainTextByte(
-      data.span,
-      data.spanMap,
-      utf16ToUtf8ByteOffset(text, caret),
-      utf8ByteLength(text),
-    );
+    sourceByte = bindPlain(el, data, { range })?.byte ?? null;
   }
   if (sourceByte == null) return null;
 
@@ -289,73 +256,10 @@ export function editorOffsetFromRenderedRange(
   return rawOffsetToVisibleOffset(raw, rawUtf16, isHidden, format);
 }
 
-function leafSegments({ span, spanMap }: PlainClaim): SpanMap {
-  return spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
-}
-
-/** Read the plain leaf only if its ancestry permits it to describe `raw`,
- *  excluding other sources drawn inside it (a macro expansion, a block
- *  reference's target, an embedded body), whose spans are local to that other
- *  text (GH #375 review). Three checks:
- *  - no element between the leaf and `root` is marked {@link FOREIGN_SOURCE_ATTR};
- *  - every span-bearing ancestor up to `root` contains the leaf's span: a foreign
- *    body sits inside the host construct that summons it (`{{m}}`, `((id))`),
- *    whose host span covers only that syntax;
- *  - the leaf's mapped text runs are byte-equal to `raw` at the mapped offsets.
- *  O(leaf bytes + depth). */
-function validatedLeaf(root: Element, el: Element, data: PlainClaim, rawBytes: Uint8Array, request: Boundary | "inverse") {
-  if (hasForeignSourceWithin(root, el, el === root)) return null;
-  for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
-    if (!root.contains(up)) return null;
-    const outer = spanDataFromElement(up);
-    if (!up.hasAttribute("data-so")) continue;
-    if (!outer) return null;
-    const [start, end] = outer.kind === "plain" ? outer.span : [outer.start, outer.end];
-    if (data.span[0] < start || (end != null && data.span[1] > end)) return null;
-  }
-  const shown = ShownText.read(el, request, data);
-  const text = UTF8.encode(shown.text);
-  for (const [textOff, sourceOff, len] of leafSegments(shown.claim!)) {
-    if (sourceOff + len > rawBytes.length || textOff + len > text.length) return null;
-    for (let i = 0; i < len; i++) if (text[textOff + i] !== rawBytes[sourceOff + i]) return null;
-  }
-  return { shown, textLength: text.length };
-}
-
-/** The source byte of rendered text byte `textByte` in a plain span, with no
- *  snapping: a byte inside a mapped run maps; a byte exactly at a run's edge
- *  maps to that edge; a byte inside an uncovered gap (a typographic glyph, a
- *  CRLF joiner) answers null. Where one run ends and the next starts at the
- *  same rendered byte, `edge` picks the side: a selection start takes the later
- *  run, an end the earlier, so source that renders as nothing between them
- *  stays outside the range. Unlike {@link sourceByteFromPlainTextByte}, which
- *  serves clicks. O(segments). */
-export function exactSourceByteFromPlainTextByte(
-  span: Span,
-  spanMap: SpanMap | undefined,
-  textByte: number,
-  textByteLength: number,
-  edge: "start" | "end",
-): number | null {
-  if (textByte < 0 || textByte > textByteLength) return null;
-  if (!spanMap || spanMap.length === 0) {
-    const source = span[0] + textByte;
-    return source <= span[1] ? source : null;
-  }
-  let ending: number | null = null;
-  let starting: number | null = null;
-  for (const [textOff, sourceOff, len] of spanMap) {
-    if (textByte > textOff && textByte < textOff + len) return sourceOff + (textByte - textOff);
-    if (textByte === textOff + len && ending === null) ending = sourceOff + len;
-    if (textByte === textOff && starting === null) starting = sourceOff;
-  }
-  return edge === "start" ? starting ?? ending : ending ?? starting;
-}
-
 /** Like {@link editorOffsetFromRenderedRange}, but exact, for one end of a
  *  selection the toolbar is about to rewrite (GH #375 review): the point must
  *  lie inside a byte-exact (plain) span leaf that belongs to `raw` itself and
- *  on a mapped position of it (see {@link exactSourceByteFromPlainTextByte}).
+ *  on a mapped position of it.
  *  A coarse construct (a fenced code card, a link), another source's spans and
  *  a mapping gap all answer null instead of snapping to the nearer edge. The
  *  click mapping keeps its own, snapping rules. */
@@ -371,12 +275,7 @@ export function exactEditorOffsetFromRenderedRange(
   const data = el && spanDataFromElement(el);
   if (!el || !data || data.kind !== "plain") return null;
   const rawBytes = UTF8.encode(raw);
-  const leaf = validatedLeaf(root, el, data, rawBytes, range);
-  if (!leaf) return null;
-  const { text, caret } = leaf.shown;
-  if (caret == null) return null;
-  const rawByte = exactSourceByteFromPlainTextByte(
-    data.span, data.spanMap, utf16ToUtf8ByteOffset(text, caret), leaf.textLength, edge);
+  const rawByte = bindPlain(el, data, { root, rawBytes, range, edge })?.byte;
   if (rawByte == null || rawByte > rawBytes.length) return null;
   return rawOffsetToVisibleOffset(raw, utf8ByteToUtf16Offset(raw, rawByte), isHidden, format);
 }
@@ -391,7 +290,7 @@ export function exactEditorOffsetFromRenderedRange(
  *  candidate is checked by mapping it forward again, so a point is returned
  *  only when the forward mapping agrees exactly. `edge` breaks the tie at a
  *  boundary between two leaves: a selection start prefers the later leaf, an
- *  end the earlier one. O(span leaves + block bytes); runs once per action. */
+ *  end the earlier one. Candidates are sorted and each attempted Text point pays for a fresh forward proof. */
 export function renderedPointFromEditorOffset(
   root: Element,
   raw: string,
@@ -407,14 +306,10 @@ export function renderedPointFromEditorOffset(
     if (el.querySelector("[data-so]")) continue; // only leaves hold text positions
     const data = spanDataFromElement(el);
     if (!data || data.kind !== "plain") continue;
-    let leaf: ReturnType<typeof validatedLeaf> = null;
-    for (const [textOff, sourceOff, len] of leafSegments(data)) {
-      if (sourceByte < sourceOff || sourceByte > sourceOff + len) continue;
-      leaf ??= validatedLeaf(root, el, data, rawBytes, "inverse");
-      if (!leaf) break;
-      const { shown, textLength } = leaf;
-      const textByte = textOff + (sourceByte - sourceOff);
-      if (textByte > textLength) continue;
+    const leaf = bindPlain(el, data, { root, rawBytes, sourceByte });
+    if (!leaf?.hits) continue;
+    const { shown, textLength } = leaf;
+    for (const textByte of leaf.hits) {
       candidates.push({ shown, textByte, atEdge: edge === "start" ? textByte === textLength : textByte === 0 });
     }
   }

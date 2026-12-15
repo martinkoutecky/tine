@@ -45,6 +45,27 @@ function elementRange(el: Element, offset: number): Range {
 }
 
 describe("click-to-caret span mapping", () => {
+  it.each([
+    ["a\\*b", "a*b", 1, 2, 2, 1],
+    ["a -- b", "a – b", 2, 4, 2, 2],
+  ] as const)("distinguishes snapping and both sides of %s", async (raw, text, at, snap, start, end) => {
+    const { exactEditorOffsetFromRenderedRange, renderedPointFromEditorOffset } = await import("./spans");
+    const { root, dispose } = mountedBody(raw);
+    try {
+      const point = textRange(root, text, at);
+      expect(editorOffsetFromRenderedRange(root, point, raw, BUILTIN_HIDE)).toBe(snap);
+      for (const edge of ["start", "end"] as const) {
+        const offset = edge === "start" ? start : end;
+        expect(exactEditorOffsetFromRenderedRange(root, point, raw, BUILTIN_HIDE, "md", edge)).toBe(offset);
+        const back = renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", offset, edge);
+        expect(back?.node).toBe(point.startContainer);
+        expect(back?.offset).toBe(at);
+        const missing = start === end ? 3 : edge === "start" ? end : start;
+        expect(renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", missing, edge)).toBeNull();
+      }
+    } finally { dispose(); }
+  });
+
   it("maps marked-up block regions back to exact editor offsets", () => {
     const raw = "**bold** and [[link]] text";
     const { root, dispose } = mountedBody(raw);
@@ -358,22 +379,28 @@ describe("rendered point from editor offset (GH #375 re-selection)", () => {
   });
 
   it("exact source mapping declines a rendered gap that a click snaps across (GH #375 review r2)", async () => {
-    const { exactSourceByteFromPlainTextByte, sourceByteFromPlainTextByte } = await import("./spans");
+    const { PlainRuns } = await import("./shown");
     // `alpha -> x` rendered `alpha → x`: runs "alpha " (text 0..6 → source 10..16)
     // and " x" (text 9..11 → source 18..20); the glyph's 3 bytes are uncovered.
     const span: [number, number] = [10, 20];
     const map: [number, number, number][] = [[0, 10, 6], [9, 18, 2]];
-    expect(exactSourceByteFromPlainTextByte(span, map, 3, 11, "start")).toBe(13);
-    expect(exactSourceByteFromPlainTextByte(span, map, 6, 11, "end")).toBe(16);
-    expect(exactSourceByteFromPlainTextByte(span, map, 6, 11, "start")).toBe(16);
-    expect(exactSourceByteFromPlainTextByte(span, map, 9, 11, "start")).toBe(18);
-    expect(exactSourceByteFromPlainTextByte(span, map, 7, 11, "end")).toBeNull();
+    const arrow = new PlainRuns({ kind: "plain", span, spanMap: map });
+    const text = new TextEncoder().encode("alpha → x");
+    const rawBytes = new TextEncoder().encode("0123456789alpha -> x");
+    expect(arrow.locate(text, 3, { rawBytes, edge: "start" })?.byte).toBe(13);
+    expect(arrow.locate(text, 6, { rawBytes, edge: "end" })?.byte).toBe(16);
+    expect(arrow.locate(text, 6, { rawBytes, edge: "start" })?.byte).toBe(16);
+    expect(arrow.locate(text, 9, { rawBytes, edge: "start" })?.byte).toBe(18);
+    expect(arrow.locate(text, 7, { rawBytes, edge: "end" })?.byte).toBeNull();
+    expect(arrow.locate(text, 7, { rawBytes, edge: "start" })?.byte).toBeNull();
     // The click mapper snaps the same gap forward, past the arrow.
-    expect(sourceByteFromPlainTextByte(span, map, 7, 11)).toBe(18);
-    expect(sourceByteFromPlainTextByte(span, map, 6, 11)).toBe(18);
+    expect(arrow.locate(text, 7)?.byte).toBe(18);
+    expect(arrow.locate(text, 6)?.byte).toBe(18);
     // Adjacent runs with hidden source between: a start takes the later run, an end the earlier.
     const joined: [number, number, number][] = [[0, 10, 3], [3, 15, 3]];
-    expect(exactSourceByteFromPlainTextByte([10, 18], joined, 3, 6, "start")).toBe(15);
-    expect(exactSourceByteFromPlainTextByte([10, 18], joined, 3, 6, "end")).toBe(13);
+    const join = new PlainRuns({ kind: "plain", span: [10, 18], spanMap: joined });
+    const bytes = new Uint8Array(18);
+    expect(join.locate(bytes.subarray(0, 6), 3, { rawBytes: bytes, edge: "start" })?.byte).toBe(15);
+    expect(join.locate(bytes.subarray(0, 6), 3, { rawBytes: bytes, edge: "end" })?.byte).toBe(13);
   });
 });
