@@ -105,10 +105,14 @@ impl WholeGraph {
             .journal_format
             .parse_stem(stem)
             .map(|d| d.ordinal_key());
-        (parsed == Some(day.0)
-            || (self.graph.parsed_page(path.as_str()).is_none()
-                && self.unreadable_file_reason(path.as_str()).is_none()))
-        .then_some(path)
+        (parsed == Some(day.0) || self.vacant_page_path(&path)).then_some(path)
+    }
+
+    /// Whether this exact proposed path has neither a parsed page nor a
+    /// diagnostic in the captured graph. Two indexed reads, no disk check.
+    pub fn vacant_page_path(&self, path: &PageId) -> bool {
+        self.graph.parsed_page(path.as_str()).is_none()
+            && self.unreadable_file_reason(path.as_str()).is_none()
     }
 
     /// The display title for a journal ordinal under this publication's format.

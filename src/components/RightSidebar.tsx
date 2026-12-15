@@ -278,7 +278,8 @@ function useEnsurePage(
         stopWaiting = whenPageReplaceable(page, `sidebar:${uid}`, () => setRetry(count => count + 1));
       };
       const failed = () => {
-        if (live() && !stopWaiting) setLoadError("Could not load this sidebar page. Collapse and expand to retry.");
+        if (live() && !stopWaiting) setLoadError(pending ? t("written-open-unavailable")
+          : "Could not load this sidebar page. Collapse and expand to retry.");
       };
       if (pending) {
         if (!promote) return failed();

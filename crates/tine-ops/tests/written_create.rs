@@ -4,7 +4,7 @@ use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::PageKind;
-use tine_ops::pages::{create_written, WrittenCreate};
+use tine_ops::pages::{create_written, written_proposal, WrittenCreate};
 use tine_store::{
     host_write::AFTER_FLUSH, Depth, DraftOwnership, EditKind, PageHost, PageRead, Store,
 };
@@ -37,6 +37,45 @@ fn file(answer: WrittenCreate) -> PageRead {
         panic!("Create should return a written file");
     };
     page
+}
+
+#[test]
+fn written_proposals_require_a_vacant_name_and_path() {
+    let _guard = crate::integration_lock();
+    let (view, _) = tine_store::WholeGraph::from_files(
+        vec![
+            (
+                "logseq/config.edn".into(),
+                b"{:file/name-format :triple-lowbar}".to_vec(),
+            ),
+            (
+                "pages/Hidden.md".into(),
+                b"title:: Other Title\n\n- Occupied".to_vec(),
+            ),
+            (
+                "pages/Twin.md".into(),
+                b"title:: Other Title\n\n- Second".to_vec(),
+            ),
+            (
+                "pages/Owner.md".into(),
+                b"alias:: Short\n\n- Alias owner".to_vec(),
+            ),
+            ("pages/Other Title.md".into(), b"- Preferred".to_vec()),
+            ("pages/C______D.md".into(), b"- Occupied".to_vec()),
+            // This stem decodes to A/B but is also the proposed path of A//B.
+            ("pages/A______B.md".into(), vec![0xff]),
+        ],
+        vec![],
+        true,
+    )
+    .unwrap();
+    for name in ["Other Title", "Short", "Hidden", "Twin", "A//B", "C//D"] {
+        assert_eq!(written_proposal(&view, name), None, "{name}");
+    }
+    assert_eq!(
+        written_proposal(&view, "E//F"),
+        Some(("E//F".into(), "pages/E______F.md".into(), None))
+    );
 }
 
 #[test]

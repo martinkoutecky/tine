@@ -430,6 +430,29 @@ describe.each(["Favorite", "link"])("background %s", surface => {
   });
 
 
+  it("refuses a blank editor over another title and can retry when the path is free", async () => {
+    const { api, root, row, disk } = await mountRequest("Hidden");
+    background(row);
+    await settle();
+    const path = "pages/Hidden.md";
+    await disk.current().write(path, "title:: Other Title\n\n- Occupied");
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect(current().route()).toEqual({ kind: "written", text: "Hidden" });
+    expect(root.querySelector(".page-load-error")?.textContent).toContain("same file name");
+    expect(pageByName("Hidden")).toBeFalsy();
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+    expect((await api.getPageByPath(path))?.blocks[0].raw).toBe("Occupied");
+
+    await disk.current().write(path, null);
+    const { setNavReuseTabs } = await import("./navSettings");
+    setNavReuseTabs(true);
+    row.click();
+    await settle();
+    expect(root.querySelector(".page-load-error")).toBeNull();
+    expect(root.querySelector(".page-title")?.textContent).toContain("Hidden");
+  });
+
   it("a late background answer cannot replace a different selection", async () => {
     const { api, root, row } = await mountRequest("Al");
     background(row);
