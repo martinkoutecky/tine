@@ -66,6 +66,53 @@ fn sheets_html(base: &Path) -> String {
 }
 
 #[test]
+fn sheet_names_select_exact_print_pages_only() {
+    let _integration_guard = crate::exclusive_integration_lock();
+    let (_base, store) = open_fixture();
+    let names = ["Tail-queries".to_owned()];
+    for scope in [
+        None,
+        Some(SheetScope::Print {
+            include_comments: None,
+        }),
+    ] {
+        let inputs = sheet_export_inputs(&store, Some(&names), scope.as_ref()).unwrap();
+        assert_eq!(inputs.len(), 3);
+        assert!(inputs.iter().all(|sheet| sheet.page == "Tail-queries"));
+        assert!(
+            sheet_export_inputs(&store, Some(&["tail-queries".into()]), scope.as_ref())
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    let query = SheetScope::Query {
+        request: serde_json::from_value(serde_json::json!({
+            "argument": "(task TODO)", "dialect": "macro_query", "name": "Tasks"
+        }))
+        .unwrap(),
+    };
+    for scope in [
+        SheetScope::Live {
+            all_pages: true,
+            include_comments: None,
+        },
+        query,
+    ] {
+        for pages in [&names[..], &[]] {
+            tine_base::cost_counters::reset();
+            let error = sheet_export_inputs(&store, Some(pages), Some(&scope)).unwrap_err();
+            let work = tine_base::cost_counters::snapshot();
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+            assert_eq!(
+                (work.readdir, work.stamps_by_path, work.full_reads),
+                (0, 0, 0)
+            );
+        }
+    }
+}
+
+#[test]
 fn inputs_for_the_fixture_match_the_golden_handoff() {
     let _integration_guard = crate::integration_lock();
     let (_base, store) = open_fixture();
@@ -557,9 +604,11 @@ fn a_query_sheet_leaves_out_a_row_on_an_unpublished_page_and_keeps_the_rest() {
         all_pages: false,
         include_comments: None,
     };
-    let inputs =
-        sheet_export_inputs(&store, Some(&["Tail-queries".to_owned()]), Some(&scope)).unwrap();
-    let table = &inputs[0];
+    let inputs = sheet_export_inputs(&store, None, Some(&scope)).unwrap();
+    let table = inputs
+        .iter()
+        .find(|sheet| sheet.page == "Tail-queries" && sheet.path == [0])
+        .unwrap();
     let query = table
         .query
         .as_ref()
