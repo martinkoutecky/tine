@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // H9TvA / D-20261113-CO: outward copies include marked comments by default.
 import { afterEach, describe, expect, it } from "vitest";
 import { loadFeed, resetStore, pageByName, ensureEmptyBlock, exportNodesFor, blockSubtreeMarkdown, buildClipboardPayload, nextVisible } from ".";
@@ -11,7 +12,7 @@ import { expandExportNodes } from "../render/export/exportMarkup";
 import type { ExportNode } from "../render/export/exportText";
 import type { BlockDto, Format } from "../types";
 import { blockRegions } from "../render/parse";
-import { collectInPageFindMatches } from "../inpageFind";
+import { openInPageFind, setInPageFindQuery, inPageFindMatches, closeInPageFind } from "../inpageFind";
 import flat from "../../tests/fixtures/comment-output/flat.json";
 
 afterEach(resetStore);
@@ -101,10 +102,16 @@ describe.each(["md", "org"] as const)("comment surface inventory (%s)", format =
   });
 
   it("includes comment and reply text in the in-page Find count", () => {
-    const { root } = fixture(format);
-    expect(collectInPageFindMatches([root], "COMMENTMARKER", format)).toHaveLength(1);
-    expect(collectInPageFindMatches([root], "REPLYMARKER", format)).toHaveLength(1);
-    expect(collectInPageFindMatches([root], "tine.quote", format)).toHaveLength(0);
+    const { commentId, replyId } = fixture(format);
+    openInPageFind();
+    try {
+      setInPageFindQuery("COMMENTMARKER");
+      expect(inPageFindMatches().map(m => m.blockId)).toEqual([commentId]);
+      setInPageFindQuery("REPLYMARKER");
+      expect(inPageFindMatches().map(m => m.blockId)).toEqual([replyId]);
+      setInPageFindQuery("tine.quote");
+      expect(inPageFindMatches()).toHaveLength(0);
+    } finally { closeInPageFind({ restoreFocus: false }); }
   });
 });
 

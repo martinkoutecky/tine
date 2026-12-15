@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Opening a favorite follows its saved name, including journal dates and aliases. Page embeds show live journal edits, and **Open source** opens the file shown in the embed.
+- When a block appears twice, Find highlights and scrolls to the same copy. If the match moves, single Replace asks you to check it and try again (GH #208).
 - In a grid cell, Enter inserts a line break inside display math. When Enter splits at an existing line break, the break becomes the boundary between the cell and its new child (GH #361).
 - Filling a `Due Date` cell on a row without that property writes `due-date` in Markdown and Org. The sheet shows the value under `Due Date`, and edits to an existing property keep its spelling.
 - The standalone HTML sidebar lists Page 2 before Page 10 and ignores case, as the app's page lists do.

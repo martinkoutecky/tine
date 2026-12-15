@@ -147,3 +147,42 @@ describe("GH #208 data safety: a block open in an editor", () => {
     }
   });
 });
+
+it.each(["single", "all"].flatMap(action => [false, true].map(pending => ({ action, pending }))))(
+  "Replace ($action) preserves the open parent's input with an expanded matching child, pending $pending", async ({ action, pending }) => {
+  const parent = { ...blk("a", "foo parent"), children: [blk("b", "foo child")] };
+  loadSingle(page(NAME, [parent]));
+  startEditing("a", 0);
+  const { root, dispose } = mount(() => (
+    <main data-pane-id="main">
+      <Block id="a" />
+      <div class="ls-block" data-block-id="a"><div class="block-content">foo parent typed</div></div>
+      <InPageFind />
+    </main>
+  ));
+  try {
+    const editor = maybeEditorIn(root)!;
+    openInPageFind();
+    typeInto(editor, "foo parent typed");
+    editor.reportBlur();
+    const suffix = pending ? " again" : "";
+    if (pending) typeInto(editor, "foo parent typed again");
+    setInPageFindQuery("foo");
+    expect(inPageFindMatches().map(m => m.blockId)).toEqual(["a", "b"]);
+    const { refreshInPageFindHighlights, findPub } = await import("./inpageFind");
+    await refreshInPageFindHighlights();
+    expect(findPub().active?.blockId).toBe("a");
+    expect(root.querySelector("[data-block-id='a'] [data-block-id='b'] .block-content")?.textContent).toContain("foo child");
+    const { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } = await import("./inpageReplace");
+    if (action === "single") expect(replaceActiveInPageFindMatch("bar").replaced).toBe(1);
+    else expect(replaceAllInPageFindMatches("bar").replaced).toBe(2);
+    expect(maybeEditorIn(root)!.value()).toBe("bar parent typed" + suffix);
+    closeInPageFind({ restoreFocus: false });
+    maybeEditorIn(root)!.reportBlur();
+    expect(doc.byId.a.raw).toBe("bar parent typed" + suffix);
+    expect(doc.byId.b.raw).toBe(action === "single" ? "foo child" : "bar child");
+    expect(undo()).toBe(true);
+    expect(doc.byId.a.raw).toBe("foo parent typed" + suffix);
+    expect(doc.byId.b.raw).toBe("foo child");
+  } finally { dispose(); }
+});

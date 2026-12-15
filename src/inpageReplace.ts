@@ -21,6 +21,10 @@ import { facetsOf } from "./render/facets";
 import type { Format } from "./types";
 import {
   activateInPageFindIndex,
+  findPub,
+  findTargetChanged,
+  mountedRowsInScope,
+  refreshInPageFindHighlights,
   findTextOccurrences,
   inPageFindActiveIndex,
   inPageFindBlockText,
@@ -142,7 +146,7 @@ export interface InPageReplaceOutcome {
   replaced: number;
   skipped: number;
   /** Why nothing was written, when that is the answer. */
-  refused?: "no-match" | "other-scope" | "read-only" | "unprovable";
+  refused?: "no-match" | "other-scope" | "read-only" | "unprovable" | "changed";
 }
 
 const replaceState = createRoot(() => {
@@ -162,16 +166,25 @@ function replaceableInScope(match: InPageFindMatch, scopeId: string): boolean {
 
 /** Plan every block, then write them as ONE undo step through setRaw. Returns
  *  null when the undo unit refused (a frozen graph rewrite or a read-only page). */
-function applyPlans(byBlock: Map<string, readonly number[] | "all">, query: string, replacement: string): InPageReplaceOutcome | null {
+function applyPlans(byBlock: Map<string, InPageFindMatch[]>, query: string, replacement: string): InPageReplaceOutcome | null {
   const removeAccents = searchRemoveAccents();
   let skipped = 0;
   const writes: { id: string; raw: string; replaced: number }[] = [];
-  for (const [id, ordinals] of byBlock) {
+  for (const [id, matches] of byBlock) {
     const node = docNode(id);
     if (!node) continue;
     const format = formatForBlock(id);
-    const plan = planBlockReplacement(node.raw, format, query, replacement, ordinals, removeAccents,
-      inPageFindBlockText(id, node.raw, format));
+    const rendered = inPageFindBlockText(id, node.raw, format);
+    // Find may have fallen through an editing row to a later copy. The planner
+    // counts from raw. A badge can shift even equal-looking occurrences.
+    // Refuse the whole block before selecting any ordinal for either action.
+    const { fallbackBody } = matches[0];
+    if (fallbackBody !== undefined && fallbackBody !== rendered) {
+      skipped += matches.length;
+      continue;
+    }
+    const plan = planBlockReplacement(node.raw, format, query, replacement,
+      matches.map(m => m.ordinalInBlock), removeAccents, rendered);
     skipped += plan.skipped;
     if (plan.replaced && plan.raw !== node.raw) writes.push({ id, raw: plan.raw, replaced: plan.replaced });
   }
@@ -203,8 +216,13 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
     activateInPageFindIndex(index + 1);
     return { replaced: 0, skipped: 1, refused: "other-scope" };
   }
+  if (findTargetChanged(findPub(), match)) {
+    pushToast(msg("inpage-replace-changed"), "info");
+    void refreshInPageFindHighlights();
+    return { replaced: 0, skipped: 0, refused: "changed" };
+  }
   if (!blockWritable(match.blockId)) return reportRefusedUnit();
-  const outcome = applyPlans(new Map([[match.blockId, [match.ordinalInBlock]]]), query, replacement);
+  const outcome = applyPlans(new Map([[match.blockId, [match]]]), query, replacement);
   if (!outcome) return reportRefusedUnit();
   if (!outcome.replaced) {
     pushToast(msg("inpage-replace-this-match-is-inside-a-link-or-markup"), "info");
@@ -221,14 +239,16 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
 export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): InPageReplaceOutcome {
   const query = inPageFindQuery();
   const scopeId = inPageFindPaneScopeId();
-  const byBlock = new Map<string, number[]>();
+  const byBlock = new Map<string, InPageFindMatch[]>();
+  const mounted = mountedRowsInScope(scopeId);
   let readOnly = 0;
   for (const match of inPageFindMatches()) {
     if (!replaceableInScope(match, scopeId)) continue;
+    if (match.dom && !mounted(match.blockId)) continue;
     if (!blockWritable(match.blockId)) { readOnly++; continue; }
-    const ordinals = byBlock.get(match.blockId);
-    if (ordinals) ordinals.push(match.ordinalInBlock);
-    else byBlock.set(match.blockId, [match.ordinalInBlock]);
+    const hits = byBlock.get(match.blockId);
+    if (hits) hits.push(match);
+    else byBlock.set(match.blockId, [match]);
   }
   if (!byBlock.size) {
     if (readOnly) return reportRefusedUnit();

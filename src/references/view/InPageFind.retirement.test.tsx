@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { InPageFind } from "./InPageFind";
 import { initParser } from "../../render/parse";
-import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, scopedInPageFindMatchesForQuery, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
+import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
 import { resetPaneLayoutToSingle, paneRouter } from "../../navigation/panes";
 import { ensurePageLoaded, loadFeed, mainPages, node, resetStore, retireFeedPages } from "../../document";
 import { setDoc } from "../../document/model";
@@ -42,7 +42,7 @@ it.each([390, 1200].flatMap(width => ["before", "after"].map(when => ({ width, w
     expect(renderedBlockTextCallCountForTests()).toBe(0);
     const renderedIds = new Set([...host.querySelectorAll<HTMLElement>(".ls-block")].map(block => block.dataset.blockId));
     expect(new Set(inPageFindMatches().map(match => match.blockId))).toEqual(renderedIds);
-    expect(scopedInPageFindMatchesForQuery("needle").every(match => renderedIds.has(match.blockId))).toBe(true);
+    expect(inPageFindMatches().every(match => renderedIds.has(match.blockId))).toBe(true);
     stepInPageFind(-1);
     expect(inPageFindActiveIndex()).toBe(359);
     stepInPageFind(1);
@@ -69,7 +69,7 @@ it("ignores displayed rows and text surfaces whose containing journal day is unl
   try {
     openInPageFind(); setInPageFindQuery("needle");
     expect(bar.querySelector(".inpage-find-count")?.textContent).toBe("1 / 1");
-    expect(scopedInPageFindMatchesForQuery("needle").map(match => match.blockId)).toEqual(["b1"]);
+    expect(inPageFindMatches().map(match => match.blockId)).toEqual(["b1"]);
     ensurePageLoaded(day(0));
     expect(bar.querySelector(".inpage-find-count")?.textContent).toBe("1 / 4");
     expect(new Set(inPageFindMatches().map(match => match.blockId))).toEqual(new Set(["b0", "b1", "query-row", "surface:query-text"]));

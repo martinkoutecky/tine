@@ -302,6 +302,7 @@ inpage-replace-replace-changes-only-the-page-you-opened-find = Replace changes o
 
 inpage-replace-this-match-is-inside-a-link-or-markup = This match is inside a link or markup; edit the block to change it.
 
+inpage-replace-changed = Matches changed; check the highlighted match and replace again
 inpage-replace-no-matches-on-this-page-to-replace = No matches on this page to replace.
 
 journal-slash-thatday-is-only-available-on-journal-pages = /thatday is only available on journal pages.
