@@ -92,17 +92,6 @@ export function resolveName(name: string, kind: PageKind): NameAnswer {
   }
 }
 
-/** What written text opens, from the owner (`NameIndex::resolve_written`); a file's own kind when a file opens. */
-export type WrittenAnswer = readonly [identity: string, existing: boolean, path: string, title: string, kind: PageKind, day: number | null];
-
-/** The held claims snapshot's answer to written text; undefined until the snapshot arrives. */
-export function resolveWritten(text: string): WrittenAnswer | undefined {
-  revision();
-  const state = held;
-  return state && bindingCurrent(state.binding)
-    ? state.index.resolve_written(text) as WrittenAnswer | undefined : undefined;
-}
-
 export function createNamedResolution(target: Accessor<{ name: string; pageKind: PageKind } | undefined>) {
   return createMemo(() => {
     const subject = target();

@@ -41,7 +41,7 @@ import { installFileDrop } from "./filedrop";
 import { installBlockSelectionDrag } from "./blockDrag";
 import { applyCustomCssChange, applyGraphConfigChange, loadGraphPath } from "./graph";
 import { pref } from "./prefs";
-import { installPageIndex, linkTarget } from "./pageIndex";
+import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
@@ -732,7 +732,7 @@ export function App(): JSX.Element {
         if (!hash) break;
         try {
           const current = focusedSurfaceOwner(() => alive && hash === window.location.hash);
-          await openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current);
+          await openPublishedPermalink(hash, currentRouter(), backend(), open, current);
         } catch { console.error("published permalink unavailable"); }
         if (hash === window.location.hash) break;
       }
@@ -764,7 +764,7 @@ export function App(): JSX.Element {
       const id = ++request;
       const hash = window.location.hash;
       const current = focusedSurfaceOwner(() => id === request && hash === window.location.hash);
-      void openPublishedPermalink(hash, currentRouter(), backend(), linkTarget, open, current)
+      void openPublishedPermalink(hash, currentRouter(), backend(), open, current)
         .catch(() => console.error("published permalink unavailable"));
     };
     window.addEventListener("hashchange", onHash);

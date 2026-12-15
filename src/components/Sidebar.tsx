@@ -3,7 +3,7 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "./JournalsIcon";
-import { goHome, isHomeRouteName, journalsReplacementHome } from "../homePage";
+import { goHome, openHomeBackground, isHomeRouteName, journalsReplacementHome } from "../homePage";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { resolvePageTarget, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, openJournalsFromClick } from "../navigation";
 import { file, pageTarget, type PageTarget } from "../routeTypes";
@@ -15,7 +15,7 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../backend";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames, linkTarget } from "../pageIndex";
+import { allPageNames } from "../pageIndex";
 import { SidebarTitle } from "./SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "../render/CloneGraphDialog";
@@ -113,7 +113,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => open(pageTarget({ name: linkTarget(home()).name, pageKind: linkTarget(home()).kind }), "background"))}
+              onAuxClick={(e) => linkAuxClick(e, () => void openHomeBackground(home()))}
             >
               <HomeIcon />
               <span>{home()}</span>

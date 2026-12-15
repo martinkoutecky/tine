@@ -518,7 +518,11 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 38)
+## WholeGraph: Names (ceiling: 39)
+# A published address selects a unique exact title in this graph. page_owner
+# returns only an id. InventoryScope::File resolves the name again and may
+# report a different opening claimant. Return the selected physical entry.
+fn store::WholeGraph::published_page
 # A physical file supplies its ordinal to navigation without projecting its
 # body or parsing its title. The parsed format also gives a virtual day's label.
 fn store::WholeGraph::file_day

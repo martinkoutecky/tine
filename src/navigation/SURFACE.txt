@@ -12,6 +12,7 @@ WindowGeometry  # why: restore window bounds; batch-navigation
 WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
 activePane  # why: route zoom keys using the focused pane's current route; batch-pane-focus
 adjustPaneSize
+admitWrittenRoute  # why: admit the host answer before a pane or sidebar shows a written page; batch-crate-names-WNO2e2-immediate-1215
 allPaneIds
 appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation

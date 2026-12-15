@@ -90,6 +90,7 @@ export class BrowserGraph {
      */
     parse_query_json(text: string, dialect: string, block_properties_json?: string | null): string;
     preview_block_json(uuid: string, max_nodes: number): string;
+    published_page_json(title: string): string;
     /**
      * The desktop `query_explain_empty` answer; the view is accepted for
      * its command shape and ignored, as there.
@@ -635,6 +636,7 @@ export interface InitOutput {
     readonly browsergraph_page_modified_json: (a: number) => [number, number, number, number];
     readonly browsergraph_parse_query_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly browsergraph_preview_block_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly browsergraph_published_page_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_query_explain_empty_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly browsergraph_query_facets_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_query_run_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];

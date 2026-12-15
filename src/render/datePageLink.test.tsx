@@ -1,3 +1,4 @@
+import { mockBackend } from "../mock";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
@@ -35,6 +36,11 @@ it.each([
   // The backend's link answer (`WholeGraph::link_target`, CM step 2): a date
   // spelling opens that day's journal when its file exists, even over an
   // ordinary page claiming the same spelling; the window routes by it.
+  const title = journal ? "Oct 26th, 2026" : name;
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+    name: title, title, kind: expected, pre_block: null, blocks: [],
+    id: journal ? "journals/2026_10_26.md" : "pages/imported.md",
+  });
   const entries: PageInventoryEntryWire[] = [{
     key: name.toLowerCase(), name, is_journal: false, day: null,
     target: { kind: "existing", id: "pages/imported.md", others: [] },
@@ -52,7 +58,11 @@ it.each([
   const dispose = render(() => <InlineText text={`[[${name}]]`} />, host);
   try {
     host.querySelector<HTMLElement>(".page-ref")!.click();
-    expect(router.route()).toMatchObject({ kind: "page", name: journal ? "Oct 26th, 2026" : name, pageKind: expected });
+    await vi.waitFor(() => expect(router.route()).toMatchObject({
+      kind: "page", name: journal ? "Oct 26th, 2026" : name, pageKind: expected,
+      path: journal ? "journals/2026_10_26.md" : "pages/imported.md",
+    }));
+    expect(read).toHaveBeenCalledWith(name);
     expect(host.querySelector(".page-ref")!.hasAttribute("data-missing-page")).toBe(false);
     expect(itemKind(name)).toBe(expected);
   } finally { dispose(); }
@@ -68,7 +78,7 @@ it("a link in a loaded routed page displays the existing date page's content", a
     { key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: target.id, others: [] } },
   ] } });
   await refreshPageIndex();
-  vi.spyOn(backend(), "getPage").mockImplementation(async (requested, kind) => requested === "Source" ? source : kind === "page" ? target : null);
+  vi.spyOn(backend(), "getPage").mockImplementation(async (requested, kind) => requested === "Source" ? source : requested === name && kind === undefined ? target : null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : target);
   vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: { anchor: "page", pages: [], total: 0, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } } });
   loadSingle(source);
@@ -83,5 +93,31 @@ it("a link in a loaded routed page displays the existing date page's content", a
     await vi.waitFor(() => expect(host.textContent).toContain("Imported date page content"));
     expect(missing).toBe(false);
     expect(paneRouter("main").route()).toMatchObject({ name, pageKind: "page" });
+  } finally { dispose(); }
+});
+
+it.each([
+  ["Oct 26th, 2026", false], ["2026-10-26", false],
+  ["Oct 26th, 2026", true], ["2026-10-26", true],
+] as const)("follows the host day on an imported title %s with a journal file %s", async (name, journal) => {
+  const graph = mockBackend({ files: {
+    "pages/imported.md": `title:: ${name}\n\n- Imported`,
+    ...(journal ? { "journals/2026_10_26.md": "- Journal" } : {}),
+  } });
+  await graph.loadGraph("");
+  const read = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  vi.spyOn(backend(), "pageInventory").mockImplementation(graph.pageInventory);
+  await refreshPageIndex();
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = render(() => <InlineText text={`[[${name}]]`} />, host);
+  try {
+    host.querySelector<HTMLElement>(".page-ref")!.click();
+    await vi.waitFor(() => expect(paneRouter("main").route()).toMatchObject({
+      kind: "page", name: "Oct 26th, 2026", pageKind: "journal",
+      path: journal ? "journals/2026_10_26.md" : "pages/imported.md",
+    }));
+    expect(read).toHaveBeenCalledWith(name);
   } finally { dispose(); }
 });

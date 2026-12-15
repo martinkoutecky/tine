@@ -70,6 +70,16 @@ const [editingOwner, setEditingOwner] = createSignal<string | null>(null);
 const [editingSurface, setEditingSurface] = createSignal<string | null>(null);
 const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos } | null>(null);
 let editIntentRevision = 0;
+// Navigation also yields to typing within one edit. Keep the revision
+// separate from edit ownership used by blur and focus handoffs.
+let typingRevision = 0;
+export function noteEditorInput(id: string) {
+  if (editingId() === id) typingRevision++;
+}
+export function captureTyping() {
+  const revision = typingRevision;
+  return () => typingRevision === revision;
+}
 
 /** Async navigation may complete only until the next edit intent, even when
  * that intent targets the very same block and occurrence. */

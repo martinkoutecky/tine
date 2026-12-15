@@ -1,3 +1,4 @@
+import { backend } from "../backend";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "./BlockView";
@@ -26,8 +27,12 @@ it("renders OG property rows and key navigation without changing raw content", a
     expect(rows[1].textContent).toContain("test before");
     const link = rows[0].querySelector<HTMLAnchorElement>(".page-ref")!;
     expect(link).not.toBeNull();
+    const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    const propose = vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["what-is-this", "pages/what-is-this.md", null]);
     link.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "what-is-this" });
+    await expect.poll(() => current().route()).toMatchObject({ kind: "page", name: "what-is-this" });
+    expect(read).toHaveBeenCalledWith("what-is-this");
+    expect(propose).toHaveBeenCalledWith("what-is-this");
     expect(doc.byId["property-parity"].raw).toBe(raw);
   } finally { dispose(); }
 });

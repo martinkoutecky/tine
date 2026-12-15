@@ -1,6 +1,5 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import { resolveWritten, type WrittenAnswer } from "./nameIndex";
 
 declare const pageTargetBrand: unique symbol;
 declare const selectedDay: unique symbol;
@@ -47,22 +46,9 @@ export function blockPageTarget(ref: { page: string; pageKind: PageKind; path?: 
   return ref.path ? file(ref.path, ref.page, ref.pageKind, block) : pageTarget({ name: ref.page, pageKind: ref.pageKind, ...(block === undefined ? {} : { block }) });
 }
 
-/** The route written text opens, from the owner's answer; undefined before the claims snapshot. */
-export function written(text: string) {
-  return destination(resolveWritten(text));
-}
-
 /** The served claims, after a miss. Ordinary drafts remain pathless. */
 export function writtenProposal([name, path, day]: NonNullable<import("./ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
   return day === null ? pageTarget({ name, pageKind: "page" }) : dayDestination(name, "journal", path, day, true);
-}
-
-function destination(answer: WrittenAnswer | undefined) {
-  if (!answer) return undefined;
-  const [, existing, path, title, kind, day] = answer;
-  const target = day !== null ? dayDestination(title, kind, path, day, !existing)
-    : existing ? file(path, title, kind) : pageTarget({ name: title, pageKind: kind });
-  return { target, existing };
 }
 
 function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {

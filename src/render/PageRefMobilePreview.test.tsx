@@ -85,7 +85,7 @@ it.each(["[[Tine]]", "#Tine"])("mobile hold previews %s, release stays here, out
     expect(document.body.querySelector(".peek-popup")).toBeNull();
     pointer(link, "pointerdown"); pointer(link, "pointerup");
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-    expect(current().route()).toMatchObject({ name: "Tine" });
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ name: "Tine" }));
   } finally { dispose(); }
 });
 

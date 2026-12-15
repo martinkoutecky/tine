@@ -14,12 +14,12 @@ async function fixture(files: Record<string, string>) {
   const { testPublishedBackend } = await import("./publishedBackend.methods.test.support");
   const api = testPublishedBackend(files);
   holder.api = api;
-  const { installPageIndex, allPages, linkTarget } = await import("./pageIndex");
+  const { installPageIndex, allPages } = await import("./pageIndex");
   installPageIndex();
   await vi.waitFor(() => expect(allPages()).toBeDefined());
   const router = createPaneRouter();
   const openHash = (hash: string, paneRouter = router, current = () => true) =>
-    openPublishedPermalink(hash, paneRouter, api, linkTarget, openTarget, current);
+    openPublishedPermalink(hash, paneRouter, api, openTarget, current);
   const open = (target: Parameters<typeof publishedPermalinkHash>[0], current = () => true) =>
     openHash(publishedPermalinkHash(target), router, current);
   return { router, open, openHash };
@@ -83,4 +83,34 @@ it.each(["md", "org"] as const)("block permalinks use authored %s IDs and skip c
   expect((await open({ kind: "block", block: real })).status).toBe("opened");
   expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ name: "Ids", block: real }));
   expect(router.route()).toMatchObject({ kind: "page", name: "Ids" });
+});
+
+it.each(["", "/"])("reopens the selected published title in a date collision (%j suffix)", async suffix => {
+  const ordinary = "pages/Collision.md";
+  const journal = "journals/2026_11_09.md";
+  const label = "Nov 9th, 2026";
+  const { openHash } = await fixture({
+    [ordinary]: "title:: " + label + "/\n\n- Ordinary",
+    [journal]: "- Journal",
+  });
+  const path = suffix ? ordinary : journal;
+  const written = publishedPermalinkForWorkspace(1, 1, {
+    kind: "page", pageKind: suffix ? "page" : "journal", name: label + suffix, path,
+  });
+  if (!written) throw new Error("Missing address");
+  const reopened = await openHash(publishedPermalinkHash(written), createPaneRouter());
+  expect(reopened).toMatchObject({ status: "opened", route: { path } });
+});
+
+it("uses the written owner for duplicate titles and keeps a unique spelling distinct", async () => {
+  const { open } = await fixture({
+    "pages/B.md": "title:: Same\n\n- Second",
+    "pages/A.md": "title:: Same\n\n- First",
+    "pages/C.md": "title:: SAME\n\n- Uppercase",
+  });
+  for (const [page, path] of [["Same", "pages/A.md"], ["SAME", "pages/C.md"], ["same", "pages/A.md"]]) {
+    expect(await open({ kind: "page", page })).toMatchObject({ status: "opened", route: { path } });
+  }
+  expect((await open({ kind: "page", page: "Private" })).status).toBe("missing");
+  expect((await open({ kind: "page", page: "Same" }, () => false)).status).toBe("ignored");
 });

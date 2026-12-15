@@ -1275,7 +1275,7 @@ describe("pane-select Esc cascade", () => {
 });
 
 describe("g h opens the graph home page (config.edn :default-home)", () => {
-  const homePage = { name: "Directory", kind: "page" as const, title: "Directory", pre_block: null, blocks: [], read_only: false, guide: false };
+  const homePage = { id: "pages/Directory.md", name: "Directory", kind: "page" as const, title: "Directory", pre_block: null, blocks: [], read_only: false, guide: false };
   const pressGH = (fake: ReturnType<typeof installFakeWindow>) => {
     fake.dispatchCaptureKeydown(trackedKeyEvent({ key: "g", code: "KeyG" }).event);
     fake.dispatchCaptureKeydown(trackedKeyEvent({ key: "h", code: "KeyH" }).event);
@@ -1290,8 +1290,8 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
     const dispose = installKeybindings();
     pressGH(fake);
     await settle();
-    expect(getPage).toHaveBeenCalledWith("Directory", "page");
-    expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Directory", pageKind: "page" });
+    expect(getPage).toHaveBeenCalledExactlyOnceWith("Directory");
+    expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Directory", pageKind: "page", path: homePage.id });
     dispose();
   });
 
@@ -1310,7 +1310,7 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     pressGH(fake);
     await settle();
-    expect(getPage).toHaveBeenCalledWith("Deleted", "page");
+    expect(getPage).toHaveBeenCalledExactlyOnceWith("Deleted");
     expect(paneRouter("main").route()).toMatchObject({ kind: "journals" });
     dispose();
   });
@@ -1347,14 +1347,15 @@ describe("g h opens the graph home page (config.edn :default-home)", () => {
 
   it("opens a journal-titled home page as that journal", async () => {
     setGraphMeta({ ...pluginGraphMeta, default_home: "Aug 1st, 2026" });
-    const journal = { ...homePage, name: "Aug 1st, 2026", title: "Aug 1st, 2026", kind: "journal" as const };
-    vi.spyOn(backend(), "getPage").mockImplementation(async (_name, kind) => (kind === "journal" ? journal : null) as never);
+    const journal = { ...homePage, id: "journals/2026_08_01.md", name: "Aug 1st, 2026", title: "Aug 1st, 2026", kind: "journal" as const };
+    const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(journal as never);
     resetPaneLayoutToSingle(pageSnapshot("Source"));
     const fake = installFakeWindow();
     const dispose = installKeybindings();
     pressGH(fake);
     await settle();
-    expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal" });
+    expect(getPage).toHaveBeenCalledExactlyOnceWith("Aug 1st, 2026");
+    expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Aug 1st, 2026", pageKind: "journal", path: journal.id });
     dispose();
   });
 

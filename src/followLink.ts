@@ -101,6 +101,8 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  open(pageTarget({ name: link.value, pageKind: "page" }), where);
+  const target = pageTarget({ name: link.value, pageKind: "page" });
+  if (link.file) open(target, where);
+  else open(target, where, { written: link.value });
   return true;
 }
