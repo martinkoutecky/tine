@@ -43,6 +43,11 @@ fs.rmSync(TMP, { recursive: true, force: true });
 for (const dir of ["pages", "journals", "logseq"]) fs.mkdirSync(`${GRAPH}/${dir}`, { recursive: true });
 fs.writeFileSync(`${GRAPH}/logseq/config.edn`, "{}\n");
 fs.writeFileSync(PAGE, ORIGINAL);
+const duplicatePage = "Repeated block";
+const source = "6960a000-0000-4000-8000-000000000440";
+const padding = "- Spacer\n".repeat(12);
+fs.writeFileSync(`${GRAPH}/pages/${duplicatePage}.md`,
+  `${padding}- kingfisher\n  id:: ${source}\n${padding}- {{embed ((${source}))}}\n${padding}`);
 const now = new Date();
 const journal = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, "0")}_${String(now.getDate()).padStart(2, "0")}`;
 fs.writeFileSync(`${GRAPH}/journals/${journal}.md`, `- find and replace probe [[${PAGE_NAME}]]\n`);
@@ -101,6 +106,38 @@ try {
     capabilities: { browserName: "wry", "wdio:enforceWebDriverClassic": true, "tauri:options": { application: APP } },
   });
   await browser.$(".ls-block").waitForExist({ timeout: 20_000 });
+  await openPageByName(browser, duplicatePage);
+  const copies = `.ls-block[data-block-ref="${source}"]`;
+  await browser.waitUntil(() => browser.execute(selector => {
+    const rows = document.querySelectorAll(selector);
+    if (rows.length !== 2) {
+      // Bring the lazy embed into view before asking Find to scroll back.
+      Array.from(document.querySelectorAll(".ls-block")).at(-1)?.scrollIntoView();
+      return false;
+    }
+    rows[1].scrollIntoView({ block: "center" });
+    document.activeElement?.blur();
+    return true;
+  }, copies), { timeoutMsg: "the source and its embed did not mount" });
+  await browser.keys([MOD, "f"]);
+  await browser.$(".inpage-find-input").setValue("kingfisher");
+  await browser.waitUntil(() => browser.execute(selector => {
+    const [first, second] = document.querySelectorAll(selector);
+    if (!first?.classList.contains("inpage-find-active-block") || !second ||
+        second.classList.contains("inpage-find-active-block")) return false;
+    const active = CSS.highlights?.get("tine-find-active");
+    const range = active && Array.from(active)[0];
+    if (range && !first.contains(range.startContainer)) return false;
+    const mark = (range ?? document.querySelector(".inpage-find-overlay.active"))?.getBoundingClientRect();
+    if (!mark || mark.top < 0 || mark.bottom > innerHeight) return false;
+    let pane = first.parentElement;
+    while (pane && !(pane.scrollHeight > pane.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(pane).overflowY)))
+      pane = pane.parentElement;
+    const middle = pane ? pane.getBoundingClientRect().top + pane.clientHeight / 2 : innerHeight / 2;
+    const row = first.getBoundingClientRect();
+    return row.top <= mark.top && mark.bottom <= row.bottom && row.top <= middle && middle <= row.bottom;
+  }, copies), { timeoutMsg: "Find did not centre and highlight the same copy" });
+  await browser.keys(["Escape"]);
   await openPageByName(browser, PAGE_NAME);
   await browser.waitUntil(async () => (await pageText()).includes("before the cafe opens"), {
     timeout: 10_000, interval: 100, timeoutMsg: "the named page's blocks did not render",
@@ -151,6 +188,18 @@ try {
     timeout: 5_000, interval: 100, timeoutMsg: "the page did not show the undone text",
   });
   console.log("PASS: Replace all on a routed named page saved only the visible matches (id:: and link address intact), and one undo restored the original file");
+  await browser.keys([MOD, "f"]);
+  await browser.$(".inpage-find-input").setValue("noon");
+  await browser.waitUntil(async () => (await findState()).count === "1 / 1");
+  if (!(await browser.$(".inpage-replace-input").isExisting())) await browser.$(".inpage-replace-toggle").click();
+  await browser.$(".inpage-replace-input").setValue("midnight");
+  await browser.keys(["Enter"]);
+  await waitForFileText(PAGE, text => text === ORIGINAL.replace("noon", "midnight"), { timeoutMs: 15_000 });
+  await browser.keys(["Escape"]);
+  await browser.waitUntil(async () => !(await findState()).open);
+  await browser.keys([MOD, "z"]);
+  await waitForFileText(PAGE, text => text === ORIGINAL, { timeoutMs: 15_000 });
+  console.log("PASS: Find centred the active copy and single Replace saved and undid one edit");
 } finally {
   try { await browser?.deleteSession(); } catch {}
   try { process.kill(-td.pid, "SIGKILL"); } catch {}

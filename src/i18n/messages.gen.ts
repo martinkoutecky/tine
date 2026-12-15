@@ -1302,6 +1302,7 @@ export interface MessageArgs {
   "in-page-find-search-journals": {};
   "in-page-find-search-references-linked": {};
   "in-page-find-search-references-unlinked": {};
+  "inpage-replace-changed": {};
   "inpage-replace-no-matches-on-this-page-to-replace": {};
   "inpage-replace-nothing-was-replaced-this-page-cannot-be-edited": {};
   "inpage-replace-replace-changes-only-the-page-you-opened-find": {};

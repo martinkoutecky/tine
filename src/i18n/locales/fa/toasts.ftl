@@ -121,6 +121,7 @@ home-page-couldn-t-open-the-home-page = صفحهٔ خانهٔ «{ $name }» با
 inpage-replace-nothing-was-replaced-this-page-cannot-be-edited = چیزی جایگزین نشد: این صفحه اکنون قابل ویرایش نیست.
 inpage-replace-replace-changes-only-the-page-you-opened-find = جایگزینی فقط صفحه‌ای را که «یافتن» را در آن باز کردید تغییر می‌دهد.
 inpage-replace-this-match-is-inside-a-link-or-markup = این تطبیق درون پیوند یا نشانه‌گذاری است؛ برای تغییرش بلوک را ویرایش کنید.
+inpage-replace-changed = نتایج تغییر کرده‌اند. مورد برجسته را بررسی کنید و دوباره جایگزین کنید.
 inpage-replace-no-matches-on-this-page-to-replace = در این صفحه تطبیقی برای جایگزینی نیست.
 journal-slash-thatday-is-only-available-on-journal-pages = /thatday فقط در صفحه‌های روزنوشت در دسترس است.
 journal-slash-the-date-was-not-inserted-because-the-graph = تاریخ درج نشد، چون گراف یا بلوک تغییر کرد.

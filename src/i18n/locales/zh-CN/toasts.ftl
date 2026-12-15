@@ -273,6 +273,7 @@ inpage-replace-replace-changes-only-the-page-you-opened-find = 替换仅更改�
 
 inpage-replace-this-match-is-inside-a-link-or-markup = 此匹配位于链接或标记中，请编辑块以更改。
 
+inpage-replace-changed = 匹配项已更改，请检查高亮显示的匹配项后再次替换。
 inpage-replace-no-matches-on-this-page-to-replace = 此页面没有可替换的匹配。
 
 journal-slash-thatday-is-only-available-on-journal-pages = /thatday 仅可在日记页面使用。
