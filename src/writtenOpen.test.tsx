@@ -534,3 +534,33 @@ it("refuses a persistent disagreement after one snapshot and inventory refresh",
   expect(root.textContent).not.toContain("Owner body");
   expect(api.pageSubmit).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["Foo", "pages/Foo.md", false], ["Al", "pages/Owner.md", false],
+  ["Journal Alias", journal, false], ["Al", "pages/Owner.md", true],
+] as const)("reuses the pending Favorite %s (%s, pinned %s) for the same gesture", async (text, path, pinned) => {
+  const { row } = await fixture(text);
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  if (pinned) current().togglePin(current().activeId());
+  background(row);
+  await settle();
+  const pending = current().tabs().at(-1)!.id;
+  row.click();
+  await settle();
+  expect(current().activeId()).toBe(pending);
+  expect(current().tabs()).toHaveLength(2);
+  expect(current().route()).toMatchObject({ path });
+  expect(current().tabs()[0].history[0]).toMatchObject({ name: "Start" });
+});
+
+it("claims no PDF companion destination from a pending Favorite", async () => {
+  const { row } = await fixture("Foo");
+  background(row);
+  await settle();
+  const { reusableTab } = await import("./navigation/router");
+  expect(reusableTab(current().tabs(), { notesPage: "Foo" })).toBeUndefined();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(reusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
+});

@@ -30,9 +30,11 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { resolvePageTarget } from "../pageTargetResolution";
+import { backend } from "../backend";
+import { graphOwner, readOwned } from "../owned";
+import { isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
 import type { PaneRouter } from "./router";
-import { blockPageTarget, type PageTarget, type Route } from "../routeTypes";
+import { blockPageTarget, file, pageTarget, written, type PageTarget, type Route } from "../routeTypes";
 import { focusedRouter, openRouteInOtherPane } from "./panes";
 import { openBlockInSidebar, openPageInSidebar } from "../ui";
 import { refClickZoom } from "../copySettings";
@@ -89,9 +91,11 @@ function linkAuxClick(e: Pick<MouseEvent, "button" | "preventDefault">, openBack
  *  pane across a middle-button press). Synchronous. Opening a block in the sidebar, a tab or the other pane
  *  writes nothing: OG stamps an `id::` only when a reference is created, and an ID-less block travels by
  *  position (`blockPos`, GH #623). An in-page block open may later save the ancestors it expands. */
+function open(target: Favorite, where: Exclude<Where, "tab">): Promise<boolean>;
 function open(target: OpenTarget | string, where?: Where, opts?: OpenOptions): void;
 function open(target: ViewRoute, where?: Exclude<Where, "sidebar">, opts?: OpenOptions): void;
-function open(target: OpenTarget | ViewRoute | string, where: Where = "here", opts: OpenOptions = {}): void {
+function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where = "here", opts: OpenOptions = {}): void | Promise<boolean> {
+  if (typeof target !== "string" && "favorite" in target) return openFavorite(target, where);
   // "here" and "tab" use the site's pane; a background tab always the focused one (GH #87).
   const router = () => (where === "here" || where === "tab") && opts.router || focusedRouter();
   if (typeof target !== "string" && !("name" in target)) {
@@ -119,6 +123,31 @@ function open(target: OpenTarget | ViewRoute | string, where: Where = "here", op
   else if (where === "here") router().zoomToBlock(block);
   else if (where === "pane") openRouteInOtherPane({ kind: "page", ...block, ...pos }, opts.source);
   else router().openInNewTab({ kind: "page", ...block, ...pos }, where === "tab");
+}
+
+type Favorite = { favorite: string; pageKind: PageTarget["pageKind"] };
+
+async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where): Promise<boolean> {
+  const named = pageTarget({ name, pageKind });
+  if (where === "sidebar") {
+    open(named, where);
+    return true;
+  }
+  if (where === "background" && !isGuideRouteName(name)) {
+    focusedRouter().openInNewTab({ kind: "page", name, pageKind, pendingWritten: true });
+    return true;
+  }
+  if (where === "here" && focusedRouter().reusePendingFavorite(name)) return true;
+  // The host may have seen a move before this window's claims arrived.
+  const read = await readOwned(graphOwner(), backend().getPage(name));
+  if (read.kind === "stale") return false;
+  const page = read.value;
+  if (page) open(file(page.id, page.name, page.kind), where);
+  else {
+    const proposal = written(name);
+    open(proposal && !proposal.existing ? proposal.target : named, where);
+  }
+  return true;
 }
 
 function loadedBlock(id: string): OpenTarget | null {
