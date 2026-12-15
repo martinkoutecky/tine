@@ -1,4 +1,4 @@
-import { admitWrittenRoute } from "../navigation/writtenAdmission";
+import { admitWrittenRoute } from "../navigation";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { ownSelectionSurface, sidebarControlAt } from "../actions";

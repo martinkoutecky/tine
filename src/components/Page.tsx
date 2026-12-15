@@ -1,4 +1,4 @@
-import { admitWrittenRoute } from "../navigation/writtenAdmission";
+import { admitWrittenRoute } from "../navigation";
 import { PageIcon } from "../render/PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "../journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
