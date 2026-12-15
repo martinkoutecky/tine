@@ -52,7 +52,7 @@ export function written(text: string) {
   return destination(resolveWritten(text));
 }
 
-export async function writtenProposal(text: string) {
+export async function writtenProposal(text: string): Promise<PageTarget | undefined> {
   const fresh = destination(await recoverWritten(text));
   return fresh && !fresh.existing ? fresh.target : undefined;
 }

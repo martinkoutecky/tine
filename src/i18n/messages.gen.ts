@@ -3407,6 +3407,7 @@ export interface MessageArgs {
   "workspace-windows-at-most-extra-windows-can-be-open-at": { "windowLimit": string | number };
   "workspace-windows-couldn-t-open-a-new-window": {};
   "workspaces-workspace-changes-are-visible-but-directory-sync-failed": {};
+  "written-open-unavailable": {};
   "zoom-could-not-apply-interface-zoom": {};
 }
 

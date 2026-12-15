@@ -1,3 +1,4 @@
+import { emptyPage, pinPageNearViewport, pinPageWhileDrafting } from "./document";
 import { invalidatePageRead } from "./document/readAdmission";
 import { splitPane, paneRouter } from "./navigation/panes";
 import { buildPersistedSession, parsePersistedSession } from "./navigation/session";
@@ -476,4 +477,60 @@ it.each([true, false])("first edit of missing crossed day cold %s", async cold =
   expect(vi.mocked(api.pageSubmit).mock.calls.map(([, , path]) => path)).toEqual([expected]);
   expect((await api.getPageByPath(expected))?.blocks.map(b => b.raw)).toContain("Only in April");
   expect(await api.getPageByPath(journal)).toEqual(before);
+});
+
+it.each([
+  ["Al", "Owner body", "pages/Owner.md"],
+  ["Journal Alias", "Journal body", journal],
+])("admits and edits the owner of %s with all older slots pinned", async (text, body, path) => {
+  const { row, root, api } = await fixture(text);
+  background(row);
+  await settle();
+  for (let i = 0; i < 80; i++) {
+    const name = "Held " + i;
+    cleanup.push(pinPageNearViewport(() => name));
+    expect(loadRoutedPage(emptyPage(name, "page"))).toBeNull();
+  }
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(root.querySelector(".page-load-error")).toBeNull();
+  expect(loadRoutedPage(emptyPage("Another arrival", "page"))).toBeNull();
+  expect(current().route()).toMatchObject({ path });
+  await edit(root, body, path, api);
+  for (let i = 0; i < 80; i++) expect(pageByName("Held " + i)).toBeDefined();
+});
+
+it("retries admission and edits the moved file after a draft releases the old slot", async () => {
+  const { row, root, disk, api } = await fixture("Foo");
+  expect(loadRoutedPage((await api.getPageByPath("pages/Foo.md"))!)).toBeNull();
+  const release = pinPageWhileDrafting(() => "Foo");
+  try {
+    background(row);
+    await disk.current().write("pages/Moved.md", "title:: Foo\n\n- Moved body");
+    await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect(root.querySelector(".page-load-error")).not.toBeNull();
+    expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+  } finally { release(); }
+  await settle();
+  await edit(root, "Moved body", "pages/Moved.md", api);
+  expect((await api.getPageByPath("pages/Foo.md"))?.blocks[0].raw).toBe("Wrong body");
+});
+
+it("refuses a persistent disagreement after one snapshot and inventory refresh", async () => {
+  const { row, disk, api, root } = await fixture("Al");
+  background(row);
+  const old = await api.pageInventory();
+  await disk.current().write("pages/Owner.md", "- Owner body");
+  vi.mocked(api.pageInventory).mockClear().mockResolvedValue(old);
+  vi.mocked(api.nameSnapshot!).mockClear();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(api.pageInventory).toHaveBeenCalledTimes(1);
+  expect(api.nameSnapshot).toHaveBeenCalledTimes(1);
+  expect(current().route()).toMatchObject({ name: "Al", pendingWritten: true });
+  expect(root.querySelector(".page-load-error")).not.toBeNull();
+  expect(root.textContent).not.toContain("Owner body");
+  expect(api.pageSubmit).not.toHaveBeenCalled();
 });

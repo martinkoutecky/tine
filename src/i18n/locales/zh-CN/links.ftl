@@ -111,3 +111,4 @@ ref-occurrence-replace-text = 替换为文本
 ref-occurrence-replace-embed = 替换为嵌入
 
 ref-occurrence-target-unreadable = 无法读取被引用的块，因此没有做任何更改。
+written-open-unavailable = 无法安全打开此页面。请重新打开。

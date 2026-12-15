@@ -2343,7 +2343,6 @@
   "quick-switcher-cmd": "cd319e43028598d4",
   "quick-switcher-commands": "70c16c0a421c8531",
   "quick-switcher-could-not-create": "d7f6a90ad62f63b6",
-  "quick-switcher-could-not-create-it-will-be-saved-on": "55d64dd8a499b8ce",
   "quick-switcher-create-named-page": "518510c26885d50f",
   "quick-switcher-journal": "b75e8c1d2c81d67f",
   "quick-switcher-jump-to-page-search-or-run-a-command": "78953fd5ececd20f",
@@ -3405,5 +3404,6 @@
   "workspace-windows-at-most-extra-windows-can-be-open-at": "4e3fc5e5137260cc",
   "workspace-windows-couldn-t-open-a-new-window": "94e4d9524220d2fb",
   "workspaces-workspace-changes-are-visible-but-directory-sync-failed": "2e11adc0d5d0f67f",
+  "written-open-unavailable": "432cb1da420aaa82",
   "zoom-could-not-apply-interface-zoom": "ab5449d4f74c111f"
 }
