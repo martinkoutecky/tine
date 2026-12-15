@@ -98,8 +98,8 @@ export interface PaneRouter {
   /** The pane closed: drop its browser history entries. O(entries). */
   retireMobileHistory(): void;
   /** O(1) read of this pane's session-local foreground navigation revision.
-   * Foreground routes, history, tab activation and closure advance it. Background
-   * tab creation, page-target rewrites/removals, route replacement, query edits
+   * Foreground routes, history, tab activation and closing the active tab advance it. Background
+   * tab creation or closure, page-target rewrites/removals, route replacement, query edits
    * and session reset do not. It is neither persisted nor shared across windows. */
   routeIntentRevision(): number;
   tabs: Accessor<Tab[]>;
@@ -856,11 +856,12 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     if (!owner()) return;
     list = tabs();
     if (list.length === 1 || !list.some((current) => current.id === id && current === t)) return;
-    intentRevision++;
-    // Save the current scroll against the (about-to-close) active tab's route, so a
-    // later Ctrl+Shift+T reopen lands back where it was. The route object survives
-    // in `closedTabs`, so its scrollByRoute entry is still live on reopen.
-    if (activeId() === id) rememberScroll();
+    // persist() below invalidates session restore on every close. Only
+    // closing the foreground tab ends its read and saves scroll for reopen.
+    if (activeId() === id) {
+      intentRevision++;
+      rememberScroll();
+    }
     const idx = list.findIndex((x) => x.id === id);
     // Its children stay open and move up one level, in place (GH #704).
     const next = removeTabPromoting(list, id);

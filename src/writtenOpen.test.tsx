@@ -1,3 +1,4 @@
+import { openJournalDay } from "./navigation/journalsNavigation";
 import { InlineText, PageRef } from "./render/inline";
 import { emptyPage, pinPageNearViewport, pinPageWhileDrafting } from "./document";
 import { invalidatePageRead } from "./document/readAdmission";
@@ -516,17 +517,23 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     for (let i = 0; i < 80; i++) expect(pageByName("Held " + i)).toBeDefined();
   });
 
-  it("retries admission and edits the moved file after a draft releases the old slot", async () => {
+  it.each([false, true])("retries admission and edits the moved file after a draft releases the old slot (close other %s)", async closeOther => {
     const { row, root, disk, api } = await mountRequest("Foo");
     expect(loadRoutedPage((await api.getPageByPath("pages/Foo.md"))!)).toBeNull();
     const release = pinPageWhileDrafting(() => "Foo");
     try {
+      const previous = current().activeId();
       background(row);
       await disk.current().write("pages/Moved.md", "title:: Foo\n\n- Moved body");
       await disk.current().write("pages/Foo.md", "title:: Bar\n\n- Wrong body");
       current().setActiveTab(current().tabs().at(-1)!.id);
       await settle();
       expect(root.querySelector(".page-load-error")).not.toBeNull();
+      const message = root.querySelector(".page-load-error")!.textContent;
+      expect(message).toContain("pages/Foo.md");
+      expect(message).toContain("pages/Moved.md");
+      expect(message).toContain("Finish or save that edit first");
+      if (closeOther) await current().closeTab(previous);
       expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
     } finally { release(); }
     await settle();
@@ -793,4 +800,63 @@ it("keeps the complete parsed spelling of a nested link in the background", asyn
   expect(router.tabs()).toHaveLength(2);
   expect(router.tabs().at(-1)!.history).toEqual([{ kind: "written", text }]);
   expect(api.getPage).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["ordinary", false], ["Favorite", false], ["link", false],
+  ["ordinary", true], ["Favorite", true], ["link", true],
+] as const)("closing a background tab preserves the active %s read and edit (parent %s)", async (kind, parent) => {
+  const { api, root, row } = await fixture("Al");
+  const router = current();
+  const first = router.activeId();
+  if (kind === "ordinary") router.openInNewTab({ kind: "page", name: "Owner", pageKind: "page" });
+  else background(kind === "Favorite" ? row : await writtenLink("Al"));
+  await settle();
+  const second = router.tabs().at(-1)!.id;
+  if (parent) router.moveTabInTree(second, null, 1);
+  expect(router.tabs().at(-1)?.parent).toBe(parent ? first : null);
+  const read = vi.mocked(api.getPage).getMockImplementation()!;
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(api.getPage).mockClear().mockImplementationOnce(async (...args) => { await wait; return read(...args); });
+  router.setActiveTab(second);
+  try {
+    expect(api.getPage).toHaveBeenCalled();
+    await router.closeTab(first);
+    await settle();
+    expect(router.activeId()).toBe(second);
+    expect(router.tabs()).toHaveLength(1);
+    expect(router.tabs()[0].parent).toBeNull();
+    expect(root.textContent).not.toContain("Owner body");
+  } finally { release(); }
+  await settle();
+  await edit(root, "Owner body", "pages/Owner.md", api);
+});
+
+it.each(["other", "active", "return"])("a day open follows only its original visit (%s)", async action => {
+  const { api, root } = await fixture("Al");
+  const router = current();
+  const first = router.activeId();
+  router.openInNewTab({ kind: "page", name: "Owner", pageKind: "page" });
+  const second = router.tabs().at(-1)!.id;
+  const read = vi.mocked(api.journalDay).getMockImplementation()!;
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(api.journalDay).mockClear().mockImplementationOnce(async day => { await wait; return read(day); });
+  const pending = openJournalDay(20261104, "here", router);
+  try {
+    expect(api.journalDay).toHaveBeenCalledWith(20261104);
+    if (action === "return") {
+      router.setActiveTab(second);
+      router.setActiveTab(first);
+    } else await router.closeTab(action === "active" ? first : second);
+    await settle();
+  } finally { release(); }
+  await pending;
+  await settle();
+  expect(router.activeId()).toBe(action === "active" ? second : first);
+  if (action === "other") {
+    expect(router.route()).toMatchObject({ kind: "page", day: 20261104, path: journal });
+    expect(root.textContent).toContain("Journal body");
+  } else expect(router.route()).toMatchObject({ kind: "page", name: action === "active" ? "Owner" : "Start" });
 });

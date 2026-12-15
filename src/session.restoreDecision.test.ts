@@ -90,3 +90,22 @@ it("recovers a parked query when initial layout finishes during the registry rea
   expect(mainRouter().route()).toMatchObject({ kind: "query", source: "Overflow", presentation: "table" });
   expect(activeWorkspaceId()).toBe("saved");
 });
+
+
+it("a background open then close still vetoes late session restore at the identical snapshot", async () => {
+  const router = mainRouter();
+  const saved = savedQuery();
+  const snapshot = buildPersistedSession();
+  const intent = router.routeIntentRevision();
+  let finish!: (raw: string) => void;
+  vi.spyOn(backend(), "loadSession").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const registry = vi.spyOn(backend(), "loadWorkspaces").mockResolvedValue(JSON.stringify({ version: 1, workspaces: [] }));
+  const pending = restoreSession();
+  router.openInNewTab({ kind: "page", name: "Other", pageKind: "page" });
+  await router.closeTab(router.tabs().at(-1)!.id);
+  finish(JSON.stringify(saved));
+  await pending;
+  expect(buildPersistedSession()).toEqual(snapshot);
+  expect(registry).not.toHaveBeenCalled();
+  expect(router.routeIntentRevision()).toBe(intent);
+});

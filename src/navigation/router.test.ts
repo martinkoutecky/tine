@@ -1,3 +1,4 @@
+import { focusedSurfaceOwner } from "../actions/focusedSurface";
 import { pageTarget } from "../routeTypes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -492,4 +493,28 @@ describe("browser-style tab cycling (Ctrl+PgDn / Ctrl+PgUp)", () => {
     currentRouter().activatePrevTab();
     expect(currentRouter().activeId()).toBe(ids[1]);
   });
+});
+
+
+it.each([true, false])("a confirmed close checks which tab is active at confirmation (switch %s)", async switched => {
+  const router = currentRouter();
+  const first = router.activeId();
+  router.openInNewTab({ kind: "page", name: "Pinned", pageKind: "page" }, true);
+  const closing = router.activeId();
+  router.togglePin(closing);
+  let finish!: (confirmed: boolean) => void;
+  vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  try {
+    const pending = router.closeTab(closing);
+    if (switched) router.setActiveTab(first);
+    const intent = router.routeIntentRevision();
+    const owner = focusedSurfaceOwner();
+    expect(owner()).toBe(true);
+    finish(true);
+    await pending;
+    expect(router.activeId()).toBe(first);
+    expect(router.tabs()).toHaveLength(1);
+    expect(owner()).toBe(switched);
+    expect(router.routeIntentRevision()).toBe(intent + (switched ? 0 : 1));
+  } finally { vi.restoreAllMocks(); }
 });

@@ -1,5 +1,5 @@
 import { backend } from "../backend";
-import { admitRead, loadedPage, loadRoutedPage, pinPageNearViewport } from "../document";
+import { admitRead, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport } from "../document";
 import { t } from "../i18n";
 import { pageTargetMatchesLoaded } from "../navigation";
 import { graphOwner, readOwned, type Owner } from "../owned";
@@ -35,7 +35,7 @@ export async function admitWrittenRoute(name: string, live: Owner,
       const refusal = loadRoutedPage(page);
       if (refusal) {
         retry(refusal.page);
-        throw new Error(t("written-open-unavailable"));
+        throw new Error(pageLoadRefusalMessage(refusal));
       }
       const selected = file(page.id, page.name, page.kind);
       if (!pageTargetMatchesLoaded(selected, loadedPage(page.name))) throw new Error(t("written-open-unavailable"));
