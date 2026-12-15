@@ -61,12 +61,12 @@ export type OpenPublishedPermalinkResult =
   | { status: "ignored" | "invalid" | "missing" }
   | { status: "opened"; target: PublishedPermalinkTarget; route: Route };
 
-/** Apply a public fragment after graph open. Page links use the host's
- *  written name read, and block links use its indexed UUID resolution. */
+/** Apply a public fragment after graph open. Page links use the publication’s
+ *  title or written name, and block links use its indexed UUID resolution. */
 export async function openPublishedPermalink(
   hash: string,
   router: PaneRouter,
-  reads: Pick<Backend, "getPage" | "resolveBlock">,
+  reads: Pick<Backend, "publishedPage" | "resolveBlock">,
   go: typeof open,
   current: () => boolean,
 ): Promise<OpenPublishedPermalinkResult> {
@@ -80,10 +80,10 @@ export async function openPublishedPermalink(
     if (!group) return { status: "missing" };
     go(blockPageTarget({ page: group.page, pageKind: group.kind, path: group.path }, target.block), "here", { router, show: "in-page" });
   } else {
-    const page = await reads.getPage(target.page);
+    const page = await reads.publishedPage?.(target.page);
     if (!current()) return { status: "ignored" };
     if (!page) return { status: "missing" };
-    go(file(page.id, page.name, page.kind), "here", { router });
+    go(file(page.path, page.name, page.kind), "here", { router });
   }
   return { status: "opened", target, route: router.route() };
 }

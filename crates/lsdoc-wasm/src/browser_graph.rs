@@ -148,6 +148,10 @@ impl BrowserGraph {
         )
     }
 
+    pub fn published_page_json(&self, title: &str) -> Result<String, JsValue> {
+        wire(self.view.published_page(title))
+    }
+
     pub fn get_page_by_path_json(&self, path: &str, day: Option<i64>) -> Result<String, JsValue> {
         let source = PageSource::View(&self.view);
         wire(

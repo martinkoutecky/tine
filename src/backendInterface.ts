@@ -104,6 +104,8 @@ interface WindowMethods {
   nameSnapshot?: NativePassThrough["nameSnapshot"];
   journalFeedPage(limit: number, beforeDay: number | null, waitForReferences?: boolean, throughDay?: number | null): GraphReadResult<"journal_feed_page">;
   /** Without `kind`, `name` is written text: the owner reads it with no kind (a copied address). */
+  /** Browser publication only. Reopen an address emitted from a page title. */
+  publishedPage?(title: string): Promise<import("./ipc.gen").PageEntry | null>;
   getPage(name: string, kind?: NonNullable<Commands["get_page"]["args"]["kind"]>): GraphReadResult<"get_page">;
   /** One ordinal lookup and body read, with bounded path observation on a miss. */
   journalDay(day: number): GraphReadResult<"journal_day">;

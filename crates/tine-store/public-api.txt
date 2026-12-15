@@ -806,6 +806,7 @@ pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::Na
 pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
 pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
 pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
@@ -2134,6 +2135,7 @@ pub fn tine_store::store::WholeGraph::name_owners(&self, &str) -> tine_names::Na
 pub fn tine_store::store::WholeGraph::page_owner(&self, tine_names::target::Request<'_>) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::WholeGraph::proposed_file(&self, tine_names::target::Request<'_>) -> tine_names::identity::PageId
 pub fn tine_store::store::WholeGraph::proposed_journal_file(&self, tine_store::store::Day) -> tine_names::identity::PageId
+pub fn tine_store::store::WholeGraph::published_page(&self, &str) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_store::store::WholeGraph::resolve(&self, tine_names::target::Request<'_>) -> tine_names::Resolved
 pub fn tine_store::store::WholeGraph::resolve_written(&self, &str) -> (tine_names::Resolved, core::option::Option<tine_store::store::Day>)
 pub fn tine_store::store::WholeGraph::vacant_journal_proposal(&self, tine_store::store::Day) -> core::option::Option<tine_names::identity::PageId>
