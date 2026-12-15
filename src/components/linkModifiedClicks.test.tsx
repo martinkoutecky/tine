@@ -215,7 +215,9 @@ describe("modified-click contract on internal links (GH #283)", () => {
       const before = tabsCount();
       click(row, { ctrlKey: true });
       await vi.waitFor(() => expect(tabsCount()).toBe(before + 1));
-      expect(newBackgroundPage()).toBe("Fav One");
+      const tab = paneRouter("main").tabs().at(-1)!;
+      expect(tab.id).not.toBe(paneRouter("main").activeId());
+      expect(tab.history).toEqual([{ kind: "written", text: "Fav One" }]);
     } finally {
       m.dispose();
     }

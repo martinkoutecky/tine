@@ -26,7 +26,7 @@ import { NameIndex } from "./render/wasm/lsdoc_wasm";
 import { written } from "./routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
-import { applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
+import { recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
 
 const journal = "journals/2026_11_04.md";
 const title = "Nov 4th, 2026";
@@ -627,4 +627,37 @@ it.each(["transfer", "shadow", "removal"])("offers no current page while an alia
   expect(runGlobalCommand("sidebar/open-current-page")).toBe(true);
   await settle();
   expect(rightSidebar()[0]).toMatchObject({ name });
+});
+
+
+async function snapshotWithRequest(text: string) {
+  const { row } = await fixture(text);
+  background(row);
+  await settle();
+  const snapshot = parsePersistedSession(JSON.stringify(buildPersistedSession()))!.snapshots.get("main")!;
+  expect(snapshot.tabs).toHaveLength(2);
+  setRecentPages([{ name: "Start", kind: "page", path: "pages/Start.md" }]);
+  return snapshot;
+}
+
+it.each([
+  { split: false, text: "Al" }, { split: true, text: "Al" },
+  { split: false, text: "Absent" }, { split: true, text: "Absent" },
+])(`restoring a pending Favorite preserves Recent ($text, split $split)`, async ({ split, text }) => {
+  const snapshot = await snapshotWithRequest(text);
+  snapshot.activeIndex = 1;
+  const id = split ? splitPane("main", "row", { snapshot, focusNew: false })! : "main";
+  if (!split) resetPaneLayoutToSingle(snapshot);
+  await settle();
+  expect(paneRouter(id).route()).toMatchObject({ kind: "page", name: text === "Al" ? "Owner" : text });
+  if (text === "Al") expect(document.body.textContent).toContain("Owner body");
+  expect(recentPages().map(item => item.name)).toEqual(["Start"]);
+});
+
+it(`promotes a Favorite activated after restore`, async () => {
+  resetPaneLayoutToSingle(await snapshotWithRequest("Al"));
+  await settle();
+  current().setActiveTab(current().tabs().at(-1)!.id);
+  await settle();
+  expect(recentPages().map(item => item.name)).toEqual(["Owner", "Start"]);
 });

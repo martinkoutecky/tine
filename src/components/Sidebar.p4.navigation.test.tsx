@@ -225,6 +225,10 @@ describe("GH #161 successful left-navigation boundary", () => {
       await expectNotCompleted(before);
       expect(activeDrawer()).toBe("left");
 
+      const pending = currentRouter().tabs().find(tab => tab.history[tab.pos].kind === "written")!;
+      expect(pending.history).toEqual([{ kind: "written", text: "Favorite same page" }]);
+      expect(pending.id).not.toBe(currentRouter().activeId());
+
       dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"), "contextmenu", { clientX: 10, clientY: 20 });
       await expectNotCompleted(before);
       expect(activeDrawer()).toBe("left");
@@ -322,6 +326,18 @@ describe("GH #161 successful left-navigation boundary", () => {
       const desktopFocus = document.createElement("button");
       document.body.appendChild(desktopFocus);
       desktopFocus.focus();
+      before = completion.mock.calls.length;
+      dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"));
+      await vi.waitFor(() => expect(completion).toHaveBeenCalledTimes(before + 1));
+      // This fixture mounts the sidebar alone. The pending tab becomes
+      // active here. PageView resolves its text when mounted (writtenOpen).
+      expect(currentRouter().activeId()).toBe(pending.id);
+      expect(currentRouter().route()).toEqual({ kind: "written", text: "Favorite same page" });
+      expect(sidebarOpen()).toBe(true);
+      expect(document.activeElement).toBe(desktopFocus);
+      expect(completion.mock.results.at(-1)?.value).toBe(false);
+
+      await currentRouter().closeTab(pending.id);
       before = completion.mock.calls.length;
       dispatch(findText(root, "#sidebar-favorites-list .nav-page", "Favorite same page"));
       await vi.waitFor(() => expect(completion).toHaveBeenCalledTimes(before + 1));

@@ -355,7 +355,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   const [activeId, setActiveId] = createSignal<string>(tabs()[0].id);
   // A return to the same history entry is a fresh visit even if the intermediate
   // view never finished loading. Background tab changes retain the current visit.
-  const routeVisit = createRoot(() => createMemo<{ route: Route }>((previous) => {
+  const routeVisit = createRoot(() => createMemo<{ route: Route; activated?: true }>((previous) => {
     const next = tabRoute(activeTab());
     return previous?.route === next ? previous : { route: next };
   }));
@@ -400,6 +400,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function activateCurrentRoute(): void {
+    routeVisit().activated = true;
     promoteRecentRoute(route());
   }
 
@@ -600,6 +601,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function replaceActiveRoute(nextRoute: Route) {
+    // Resolving a restored tab is not itself a foreground gesture.
+    const promote = route().kind !== "written" || nextRoute.kind !== "page" || routeVisit().activated;
     rememberScroll();
     setTabs(tabs().map((tab) => {
       if (tab.id !== activeId()) return tab;
@@ -607,7 +610,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       history[tab.pos] = nextRoute;
       return { ...tab, history };
     }));
-    activateCurrentRoute();
+    if (promote) activateCurrentRoute();
     persist();
   }
 
