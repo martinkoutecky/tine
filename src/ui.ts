@@ -972,6 +972,7 @@ export function openBlockInSidebar(ref: {
   // The working set holds one file per page name.
   const compatible = items.filter((item, index) => {
     if (index === existing) return false;
+    if (item.kind === "page" && item.written) return true;
     const sameOwnerName = item.kind === "page"
       ? item.name === card.page && item.pageKind === card.pageKind
       : item.page === card.page && item.pageKind === card.pageKind;

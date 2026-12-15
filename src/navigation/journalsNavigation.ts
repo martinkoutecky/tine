@@ -11,7 +11,7 @@ import { pageTarget, journalFeedDestination, selectedJournalDay, type DayDestina
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
 export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
   const revision = router.routeIntentRevision();
-  const owner = latestOwner(router, "journal-open", bindingOwner(() => router.routeIntentRevision() === revision));
+  const owner = latestOwner(router, where === "here" ? "foreground-open" : "journal-open", bindingOwner(() => router.routeIntentRevision() === revision));
   try {
     const read = await admitRead(owner, () => backend().journalDay(day), answer => {
       const selected = selectedJournalDay(answer);

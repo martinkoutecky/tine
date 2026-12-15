@@ -1,6 +1,6 @@
-import { openHomeBackground } from "./homePage";
+import { openConfiguredHomePage, openHomeBackground } from "./homePage";
 import { closePane, focusPane } from "./navigation";
-import { openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
+import { openBlockInSidebar, openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
 import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches } from "./inpageFind";
 
 import { setActiveLocale } from "./i18n";
@@ -23,7 +23,7 @@ import { bindHost, flushPage, loadRoutedPage, node, pageByName, resetStore, setR
 import { forgetPage } from "./document/workingSet";
 import { applyConfigDerivedState } from "./graph";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
-import { setGraphMeta } from "./graphSession";
+import { graphMeta, setGraphMeta } from "./graphSession";
 import { openMockGraph } from "./mockGraph";
 import { mockPageHost } from "./mockPageHost";
 import { applyNameDelta, installNameIndex, resolveName } from "./nameIndex";
@@ -1330,4 +1330,104 @@ it.each([false, true])("background Home keeps its pane, closed %s", async closed
     expect(source.tabs()).toHaveLength(n + 1);
     expect(source.tabs().at(-1)!.history).toMatchObject([{ path: "pages/Owner.md" }]);
   }
+});
+
+it.each(["home", "day"])("the last foreground visit wins over a pending %s", async kind => {
+  const { api, root } = await fixture("Al");
+  setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
+  const link = await writtenLink("Al");
+  let first!: () => void, second!: () => void;
+  const older = new Promise<void>(resolve => { first = resolve; });
+  const newer = new Promise<void>(resolve => { second = resolve; });
+  const page = vi.mocked(api.getPage).getMockImplementation()!;
+  const day = vi.mocked(api.journalDay).getMockImplementation()!;
+  vi.mocked(api.getPage).mockClear().mockImplementation(async (...args) => {
+    if (args[0] === "Foo") await older;
+    if (args[0] === "Al") await newer;
+    return page(...args);
+  });
+  vi.mocked(api.journalDay).mockClear().mockImplementationOnce(async n => { await older; return day(n); });
+  const prior = kind === "home" ? openConfiguredHomePage() : openJournalDay(20261104, "here");
+  try {
+    if (kind === "home") expect(api.getPage).toHaveBeenCalledWith("Foo");
+    else expect(api.journalDay).toHaveBeenCalledWith(20261104);
+    link.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    first();
+    await prior;
+    await settle();
+    expect(current().route()).toMatchObject({ name: "Start" });
+  } finally { first(); second(); }
+  await settle();
+  expect(current().route()).toMatchObject({ path: "pages/Owner.md" });
+  await edit(root, "Owner body", "pages/Owner.md", api);
+});
+
+it("a newer explicit block waits for the pending page's physical owner", async () => {
+  const { api } = await fixture("Foo");
+  const release = holdNextRead(api);
+  try {
+    openWrittenSidebar("Foo");
+    await settle();
+    openBlockInSidebar({ uuid: "saved", page: "Foo", pageKind: "page", path: "pages/Foo.md" });
+    expect(rightSidebar()[1]).toMatchObject({ written: true });
+  } finally { release(); }
+  await settle();
+  expect(rightSidebar()).toMatchObject([{ kind: "block" }, { kind: "page", path: "pages/Foo.md" }]);
+});
+
+it("Open as page keeps a pending day's first edit on the proposed file", async () => {
+  const { root, row, api } = await fixture("2026_11_04", { crossed: true, noApril: true });
+  const expected = "journals/2026_04_11.md";
+  const before = await api.getPageByPath(journal);
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+  await settle();
+  expect(rightSidebar()[0]).toMatchObject({ day: 20260411, proposed: true, path: expected });
+  root.querySelector<HTMLButtonElement>("[data-right-sidebar-item-actions]")!.click();
+  await settle();
+  document.querySelector<HTMLButtonElement>('[data-right-sidebar-item-action="open-as-page"]')!.click();
+  await settle();
+  expect(current().route()).toMatchObject({ day: 20260411, proposed: true, path: expected });
+  closeRightSidebarItem(0);
+  await settle();
+  root.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
+  const active = await vi.waitFor(() => {
+    const editor = maybeEditorIn(root);
+    expect(editor).not.toBeNull();
+    return editor!;
+  });
+  active.input("Only in April");
+  active.element.blur();
+  expect(await flushPage("2026_11_04")).toBe(true);
+  expect(vi.mocked(api.pageSubmit).mock.calls.map(([, , path]) => path)).toEqual([expected]);
+  expect((await api.getPageByPath(expected))?.blocks.map(b => b.raw)).toContain("Only in April");
+  expect(await api.getPageByPath(journal)).toEqual(before);
+});
+
+
+it.each(["home", "day"])("the last %s visit wins over a pending written click", async kind => {
+  const { api } = await fixture("Al");
+  setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
+  const link = await writtenLink("Al");
+  const release = holdNextRead(api);
+  let finish!: () => void;
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  try {
+    link.click();
+    await settle();
+    expect(api.getPage).toHaveBeenCalledWith("Al");
+    const page = vi.mocked(api.getPage).getMockImplementation()!;
+    const day = vi.mocked(api.journalDay).getMockImplementation()!;
+    vi.mocked(api.getPage).mockImplementationOnce(async (...args) => { await wait; return page(...args); });
+    vi.mocked(api.journalDay).mockImplementationOnce(async n => { await wait; return day(n); });
+    const later = kind === "home" ? openConfiguredHomePage() : openJournalDay(20261104, "here");
+    release();
+    await settle();
+    expect(current().route()).toMatchObject({ name: "Start" });
+    finish();
+    await later;
+    await settle();
+    expect(current().route()).toMatchObject({ path: kind === "home" ? "pages/Foo.md" : journal });
+  } finally { release(); finish(); }
 });

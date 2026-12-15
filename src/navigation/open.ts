@@ -154,7 +154,7 @@ async function openWritten(name: string, where: Where, source?: string): Promise
   const route = router.route();
   // A prior pending request may finish within this same visit. Changing
   // tab, moving in history, replacing the request or starting an edit wins.
-  const live = latestOwner(router, "written-open", captureEditIntent(), () =>
+  const live = latestOwner(router, "foreground-open", captureEditIntent(), () =>
     focusedRouter() === router && router.activeId() === tab.id && router.activeTab().pos === tab.pos &&
     router.routeIntentRevision() === intent && router.ownsWrittenSource(route));
   let opened = false;

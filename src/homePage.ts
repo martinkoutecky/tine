@@ -10,7 +10,7 @@ import { backend } from "./backend";
 import { graphConfig } from "./graphSession";
 import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
-import { graphOwner, readOwned } from "./owned";
+import { graphOwner, latestOwner, readOwned } from "./owned";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
 import { current, open, allPaneIds, focusedPaneId, paneRouter } from "./navigation";
 import { pushToast } from "./toasts";
@@ -71,7 +71,7 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   // A→B→A navigation or a focus move to another pane/tab showing an equal
   // route retires the read.
   const router = current();
-  const owner = focusedSurfaceOwner();
+  const owner = latestOwner(router, "foreground-open", focusedSurfaceOwner());
   try {
     const read = await readOwned(owner, backend().getPage(name));
     if (read.kind === "stale") return "stale";
