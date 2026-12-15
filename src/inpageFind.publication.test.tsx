@@ -3,7 +3,8 @@ import { blk, page, mount, installBlockEditorLifecycle } from "./tests/blockEdit
 import { ensurePageLoaded, node, undo } from "./document";
 import { setDoc } from "./document/model";
 import { setGraphMeta } from "./graphSession";
-import { resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
+import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "./navigation/panes";
+import { invalidateBinding } from "./binding";
 import { setToasts, toasts } from "./toasts";
 import * as find from "./inpageFind";
 import { replaceActiveInPageFindMatch as single, replaceAllInPageFindMatches as all,
@@ -407,6 +408,54 @@ it.each(["no editor", "leaf", "expanded", "editor second"].flatMap(kind =>
   } finally { setGraphMeta(null); }
 });
 
+const countBadge = '<a class="block-refs-count">1</a>';
+it.each(["query", "tab", "binding"])("a new %s cannot inherit an old badge refusal before repaint", async kind => {
+  const raw = "1111 other";
+  await show(raw, "none", row("a", countBadge + raw), false, "11");
+  const published = find.findPub();
+  pane().innerHTML = row("a", raw);
+  if (kind === "query") {
+    find.setInPageFindQuery("other");
+    find.setInPageFindQuery("11");
+  } else if (kind === "tab") {
+    paneRouter("main").openInNewTab({ kind: "page", name: "P", pageKind: "page" }, true);
+  } else invalidateBinding();
+  expect(find.findPub()).toBe(published);
+  write("a", "X11 other");
+});
+it("a painted badge can shift even a hit wholly inside the outline body", async () => {
+  await show("1111", "other", row("a", countBadge + "1111"), false, "11");
+  find.stepInPageFind(1);
+  await refresh();
+  const range = registry.get("tine-find-active")![0];
+  expect([range.startContainer.textContent, range.startOffset, range.endOffset]).toEqual(["1111", 1, 3]);
+  expect(find.findPub().active).toMatchObject({ start: 2, end: 4 });
+  const router = paneRouter("main");
+  router.replaceActiveRoute({ ...router.route() });
+  pane().querySelector(".block-refs-count")!.remove();
+  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+  expect(raws()[0]).toBe("1111");
+  await refresh();
+  expect(single("X").replaced).toBe(1);
+});
+it("a conflicting embed prevents both commands from changing the block", async () => {
+  const embed = '<div class="embed">' + row("a", countBadge + "1111") + "</div>";
+  await show("1111", "11", row("a", "1111") + embed + row("b", "11"), false, "11");
+  expect(active()).toBe(pane().firstElementChild);
+  expect(single("X")).toEqual({ replaced: 0, skipped: 1, refused: "unprovable" });
+  expect(all("X")).toEqual({ replaced: 1, skipped: 2 });
+  expect(raws()).toEqual(["1111", "X", undefined]);
+  expect(undo()).toBe(true);
+  expect(raws()).toEqual(["1111", "11", undefined]);
+});
+it("an author before a badge does not prevent an unshifted word edit", async () => {
+  await show("needle", "other", row("a", '<span class="author-chip">Ada</span>' + countBadge + "needle"));
+  write("a", "X");
+});
+it("a reference panel cannot veto an eligible outline hit", async () => {
+  await show("11", "other", row("a", "11") + '<aside data-inpage-find-references="linked">' + row("a", countBadge + "11") + '</aside>', false, "11");
+  write("a", "X", all);
+});
 it("a hit spanning the badge and body cannot replace the first pair inside the body", async () => {
   const raw = "11 alpha";
   await show("other", raw, row("b", '<a class="block-refs-count">1</a>' + raw), true, "11");

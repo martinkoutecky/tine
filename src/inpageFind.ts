@@ -7,7 +7,7 @@ import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
-import { captureBinding, stillBound } from "./binding";
+import { bindingCurrent, captureBinding, stillBound, type Binding } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarItemKey, searchRemoveAccents, typographyMode } from "./ui";
 import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
@@ -28,7 +28,8 @@ export interface InPageFindMatch {
 }
 
 type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
-type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean };
+type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean;
+  shifted?: { ids: ReadonlySet<string>; binding: Binding; request: symbol } };
 
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
@@ -133,11 +134,19 @@ const state = createRoot(() => {
     return open() ? findScopes().map(scope => ({ ...scope, element: findScopeElement(scope.id) })) : [];
   });
   const matches = createLiveMatches(() => open() ? query() : "", surfaceRevision, scopeRevision);
+  // Next keeps the query's drawings. Changing the query or visiting
+  // another tab starts a new request even on a return to the same page.
+  const request = createMemo(() => {
+    if (!open()) return null;
+    const pane = currentFindPaneId(), router = paneRouter(pane);
+    return { query: query(), pane, tab: router.activeId(), route: router.route(), id: Symbol() };
+  }, undefined, { equals: (a, b) => a === b || !!a && !!b && a.query === b.query
+    && a.pane === b.pane && a.tab === b.tab && sameRoute(a.route, b.route) });
   const matchesByKey = createMemo(() => {
-    const groups = new Map<string, { ordinalInBlock: number; matchIndex: number }[]>();
+    const groups = new Map<string, { match: InPageFindMatch; matchIndex: number }[]>();
     matches().forEach((match, matchIndex) => {
       const key = matchKey(match);
-      const value = { ordinalInBlock: match.ordinalInBlock, matchIndex };
+      const value = { match, matchIndex };
       const group = groups.get(key);
       if (group) group.push(value); else groups.set(key, [value]);
     });
@@ -169,7 +178,7 @@ const state = createRoot(() => {
     surfaceRevision, setSurfaceRevision,
     scopeRevision, setScopeRevision,
     panelRevision, setPanelRevision,
-    matches, matchesByKey, referencePanels, pendingHosts,
+    matches, matchesByKey, referencePanels, pendingHosts, request,
   };
 });
 
@@ -330,6 +339,11 @@ export const findCountsForTests = { paints: 0, copies: 0, mounted: 0, scans: 0 }
 
 /** Last completed paint or clear, possibly stale. O(1). */
 export function findPub(): FindPub { return publication; }
+
+export function shiftedByBadge(blockId: string) {
+  const { shifted } = publication;
+  return shifted && shifted.ids.has(blockId) && shifted.request === state.request()?.id && bindingCurrent(shifted.binding);
+}
 
 function occurrenceNow(): FindOccurrence | null {
   const match = inPageFindMatches()[state.activeIndex()];
@@ -560,16 +574,17 @@ export function inPageFindBlockElement(id: string, scopeId = currentFindPaneId()
 }
 
 /** First eligible copy drawing this ordinal, including offscreen copies. */
-function activeDrawing(match: InPageFindMatch) {
+function activeDrawing(match: InPageFindMatch, paintPane?: string) {
   const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
   const selector = match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId);
+  const check = paintPane && match.scopeId === paintPane && !match.surfaceId;
   for (const element of scope?.querySelectorAll<HTMLElement>(selector) ?? []) {
     findCountsForTests.copies++;
     const root = findContentRoot(element, match.surfaceId ? "surface" : match.dom ? "display" : "outline");
     if (!root) continue;
-    const ranges = textRanges(root, state.query());
-    const range = ranges[match.ordinalInBlock];
-    if (range) return { element, range, ranges };
+    const hits = textRanges(root, state.query(), check ? match.ordinalInBlock : undefined);
+    const range = hits.ranges[match.ordinalInBlock];
+    if (range) return { element, range, hits };
   }
   return null;
 }
@@ -760,28 +775,50 @@ function textPartsForRoot(root: HTMLElement): { parts: TextPart[]; text: string 
   return { parts, text };
 }
 
-/** Keep the badge in Find. For Replace, prove that removing a leading
- * reference count leaves every hit on the same body characters. */
+/** Keep badges in Find. For Replace, prove that removing them leaves every
+ * hit on the same body characters. A DOM-only listing still requires a
+ * single leading badge. A drawing can also have an author before it. */
 function countedBody(root: HTMLElement, parts: TextPart[], text: string, hits: { start: number; end: number }[],
-  query: string, accents: boolean): string | null {
-  const badges = root.querySelectorAll(".block-refs-count");
+  query: string, accents: boolean, listing = true): string | null {
+  const badges = root.getElementsByClassName("block-refs-count");
   if (!badges.length) return text;
-  if (badges.length !== 1 || !badges[0].contains(parts[0].node)) return null;
-  const offset = parts.find(p => !badges[0].contains(p.node))?.start;
-  if (!offset || hits[0].start < offset) return null;
-  const body = text.slice(offset);
+  if (listing && (badges.length !== 1 || !badges[0].contains(parts[0].node))) return null;
+  // An overlap with the first count already disproves exact alignment.
+  if (hits[0]?.start < parts[0].end && badges[0].contains(parts[0].node)) return null;
+  const inside = new Set<Node>();
+  for (const badge of badges) {
+    if (inside.has(badge)) continue;
+    const walk = root.ownerDocument.createTreeWalker(badge);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) inside.add(n);
+  }
+  const removed = parts.filter(p => inside.has(p.node));
+  let body = "", end = 0;
+  for (const p of removed) {
+    body += text.slice(end, p.start);
+    end = p.end;
+  }
+  body += text.slice(end);
   const spans = findTextOccurrences(body, query, accents);
-  return spans.length === hits.length && spans.every((span, i) =>
-    span.start + offset === hits[i].start && span.end + offset === hits[i].end) ? body : null;
+  let shift = 0, j = 0;
+  return spans.length === hits.length && spans.every((span, i) => {
+    const hit = hits[i];
+    while (j < removed.length && removed[j].end <= hit.start) {
+      shift += removed[j].end - removed[j].start;
+      j++;
+    }
+    return (j === removed.length || removed[j].start >= hit.end)
+      && span.start + shift === hit.start && span.end + shift === hit.end;
+  }) ? body : null;
 }
 
 function searchableTextForRoot(root: HTMLElement): string {
   return textPartsForRoot(root).text;
 }
 
-function textRanges(root: HTMLElement, query: string): Range[] {
+function textRanges(root: HTMLElement, query: string, checkOrdinal?: number) {
   const q = query.trim();
-  if (!q) return [];
+  const ranges: Range[] = [];
+  if (!q) return { ranges, shifted: false };
   const { parts, text } = textPartsForRoot(root);
   const pointForStart = (offset: number): [Text, number] | null => {
     for (const p of parts) if (offset >= p.start && offset < p.end) return [p.node, offset - p.start];
@@ -791,8 +828,9 @@ function textRanges(root: HTMLElement, query: string): Range[] {
     for (const p of parts) if (offset > p.start && offset <= p.end) return [p.node, offset - p.start];
     return null;
   };
-  const ranges: Range[] = [];
-  for (const m of findTextOccurrences(text, q, searchRemoveAccents())) {
+  const accents = searchRemoveAccents();
+  const spans = findTextOccurrences(text, q, accents);
+  for (const m of spans) {
     const a = pointForStart(m.start);
     const b = pointForEnd(m.end);
     if (!a || !b) continue;
@@ -801,7 +839,9 @@ function textRanges(root: HTMLElement, query: string): Range[] {
     range.setEnd(b[0], b[1]);
     ranges.push(range);
   }
-  return ranges;
+  const shifted = checkOrdinal !== undefined && !!ranges[checkOrdinal]
+    && countedBody(root, parts, text, spans, q, accents, false) === null;
+  return { ranges, shifted };
 }
 
 function clearOverlayHighlights() {
@@ -845,8 +885,8 @@ function applyCssHighlights(ranges: Range[], active: Range | null): boolean {
   return true;
 }
 
-function publishFind(intent = revealToken, active = occurrenceNow(), drawn = false) {
-  publication = { intent, active, drawn } as FindPub;
+function publishFind(intent = revealToken, active = occurrenceNow(), drawn = false, shifted?: FindPub["shifted"]) {
+  publication = { intent, active, drawn, shifted } as FindPub;
 }
 
 export function clearInPageFindHighlights() {
@@ -923,7 +963,8 @@ export async function refreshInPageFindHighlights() {
   findCountsForTests.paints++;
   queryAllWindowsAll(".inpage-find-active-block").forEach((el) => el.classList.remove("inpage-find-active-block"));
   const activeIdx = state.activeIndex();
-  const drawing = active && activeDrawing(inPageFindMatches()[activeIdx]);
+  const paneId = currentFindPaneId();
+  const drawing = active && activeDrawing(inPageFindMatches()[activeIdx], paneId);
   const blocks = visibleFindBlockElements(), surfaces = visibleFindSurfaceElements();
   if (drawing) {
     const list = active?.surfaceId ? surfaces : blocks;
@@ -932,14 +973,15 @@ export async function refreshInPageFindHighlights() {
   const candidates = blocks.concat(surfaces);
   if (!candidates.length) return clearInPageFindHighlights();
   const indexed = state.matchesByKey();
+  const request = state.request()?.id;
   const binding = captureBinding();
-  const paneId = currentFindPaneId();
   const tabId = paneRouter(paneId).activeId();
   const route = paneRouter(paneId).route();
   const current = () => token === highlightToken && state.open() && stillBound(binding)
     && currentFindPaneId() === paneId && paneRouter(paneId).activeId() === tabId
     && sameRoute(paneRouter(paneId).route(), route);
   const ranges: Range[] = [];
+  const shifted = new Set<string>();
   let activeRange: Range | null = null;
   for (let i = 0; i < candidates.length; i++) {
     if (i > 0 && i % HIGHLIGHT_BLOCK_CHUNK_SIZE === 0) await animationFrame();
@@ -951,9 +993,14 @@ export async function refreshInPageFindHighlights() {
     if (!group) continue;
     const root = surface ? element : findBlockTextRoot(element);
     if (!root) continue;
-    const hits = drawing?.element === element ? drawing.ranges : textRanges(root, query);
+    // Both commands replace by block id within the original pane. An
+    // eligible drawing there can veto a write only if its range is installed.
+    const block = surface ? undefined : group.find(({ match }) => !match.surfaceId && match.scopeId === paneId)?.match;
+    const checkOrdinal = block && !shifted.has(block.blockId) ? block.ordinalInBlock : undefined;
+    const hits = drawing?.element === element ? drawing.hits : textRanges(root, query, checkOrdinal);
+    if (block && hits.shifted && findContentRoot(element, block.dom ? "display" : "outline")) shifted.add(block.blockId);
     for (const m of group) {
-      const range = hits[m.ordinalInBlock];
+      const range = hits.ranges[m.match.ordinalInBlock];
       if (!range) continue;
       if (m.matchIndex === activeIdx && element === drawing?.element) activeRange = range;
       else ranges.push(range);
@@ -962,5 +1009,5 @@ export async function refreshInPageFindHighlights() {
   if (!current()) return;
   if (activeRange) drawing!.element.classList.add("inpage-find-active-block");
   if (!applyCssHighlights(ranges, activeRange)) applyOverlayHighlights(ranges, activeRange);
-  publishFind(intent, active, !!activeRange);
+  publishFind(intent, active, !!activeRange, shifted.size && request ? { ids: shifted, request, binding } : undefined);
 }

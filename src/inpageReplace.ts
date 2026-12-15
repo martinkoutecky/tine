@@ -22,6 +22,7 @@ import type { Format } from "./types";
 import {
   activateInPageFindIndex,
   findPub,
+  shiftedByBadge,
   findTargetChanged,
   mountedRowsInScope,
   refreshInPageFindHighlights,
@@ -175,11 +176,11 @@ function applyPlans(byBlock: Map<string, InPageFindMatch[]>, query: string, repl
     if (!node) continue;
     const format = formatForBlock(id);
     const rendered = inPageFindBlockText(id, node.raw, format);
-    // Find may have fallen through an editing row to a later copy. The planner
-    // counts from raw. A badge can shift even equal-looking occurrences.
-    // Refuse the whole block before selecting any ordinal for either action.
+    // The planner counts from raw. A badge can shift equal-looking hits
+    // in the listing or a drawn copy. Refuse the whole block before
+    // selecting any ordinal, also preserving the editing fallback check.
     const { fallbackBody } = matches[0];
-    if (fallbackBody !== undefined && fallbackBody !== rendered) {
+    if (shiftedByBadge(id) || (fallbackBody !== undefined && fallbackBody !== rendered)) {
       skipped += matches.length;
       continue;
     }
