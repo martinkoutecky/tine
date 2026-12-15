@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange } from "./spans";
+import { clickBeyondRenderedEnd, codeCardOffsetFromRange, editorProjection } from "./spans";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../paneContext";
 
@@ -49,19 +49,18 @@ describe("click-to-caret span mapping", () => {
     ["a\\*b", "a*b", 1, 2, 2, 1],
     ["a -- b", "a – b", 2, 4, 2, 2],
   ] as const)("distinguishes snapping and both sides of %s", async (raw, text, at, snap, start, end) => {
-    const { exactEditorOffsetFromRenderedRange, renderedPointFromEditorOffset } = await import("./spans");
     const { root, dispose } = mountedBody(raw);
     try {
       const point = textRange(root, text, at);
-      expect(editorOffsetFromRenderedRange(root, point, raw, BUILTIN_HIDE)).toBe(snap);
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(point, "click")).toBe(snap);
       for (const edge of ["start", "end"] as const) {
         const offset = edge === "start" ? start : end;
-        expect(exactEditorOffsetFromRenderedRange(root, point, raw, BUILTIN_HIDE, "md", edge)).toBe(offset);
-        const back = renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", offset, edge);
+        expect(editorProjection(root, raw, BUILTIN_HIDE).at(point, edge)).toBe(offset);
+        const back = editorProjection(root, raw, BUILTIN_HIDE).point(offset, edge);
         expect(back?.node).toBe(point.startContainer);
         expect(back?.offset).toBe(at);
         const missing = start === end ? 3 : edge === "start" ? end : start;
-        expect(renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", missing, edge)).toBeNull();
+        expect(editorProjection(root, raw, BUILTIN_HIDE).point(missing, edge)).toBeNull();
       }
     } finally { dispose(); }
   });
@@ -70,17 +69,17 @@ describe("click-to-caret span mapping", () => {
     const raw = "**bold** and [[link]] text";
     const { root, dispose } = mountedBody(raw);
     try {
-      expect(editorOffsetFromRenderedRange(root, textRange(root, "bold", 2), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, "bold", 2), "click"))
         .toBe(raw.indexOf("bold") + 2);
-      expect(editorOffsetFromRenderedRange(root, textRange(root, " and ", 3), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, " and ", 3), "click"))
         .toBe(raw.indexOf(" and ") + 3);
 
       const link = root.querySelector("a.page-ref");
       expect(link).toBeTruthy();
-      expect(editorOffsetFromRenderedRange(root, elementRange(link!, 0), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(elementRange(link!, 0), "click"))
         .toBe(raw.indexOf("[[link]]"));
 
-      expect(editorOffsetFromRenderedRange(root, textRange(root, " text", 2), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, " text", 2), "click"))
         .toBe(raw.indexOf(" text") + 2);
     } finally {
       dispose();
@@ -94,12 +93,7 @@ describe("click-to-caret span mapping", () => {
       const codeStart = raw.indexOf("a literal block");
       for (const offset of [0, 2, 8, "a literal block".length]) {
         expect(
-          editorOffsetFromRenderedRange(
-            root,
-            textRange(root, "a literal block", offset),
-            raw,
-            BUILTIN_HIDE,
-          ),
+          editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, "a literal block", offset), "click"),
         ).toBe(codeStart + offset);
       }
     } finally {
@@ -116,10 +110,10 @@ describe("click-to-caret span mapping", () => {
       const link = root.querySelector("a.page-ref");
       expect(link).toBeTruthy();
       // A click on the right edge resolves into the link's text at its end.
-      expect(editorOffsetFromRenderedRange(root, elementRange(link!, link!.childNodes.length), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(elementRange(link!, link!.childNodes.length), "click"))
         .toBe(raw.length);
       // ...while a click on the left edge still lands before it.
-      expect(editorOffsetFromRenderedRange(root, elementRange(link!, 0), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(elementRange(link!, 0), "click"))
         .toBe(raw.indexOf("[[xyz]]"));
     } finally {
       dispose();
@@ -136,18 +130,13 @@ describe("click-to-caret span mapping", () => {
     try {
       const em = root.querySelector("em");
       expect(em).toBeTruthy();
-      const end = editorOffsetFromRenderedRange(
-        root,
-        textRange(root, "some text in italics.", "some text in italics.".length),
-        raw,
-        BUILTIN_HIDE,
-      );
+      const end = editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, "some text in italics.", "some text in italics.".length), "click");
       expect(end).toBe(raw.length - 1);
       // ...which is why a click past the final glyph must be recognised by where
       // it landed rather than by what the span map says. Interior precision has
       // to survive that: a deliberate click inside the italic text still maps
       // exactly, and must not be swept to the end.
-      expect(editorOffsetFromRenderedRange(root, textRange(root, "some", 2), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, "some", 2), "click"))
         .toBe(raw.indexOf("some") + 2);
     } finally {
       dispose();
@@ -216,7 +205,7 @@ describe("click-to-caret span mapping", () => {
     const raw = "**bold**\nid:: abc\nplain";
     const { root, dispose } = mountedBody(raw);
     try {
-      expect(editorOffsetFromRenderedRange(root, textRange(root, "plain", 2), raw, BUILTIN_HIDE))
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(textRange(root, "plain", 2), "click"))
         .toBe("**bold**\npl".length);
     } finally {
       dispose();
@@ -333,27 +322,25 @@ describe("code-card click-to-caret mapping (GH #489)", () => {
 
 describe("rendered point from editor offset (GH #375 re-selection)", () => {
   it("inverts the click mapping on byte-exact leaves and declines coarse ones", async () => {
-    const { renderedPointFromEditorOffset } = await import("./spans");
     const raw = "see [[Target]] and **bold** text — ü";
     const { root, dispose } = mountedBody(raw);
     try {
       for (const needle of ["bold", " and ", " text", "ü"]) {
         for (const edge of ["start", "end"] as const) {
           const offset = raw.indexOf(needle) + (edge === "end" ? needle.length : 0);
-          const point = renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", offset, edge);
+          const point = editorProjection(root, raw, BUILTIN_HIDE).point(offset, edge);
           expect(point, `${needle} ${edge}`).not.toBeNull();
-          expect(editorOffsetFromRenderedRange(root, { startContainer: point!.node, startOffset: point!.offset }, raw, BUILTIN_HIDE)).toBe(offset);
+          expect(editorProjection(root, raw, BUILTIN_HIDE).at({ startContainer: point!.node, startOffset: point!.offset }, "click")).toBe(offset);
         }
       }
       // Inside a page link's label there is no exact rendered position.
-      expect(renderedPointFromEditorOffset(root, raw, BUILTIN_HIDE, "md", raw.indexOf("Target") + 2, "start")).toBeNull();
+      expect(editorProjection(root, raw, BUILTIN_HIDE).point(raw.indexOf("Target") + 2, "start")).toBeNull();
     } finally {
       dispose();
     }
   });
 
   it("exact selection mapping takes only the host's own plain spans; clicks keep snapping (GH #375 review)", async () => {
-    const { exactEditorOffsetFromRenderedRange } = await import("./spans");
     // Hand-built: stamps are UTF-8 positions in raw.
     const raw = "prefix [[Target]] tail";
     const root = document.createElement("div");
@@ -366,13 +353,13 @@ describe("rendered point from editor offset (GH #375 re-selection)", () => {
     const [own, link, foreign, mismatched] = Array.from(root.children);
     const at = (el: Element, offset: number) => ({ startContainer: el.firstChild!, startOffset: offset });
     try {
-      expect(exactEditorOffsetFromRenderedRange(root, at(own, 3), raw, BUILTIN_HIDE)).toBe(3);
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(at(own, 3), "start")).toBe(3);
       // A coarse construct: the click snaps to an edge, the selection declines.
-      expect(editorOffsetFromRenderedRange(root, at(link, 4), raw, BUILTIN_HIDE)).toBe(raw.indexOf(" tail"));
-      expect(exactEditorOffsetFromRenderedRange(root, at(link, 4), raw, BUILTIN_HIDE)).toBeNull();
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(at(link, 4), "click")).toBe(raw.indexOf(" tail"));
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(at(link, 4), "start")).toBeNull();
       // Another source's spans: by its marker, and by content when unmarked.
-      expect(exactEditorOffsetFromRenderedRange(root, at(foreign.firstElementChild!, 3), raw, BUILTIN_HIDE)).toBeNull();
-      expect(exactEditorOffsetFromRenderedRange(root, at(mismatched, 3), raw, BUILTIN_HIDE)).toBeNull();
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(at(foreign.firstElementChild!, 3), "start")).toBeNull();
+      expect(editorProjection(root, raw, BUILTIN_HIDE).at(at(mismatched, 3), "start")).toBeNull();
     } finally {
       root.remove();
     }

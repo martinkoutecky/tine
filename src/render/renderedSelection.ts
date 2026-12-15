@@ -1,10 +1,10 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
 import { calcSource } from "../editor/calc";
 import { codeBodyProjection } from "../editor/codeFence";
-import { BUILTIN_HIDE, codeFences, splitProps } from "../text";
+import { BUILTIN_HIDE, codeFences } from "../text";
 import {
-  FOREIGN_SOURCE_ATTR, clickBeyondRenderedEnd, codeCardOffsetFromRange, editorOffsetFromRenderedRange,
-  exactEditorOffsetFromRenderedRange, hasForeignSourceWithin, renderedRangeEndIsOwned,
+  FOREIGN_SOURCE_ATTR, clickBeyondRenderedEnd, codeCardOffsetFromRange, editorProjection,
+  hasForeignSourceWithin, renderedRangeEndIsOwned,
 } from "./spans";
 
 export const RENDERED_BLOCK_ATTR = "data-rendered-block";
@@ -52,7 +52,7 @@ export function renderedSelectionRoot(selection: Selection | null): HTMLElement 
 
 /** Two endpoints in one live block, in editor coordinates. Handoff may snap to
  * an authored construct's edge because the editor shows the range before a write.
- * Cost is linear in that block's text and DOM, plus endpoint ancestry. */
+ * Charge endpoint ancestry, leaf walks and the sum of mapped run lengths. */
 export function locateRenderedSelection(selection: Selection | null, query?: ExactSelection): LocatedRenderedSelection | null;
 export function locateRenderedSelection(selection: Selection | null, query: HandoffSelection): RenderedSelectionHandoff | null;
 export function locateRenderedSelection(
@@ -76,9 +76,10 @@ export function locateRenderedSelection(
   const direction = selection.anchorNode === startContainer && selection.anchorOffset === startOffset ? "forward" : "backward";
   const endPoint = { startContainer: endContainer, startOffset: endOffset };
   const answer = { root, blockId, raw, format, direction } as const;
+  const view = editorProjection(root, raw, BUILTIN_HIDE, format);
   if (instanceOwner === undefined) {
-    const start = exactEditorOffsetFromRenderedRange(root, range, raw, BUILTIN_HIDE, format, "start");
-    const end = exactEditorOffsetFromRenderedRange(root, endPoint, raw, BUILTIN_HIDE, format, "end");
+    const start = view.at(range, "start");
+    const end = view.at(endPoint, "end");
     if (start === null || end === null || start >= end) return null;
     // The native string omits emoji drawn as images.
     const hasSelectedText = !!selection.toString().trim()
@@ -87,17 +88,13 @@ export function locateRenderedSelection(
     return { ...answer, [locatedSelection]: "exact", start, end, hasSelectedText };
   }
   const handoff = { ...answer, [locatedSelection]: "handoff", instanceOwner } as const;
-  const { visible } = splitProps(raw, BUILTIN_HIDE, format);
-  const card = codeCardBodyAt(root, visible, format, startContainer);
+  const card = codeCardBodyAt(root, view.buffer(), format, startContainer);
   if (card?.card.contains(endContainer)) {
     const start = card.offset(range), end = card.offset(endPoint);
     return start < end ? { ...handoff, start, end, codeBodyStart: card.bodyStart } : null;
   }
-  const from = editorOffsetFromRenderedRange(root, range, raw, BUILTIN_HIDE, format);
-  const to = editorOffsetFromRenderedRange(root, endPoint, raw, BUILTIN_HIDE, format);
-  if (from === null || to === null) return null;
-  const start = Math.min(from, visible.length), end = Math.min(to, visible.length);
-  return start < end ? { ...handoff, start, end } : null;
+  const start = view.at(range, "handoff"), end = view.at(endPoint, "handoff");
+  return start !== null && end !== null && start < end ? { ...handoff, start, end } : null;
 }
 
 /** The code card holding the point and whether it belongs to the host. */
@@ -160,7 +157,8 @@ export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "
   const d = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
   // GH #489/#510: highlight.js has no inline spans. Find the clicked card's
   // parser-owned fence, then map its rendered body to visible-raw coordinates.
-  const visible = splitProps(raw, BUILTIN_HIDE, fmt).visible;
+  const view = editorProjection(contentRef, raw, BUILTIN_HIDE, fmt);
+  const visible = view.buffer();
   const range = d.caretRangeFromPoint?.(e.clientX, e.clientY);
   const card = codeCardBodyAt(contentRef, visible, fmt, e.target as Node);
   if (card) return card.bodyStart + card.offset(range ?? null);
@@ -172,7 +170,7 @@ export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "
   // whatever the block ends with. Asked before the span map, because a trailing
   // construct with an invisible closing delimiter (`*italic*`) maps that click
   // to a legitimate-looking interior offset just before the delimiter.
-  if (clickBeyondRenderedEnd(contentRef, e.clientX, e.clientY)) return splitProps(raw, BUILTIN_HIDE, fmt).visible.length;
+  if (clickBeyondRenderedEnd(contentRef, e.clientX, e.clientY)) return visible.length;
   if (!range) return null;
-  return editorOffsetFromRenderedRange(contentRef, range, raw, BUILTIN_HIDE, fmt);
+  return view.at(range, "click");
 }

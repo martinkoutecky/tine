@@ -216,7 +216,7 @@ describe("rendered-text selection delete (OG parity)", () => {
   // come from a different renderer's tree than the raw being cut.
   //
   // NOT causal today: this already no-ops because RefBlocks emits no inline
-  // span metadata, so editorOffsetFromRenderedRange returns null. That is an
+  // span metadata, so the mounted projection returns null. That is an
   // accident of the ref renderer, not a decision — the explicit .ref-block
   // guard states the boundary, and this test pins it so a future span-emitting
   // ref renderer cannot silently turn read-only surfaces into editable ones.

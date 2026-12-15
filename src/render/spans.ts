@@ -1,7 +1,6 @@
-import { rawOffsetToVisibleOffset, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { typographicSegments } from "./typography";
 import type { Span, SpanMap } from "./ast";
-import { ShownText, type Boundary, plainReader, type SpanDomData } from "./shown";
+import { ShownText, type Boundary, mountedEditor, type SpanDomData } from "./shown";
 
 const UTF8 = new TextEncoder();
 const UTF8_DECODER = new TextDecoder();
@@ -24,7 +23,10 @@ export interface SpanDomAttrs {
   "data-sce"?: string;
 }
 
-const bindPlain = plainReader(spanDataFromElement, hasForeignSourceWithin, UTF8, utf16ToUtf8ByteOffset);
+/** Bind mounted editor positions for one synchronous click, selection or restoration. */
+export const editorProjection = mountedEditor(
+  closestSpanElement, spanDataFromElement, hasForeignSourceWithin, UTF8, utf16ToUtf8ByteOffset, decodedPrefixLength,
+);
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -39,7 +41,10 @@ export function utf16ToUtf8ByteOffset(text: string, utf16Offset: number): number
 }
 
 export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number {
-  const bytes = UTF8.encode(text);
+  return decodedPrefixLength(UTF8.encode(text), byteOffset);
+}
+
+function decodedPrefixLength(bytes: Uint8Array, byteOffset: number): number {
   return UTF8_DECODER.decode(bytes.subarray(0, clamp(byteOffset, 0, bytes.length))).length;
 }
 
@@ -50,7 +55,10 @@ export function encodeSpanMap(spanMap: SpanMap): string {
 function decodeSpanMap(value: string | null): SpanMap | undefined | null {
   if (!value) return undefined;
   const out: SpanMap = [];
-  for (const part of value.split(";")) {
+  for (let start = 0; start <= value.length;) {
+    const next = value.indexOf(";", start);
+    const part = value.slice(start, next < 0 ? value.length : next);
+    start = next < 0 ? value.length + 1 : next + 1;
     const a = part.indexOf(":"), b = part.indexOf(":", a + 1);
     if (a < 0 || b < 0 || part.indexOf(":", b + 1) >= 0) return null;
     const t = Number(part.slice(0, a)), s = Number(part.slice(a + 1, b)), n = Number(part.slice(b + 1));
@@ -202,7 +210,7 @@ export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean
  *  in it, or null when the click was not inside one.
  *
  *  A code card is highlight.js `innerHTML`, so it carries no lsdoc span data:
- *  {@link editorOffsetFromRenderedRange} declines and every click inside one
+ *  the span mapper declines and every click inside one
  *  used to fall through to "the end of the block". In a three-line fence nobody
  *  noticed. In a thousand-line one the caret lands hundreds of lines from the
  *  click, and when a long line sits at the end the no-wrap code editor scrolls
@@ -222,105 +230,6 @@ export function codeCardOffsetFromRange(
   const container = range.startContainer;
   if (code !== container && !code.contains(container)) return null;
   return ShownText.read(code, range).caret;
-}
-
-export function editorOffsetFromRenderedRange(
-  root: Element,
-  range: Boundary,
-  raw: string,
-  isHidden: HidePolicy,
-  format: PropFormat = "md",
-): number | null {
-  const el = closestSpanElement(root, range.startContainer);
-  if (!el) return null;
-  const data = spanDataFromElement(el);
-  if (!data) return null;
-
-  let sourceByte: number | null;
-  if (data.kind === "coarse") {
-    // Coarse elements map to an EDGE, not an interior byte. Pick the nearer one:
-    // a click landing in the second half of the rendered text (e.g. to the right
-    // of a trailing `[[link]]`) resolves to the span end, so the caret sits after
-    // the construct instead of before it (GH #34).
-    sourceByte = data.start;
-    if (data.end != null) {
-      const { text, caret } = ShownText.read(el, range);
-      if (caret != null && text.length > 0 && caret * 2 >= text.length) sourceByte = data.end;
-    }
-  } else {
-    sourceByte = bindPlain(el, data, { range })?.byte ?? null;
-  }
-  if (sourceByte == null) return null;
-
-  const rawUtf16 = utf8ByteToUtf16Offset(raw, sourceByte);
-  return rawOffsetToVisibleOffset(raw, rawUtf16, isHidden, format);
-}
-
-/** Like {@link editorOffsetFromRenderedRange}, but exact, for one end of a
- *  selection the toolbar is about to rewrite (GH #375 review): the point must
- *  lie inside a byte-exact (plain) span leaf that belongs to `raw` itself and
- *  on a mapped position of it.
- *  A coarse construct (a fenced code card, a link), another source's spans and
- *  a mapping gap all answer null instead of snapping to the nearer edge. The
- *  click mapping keeps its own, snapping rules. */
-export function exactEditorOffsetFromRenderedRange(
-  root: Element,
-  range: Boundary,
-  raw: string,
-  isHidden: HidePolicy,
-  format: PropFormat = "md",
-  edge: "start" | "end" = "start",
-): number | null {
-  const el = closestSpanElement(root, range.startContainer);
-  const data = el && spanDataFromElement(el);
-  if (!el || !data || data.kind !== "plain") return null;
-  const rawBytes = UTF8.encode(raw);
-  const rawByte = bindPlain(el, data, { root, rawBytes, range, edge })?.byte;
-  if (rawByte == null || rawByte > rawBytes.length) return null;
-  return rawOffsetToVisibleOffset(raw, utf8ByteToUtf16Offset(raw, rawByte), isHidden, format);
-}
-
-/** The DOM point inside `root` at editor offset `offset`: the inverse of
- *  {@link editorOffsetFromRenderedRange}, used to re-select text in a block that
- *  re-rendered after an edit made without entering edit mode (GH #375).
- *
- *  Only byte-exact (plain) span leaves that belong to `raw` (not a macro
- *  expansion or reference body drawn inside it) can hold the point; coarse constructs
- *  (links, chips) and unmapped output (code cards, macros) answer null. Every
- *  candidate is checked by mapping it forward again, so a point is returned
- *  only when the forward mapping agrees exactly. `edge` breaks the tie at a
- *  boundary between two leaves: a selection start prefers the later leaf, an
- *  end the earlier one. Candidates are sorted and each attempted Text point pays for a fresh forward proof. */
-export function renderedPointFromEditorOffset(
-  root: Element,
-  raw: string,
-  isHidden: HidePolicy,
-  format: PropFormat,
-  offset: number,
-  edge: "start" | "end",
-): { node: Node; offset: number } | null {
-  const sourceByte = visibleOffsetToRawByte(raw, offset, isHidden, format);
-  const rawBytes = UTF8.encode(raw);
-  const candidates: Array<{ shown: ShownText; textByte: number; atEdge: boolean }> = [];
-  for (const el of Array.from(root.querySelectorAll("[data-so]"))) {
-    if (el.querySelector("[data-so]")) continue; // only leaves hold text positions
-    const data = spanDataFromElement(el);
-    if (!data || data.kind !== "plain") continue;
-    const leaf = bindPlain(el, data, { root, rawBytes, sourceByte });
-    if (!leaf?.hits) continue;
-    const { shown, textLength } = leaf;
-    for (const textByte of leaf.hits) {
-      candidates.push({ shown, textByte, atEdge: edge === "start" ? textByte === textLength : textByte === 0 });
-    }
-  }
-  candidates.sort((a, b) => Number(a.atEdge) - Number(b.atEdge));
-  for (const candidate of candidates) {
-    const point = candidate.shown.point(utf8ByteToUtf16Offset(candidate.shown.text, candidate.textByte));
-    if (!point) continue;
-    const back = exactEditorOffsetFromRenderedRange(root, { startContainer: point.node, startOffset: point.offset }, raw, isHidden, format, edge);
-    if (back === offset) return point;
-  }
-  return null;
 }
 
 /** Rectangles of one rendered block's content, one per visual line box.

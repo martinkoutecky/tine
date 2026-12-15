@@ -40,6 +40,10 @@ describe("span offset helpers", () => {
     expect(utf16ToUtf8ByteOffset(text, 1)).toBe(1);
     expect(utf16ToUtf8ByteOffset(text, 3)).toBe(5);
     expect(utf16ToUtf8ByteOffset(text, 4)).toBe(8);
+    expect(utf8ByteToUtf16Offset(text, -1)).toBe(0);
+    expect(utf8ByteToUtf16Offset(text, 99)).toBe(text.length);
+    expect(utf8ByteToUtf16Offset("😀", 2)).toBe(1);
+    expect(utf8ByteToUtf16Offset("\uFEFFa", 3)).toBe(0);
     expect(utf8ByteToUtf16Offset(text, 0)).toBe(0);
     expect(utf8ByteToUtf16Offset(text, 1)).toBe(1);
     expect(utf8ByteToUtf16Offset(text, 5)).toBe(3);

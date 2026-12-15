@@ -1,3 +1,4 @@
+import { rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import type { Span, SpanMap } from "./ast";
 
 type Slot = { node: Text; start: number; end: number };
@@ -57,7 +58,7 @@ export class ShownText {
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
 type Exact = { range: Boundary; edge: "start" | "end" };
 type Proof = { rawBytes: Uint8Array } & (Pick<Exact, "edge"> | { sourceByte: number });
-type Request = { range: Boundary } | ({ root: Element; rawBytes: Uint8Array } & (Exact | { sourceByte: number }));
+type Request = { range: Boundary } | ({ root: Element; bytes: () => Uint8Array } & (Exact | { sourceByte: number }));
 
 function incident(source: number, length: number, byte: number) {
   return source <= byte && byte <= source + length;
@@ -111,13 +112,17 @@ export class PlainRuns {
   }
 }
 
-/** Bind once per request. Reject impossible sources before walking the DOM. */
-export function plainReader(
+/** Wire the span primitives once. Each binding lasts one synchronous action.
+ * A forward read walks one leaf and proves all runs for exact edges. Restoration
+ * scans leaves, sorts hits and pays for a slot search and fresh proof per retry. */
+export function mountedEditor(
+  closest: (root: Element, node: Node) => Element | null,
   attributes: (el: Element) => SpanDomData | null,
   foreign: (root: Element, el: Element, includeRoot: boolean) => boolean,
   utf8: TextEncoder, prefix: (text: string, offset: number) => number,
+  decode: (bytes: Uint8Array, byte: number) => number,
 ) {
-  return (el: Element, claim: PlainClaim, request: Request) => {
+  function read(el: Element, claim: PlainClaim, request: Request) {
     const runs = new PlainRuns(claim);
     if ("sourceByte" in request && !runs.includes(request.sourceByte)) return null;
     if ("root" in request) {
@@ -135,7 +140,58 @@ export function plainReader(
     const shown = ShownText.read(el, "range" in request ? request.range : "inverse");
     const text = utf8.encode(shown.text);
     const at = shown.caret == null ? -1 : prefix(shown.text, shown.caret);
-    const result = runs.locate(text, at, "root" in request ? request : undefined);
-    return result && { shown, textLength: text.length, byte: result.byte, hits: result.hits };
+    const proof = "sourceByte" in request ? { sourceByte: request.sourceByte, rawBytes: request.bytes() }
+      : "edge" in request ? { edge: request.edge, rawBytes: request.bytes() } : undefined;
+    const result = runs.locate(text, at, proof);
+    return result && { shown, text, byte: result.byte, hits: result.hits };
+  }
+
+  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md") => {
+    let encoded: Uint8Array | undefined, visible: string | undefined;
+    const bytes = () => encoded ??= utf8.encode(raw);
+    const buffer = () => visible ??= splitProps(raw, hide, format).visible;
+    const toVisible = (offset: number) => rawOffsetToVisibleOffset(raw, offset, hide, format);
+
+    function at(range: Boundary, mode: "click" | "handoff" | Exact["edge"]): number | null {
+      const el = closest(root, range.startContainer);
+      const data = el && attributes(el);
+      if (!el || !data) return null;
+      const snap = mode === "click" || mode === "handoff";
+      let byte;
+      if (data.kind === "plain") {
+        byte = read(el, data, snap ? { range } : { root, bytes, range, edge: mode })?.byte;
+        if (byte == null || (!snap && byte > bytes().length)) return null;
+      } else {
+        if (!snap) return null;
+        byte = data.start;
+        if (data.end != null) {
+          const { text, caret } = ShownText.read(el, range);
+          if (text.length && caret != null && caret * 2 >= text.length) byte = data.end;
+        }
+      }
+      const offset = toVisible(decode(bytes(), byte));
+      return mode === "handoff" ? Math.min(offset, buffer().length) : offset;
+    }
+
+    function point(offset: number, edge: Exact["edge"]) {
+      const sourceByte = visibleOffsetToRawByte(raw, offset, hide, format);
+      const candidates: { shown: ShownText; text: Uint8Array; hit: number; defer: boolean }[] = [];
+      for (const el of root.querySelectorAll("[data-so]")) {
+        if (el.querySelector("[data-so]")) continue;
+        const data = attributes(el);
+        if (data?.kind !== "plain") continue;
+        const leaf = read(el, data, { root, bytes, sourceByte });
+        if (!leaf?.hits) continue;
+        const { shown, text } = leaf;
+        for (const hit of leaf.hits) candidates.push({ shown, text, hit, defer: hit === (edge === "start" ? text.length : 0) });
+      }
+      candidates.sort((a, b) => Number(a.defer) - Number(b.defer));
+      for (const { shown, text, hit } of candidates) {
+        const p = shown.point(decode(text, hit));
+        if (p && at({ startContainer: p.node, startOffset: p.offset }, edge) === offset) return p;
+      }
+      return null;
+    }
+    return { at, point, buffer, toVisible };
   };
 }

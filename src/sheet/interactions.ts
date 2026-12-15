@@ -1,5 +1,5 @@
 import type { HidePolicy } from "../text";
-import { editorOffsetFromRenderedRange } from "../render/spans";
+import { editorProjection } from "../render/spans";
 import { openSheetCellContextMenu } from "../ui";
 
 /** O(1) paged mounting limit, preserving the no-op for already visible rows. */
@@ -12,7 +12,7 @@ export function sheetClickOffset(e: MouseEvent, content: HTMLDivElement | undefi
   if (!content) return null;
   const d = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
   const range = d.caretRangeFromPoint?.(e.clientX, e.clientY);
-  return range ? editorOffsetFromRenderedRange(content, range, raw, hidden) : null;
+  return range ? editorProjection(content, raw, hidden).at(range, "click") : null;
 }
 
 /** Select before opening a cell menu; handle geometry is shared, editability
