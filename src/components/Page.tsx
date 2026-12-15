@@ -531,7 +531,7 @@ export function PageView(): JSX.Element {
             throw feedError ?? new Error("Journal feed read failed.");
           }
         } else if (r.pendingWritten) {
-          await admitWrittenRoute(r.name, routeOwner, (selected, admitted) => {
+          await admitWrittenRoute(r.name, owned, (selected, admitted) => {
             if (admitted) promoting = selected;
             try { router.replaceActiveRoute(selected); }
             finally { promoting = undefined; }

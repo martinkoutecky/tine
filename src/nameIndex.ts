@@ -112,11 +112,11 @@ export async function readWrittenFromGraphSnapshot(text: string): Promise<Writte
   const api = backend();
   if (!api.nameSnapshot) return undefined;
   const binding = captureBinding();
-  const wire = await api.nameSnapshot();
-  if (!bindingCurrent(binding)) return undefined;
+  const wire = await readOwned(bindingOwner(), api.nameSnapshot());
+  if (wire.kind === "stale" || !bindingCurrent(binding)) return undefined;
   const index = new NameIndex(BigInt(binding.backendGeneration));
   try {
-    if (index.load(wire) === APPLIED) return answerFor(index, text);
+    if (index.load(wire.value) === APPLIED) return answerFor(index, text);
   } finally { index.free(); }
 }
 
