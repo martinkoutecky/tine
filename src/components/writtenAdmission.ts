@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { pageTargetMatchesLoaded } from "../navigation";
 import type { Owner } from "../owned";
 import { ownerPath, refreshPageIndex, resolvedTarget } from "../pageIndex";
-import { file, writtenProposal, type Route } from "../routeTypes";
+import { file, proposalFromGraphSnapshot, type Route } from "../routeTypes";
 
 /** An unopened tab holds the spelling, not a file. One host read, plus
  * O(graph) snapshot recovery only on a miss. Never follow a retitled path. */
@@ -15,7 +15,7 @@ export async function admitWrittenRoute(name: string, owner: Owner,
   await admitRead(owner, async () => {
     const page = await backend().getPage(name);
     if (page || !owner()) return { page };
-    const proposal = await writtenProposal(name);
+    const proposal = await proposalFromGraphSnapshot(name);
     // A stale alias owner would hide the new blank page.
     if (proposal && !proposal.path && owner() && claimed()) await refreshPageIndex();
     return { page, proposal };

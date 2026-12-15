@@ -108,7 +108,7 @@ function answerFor(index: NameIndex, text: string) {
 
 /** After a host miss the held claims may still use yesterday's journal formats.
  * Read one fresh O(graph) snapshot without disturbing the live delta stream. */
-export async function recoverWritten(text: string): Promise<WrittenAnswer | undefined> {
+export async function readWrittenFromGraphSnapshot(text: string): Promise<WrittenAnswer | undefined> {
   const api = backend();
   if (!api.nameSnapshot) return undefined;
   const binding = captureBinding();

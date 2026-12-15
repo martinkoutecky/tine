@@ -523,7 +523,7 @@ it("refuses a persistent disagreement after one snapshot and inventory refresh",
   background(row);
   const old = await api.pageInventory();
   await disk.current().write("pages/Owner.md", "- Owner body");
-  vi.mocked(api.pageInventory).mockClear().mockResolvedValue(old);
+  vi.mocked(api.pageInventory).mockClear().mockResolvedValueOnce(old);
   vi.mocked(api.nameSnapshot!).mockClear();
   current().setActiveTab(current().tabs().at(-1)!.id);
   await settle();
@@ -533,6 +533,15 @@ it("refuses a persistent disagreement after one snapshot and inventory refresh",
   expect(root.querySelector(".page-load-error")).not.toBeNull();
   expect(root.textContent).not.toContain("Owner body");
   expect(api.pageSubmit).not.toHaveBeenCalled();
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  row.click();
+  await settle();
+  expect(api.pageInventory).toHaveBeenCalledTimes(2);
+  expect(api.nameSnapshot).toHaveBeenCalledTimes(2);
+  expect(root.querySelector(".page-load-error")).toBeNull();
+  expect(root.querySelector(".page-title")?.textContent).toContain("Al");
+  expect(root.textContent).not.toContain("Owner body");
 });
 
 it.each([
@@ -563,4 +572,27 @@ it("claims no PDF companion destination from a pending Favorite", async () => {
   current().setActiveTab(current().tabs().at(-1)!.id);
   await settle();
   expect(reusableTab(current().tabs(), { notesPage: "Foo" })?.id).toBe(current().activeId());
+});
+
+it("retries the active failed Favorite on another plain click without adding history", async () => {
+  const { row, disk, api, root } = await fixture("Al");
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  background(row);
+  await settle();
+  const tab = current().tabs().at(-1)!;
+  vi.mocked(api.getPage).mockRejectedValueOnce(new Error("Transient"));
+  current().setActiveTab(tab.id);
+  await settle();
+  expect(root.querySelector(".page-load-error")).not.toBeNull();
+  await disk.current().write("pages/Owner.md", "- Old owner body");
+  await disk.current().write("pages/New.md", "alias:: Al\n\n- New body");
+  row.click();
+  await settle();
+  expect(current().activeId()).toBe(tab.id);
+  expect(current().tabs()).toHaveLength(2);
+  expect(current().activeTab().history).toHaveLength(tab.history.length);
+  expect(current().route()).toMatchObject({ path: "pages/New.md" });
+  expect(root.querySelector(".page-load-error")).toBeNull();
+  await edit(root, "New body", "pages/New.md", api);
 });

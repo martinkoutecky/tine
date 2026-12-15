@@ -1,6 +1,6 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import { resolveWritten, recoverWritten, type WrittenAnswer } from "./nameIndex";
+import { resolveWritten, readWrittenFromGraphSnapshot, type WrittenAnswer } from "./nameIndex";
 
 declare const pageTargetBrand: unique symbol;
 declare const selectedDay: unique symbol;
@@ -52,8 +52,8 @@ export function written(text: string) {
   return destination(resolveWritten(text));
 }
 
-export async function writtenProposal(text: string): Promise<PageTarget | undefined> {
-  const fresh = destination(await recoverWritten(text));
+export async function proposalFromGraphSnapshot(text: string): Promise<PageTarget | undefined> {
+  const fresh = destination(await readWrittenFromGraphSnapshot(text));
   return fresh && !fresh.existing ? fresh.target : undefined;
 }
 

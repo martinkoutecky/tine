@@ -204,7 +204,9 @@ export function sameRoute(a: Route, b: Route): boolean {
   if (a.kind === "journals" || a.kind === "conflicts" || a.kind === "all-pages" || a.kind === "namespaces" || a.kind === "all-graphs") return true;
   if (a.kind === "query") return a.id === (b as QueryRoute).id;
   if (a.kind === "pdf") return a.viewId === (b as PdfRoute).viewId;
-  if (a.kind === "invalid") return a === b;
+  // An unadmitted request has no stable destination. A fresh request for
+  // the same spelling must run the loader again, including after failure.
+  if (a.kind === "invalid" || (a.kind === "page" && a.pendingWritten)) return a === b;
   const bb = b as typeof a;
   return (
     a.name === bb.name && a.pageKind === bb.pageKind && a.block === bb.block && a.path === bb.path
@@ -525,6 +527,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     if (existing.id !== activeId()) {
       setActiveTab(existing.id);
       pushMobileHistoryEntry();
+    } else if ("favorite" in target) {
+      replaceActiveRoute({ ...tabRoute(existing) });
     }
     return true;
   }
