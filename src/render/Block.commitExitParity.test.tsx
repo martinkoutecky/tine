@@ -178,7 +178,7 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     const { editor } = mount("[[First]] then [[Destination]]");
     editor.select(21, 21);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true, shiftKey: sidebar });
-    expect(open.mock.calls).toEqual([[{ name: "Destination", pageKind: "page" }, sidebar ? "sidebar" : "here"]]);
+    expect(open.mock.calls).toEqual([[{ name: "Destination", pageKind: "page" }, sidebar ? "sidebar" : "here", { written: "Destination" }]]);
   });
 
   it("D16 follows the focused occurrence after another occurrence mounts", async () => {
@@ -189,7 +189,7 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     await flush();
     expect(document.activeElement).toBe(editor.element);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true });
-    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here");
+    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here", { written: "Destination" });
   });
 
   it("D16 reads the Org source format when choosing a link", () => {
@@ -197,6 +197,6 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     const { editor } = mount("~[[Literal]]~ then [[Destination]]", "org");
     editor.select(4, 4);
     editor.keydown({ key: "o", code: "KeyO", ctrlKey: true });
-    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here");
+    expect(open).toHaveBeenCalledWith({ name: "Destination", pageKind: "page" }, "here", { written: "Destination" });
   });
 });

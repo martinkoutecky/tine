@@ -33,13 +33,13 @@ describe("follow the link at the caret", () => {
   it("navigates to a page ref", () => {
     const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("see [[Some Page]] here", 8) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith({ name: "Some Page", pageKind: "page" }, "here");
+    expect(openPage).toHaveBeenCalledWith({ name: "Some Page", pageKind: "page" }, "here", { written: "Some Page" });
   });
 
   it("navigates to a tag's page, hash stripped", () => {
     const openPage = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(followLinkUnderCaret({ read: read("a #project note", 4) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith({ name: "project", pageKind: "page" }, "here");
+    expect(openPage).toHaveBeenCalledWith({ name: "project", pageKind: "page" }, "here", { written: "project" });
   });
 
   it("opens a URL externally instead of navigating", () => {
@@ -65,7 +65,7 @@ describe("open the link at the caret in the sidebar", () => {
   it("opens a page ref in the sidebar, not in place", () => {
     const go = vi.spyOn(navigation, "open").mockImplementation(() => {});
     expect(openLinkUnderCaretInSidebar({ read: read("see [[Some Page]]", 8) })).toBe(true);
-    expect(go.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar"]]);
+    expect(go.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar", { written: "Some Page" }]]);
   });
 
   it("ignores URLs — a URL has no sidebar representation, as in OG", () => {
@@ -123,7 +123,7 @@ describe("OG-DUPD1 caret dispatch", () => {
     expect(followLinkUnderCaret({ read: read("`[[Hidden]]`", 4) })).toBe(false);
     expect(openPage).not.toHaveBeenCalled();
     expect(followLinkUnderCaret({ read: read("#foo,", 2) })).toBe(true);
-    expect(openPage).toHaveBeenCalledWith({ name: "foo", pageKind: "page" }, "here");
+    expect(openPage).toHaveBeenCalledWith({ name: "foo", pageKind: "page" }, "here", { written: "foo" });
   });
 
   it("uses the editing page's format: Org code is literal, the same text in Markdown is a link", () => {

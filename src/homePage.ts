@@ -5,13 +5,15 @@ import { msg } from "./i18n";
 // :home route then redirects there, else shows the Journals feed. `g h` and
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
+import { file } from "./routeTypes";
 import { backend } from "./backend";
 import { graphConfig } from "./graphSession";
 import { allPages, linkTarget, resolvedTarget } from "./pageIndex";
 import { pageIdentityKey } from "./pageIdentity";
-import { readOwned } from "./owned";
+import { graphOwner, latestOwner, readOwned } from "./owned";
+import { captureTyping } from "./editorController";
 import { focusedSurfaceOwner } from "./actions/focusedSurface";
-import { pageTarget, current, open } from "./navigation";
+import { current, open, allPaneIds, focusedPaneId, paneRouter } from "./navigation";
 import { pushToast } from "./toasts";
 
 /** Configured home page name, trimmed (the backend keeps the config value
@@ -70,15 +72,12 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
   // A→B→A navigation or a focus move to another pane/tab showing an equal
   // route retires the read.
   const router = current();
-  const owner = focusedSurfaceOwner();
+  const owner = latestOwner(router, "foreground-open", captureTyping(), focusedSurfaceOwner());
   try {
-    // A journal-titled home (OG resolves any page entity) opens that journal;
-    // the classifier is the one `[[links]]` and favorites use.
-    const link = linkTarget(name);
-    const read = await readOwned(owner, backend().getPage(link.name, link.kind));
+    const read = await readOwned(owner, backend().getPage(name));
     if (read.kind === "stale") return "stale";
     if (!read.value) return "unresolved";
-    open(pageTarget({ name: read.value.name, pageKind: read.value.kind }), "here", { router, inPlace: true });
+    open(file(read.value.id, read.value.name, read.value.kind), "here", { router, inPlace: true });
     return "opened";
   } catch (error) {
     if (!owner()) return "stale";
@@ -92,4 +91,17 @@ export function goHome(): void {
   void openConfiguredHomePage().then((outcome) => {
     if (outcome === "unresolved") open({ kind: "journals" });
   });
+}
+
+/** A missing Home never proposes a new page. */
+export async function openHomeBackground(name: string) {
+  const pane = focusedPaneId();
+  const router = current();
+  const owner = graphOwner(() => allPaneIds().includes(pane) && paneRouter(pane) === router);
+  try {
+    const read = await readOwned(owner, backend().getPage(name));
+    if (read.kind === "current" && read.value) open(file(read.value.id, read.value.name, read.value.kind), "background", { backgroundRouter: router });
+  } catch (error) {
+    if (owner()) pushToast(msg("home-page-couldn-t-open-the-home-page", { name, error: String(error) }), "error");
+  }
 }

@@ -64,7 +64,7 @@ describe("GH #623 rendered block link gesture siblings", () => {
           else expect(route).toEqual({ kind: "written", text: "Destination" });
         } else {
           expect(layoutPaneIds()).toHaveLength(2);
-          expect(paneRouter(layoutPaneIds()[1]).route()).toMatchObject({ kind: "page", name: "Destination" });
+          expect(paneRouter(layoutPaneIds()[1]).route()).toMatchObject(surface === "block reference" ? { kind: "page", name: "Destination" } : { kind: "written", text: "Destination" });
         }
       } finally { dispose(); }
     });

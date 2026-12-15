@@ -13,6 +13,23 @@ impl WholeGraph {
         self.names().resolve(request).file().cloned()
     }
 
+    /// Published addresses are emitted from a particular document's title.
+    /// One exact physical title identifies that document. For ambiguous
+    /// titles, other spellings and aliases use the ordinary written request.
+    pub fn published_page(&self, title: &str) -> Option<&PageEntry> {
+        let mut exact = [PageKind::Page, PageKind::Journal]
+            .into_iter()
+            .flat_map(|kind| self._snapshot.names.bucket(title, kind))
+            .filter(|entry| entry.name == title)
+            .filter_map(|entry| entry.rel_path.as_ref());
+        let id = match (exact.next(), exact.next()) {
+            (Some(id), None) => id,
+            _ => &self.page_owner(Request::Written(title))?,
+        };
+        let (_, (entry, _)) = self.graph.parsed_page(id.as_str())?;
+        Some(entry)
+    }
+
     /// The inputs [`Self::resolve`] decides `name` from (as an ordinary
     /// name), the declarers included even when a file claims it. Cost: as
     /// `resolve`, plus the alias lookup and the day's spellings.

@@ -45,7 +45,14 @@ it.each(["page", "journal"] as const)("plain %s names reuse the canonical physic
   }
   const { router, host, dispose } = setup({ kind: "page", name: "Target", pageKind: kind, path: `${kind === "page" ? "pages" : "journals"}/Target.md` });
   try {
-    if (kind === "page") host.querySelector<HTMLElement>(".page-ref")!.click();
+    if (kind === "page") {
+      const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+        id: "pages/Target.md", name: "Target", title: "Target", kind, pre_block: null, blocks: [],
+      });
+      host.querySelector<HTMLElement>(".page-ref")!.click();
+      await vi.waitFor(() => expect(router.route()).toMatchObject({ name: "Target", path: "pages/Target.md" }));
+      expect(read).toHaveBeenCalledWith("Target");
+    }
     else router.openPageTarget(pageTarget({ name: "Target", pageKind: "journal" }));
     expect(host.querySelector(".tab.active")?.textContent).toContain("Target");
     expect(router.tabs().map((t) => router.tabRoute(t))).toMatchObject([{ name: "Target" }, { name: "Source" }]);

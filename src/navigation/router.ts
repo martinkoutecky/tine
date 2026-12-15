@@ -112,6 +112,9 @@ export interface PaneRouter {
   /** Record the currently displayed route as a real foreground activation.
    *  Session restore/preload deliberately do not call this boundary. */
   activateCurrentRoute(): void;
+  openWrittenPage(r: Extract<Route, { kind: "page" }>, admitted: boolean, where: "replace" | "here"): void;
+  admitting(r: Route): boolean;
+  ownsWrittenSource(r: Route): boolean;
   reusePendingWritten(name: string): boolean;
   openPageTarget(target: PageTarget, opts?: { inPlace?: boolean }): void;
   /** Navigate this pane to a route that is not a page (a PDF tab reads no file until mounted). Cost O(tabs). */
@@ -233,12 +236,15 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
   return path !== undefined && path === physicalPath(b);
 }
 
-type ReuseTarget = Route | { written: string } | { pdfFile: string } | { notesPage: string };
+type ReuseTarget = Route | { admitted: Route } | { written: string } | { pdfFile: string } | { notesPage: string };
 
 /** Find the first reusable current entry in strip order. Cost is O(tabs), with no I/O. */
 export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
   return tabs.find((tab) => {
     const route = tabRoute(tab);
+    // A window inventory can still point another name at this file after
+    // an external retitle. Reuse must preserve the exact host answer.
+    if ("admitted" in target) return sameRoute(route, target.admitted);
     if ("written" in target) return route.kind === "written" && route.text === target.written;
     if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
     if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
@@ -342,6 +348,7 @@ function listenForMobileHistory(): void {
 export function createPaneRouter(paneId = "main"): PaneRouter {
   let counter = 0;
   let intentRevision = 0;
+  let admitting: Route | undefined;
   const routeIntentRevision = () => intentRevision;
   const newId = () => `tab-${counter++}`;
 
@@ -355,7 +362,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   const [activeId, setActiveId] = createSignal<string>(tabs()[0].id);
   // A return to the same history entry is a fresh visit even if the intermediate
   // view never finished loading. Background tab changes retain the current visit.
-  const routeVisit = createRoot(() => createMemo<{ route: Route; activated?: true }>((previous) => {
+  const routeVisit = createRoot(() => createMemo<{ route: Route; activated?: true; admittedFrom?: Route }>((previous) => {
     const next = tabRoute(activeTab());
     return previous?.route === next ? previous : { route: next };
   }));
@@ -529,6 +536,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       setActiveTab(existing.id);
       pushMobileHistoryEntry();
     } else if ("written" in target) {
+      intentRevision++;
       replaceActiveRoute({ ...tabRoute(existing) });
     }
     return true;
@@ -540,11 +548,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // replacing the pinned view. Zoom (zoomToBlock) navigates in place, so it doesn't
   // pass `sticky`. Programmatic resets (graph switch, post-delete) pass `inPlace`
   // to force the active tab regardless of pin or reuse.
-  function navigate(r: Route, opts: { sticky?: boolean } = {}) {
+  function navigate(r: Route, opts: { sticky?: boolean; admitted?: boolean } = {}) {
     if (navigationInterceptor(paneId, r, opts)) return;
     rememberScroll(); // capture where we are before leaving this entry
     const active = activeTab();
-    if (opts.sticky && reuse(r)) return;
+    if (opts.sticky && reuse(opts.admitted ? { admitted: r } : r)) return;
     if (sameRoute(tabRoute(active), r)) return;
     if (opts.sticky && active.pinned) {
       openInNewTab(r, true);
@@ -1086,6 +1094,20 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route,
     restoreScrollFor,
     activateCurrentRoute,
+    openWrittenPage(r, admitted, where) {
+      if (admitted) admitting = r;
+      try {
+        if (where === "here") navigate(r, { sticky: true, admitted: true });
+        else {
+          const source = route();
+          replaceActiveRoute(r);
+          if (route() === r) routeVisit().admittedFrom = source;
+        }
+      }
+      finally { admitting = undefined; }
+    },
+    ownsWrittenSource: r => route() === r || routeVisit().admittedFrom === r,
+    admitting: r => !!admitting && sameRoute(r, admitting),
     reusePendingWritten: name => reuse({ written: name }),
     openPageTarget,
     openRoute,

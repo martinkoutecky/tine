@@ -1,3 +1,4 @@
+import { persistedCard } from "../ui";
 import { isGuideRouteName } from "../pageTargetResolution";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
@@ -384,7 +385,7 @@ function persistedSnapshot(snapshot: PaneSnapshot): PaneSnapshot {
 }
 
 function persistedSidebarItem(item: SidebarItem): SidebarItem {
-  if (item.kind !== "block") return item;
+  if (item.kind !== "block") return persistedCard(item);
   const ref = blockPositionRef({
     uuid: item.uuid, page: item.page, pageKind: item.pageKind,
     ...(item.path ? { path: item.path } : {}),

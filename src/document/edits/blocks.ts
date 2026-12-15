@@ -13,7 +13,7 @@ import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitBlockEdit, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
-import { startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
+import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
 import { depthOf, OutlineScope } from "../tree";
@@ -103,6 +103,7 @@ export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
     noteTitleIdentityIntent(page.name);
   }
   const next = rawToWrite(id, raw, opts);
+  if (next !== prev) noteEditorInput(id);
   pushRawUndo(id, prev);
   setDoc("byId", id, "raw", next);
   markDirty(doc.byId[id].page, "save-block");

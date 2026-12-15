@@ -20,7 +20,7 @@ import { pageTarget, linkAuxClick, linkMouseDown, open, whereOf, openJournalDay 
 import { blockPageTarget } from "../routeTypes";
 import { PaneContext } from "../paneContext";
 import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
-import { openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
+import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
@@ -283,7 +283,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // The display and immediate gesture use linkTarget. A background written link keeps its text until admission.
+  // The display uses linkTarget. A written gesture keeps the spelling until the host answers.
   const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
   const target = () => {
     const { name, kind } = link();
@@ -340,7 +340,8 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
       const { name, kind } = link();
-      const result = await readOwned(graphOwner(), backend().getPage(name, kind));
+      const result = await readOwned(graphOwner(), props.origin === "written"
+        ? backend().getPage(targetName()) : backend().getPage(name, kind));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -378,7 +379,10 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
-          if (!isGuidePageName(targetName())) openPageContextMenu(e.clientX, e.clientY, targetName());
+          if (!isGuidePageName(targetName())) {
+            if (props.origin === "written") openWrittenContextMenu(e.clientX, e.clientY, targetName());
+            else openPageContextMenu(e.clientX, e.clientY, targetName());
+          }
         }}
       >
         <Show when={icon()}>

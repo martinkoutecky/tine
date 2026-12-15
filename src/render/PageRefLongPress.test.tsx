@@ -1,3 +1,4 @@
+import { backend } from "../backend";
 import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -18,6 +19,7 @@ beforeAll(() => initParser());
 afterEach(() => {
   closeContextMenu();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   resetStore();
   current().openPageTarget(pageTarget({ name: "journals-marker-target", pageKind: "page" }));
   document.body.innerHTML = "";
@@ -88,7 +90,9 @@ describe("page-ref long-press gesture (GH #231)", () => {
     }
   });
 
-  it("quick tap releases before the delay: no menu, ordinary click still navigates to the page", () => {
+  it("quick tap releases before the delay: no menu, ordinary click still navigates to the page", async () => {
+    vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["Some Page", "pages/Some Page.md", null]);
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
@@ -98,16 +102,15 @@ describe("page-ref long-press gesture (GH #231)", () => {
       vi.advanceTimersByTime(2 * LONG_PRESS_DELAY);
       expect(contextMenu()).toBeNull();
       anchor().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-      {
-        const r = current().route();
-        expect(r.kind === "page" ? r.name : null).toBe("Some Page");
-      }
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Some Page" }));
     } finally {
       dispose();
     }
   });
 
-  it("moving past the tolerance first cancels the gesture; the tap afterwards simply navigates", () => {
+  it("moving past the tolerance first cancels the gesture; the tap afterwards simply navigates", async () => {
+    vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+    vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["Some Page", "pages/Some Page.md", null]);
     vi.useFakeTimers();
     const { anchor, dispose } = mountRef();
     try {
@@ -118,10 +121,7 @@ describe("page-ref long-press gesture (GH #231)", () => {
       expect(contextMenu()).toBeNull();
       anchor().dispatchEvent(touch("pointerup", 71, 62));
       anchor().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-      {
-        const r = current().route();
-        expect(r.kind === "page" ? r.name : null).toBe("Some Page");
-      }
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Some Page" }));
     } finally {
       dispose();
     }

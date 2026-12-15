@@ -422,7 +422,7 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
     if (!pages.length) scopes.push({ id, roots: [], format: "md" });
   }
   if (rightSidebarOpen()) for (const item of rightSidebar()) {
-    if (item.collapsed) continue;
+    if (item.collapsed || (item.kind === "page" && item.written)) continue;
     const id = `sidebar:${sidebarItemKey(item)}`;
     if (!findScopeElement(id)) continue;
     // A review query shows result rows, not an outline: it opts them in by surface id, like Search.

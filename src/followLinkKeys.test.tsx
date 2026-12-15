@@ -31,7 +31,7 @@ describe("Ctrl+O follows the link at the caret (GH #274)", () => {
     const dispose = installKeybindings();
     const ta = editorWith("see [[Some Page]] here", 8);
     press(ta, { key: "o", code: "KeyO", ctrlKey: true });
-    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "here"]]);
+    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "here", { written: "Some Page" }]]);
     dispose();
   });
 
@@ -40,7 +40,7 @@ describe("Ctrl+O follows the link at the caret (GH #274)", () => {
     const dispose = installKeybindings();
     const ta = editorWith("see [[Some Page]]", 8);
     press(ta, { key: "O", code: "KeyO", ctrlKey: true, shiftKey: true });
-    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar"]]);
+    expect(open.mock.calls).toEqual([[{ name: "Some Page", pageKind: "page" }, "sidebar", { written: "Some Page" }]]);
     dispose();
   });
 });

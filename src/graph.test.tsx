@@ -67,7 +67,7 @@ async function loadHarness(
     defaultGraphParent: vi.fn(async () => "/tmp"),
     suggestGraphName: vi.fn(async () => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
-    getPage: vi.fn(async () => existing),
+    getPage: vi.fn(async (_name: string) => existing),
     journalDay: vi.fn(async (_day: number) => templateJournal(existing, journal?.journalTitle())),
     resolvePage: vi.fn(async () => ({ kind: "absent" as const, id: "journals/2026_07_10.md" })),
     listTemplates: vi.fn(async (): Promise<import("./types").TemplateDto[]> => [
@@ -202,7 +202,15 @@ async function loadHarness(
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
   vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
-  vi.doMock("./editorController", () => ({ endEdit: vi.fn() }));
+  let typing = 0;
+  const noteTyping = () => { typing++; };
+  vi.doMock("./editorController", () => ({
+    endEdit: vi.fn(),
+    captureTyping: () => {
+      const revision = typing;
+      return () => revision === typing;
+    },
+  }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
 
@@ -210,7 +218,7 @@ async function loadHarness(
   return {
     loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
-    applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, closeAllWorkspaceWindows,
+    applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, noteTyping, closeAllWorkspaceWindows,
   };
 }
 
@@ -1167,8 +1175,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     const harness = await loadHarness(null);
     harness.api.loadGraph.mockImplementation(async (path?: string) =>
       ({ kind: "loaded" as const, meta: withHome(home, path ?? META.root), binding_generation: 1 }) as never);
-    const getPage = harness.api.getPage as unknown as { mockImplementation(fn: (name: string) => Promise<PageRead | null>): void };
-    getPage.mockImplementation(async (name) => (name === home ? page : null));
+    harness.api.getPage.mockImplementation(async (name) => (name === home ? page : null));
     return harness;
   }
 
@@ -1176,8 +1183,20 @@ describe("graph home page on open (config.edn :default-home)", () => {
     const harness = await harnessWithHome("Directory", DIRECTORY);
     await harness.loadGraphPath(META.root);
     await settle();
-    expect(harness.api.getPage).toHaveBeenCalledWith("Directory", "page");
-    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
+    expect(harness.api.getPage).toHaveBeenCalledWith("Directory");
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page", path: DIRECTORY.id }, { inPlace: true });
+  });
+
+  it("leaves the landing alone after typing during the initial Home read", async () => {
+    const harness = await harnessWithHome("Directory", DIRECTORY);
+    let finish!: (page: PageRead) => void;
+    harness.api.getPage.mockImplementationOnce(() => new Promise<PageRead>(resolve => { finish = resolve; }));
+    await harness.loadGraphPath(META.root);
+    expect(harness.api.getPage).toHaveBeenCalledWith("Directory");
+    harness.noteTyping();
+    finish(DIRECTORY);
+    await settle();
+    expect(harness.openPageTarget).not.toHaveBeenCalled();
   });
 
   it("opens it on a graph switch too", async () => {
@@ -1187,7 +1206,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     harness.openPageTarget.mockClear();
     await harness.loadGraphPath("/tmp/other-graph");
     await settle();
-    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page" }, { inPlace: true });
+    expect(harness.openPageTarget).toHaveBeenCalledWith({ name: "Directory", pageKind: "page", path: DIRECTORY.id }, { inPlace: true });
   });
 
   it.each([false, true])("keeps restored tab routes on graph open (switch: %s)", async (switching) => {
@@ -1211,7 +1230,7 @@ describe("graph home page on open (config.edn :default-home)", () => {
     const ghost = await harnessWithHome("Ghost", null);
     await ghost.loadGraphPath(META.root);
     await settle();
-    expect(ghost.api.getPage).toHaveBeenCalledWith("Ghost", "page");
+    expect(ghost.api.getPage).toHaveBeenCalledWith("Ghost");
     expect(ghost.openPageTarget).not.toHaveBeenCalled();
     expect(ghost.createPage.mock.calls.map(([name]) => name))
       .not.toContain("Ghost"); // nothing is created for a missing home page

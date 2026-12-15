@@ -34,8 +34,12 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
     expect(patchPageIndex(2n, { keys: ["oct 23rd, 2026"], entries: [day("Beta")] })).toEqual({ aliases: true });
     expect(anchor.hasAttribute("data-missing-page")).toBe(false);
     current().openPageTarget(pageTarget({ name: "Before", pageKind: "page" }));
+    const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+      id: "pages/Beta.md", name: "Beta", title: "Beta", kind: "page", pre_block: null, blocks: [],
+    });
     anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    expect(current().route()).toMatchObject({ kind: "page", name: "Beta" });
+    await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page", name: "Beta", path: "pages/Beta.md" }));
+    expect(read).toHaveBeenCalledWith("2026-10-23");
   } finally {
     dispose();
     resetPageIndex();

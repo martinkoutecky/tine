@@ -1,3 +1,4 @@
+import { backend } from "../backend";
 import { pageTarget } from "../routeTypes";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";
@@ -125,8 +126,12 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       expect(crumb.textContent).not.toContain("**");
       expect(crumb.querySelector(".page-ref")?.textContent).toContain("Work");
       mainPaneRouter.openPageTarget(pageTarget({ name: "Tasks", pageKind: "page" }));
+      const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+        id: "pages/Work.md", name: "Work", title: "Work", kind: "page", pre_block: null, blocks: [], read_only: false, guide: false,
+      });
       (crumb.querySelector(".page-ref") as HTMLElement).click();
-      expect(current().route()).toMatchObject({ name: "Work", kind: "page" });
+      await expect.poll(() => current().route()).toMatchObject({ name: "Work", kind: "page", path: "pages/Work.md" });
+      expect(read).toHaveBeenCalledWith("Work");
       expect(after.root.querySelector('[data-block-id="queue"]')).toBeNull();
       const ancestor = crumb.querySelector<HTMLElement>('[role="button"].ref-crumb')!;
       ancestor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));

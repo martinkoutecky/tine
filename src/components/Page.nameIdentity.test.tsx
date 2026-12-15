@@ -99,6 +99,7 @@ it.each([
   if (loaded.kind !== "loaded") throw new Error("Expected a loaded graph");
   applyConfigDerivedState(loaded.meta, null);
   const read = vi.spyOn(backend(), "getPage").mockImplementation(graph.getPage);
+  vi.spyOn(backend(), "writtenProposal").mockImplementation(graph.writtenProposal);
   vi.spyOn(backend(), "pageInventory").mockImplementation(graph.pageInventory);
   await refreshPageIndex();
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Links", pageKind: "page" });
@@ -106,14 +107,17 @@ it.each([
   await clickLink(host);
   if (content) {
     const journalRead = await vi.waitFor(() => {
-      const readIndex = read.mock.calls.findIndex(([, kind]) => kind === "journal");
+      const readIndex = read.mock.calls.findIndex(([text, kind]) => text === name && kind === undefined);
       expect(readIndex).toBeGreaterThanOrEqual(0);
       return read.mock.results[readIndex].value;
     });
     expect(journalRead).toMatchObject({ id: "journals/2026_11_02.md", name: "Nov 2nd, 2026" });
     await vi.waitFor(() => expect(host.textContent).toContain(content));
+    expect(mainPaneRouter.route()).toMatchObject({ name: "Nov 2nd, 2026", pageKind: "journal", path: "journals/2026_11_02.md" });
+    expect(host.textContent).not.toContain("November 1926 entry");
   } else {
-    expect(mainPaneRouter.route()).toMatchObject({ name, pageKind: "page" });
+    await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name, pageKind: "page" }));
+    expect(backend().writtenProposal).toHaveBeenCalledWith(name);
     await vi.waitFor(() => expect(host.querySelector(".page-trailing-block-target")).not.toBeNull());
   }
 });
@@ -129,7 +133,8 @@ it.each([
   route(links);
   await clickLink(main);
   await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Canonical body"));
-  expect(namedRead.mock.calls.filter(([wanted]) => wanted === name)).toEqual([[name, kind]]);
+  expect(namedRead.mock.calls.filter(([wanted]) => wanted === name)).toEqual([[name]]);
+  expect(mainPaneRouter.route()).toMatchObject({ name, pageKind: kind, path: canonicalPath });
   expect(pathRead).toHaveBeenCalledTimes(1);
 });
 
