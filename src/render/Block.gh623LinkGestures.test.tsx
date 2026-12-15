@@ -59,7 +59,9 @@ describe("GH #623 rendered block link gesture siblings", () => {
         } else if (destination === "background") {
           expect(paneRouter("main").tabs()).toHaveLength(2);
           expect(paneRouter("main").route()).toEqual({ kind: "journals" });
-          expect(paneRouter("main").tabs()[1].history[0]).toMatchObject({ kind: "page", name: "Destination" });
+          const route = paneRouter("main").tabs()[1].history[0];
+          if (surface === "block reference") expect(route).toMatchObject({ kind: "page", name: "Destination" });
+          else expect(route).toEqual({ kind: "written", text: "Destination" });
         } else {
           expect(layoutPaneIds()).toHaveLength(2);
           expect(paneRouter(layoutPaneIds()[1]).route()).toMatchObject({ kind: "page", name: "Destination" });

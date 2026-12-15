@@ -16,7 +16,7 @@ afterEach(() => { setGraphMeta(null); resetPageIndex(); resetStore(); vi.restore
 
 it("GH #959: inline and list page references share bracket visibility while aliases and tags keep their labels", () => {
   const host = document.createElement("div"); document.body.append(host);
-  const dispose = render(() => <><PageRef name="Target" /><PageRef name="Target" alias="Custom label" /><PageRef name="Target" tag /></>, host);
+  const dispose = render(() => <><PageRef origin="written" name="Target" /><PageRef origin="written" name="Target" alias="Custom label" /><PageRef origin="written" name="Target" tag /></>, host);
   try {
     const labels = () => [...host.querySelectorAll("a")].map(link => link.textContent);
     setGraphMeta({ show_brackets: true } as GraphMeta);

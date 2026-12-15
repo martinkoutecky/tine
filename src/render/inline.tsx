@@ -32,7 +32,6 @@ import { parseBlock, parserReady } from "./parse";
 import { localTarget, mediaSource, type MediaSource } from "../localTarget";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
-import type { PageKind } from "../types";
 import { timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
@@ -211,11 +210,11 @@ function renderInline(s: Inline, blockId?: string, spanMode = true, macroExpansi
       return renderLink(s, blockId, spanMode, macroExpansion, format);
     case "nested_link":
       // Logseq `[[a [[b]] c]]` — best-effort: route the whole inner as a page ref.
-      return <PageRef name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
+      return <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
     case "target":
       return <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>;
     case "tag":
-      return <PageRef name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
+      return <PageRef origin="written" name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
     case "macro":
       return renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
         hostSpan(s, spanMode, macroExpansion), s.span?.[0]);
@@ -268,7 +267,12 @@ const PEEK_BLOCK_CAP = 50;
 
 // A `[[page]]` / `#tag` anchor — shared by page_ref links, bare refs, and #tags.
 // `file`: carry the physical claimant path for the alias group's Related pages row (R13-C4).
-export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs; file?: boolean; day?: number }): JSX.Element {
+type PageRefOrigin =
+  | { origin: "written"; file?: never; day?: never }
+  | { origin: "selected"; file?: never; day?: number }
+  | { origin?: never; file: true; day?: never };
+
+export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -279,16 +283,26 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
   // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
   // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
   const icon = () => (isGuidePageName(targetName()) ? null : pageIcon(targetName()));
-  // What the link opens: the store's answer (`linkTarget`), never re-derived.
+  // The display and immediate gesture use linkTarget. A background written link keeps its text until admission.
   const link = (): LinkDestination => (isGuidePageName(targetName()) || props.file ? { name: targetName(), kind: "page" } : linkTarget(targetName()));
-  const kind = (): PageKind => link().kind;
-  const path = () => (props.file ? ownerPath(resolvedTarget(targetName(), "page")) : undefined); // exact path: no redirect
-  const target = () => pageTarget({ name: link().name, pageKind: kind(), ...(path() ? { path: path() } : {}) });
+  const target = () => {
+    const { name, kind } = link();
+    const path = props.file ? ownerPath(resolvedTarget(name, "page")) : undefined;
+    return pageTarget({ name, pageKind: kind, ...(path ? { path } : {}) });
+  };
   // Deliberate Martin-approved OG divergence (master fd1fd6e1c): a missing page
   // link signals a blank destination. Tags are exempt: a tag whose page has no
   // file is ordinary Logseq usage, and dimming them would mark most tags in a
   // normal graph. I-12/I-25: existence comes from the page index only.
-  const missing = () => props.day === undefined && !props.tag && !isGuidePageName(targetName()) && resolvedTarget(link().name, kind())?.kind === "absent";
+  const missing = () => {
+    if (props.day !== undefined || props.tag || isGuidePageName(targetName())) return false;
+    const { name, kind } = link();
+    return resolvedTarget(name, kind)?.kind === "absent";
+  };
+  const followTo = (where: ReturnType<typeof whereOf>) => {
+    if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
+    else open(target(), where, { source: pane?.paneId, written: props.origin === "written" ? targetName() : undefined });
+  };
   const follow = (e: MouseEvent) => {
     if (longPress.consumeClick(e)) {
       e.preventDefault();
@@ -298,8 +312,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
     e.stopPropagation();
     // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
     const where = whereOf(e, { allows: isGuidePageName(targetName()) ? ["here", "background", "pane"] : undefined });
-    if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
-    else open(target(), where, { source: pane?.paneId });
+    followTo(where);
   };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
@@ -326,7 +339,8 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
         return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
       }
-      const result = await readOwned(graphOwner(), backend().getPage(link().name, kind()));
+      const { name, kind } = link();
+      const result = await readOwned(graphOwner(), backend().getPage(name, kind));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -357,10 +371,7 @@ export function PageRef(props: { name: string; alias?: JSX.Element; tag?: boolea
         onPointerCancel={longPress.onPointerCancel}
         onAuxClick={(e) => {
           if (e.button === 1) e.stopPropagation();
-          linkAuxClick(e, () => {
-            if (props.day !== undefined) void openJournalDay(props.day, "background", pane?.router);
-            else open(target(), "background");
-          });
+          linkAuxClick(e, () => followTo("background"));
         }}
         onContextMenu={(e) => {
           if (!shouldOpenTextContextMenu(e)) return;
@@ -424,7 +435,7 @@ function renderLink(
     const alias = s.label && s.label.length
       ? <PageReferenceLabel>{renderInlines(s.label, blockId, spanMode, macroExpansion, format)}</PageReferenceLabel>
       : undefined;
-    return <PageRef name={url.v} alias={alias} blockId={blockId} spanAttrs={spanAttrs} />;
+    return <PageRef origin="written" name={url.v} alias={alias} blockId={blockId} spanAttrs={spanAttrs} />;
   }
   const dest = urlDest(url);
   const decision = searchDecision ?? anchorDecision(dest);

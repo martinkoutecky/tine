@@ -898,7 +898,7 @@ function UpcomingJournals(props: { pages: PageRead[] }): JSX.Element {
       <For each={props.pages}>{day => {
         const [expanded, setExpanded] = createSignal(false);
         return <details onToggle={event => setExpanded(event.currentTarget.open)}>
-          <summary><PageRef name={day.name} day={day.day} /></summary>
+          <summary><PageRef origin="selected" name={day.name} day={day.day} /></summary>
           <Show when={expanded()}><JournalLinkedReferences name={day.name} /></Show>
         </details>;
       }}</For>

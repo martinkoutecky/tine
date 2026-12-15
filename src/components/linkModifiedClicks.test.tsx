@@ -117,7 +117,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
       click(anchor(), mod);
       expect(tabsCount()).toBe(before + 1);
       expect(activeRouteName()).toBe("Elsewhere");
-      expect(newBackgroundPage()).toBe("Target Page");
+      expect(paneRouter("main").tabs().at(-1)!.history).toEqual([{ kind: "written", text: "Target Page" }]);
     } finally {
       dispose();
     }
@@ -144,7 +144,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
       auxMiddle(anchor());
       expect(tabsCount()).toBe(before + 1);
       expect(activeRouteName()).toBe("Elsewhere");
-      expect(newBackgroundPage()).toBe("Target Page");
+      expect(paneRouter("main").tabs().at(-1)!.history).toEqual([{ kind: "written", text: "Target Page" }]);
     } finally {
       dispose();
     }

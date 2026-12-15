@@ -34,7 +34,7 @@ describe("Android text-selection contextmenu policy (GH #162)", () => {
   it("does not let a nested inline page reference bypass native selection", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    const dispose = render(() => <PageRef name="Target page" />, host);
+    const dispose = render(() => <PageRef origin="written" name="Target page" />, host);
     try {
       nativeContextMenuRemainsAvailable(host.querySelector(".page-ref")!);
     } finally {

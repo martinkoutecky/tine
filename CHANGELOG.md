@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- When you middle-click a page link or Favorite, the background tab keeps the name you clicked. If an alias moves to another page before you switch to the tab, it opens the new owner.
 - Opening a favorite follows its saved name, including journal dates and aliases. Page embeds show live journal edits, and **Open source** opens the file shown in the embed.
 - When a block appears twice, Find highlights and scrolls to the same copy. If the match moves, single Replace asks you to check it and try again (GH #208).
 - In a grid cell, Enter inserts a line break inside display math. When Enter splits at an existing line break, the break becomes the boundary between the cell and its new child (GH #361).

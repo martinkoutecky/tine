@@ -26,8 +26,8 @@ it("missing refs (never tags) restyle on alias/create/delete inventory changes w
   await new Promise((resolve) => setTimeout(resolve, 0));
   const calls = read.mock.calls.length;
   const host = document.createElement("div"); document.body.appendChild(host);
-  const dispose = render(() => <><PageRef name="New" /><PageRef name="New" tag />
-    <PageRef name="CAFÉ" alias="label" /><PageRef name="Tine-guide/Tine Guide" /></>, host);
+  const dispose = render(() => <><PageRef origin="written" name="New" /><PageRef origin="written" name="New" tag />
+    <PageRef origin="written" name="CAFÉ" alias="label" /><PageRef origin="written" name="Tine-guide/Tine Guide" /></>, host);
   try {
     const links = host.querySelectorAll("a");
     await vi.waitFor(() => expect(links[0].hasAttribute("data-missing-page")).toBe(true));

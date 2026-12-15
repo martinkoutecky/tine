@@ -50,6 +50,6 @@ it("GH #966: a #tag and an explicit alias label of a property value keep no brac
   expect(seen("#project", "org", true)).toEqual(["#project"]);
   const host = document.createElement("div");
   document.body.append(host);
-  const dispose = render(() => <PageRef name="Target" alias="Target" />, host);
+  const dispose = render(() => <PageRef origin="written" name="Target" alias="Target" />, host);
   try { expect(host.querySelector("a")?.textContent).toBe("Target"); } finally { dispose(); }
 });

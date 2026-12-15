@@ -59,7 +59,7 @@ export function TaggedPages(props: { name: string }): JSX.Element {
           <span class="references-count"> {rows()?.pages.length}</span><StaleReferenceCount stale={freshness.stale(shown()?.at, floor([key()]))} />
         </button>
         <Show when={!collapsed()}>
-          <ul><For each={rows()?.pages}>{page => <li><PageRef name={page.name} alias={page.name} /></li>}</For></ul>
+          <ul><For each={rows()?.pages}>{page => <li><PageRef origin="selected" name={page.name} alias={page.name} /></li>}</For></ul>
           <Show when={rows()?.exceeded}><div role="status">{t("tagged-pages-some-tagged-pages-are-omitted-because-the-query")}</div></Show>
         </Show>
       </section>

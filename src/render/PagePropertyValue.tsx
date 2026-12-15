@@ -43,7 +43,7 @@ export function PagePropertyValue(props: {
         </QueryLocationContext.Provider>
       </Show>}>
       <For each={names()}>
-        {(name, index) => <>{index() > 0 ? ", " : ""}<PageRef name={name} alias={name} blockId={props.blockId} /></>}
+        {(name, index) => <>{index() > 0 ? ", " : ""}<PageRef origin="written" name={name} alias={name} blockId={props.blockId} /></>}
       </For>
     </Show>
   );

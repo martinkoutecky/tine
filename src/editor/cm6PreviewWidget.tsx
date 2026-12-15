@@ -60,10 +60,10 @@ export class PreviewWidget extends WidgetType {
           } }}>
             {renderBlocks([span.block], blockId, span.block.kind === "bullet" ? span.block.size : undefined, false, format)}
           </BodySourceContext.Provider>
-          {header?.htags?.map(name => <PageRef name={name} blockId={blockId} tag />)}
+          {header?.htags?.map(name => <PageRef origin="written" name={name} blockId={blockId} tag />)}
         </>;
       }
-      if (span.headerTags) return span.headerTags.map(name => <PageRef name={name} blockId={blockId} tag />);
+      if (span.headerTags) return span.headerTags.map(name => <PageRef origin="written" name={name} blockId={blockId} tag />);
       if (span.kind === "task") return <TaskMarker label={span.label!} />;
       return <PriorityChip label={span.label!} />;
     }, el));

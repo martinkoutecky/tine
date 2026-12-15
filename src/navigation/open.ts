@@ -50,6 +50,8 @@ interface OpenOptions {
   router?: PaneRouter;
   /** The pane an other-pane open is taken from; the focused pane when absent. */
   source?: string;
+  /** Spelling behind a rendered link, before display resolution. Only for a written page reference. */
+  written?: string;
   /** How a block opens here: zoomed in (default), in place in its page, or as the ref-click-zoom setting says. */
   show?: "zoom" | "in-page" | "ref";
   /** "here" only: skip the pin redirect and tab reuse, as the router's own `inPlace` (the journals feed may still move to the pane that shows it). */
@@ -108,6 +110,7 @@ function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where =
   if (!t) return;
   const { block: locator, blockPos, ...page } = t;
   if (!locator) {
+    if (opts.written !== undefined && openPending(opts.written, where)) return;
     if (where === "here" && opts.inPlace) router().openPageTarget(page, { inPlace: true });
     else if (where === "here") router().openPageTarget(page);
     else if (where === "sidebar") openPageInSidebar(page);
@@ -125,6 +128,16 @@ function open(target: OpenTarget | ViewRoute | Favorite | string, where: Where =
   else router().openInNewTab({ kind: "page", ...block, ...pos }, where === "tab");
 }
 
+/** Background creation never selects a file. Reuse an identical spelling only for a plain open. */
+function openPending(name: string, where: Where): boolean {
+  if (isGuideRouteName(name)) return false;
+  if (where === "background") {
+    focusedRouter().openInNewTab({ kind: "written", text: name });
+    return true;
+  }
+  return where === "here" && focusedRouter().reusePendingWritten(name);
+}
+
 type Favorite = { favorite: string; pageKind: PageTarget["pageKind"] };
 
 async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where): Promise<boolean> {
@@ -133,11 +146,7 @@ async function openFavorite({ favorite: name, pageKind }: Favorite, where: Where
     open(named, where);
     return true;
   }
-  if (where === "background" && !isGuideRouteName(name)) {
-    focusedRouter().openInNewTab({ kind: "written", text: name });
-    return true;
-  }
-  if (where === "here" && focusedRouter().reusePendingFavorite(name)) return true;
+  if (openPending(name, where)) return true;
   // The host may have seen a move before this window's claims arrived.
   const read = await readOwned(graphOwner(), backend().getPage(name));
   if (read.kind === "stale") return false;

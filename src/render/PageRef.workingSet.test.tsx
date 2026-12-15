@@ -27,7 +27,7 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
   await vi.waitFor(() => expect(linkTarget("2026-10-23").name).toBe("Alpha"));
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <PageRef name="2026-10-23" />, root);
+  const dispose = render(() => <PageRef origin="written" name="2026-10-23" />, root);
   try {
     const anchor = root.querySelector<HTMLAnchorElement>("a.page-ref")!;
     expect(anchor.hasAttribute("data-missing-page")).toBe(true);
@@ -60,7 +60,7 @@ it("loading unrelated sources does not reevaluate retained property-link icons, 
   const icon = vi.spyOn(icons, "pageIcon");
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={Array.from({ length: 200 }, (_, i) => i)}>{() => <PageRef name="Property target" />}</For>, root);
+  const dispose = render(() => <For each={Array.from({ length: 200 }, (_, i) => i)}>{() => <PageRef origin="written" name="Property target" />}</For>, root);
   const page = (name: string, pre_block = "") => ({ name, title: name, id: `pages/${name}.md`, kind: "page" as const, pre_block, format: "md" as const, blocks: [] });
   try {
     await Promise.resolve();

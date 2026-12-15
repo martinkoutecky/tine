@@ -19,6 +19,6 @@ export function visiblePageProperties(entries: readonly [string, string][]): [st
 export function PropertyKey(props: { name: string; blockId?: string }) {
   const key = () => propertyKeyNorm(props.name);
   return <Show when={graphConfig().property_pages_enabled} fallback={key()}>
-    <PageRef name={key()} alias={key()} blockId={props.blockId} />
+    <PageRef origin="written" name={key()} alias={key()} blockId={props.blockId} />
   </Show>;
 }

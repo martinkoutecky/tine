@@ -112,7 +112,7 @@ export interface PaneRouter {
   /** Record the currently displayed route as a real foreground activation.
    *  Session restore/preload deliberately do not call this boundary. */
   activateCurrentRoute(): void;
-  reusePendingFavorite(name: string): boolean;
+  reusePendingWritten(name: string): boolean;
   openPageTarget(target: PageTarget, opts?: { inPlace?: boolean }): void;
   /** Navigate this pane to a route that is not a page (a PDF tab reads no file until mounted). Cost O(tabs). */
   openRoute(route: Exclude<Route, { kind: "page" | "invalid" }>, opts?: { inPlace?: boolean }): void;
@@ -233,13 +233,13 @@ function sameNavigationRoute(a: Route, b: Route): boolean {
   return path !== undefined && path === physicalPath(b);
 }
 
-type ReuseTarget = Route | { favorite: string } | { pdfFile: string } | { notesPage: string };
+type ReuseTarget = Route | { written: string } | { pdfFile: string } | { notesPage: string };
 
 /** Find the first reusable current entry in strip order. Cost is O(tabs), with no I/O. */
 export function reusableTab(tabs: readonly Tab[], target: ReuseTarget): Tab | undefined {
   return tabs.find((tab) => {
     const route = tabRoute(tab);
-    if ("favorite" in target) return route.kind === "written" && route.text === target.favorite;
+    if ("written" in target) return route.kind === "written" && route.text === target.written;
     if ("pdfFile" in target) return route.kind === "pdf" && route.filename === target.pdfFile;
     if ("notesPage" in target) return route.kind === "page" && route.pageKind === "page" && route.name === target.notesPage;
     return sameNavigationRoute(route, target);
@@ -519,7 +519,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // (dropping any forward entries - standard browser behaviour). Re-navigating to
   // the current route is a no-op so the back stack doesn't fill with duplicates.
   //
-  // An unopened Favorite can answer only the identical written request.
+  // Reuse unresolved tabs only by exact spelling.
   // A concrete destination (including PDF notes) needs an admitted route.
   function reuse(target: ReuseTarget) {
     if (!navReuseTabs()) return false;
@@ -528,7 +528,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     if (existing.id !== activeId()) {
       setActiveTab(existing.id);
       pushMobileHistoryEntry();
-    } else if ("favorite" in target) {
+    } else if ("written" in target) {
       replaceActiveRoute({ ...tabRoute(existing) });
     }
     return true;
@@ -1085,7 +1085,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route,
     restoreScrollFor,
     activateCurrentRoute,
-    reusePendingFavorite: name => reuse({ favorite: name }),
+    reusePendingWritten: name => reuse({ written: name }),
     openPageTarget,
     openRoute,
     updateActivePdfViewState,

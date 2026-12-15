@@ -270,7 +270,9 @@ describe("split-pane link navigation", () => {
       link!.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
       expect(source.tabs()).toHaveLength(sourceTabsBefore);
       expect(active.tabs()).toHaveLength(activeTabsBefore + 1);
-      expect(active.tabs().some((tab) => tab.history.some((route) => route.kind === "page" && route.name === "Target"))).toBe(true);
+      const opened = active.tabs().find(tab => tab.history.some(route => route.kind === "written" && route.text === "Target"))!;
+      expect(opened.history).toEqual([{ kind: "written", text: "Target" }]);
+      expect(active.activeId()).not.toBe(opened.id);
     } finally {
       dispose();
       host.remove();
