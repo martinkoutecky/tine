@@ -103,7 +103,8 @@ impl ChangeFeed {
     /// A deferred presence change can affect the listing by path or by
     /// ownership. A first owner observation (no deferred kind) can also
     /// withdraw a previous winner, even without a cached revision.
-    /// Checking the old winner searches the indexed days, O(days).
+    /// While the opening listing is in place, an ordinary path outside
+    /// its journals directory takes one membership check.
     pub(super) fn listing_may_change(
         &self,
         id: &FileId,
@@ -118,15 +119,14 @@ impl ChangeFeed {
             (&graph.current_journal_format(), &graph.current_config()),
             &graph.root,
             &graph.root.join(id.as_str()),
-        ) || (kind != Some(ChangeKind::Created)
-            && (self.journal_ids.lock().unwrap().values()).any(|day| day.as_str() == id.as_str()))
+        ) || (kind != Some(ChangeKind::Created) && self.journal_ids.lock().unwrap().includes(id))
     }
 
     /// The day index from the journal listing: a walk of the graph's
     /// folders that opens no page outside the journals folder unless its
     /// file name is a date.
     pub(super) fn refresh_journal_names(&self) {
-        *self.journal_ids.lock().unwrap() = journal_ids_from_entries(
+        *self.journal_ids.lock().unwrap() = JournalIds::from_listing(
             &self.graph.current_config().journals_dir,
             &self.graph.scan_journal_names(),
         );
@@ -251,28 +251,95 @@ impl ChangeFeed {
     }
 }
 
+/// The listing and its withdrawal index are replaced under one lock.
+/// A date in a held title can make an ordinary path a journal winner.
+/// Keep only these out-of-directory paths for the pre-Ready check.
+pub(crate) struct JournalIds {
+    days: HashMap<Day, PageId>,
+    outside: Option<(String, HashSet<String>)>,
+}
+
+impl JournalIds {
+    pub(super) fn from_listing(dir: &str, entries: &[PageEntry]) -> Self {
+        let mut ids = journal_ids_from_entries(dir, entries);
+        // Only the opening listing needs this index. A complete snapshot
+        // replaces it before any incremental patch by the writer.
+        let paths = ids
+            .days
+            .values()
+            .filter(|id| !tine_config::layout::contains(dir, id.as_str()))
+            .map(|id| id.as_str().to_owned())
+            .collect();
+        ids.outside = Some((dir.to_owned(), paths));
+        ids
+    }
+
+    pub(super) fn by_day(&self) -> &HashMap<Day, PageId> {
+        &self.days
+    }
+
+    pub(super) fn patch(&mut self) -> &mut HashMap<Day, PageId> {
+        // Patches serve a complete view, which no longer needs the reverse lookup.
+        self.outside = None;
+        &mut self.days
+    }
+
+    fn includes(&self, id: &FileId) -> bool {
+        if let Some((dir, paths)) = &self.outside {
+            if !tine_config::layout::contains(dir, id.as_str()) {
+                #[cfg(test)]
+                DAY_PROBES.set(DAY_PROBES.get() + 1);
+                return paths.contains(id.as_str());
+            }
+        }
+        // A path under the old directory after a settings change, or a patched listing.
+        self.days.values().any(|path| {
+            #[cfg(test)]
+            DAY_PROBES.set(DAY_PROBES.get() + 1);
+            path.as_str() == id.as_str()
+        })
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    // One probe per set lookup or per day inspected in a scan.
+    static DAY_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Each day's opening file among `entries` (a journal-kind entry with a
 /// day, in any directory, CM SPEC §2.1), by the claimant order with the
 /// configured `journals_dir` first.
 pub(crate) fn journal_ids_from_entries<'a>(
     journals_dir: &str,
     entries: impl IntoIterator<Item = &'a PageEntry>,
-) -> HashMap<Day, PageId> {
-    let mut claimants: HashMap<Day, Vec<PageEntry>> = HashMap::new();
+) -> JournalIds {
+    let mut winners: HashMap<Day, &PageEntry> = HashMap::new();
     for entry in entries {
-        if entry.kind == PageKind::Journal {
-            if let Some(day) = entry.date_key {
-                claimants.entry(Day(day)).or_default().push(entry.clone());
-            }
+        if entry.kind != PageKind::Journal {
+            continue;
+        }
+        if let Some(day) = entry.date_key {
+            winners
+                .entry(Day(day))
+                .and_modify(|held| {
+                    if tine_names::compare_page_claimants(journals_dir, entry, held).is_lt() {
+                        *held = entry;
+                    }
+                })
+                .or_insert(entry);
         }
     }
-    claimants
-        .into_iter()
-        .filter_map(|(day, mut entries)| {
-            entries.sort_by(|a, b| tine_names::compare_page_claimants(journals_dir, a, b));
-            entries.into_iter().next()?.rel_path.map(|id| (day, id))
-        })
-        .collect()
+    let mut days = HashMap::with_capacity(winners.len());
+    for (day, entry) in winners {
+        if let Some(id) = &entry.rel_path {
+            days.insert(day, id.clone());
+        }
+    }
+    JournalIds {
+        days,
+        outside: None,
+    }
 }
 
 /// Run a publication that builds the graph-wide indexes from the whole page
@@ -320,5 +387,68 @@ impl LoadState {
         }
         drop(status);
         self.ready.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+
+    fn entry(day: i64, path: &str) -> PageEntry {
+        PageEntry {
+            kind: PageKind::Journal,
+            name: day.to_string(),
+            date_key: Some(day),
+            rel_path: Some(PageId::from(path)),
+            path: PathBuf::from(path),
+        }
+    }
+
+    #[test]
+    fn day_listing_before_ready_checks_one_path_in_a_populated_listing() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".tine-test-pause-load"), b"").unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        store.watch.stop_background_for_test();
+        assert!(store.first_view_pending());
+        // Model the listing after a holder supplied a date title outside journals.
+        let mut entries: Vec<_> = (0..10_000)
+            .map(|day| entry(day, &format!("journals/{day}.md")))
+            .collect();
+        entries.push(entry(20261214, "pages/Held.md"));
+        let ids = JournalIds::from_listing("journals", &entries);
+        assert_eq!(ids.days.len(), 10_001);
+        assert_eq!(ids.outside.as_ref().unwrap().1.len(), 1);
+        *store.journal_ids.lock().unwrap() = ids;
+        for (path, expected) in [("pages/Unrelated.md", false), ("pages/Held.md", true)] {
+            let id = FileId::from(path.to_owned());
+            for kind in [None, Some(ChangeKind::Removed)] {
+                DAY_PROBES.set(0);
+                assert_eq!(store.changes.listing_may_change(&id, kind, false), expected);
+                assert_eq!(DAY_PROBES.get(), 1);
+            }
+        }
+        store.close();
+    }
+
+    #[test]
+    fn day_winner_and_withdrawal_follow_the_same_listing() {
+        let other = entry(1, "pages/A.md");
+        let first = entry(1, "custom/日.md");
+        let last = entry(1, "custom/月.md");
+        let mut entries = [other, last, first];
+        for _ in 0..2 {
+            let mut ids = JournalIds::from_listing("custom", &entries);
+            assert_eq!(ids.by_day()[&Day(1)], "custom/日.md");
+            let ordinary = FileId::from("pages/A.md".to_owned());
+            assert!(!ids.includes(&ordinary));
+            // The caller can now be using a different journals directory.
+            let prior = FileId::from("custom/日.md".to_owned());
+            assert!(ids.includes(&prior));
+            ids.patch().insert(Day(1), PageId::from("pages/A.md"));
+            assert!(!ids.includes(&prior));
+            assert!(ids.includes(&ordinary));
+            entries.reverse();
+        }
     }
 }

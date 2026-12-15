@@ -168,7 +168,7 @@ impl Store {
     }
 
     pub(crate) fn indexed_journal_file(&self, day: Day) -> Option<PageId> {
-        self.journal_ids.lock().unwrap().get(&day).cloned()
+        self.journal_ids.lock().unwrap().by_day().get(&day).cloned()
     }
 
     /// Select a physical journal by ordinal. Claim checks the published file
