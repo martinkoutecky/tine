@@ -198,10 +198,8 @@ impl<F: BindingIo, C: Clock> State<F, C> {
             self.polls += 1;
         }
         let owed = self
-            .observe
-            .iter()
-            .inspect(|_| work(Work::Candidates, 1))
-            .find(|(key, o)| o.due <= now && self.observable(key))
+            .observable(now)
+            .next()
             .map(|(key, o)| (key.clone(), o.forwarded));
         if let Some((key, forwarded)) = owed {
             let observe = || self.progress.with_host(|host| host.observe_read(&key));
@@ -243,10 +241,22 @@ impl<F: BindingIo, C: Clock> State<F, C> {
     /// A busy page is observed after its job or worker step
     /// ends; until then its observation is blocked and contributes no
     /// deadline (the job's progress wakes the driver).
-    fn observable(&self, key: &str) -> bool {
+    /// An admitted Open can own the index before it has installed a page.
+    /// Wait for that read before acknowledging the observation.
+    fn observable(&self, through: u64) -> impl Iterator<Item = (&PageKey, &Observation)> {
         let host = &self.progress.host;
         let retried = |(_, retry): &(u32, Instant)| *retry <= Instant::now();
-        !host.busy(key) && !host.allocator_busy() && self.contended.get(key).is_none_or(retried)
+        let opening = host.awaiting_open();
+        self.observe
+            .iter()
+            .inspect(|_| work(Work::Candidates, 1))
+            .filter(move |(key, o)| {
+                o.due <= through
+                    && !host.busy(key)
+                    && !host.allocator_busy()
+                    && self.contended.get(*key).is_none_or(retried)
+                    && !opening(key)
+            })
     }
 
     /// The earliest timed work, or None to sleep until woken. While another
@@ -255,12 +265,7 @@ impl<F: BindingIo, C: Clock> State<F, C> {
     /// it never spins on a held lock (A4).
     fn until(&self) -> Option<u64> {
         let now = self.progress.clock.now_ms();
-        let observe = self
-            .observe
-            .iter()
-            .filter(|(key, _)| self.observable(key))
-            .map(|(_, o)| o.due)
-            .min();
+        let observe = self.observable(u64::MAX).map(|(_, o)| o.due).min();
         let held = self.retry().is_some();
         self.progress
             .next_deadline()
