@@ -857,7 +857,8 @@ impl ChangeFeed {
         if paths.is_empty() {
             return;
         }
-        let mut ids = self.journal_ids.lock().unwrap();
+        let mut listing = self.journal_ids.lock().unwrap();
+        let ids = listing.patch();
         for path in paths {
             let days = [snapshot.held_entry(path), old.held_entry(path)]
                 .into_iter()

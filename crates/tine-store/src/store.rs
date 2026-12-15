@@ -105,7 +105,7 @@ pub struct Store {
     writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     config_state: Arc<RwLock<ConfigState>>,
-    journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
+    journal_ids: Arc<Mutex<JournalIds>>,
     pub(crate) changes: Arc<ChangeFeed>,
     pub(crate) watch: crate::watch::WatchHandle,
     #[cfg(any(test, feature = "test-faults"))]
@@ -355,7 +355,7 @@ pub(crate) struct ChangeFeed {
     graph: Arc<Graph>,
     /// Where a publication that cannot capture reports the graph failed.
     load: Arc<LoadState>,
-    journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
+    journal_ids: Arc<Mutex<JournalIds>>,
     config: Arc<RwLock<ConfigState>>,
     snapshot: RwLock<Option<Arc<Snapshot>>>,
     /// Why live notifications are refused right now (`None` while watching or
@@ -412,7 +412,7 @@ mod diagnostics;
 pub(crate) mod faults;
 mod first_view;
 mod page_metrics;
-pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries};
+pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries, JournalIds};
 #[cfg(test)]
 mod fold_save_tests;
 mod inventory;
@@ -496,7 +496,7 @@ impl ChangeFeed {
         graph: Arc<Graph>,
         load: Arc<LoadState>,
         config: Arc<RwLock<ConfigState>>,
-        journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
+        journal_ids: Arc<Mutex<JournalIds>>,
     ) -> Self {
         Self {
             unlinked_targets: Default::default(),
@@ -1172,7 +1172,7 @@ impl Store {
                 })?;
         graph.install_live_config();
         let journals = graph.scan_journal_names();
-        let journal_ids = journal_ids_from_entries(&graph.current_config().journals_dir, &journals);
+        let journal_ids = JournalIds::from_listing(&graph.current_config().journals_dir, &journals);
         let problem = graph.config_read_problem.clone();
         let mut config = ConfigState::of(&graph, Arc::new(graph.config.clone()), problem);
         config.source = graph.config_source.take();
@@ -1572,7 +1572,13 @@ impl Store {
     /// `InventoryScope::JournalFilesBefore` / the indexed feed window answer
     /// only from a view (`WholeGraph`). Later scroll steps use that window.
     pub fn journal_days(&self) -> Vec<Day> {
-        self.journal_ids.lock().unwrap().keys().copied().collect()
+        self.journal_ids
+            .lock()
+            .unwrap()
+            .by_day()
+            .keys()
+            .copied()
+            .collect()
     }
     /// Count entries and bytes by kind in graph trash. `scan_area(Area::Trash)`
     /// can list files and `move_file` can move one to a live area with a guard,

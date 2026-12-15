@@ -40,11 +40,13 @@ use crate::asset_watch::{AssetObserver, AssetPending, AssetScope};
 use crate::launch_diag::{CollectTimes, DiffStats, DiffTrigger, FileFacts, FillStats, TimedIter};
 use crate::model::{Graph, SyncFileResult};
 use crate::store::{
-    ChangeFeed, ChangeKind, ConfigState, Day, FileRev, LoadError, LoadState, LoadStatus, Origin,
-    WatchBatch, WatchMode,
+    ChangeFeed, ChangeKind, ConfigState, FileRev, JournalIds, LoadError, LoadState, LoadStatus,
+    Origin, WatchBatch, WatchMode,
 };
 use tine_base::latency::micros;
-use tine_names::{FileId, PageId};
+use tine_names::FileId;
+#[cfg(test)]
+use tine_names::PageId;
 
 /// Boundary between "a burst of ordinary edits" and "an external revision"
 /// (a VCS checkout, branch switch or first big sync; master 1229f32fb, GH
@@ -570,7 +572,7 @@ pub(crate) struct Core {
     writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     changes: Arc<ChangeFeed>,
-    journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
+    journal_ids: Arc<Mutex<JournalIds>>,
     config: Arc<RwLock<ConfigState>>,
     assets: AssetObserver,
     snapshot: Mutex<HashMap<PathBuf, Stamp>>,
@@ -947,7 +949,7 @@ impl WatchHandle {
         writer: Arc<Mutex<()>>,
         load: Arc<LoadState>,
         changes: Arc<ChangeFeed>,
-        journal_ids: Arc<Mutex<HashMap<Day, PageId>>>,
+        journal_ids: Arc<Mutex<JournalIds>>,
         config: Arc<RwLock<ConfigState>>,
         watch: WatchMode,
         baseline: Baseline,

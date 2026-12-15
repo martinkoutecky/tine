@@ -66,7 +66,7 @@ for (const mode of ["fresh", "existing", "no-template"]) {
   const connect = () => remote({ hostname: "127.0.0.1", port: PORT, path: "/", logLevel: "error", connectionRetryCount: 2,
     connectionRetryTimeout: 30_000, capabilities: { browserName: "wry", "wdio:enforceWebDriverClassic": true, "tauri:options": { application: APP } } });
   async function observe() {
-    await browser.$("h1.page-title").waitForExist({ timeout: 30_000 });
+    await browser.$(".journal-feed-day h1.page-title").waitForDisplayed({ timeout: 30_000 });
     if (mode !== "no-template") await browser.waitUntil(() => browser.execute((needle) => document.body.textContent.includes(needle),
       mode === "fresh" ? "Prepare" : "EXISTING-JOURNAL-SENTINEL"), { timeout: 30_000 });
     // GH #1036: a heading block the template made is a heading at once, not only after a restart.
@@ -92,6 +92,17 @@ for (const mode of ["fresh", "existing", "no-template"]) {
     await openPageByName(browser, "Other");
     await openJournals(browser);
     await observe();
+    stage = "save Journals after Other";
+    // Deleting the WebDriver session can interrupt the debounced session save.
+    // Require this return to Journals, since the initial route is also Journals.
+    await browser.waitUntil(() => {
+      const file = fs.globSync("*/sessions/graph-*.json", { cwd: env.XDG_DATA_HOME })
+        .find((name) => !name.endsWith("-workspaces.json"));
+      if (!file) return false;
+      const { layout } = JSON.parse(fs.readFileSync(path.join(env.XDG_DATA_HOME, file), "utf8"));
+      const tab = layout.tabs[layout.activeIndex];
+      return tab.history[tab.pos]?.kind === "journals" && tab.history[tab.pos - 1]?.path === "pages/Other.md";
+    }, { timeout: 10_000, interval: 25, timeoutMsg: "Journals return was not saved before restart" });
     stage = "cold reopen";
     await browser.deleteSession();
     browser = await connect();
