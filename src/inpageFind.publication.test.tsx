@@ -186,6 +186,23 @@ it.each(["same task", "held frame", "id swap"])("c4b2RemovedTest subtracts a rem
   expect(find.inPageFindMatches()).toHaveLength(2);
   write("a", "X", all);
 });
+for (const action of [single, all]) {
+  it.each([
+    ["references", '<aside data-inpage-find-references="linked">' + row("b") + "</aside>"],
+    ["retired day", '<section data-feed-day="retired">' + row("b") + "</section>"],
+    ["surface", '<div data-inpage-find-surface="result">' + row("b") + "</div>"],
+    ["macro", row("b").replace("block-content", "block-content macro-host")],
+  ])(action.name + " cannot keep a removed result via %s", async (_, excluded) => {
+    await show("other", "needle", row("b"), true);
+    pane().innerHTML = excluded;
+    expect(action("X")).toEqual(action === single ? changed : { replaced: 0, skipped: 0, refused: "no-match" });
+    expect(raws()).toEqual(["other", "needle", "needle"]);
+  });
+  it(action.name + " accepts a later live copy after an excluded one", async () => {
+    await show("other", "needle", '<aside data-inpage-find-references="linked">' + row("b") + "</aside>" + row("b"), true);
+    write("b", "X", action);
+  });
+}
 it.each(["opening", "pending", "gone"])("c1b4UnsettledTest refuses while %s", async mode => {
   show("", "needle", row("b"), true);
   if (mode !== "opening") {

@@ -58,10 +58,16 @@ const FIND_REFERENCES_SELECTOR = `[${FIND_REFERENCES_ATTR}]`;
 // What Find counts from the DOM. A structural memo can run before Solid removes
 // a retired day's DOM; the loaded-page lookup owns membership, including for its
 // displayed query rows. Reference panels are never counted (above).
-function countsAsFindContent(element: HTMLElement): boolean {
+// False excludes the copy. Null keeps a mounted row without a read root
+// (for instance while editing). Only a read root can supply text or paint.
+function findContentRoot(element: HTMLElement, source: "outline" | "display" | "surface"): HTMLElement | null | false {
   if (element.closest(FIND_REFERENCES_SELECTOR)) return false;
+  if (source !== "surface" && element.closest("[data-inpage-find-surface]")) return false;
   const day = element.closest<HTMLElement>("[data-feed-day]")?.dataset.feedDay;
-  return day === undefined || !!loadedPage(day);
+  if (day !== undefined && !loadedPage(day)) return false;
+  if (source === "surface") return element;
+  const root = findBlockTextRoot(element);
+  return source === "display" && root?.matches(".macro-host") ? false : root;
 }
 
 interface RenderedTextCacheEntry {
@@ -236,11 +242,10 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       const missingRoot = new Set<string>();
       for (const block of element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
         const id = block.dataset.blockId;
-        if (!id || index.byId.has(id) || shown.has(id) || !countsAsFindContent(block)
-          || block.closest("[data-inpage-find-surface]")) continue;
-        const root = findBlockTextRoot(block);
+        if (!id || index.byId.has(id) || shown.has(id)) continue;
+        const root = findContentRoot(block, "display");
+        if (root === false) continue;
         if (!root) { missingRoot.add(id); continue; }
-        if (root.matches(".macro-host")) continue;
         shown.add(id);
         const { parts, text } = textPartsForRoot(root);
         const hits = findTextOccurrences(text, index.q, index.accents);
@@ -253,7 +258,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       }
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
         const surfaceId = surface.dataset.inpageFindSurface;
-        if (!surfaceId || !countsAsFindContent(surface)) continue;
+        if (!surfaceId || !findContentRoot(surface, "surface")) continue;
         findTextOccurrences(searchableTextForRoot(surface), index.q, index.accents).forEach((match, ordinalInBlock) => {
           out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, ...match });
         });
@@ -346,26 +351,39 @@ function sameOccurrence(a: FindOccurrence | null, b: FindOccurrence | null) {
 
 function findMembershipSettled() { return !!surfaceObserver && !surfaceObserverFrame; }
 
-/** One scoped DOM lookup for a displayed row, independent of observer delivery. */
-function mountedRow(match: InPageFindMatch) {
-  findCountsForTests.mounted++;
-  return !!inPageFindBlockElement(match.blockId, match.scopeId);
+// A row can stay mounted while editing or deferred. A macro host and rows
+// outside Find's content cannot stand in for a removed DOM-only result.
+function mountedCopy(row: HTMLElement) {
+  return findContentRoot(row, "display") !== false;
 }
 
-/** Replace All consults one pane. Snapshot it lazily at the first DOM-only
- * hit, even if it is empty. O(mounted nodes + hits), no retained DOM. */
+function mountedRow(match: InPageFindMatch) {
+  findCountsForTests.mounted++;
+  const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
+  return Array.from(scope?.querySelectorAll<HTMLElement>(blockSelector(match.blockId)) ?? []).some(mountedCopy);
+}
+
+/** Replace All scans the pane once at the first DOM-only hit. Check the
+ * copies of each requested id once and cache the result for this click. */
 export function mountedRowsInScope(scopeId: string) {
-  let ids: Set<string> | undefined;
+  let copies: Map<string, HTMLElement[] | boolean> | undefined;
   return (id: string) => {
     findCountsForTests.mounted++;
-    if (!ids) {
+    if (!copies) {
       findCountsForTests.scans++;
-      ids = new Set<string>();
+      copies = new Map();
       for (const row of findScopeElement(scopeId)?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
-        ids.add(row.dataset.blockId!);
+        const key = row.dataset.blockId!;
+        const rows = copies.get(key);
+        if (Array.isArray(rows)) rows.push(row);
+        else copies.set(key, [row]);
       }
     }
-    return ids.has(id);
+    const rows = copies.get(id);
+    if (!Array.isArray(rows)) return !!rows;
+    const mounted = rows.some(mountedCopy);
+    copies.set(id, mounted);
+    return mounted;
   };
 }
 
@@ -547,9 +565,8 @@ function activeDrawing(match: InPageFindMatch) {
   const selector = match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId);
   for (const element of scope?.querySelectorAll<HTMLElement>(selector) ?? []) {
     findCountsForTests.copies++;
-    const root = match.surfaceId ? element : findBlockTextRoot(element);
-    if (!root || !countsAsFindContent(element) || (match.dom && root.matches(".macro-host"))
-      || (!match.surfaceId && element.closest("[data-inpage-find-surface]"))) continue;
+    const root = findContentRoot(element, match.surfaceId ? "surface" : match.dom ? "display" : "outline");
+    if (!root) continue;
     const ranges = textRanges(root, state.query());
     const range = ranges[match.ordinalInBlock];
     if (range) return { element, range, ranges };
