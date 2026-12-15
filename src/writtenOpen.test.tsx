@@ -26,7 +26,7 @@ import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./render/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
 import { NameIndex } from "./render/wasm/lsdoc_wasm";
-import { written } from "./routeTypes";
+import { written, writtenProposal } from "./routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
 import { recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
@@ -295,6 +295,54 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     return surface === "Favorite" ? mounted : { ...mounted, row: await writtenLink(args[0]) };
   }
 
+  it("refuses a blank when a file appears between the miss and proposal", async () => {
+    const { api, disk, row, root } = await mountRequest("Missing");
+    const propose = graphReads(disk.read).writtenProposal;
+    vi.mocked(api.writtenProposal).mockImplementationOnce(async text => {
+      await disk.current().write("pages/Missing.md", "- Arrived body");
+      return propose(text);
+    });
+    background(row);
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect(api.writtenProposal).toHaveBeenCalledWith("Missing");
+    expect(current().route()).toMatchObject({ kind: "written", text: "Missing" });
+    expect(root.querySelector(".page-load-error")).not.toBeNull();
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+    const [first, second] = current().tabs();
+    current().setActiveTab(first.id);
+    await settle();
+    current().setActiveTab(second.id);
+    await settle();
+    expect(root.textContent).toContain("Arrived body");
+    expect(api.writtenProposal).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a served proposal after leaving its tab", async () => {
+    const { api, disk, row } = await mountRequest("Missing");
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    const propose = graphReads(disk.read).writtenProposal;
+    vi.mocked(api.writtenProposal).mockImplementationOnce(async text => {
+      const result = await propose(text);
+      await wait;
+      return result;
+    });
+    background(row);
+    const [first, second] = current().tabs();
+    current().setActiveTab(second.id);
+    try {
+      await settle();
+      expect(api.writtenProposal).toHaveBeenCalledWith("Missing");
+      current().setActiveTab(first.id);
+    } finally { release(); }
+    await settle();
+    expect(current().activeId()).toBe(first.id);
+    expect(current().tabs()[1].history).toEqual([{ kind: "written", text: "Missing" }]);
+    expect(api.pageSubmit).not.toHaveBeenCalled();
+  });
+
+
   it.each([
     ["middle", "Foo", "reuse", "pages/Moved.md", "Moved body"],
     ["Ctrl", "Foo", "stale", "pages/Moved.md", "Moved body"],
@@ -322,6 +370,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     vi.mocked(api.getPageByPath).mockClear();
     vi.mocked(api.pageInventory).mockClear();
     vi.mocked(api.nameSnapshot!).mockClear();
+    vi.mocked(api.writtenProposal).mockClear();
     current().setActiveTab(current().tabs().at(-1)!.id);
     await settle();
     expect(root.textContent).toContain(body);
@@ -333,6 +382,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect(clicks).toBe(0);
     expect(api.pageInventory).not.toHaveBeenCalled();
     expect(api.nameSnapshot).not.toHaveBeenCalled();
+    expect(api.writtenProposal).not.toHaveBeenCalled();
     // A real Al also renders the backlink from Owner.
     expect(vi.mocked(api.getPage).mock.calls).toEqual(change === "shadow" ? [[text], ["Owner", "page"]] : [[text]]);
     expect(api.getPageByPath).not.toHaveBeenCalled();
@@ -548,10 +598,12 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     await disk.current().write("pages/Owner.md", "- Owner body");
     vi.mocked(api.pageInventory).mockClear().mockResolvedValueOnce(old);
     vi.mocked(api.nameSnapshot!).mockClear();
+    vi.mocked(api.writtenProposal).mockClear();
     current().setActiveTab(current().tabs().at(-1)!.id);
     await settle();
     expect(api.pageInventory).toHaveBeenCalledTimes(1);
-    expect(api.nameSnapshot).toHaveBeenCalledTimes(1);
+    expect(api.nameSnapshot).not.toHaveBeenCalled();
+    expect(api.writtenProposal).toHaveBeenCalledTimes(1);
     expect(current().route()).toMatchObject({ kind: "written", text: "Al" });
     expect(root.querySelector(".page-load-error")).not.toBeNull();
     expect(root.textContent).not.toContain("Owner body");
@@ -561,7 +613,8 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     row.click();
     await settle();
     expect(api.pageInventory).toHaveBeenCalledTimes(2);
-    expect(api.nameSnapshot).toHaveBeenCalledTimes(2);
+    expect(api.nameSnapshot).not.toHaveBeenCalled();
+    expect(api.writtenProposal).toHaveBeenCalledTimes(2);
     expect(root.querySelector(".page-load-error")).toBeNull();
     expect(root.querySelector(".page-title")?.textContent).toContain("Al");
     expect(root.textContent).not.toContain("Owner body");
@@ -859,4 +912,15 @@ it.each(["other", "active", "return"])("a day open follows only its original vis
     expect(router.route()).toMatchObject({ kind: "page", day: 20261104, path: journal });
     expect(root.textContent).toContain("Journal body");
   } else expect(router.route()).toMatchObject({ kind: "page", name: action === "active" ? "Owner" : "Start" });
+});
+it("proposes the same unclaimed name and day as the current snapshot under crossed formats", async () => {
+  const { api } = await fixture("Foo", { crossed: true, noApril: true, absent: true });
+  for (const name of ["Foo", "Al", " Missing ", "2026_11_04"]) {
+    const held = written(name)!;
+    const proposal = await api.writtenProposal(name);
+    if (held.existing) expect(proposal).toBeNull();
+    else expect(writtenProposal(proposal!)).toEqual(held.target);
+  }
+  expect(written("2026_11_04")?.target).toMatchObject({ day: 20260411, path: "journals/2026_04_11.md", proposed: true });
+  expect(written(" Missing ")?.target).toEqual({ name: "Missing", pageKind: "page" });
 });

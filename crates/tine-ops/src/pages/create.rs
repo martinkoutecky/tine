@@ -34,6 +34,14 @@ pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<W
     (id, Some(WrittenProposal { day, dto }))
 }
 
+/// Return only a vacant name's proposed title, path and day. This checks
+/// the served claims, never creates a page and never reads its contents.
+pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String, Option<i64>)> {
+    let (id, proposal) = written_create_target(view, text);
+    let p = proposal?;
+    Some((p.dto.name, id.as_str().to_owned(), p.day.map(|d| d.0)))
+}
+
 /// Open the owner of the written name or exclusively create its proposed file,
 /// returning the unwritten proposal if the host could not record the draft.
 /// One graph stamp walk, with bounded journal checks and no window state.

@@ -724,6 +724,7 @@ tine_interface::commands! {
         commands::rename_file_to_page,
         #[timed] commands::page_inventory => _,
         commands::discovery::name_snapshot => _,
+        commands::written_create::written_proposal => _,
         #[ordered] commands::written_create::create_written_page => _,
         #[refresh_read] commands::page_modified => _,
         #[refresh_read] page_backlinks::page_backlink_counts => _,

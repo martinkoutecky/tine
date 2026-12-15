@@ -2468,6 +2468,7 @@ export interface Commands {
   workspace_window_destroy: { args: { label: string }; result: void };
   workspace_window_prepare: { args: { geometry?: WindowGeometry | null }; result: string };
   write_highlights: { args: { pdf: string; label: string; highlights: Array<Highlight>; baseHighlights: Array<Highlight> }; result: Array<Highlight> };
+  written_proposal: { args: { name: string }; result: [string, string, number | null] | null };
 }
 
 export type ByHandCommand =
@@ -2659,6 +2660,7 @@ export abstract class NativePassThrough {
   vcsMarkerConflictDiff(path: IpcPayload<"vcs_marker_conflict_diff">["path"]) { return this.call("vcs_marker_conflict_diff", { path }); }
   verifyPluginRegistry(indexJson: IpcPayload<"verify_plugin_registry">["indexJson"], signatureB64: IpcPayload<"verify_plugin_registry">["signatureB64"]) { return this.call("verify_plugin_registry", { indexJson, signatureB64 }); }
   watcherLatencyRecent() { return this.call("watcher_latency_recent"); }
+  writtenProposal(name: IpcPayload<"written_proposal">["name"]) { return this.call("written_proposal", { name }); }
   onAssetChanged(cb: (payload: Events["asset-changed"]) => void) { return this.onEvent("asset-changed", cb); }
   onConflictsChanged(cb: () => void) { return this.onEvent("conflicts-changed", () => cb()); }
   onGraphChanged(cb: (payload: Events["graph-changed"]) => void) { return this.onEvent("graph-changed", cb); }

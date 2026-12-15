@@ -641,6 +641,7 @@ pub fn tine_ops::pages::rename_would_change(&tine_store::store::Store, &str, &st
 pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_store::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>
 pub fn tine_ops::pages::written_create_target(&tine_store::store::WholeGraph, &str) -> (tine_names::identity::PageId, core::option::Option<tine_ops::pages::WrittenProposal>)
+pub fn tine_ops::pages::written_proposal(&tine_store::store::WholeGraph, &str) -> core::option::Option<(alloc::string::String, alloc::string::String, core::option::Option<i64>)>
 pub mod tine_ops::pdf
 pub struct tine_ops::pdf::Highlight
 pub tine_ops::pdf::Highlight::color: alloc::string::String

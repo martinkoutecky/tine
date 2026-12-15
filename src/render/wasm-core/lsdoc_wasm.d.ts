@@ -154,6 +154,7 @@ export class BrowserGraph {
      * preview's host names its revisions from this answer.
      */
     version(key: string): bigint;
+    written_proposal_json(name: string): string;
 }
 
 /**
@@ -646,6 +647,7 @@ export interface InitOutput {
     readonly browsergraph_submit_page_json: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number, number];
     readonly browsergraph_tagged_pages_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_version: (a: number, b: number, c: number) => bigint;
+    readonly browsergraph_written_proposal_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];
     readonly canonical_group_field: (a: number, b: number) => [number, number];
     readonly color_only_styles: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number];

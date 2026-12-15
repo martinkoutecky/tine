@@ -22,6 +22,7 @@ export function graphReads(graphRead: GraphRead) {
   const read = async <T>(...call: Parameters<GraphRead>[0]): Promise<T> => JSON.parse(await graphRead(call));
   return {
     pageInventory: () => read("page_inventory_json"),
+    writtenProposal: name => read<Reply<"written_proposal">>("written_proposal_json", name),
     nameSnapshot: () => graphRead(["name_snapshot_json", 1n]),
     pageModified: () => read("page_modified_json"),
     pageBacklinkCounts: () => read("page_backlink_counts_json"),

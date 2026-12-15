@@ -106,6 +106,10 @@ impl BrowserGraph {
         wire(inventory::resolve_name(&self.view, name, journal))
     }
 
+    pub fn written_proposal_json(&self, name: &str) -> Result<String, JsValue> {
+        wire(tine_ops::pages::written_proposal(&self.view, name))
+    }
+
     pub fn create_written_page_json(&mut self, text: &str) -> Result<String, JsValue> {
         let (id, proposal) = tine_ops::pages::written_create_target(&self.view, text);
         let change = if let Some(proposal) = proposal {

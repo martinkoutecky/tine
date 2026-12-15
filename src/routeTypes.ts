@@ -1,6 +1,6 @@
 import type { JournalDayAnswer, PageKind, PageRead } from "./types";
 import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "./query";
-import { resolveWritten, readWrittenFromGraphSnapshot, type WrittenAnswer } from "./nameIndex";
+import { resolveWritten, type WrittenAnswer } from "./nameIndex";
 
 declare const pageTargetBrand: unique symbol;
 declare const selectedDay: unique symbol;
@@ -52,9 +52,9 @@ export function written(text: string) {
   return destination(resolveWritten(text));
 }
 
-export async function proposalFromGraphSnapshot(text: string): Promise<PageTarget | undefined> {
-  const fresh = destination(await readWrittenFromGraphSnapshot(text));
-  return fresh && !fresh.existing ? fresh.target : undefined;
+/** The served claims, after a miss. Ordinary drafts remain pathless. */
+export function writtenProposal([name, path, day]: NonNullable<import("./ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
+  return day === null ? pageTarget({ name, pageKind: "page" }) : dayDestination(name, "journal", path, day, true);
 }
 
 function destination(answer: WrittenAnswer | undefined) {

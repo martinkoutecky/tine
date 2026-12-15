@@ -2,6 +2,17 @@ use super::*;
 use tine_ops::pages::WrittenCreate;
 
 #[tine_interface::command]
+pub(crate) async fn written_proposal(
+    name: String,
+    state: GraphContext<'_>,
+) -> Result<Option<(String, String, Option<i64>)>, String> {
+    off_ui_graph_read(&state, move |_, view| {
+        Ok(tine_ops::pages::written_proposal(&view, &name))
+    })
+    .await
+}
+
+#[tine_interface::command]
 pub(crate) async fn create_written_page(
     name: String,
     state: GraphContext<'_>,
