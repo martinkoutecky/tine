@@ -533,6 +533,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
       setActiveTab(existing.id);
       pushMobileHistoryEntry();
     } else if ("written" in target) {
+      intentRevision++;
       replaceActiveRoute({ ...tabRoute(existing) });
     }
     return true;

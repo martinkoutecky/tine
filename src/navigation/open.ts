@@ -30,7 +30,7 @@
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
 import { blockRef, node } from "../document";
-import { captureEditIntent } from "../editorController";
+import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
 import { isGuideRouteName, resolvePageTarget } from "../pageTargetResolution";
 import type { PaneRouter } from "./router";
@@ -154,7 +154,7 @@ async function openWritten(name: string, where: Where, source?: string): Promise
   const route = router.route();
   // A prior pending request may finish within this same visit. Changing
   // tab, moving in history, replacing the request or starting an edit wins.
-  const live = latestOwner(router, "foreground-open", captureEditIntent(), () =>
+  const live = latestOwner(router, "foreground-open", captureTyping(), captureEditIntent(), () =>
     focusedRouter() === router && router.activeId() === tab.id && router.activeTab().pos === tab.pos &&
     router.routeIntentRevision() === intent && router.ownsWrittenSource(route));
   let opened = false;

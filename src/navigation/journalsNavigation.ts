@@ -5,13 +5,17 @@ import { backend } from "../backend";
 import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage } from "../document";
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "../owned";
 import { reportUiFailure } from "../uiFailure";
+import { captureTyping } from "../editorController";
 import { t } from "../i18n";
 import { pageTarget, journalFeedDestination, selectedJournalDay, type DayDestination } from "../routeTypes";
 
 /** Open a selected ordinal's exact file or proposal in the initiating pane. */
 export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
   const revision = router.routeIntentRevision();
-  const owner = latestOwner(router, where === "here" ? "foreground-open" : "journal-open", bindingOwner(() => router.routeIntentRevision() === revision));
+  const foreground = where === "here";
+  const typing = foreground ? captureTyping() : undefined;
+  const owner = latestOwner(router, foreground ? "foreground-open" : "journal-open",
+    bindingOwner(() => router.routeIntentRevision() === revision && (!typing || typing())));
   try {
     const read = await admitRead(owner, () => backend().journalDay(day), answer => {
       const selected = selectedJournalDay(answer);

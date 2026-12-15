@@ -1,3 +1,4 @@
+import { useEditorKind } from "./tests/editorKind";
 import { openConfiguredHomePage, openHomeBackground } from "./homePage";
 import { closePane, focusPane } from "./navigation";
 import { openBlockInSidebar, openPageInSidebar, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
@@ -1429,5 +1430,78 @@ it.each(["home", "day"])("the last %s visit wins over a pending written click", 
     await later;
     await settle();
     expect(current().route()).toMatchObject({ path: kind === "home" ? "pages/Foo.md" : journal });
+  } finally { release(); finish(); }
+});
+
+describe.each(["textarea", "cm6"] as const)("continued edits in %s", engine => {
+  useEditorKind(engine);
+  it.each(["caret", "home", "day"])("typing in the same editor retires a delayed %s visit", async kind => {
+    const { api, root } = await fixture("Al");
+    const { followLinkUnderCaret } = await import("./followLink");
+    setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
+    const block = root.querySelector<HTMLElement>(".page [data-block-id]")!;
+    pointerClick(block.querySelector(".block-content")!);
+    const editor = await vi.waitFor(() => editorIn(root, block.dataset.blockId!));
+    editor.input("[[Al]]", 3);
+    await settle();
+    const day = vi.mocked(api.journalDay).getMockImplementation()!;
+    const page = vi.mocked(api.getPage).getMockImplementation()!;
+    let release!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    vi.mocked(api.getPage).mockClear().mockImplementationOnce(async (...args) => { await wait; return page(...args); });
+    vi.mocked(api.journalDay).mockClear().mockImplementationOnce(async n => { await wait; return day(n); });
+    try {
+      if (kind === "day") void openJournalDay(20261104, "here");
+      else if (kind === "home") void openConfiguredHomePage();
+      else expect(followLinkUnderCaret()).toBe(true);
+      await settle();
+      if (kind === "day") expect(api.journalDay).toHaveBeenCalledWith(20261104);
+      else expect(api.getPage).toHaveBeenCalledWith(kind === "home" ? "Foo" : "Al");
+      editor.input("[[Al]] Still typing");
+      await settle();
+      expect(node(block.dataset.blockId!)?.raw).toBe("[[Al]] Still typing");
+    } finally { release(); }
+    await settle();
+    expect(current().route()).toMatchObject({ name: "Start" });
+    expect(maybeEditorIn(root)?.value()).toBe("[[Al]] Still typing");
+    expect(await flushPage("Start")).toBe(true);
+    expect((await api.getPageByPath("pages/Start.md"))?.blocks[0].raw).toBe("[[Al]] Still typing");
+  });
+});
+
+it.each(["home", "day"])("reuse in current waiting tab retires %s", async kind => {
+  const { api, row } = await fixture("Al");
+  const { setNavReuseTabs } = await import("./navSettings");
+  setNavReuseTabs(true);
+  setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
+  let release!: () => void, finish!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const waitOther = new Promise<void>(resolve => { finish = resolve; });
+  const page = vi.mocked(api.getPage).getMockImplementation()!;
+  const day = vi.mocked(api.journalDay).getMockImplementation()!;
+  vi.mocked(api.getPage).mockImplementation(async (...args) => {
+    if (args[0] === "Al") await wait;
+    if (args[0] === "Foo") await waitOther;
+    return page(...args);
+  });
+  vi.mocked(api.journalDay).mockImplementationOnce(async n => { await waitOther; return day(n); });
+  try {
+    background(row);
+    await settle();
+    current().setActiveTab(current().tabs().at(-1)!.id);
+    await settle();
+    expect(current().route()).toMatchObject({ kind: "written", text: "Al" });
+    const old = kind === "day" ? openJournalDay(20261104, "here") : openConfiguredHomePage();
+    const before = current().route();
+    row.click();
+    await settle();
+    expect(current().route()).not.toBe(before);
+    finish();
+    await old;
+    await settle();
+    expect(current().route()).toMatchObject({ kind: "written", text: "Al" });
+    release();
+    await settle();
+    expect(current().route()).toMatchObject({ path: "pages/Owner.md" });
   } finally { release(); finish(); }
 });
