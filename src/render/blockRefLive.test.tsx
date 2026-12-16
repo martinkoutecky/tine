@@ -2,6 +2,7 @@ import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../backend";
+import { resolvedBlockRefSync } from "../resolveBatch";
 import { resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
@@ -18,6 +19,52 @@ afterEach(() => {
 });
 
 describe("live inline block references (GH #166)", () => {
+  it("shares the resolved target across bare and labelled faces until an authoritative miss", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const block = { id, raw: "TODO TODO first\nsecond", collapsed: false, children: [] };
+    const dto = { page: "P", kind: "page" as const, blocks: [{ ...block, raw: "remote" }] };
+    loadSingle({ kind: "page", name: "P", title: "P", pre_block: null, blocks: [block] });
+    let miss!: (answer: null[]) => void;
+    const batches = vi.spyOn(backend(), "resolveBlocks")
+      .mockResolvedValueOnce([dto])
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => new Promise(resolve => { miss = resolve; }));
+    const host = document.createElement("section");
+    const mount = () => render(() => <AstBody raw={`((${id})) [alias](((${id})))`} />, host);
+    const check = (text: string, missing: boolean) => {
+      const refs = [...host.querySelectorAll(`[data-foreign-source="block-ref"][data-block-ref="${id}"]`)];
+      expect(refs.map(el => el.textContent)).toEqual([text, "alias"]);
+      for (const el of refs) {
+        expect(el.getAttributeNames().slice(0, 3)).toEqual(["data-foreign-source", "class", "data-block-ref"]);
+        expect(el.classList.contains("block-ref-missing")).toBe(missing);
+      }
+    };
+    let dispose = mount();
+    try {
+      await vi.waitFor(() => check("TODO TODO firstsecond", false));
+      expect(resolvedBlockRefSync(id)).toEqual(dto);
+      expect(batches.mock.calls).toEqual([[[id]]]);
+      dispose();
+      dispose = mount();
+      await vi.waitFor(() => check("TODO TODO firstsecond", false));
+      setRaw(id, "live");
+      check("live", false);
+      expect(batches).toHaveBeenCalledTimes(1);
+      flushChangeKeys();
+      await vi.waitFor(() => {
+        expect(batches).toHaveBeenCalledTimes(2);
+        check("live", true);
+      });
+      flushChangeKeys();
+      await vi.waitFor(() => expect(miss).toBeDefined());
+      setRaw(id, "pending");
+      check("pending", true);
+      miss([null]);
+      await vi.waitFor(() => check(`((${id}))`, true));
+      expect(batches.mock.calls).toEqual([[[id]], [[id]], [[id]]]);
+    } finally { dispose(); }
+  });
+
   it("refreshes the visible reference text after the source block is edited", async () => {
     const id = "16600000-0000-4000-8000-000000000001";
     const originalText = "Original referenced text";
