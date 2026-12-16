@@ -117,7 +117,9 @@ fn publish_keys_pages_like_the_reader() {
             .collect();
         let mut seen = std::collections::BTreeMap::<String, Vec<String>>::new();
         for name in &names {
-            seen.entry(page_key(name)).or_default().push(name.clone());
+            seen.entry(page_key(name).into_string())
+                .or_default()
+                .push(name.clone());
         }
         for (key, group) in seen {
             if group.len() > 1 {

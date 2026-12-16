@@ -4,8 +4,7 @@
 //! (`crates/lsdoc-wasm`) serialize through these types.
 use serde::Serialize;
 use tine_core::query_plan::ObjectiveMatchClass;
-use tine_names::{PageEntry, PageId, Resolved};
-use tine_names::{PageKind, Request};
+use tine_names::{Day, PageEntry, PageId, Target};
 use tine_store::{InventoryEntry, InventoryScope, Served, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -17,32 +16,43 @@ pub enum ResolvedWire {
     Absent { id: String },
 }
 
-impl From<Resolved> for ResolvedWire {
-    fn from(value: Resolved) -> Self {
+impl From<Target<'_>> for ResolvedWire {
+    fn from(value: Target<'_>) -> Self {
         Self::from(&value)
     }
 }
 
-impl From<&Resolved> for ResolvedWire {
-    fn from(value: &Resolved) -> Self {
+impl From<&Target<'_>> for ResolvedWire {
+    fn from(value: &Target<'_>) -> Self {
         let wire = |id: &PageId| id.as_str().to_owned();
-        match value {
-            Resolved::Existing { id, others, .. } => Self::Existing {
+        if let Some(id) = value.claimant() {
+            Self::Existing {
                 id: wire(id),
-                others: others.iter().map(wire).collect(),
-            },
-            Resolved::Alias { owners, .. } => Self::Alias {
-                owners: owners.iter().map(wire).collect(),
-            },
-            Resolved::Absent { id, .. } => Self::Absent { id: wire(id) },
+                others: value.alternates().iter().map(wire).collect(),
+            }
+        } else if value.is_alias() {
+            Self::Alias {
+                owners: value.alias_owners().iter().map(wire).collect(),
+            }
+        } else {
+            Self::Absent {
+                id: value
+                    .proposal()
+                    .map(|proposal| wire(proposal.path()))
+                    .unwrap_or_default(),
+            }
         }
     }
 }
 
 /// Resolve one name in the view, including its proposed path on absence.
 pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWire {
-    view.resolve(Request::legacy(name, PageKind::from_journal(journal)))
-        .into()
+    let address = if journal {
+        tine_names::persisted_journal(name)
+    } else {
+        tine_names::persisted_page(name)
+    };
+    view.resolve(&address).into()
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -102,17 +112,17 @@ pub struct PageInventoryEntryWire {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LinkWire {
     pub name: String,
-    #[cfg_attr(feature = "ts", ts(as = "PageKind"))]
+    #[cfg_attr(feature = "ts", ts(as = "tine_names::PageKind"))]
     pub kind: &'static str,
 }
 
 /// One inventory row in its wire shape.
 pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
     PageInventoryEntryWire {
-        key: tine_names::page_key(&entry.name),
+        key: tine_names::page_key(&entry.name).into_string(),
         name: entry.name.clone(),
         is_journal: entry.is_journal,
-        day: entry.day.map(|day| day.0),
+        day: entry.day.map(Day::ordinal),
         target: ResolvedWire::from(&entry.target),
         link: entry.link.as_ref().map(|link| LinkWire {
             name: link.name.clone(),
@@ -126,7 +136,7 @@ pub fn entry_wire(entry: &InventoryEntry) -> PageInventoryEntryWire {
         namespace_day: entry.namespace_day,
         empty_alias: entry.empty_alias,
         not_namespace: entry.name.contains('/') && !tine_core::refs::is_namespace_name(&entry.name),
-        namespace_excluded: matches!(entry.target, Resolved::Alias { .. }),
+        namespace_excluded: entry.target.is_alias(),
     }
 }
 
@@ -143,9 +153,10 @@ pub struct AliasGroupWire {
 pub fn alias_group_wire(view: &WholeGraph, name: &str) -> AliasGroupWire {
     let (mut aliases, mut pages) = (Vec::new(), Vec::new());
     for entry in &view.inventory(InventoryScope::AliasGroup(name)).0 {
-        match entry.target {
-            Resolved::Existing { .. } => pages.push(entry.name.clone()),
-            _ => aliases.push(entry.name.clone()),
+        if entry.target.is_existing() {
+            pages.push(entry.name.clone());
+        } else {
+            aliases.push(entry.name.clone());
         }
     }
     AliasGroupWire { aliases, pages }
@@ -271,7 +282,7 @@ mod tests {
         for path in ["", "pages/Notes.md"] {
             let page = PageEntry {
                 name: "Notes".into(),
-                kind: PageKind::Page,
+                kind: tine_names::PageKind::Page,
                 date_key: None,
                 rel_path: (!path.is_empty()).then(|| PageId::from(path.to_owned())),
                 path: std::path::PathBuf::from("/graph/physical.md"),

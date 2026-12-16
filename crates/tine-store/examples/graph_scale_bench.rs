@@ -5,10 +5,8 @@ use std::hint::black_box;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tine_names::{PageKind, Request};
 
 use tine_core::RefGroup;
-use tine_names::Resolved;
 use tine_store::{Area, QueryDialect, QueryResult, Store};
 
 fn open_store(root: &Path) -> io::Result<Store> {
@@ -476,14 +474,13 @@ fn bench_find_entry(root: &Path, names: &[String]) -> io::Result<(f64, f64)> {
         let started = Instant::now();
         for name in names {
             let call_started = Instant::now();
-            let id = match store
+            let id = store
                 .whole_graph()
                 .unwrap()
-                .resolve(Request::legacy(name, PageKind::Page))
-            {
-                Resolved::Existing { id, .. } => id,
-                _ => panic!("generated page not found: {name}"),
-            };
+                .resolve(&tine_names::persisted_page(name))
+                .claimant()
+                .unwrap_or_else(|| panic!("generated page not found: {name}"))
+                .clone();
             let page = store.page(&id).unwrap();
             per_lookup.push(call_started.elapsed());
             black_box(page.doc.blocks.len());

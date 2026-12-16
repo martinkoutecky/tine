@@ -114,9 +114,12 @@ pub(crate) async fn page_open(
             .map(|page| {
                 let path = PageId::from(page.path.as_str());
                 match page.proposal_day {
-                    Some(day) => {
-                        host.open_journal_proposal(session, page.id, &path, tine_store::Day(day))
-                    }
+                    Some(day) => match tine_names::Day::from_ordinal(day) {
+                        Ok(day) => host.open_journal_proposal(session, page.id, &path, day),
+                        Err(error) => Err(PageRefusal::InvalidTarget {
+                            message: error.to_string(),
+                        }),
+                    },
                     None => host.open(session, page.id, &path, &page.name),
                 }
                 .map_or_else(OpenReply::Refused, OpenReply::Opened)
@@ -139,7 +142,10 @@ pub(crate) async fn page_submit(
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
-        host.submit(session, id, &key, &dto.0, version, resolve.as_ref(), &kinds)
+        host.admitted(session, &key)
+            .and_then(|admission| {
+                host.submit_admitted(&admission, id, &dto.0, version, resolve.as_ref(), &kinds)
+            })
             .err()
     })
     .await

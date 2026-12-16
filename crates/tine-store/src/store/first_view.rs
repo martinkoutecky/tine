@@ -1,27 +1,8 @@
 //! Publications before the first complete view (BqbeQ, D-20261019-B6), and
 //! the journal-day index they keep current.
-//!
-//! While the initial load builds the graph and no view exists yet (no
-//! launch checkpoint is served), capturing a view would build the whole
-//! graph cache on the publishing thread under the writer: O(P + B), 9 s on
-//! a 10k-page graph, which an own save during loading used to wait for.
-//! Such a publication is deferred instead. Its writes stand and its pages
-//! read from their files at once; the cache keeps the rows (the launch
-//! pass takes them in, `model/launch_patch.rs`); and the load worker, still
-//! holding the writer after the Ready publication, publishes each deferred
-//! change in order. So the first complete view contains every deferred
-//! write, and each save's own change follows it.
-//!
-//! A watcher observation before the first view defers the same way
-//! (`watch/reconcile.rs`): a page opened and closed while the graph loads
-//! (a click into a block at first paint, then Escape) releases its hold,
-//! and the release rereads the page's file (card hB0p3s). Its publication
-//! used to capture a view at once, building the whole graph under the
-//! writer, which also published the first generation ahead of a launch
-//! checkpoint still decoding: the launch paid for the decode and then
-//! for a cold build after the on-demand one.
 use super::*;
 use std::collections::HashSet;
+use tine_names::DayIndex;
 
 /// A publication held back until the first complete view.
 struct DeferredChange {
@@ -84,7 +65,7 @@ impl Store {
     }
 
     pub(crate) fn refresh_journal_ids(&self) {
-        let found = journal_ids_from_entries(
+        let found = DayIndex::from_entries(
             &self.graph.current_config().journals_dir,
             self.graph.list_pages_shared().as_ref(),
         );
@@ -119,14 +100,26 @@ impl ChangeFeed {
             (&graph.current_journal_format(), &graph.current_config()),
             &graph.root,
             &graph.root.join(id.as_str()),
-        ) || (kind != Some(ChangeKind::Created) && self.journal_ids.lock().unwrap().includes(id))
+        ) || (kind != Some(ChangeKind::Created) && {
+            let guard = self.journal_ids.lock().unwrap();
+            #[cfg(test)]
+            {
+                guard.includes_path_counting(id, &mut || {
+                    DAY_PROBES.set(DAY_PROBES.get() + 1);
+                })
+            }
+            #[cfg(not(test))]
+            {
+                guard.includes_path(id)
+            }
+        })
     }
 
     /// The day index from the journal listing: a walk of the graph's
     /// folders that opens no page outside the journals folder unless its
     /// file name is a date.
     pub(super) fn refresh_journal_names(&self) {
-        *self.journal_ids.lock().unwrap() = JournalIds::from_listing(
+        *self.journal_ids.lock().unwrap() = DayIndex::from_listing(
             &self.graph.current_config().journals_dir,
             &self.graph.scan_journal_names(),
         );
@@ -135,7 +128,7 @@ impl ChangeFeed {
     /// Defer a publication (see the module doc): a transaction's, or a
     /// watcher observation's. A file the journal listing may name
     /// differently ([`Self::listing_may_change`]) rescans the day index, so
-    /// `journal_id` names it before the first view. The caller holds the
+    /// the day index names it before the first view. The caller holds the
     /// writer.
     pub(crate) fn defer_publication(
         &self,
@@ -159,8 +152,6 @@ impl ChangeFeed {
         if origin == Origin::External && !files.is_empty() {
             files.retain(|(id, _, rev)| deferred.last_rev(id).as_ref() != Some(rev));
             if files.is_empty() {
-                // The echoed change reconciles what raced the echo. A file
-                // filters out only by matching a deferred change, so one exists.
                 let echoed = deferred.changes.last_mut();
                 debug_assert!(echoed.is_some(), "an echo with no deferred change");
                 if let Some(echoed) = echoed {
@@ -237,8 +228,6 @@ impl ChangeFeed {
 
     fn publish_deferred(&self, changes: Vec<DeferredChange>, watch: &crate::watch::Core) {
         for change in changes {
-            // Named from the cache now: a later deferred save of the same
-            // page may have renamed it since.
             self.publish_observed(
                 change.origin,
                 change.files,
@@ -251,110 +240,16 @@ impl ChangeFeed {
     }
 }
 
-/// The listing and its withdrawal index are replaced under one lock.
-/// A date in a held title can make an ordinary path a journal winner.
-/// Keep only these out-of-directory paths for the pre-Ready check.
-pub(crate) struct JournalIds {
-    days: HashMap<Day, PageId>,
-    outside: Option<(String, HashSet<String>)>,
-}
-
-impl JournalIds {
-    pub(super) fn from_listing(dir: &str, entries: &[PageEntry]) -> Self {
-        let mut ids = journal_ids_from_entries(dir, entries);
-        // Only the opening listing needs this index. A complete snapshot
-        // replaces it before any incremental patch by the writer.
-        let paths = ids
-            .days
-            .values()
-            .filter(|id| !tine_config::layout::contains(dir, id.as_str()))
-            .map(|id| id.as_str().to_owned())
-            .collect();
-        ids.outside = Some((dir.to_owned(), paths));
-        ids
-    }
-
-    pub(super) fn by_day(&self) -> &HashMap<Day, PageId> {
-        &self.days
-    }
-
-    pub(super) fn patch(&mut self) -> &mut HashMap<Day, PageId> {
-        // Patches serve a complete view, which no longer needs the reverse lookup.
-        self.outside = None;
-        &mut self.days
-    }
-
-    fn includes(&self, id: &FileId) -> bool {
-        if let Some((dir, paths)) = &self.outside {
-            if !tine_config::layout::contains(dir, id.as_str()) {
-                #[cfg(test)]
-                DAY_PROBES.set(DAY_PROBES.get() + 1);
-                return paths.contains(id.as_str());
-            }
-        }
-        // A path under the old directory after a settings change, or a patched listing.
-        self.days.values().any(|path| {
-            #[cfg(test)]
-            DAY_PROBES.set(DAY_PROBES.get() + 1);
-            path.as_str() == id.as_str()
-        })
-    }
-}
-
 #[cfg(test)]
 thread_local! {
     // One probe per set lookup or per day inspected in a scan.
     static DAY_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Each day's opening file among `entries` (a journal-kind entry with a
-/// day, in any directory, CM SPEC §2.1), by the claimant order with the
-/// configured `journals_dir` first.
-pub(crate) fn journal_ids_from_entries<'a>(
-    journals_dir: &str,
-    entries: impl IntoIterator<Item = &'a PageEntry>,
-) -> JournalIds {
-    let mut winners: HashMap<Day, &PageEntry> = HashMap::new();
-    for entry in entries {
-        if entry.kind != PageKind::Journal {
-            continue;
-        }
-        if let Some(day) = entry.date_key {
-            winners
-                .entry(Day(day))
-                .and_modify(|held| {
-                    if tine_names::compare_page_claimants(journals_dir, entry, held).is_lt() {
-                        *held = entry;
-                    }
-                })
-                .or_insert(entry);
-        }
-    }
-    let mut days = HashMap::with_capacity(winners.len());
-    for (day, entry) in winners {
-        if let Some(id) = &entry.rel_path {
-            days.insert(day, id.clone());
-        }
-    }
-    JournalIds {
-        days,
-        outside: None,
-    }
-}
-
 /// Run a publication that builds the graph-wide indexes from the whole page
 /// cache (`publish`: the initial load's first publication, which sets
 /// Ready; a failed load's recovery in `refresh()`; a Settings rescan) as a
-/// containment backstop. Page parses are isolated per file, and the feed's
-/// capture narrows an index stage's panic to its rows, before it (`publish_inner`),
-/// so one that reaches here is no row's: it ends the load `Failed`, which
-/// `whole_graph` reports and a later
-/// `refresh()` retries (through this same door), instead of killing the
-/// load thread with the store still Loading (every waiter hangs) or
-/// unwinding through the writer. The caller holds the writer guard, so
-/// catching here keeps the writer lock unpoisoned for later saves. A closed
-/// store stays closed. True unless the graph ended `Failed`. The feed contains
-/// its own captures (`publish_inner`), for every other publication too.
+/// containment backstop.
 pub(crate) fn contain_index_publication(
     graph: &Graph,
     load: &LoadState,
@@ -393,6 +288,7 @@ impl LoadState {
 #[cfg(test)]
 mod day_tests {
     use super::*;
+    use tine_names::Day;
 
     fn entry(day: i64, path: &str) -> PageEntry {
         PageEntry {
@@ -411,14 +307,17 @@ mod day_tests {
         let store = Store::open(dir.path(), Default::default()).unwrap().0;
         store.watch.stop_background_for_test();
         assert!(store.first_view_pending());
-        // Model the listing after a holder supplied a date title outside journals.
+        let base = JournalDate::from_file_stem("1990-01-01").unwrap();
         let mut entries: Vec<_> = (0..10_000)
-            .map(|day| entry(day, &format!("journals/{day}.md")))
+            .map(|offset| {
+                let ord = base.add_days(offset).ordinal_key();
+                entry(ord, &format!("journals/{ord}.md"))
+            })
             .collect();
         entries.push(entry(20261214, "pages/Held.md"));
-        let ids = JournalIds::from_listing("journals", &entries);
-        assert_eq!(ids.days.len(), 10_001);
-        assert_eq!(ids.outside.as_ref().unwrap().1.len(), 1);
+        let ids = DayIndex::from_listing("journals", &entries);
+        assert_eq!(ids.len(), 10_001);
+        assert_eq!(ids.outside_count(), Some(1));
         *store.journal_ids.lock().unwrap() = ids;
         for (path, expected) in [("pages/Unrelated.md", false), ("pages/Held.md", true)] {
             let id = FileId::from(path.to_owned());
@@ -433,21 +332,22 @@ mod day_tests {
 
     #[test]
     fn day_winner_and_withdrawal_follow_the_same_listing() {
-        let other = entry(1, "pages/A.md");
-        let first = entry(1, "custom/日.md");
-        let last = entry(1, "custom/月.md");
-        let mut entries = [other, last, first];
+        let day_ord = 20260101;
+        let day = Day::from_ordinal(day_ord).unwrap();
+        let other = entry(day_ord, "pages/A.md");
+        let first = entry(day_ord, "custom/日.md");
+        let last = entry(day_ord, "custom/月.md");
+        let mut entries = [other.clone(), last, first];
         for _ in 0..2 {
-            let mut ids = JournalIds::from_listing("custom", &entries);
-            assert_eq!(ids.by_day()[&Day(1)], "custom/日.md");
+            let mut ids = DayIndex::from_listing("custom", &entries);
+            assert_eq!(ids.winner(day).unwrap().as_str(), "custom/日.md");
             let ordinary = FileId::from("pages/A.md".to_owned());
-            assert!(!ids.includes(&ordinary));
-            // The caller can now be using a different journals directory.
+            assert!(!ids.includes_path(&ordinary));
             let prior = FileId::from("custom/日.md".to_owned());
-            assert!(ids.includes(&prior));
-            ids.patch().insert(Day(1), PageId::from("pages/A.md"));
-            assert!(!ids.includes(&prior));
-            assert!(ids.includes(&ordinary));
+            assert!(ids.includes_path(&prior));
+            ids.set_day(day, Some(other.clone()));
+            assert!(!ids.includes_path(&prior));
+            assert!(ids.includes_path(&ordinary));
             entries.reverse();
         }
     }

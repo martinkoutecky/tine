@@ -8,12 +8,20 @@
 
 use std::fs;
 use std::path::Path;
-use tine_names::Request;
 
-use tine_names::{PageId, PageKind, Resolved};
-use tine_store::{Day, EditKind, InventoryScope, SaveBase, Store};
+use tine_names::{Day, PageId, PageKind, Target};
+use tine_store::{EditKind, InventoryScope, SaveBase, Store};
 
-const NOV_2: Day = Day(20261102);
+fn nov_2() -> Day {
+    Day::from_ordinal(20261102).unwrap()
+}
+
+fn address(name: &str, kind: PageKind) -> tine_names::Address<'_> {
+    match kind {
+        PageKind::Page => tine_names::persisted_page(name),
+        PageKind::Journal => tine_names::persisted_journal(name),
+    }
+}
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
@@ -35,19 +43,20 @@ fn bytes(root: &Path, files: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn existing(target: &Resolved) -> Vec<String> {
-    match target {
-        Resolved::Existing { id, others, .. } => std::iter::once(id)
-            .chain(others)
-            .map(|id| id.as_str().to_owned())
-            .collect(),
-        other => panic!("expected an existing page, got {other:?}"),
-    }
+fn existing(target: &Target<'_>) -> Vec<String> {
+    let Some(_) = target.claimant() else {
+        panic!("expected an existing page, got {target:?}");
+    };
+    target
+        .all_claimants()
+        .into_iter()
+        .map(|id| id.as_str().to_owned())
+        .collect()
 }
 
 /// The file `name` opens through `page_named`, with the kind it reads as.
 fn opens(store: &Store, name: &str, kind: PageKind) -> Option<(String, PageKind)> {
-    (store.page_named(Request::legacy(name, kind)).unwrap())
+    (store.page_named(&address(name, kind)).unwrap())
         .map(|read| (read.id.as_str().to_owned(), read.doc.kind))
 }
 
@@ -73,14 +82,14 @@ fn a_date_named_pages_file_alone_is_the_day_and_stays_where_it_is() {
         ("Nov 2nd, 2026", false),
     ] {
         assert_eq!(
-            existing(&view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))),
+            existing(&view.resolve(&address(name, PageKind::from_journal(is_journal)))),
             [day.clone()],
             "{name}"
         );
     }
     // The day index and opening by name use the file that holds the day.
-    assert_eq!(store.journal_id(NOV_2, true).as_str(), day);
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), day);
+    assert_eq!(store.journal_feed_file(nov_2()).unwrap().as_str(), day);
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), day);
     assert_eq!(
         opens(&store, "Nov 2nd, 2026", PageKind::Journal),
         Some((day.clone(), PageKind::Journal))
@@ -128,13 +137,13 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     let both = ["journals/2026_11_02.md", "pages/2026-11-02.md"];
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
         assert_eq!(
-            existing(&view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))),
+            existing(&view.resolve(&address(name, PageKind::from_journal(is_journal)))),
             both,
             "{name}"
         );
     }
-    assert_eq!(store.journal_id(NOV_2, true).as_str(), both[0]);
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), both[0]);
+    assert_eq!(store.journal_feed_file(nov_2()).unwrap().as_str(), both[0]);
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), both[0]);
     assert_eq!(
         opens(&store, "2026-11-02", PageKind::Page),
         Some((both[0].to_owned(), PageKind::Journal))
@@ -142,22 +151,17 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     // The losing file is listed as a conflict with the file that opens.
     let conflicts = view.inventory(InventoryScope::ConflictingFiles(None));
     let mut listed: Vec<_> = (conflicts.0.iter())
-        .filter_map(|entry| match &entry.target {
-            Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
-            _ => None,
-        })
+        .filter_map(|entry| entry.target.claimant().map(|id| id.as_str().to_owned()))
         .collect();
     listed.sort();
     assert_eq!(listed, both, "the same-day twins form one conflict");
     // Only the opening file contributes: the loser's alias names nothing and
     // its reference counts for no page.
     assert!(
-        matches!(
-            view.resolve(Request::legacy("Loser Alias", PageKind::Page)),
-            Resolved::Absent { .. }
-        ),
+        view.resolve(&tine_names::persisted_page("Loser Alias"))
+            .is_absent(),
         "{:?}",
-        view.resolve(Request::legacy("Loser Alias", PageKind::Page))
+        view.resolve(&tine_names::persisted_page("Loser Alias"))
     );
     assert!(view.backlinks("Only From The Loser").unwrap().is_empty());
     assert_eq!(
@@ -200,8 +204,12 @@ fn before_the_first_view_a_day_opens_the_same_file() {
         let early = (
             opens(&store, "Nov 2nd, 2026", PageKind::Journal),
             opens(&store, "2026-11-02", PageKind::Page),
-            store.journal_id(NOV_2, true).as_str().to_owned(),
-            store.journal_id(NOV_2, false).as_str().to_owned(),
+            store
+                .journal_feed_file(nov_2())
+                .unwrap()
+                .as_str()
+                .to_owned(),
+            store.day_file_or_proposal(nov_2()).as_str().to_owned(),
         );
         fs::remove_file(pause).unwrap();
         let day = Some((expected.to_owned(), PageKind::Journal));
@@ -212,7 +220,7 @@ fn before_the_first_view_a_day_opens_the_same_file() {
         );
         let view = store.whole_graph().unwrap();
         assert_eq!(
-            existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal)))[0],
+            existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026")))[0],
             expected,
             "journal file present: {journal}"
         );
@@ -227,18 +235,20 @@ fn a_title_that_is_a_date_makes_the_file_that_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal))),
+        existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"))),
         ["pages/meeting.md"]
     );
     assert_eq!(
-        existing(&view.resolve(Request::legacy("2026-11-02", PageKind::Page))),
+        existing(&view.resolve(&tine_names::persisted_page("2026-11-02"))),
         ["pages/meeting.md"]
     );
-    assert_eq!(store.journal_id(NOV_2, true).as_str(), "pages/meeting.md");
-    assert!(matches!(
-        view.resolve(Request::legacy("meeting", PageKind::Page)),
-        Resolved::Absent { .. }
-    ));
+    assert_eq!(
+        store.journal_feed_file(nov_2()).unwrap().as_str(),
+        "pages/meeting.md"
+    );
+    assert!(view
+        .resolve(&tine_names::persisted_page("meeting"))
+        .is_absent());
     assert_eq!(bytes(dir.path(), &files), before);
 }
 
@@ -250,7 +260,7 @@ fn a_date_named_org_file_is_the_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve(Request::legacy("Nov 2nd, 2026", PageKind::Journal))),
+        existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"))),
         ["pages/2026-11-02.org"]
     );
     assert_eq!(
@@ -335,13 +345,9 @@ fn short_year_stems_read_like_other_non_date_files() {
                     if read.doc.name != stem
                         || read.doc.kind != control.doc.kind
                         || row.day.is_some()
-                        || !matches!(
-                            view.resolve(Request::legacy(
-                                &format!("{padded}-11-02"),
-                                PageKind::Journal
-                            )),
-                            Resolved::Absent { .. }
-                        )
+                        || !view
+                            .resolve(&tine_names::persisted_journal(&format!("{padded}-11-02")))
+                            .is_absent()
                     {
                         classified.push((path, read.doc.name, read.doc.kind, row.day));
                     }
@@ -359,7 +365,7 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
     use tine_core::model::{BlockDto, PageDto};
 
     let _guard = crate::integration_lock();
-    let day = Day(261102);
+    let day = Day::from_ordinal(261102).unwrap();
     let padded = "journals/0026_11_02.md";
     let original = "- old notes\r\n";
     for (path, stem, kind) in [
@@ -370,13 +376,15 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
         let store = Arc::new(store);
         let view = store.whole_graph().unwrap();
         let link = view.link_target("0026-11-02");
-        let target = view.resolve(Request::legacy(
+        let target = view.resolve(&address(
             &link.name,
             PageKind::from_journal(link.is_journal),
         ));
-        let Resolved::Absent { id, .. } = target else {
-            panic!("the padded day has no file beside {path}: {target:?}");
-        };
+        let id = target
+            .proposal()
+            .unwrap_or_else(|| panic!("the padded day has no file beside {path}: {target:?}"))
+            .path()
+            .clone();
         assert_eq!(id.as_str(), padded);
         assert!(!store.journal_days().contains(&day));
         let writer = crate::test_host_writer::HostWriter::start(&store);
@@ -422,7 +430,7 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
             fs::read_to_string(dir.path().join(padded)).unwrap(),
             "- new dated notes\n"
         );
-        assert_eq!(store.journal_id(day, true), id);
+        assert_eq!(store.journal_feed_file(day).unwrap(), id);
     }
 }
 
@@ -430,7 +438,7 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
 fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_year() {
     let _guard = crate::integration_lock();
     let spelling = "02-11-26";
-    let expected_day = Day(261102);
+    let expected_day = Day::from_ordinal(261102).unwrap();
     let files = [
         (
             "logseq/config.edn",
@@ -446,7 +454,7 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
     let link = view.link_target(spelling);
     assert!(link.is_journal);
     assert_eq!(
-        existing(&view.resolve(Request::legacy(&link.name, PageKind::Journal))),
+        existing(&view.resolve(&tine_names::persisted_journal(&link.name))),
         [
             "journals/0026-11-02.md",
             "pages/02-11-26.md",
@@ -454,11 +462,11 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
         ]
     );
     assert_eq!(
-        existing(&view.resolve(Request::legacy("0002-11-26", PageKind::Journal))),
+        existing(&view.resolve(&tine_names::persisted_journal("0002-11-26"))),
         ["journals/0002-11-26.md"]
     );
     assert_eq!(
-        store.journal_id(expected_day, true).as_str(),
+        store.journal_feed_file(expected_day).unwrap().as_str(),
         "journals/0026-11-02.md"
     );
 }
@@ -480,10 +488,8 @@ fn a_short_year_authored_title_opens_as_an_ordinary_page() {
             exact.doc.name,
             exact.doc.kind,
             opens(&store, "Nov 2nd, 26", PageKind::Page),
-            matches!(
-                view.resolve(Request::legacy("Nov 2nd, 0026", PageKind::Journal)),
-                Resolved::Absent { .. }
-            ),
+            view.resolve(&tine_names::persisted_journal("Nov 2nd, 0026"))
+                .is_absent(),
         ));
         assert_eq!(exact.doc.blocks[0].raw, "notes");
         assert_eq!(bytes(dir.path(), &files), before);
@@ -514,7 +520,7 @@ fn a_short_year_link_opens_the_existing_ordinary_page() {
     assert_eq!(link.name, "26-11-02");
     assert!(!link.is_journal);
     let opened = store
-        .page_named(Request::legacy(&link.name, PageKind::Page))
+        .page_named(&tine_names::persisted_page(&link.name))
         .unwrap();
     assert_eq!(bytes(dir.path(), &files), before);
     let opened = opened.expect("the linked page opens");
@@ -536,10 +542,8 @@ fn configured_file_names_use_their_own_year_field() {
         let view = store.whole_graph().unwrap();
         actual.push((
             opens(&store, query, PageKind::Journal),
-            matches!(
-                view.resolve(Request::legacy(query, PageKind::Journal)),
-                Resolved::Absent { .. }
-            ),
+            view.resolve(&tine_names::persisted_journal(query))
+                .is_absent(),
         ));
         assert_eq!(
             store.page(&PageId::from(path)).unwrap().doc.blocks[0].raw,
@@ -604,12 +608,15 @@ fn a_short_year_link_reopens_the_page_it_created() {
         let link = view.link_target(name);
         assert_eq!(link.name, name);
         assert!(!link.is_journal);
-        let Resolved::Absent { id, .. } = view.resolve(Request::legacy(
+        let resolved = view.resolve(&address(
             &link.name,
             PageKind::from_journal(link.is_journal),
-        )) else {
-            panic!("expected an uncreated page for {name}");
-        };
+        ));
+        let id = resolved
+            .proposal()
+            .unwrap_or_else(|| panic!("expected an uncreated page for {name}"))
+            .path()
+            .clone();
         assert_eq!(id.as_str(), path);
         let doc = PageDto {
             name: link.name.clone(),
@@ -648,7 +655,7 @@ fn a_short_year_link_reopens_the_page_it_created() {
         let view = reopened.whole_graph().unwrap();
         let link = view.link_target(name);
         let opened = reopened
-            .page_named(Request::legacy(&link.name, PageKind::Page))
+            .page_named(&tine_names::persisted_page(&link.name))
             .unwrap();
         if link.is_journal
             || !opened.is_some_and(|read| {
@@ -696,7 +703,7 @@ fn month_day_page(day_file: &str) {
             .collect::<Vec<_>>()
     );
     assert_eq!(
-        existing(&view.resolve(Request::legacy("11-02", PageKind::Page))),
+        existing(&view.resolve(&tine_names::persisted_page("11-02"))),
         ["pages/11-02.md"]
     );
     assert!(!view.link_target("11-02").is_journal);
@@ -706,12 +713,12 @@ fn month_day_page(day_file: &str) {
     );
     // The day itself is still reached by a spelling that names it.
     assert_eq!(
-        existing(&view.resolve(Request::legacy("2026-11-02", PageKind::Page))),
+        existing(&view.resolve(&tine_names::persisted_page("2026-11-02"))),
         [day_file]
     );
     let row = view.inventory(InventoryScope::File(&PageId::from(day_file)));
     assert_eq!(row.0[0].name, "Nov 2nd, 2026");
-    assert_eq!(store.journal_id(NOV_2, true).as_str(), day_file);
+    assert_eq!(store.journal_feed_file(nov_2()).unwrap().as_str(), day_file);
     assert_eq!(bytes(dir.path(), &files), before);
 }
 
@@ -726,16 +733,26 @@ fn day_answers(store: &Store, days: &[Day], names: &[&str]) -> Vec<String> {
     for day in days {
         out.push(format!(
             "{day:?}: active {}, index {}",
-            store.journal_id(*day, true).as_str(),
-            store.journal_id(*day, false).as_str()
+            store.journal_feed_file(*day).unwrap().as_str(),
+            store.day_file_or_proposal(*day).as_str()
         ));
     }
     for name in names {
         for is_journal in [false, true] {
-            out.push(format!(
-                "{name} ({is_journal}): {:?}",
-                view.resolve(Request::legacy(name, PageKind::from_journal(is_journal)))
-            ));
+            let target = view.resolve(&address(name, PageKind::from_journal(is_journal)));
+            let image = if let Some(id) = target.claimant() {
+                format!(
+                    "Existing {{ id: {id:?}, alternates: {:?} }}",
+                    target.alternates()
+                )
+            } else if target.is_alias() {
+                format!("Alias {{ owners: {:?} }}", target.alias_owners())
+            } else if let Some(proposal) = target.proposal() {
+                format!("Absent {{ id: {:?} }}", proposal.path())
+            } else {
+                "Absent".to_owned()
+            };
+            out.push(format!("{name} ({is_journal}): {image}"));
         }
     }
     out
@@ -781,10 +798,13 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
     let _guard = crate::integration_lock();
     let file = "pages/2026-11-02.md";
     let (dir, store) = graph(&[(file, "title:: 2026-11-03\n\n- notes\n")]);
-    let (nov_3, nov_4) = (Day(20261103), Day(20261104));
+    let (nov_3, nov_4) = (
+        Day::from_ordinal(20261103).unwrap(),
+        Day::from_ordinal(20261104).unwrap(),
+    );
     // Ready first, so the retitle is an incremental update, not the load.
     store.whole_graph().unwrap();
-    assert_eq!(store.journal_id(nov_3, false).as_str(), file);
+    assert_eq!(store.day_file_or_proposal(nov_3).as_str(), file);
     fs::write(
         dir.path().join(file),
         "title:: 2026-11-04\n\n- notes, retitled\n",
@@ -792,13 +812,11 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
     .unwrap();
     settle(&store, "outside retitle", |store| {
         let view = store.whole_graph().unwrap();
-        matches!(
-            view.resolve(Request::legacy("Nov 4th, 2026", PageKind::Journal)),
-            Resolved::Existing { .. }
-        )
+        view.resolve(&tine_names::persisted_journal("Nov 4th, 2026"))
+            .is_existing()
     });
     let (days, names) = (
-        [NOV_2, nov_3, nov_4],
+        [nov_2(), nov_3, nov_4],
         ["Nov 2nd, 2026", "Nov 3rd, 2026", "Nov 4th, 2026"],
     );
     let incremental = day_answers(&store, &days, &names);
@@ -808,14 +826,14 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
         "incremental after the retitle equals a cold open"
     );
     assert_eq!(
-        store.journal_id(nov_3, false).as_str(),
+        store.day_file_or_proposal(nov_3).as_str(),
         "journals/2026_11_03.md"
     );
     assert_eq!(
-        store.journal_id(nov_3, true).as_str(),
+        store.journal_feed_file(nov_3).unwrap().as_str(),
         "journals/2026_11_03.md"
     );
-    assert_eq!(store.journal_id(nov_4, false).as_str(), file);
+    assert_eq!(store.day_file_or_proposal(nov_4).as_str(), file);
 }
 
 /// A short-year label can read as another century. Promotion uses the day
@@ -831,20 +849,21 @@ fn deleting_a_short_year_day_winner_promotes_its_twin() {
         (rels[2], "title:: 2026-11-02\n\n- b\n"),
     ]);
     store.whole_graph().unwrap();
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), "pages/A.md");
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), "pages/A.md");
     fs::remove_file(dir.path().join(rels[1])).unwrap();
     settle(&store, "outside delete", |store| {
         let view = store.whole_graph().unwrap();
-        matches!(view.resolve(Request::legacy("2026-11-02", PageKind::Journal)), Resolved::Existing { id, others, .. }
-            if id.as_str() == "pages/B.md" && others.is_empty())
+        let target = view.resolve(&tine_names::persisted_journal("2026-11-02"));
+        target.claimant().map(PageId::as_str) == Some("pages/B.md")
+            && target.alternates().is_empty()
     });
-    let (days, names) = ([NOV_2], ["2026-11-02"]);
+    let (days, names) = ([nov_2()], ["2026-11-02"]);
     assert_eq!(
         day_answers(&store, &days, &names),
         cold_answers(dir.path(), &rels, &days, &names),
         "incremental after the delete equals a cold open"
     );
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), "pages/B.md");
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), "pages/B.md");
     assert!(!dir.path().join(rels[1]).exists(), "nothing recreates A");
 }
 
@@ -855,15 +874,15 @@ fn a_day_with_no_file_is_created_in_the_journals_directory() {
     let (_dir, store) = graph(&files);
     let view = store.whole_graph().unwrap();
     for (name, is_journal) in [("2026-11-02", false), ("Nov 2nd, 2026", true)] {
-        match view.resolve(Request::legacy(name, PageKind::from_journal(is_journal))) {
-            Resolved::Absent { id, .. } => {
-                assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}")
-            }
-            other => panic!("{name}: {other:?}"),
-        }
+        let target = view.resolve(&address(name, PageKind::from_journal(is_journal)));
+        let id = target
+            .proposal()
+            .unwrap_or_else(|| panic!("{name}: {target:?}"))
+            .path();
+        assert_eq!(id.as_str(), "journals/2026_11_02.md", "{name}");
     }
     assert_eq!(
-        store.journal_id(NOV_2, true).as_str(),
+        store.journal_feed_file(nov_2()).unwrap().as_str(),
         "journals/2026_11_02.md"
     );
 }
@@ -891,25 +910,25 @@ fn settle_to_cold(store: &Store, root: &Path, rels: &[&str], days: &[Day], names
 fn a_short_year_retitle_to_another_century_moves_the_day() {
     let _guard = crate::integration_lock();
     let config = "{:journal/page-title-format \"yy-MM-dd\"}\n";
-    let nov_2_1926 = Day(19261102);
+    let nov_2_1926 = Day::from_ordinal(19261102).unwrap();
     let rels = ["logseq/config.edn", "pages/A.md", "pages/B.md"];
-    let (days, names) = ([NOV_2, nov_2_1926], ["2026-11-02", "1926-11-02"]);
+    let (days, names) = ([nov_2(), nov_2_1926], ["2026-11-02", "1926-11-02"]);
     // One file, retitled to the other year.
     let (dir, store) = graph(&[(rels[0], config), (rels[1], "title:: 2026-11-02\n\n- a\n")]);
     store.whole_graph().unwrap();
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), rels[1]);
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), rels[1]);
     fs::write(
         dir.path().join(rels[1]),
         "title:: 1926-11-02\n\n- a, retitled\n",
     )
     .unwrap();
     settle_to_cold(&store, dir.path(), &rels, &days, &names);
-    assert_eq!(store.journal_id(nov_2_1926, false).as_str(), rels[1]);
+    assert_eq!(store.day_file_or_proposal(nov_2_1926).as_str(), rels[1]);
     // A second file whose title is the same label of another year.
     let (dir, store) = graph(&[(rels[0], config), (rels[1], "title:: 2026-11-02\n\n- a\n")]);
     store.whole_graph().unwrap();
     fs::write(dir.path().join(rels[2]), "title:: 1926-11-02\n\n- b\n").unwrap();
     settle_to_cold(&store, dir.path(), &rels, &days, &names);
-    assert_eq!(store.journal_id(NOV_2, false).as_str(), rels[1]);
-    assert_eq!(store.journal_id(nov_2_1926, false).as_str(), rels[2]);
+    assert_eq!(store.day_file_or_proposal(nov_2()).as_str(), rels[1]);
+    assert_eq!(store.day_file_or_proposal(nov_2_1926).as_str(), rels[2]);
 }

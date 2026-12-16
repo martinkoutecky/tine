@@ -4,10 +4,10 @@
 
 use serde::Serialize;
 use tine_core::model::PageDto;
-use tine_names::{PageId, PageKind, Request};
+use tine_names::{Day, PageId, PageKind};
 use tine_store::store::DayDepth;
 use tine_store::Store;
-use tine_store::{Day, PageRead, PageReadSource, StoreError, WholeGraph};
+use tine_store::{PageRead, PageReadSource, StoreError, WholeGraph};
 
 use crate::journals::{self, DayProposal, FeedPage};
 
@@ -48,7 +48,7 @@ impl PageWire {
     pub fn from_proposal(id: PageId, day: Option<Day>, doc: PageDto) -> Self {
         Self {
             id,
-            day: day.map(|day| day.0),
+            day: day.map(Day::ordinal),
             proposed: Some(DayProposal(())),
             doc,
         }
@@ -91,7 +91,7 @@ pub fn get_journal_day(source: PageSource<'_>, day: Day) -> Result<PagePathAnswe
     Ok(PagePathAnswer {
         source: None,
         journal: Some(JournalDayRead {
-            day: day.0,
+            day: day.ordinal(),
             proposed: page.as_ref().is_some_and(|page| page.proposed.is_some()),
             unreadable,
         }),
@@ -108,11 +108,15 @@ pub fn get_page(
     name: &str,
     kind: Option<PageKind>,
 ) -> Result<Option<PageWire>, StoreError> {
-    let request = kind.map_or(Request::Written(name), |kind| Request::legacy(name, kind));
+    let address = match kind {
+        None => tine_names::written(name),
+        Some(PageKind::Page) => tine_names::persisted_page(name),
+        Some(PageKind::Journal) => tine_names::persisted_journal(name),
+    };
     match source {
-        PageSource::Live(store) => Ok(store.page_named(request)?.map(PageWire::from)),
+        PageSource::Live(store) => Ok(store.page_named(&address)?.map(PageWire::from)),
         PageSource::View(view) => Ok(view
-            .page_owner(request)
+            .page_owner(&address)
             .and_then(|id| PageWire::from_view(view, id))),
     }
 }
@@ -160,7 +164,9 @@ pub fn journal_feed_page(
         && before.is_none()
         && feed.pages.first().and_then(|page| page.day) != Some(feed.as_of_day)
     {
-        match get_journal_day(source, Day(feed.as_of_day)) {
+        let as_of = Day::from_ordinal(feed.as_of_day)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+        match get_journal_day(source, as_of) {
             Ok(PagePathAnswer {
                 page: Some(page), ..
             }) => feed.today = Some(page),
@@ -221,16 +227,16 @@ mod tests {
         ];
         let (view, _) = WholeGraph::from_files(files, Vec::new(), true).unwrap();
         let source = || PageSource::View(&view);
-        let day = get_journal_day(source(), Day(20261102)).unwrap();
+        let day = get_journal_day(source(), Day::from_ordinal(20261102).unwrap()).unwrap();
         assert!(!day.journal.unwrap().proposed);
         let page = day.page.expect("November 2 has a file");
         assert_eq!(page.id.as_str(), "journals/2026-02-11.md");
         assert_eq!(page.doc.blocks[0].raw, "November");
-        let day = get_journal_day(source(), Day(20261109)).unwrap();
+        let day = get_journal_day(source(), Day::from_ordinal(20261109).unwrap()).unwrap();
         assert!(!day.journal.unwrap().proposed);
         let page = day.page.expect("November 9 has a file in pages");
         assert_eq!(page.id.as_str(), "pages/Meeting.md");
-        let day = get_journal_day(source(), Day(20261103)).unwrap();
+        let day = get_journal_day(source(), Day::from_ordinal(20261103).unwrap()).unwrap();
         assert!(day.journal.unwrap().proposed);
         let page = day.page.expect("November 3 has a proposal");
         assert_eq!(page.id.as_str(), "journals/2026-03-11.md");
@@ -251,7 +257,7 @@ mod tests {
                 store.whole_graph().unwrap();
                 fs::write(&path, after).unwrap();
 
-                let day = Day(20261109);
+                let day = Day::from_ordinal(20261109).unwrap();
                 let source = PageSource::Live(&store);
                 if feed {
                     let answer = journal_feed_page(source, 2, Some(20261110), None, true).unwrap();
@@ -290,7 +296,7 @@ mod tests {
         fs::write(&alternate, "- delivered alternate\n").unwrap();
 
         let source = PageSource::Live(&store);
-        let answer = get_journal_day(source, Day(20261109)).unwrap();
+        let answer = get_journal_day(source, Day::from_ordinal(20261109).unwrap()).unwrap();
         assert!(answer.page.is_none());
         assert!(!answer.journal.unwrap().proposed);
         let feed = journal_feed_page(source, 2, Some(20261110), None, true).unwrap();

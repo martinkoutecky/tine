@@ -65,6 +65,20 @@ impl JournalDate {
         }
     }
 
+    /// Validate and build from an ordinal key (`yyyymmdd`).
+    pub fn try_from_ordinal(key: i64) -> Option<JournalDate> {
+        if !(101..=99991231).contains(&key) {
+            return None;
+        }
+        let year = (key / 10000) as i32;
+        let month = ((key / 100) % 100) as u32;
+        let day = (key % 100) as u32;
+        if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
+            return None;
+        }
+        Some(JournalDate { year, month, day })
+    }
+
     /// Days since 1970-01-01 (proleptic Gregorian; Hinnant's algorithm).
     pub fn to_days(&self) -> i64 {
         tine_base::civil::days_from_civil(self.year, self.month, self.day)

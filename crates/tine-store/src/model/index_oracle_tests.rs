@@ -375,8 +375,8 @@ fn pick_pages(snapshot: &ReadSnapshot) -> (String, String) {
                 || {
                     let key = tine_names::page_key(&entry.name);
                     let referrers = snapshot.explicit_index.shards
-                        [SnapshotExplicitIndex::shard(&key)]
-                    .get(&key)
+                        [SnapshotExplicitIndex::shard(key.as_str())]
+                    .get(key.as_str())
                     .map_or(0, |paths| paths.len());
                     (referrers, rel, entry.name.clone())
                 },

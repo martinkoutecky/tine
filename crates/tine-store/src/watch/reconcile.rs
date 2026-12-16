@@ -766,7 +766,7 @@ impl Core {
 mod tests {
     use super::*;
     use crate::transaction::WriteEngine;
-    use tine_names::{PageKind, Request};
+    use tine_names::PageKind;
 
     #[cfg(unix)]
     fn unreadable_without_a_page_entry(exact_notification: bool, repair: bool) {
@@ -1168,12 +1168,15 @@ mod tests {
                     .0;
                 let live = store.whole_graph().unwrap();
                 let cold = fresh.whole_graph_reconciled().unwrap();
-                let claim = |view: &crate::WholeGraph, name: &str| match view
-                    .resolve(Request::legacy(name, PageKind::Page))
-                {
-                    tine_names::Resolved::Existing { id, others, .. } => (true, id, others),
-                    tine_names::Resolved::Absent { id, .. } => (false, id, Vec::new()),
-                    tine_names::Resolved::Alias { .. } => panic!("unexpected alias"),
+                let claim = |view: &crate::WholeGraph, name: &str| {
+                    let target = view.resolve(&tine_names::persisted_page(name));
+                    if let Some(id) = target.claimant() {
+                        (true, id.clone(), target.alternates().to_vec())
+                    } else if let Some(proposal) = target.proposal() {
+                        (false, proposal.path().clone(), Vec::new())
+                    } else {
+                        panic!("unexpected alias")
+                    }
                 };
                 for name in ["Before", "Delivered", "P0"] {
                     assert_eq!(claim(&live, name), claim(&cold, name), "resolve {name}");
@@ -1362,10 +1365,7 @@ mod tests {
         }
         let view = store.whole_graph().unwrap();
         assert!(
-            matches!(
-                view.resolve(Request::legacy("P0", PageKind::Page)),
-                tine_names::Resolved::Existing { .. }
-            ),
+            (view.resolve(&tine_names::persisted_page("P0"))).is_existing(),
             "a failed file observation must retain its last good page"
         );
         assert!(view
@@ -1794,18 +1794,9 @@ mod tests {
             "saved during observation"
         );
         let graph = store.whole_graph().unwrap();
-        assert!(matches!(
-            graph.resolve(Request::legacy("New", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        ));
-        assert!(matches!(
-            graph.resolve(Request::legacy("P1", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
-        assert!(matches!(
-            graph.resolve(Request::legacy("P2", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((graph.resolve(&tine_names::persisted_page("New"))).is_existing());
+        assert!((graph.resolve(&tine_names::persisted_page("P1"))).is_absent());
+        assert!((graph.resolve(&tine_names::persisted_page("P2"))).is_absent());
         store.close();
     }
 
@@ -1823,13 +1814,11 @@ mod tests {
             store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
             "delivered content"
         );
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("P2", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("P2")))
+        .is_absent());
         store.close();
     }
 }

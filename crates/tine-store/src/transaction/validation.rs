@@ -34,7 +34,10 @@ impl TitleIndexes {
             let mut index = HashMap::new();
             for (at, (from, to)) in map.0.iter().enumerate() {
                 index
-                    .entry((tine_names::page_key(from), tine_names::page_key(to)))
+                    .entry((
+                        tine_names::page_key(from).into_string(),
+                        tine_names::page_key(to).into_string(),
+                    ))
                     .or_insert(at);
             }
             index
@@ -42,8 +45,8 @@ impl TitleIndexes {
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::rename_title_probes(1);
         let at = index.get(&(
-            tine_names::page_key(title),
-            tine_names::page_key(destination),
+            tine_names::page_key(title).into_string(),
+            tine_names::page_key(destination).into_string(),
         ))?;
         Some(&map.0[*at].1)
     }
@@ -83,7 +86,7 @@ pub(super) fn title_identity(
         let keyed = titles.links.entry(Arc::as_ptr(map)).or_insert_with(|| {
             map.0
                 .iter()
-                .map(|(a, b)| (tine_names::page_key(a), b.clone()))
+                .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
                 .collect()
         });
         let expected = tine_core::refs::renamed_site_name(&title, keyed, Some(days));
@@ -112,7 +115,7 @@ fn rewrite_proposal(
     let keyed = |pairs: &[(String, String)]| {
         pairs
             .iter()
-            .map(|(a, b)| (tine_names::page_key(a), b.clone()))
+            .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
             .collect()
     };
     let proposal = tine_core::refs::rename_proposal(text, is_org, &keyed(&map.0), format)

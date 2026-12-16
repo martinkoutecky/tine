@@ -154,7 +154,11 @@ impl BrowserGraph {
         let source = PageSource::View(&self.view);
         wire(
             match day {
-                Some(day) => page_read_wire::get_journal_day(source, tine_store::Day(day)),
+                Some(day) => {
+                    let day = tine_names::Day::from_ordinal(day)
+                        .map_err(|error| js_error(error.to_string()))?;
+                    page_read_wire::get_journal_day(source, day)
+                }
                 None => page_read_wire::get_page_by_path(source, PageId::from(path)),
             }
             .map_err(|error| js_error(format!("{error:?}")))?,

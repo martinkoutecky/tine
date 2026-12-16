@@ -1,5 +1,5 @@
 use super::super::{apply_refused, page_turn, write_page_in_turn, Flushed, TURN_WAIT};
-use crate::pages::{delete_named_page, host_deleted, rename_named_page};
+use crate::pages::{host_deleted, remove_named_page, rename_named_page};
 use crate::verbs::{Binding, Log};
 use crate::wire::ErrorBody;
 use serde_json::{json, Value};
@@ -92,7 +92,7 @@ fn window_unsaved_refuses_a_block_write_before_planning() {
 #[test]
 fn window_unsaved_refuses_a_page_delete() {
     let slot = UnsavedWindow::new();
-    let error = delete_named_page(&slot, &json!({"name":"a","yes":true})).unwrap_err();
+    let error = remove_named_page(&slot, &json!({"name":"a","yes":true})).unwrap_err();
     slot.assert_page_kept();
     assert_refusal(
         error,

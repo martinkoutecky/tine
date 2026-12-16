@@ -491,7 +491,7 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
             &|| {},
         )
         .unwrap();
-        assert!(first.single(&store).unwrap().is_none());
+        assert!(first.single_target(&store).unwrap().is_none());
         multi_rename(
             &store,
             host,
@@ -965,7 +965,7 @@ fn a_hosted_rename_routes_by_the_plan_shape() {
             &|| {},
         )
         .unwrap();
-        let single = plan.single(&store).unwrap();
+        let single = plan.single_target(&store).unwrap();
         let single = single.map(|source| source.as_str().to_owned());
         (single, plan.input())
     };

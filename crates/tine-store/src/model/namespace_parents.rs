@@ -46,7 +46,7 @@ use std::collections::BTreeMap;
 pub(crate) fn parent_prefixes(name: &str) -> impl Iterator<Item = (&str, String)> {
     tine_core::refs::namespace_refs(name)
         .filter(move |prefix| prefix.len() < name.len())
-        .map(|prefix| (prefix, tine_names::page_key(prefix)))
+        .map(|prefix| (prefix, tine_names::page_key(prefix).into_string()))
         .filter(|(_, key)| !key.is_empty())
 }
 

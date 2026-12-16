@@ -159,7 +159,7 @@ impl BlockProjection {
     /// Whether this block references page `name` under page-name normalization.
     #[cfg(any(test, feature = "test-faults"))]
     pub fn refs_contains(&self, name: &str) -> bool {
-        self.refs_contains_norm(&tine_base::key_fold::page_key(name))
+        self.refs_contains_norm(tine_base::key_fold::page_key(name).as_str())
     }
 
     /// Like [`Self::refs_contains`] but takes an already folded

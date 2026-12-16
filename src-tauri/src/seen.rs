@@ -105,7 +105,12 @@ pub(crate) fn page_gone(
         paths.iter().map(|p| Some(*p)).collect()
     };
     for path in paths {
-        if let Err(error) = imp::forget_page(&data, &slot.root_key, key.as_deref(), path) {
+        if let Err(error) = imp::forget_page(
+            &data,
+            &slot.root_key,
+            key.as_ref().map(tine_names::PageKey::as_str),
+            path,
+        ) {
             crate::debug::diag_private("seen-forget-page", error);
         }
     }

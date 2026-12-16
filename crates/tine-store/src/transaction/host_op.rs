@@ -72,7 +72,7 @@ pub struct HostOp {
     /// Hand-built operations use an empty vector and the raw-create checks.
     pub(crate) creation_checks: Vec<(PageId, Option<String>, Option<tine_names::FileId>)>,
     /// The new file and selected ordinal, guarded by the calendar's creation check.
-    pub journal_create: Option<(PageId, crate::Day)>,
+    pub journal_create: Option<(PageId, tine_names::Day)>,
     /// The planner's view (`Transaction::expect_view`, B2): admitted only
     /// while no publication or config delivery has happened since, else the
     /// feature replans (in-scope scenario: a sync service or an external

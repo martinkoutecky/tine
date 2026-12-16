@@ -54,7 +54,7 @@ use tine_core::model::{
 use tine_core::query::AdvancedResult;
 use tine_core::query::{QueryExportBatch, QueryExportSpec};
 use tine_core::query_plan::QueryExecution;
-use tine_names::{FileId, NameOwners, PageEntry, PageId, PageKind, Request, Resolved};
+use tine_names::{Address, Claims, Day, DayIndex, FileId, PageEntry, PageId, PageKind};
 
 use crate::model::{persistent::EntryList, CheckedOpenError, Graph, ReadSnapshot};
 
@@ -105,7 +105,7 @@ pub struct Store {
     writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     config_state: Arc<RwLock<ConfigState>>,
-    journal_ids: Arc<Mutex<JournalIds>>,
+    journal_ids: Arc<Mutex<DayIndex>>,
     pub(crate) changes: Arc<ChangeFeed>,
     pub(crate) watch: crate::watch::WatchHandle,
     #[cfg(any(test, feature = "test-faults"))]
@@ -355,7 +355,7 @@ pub(crate) struct ChangeFeed {
     graph: Arc<Graph>,
     /// Where a publication that cannot capture reports the graph failed.
     load: Arc<LoadState>,
-    journal_ids: Arc<Mutex<JournalIds>>,
+    journal_ids: Arc<Mutex<DayIndex>>,
     config: Arc<RwLock<ConfigState>>,
     snapshot: RwLock<Option<Arc<Snapshot>>>,
     /// Why live notifications are refused right now (`None` while watching or
@@ -387,7 +387,7 @@ struct Snapshot {
     config: ConfigState,
     journal_format: Arc<JournalFormat>,
     list: Arc<EntryList>,
-    names: tine_names::NameClaims,
+    names: Claims,
     names_sequence: u64,
     from_checkpoint: bool,
     answers: Answers,
@@ -412,7 +412,7 @@ mod diagnostics;
 pub(crate) mod faults;
 mod first_view;
 mod page_metrics;
-pub(crate) use first_view::{contain_index_publication, journal_ids_from_entries, JournalIds};
+pub(crate) use first_view::contain_index_publication;
 #[cfg(test)]
 mod fold_save_tests;
 mod inventory;
@@ -496,7 +496,7 @@ impl ChangeFeed {
         graph: Arc<Graph>,
         load: Arc<LoadState>,
         config: Arc<RwLock<ConfigState>>,
-        journal_ids: Arc<Mutex<JournalIds>>,
+        journal_ids: Arc<Mutex<DayIndex>>,
     ) -> Self {
         Self {
             unlinked_targets: Default::default(),
@@ -924,7 +924,7 @@ impl Store {
         graph.install_live_config();
         let writer = Arc::new(Mutex::new(()));
         let load = Arc::new(LoadState::new(LoadStatus::Ready));
-        let journal_ids = Arc::new(Mutex::new(journal_ids_from_entries(
+        let journal_ids = Arc::new(Mutex::new(DayIndex::from_entries(
             &graph.current_config().journals_dir,
             graph.list_pages_shared().as_ref(),
         )));
@@ -1172,7 +1172,7 @@ impl Store {
                 })?;
         graph.install_live_config();
         let journals = graph.scan_journal_names();
-        let journal_ids = JournalIds::from_listing(&graph.current_config().journals_dir, &journals);
+        let journal_ids = DayIndex::from_listing(&graph.current_config().journals_dir, &journals);
         let problem = graph.config_read_problem.clone();
         let mut config = ConfigState::of(&graph, Arc::new(graph.config.clone()), problem);
         config.source = graph.config_source.take();
@@ -1522,63 +1522,25 @@ impl Store {
         self.load.closed.load(Ordering::Acquire)
     }
 
-    /// Return a cached physical journal id or propose a configured path (directory,
-    /// filename format, preferred extension). The day index covers accessible files
-    /// before open and refreshes before relevant publications: direct reads/writes,
-    /// transactions, restore, watcher and refresh. With `active_only = false`,
-    /// cost O(format + path bytes), with no parse or disk read.
-    /// Unreadable subtrees or unobserved external creations
-    /// can yield a duplicate-day proposal. It does not indicate existence: `page(id)`
-    /// may return `NotFound`. Invalid `Day` is not rejected and may yield nonsense.
-    /// Use guarded `CreateNew` saves; handle conflicts, twins, I/O and target-safety
-    /// refusals, including unreadable destination directories.
-    /// `active_only` selects the day's opening claimant in any directory (a
-    /// date-named pages file is the day, D-20261111-CMR14 CM-DAYFILE). False
-    /// retains the day index for guarded mutations and exact-file inspection.
-    /// Active lookup uses the published
-    /// names, or the live preamble index before a view exists (one O(P) discovery
-    /// per invalidation, then indexed lookups); it never reads journal bodies.
-    pub fn journal_id(&self, day: Day, active_only: bool) -> PageId {
-        let date = JournalDate::from_ordinal(day.0);
-        if active_only {
-            let title = self.graph.current_journal_format().title(date);
-            // The day's claimants in any directory, in the one claimant order
-            // (CM SPEC §§2.1–2.2), filtered by day for shared short-year
-            // titles. The lookup also works
-            // before Ready and after a contained load failure, without
-            // waiting or reading journal bodies.
-            if let Some(entry) = self.indexed_claimant(&title, PageKind::Journal, Some(day)) {
-                return PageId::from(self.graph.rel_path(&entry.path));
-            }
-        }
+    /// The physical journal file or proposed path for `day` (directory,
+    /// filename format, preferred extension). Cost O(format + path bytes), no I/O.
+    pub fn day_file_or_proposal(&self, day: Day) -> PageId {
         if let Some(id) = self.indexed_journal_file(day) {
             return id;
         }
-        tine_names::proposed_day_file(
+        tine_names::propose(
             &self.graph.current_config(),
             &self.graph.current_journal_format(),
-            date,
+            tine_names::ProposalOp::Day(day),
         )
+        .into_path()
     }
+
     /// Every day the day index holds a file for, in any directory (a
-    /// date-named pages file is its day, CM SPEC §2.1), unordered. The index
-    /// [`Self::journal_id`] reads with `active_only = false`. O(D) for D
-    /// indexed days (one copy of the keys), no I/O.
-    ///
-    /// The journals feed's first page needs it because that page is served
-    /// before the first view exists and without waiting for it
-    /// (`feed_page_through` with references off): the journals-directory
-    /// listing it walks cannot see a day a pages file holds, and
-    /// `InventoryScope::JournalFilesBefore` / the indexed feed window answer
-    /// only from a view (`WholeGraph`). Later scroll steps use that window.
+    /// date-named pages file is its day, CM SPEC §2.1), unordered. O(D) for D
+    /// indexed days, no I/O.
     pub fn journal_days(&self) -> Vec<Day> {
-        self.journal_ids
-            .lock()
-            .unwrap()
-            .by_day()
-            .keys()
-            .copied()
-            .collect()
+        self.journal_ids.lock().unwrap().days().collect()
     }
     /// Count entries and bytes by kind in graph trash. `scan_area(Area::Trash)`
     /// can list files and `move_file` can move one to a live area with a guard,
@@ -1967,7 +1929,7 @@ impl Store {
                                                     .current_journal_format()
                                                     .parse_stem(stem)
                                             })
-                                            .map(|date| Day(date.ordinal_key()))
+                                            .map(Day::from_date)
                                     } else {
                                         None
                                     },
@@ -2043,9 +2005,27 @@ impl Store {
     /// A hit that still resolves absent and whose canonical title CM leaves
     /// unclaimed (an owner before its first publication, an unreadable file)
     /// answers with its own read or read error, never an empty day.
-    pub fn page_named(&self, request: Request<'_>) -> Result<Option<PageRead>, StoreError> {
+    pub fn page_named(&self, address: &Address<'_>) -> Result<Option<PageRead>, StoreError> {
+        let probe_listing = || -> Result<(Option<PageRead>, bool), StoreError> {
+            let format = self.graph.current_journal_format();
+            let config = || self.graph.current_config();
+            let discover = |name: &str, kind: PageKind| self.graph.find_claimants(name, kind);
+            let provisional = tine_names::Listing::new(&format, &config, &discover).probe(address);
+            let read = match provisional.file() {
+                Some(id) => match self.page(id) {
+                    Ok(read) => Some(read),
+                    Err(StoreError::NotFound(_)) => None,
+                    Err(error) => return Err(error),
+                },
+                None => None,
+            };
+            Ok((
+                read,
+                provisional.asks_journal() && !provisional.is_inconclusive(),
+            ))
+        };
         if matches!(*self.load.status.lock().unwrap(), LoadStatus::Loading) {
-            let (read, journal) = self.page_named_from_files(request)?;
+            let (read, journal) = probe_listing()?;
             // Journal/date-page fallback claimants are files only (BqbeQ);
             // a served checkpoint answers an unclaimed day itself.
             if read.is_some() || (journal && self.first_view_pending()) {
@@ -2057,16 +2037,16 @@ impl Store {
         let id = loop {
             let view = match self.whole_graph() {
                 Ok(view) => view,
-                Err(LoadError::Failed { .. }) => return Ok(self.page_named_from_files(request)?.0),
+                Err(LoadError::Failed { .. }) => return Ok(probe_listing()?.0),
                 Err(LoadError::Closed) => return Err(StoreError::Closed),
             };
-            let target = view.names().resolve(request);
+            let target = view.names().resolve(address);
             if let Some(id) = target.file() {
                 break id.clone();
             }
             if let Some(unindexed) = target.unindexed_day().filter(|_| !looked) {
                 looked = true;
-                day = self.reconcile_unindexed_day(unindexed, &view)?;
+                day = self.reconcile_unindexed_day(unindexed.date(), &view)?;
                 if day.is_some() {
                     continue;
                 }
@@ -2215,13 +2195,6 @@ pub struct Listing {
     /// name means directory iteration failed before an entry name was available.
     pub unreadable: Vec<(String, IoError)>,
 }
-
-/// Journal day encoded as a `yyyymmdd` integer. Construct it from
-/// `JournalDate::ordinal_key()` and recover the date with
-/// `JournalDate::from_ordinal(day.0)`. The public constructor does not validate
-/// dates; pass a real calendar day to `Store::journal_id`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct Day(pub i64);
 
 /// Failure to identify or read a graph file.
 #[derive(Debug)]
@@ -2808,7 +2781,7 @@ impl WholeGraph {
     pub fn explicit_referrers(&self, names: &[String]) -> Vec<PageId> {
         let keys: Vec<String> = names
             .iter()
-            .map(|name| tine_names::page_key(name))
+            .map(|name| tine_names::page_key(name).into_string())
             .collect();
         // Mutation discovery includes inactive twins: their physical sites
         // must still be rewritten and checked even though they supply no meaning.
@@ -3247,7 +3220,7 @@ impl WholeGraph {
         self.graph
             .journal_content_days()
             .into_iter()
-            .map(Day)
+            .filter_map(|ord| Day::from_ordinal(ord).ok())
             .collect()
     }
 }
@@ -3481,44 +3454,43 @@ mod rev5_tests {
                 .filter(|(alias, _, _)| tine_core::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
-            match view.resolve(Request::legacy(name, PageKind::Page)) {
-                Resolved::Alias { owners, .. } => {
-                    assert_eq!(owners, legacy, "alias owners for {name}")
-                }
-                Resolved::Absent { .. } => assert!(legacy.is_empty(), "lost alias for {name}"),
-                Resolved::Existing { .. } => assert!(
+            let resolved = view.resolve(&tine_names::persisted_page(name));
+            if resolved.is_alias() {
+                assert_eq!(
+                    resolved.alias_owners(),
+                    legacy.as_slice(),
+                    "alias owners for {name}"
+                );
+            } else if resolved.is_absent() {
+                assert!(legacy.is_empty(), "lost alias for {name}");
+            } else if resolved.is_existing() {
+                assert!(
                     tine_core::refs::same_page(name, "Café")
                         || name == "Owner A"
                         || name == "Owner B",
                     "unexpected file for {name}"
-                ),
+                );
             }
         }
         for entry in &inventory.0 {
-            let actual = view.resolve(Request::legacy(
-                &entry.name,
-                PageKind::from_journal(entry.is_journal),
-            ));
+            let actual = view.resolve(&if entry.is_journal {
+                tine_names::persisted_journal(&entry.name)
+            } else {
+                tine_names::persisted_page(&entry.name)
+            });
             let target = &entry.target;
-            match (actual, target) {
-                (Resolved::Alias { owners: a, .. }, Resolved::Alias { owners: b, .. }) => {
-                    assert_eq!(&a, b)
-                }
-                (
-                    Resolved::Existing {
-                        id: a, others: aa, ..
-                    },
-                    Resolved::Existing {
-                        id: b, others: bb, ..
-                    },
-                ) => {
-                    assert_eq!(&a, b);
-                    assert_eq!(&aa, bb);
-                }
-                (Resolved::Absent { id: a, .. }, Resolved::Absent { id: b, .. }) => {
-                    assert_eq!(&a, b)
-                }
-                _ => panic!("inventory differs from resolve for {}", entry.name),
+            if actual.is_alias() && target.is_alias() {
+                assert_eq!(actual.alias_owners(), target.alias_owners());
+            } else if actual.is_existing() && target.is_existing() {
+                assert_eq!(actual.claimant(), target.claimant());
+                assert_eq!(actual.alternates(), target.alternates());
+            } else if actual.is_absent() && target.is_absent() {
+                assert_eq!(
+                    actual.proposal().map(|p| p.path()),
+                    target.proposal().map(|p| p.path())
+                );
+            } else {
+                panic!("inventory differs from resolve for {}", entry.name);
             }
         }
         store.close();
@@ -3632,7 +3604,7 @@ mod rev5_tests {
         let read = store.page(&id).unwrap();
         assert!(read.doc.blocks[0].raw.contains("changed outside"));
         assert!(store
-            .page_named(Request::legacy("A", PageKind::Page))
+            .page_named(&tine_names::persisted_page("A"))
             .unwrap()
             .is_some());
         assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
@@ -3920,10 +3892,7 @@ mod rev5_tests {
             .pages
             .iter()
             .any(|page| page.name == "Meta"));
-        assert!(matches!(
-            view.resolve(Request::legacy("Meta", PageKind::Page)),
-            Resolved::Existing { .. }
-        ));
+        assert!((view.resolve(&tine_names::persisted_page("Meta"))).is_existing());
         assert!(view
             .inventory(crate::InventoryScope::All)
             .0
@@ -3981,13 +3950,11 @@ mod rev5_tests {
                 crate::Content::Bytes(b"- initial word\n".to_vec()),
             );
             host_writer.apply(create.plan().unwrap()).unwrap();
-            assert!(matches!(
-                store
-                    .whole_graph()
-                    .unwrap()
-                    .resolve(Request::legacy("A", PageKind::Page)),
-                Resolved::Existing { .. }
-            ));
+            assert!((store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page("A")))
+            .is_existing());
 
             let read = store.page(&a).unwrap();
             let mut doc = read.doc;
@@ -4020,14 +3987,8 @@ mod rev5_tests {
             );
             host_writer.apply(moving.plan().unwrap()).unwrap();
             let moved = store.whole_graph().unwrap();
-            assert!(matches!(
-                moved.resolve(Request::legacy("B", PageKind::Page)),
-                Resolved::Existing { .. }
-            ));
-            assert!(!matches!(
-                moved.resolve(Request::legacy("A", PageKind::Page)),
-                Resolved::Existing { .. }
-            ));
+            assert!((moved.resolve(&tine_names::persisted_page("B"))).is_existing());
+            assert!(!(moved.resolve(&tine_names::persisted_page("A"))).is_existing());
 
             // A restore runs with the host stopped (`binding.rs`, §7 step 4).
             drop(host_writer);
@@ -4045,14 +4006,8 @@ mod rev5_tests {
                 )
                 .unwrap();
             let restored = store.whole_graph().unwrap();
-            assert!(matches!(
-                restored.resolve(Request::legacy("C", PageKind::Page)),
-                Resolved::Existing { .. }
-            ));
-            assert!(!matches!(
-                restored.resolve(Request::legacy("B", PageKind::Page)),
-                Resolved::Existing { .. }
-            ));
+            assert!((restored.resolve(&tine_names::persisted_page("C"))).is_existing());
+            assert!(!(restored.resolve(&tine_names::persisted_page("B"))).is_existing());
             assert!(restored.corpus(None, false).pages.iter().any(|page| {
                 page.name == "C" && page.document.roots[0].raw().contains("restored word")
             }));
@@ -4561,13 +4516,11 @@ mod rev5_tests {
             .0
             .iter()
             .any(|entry| entry.name == "Present"));
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("Present", PageKind::Page)),
-            Resolved::Existing { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("Present")))
+        .is_existing());
         store.close();
         drop(store);
         fs::remove_dir_all(root).unwrap();
@@ -4843,7 +4796,9 @@ mod rev5_tests {
                 let acquired = reader_store.whole_graph().unwrap();
                 let result = (
                     reader_view.backlinks("Target").unwrap().len(),
-                    acquired.resolve(Request::legacy("Source", PageKind::Page)),
+                    acquired
+                        .resolve(&tine_names::persisted_page("Source"))
+                        .into_owned(),
                 );
                 send.send(result).unwrap();
             });
@@ -4854,7 +4809,7 @@ mod rev5_tests {
             reader.join().unwrap();
             let (count, resolved) = result.expect("reader blocked behind writer publication");
             assert_eq!(count, 1);
-            assert!(matches!(resolved, Resolved::Existing { .. }));
+            assert!((resolved).is_existing());
         }
         store.close();
         fs::remove_dir_all(root).unwrap();
@@ -4988,7 +4943,7 @@ mod rev5_tests {
                     let page_count = view.corpus(None, false).pages.len();
                     let _ = view.backlinks("Target").unwrap();
                     let _ = view.query("[[Target]]", QueryDialect::Simple).unwrap();
-                    let _ = view.resolve(Request::legacy("External", PageKind::Page));
+                    let _ = view.resolve(&tine_names::persisted_page("External"));
                     let _ = view.inventory(crate::InventoryScope::All);
                     assert_eq!(view.rev(), rev);
                     assert_eq!(view.corpus(None, false).pages.len(), page_count);
@@ -5047,10 +5002,17 @@ mod rev5_tests {
             QueryResult::Simple(rows) => format!("{rows:?}"),
             QueryResult::Advanced(rows) => format!("{rows:?}"),
         };
-        let resolved = |name| match view.resolve(Request::legacy(name, PageKind::Page)) {
-            Resolved::Existing { id, others, .. } => format!("existing:{id:?}:{others:?}"),
-            Resolved::Alias { owners, .. } => format!("alias:{owners:?}"),
-            Resolved::Absent { id, .. } => format!("absent:{id:?}"),
+        let resolved = |name| {
+            let target = view.resolve(&tine_names::persisted_page(name));
+            if let Some(id) = target.claimant() {
+                format!("existing:{id:?}:{:?}", target.alternates())
+            } else if target.is_alias() {
+                format!("alias:{:?}", target.alias_owners())
+            } else if let Some(proposal) = target.proposal() {
+                format!("absent:{:?}", proposal.path())
+            } else {
+                "none".to_owned()
+            }
         };
         let mut assets: Vec<_> = view.referenced_assets().iter().cloned().collect();
         assets.sort();
@@ -5193,10 +5155,7 @@ mod rev5_tests {
         let old_corpus = old.corpus(None, false).pages.len();
         let old_backlinks = old.backlinks("Target").unwrap().len();
         let old_inventory = old.inventory(crate::InventoryScope::All).0.len();
-        assert!(matches!(
-            old.resolve(Request::legacy("Added", PageKind::Page)),
-            Resolved::Absent { .. }
-        ));
+        assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
 
         let source = PageId::from("pages/Source.md");
         let read = store.page(&source).unwrap();
@@ -5263,18 +5222,9 @@ mod rev5_tests {
             old.inventory(crate::InventoryScope::All).0.len(),
             old_inventory
         );
-        assert!(matches!(
-            old.resolve(Request::legacy("Added", PageKind::Page)),
-            Resolved::Absent { .. }
-        ));
-        assert!(matches!(
-            fresh.resolve(Request::legacy("Added", PageKind::Page)),
-            Resolved::Existing { .. }
-        ));
-        assert!(matches!(
-            fresh.resolve(Request::legacy("New Alias", PageKind::Page)),
-            Resolved::Alias { .. }
-        ));
+        assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
+        assert!((fresh.resolve(&tine_names::persisted_page("Added"))).is_existing());
+        assert!((fresh.resolve(&tine_names::persisted_page("New Alias"))).is_alias());
         assert_eq!(view_answers(&old), original_answers);
         let fresh_answers = view_answers(&fresh);
         store.close();

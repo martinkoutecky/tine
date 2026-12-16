@@ -10,7 +10,7 @@ use tine_text::block_regions::{self, Edit};
 
 use crate::claimants::journal_write_page;
 use crate::handles::{block_at, block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{internal, journal_day, parse, whole_graph, Binding, Diag, Log};
+use crate::verbs::{internal, parse, parse_journal_day, whole_graph, Binding, Diag, Log};
 use crate::wire::ErrorBody;
 use crate::write::{
     creation_turn, handle_page, outline_refused, page_turn, refused, store_refused,
@@ -77,7 +77,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         let (named, held) = creation_turn(slot, &graph, name)?;
         (crate::claimants::write_target(named, name)?, held)
     } else {
-        let day = journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
+        let day = parse_journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
         (journal_write_page(slot, &graph, day)?, None)
     };
     drop(graph);

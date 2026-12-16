@@ -19,34 +19,17 @@ pub fn same_page(a: &str, b: &str) -> bool {
 /// Historical name for the page-identity fold used throughout ref extraction;
 /// identical to [`page_key`] (kept so existing ref code reads naturally).
 pub fn normalize(name: &str) -> String {
-    page_key(name)
+    page_key(name).into_string()
 }
 
-/// Whether `name` is a namespace name: OG `text.cljs namespace-page?`
-/// (`deps/graph-parser/src/logseq/graph_parser/text.cljs:79`, logseq/logseq
-/// 6e7afa8eb). It contains `/`, does not start with `./` or `../`, and is not a
-/// URL (`util.cljs url?`: `new URL(s)` parses and its origin is not `"null"`,
-/// which holds for `http`, `https`, `ws`, `wss`, `ftp` and a `blob:` of one of
-/// them, not for `mailto:`, `file:` or an unknown scheme). Every consumer of
-/// "which namespace pages does this name give" asks this, through
-/// [`namespace_refs`]: a page's namespace parents, Linked References' namespace
-/// closure, the queries' namespace closure; and directly the rename's moved
-/// subtree and own-child guard (model round 10, S15) and the inventory wire's
-/// `not_namespace` flag the namespace views read. The URL parse runs only for
-/// a name with both `/` and `:`.
+/// Whether `name` is a namespace name (delegates to [`tine_names::is_namespace_name`]).
 pub fn is_namespace_name(name: &str) -> bool {
-    name.contains('/')
-        && !name.starts_with("../")
-        && !name.starts_with("./")
-        && !url_has_origin(name)
+    tine_names::is_namespace_name(name)
 }
 
-/// OG `gp-util/url?` (`util.cljs:82`): `name` parses as a WHATWG URL whose
-/// origin is not opaque (`"null"`). Only [`is_namespace_name`] asks it (and the
-/// conformance harness, which hands it to the model as `urlHasOrigin`). Cheap
-/// for a name without `:` (no parse).
+/// OG `gp-util/url?` (delegates to [`tine_names::url_has_origin`]).
 pub fn url_has_origin(name: &str) -> bool {
-    name.contains(':') && url::Url::parse(name).is_ok_and(|parsed| parsed.origin().is_tuple())
+    tine_names::url_has_origin(name)
 }
 
 /// OG's page-reference closure: the name and each nonempty namespace ancestor
@@ -55,10 +38,7 @@ pub fn url_has_origin(name: &str) -> bool {
 /// identity before comparing. Work and output depend only on this name, never
 /// on graph size.
 pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
-    let prefixes = if is_namespace_name(name) { name } else { "" };
-    prefixes
-        .match_indices('/')
-        .map(move |(at, _)| &name[..at])
+    tine_names::ancestors(name)
         .chain(std::iter::once(name))
         .filter(|name| !name.is_empty())
 }
@@ -147,12 +127,12 @@ fn renamed_page_destination<'a, V: AsRef<str>>(
     name: &str,
     pages: &'a std::collections::HashMap<String, V>,
 ) -> Option<(&'a str, usize)> {
-    if let Some(to) = pages.get(&page_key(name)) {
+    if let Some(to) = pages.get(page_key(name).as_str()) {
         return Some((to.as_ref(), name.len()));
     }
     namespace_refs(name)
         .filter(|prefix| prefix.len() < name.len())
-        .filter_map(|prefix| pages.get(&page_key(prefix)).map(|to| (prefix, to)))
+        .filter_map(|prefix| pages.get(page_key(prefix).as_str()).map(|to| (prefix, to)))
         .last()
         .map(|(prefix, to)| (to.as_ref(), prefix.len()))
 }
@@ -712,10 +692,10 @@ mod tests {
                                                   // (moved from tine-search `identity_fold`, deleted as a second key).
         assert_ne!(page_key("Ｔｉｎｅ"), page_key("Tine"));
         // normalize is the same fold as page_key (single source).
-        assert_eq!(normalize("Über"), page_key("Über"));
+        assert_eq!(normalize("Über"), page_key("Über").as_str());
         // `str::to_lowercase` applies Unicode's contextual final-sigma rule.
         // The frontend navigation key mirrors this exact result.
-        assert_eq!(page_key(" ΟΣ "), "ος");
+        assert_eq!(page_key(" ΟΣ ").as_str(), "ος");
     }
 
     #[test]

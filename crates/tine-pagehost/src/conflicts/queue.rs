@@ -3,7 +3,6 @@
 //! graph and refreshed per published change. Split from `conflicts.rs`.
 
 use std::io;
-use tine_names::Request;
 use tine_store::io_error::store_error;
 
 use crate::concord_queue::{
@@ -32,7 +31,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
     let config = store.config();
     let journals = &config.journals_dir;
     let mut view = None;
-    for (day_name, day) in crate::journals::journal_conflict_days(store)? {
+    for (day_val, day) in crate::journals::journal_conflict_days(store)? {
         // A file outside the journals directory can claim this day too
         // (CM-DAYFILE). Its complete bucket is listed as a name conflict
         // instead ([`name_objects`]); only all-journals days are folded here.
@@ -44,13 +43,10 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
                     .map_err(|error| io::Error::other(format!("{error:?}")))?,
             ),
         };
-        // Resolve an identifying spelling of the day. A short-year title
-        // can read back as a different century.
-        if let tine_names::Resolved::Existing { id, others, .. } =
-            view.resolve(Request::legacy(&day_name, PageKind::Journal))
-        {
-            if std::iter::once(&id)
-                .chain(&others)
+        let target = view.resolve(&tine_names::day(day_val));
+        if let Some(id) = target.claimant() {
+            if std::iter::once(id)
+                .chain(target.alternates().iter())
                 .any(|id| !tine_config::layout::contains(journals, id.as_str()))
             {
                 continue;
@@ -274,15 +270,16 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
     let mut buckets = std::collections::BTreeMap::<String, Vec<_>>::new();
     for entry in &inventory.0 {
         buckets
-            .entry(tine_names::page_key(&entry.name))
+            .entry(tine_names::page_key(&entry.name).into_string())
             .or_default()
             .push(entry);
     }
     fn file(entry: &tine_store::InventoryEntry) -> &str {
-        match &entry.target {
-            tine_names::Resolved::Existing { id, .. } => id.as_str(),
-            _ => unreachable!("physical conflict inventory contains file targets"),
-        }
+        entry
+            .target
+            .claimant()
+            .expect("physical conflict inventory contains file targets")
+            .as_str()
     }
     Ok(buckets
         .into_values()

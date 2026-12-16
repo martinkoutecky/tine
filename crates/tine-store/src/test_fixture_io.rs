@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tine_names::PageKind;
-use tine_names::Request;
 use tine_store::{PageHost, PageOperation, Store};
 
 pub(crate) fn atomic_write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
@@ -73,16 +72,16 @@ pub(crate) fn delete(
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        let file = match store
+        let address = match kind {
+            PageKind::Page => tine_names::persisted_page(name),
+            PageKind::Journal => tine_names::persisted_journal(name),
+        };
+        let file = store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy(name, kind))
-        {
-            tine_names::Resolved::Existing { id, .. } => {
-                Some(store.path_for_os_handoff(&id.file(), false).unwrap())
-            }
-            _ => None,
-        };
+            .resolve(&address)
+            .claimant()
+            .map(|id| store.path_for_os_handoff(&id.file(), false).unwrap());
         let operation =
             tine_ops::pages::delete_page_expected(store, host, session, name, kind, expected_path)?;
         // Finding B: `Applied` once the deletion's own save published it;

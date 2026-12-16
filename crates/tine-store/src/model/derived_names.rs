@@ -74,18 +74,18 @@ impl Inventory {
 }
 
 impl Graph {
-    /// The claimant index's answer for `key` at cache generation `gen`, if
+    /// The claimant index's answer for `(name, kind)` at cache generation `gen`, if
     /// it has one; `None` means only a walk can answer.
     pub(in crate::model) fn cached_claimants(
         &self,
-        key: &(PageKind, String),
+        name: &str,
+        kind: PageKind,
         gen: u64,
     ) -> Option<Vec<PageEntry>> {
         let cache = self.derived.find_entry_cache.read().unwrap();
         let (g, index) = cache.as_ref()?;
-        let claimed = claimant_key(key);
-        (*g == gen && (index.has_kind(key.0) || index.entries.contains_key(&claimed)))
-            .then(|| index.entries.get(&claimed).cloned().unwrap_or_default())
+        (*g == gen && (index.has_kind(kind) || index.entries.has_discovered_bucket(name, kind)))
+            .then(|| index.entries.discovered_claimants(name, kind))
     }
 
     #[cfg(test)]
@@ -313,7 +313,8 @@ impl Graph {
             // A duplicate-day journal (canonical + leftover title-named file)
             // shows once in quick-switch and All Pages: both resolve to one page.
             let entries = Arc::new(EntryList::from(
-                dedup_journal_days(&self.current_config().journals_dir, entries.0).as_slice(),
+                tine_names::DayIndex::dedup_entries(&self.current_config().journals_dir, entries.0)
+                    .as_slice(),
             ));
             let installed = self.install_names(stamp, None, failures, |_| {
                 *self.derived.page_list_cache.write().unwrap() =
@@ -326,19 +327,14 @@ impl Graph {
     }
 
     pub(crate) fn find_claimants(&self, name: &str, kind: PageKind) -> Vec<PageEntry> {
-        let key = (kind, tine_names::page_key(name));
         loop {
             let stamp = self.name_stamp();
             let gen = stamp.0;
-            if let Some(found) = self.cached_claimants(&key, gen) {
+            if let Some(found) = self.cached_claimants(name, kind, gen) {
                 return found;
             }
             let (listed, failures) = self.walk_names(Some(kind));
             let journals_dir = self.current_config().journals_dir.clone();
-            let mut built = FindEntryIndex::new();
-            built.entries = Arc::new(page_claimants(&journals_dir, &listed.0));
-            built.mark_kind_loaded(kind);
-            let key = claimant_key(&key);
             let (format, config) = (self.current_journal_format(), self.current_config());
             // The rows a listing of `kind` replaces: every row of that kind,
             // except a day only a `title::` names, which a journal-kind
@@ -357,42 +353,21 @@ impl Graph {
                 match guard.as_mut() {
                     Some((g, index)) if *g == gen => {
                         if !index.has_kind(kind) {
-                            let journal = kind == PageKind::Journal;
-                            let entries = Arc::make_mut(&mut index.entries);
-                            let stale: Vec<_> = (entries.iter())
-                                .filter(|((loaded, _), _)| *loaded == journal)
-                                .map(|(key, _)| key.clone())
-                                .collect();
-                            for key in stale {
-                                let mut kept = entries.get(&key).cloned().unwrap_or_default();
-                                entries.remove(&key);
-                                kept.retain(|row| !replaced(row));
-                                if !kept.is_empty() {
-                                    entries.insert(key, kept);
-                                }
-                            }
-                            for (key, rows) in built.entries.iter() {
-                                let mut rows = rows.clone();
-                                if let Some(kept) = entries.get(key) {
-                                    let fresh: Vec<_> =
-                                        rows.iter().map(|row| row.path.clone()).collect();
-                                    rows.extend(
-                                        kept.iter()
-                                            .filter(|row| !fresh.contains(&row.path))
-                                            .cloned(),
-                                    );
-                                    rows.sort_by(|a, b| {
-                                        compare_page_claimants(&journals_dir, a, b)
-                                    });
-                                }
-                                entries.insert(key.clone(), rows);
-                            }
+                            let merged =
+                                index
+                                    .entries
+                                    .merge_kind(&journals_dir, kind, &listed.0, replaced);
+                            index.entries = Arc::new(merged);
                             index.mark_kind_loaded(kind);
                         }
-                        index.entries.get(&key).cloned().unwrap_or_default()
+                        index.entries.discovered_claimants(name, kind)
                     }
                     _ => {
-                        let found = built.entries.get(&key).cloned().unwrap_or_default();
+                        let mut built = FindEntryIndex::new();
+                        built.entries =
+                            Arc::new(tine_names::PhysicalClaims::build(&journals_dir, &listed.0));
+                        built.mark_kind_loaded(kind);
+                        let found = built.entries.discovered_claimants(name, kind);
                         *guard = Some((gen, built));
                         found
                     }
@@ -432,10 +407,7 @@ impl Graph {
             let Some((g, index)) = cache.as_mut() else {
                 return;
             };
-            let key = claimant_key(&(entry.kind, tine_names::page_key(&entry.name)));
-            let known = (index.entries.get(&key)).is_some_and(|entries| {
-                entries.iter().any(|candidate| candidate.path == entry.path)
-            });
+            let known = index.entries.contains_path(&entry.path);
             if *g != gen
                 || known
                 || !fs::symlink_metadata(&entry.path).is_ok_and(|meta| meta.is_file())
@@ -446,12 +418,11 @@ impl Graph {
                 *cache = None;
                 return;
             }
-            let entries = Arc::make_mut(&mut index.entries);
-            let mut bucket = entries.get(&key).cloned().unwrap_or_default();
-            bucket.push(entry.clone());
-            bucket
-                .sort_by(|a, b| compare_page_claimants(&self.current_config().journals_dir, a, b));
-            entries.insert(key, bucket);
+            let patched = index.entries.patch(
+                &self.current_config().journals_dir,
+                &[(true, entry.clone())],
+            );
+            index.entries = Arc::new(patched);
         });
         if observed.is_none() {
             *self.derived.find_entry_cache.write().unwrap() = None;
@@ -468,7 +439,7 @@ impl Graph {
             let kind = Some(PageKind::Journal);
             let (entries, failures) = self.walk_names(kind);
             let mut index = FindEntryIndex::new();
-            index.entries = Arc::new(page_claimants(
+            index.entries = Arc::new(tine_names::PhysicalClaims::build(
                 &self.current_config().journals_dir,
                 &entries.0,
             ));
@@ -492,12 +463,13 @@ impl Graph {
         Arc<Vec<PageEntry>>,
         HashMap<(PageKind, String), Vec<PageEntry>>,
     ) {
-        let (list, claimants) = self.snapshot_name_roots();
+        let (list, physical) = self.snapshot_name_roots();
+        let (buckets, _) = physical.checkpoint_maps();
         let kind = |journal: bool| match journal {
             true => PageKind::Journal,
             false => PageKind::Page,
         };
-        let claimants = (claimants.iter())
+        let claimants = (buckets.iter())
             .map(|((journal, name), rows)| ((kind(*journal), name.clone()), rows.clone()))
             .collect();
         (list.materialize(), claimants)
@@ -506,14 +478,17 @@ impl Graph {
     /// The page list and the effective-name claimants, from one certified
     /// inventory (R2): the snapshot's roots and the memos hold the same rows.
     /// The capture calls it under the writer.
-    pub(crate) fn snapshot_name_roots(&self) -> (Arc<EntryList>, Arc<ClaimantMap>) {
+    pub(crate) fn snapshot_name_roots(&self) -> (Arc<EntryList>, Arc<tine_names::PhysicalClaims>) {
         loop {
             let stamp = self.name_stamp();
             let (entries, failures) = self.observed_names(stamp.0);
             let config = self.current_config();
-            let claimants = Arc::new(page_claimants(&config.journals_dir, &entries.0));
+            let claimants = Arc::new(tine_names::PhysicalClaims::build(
+                &config.journals_dir,
+                &entries.0,
+            ));
             let list = Arc::new(EntryList::from(
-                dedup_journal_days(&config.journals_dir, entries.0).as_slice(),
+                tine_names::DayIndex::dedup_entries(&config.journals_dir, entries.0).as_slice(),
             ));
             let installed = self.install_names(stamp, None, failures, |cache| {
                 *self.derived.find_entry_cache.write().unwrap() = Some((
@@ -548,7 +523,7 @@ impl Graph {
         &self,
         from: Option<u64>,
         gen: u64,
-        (list, claimants): (&Arc<EntryList>, &Arc<ClaimantMap>),
+        (list, claimants): (&Arc<EntryList>, &Arc<tine_names::PhysicalClaims>),
     ) {
         if self.cache_gen.load(Ordering::Acquire) != gen {
             return;

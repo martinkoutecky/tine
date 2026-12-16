@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 use serde_json::{json, Value};
 use tine_base::format::Format;
@@ -33,7 +33,7 @@ use tine_config::{Config, FileNameFormat};
 use tine_core::model::{page_title_from_preamble, RefGroup};
 use tine_core::query::QueryRows;
 use tine_core::reference_occurrences::visit_reference_targets;
-use tine_names::{decode_page_name, encode_page_name, page_key, PageId, Resolved};
+use tine_names::{decode_page_name, encode_page_name, page_key, PageId};
 use tine_query::ir::ExecutionContext;
 use tine_query::{parse_query_text, QueryDialect};
 use tine_text::doc::{self, DocBlock, Document};
@@ -778,7 +778,7 @@ impl Diff {
         }
     }
     pub fn at_key(mut self, name: &str) -> Self {
-        self.keys.insert(page_key(name));
+        self.keys.insert(page_key(name).into_string());
         self
     }
     pub fn at_block(mut self, block: &BlockId) -> Self {
@@ -1097,18 +1097,22 @@ fn tine_block_ids(view: &WholeGraph) -> BTreeMap<String, BlockId> {
 
 /// The wire form of a resolution (`src-tauri` `ResolvedWire`, the
 /// frontend's `ResolvedPage`).
-fn resolved_wire(r: &Resolved) -> Value {
-    match r {
-        Resolved::Existing { id, others, .. } => json!({
+fn resolved_wire(r: &tine_names::Target<'_>) -> Value {
+    if let Some(id) = r.claimant() {
+        json!({
             "kind": "existing",
             "id": id.as_str(),
-            "others": others.iter().map(|o| o.as_str()).collect::<Vec<_>>(),
-        }),
-        Resolved::Alias { owners, .. } => json!({
+            "others": r.alternates().iter().map(|o| o.as_str()).collect::<Vec<_>>(),
+        })
+    } else if r.is_alias() {
+        json!({
             "kind": "alias",
-            "owners": owners.iter().map(|o| o.as_str()).collect::<Vec<_>>(),
-        }),
-        Resolved::Absent { id, .. } => json!({"kind": "absent", "id": id.as_str()}),
+            "owners": r.alias_owners().iter().map(|o| o.as_str()).collect::<Vec<_>>(),
+        })
+    } else if let Some(proposal) = r.proposal() {
+        json!({"kind": "absent", "id": proposal.path().as_str()})
+    } else {
+        json!(null)
     }
 }
 
@@ -1143,7 +1147,7 @@ pub fn frontend_case(
                 "key": page_key(&e.name),
                 "name": e.name,
                 "is_journal": e.is_journal,
-                "day": e.day.map(|d| d.0),
+                "day": e.day.map(|d| d.ordinal()),
                 "target": resolved_wire(&e.target),
             });
             if let Some(link) = &e.link {
@@ -1164,7 +1168,7 @@ pub fn frontend_case(
             if e.empty_alias {
                 wire["empty_alias"] = json!(true);
             }
-            if matches!(e.target, Resolved::Alias { .. }) {
+            if (e.target).is_alias() {
                 wire["namespace_excluded"] = json!(true);
             }
             // As `inventory_wire::entry_wire` sets it (round 10, S15).
@@ -1190,10 +1194,11 @@ pub fn frontend_case(
         let backend = k::resolved_page(
             view,
             journal,
-            &view.resolve(Request::legacy(
-                &link.name,
-                PageKind::from_journal(link.is_journal),
-            )),
+            &view.resolve(&if link.is_journal {
+                tine_names::persisted_journal(&link.name)
+            } else {
+                tine_names::persisted_page(&link.name)
+            }),
             &link.name,
             link.is_journal,
         );
@@ -1208,14 +1213,14 @@ pub fn frontend_case(
             let j = k::resolved_page(
                 view,
                 journal,
-                &view.resolve(Request::legacy(n, PageKind::Journal)),
+                &view.resolve(&tine_names::persisted_journal(n)),
                 n,
                 true,
             );
             let p = k::resolved_page(
                 view,
                 journal,
-                &view.resolve(Request::legacy(n, PageKind::Page)),
+                &view.resolve(&tine_names::persisted_page(n)),
                 n,
                 false,
             );
@@ -1706,7 +1711,7 @@ pub fn compare_file_names(view: &WholeGraph, spec: &GraphSpec) -> Vec<Diff> {
             else {
                 continue;
             };
-            let decoded = tine_outline::page_filename::reference_target_name(
+            let decoded = tine_text::page_filename::reference_target_name(
                 "file",
                 &value,
                 &label,

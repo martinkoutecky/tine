@@ -278,7 +278,7 @@ impl UnlinkedRegistry {
     pub(super) fn fire_since(&self, generation: u64, summary: &mut ChangeSummary) {
         for target in self.targets.values() {
             if target.added > generation && target.live() {
-                summary.text_to.insert(page_key(&target.name));
+                summary.text_to.insert(page_key(&target.name).into_string());
             }
         }
     }
@@ -418,7 +418,7 @@ fn fileless_changes(
     new: &ReadSnapshot,
     edits: &[(PageEntry, Arc<Document>, Arc<Document>)],
     moved: impl Fn(usize) -> bool,
-) -> Option<Vec<(bool, crate::model::fileless_names::FilelessName)>> {
+) -> Option<Vec<(bool, crate::model::fileless_names::FilelessPage)>> {
     let mut spellings = BTreeSet::new();
     for (i, (entry, before, after)) in edits.iter().enumerate() {
         let moved = moved(i);
@@ -541,7 +541,10 @@ impl Snapshot {
             })
         };
         let fileless_keys = fileless.as_ref().map(|rows| {
-            let mut keys: Vec<_> = rows.iter().map(|(_, row)| page_key(&row.name)).collect();
+            let mut keys: Vec<String> = rows
+                .iter()
+                .map(|(_, row)| page_key(&row.name).into_string())
+                .collect();
             keys.dedup();
             keys
         });
@@ -581,7 +584,7 @@ impl Snapshot {
         // reference queries hold (`ref_classes.rs`), so those plans renew.
         let mut day_keys = Vec::new();
         for (_, entry) in lifecycle.iter().flat_map(|l| &l.names) {
-            let key = page_key(&entry.name);
+            let key = page_key(&entry.name).into_string();
             summary.full |= [&old.graph, &self.graph]
                 .iter()
                 .any(|graph| graph.alias_edges().neighbors(&key).next().is_some());
@@ -687,7 +690,7 @@ impl Snapshot {
             if before == after && !moved(i) {
                 continue;
             }
-            let key = page_key(&entry.name);
+            let key = page_key(&entry.name).into_string();
             summary.pages.insert(key.clone());
             let day = entry.kind == PageKind::Journal;
             // `journals` means journal files (the calendar dots); a fileless
@@ -785,7 +788,7 @@ impl Snapshot {
                     if crate::query::changed_page_affects_unlinked(
                         graph, target, entry, &selected, &header,
                     ) {
-                        summary.text_to.insert(page_key(target));
+                        summary.text_to.insert(page_key(target).into_string());
                     }
                 }
                 for target in crate::query::changed_explicit_reference_names(

@@ -230,7 +230,10 @@ fn resolve_plan_review<'a>(
     let ambiguous = render::ambiguous_source_keys(&graph);
     let mut owners: HashMap<_, Vec<&str>> = HashMap::new();
     for page in &corpus.pages {
-        (owners.entry((page.kind, page_key(&page.name))).or_default()).push(page.id.as_str());
+        (owners
+            .entry((page.kind, page_key(&page.name).into_string()))
+            .or_default())
+        .push(page.id.as_str());
     }
     let mut paths = HashSet::new();
     let anchor = match &result.rows {
@@ -242,10 +245,9 @@ fn resolve_plan_review<'a>(
         }
         QueryRows::Block { groups } => {
             for group in groups {
-                match owners.get(&(group.kind, page_key(&group.page))) {
-                    Some(files)
-                        if files.len() == 1 && !ambiguous.contains(&page_key(&group.page)) =>
-                    {
+                let key = page_key(&group.page).into_string();
+                match owners.get(&(group.kind, key.clone())) {
+                    Some(files) if files.len() == 1 && !ambiguous.contains(&key) => {
                         paths.insert(files[0].to_owned())
                     }
                     _ => return Err(refusal("query result has an ambiguous page owner")),
@@ -645,7 +647,7 @@ pub(crate) fn planned_page_keys(
         .selected
         .pages
         .iter()
-        .map(|page| tine_names::page_key(&page.name))
+        .map(|page| tine_names::page_key(&page.name).into_string())
         .collect())
 }
 

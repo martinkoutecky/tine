@@ -186,8 +186,8 @@ impl Lookups {
         Some(Arc::clone(&corpus.pages[*page].document))
     }
 
-    /// The first page, in corpus order, with `name`'s Logseq page identity (`tine_names::page_key`).
-    pub(super) fn doc_named(
+    /// Resolve an embedded page document in `whole` (or `corpus` for standalone unit builds).
+    pub(super) fn embedded_doc(
         &self,
         corpus: &Corpus,
         whole: &WholeGraph,
@@ -202,11 +202,12 @@ impl Lookups {
             count_page_probes(corpus.pages.len());
             let mut map = HashMap::new();
             for (i, page) in corpus.pages.iter().enumerate() {
-                map.entry(tine_names::page_key(&page.name)).or_insert(i);
+                map.entry(tine_names::page_key(&page.name).into_string())
+                    .or_insert(i);
             }
             map
         });
-        let page = by_name.get(&tine_names::page_key(name))?;
+        let page = by_name.get(tine_names::page_key(name).as_str())?;
         Some(Arc::clone(&corpus.pages[*page].document))
     }
 

@@ -2,13 +2,13 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 use tine_config::{Config, FileNameFormat};
 use tine_guide::{
     bundled_guide_pages, guide_copy_page_name, rewrite_bundled_guide_links, GUIDE_TEMPLATES,
 };
-use tine_names::{PageId, Resolved};
+use tine_names::PageId;
 use tine_ops::guide;
 use tine_store::Store;
 
@@ -25,14 +25,13 @@ fn open(dir: &Path) -> std::sync::Arc<Store> {
 }
 
 fn page_id(store: &Store, name: &str) -> PageId {
-    match store
+    store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
-    {
-        Resolved::Existing { id, .. } => id,
-        _ => panic!("page {name:?} not listed"),
-    }
+        .resolve(&tine_names::persisted_page(name))
+        .claimant()
+        .unwrap_or_else(|| panic!("page {name:?} not listed"))
+        .clone()
 }
 
 fn atomic_write(root: &Path, path: &Path, bytes: &[u8]) {
@@ -339,17 +338,17 @@ fn guide_link_set_is_closed_over_demo_pages() {
     let _integration_guard = crate::integration_lock();
     let guide: HashSet<String> = GUIDE_TEMPLATES
         .iter()
-        .map(|t| tine_names::page_key(t.title))
+        .map(|t| tine_names::page_key(t.title).into_string())
         .collect();
     let demo: HashSet<String> = GUIDE_TEMPLATES
         .iter()
-        .map(|t| tine_names::page_key(t.title))
+        .map(|t| tine_names::page_key(t.title).into_string())
         .collect();
     for template in GUIDE_TEMPLATES {
         for target in extract_page_links(template.markdown) {
             let key = tine_names::page_key(&target);
-            if demo.contains(&key) {
-                assert!(guide.contains(&key), "guide page {:?} links to demo page {:?}, which is not in GUIDE_TEMPLATES — the link dangles in the in-app guide and in copy-into-graph. Add it to GUIDE_TEMPLATES.", template.title, target);
+            if demo.contains(key.as_str()) {
+                assert!(guide.contains(key.as_str()), "guide page {:?} links to demo page {:?}, which is not in GUIDE_TEMPLATES — the link dangles in the in-app guide and in copy-into-graph. Add it to GUIDE_TEMPLATES.", template.title, target);
             }
         }
     }
@@ -379,7 +378,7 @@ fn guide_copy_rewrites_interguide_page_refs_only() {
         .iter()
         .map(|title| {
             (
-                tine_names::page_key(title),
+                tine_names::page_key(title).into_string(),
                 guide_copy_page_name(title.trim()),
             )
         })

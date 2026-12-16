@@ -1,5 +1,5 @@
 use super::*;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 // Audit 2026-10-22 L8-01: production-boundary regressions.
 // In-scope honest event under test: a sync client or the user's file manager
@@ -323,14 +323,23 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
         "submit {answer:?}; A.md created {exists}; status {:?}; resolve(A) {:?}",
         live.host.draft_status(),
         live.store.whole_graph().ok().map(|view| {
-            match view.resolve(Request::legacy("A", PageKind::Page)) {
-                tine_names::Resolved::Existing { id, others, .. } => format!(
+            let target = view.resolve(&tine_names::persisted_page("A"));
+            if let Some(id) = target.claimant() {
+                format!(
                     "existing {} others {:?}",
                     id.as_str(),
-                    others.iter().map(PageId::as_str).collect::<Vec<_>>()
-                ),
-                tine_names::Resolved::Alias { .. } => "alias".to_owned(),
-                tine_names::Resolved::Absent { id, .. } => format!("absent {}", id.as_str()),
+                    target
+                        .alternates()
+                        .iter()
+                        .map(PageId::as_str)
+                        .collect::<Vec<_>>()
+                )
+            } else if target.is_alias() {
+                "alias".to_owned()
+            } else if let Some(proposal) = target.proposal() {
+                format!("absent {}", proposal.path().as_str())
+            } else {
+                "none".to_owned()
             }
         })
     );

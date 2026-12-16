@@ -15,10 +15,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
-use tine_names::{PageId, Resolved};
+use tine_names::{PageId, Target};
 use tine_store::{
-    feature_refusal, host_write, ApplyRefusal, EditKind, HostExpected, HostReadError, Input,
-    Refusal, SaveBase, StoreError, WholeGraph, Why,
+    feature_refusal, ApplyRefusal, EditKind, HostExpected, HostReadError, Input, Refusal, SaveBase,
+    StoreError, WholeGraph, Why,
 };
 use tine_text::doc::DocBlock;
 use tine_text::editor_text::{set_text_with_policy, HidePolicy};
@@ -426,9 +426,9 @@ pub(crate) fn creation_turn(
     slot: &impl Binding,
     graph: &WholeGraph,
     name: &str,
-) -> Result<(Resolved, Option<PageTurn<'static>>), ErrorBody> {
+) -> Result<(Target<'static>, Option<PageTurn<'static>>), ErrorBody> {
     let named = named_page(slot, graph, name);
-    if !matches!(named, Resolved::Absent { .. }) {
+    if !named.is_absent() {
         return Ok((named, None));
     }
     let turn = graph_turn(slot)?;

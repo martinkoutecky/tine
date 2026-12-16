@@ -14,7 +14,7 @@ use tine_core::lsdoc::ast::{Block, Inline, Url};
 use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::{Corpus, CorpusPage};
-use tine_names::{PageKind, Request};
+use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
 use tine_text::block_regions::{block_id, embed_page};
@@ -219,7 +219,7 @@ fn build_slug_map(names: &[&str]) -> (SlugMap, Vec<(String, String, String)>) {
             collisions.push((name.to_string(), base, chosen.clone()));
         }
         used.insert(chosen.clone());
-        map.insert(tine_names::page_key(name), chosen);
+        map.insert(tine_names::page_key(name).into_string(), chosen);
     }
     (map, collisions)
 }
@@ -230,19 +230,10 @@ fn build_slug_map(names: &[&str]) -> (SlugMap, Vec<(String, String, String)>) {
 /// slug.
 fn link_slug(ctx: &Ctx, name: &str) -> Option<String> {
     let (Some(files), Some(graph)) = (ctx.files, ctx.graph) else {
-        return Some(page_slug(ctx, name));
+        return Some(ctx.slug_for(name));
     };
-    let file = graph.whole.page_owner(Request::Written(name))?;
+    let file = graph.whole.page_owner(&tine_names::written(name))?;
     files.get(file.as_str()).cloned()
-}
-
-/// A public page's slug by its stored name. Unknown names and single-page
-/// print use the raw slug fallback.
-fn page_slug(ctx: &Ctx, name: &str) -> String {
-    ctx.slugs
-        .and_then(|m| m.get(&tine_names::page_key(name)))
-        .cloned()
-        .unwrap_or_else(|| slug(name))
 }
 
 pub(crate) fn esc(s: &str) -> String {
@@ -518,12 +509,12 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                     out.push_str(&format!(
                         "<a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">",
                         slug,
-                        esc_attr(&tine_names::page_key(&page))
+                        esc_attr(tine_names::page_key(&page).as_str())
                     ));
                 } else {
                     out.push_str(&format!(
                         "<span class=\"ref ref-outside\" data-ref=\"{}\">",
-                        esc_attr(&tine_names::page_key(&page))
+                        esc_attr(tine_names::page_key(&page).as_str())
                     ));
                     inert_link_closures += 1;
                 }
@@ -538,12 +529,12 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                     out.push_str(&format!(
                         "<a class=\"tag\" href=\"{}.html\" data-ref=\"{}\">",
                         slug,
-                        esc_attr(&tine_names::page_key(&page))
+                        esc_attr(tine_names::page_key(&page).as_str())
                     ));
                 } else {
                     out.push_str(&format!(
                         "<span class=\"tag tag-outside\" data-ref=\"{}\">",
-                        esc_attr(&tine_names::page_key(&page))
+                        esc_attr(tine_names::page_key(&page).as_str())
                     ));
                     inert_link_closures += 1;
                 }
@@ -950,11 +941,9 @@ struct Ctx<'a> {
     refs: &'a RefIndex,
     reverse_refs: Option<&'a ReverseRefIndex>,
     graph: Option<&'a RenderGraph<'a>>,
-    /// The per-export unique/nonempty page-name→slug map (whole-graph site
-    /// export). `None` for the single-page print export and inline-decorator unit
-    /// tests, where there are no cross-page files — `page_slug` then falls back to
-    /// a raw `slug()`.
-    slugs: Option<&'a SlugMap>,
+    /// Restricted publication lookup owned by `tine-names` (whole-graph site
+    /// export). `None` for single-page print export and inline-decorator tests.
+    published: Option<&'a PublishedSet>,
     /// When true (the single-page PDF/print export), rewrite each `data-asset`
     /// image `src` to a self-contained `data:` URI by reading the asset bytes,
     /// so the printed document needs no sibling `assets/` folder. The whole-graph
@@ -966,9 +955,8 @@ struct Ctx<'a> {
     print_asset_budget: Option<&'a RefCell<PrintAssetBudget>>,
     /// Export-local query memo; absent for print and decorator tests.
     query_cache: Option<&'a SharedQueryCache>,
-    /// Public page files and documents keyed by Logseq page identity. Page
-    /// embeds use this projection; print looks up absent embeds in the corpus.
-    pages: Option<&'a HashMap<String, (&'a str, &'a doc::Document)>>,
+    /// Public page documents keyed by their physical graph-relative path.
+    pages: Option<&'a HashMap<&'a str, &'a doc::Document>>,
     /// The site export's public files and their slugs: where a link goes.
     files: Option<&'a HashMap<&'a str, String>>,
 }
@@ -978,6 +966,21 @@ impl Ctx<'_> {
     fn hidden_props(&self) -> &[String] {
         self.graph
             .map_or(&[], |graph| graph.hidden_props.as_slice())
+    }
+
+    pub(super) fn allows_page(&self, page: &str) -> bool {
+        self.published.is_none_or(|set| set.allows_page(page))
+    }
+
+    fn allows_file(&self, page: &str, path: &str) -> bool {
+        self.published.is_none_or(|set| set.allows_file(page, path))
+    }
+
+    fn slug_for(&self, name: &str) -> String {
+        self.published
+            .and_then(|set| set.slug(name))
+            .map(str::to_owned)
+            .unwrap_or_else(|| slug(name))
     }
 }
 
@@ -1167,12 +1170,12 @@ fn render_query_with_title(
     let pages: Vec<_> = bounded
         .pages
         .into_iter()
-        .filter(|page| publish_file_allowed(ctx, &page.name, &page.path))
+        .filter(|page| ctx.allows_file(&page.name, &page.path))
         .collect();
     let groups: Vec<RefGroup> = bounded
         .groups
         .into_iter()
-        .filter(|group| publish_page_allowed(ctx, &group.page))
+        .filter(|group| ctx.allows_page(&group.page))
         .collect();
     let total: usize = groups.iter().map(|g| g.blocks.len()).sum::<usize>() + pages.len();
     let omitted = pre_filter_total.saturating_sub(total);
@@ -1189,8 +1192,8 @@ fn render_query_with_title(
         for page in &pages {
             out.push_str(&format!(
                 "<li><a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">{}</a></li>",
-                esc(&page_slug(ctx, &page.name)),
-                esc_attr(&tine_names::page_key(&page.name)),
+                esc(&ctx.slug_for(&page.name)),
+                esc_attr(tine_names::page_key(&page.name).as_str()),
                 esc(&page.name)
             ));
         }
@@ -1216,7 +1219,7 @@ fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> Str
                 .into();
         }
         return match graph.publish_preview_block(uuid) {
-            Some((preview, org, comment)) if publish_page_allowed(ctx, &preview.group.page) => {
+            Some((preview, org, comment)) if ctx.allows_page(&preview.group.page) => {
                 let mut out = String::from(
                     "<div class=\"embed block-embed single-root\"><ul class=\"embed-outline\">",
                 );
@@ -1240,8 +1243,12 @@ fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> Str
     }
     if let Some(page) = embed_page(arg) {
         if let Some(doc) = ctx
-            .pages
-            .and_then(|pages| pages.get(&tine_names::page_key(page)).map(|(_, doc)| *doc))
+            .published
+            .and_then(|set| set.file(page))
+            .and_then(|file| {
+                ctx.pages
+                    .and_then(|pages| pages.get(file.as_str()).copied())
+            })
         {
             return render_page_embed_doc(page, doc, ctx, depth);
         }
@@ -1310,7 +1317,7 @@ fn youtube_id(url: &str) -> Option<String> {
 fn render_namespace(graph: &RenderGraph<'_>, ns: &str, ctx: &Ctx) -> String {
     let prefix = format!("{}/", ns.trim());
     let mut children = graph.lookups.names_under(graph.whole, &prefix);
-    children.retain(|name| publish_page_allowed(ctx, name));
+    children.retain(|name| ctx.allows_page(name));
     if children.is_empty() {
         return format!(
             "<div class=\"namespace-macro\">No pages under {}.</div>",
@@ -1324,8 +1331,8 @@ fn render_namespace(graph: &RenderGraph<'_>, ns: &str, ctx: &Ctx) -> String {
     for c in &children {
         out.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}.html\" data-ref=\"{}\">{}</a></li>",
-            page_slug(ctx, c),
-            esc_attr(&tine_names::page_key(c)),
+            ctx.slug_for(c),
+            esc_attr(tine_names::page_key(c).as_str()),
             esc(c)
         ));
     }
@@ -1333,24 +1340,11 @@ fn render_namespace(graph: &RenderGraph<'_>, ns: &str, ctx: &Ctx) -> String {
     out
 }
 
-fn publish_page_allowed(ctx: &Ctx, page: &str) -> bool {
-    ctx.pages
-        .is_none_or(|pages| pages.contains_key(&tine_names::page_key(page)))
-}
-
-/// `publish_page_allowed` for one physical file: the published page of that
-/// name must be this file (a same-name file outside the export is not).
-fn publish_file_allowed(ctx: &Ctx, page: &str, path: &str) -> bool {
-    ctx.pages.is_none_or(|pages| {
-        (pages.get(&tine_names::page_key(page))).is_some_and(|(file, _)| *file == path)
-    })
-}
-
 fn render_page_embed_doc(page: &str, doc: &doc::Document, ctx: &Ctx, depth: u8) -> String {
     let mut out = format!(
         "<div class=\"embed page-embed\"><a class=\"embed-title ref\" href=\"{}.html\" data-ref=\"{}\">{}</a><ul>",
-        page_slug(ctx, page),
-        esc_attr(&tine_names::page_key(page)),
+        ctx.slug_for(page),
+        esc_attr(tine_names::page_key(page).as_str()),
         esc(page)
     );
     for b in &doc.roots {
@@ -1362,7 +1356,7 @@ fn render_page_embed_doc(page: &str, doc: &doc::Document, ctx: &Ctx, depth: u8) 
 
 /// Find a parsed page by name in the supplied corpus, case-insensitively.
 fn load_page_doc(graph: &RenderGraph<'_>, name: &str) -> Option<Arc<doc::Document>> {
-    graph.lookups.doc_named(graph.corpus, graph.whole, name)
+    graph.lookups.embedded_doc(graph.corpus, graph.whole, name)
 }
 
 /// Every block's anchor on one page: its `id::` value, else `b{n}` in source
@@ -1832,7 +1826,7 @@ pub fn page_print_html(
         refs: &refs,
         reverse_refs: None,
         graph: Some(graph),
-        slugs: None,
+        published: None,
         inline_assets: true,
         print_asset_budget: Some(&print_asset_budget),
         query_cache: None,
@@ -2131,9 +2125,9 @@ pub(crate) fn ambiguous_source_keys(whole: &WholeGraph) -> HashSet<String> {
     let mut buckets = std::collections::HashMap::<String, (usize, HashSet<i64>)>::new();
     for entry in &inventory.0 {
         let (count, days) = buckets
-            .entry(tine_names::page_key(&entry.name))
+            .entry(tine_names::page_key(&entry.name).into_string())
             .or_default();
-        if !entry.is_journal || entry.day.is_none_or(|day| days.insert(day.0)) {
+        if !entry.is_journal || entry.day.is_none_or(|day| days.insert(day.ordinal())) {
             *count += 1;
         }
     }
@@ -2171,7 +2165,7 @@ pub(crate) fn publish_graph(
     let mut source_identity_counts: HashMap<String, usize> = HashMap::new();
     for page in &pages {
         *source_identity_counts
-            .entry(tine_names::page_key(&page.name))
+            .entry(tine_names::page_key(&page.name).into_string())
             .or_default() += 1;
     }
     // Rendering reads active documents; the existing publication admission
@@ -2195,7 +2189,7 @@ pub(crate) fn publish_graph(
         tine_core::projection::assign_doc_runtime_ids(&mut parsed.roots, e.id.as_str());
         let parsed = Arc::new(parsed);
         if source_identity_counts
-            .get(&tine_names::page_key(&e.name))
+            .get(tine_names::page_key(&e.name).as_str())
             .copied()
             .unwrap_or(0)
             != 1
@@ -2217,7 +2211,7 @@ pub(crate) fn publish_graph(
     }
     let slug_of = |name: &str| -> String {
         slugs
-            .get(&tine_names::page_key(name))
+            .get(tine_names::page_key(name).as_str())
             .cloned()
             .unwrap_or_else(|| slug(name))
     };
@@ -2234,12 +2228,19 @@ pub(crate) fn publish_graph(
         collect_block_refs(&parsed.roots, &slug_of(name), &mut refs);
     }
 
+    let published = PublishedSet::from_allowed(public.iter().map(|(name, _, _, file)| {
+        (
+            tine_names::page_key(name),
+            PageId::from(*file),
+            slug_of(name),
+        )
+    }));
     let public_files: HashMap<&str, String> = (public.iter())
         .map(|(name, _, _, file)| (*file, slug_of(name)))
         .collect();
-    let page_docs: HashMap<String, (&str, &doc::Document)> = public
+    let page_docs: HashMap<&str, &doc::Document> = public
         .iter()
-        .map(|(name, _, parsed, file)| (tine_names::page_key(name), (*file, parsed.as_ref())))
+        .map(|(_, _, parsed, file)| (*file, parsed.as_ref()))
         .collect();
     let mut reverse_refs = ReverseRefIndex::new();
     for (name, _, parsed, _) in &public {
@@ -2268,7 +2269,7 @@ pub(crate) fn publish_graph(
         refs: &refs,
         reverse_refs: Some(&reverse_refs),
         graph: Some(graph),
-        slugs: Some(&slugs),
+        published: Some(&published),
         inline_assets: false,
         print_asset_budget: None,
         query_cache: Some(&query_cache),
@@ -2304,7 +2305,7 @@ pub(crate) fn publish_graph(
         index_list.push_str(&format!(
             "<li><a class=\"ref\" href=\"{}\" data-ref=\"{}\">{}</a>{}</li>",
             file,
-            esc_attr(&tine_names::page_key(name)),
+            esc_attr(tine_names::page_key(name).as_str()),
             esc(name),
             tag
         ));
@@ -2397,7 +2398,7 @@ mod tests {
             refs,
             reverse_refs: None,
             graph: None,
-            slugs: None,
+            published: None,
             inline_assets: false,
             print_asset_budget: None,
             query_cache: None,
@@ -2728,7 +2729,7 @@ mod tests {
                 refs: &refs,
                 reverse_refs: None,
                 graph: None,
-                slugs: None,
+                published: None,
                 inline_assets: false,
                 print_asset_budget: None,
                 query_cache: None,

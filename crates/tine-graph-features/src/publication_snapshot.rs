@@ -73,7 +73,16 @@ impl HomePage {
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
         let name = tine_text::doc::normalize_line_endings(name).replace('\n', " ");
-        let mut leaf = tine_names::proposed_page_leaf(config, &name, tine_base::format::Format::Md);
+        let mut leaf = tine_names::propose(
+            config,
+            &config.journal_format(),
+            tine_names::ProposalOp::Rescue {
+                name: &name,
+                format: tine_base::format::Format::Md,
+            },
+        )
+        .leaf()
+        .to_owned();
         if leaf.len() > 255 {
             leaf = format!("export-{:x}.md", Sha256::digest(name.as_bytes()));
         }
@@ -88,9 +97,9 @@ impl HomePage {
             .collect::<Vec<_>>()
             .join("/");
         let path = format!("{dir}/{leaf}");
-        let (answer, day) = graph.resolve_written(&name);
-        if day.is_some()
-            || answer.page_owner().is_some()
+        let resolved = graph.resolve_written(&name);
+        if resolved.day().is_some()
+            || resolved.file().is_some()
             || pages.iter().any(|page| page.id.as_str() == path)
         {
             return Err(name);

@@ -9,12 +9,11 @@
 use crate::transaction::WriteEngine;
 use std::fs;
 use std::path::PathBuf;
-use tine_names::Request;
 
 use crate::{OpenOptions, SaveBase, Store, WatchMode};
 use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 
 fn graph(files: &[(&str, &[u8])]) -> (PathBuf, std::sync::Arc<Store>) {
     let root = crate::test_support::fresh_dir("tine-og-create-unreadable-");
@@ -65,14 +64,14 @@ fn create_by_name(
     PageId,
     Result<crate::FileRev, crate::test_host_writer::SaveRefused>,
 ) {
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
-    {
-        Resolved::Absent { id, .. } => id,
-        _ => panic!("{name} should resolve as absent"),
-    };
+        .resolve(&tine_names::persisted_page(name))
+        .proposal()
+        .unwrap_or_else(|| panic!("{name} should resolve as absent"))
+        .path()
+        .clone();
     let outcome = crate::test_host_writer::HostWriter::start(store).save(
         crate::EditKind::CreatePage,
         &id,
@@ -142,13 +141,11 @@ fn a_repaired_file_no_longer_blocks_its_name() {
     .unwrap();
     store.refresh(crate::Depth::Stamps).unwrap();
     // Now readable: Target exists and resolves to Other.md.
-    assert!(matches!(
-        store
-            .whole_graph()
-            .unwrap()
-            .resolve(Request::legacy("Target", PageKind::Page)),
-        Resolved::Existing { .. }
-    ));
+    assert!(store
+        .whole_graph()
+        .unwrap()
+        .resolve(&tine_names::persisted_page("Target"))
+        .is_existing());
     let (_, outcome) = create_by_name(&store, "Fresh");
     assert!(outcome.is_ok(), "{outcome:?}");
     let _ = fs::remove_dir_all(root);

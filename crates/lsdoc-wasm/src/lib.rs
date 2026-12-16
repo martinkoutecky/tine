@@ -54,7 +54,7 @@ pub fn last_panic() -> String {
 /// Native page-name key: O(name bytes), no I/O; Rust trim/lowercase/slashes/NFC.
 #[wasm_bindgen]
 pub fn page_identity_key(name: &str) -> String {
-    tine_names::page_key(name)
+    tine_names::page_key(name).into_string()
 }
 
 /// Native group-field grammar: O(value bytes), no I/O; invalid tokens return null.
@@ -321,7 +321,7 @@ pub fn reference_target_name(
     filename_candidates: bool,
     legacy_file_names: bool,
 ) -> Option<String> {
-    tine_outline::page_filename::reference_target_name(
+    tine_text::page_filename::reference_target_name(
         kind,
         value,
         label,

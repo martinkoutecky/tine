@@ -7,8 +7,6 @@ mod active_pages;
 mod backlink_membership;
 #[cfg(test)]
 pub(crate) use backlink_membership::ONE_PANEL_SOURCE_VISITS;
-#[cfg(test)]
-use tine_names::Request;
 mod checkpoint_state;
 mod collapse_only;
 mod completion_rank;
@@ -838,7 +836,7 @@ impl ReadSnapshot {
         let owners = self.alias_relation().owner_files(key);
         owners
             .flat_map(|path| index.get(path).into_iter().flatten())
-            .filter(|spelling| tine_names::page_key(spelling) == key)
+            .filter(|spelling| tine_names::page_key(spelling).as_str() == key)
             .min()
             .cloned()
     }
@@ -1607,7 +1605,7 @@ impl ReadSnapshot {
     ) -> Option<String> {
         let title = self.config.journal_format().title(day);
         self.real_page_owners()
-            .opening_entry(&tine_names::page_key(&title))
+            .opening_entry(tine_names::page_key(&title).as_str())
             .filter(|entry| {
                 entry.kind == PageKind::Journal && entry.date_key == Some(day.ordinal_key())
             })
@@ -2550,17 +2548,8 @@ fn prune_result_cache<T>(
     }
 }
 
-/// Effective-name claimants keyed `(is journal, page key)`, each bucket in
-/// claimant order: the published snapshot's index and the claimant memo
-/// share one persistent map.
-pub(crate) use tine_names::ClaimantMap;
-
-pub(crate) fn claimant_key((kind, key): &(PageKind, String)) -> (bool, String) {
-    (*kind == PageKind::Journal, key.clone())
-}
-
 struct FindEntryIndex {
-    entries: Arc<ClaimantMap>,
+    entries: Arc<tine_names::PhysicalClaims>,
     pages_loaded: bool,
     journals_loaded: bool,
 }
@@ -3117,7 +3106,7 @@ impl Graph {
         // a `yyyy_MM_dd` file) must appear ONCE — both files resolve to the same
         // page name, so otherwise the day renders twice. The stray stays visible
         // via tine_pagehost::journals::journal_conflicts for reconciliation.
-        let mut js = dedup_journal_days(&self.current_config().journals_dir, raw);
+        let mut js = tine_names::DayIndex::dedup_entries(&self.current_config().journals_dir, raw);
         js.sort_by_key(|e| std::cmp::Reverse(e.date_key.unwrap_or(0)));
         js
     }
@@ -4437,31 +4426,6 @@ pub(crate) static TEST_FULL_INDEX_PANIC_ROOTS: std::sync::Mutex<Vec<PathBuf>> =
 #[cfg(any(test, feature = "test-faults"))]
 pub(crate) const TEST_INDEX_PANIC_SENTINEL: &str = "__TINE_TEST_INDEX_PANIC__";
 
-/// Collapse journal entries that resolve to the SAME date down to one (the
-/// canonical `yyyy_MM_dd` file) — a leftover title-named duplicate must not show
-/// the day twice in the feed, quick-switch, or All-Pages. Non-journal entries and
-/// the input order are preserved.
-fn dedup_journal_days(journals_dir: &str, entries: Vec<PageEntry>) -> Vec<PageEntry> {
-    let mut idx_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-    let mut out: Vec<PageEntry> = Vec::new();
-    for e in entries {
-        match e.date_key {
-            Some(k) if e.kind == PageKind::Journal => {
-                if let Some(&i) = idx_of.get(&k) {
-                    if compare_page_claimants(journals_dir, &e, &out[i]).is_lt() {
-                        out[i] = e;
-                    }
-                } else {
-                    idx_of.insert(k, out.len());
-                    out.push(e);
-                }
-            }
-            _ => out.push(e),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 thread_local! {
 pub(crate) static GRAPH_LIST_CALLS: std::cell::Cell<usize> = std::cell::Cell::new(0);
@@ -5437,14 +5401,11 @@ mod tests {
         let disk = fs::read_to_string(dir.join("pages").join("books.md")).unwrap();
         assert_eq!(disk, "alias:: book\n\n- I like reading\n");
         assert_eq!(
-            match store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("book", PageKind::Page))
             {
-                tine_names::Resolved::Alias { owners, .. } =>
-                    store.page(&owners[0]).unwrap().doc.name,
-                _ => panic!("book alias missing"),
+                let view = store.whole_graph().unwrap();
+                let target = view.resolve(&tine_names::persisted_page("book"));
+                assert!(target.is_alias(), "book alias missing");
+                store.page(&target.alias_owners()[0]).unwrap().doc.name
             },
             "books"
         );
@@ -5477,13 +5438,11 @@ mod tests {
         let after = published_snapshot(&store);
         assert_eq!(crate::query::quick_switch(&after, "SSE", 8)[0].name, "Sse");
         assert_eq!(crate::query::quick_switch(&before, "sse", 8)[0].name, "SSE");
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("sSE", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("sSE")))
+        .is_alias());
         store.close();
         let reopened = model_store(&dir);
         assert_eq!(
@@ -5659,15 +5618,18 @@ mod tests {
         base: Option<&str>,
     ) -> Result<tine_store::FileRev, crate::test_host_writer_ext::SaveRefused> {
         let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-        let target = store
-            .whole_graph()
-            .unwrap()
-            .resolve(Request::legacy(&page.name, page.kind));
-        let id = match target {
-            tine_names::Resolved::Existing { id, .. } | tine_names::Resolved::Absent { id, .. } => {
-                id
-            }
-            _ => panic!("ambiguous page target"),
+        let address = match page.kind {
+            PageKind::Page => tine_names::persisted_page(&page.name),
+            PageKind::Journal => tine_names::persisted_journal(&page.name),
+        };
+        let view = store.whole_graph().unwrap();
+        let target = view.resolve(&address);
+        let id = if let Some(id) = target.claimant() {
+            id.clone()
+        } else if let Some(proposal) = target.proposal() {
+            proposal.path().clone()
+        } else {
+            panic!("ambiguous page target")
         };
         let base = base
             .map(|rev| tine_store::SaveBase::Existing(rev.to_owned().into()))
@@ -5690,14 +5652,13 @@ mod tests {
         edit: impl FnOnce(&mut PageDto),
     ) {
         let host_writer = crate::test_host_writer::HostWriter::start(store);
-        let id = match store
+        let id = store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy(name, PageKind::Page))
-        {
-            tine_names::Resolved::Existing { id, .. } => id,
-            _ => panic!("missing page {name}"),
-        };
+            .resolve(&tine_names::persisted_page(name))
+            .claimant()
+            .unwrap_or_else(|| panic!("missing page {name}"))
+            .clone();
         let mut read = store.page(&id).unwrap();
         edit(&mut read.doc);
         assert!(matches!(
@@ -5834,8 +5795,8 @@ mod tests {
         let mut snapshot = published_snapshot(&store);
 
         let names = vec![
-            tine_names::page_key("Target"),
-            tine_names::page_key("Alias"),
+            tine_names::page_key("Target").into_string(),
+            tine_names::page_key("Alias").into_string(),
         ];
         let explicit = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
         assert!(explicit.indexed);
@@ -5846,8 +5807,10 @@ mod tests {
         assert!(candidate_paths(&plain).contains(&"pages/Source.md".to_string()));
         // Non-ASCII names are filtered too (GH #623): the block signatures key
         // on the matcher's own folding, so "Café" prunes the unrelated pages.
-        let unicode = snapshot
-            .reference_candidate_pages(&[tine_names::page_key("Café")], ReferenceKind::Plain);
+        let unicode = snapshot.reference_candidate_pages(
+            &[tine_names::page_key("Café").into_string()],
+            ReferenceKind::Plain,
+        );
         assert!(unicode.indexed);
         assert!(unicode.pages.len() < unicode.full_page_count);
         // A name with no key at all (a lone combining mark) cannot be
@@ -5872,14 +5835,13 @@ mod tests {
 
         // Normal save/cache-upsert removes both projections without rebuilding
         // the graph cache.
-        let source_id = match store
+        let source_id = store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy("Source", PageKind::Page))
-        {
-            tine_names::Resolved::Existing { id, .. } => id,
-            _ => panic!("source page missing"),
-        };
+            .resolve(&tine_names::persisted_page("Source"))
+            .claimant()
+            .expect("source page missing")
+            .clone();
         let mut source = store.page(&source_id).unwrap();
         source.doc.blocks[0].raw = "nothing here".into();
         assert!(matches!(
@@ -6030,7 +5992,7 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let snapshot = published_snapshot(&store);
 
-        let names = vec![tine_names::page_key("K")];
+        let names = vec![tine_names::page_key("K").into_string()];
         let candidates = snapshot.reference_candidate_pages(&names, ReferenceKind::Plain);
         assert!(candidates.indexed);
         assert!(candidate_paths(&candidates).contains(&"pages/Source.md".to_string()));
@@ -6064,7 +6026,7 @@ mod tests {
         let store = model_store(&dir);
         let snapshot = published_snapshot(&store);
         let build_ms = started.elapsed().as_millis();
-        let names = vec![tine_names::page_key("Needle")];
+        let names = vec![tine_names::page_key("Needle").into_string()];
         let explicit = snapshot.reference_candidate_pages(&names, ReferenceKind::Explicit);
         let plain = snapshot.reference_candidate_pages(&names, ReferenceKind::Plain);
         let estimated_bytes = {
@@ -6330,13 +6292,11 @@ mod tests {
             store.page(&id).is_err(),
             "stale cache/index must not serve the deleted entry"
         );
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("Gone", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("Gone")))
+        .is_absent());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -6360,13 +6320,11 @@ mod tests {
             store.page(&old_id).is_err(),
             "old entry must not be served after rename"
         );
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("Old", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("Old")))
+        .is_absent());
         let new_page = store
             .page(&tine_names::PageId::from("pages/New.md"))
             .unwrap()
@@ -6384,26 +6342,14 @@ mod tests {
         let host = crate::test_fixture_io::test_host(&store);
 
         let before = store.whole_graph().unwrap();
-        assert!(matches!(
-            before.resolve(Request::legacy("Rescued", PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
-        assert!(matches!(
-            before.resolve(Request::legacy("Loose", PageKind::Journal)),
-            tine_names::Resolved::Existing { .. }
-        ));
+        assert!((before.resolve(&tine_names::persisted_page("Rescued"))).is_absent());
+        assert!((before.resolve(&tine_names::persisted_journal("Loose"))).is_existing());
 
         tine_ops::pages::rename_file_to_page(&store, &host, "journals/Loose.md", "Rescued")
             .unwrap();
         let after = store.whole_graph().unwrap();
-        assert!(matches!(
-            after.resolve(Request::legacy("Loose", PageKind::Journal)),
-            tine_names::Resolved::Absent { .. }
-        ));
-        assert!(matches!(
-            after.resolve(Request::legacy("Rescued", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        ));
+        assert!((after.resolve(&tine_names::persisted_journal("Loose"))).is_absent());
+        assert!((after.resolve(&tine_names::persisted_page("Rescued"))).is_existing());
         drop(host);
         store.close();
         let _ = fs::remove_dir_all(&dir);
@@ -7143,23 +7089,21 @@ mod tests {
         future.blocks[0].raw = "future after warm cache".into();
         saved_rev(save_on_store(&store, &future, None));
 
-        let cutoff = tine_store::Day(20300715);
+        let cutoff = tine_names::Day::from_ordinal(20300715).unwrap();
         assert_eq!(
             tine_interface::journals::feed_journals_desc_through(&store, cutoff)
                 .unwrap()
                 .iter()
-                .map(|(day, _)| Some(day.0))
+                .map(|(day, _)| Some(day.ordinal()))
                 .collect::<Vec<_>>(),
             vec![Some(20300715), Some(20300714)],
             "guarded save/cache-upsert must not leak a future day into warm feed membership"
         );
-        assert!(matches!(
-            store
-                .whole_graph()
-                .unwrap()
-                .resolve(Request::legacy("Jul 17th, 2030", PageKind::Journal)),
-            tine_names::Resolved::Existing { .. }
-        ));
+        assert!((store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_journal("Jul 17th, 2030")))
+        .is_existing());
         assert!(store
             .whole_graph()
             .unwrap()
@@ -7179,7 +7123,7 @@ mod tests {
                 .inventory(tine_store::InventoryScope::All)
                 .0
                 .iter()
-                .filter(|e| e.day == Some(tine_store::Day(20300717)))
+                .filter(|e| e.day == Some(tine_names::Day::from_ordinal(20300717).unwrap()))
                 .count(),
             1
         );
@@ -7187,10 +7131,15 @@ mod tests {
             tine_interface::journals::feed_journals_desc_through(&duplicate, cutoff)
                 .unwrap()
                 .iter()
-                .all(|(day, _)| day.0 != 20300717)
+                .all(|(day, _)| day.ordinal() != 20300717)
         );
         assert!(
-            matches!(duplicate.whole_graph().unwrap().resolve(Request::legacy("Jul 17th, 2030", PageKind::Journal)), tine_names::Resolved::Existing { others, .. } if !others.is_empty()),
+            !duplicate
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_journal("Jul 17th, 2030"))
+                .alternates()
+                .is_empty(),
             "future duplicate remains discoverable outside feed"
         );
         let _ = fs::remove_dir_all(&dir);
@@ -7390,13 +7339,9 @@ mod tests {
         let id = tine_names::PageId::from("pages/Org Notes.org");
 
         // Listed, recognized as an org page.
-        let entry = store
-            .whole_graph()
-            .unwrap()
-            .resolve(Request::legacy("Org Notes", PageKind::Page));
-        assert!(
-            matches!(entry, tine_names::Resolved::Existing { id: ref found, .. } if found == &id)
-        );
+        let view = store.whole_graph().unwrap();
+        let entry = view.resolve(&tine_names::persisted_page("Org Notes"));
+        assert_eq!(entry.claimant(), Some(&id));
         assert_eq!(Format::from_path(&dir.join(id.as_str())), Format::Org);
 
         // Loaded: format=org, editable, headlines decomposed into blocks.
@@ -8629,14 +8574,13 @@ mod tests {
                 guide: false,
             };
             saved_rev(save_on_store(&store, &page, None));
-            let id = match store
+            let id = store
                 .whole_graph()
                 .unwrap()
-                .resolve(Request::legacy(&page.name, PageKind::Page))
-            {
-                tine_names::Resolved::Existing { id, .. } => id,
-                _ => panic!("saved page missing"),
-            };
+                .resolve(&tine_names::persisted_page(&page.name))
+                .claimant()
+                .expect("saved page missing")
+                .clone();
             let reopened = store.page(&id).unwrap().doc;
             assert!(reopened.pre_block.is_none(), "promoted unsafe case {label}");
             if label == "cleared-hidden-metadata" {
@@ -10518,7 +10462,7 @@ mod tests {
 
             guide: false,
         };
-        let id = store.journal_id(tine_store::Day(20260710), false);
+        let id = store.day_file_or_proposal(tine_names::Day::from_ordinal(20260710).unwrap());
         assert!(matches!(
             host_writer.save(
                 tine_store::EditKind::ReplacePage,
@@ -10554,10 +10498,15 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(by_name.blocks[0].raw, "canonical body");
-        assert!(matches!(
-            store.whole_graph().unwrap().resolve(Request::legacy("Friday, 26-06-2026", PageKind::Journal)),
-            tine_names::Resolved::Existing { id, .. } if id.as_str() == "journals/2026_06_26.org"
-        ));
+        assert_eq!(
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_journal("Friday, 26-06-2026"))
+                .claimant()
+                .map(tine_names::PageId::as_str),
+            Some("journals/2026_06_26.org")
+        );
 
         // By id → the STRAY's own content, even though it shares the (kind,name).
         let stray = store
@@ -10677,10 +10626,15 @@ mod tests {
             .unwrap()
             .expect("open nested page by name");
         assert_eq!(dto.blocks[0].raw, "nestedsentinel body");
-        assert!(matches!(
-            store.whole_graph().unwrap().resolve(Request::legacy("foo", PageKind::Page)),
-            tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/client-a/foo.md"
-        ));
+        assert_eq!(
+            store
+                .whole_graph()
+                .unwrap()
+                .resolve(&tine_names::persisted_page("foo"))
+                .claimant()
+                .map(tine_names::PageId::as_str),
+            Some("pages/client-a/foo.md")
+        );
 
         // Indexed for full-text search (the cache folded it in via list_pages).
         assert!(
@@ -10704,14 +10658,13 @@ mod tests {
         let store = loaded_store(&dir);
         let store = std::sync::Arc::new(store);
         let host_writer = crate::test_host_writer::HostWriter::start(&store);
-        let id = match store
+        let id = store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy("foo", PageKind::Page))
-        {
-            tine_names::Resolved::Existing { id, .. } => id,
-            _ => panic!("nested page must resolve by name to an existing page"),
-        };
+            .resolve(&tine_names::persisted_page("foo"))
+            .claimant()
+            .expect("nested page must resolve by name to an existing page")
+            .clone();
         assert_eq!(id.as_str(), "pages/client-a/foo.md");
         let read = store.page(&id).unwrap();
         let mut dto = read.doc;
@@ -11203,14 +11156,13 @@ mod tests {
 
         // The stray became a normal page, reachable by its new unique name.
         assert!(!dir.join("journals").join("Friday, 26-06-2026.org").exists());
-        let id = match store
+        let id = store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy("Old Friday", PageKind::Page))
-        {
-            tine_names::Resolved::Existing { id, .. } => id,
-            _ => panic!("rescue did not publish page"),
-        };
+            .resolve(&tine_names::persisted_page("Old Friday"))
+            .claimant()
+            .expect("rescue did not publish page")
+            .clone();
         let page = store.page(&id).unwrap().doc;
         assert_eq!(page.blocks[0].raw, "stray body");
         assert_eq!(page.kind, PageKind::Page);

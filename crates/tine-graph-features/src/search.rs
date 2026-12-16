@@ -6,11 +6,10 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tine_names::Request;
 
 use tine_core::model::RefGroup;
 use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::ViewSettings;
 #[cfg(test)]
@@ -197,13 +196,19 @@ fn run_graph_search_after_scope(
     let lease = lanes.begin_sequenced(lane, lane_seq);
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
-        None => match view.resolve(Request::legacy(&scope.name, scope.kind)) {
-            Resolved::Absent { id, .. } => id,
-            opened => opened
-                .page_owner()
-                .expect("resolved page has an owner")
-                .clone(),
-        },
+        None => {
+            let op = match scope.kind {
+                PageKind::Page => tine_names::Operation::SearchScopePage { name: &scope.name },
+                PageKind::Journal => {
+                    tine_names::Operation::SearchScopeJournal { name: &scope.name }
+                }
+            };
+            view.names()
+                .destination(&op)
+                .ok()
+                .and_then(|dest| dest.file_or_proposal().cloned())
+                .expect("resolved page has an owner or proposal")
+        }
     });
     let request = SearchRequest {
         text: source,

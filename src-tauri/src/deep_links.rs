@@ -9,7 +9,7 @@ use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
-use tine_names::{PageKind, Request, Resolved};
+use tine_names::PageKind;
 use tine_store::link_identity::LinkProbe;
 use tine_store::Store;
 
@@ -220,17 +220,20 @@ fn target_in_view(
         else {
             return Ok(None);
         };
-        let request = Request::legacy(&group.page, group.kind);
-        let Resolved::Existing {
-            id: file, others, ..
-        } = view.resolve(request)
-        else {
+        let address = match group.kind {
+            PageKind::Page => tine_names::persisted_page(&group.page),
+            PageKind::Journal => tine_names::persisted_journal(&group.page),
+        };
+        let resolved = view.resolve(&address);
+        let Some(claimant) = resolved.claimant() else {
             return Ok(None);
         };
+        let file = claimant.clone();
+        let others = resolved.alternates().to_vec();
         (file, others, Some(id.clone()))
     } else if let Some(name) = &request.page {
         // The file the written name opens (a claimant or an alias owner); never a creation.
-        let Some(file) = view.page_owner(Request::Written(name)) else {
+        let Some(file) = view.page_owner(&tine_names::written(name)) else {
             return Ok(None);
         };
         (file, Vec::new(), None)
@@ -803,7 +806,7 @@ mod tests {
         let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
         store.whole_graph().unwrap();
         let page = store
-            .page_named(Request::legacy("Note", PageKind::Page))
+            .page_named(&tine_names::persisted_page("Note"))
             .unwrap()
             .unwrap();
         let runtime = page.doc.blocks[0].id.clone();

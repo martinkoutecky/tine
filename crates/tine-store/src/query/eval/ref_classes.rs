@@ -114,7 +114,7 @@ impl RefClasses {
         let mut by_key: HashMap<String, Arc<RefClass>> = HashMap::new();
         let mut by_text = HashMap::new();
         for operand in operands {
-            let key = tine_names::page_key(&operand);
+            let key = tine_names::page_key(&operand).into_string();
             if let Some(class) = by_key.get(&key) {
                 by_text.insert(operand, Arc::clone(class));
                 continue;
@@ -170,7 +170,7 @@ impl RefClasses {
         }
         self.by_text
             .get(name)
-            .or_else(|| self.by_key.get(&tine_names::page_key(name)))
+            .or_else(|| self.by_key.get(tine_names::page_key(name).as_str()))
             .map(|class| &**class)
     }
 

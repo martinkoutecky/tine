@@ -1,19 +1,24 @@
-use crate::name_claims::{ClaimantMap, OrdinaryClaims};
-use crate::{
-    compare_page_claimants, page_key, AliasClaims, FileId, Inventory, NameClaims, PageEntry,
-    PageId, PageKind, Request, Resolved,
+use crate::claims::{Claims, DayIndex, PhysicalClaims};
+use crate::identity::{
+    compare_page_claimants, persisted_journal, persisted_page, written, Day, FileId, PageEntry,
+    PageId, PageKind,
 };
+use crate::name_claims::OrdinaryClaims;
+use crate::target::Inventory;
+use crate::AliasClaims;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_base::{format::Format, persistent::Map};
+use tine_base::format::Format;
+use tine_base::key_fold::page_key;
+use tine_base::persistent::Map;
 use tine_config::{Config, FileNameFormat};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-struct Claim(String, bool, Option<i64>, PageId);
+struct ClaimWire(String, bool, Option<i64>, PageId);
 
-impl Claim {
+impl ClaimWire {
     fn of(entry: &PageEntry) -> Option<Self> {
         Some(Self(
             entry.name.clone(),
@@ -27,11 +32,7 @@ impl Claim {
         let Self(name, journal, date_key, id) = self;
         PageEntry {
             name,
-            kind: if journal {
-                PageKind::Journal
-            } else {
-                PageKind::Page
-            },
+            kind: PageKind::from_journal(journal),
             date_key,
             path: PathBuf::from(id.as_str()),
             rel_path: Some(id),
@@ -87,7 +88,7 @@ pub struct NameSnapshot {
     binding: u64,
     sequence: u64,
     settings: Settings,
-    claims: Vec<Claim>,
+    claims: Vec<ClaimWire>,
     ordinary: Vec<String>,
     owners: Vec<OwnerMembership>,
     days: Vec<DayMembership>,
@@ -95,7 +96,7 @@ pub struct NameSnapshot {
     unreadable: Vec<(FileId, String)>,
 }
 
-impl NameClaims {
+impl Claims {
     /// O(files + alias memberships + day edges), for bind and reset only.
     pub fn snapshot(&self, binding: u64, sequence: u64) -> NameSnapshot {
         NameSnapshot {
@@ -103,10 +104,9 @@ impl NameClaims {
             sequence,
             settings: Settings::of(&self.config),
             claims: self
-                .claimants
-                .values()
-                .flatten()
-                .filter_map(Claim::of)
+                .physical
+                .all_entries()
+                .filter_map(ClaimWire::of)
                 .collect(),
             ordinary: match &self.ordinary {
                 OrdinaryClaims::Parsed(owners) => owners.ordinary_keys().cloned().collect(),
@@ -142,48 +142,22 @@ impl NameClaims {
 
     /// Exact-path claimant presentation for an already resolved owner.
     pub fn resolve_wire(&self, name: &str, journal: bool) -> ResolvedWire {
-        let (answer, day) = Inventory::Captured(self, None)
-            .resolve(Request::legacy(name, PageKind::from_journal(journal)))
-            .into_named()
-            .expect("captured typed request");
-        let destination = |id: &PageId| {
-            let entry = self.claimant_at(&self.root.join(id.as_str()))?;
-            let diagnostic = self
-                .unreadable
-                .binary_search_by(|(file, _)| file.as_str().cmp(id.as_str()))
-                .ok()
-                .map(|i| self.unreadable[i].1.clone());
-            Some(NameDestination {
-                path: id.clone(),
-                title: entry.name.clone(),
-                kind: entry.kind,
-                day: entry.date_key,
-                diagnostic,
-            })
+        let addr = if journal {
+            persisted_journal(name)
+        } else {
+            persisted_page(name)
         };
-        match answer {
-            Resolved::Existing { id, others } => ResolvedWire::Existing {
-                destination: destination(&id),
-                id,
-                others,
-                day,
-            },
-            Resolved::Alias { owners } => ResolvedWire::Alias {
-                destination: owners.first().and_then(destination),
-                owners,
-                day,
-            },
-            Resolved::Absent { id } => ResolvedWire::Absent { id, day },
-        }
+        Inventory::new(self).resolve(&addr).to_wire_in(self)
     }
 }
 
 impl NameSnapshot {
-    fn into_claims(self) -> Option<NameClaims> {
+    fn into_claims(self) -> Option<Claims> {
         let config = self.settings.into_config();
         let format = Arc::new(config.journal_format());
         let mut by_bucket: BTreeMap<_, Vec<_>> = BTreeMap::new();
         let mut paths = BTreeMap::new();
+        let mut all_entries = Vec::with_capacity(self.claims.len());
         for claim in self.claims {
             let entry = claim.into_entry();
             if entry.path.as_os_str().is_empty()
@@ -193,11 +167,24 @@ impl NameSnapshot {
             {
                 return None;
             }
+            all_entries.push(entry.clone());
             by_bucket
-                .entry((entry.kind == PageKind::Journal, page_key(&entry.name)))
+                .entry((
+                    entry.kind == PageKind::Journal,
+                    page_key(&entry.name).into_string(),
+                ))
                 .or_default()
                 .push(entry);
         }
+        for bucket in by_bucket.values_mut() {
+            bucket.sort_by(|a, b| compare_page_claimants(&config.journals_dir, a, b));
+        }
+        let days = DayIndex::from_entries(&config.journals_dir, all_entries.iter());
+        let physical = Arc::new(PhysicalClaims {
+            buckets: Map::from_sorted_unique(by_bucket.into_iter().collect()),
+            paths: Map::from_sorted_unique(paths.into_iter().collect()),
+            days,
+        });
         let mut aliases = AliasClaims::default();
         for (key, path, count) in self.owners {
             aliases.set_owner(key, path, count);
@@ -210,12 +197,11 @@ impl NameSnapshot {
             .into_iter()
             .map(|(key, day, count)| (key, (day, count)))
             .collect();
-        Some(NameClaims {
+        Some(Claims {
             root: PathBuf::new(),
             config: Arc::new(config),
             format,
-            claimants: Arc::new(Map::from_sorted_unique(by_bucket.into_iter().collect())),
-            paths: Arc::new(Map::from_sorted_unique(paths.into_iter().collect())),
+            physical,
             ordinary: OrdinaryClaims::Mask(
                 self.ordinary.into_iter().map(|key| (key, ())).collect(),
             ),
@@ -230,7 +216,7 @@ pub struct NameEdits {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remove: Vec<PageId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    set: Vec<Claim>,
+    set: Vec<ClaimWire>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ordinary: Vec<(String, bool)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -245,20 +231,20 @@ pub struct NameEdits {
 
 impl NameEdits {
     /// Compare only files whose discovery claim may have changed.
-    pub fn physical(&mut self, before: &NameClaims, after: &NameClaims, path: &Path) {
-        let was = before.claimant_at(path).and_then(Claim::of);
-        let now = after.claimant_at(path).and_then(Claim::of);
+    pub fn physical(&mut self, before: &Claims, after: &Claims, path: &Path) {
+        let was = before.claimant_at(path).and_then(ClaimWire::of);
+        let now = after.claimant_at(path).and_then(ClaimWire::of);
         if was == now {
             return;
         }
         if let Some(claim) = now {
             self.set.push(claim);
-        } else if let Some(Claim(_, _, _, id)) = was {
+        } else if let Some(ClaimWire(_, _, _, id)) = was {
             self.remove.push(id);
         }
     }
 
-    pub fn ordinary(&mut self, before: &NameClaims, after: &NameClaims, keys: BTreeSet<String>) {
+    pub fn ordinary(&mut self, before: &Claims, after: &Claims, keys: BTreeSet<String>) {
         self.ordinary.extend(keys.into_iter().filter_map(|key| {
             let now = after.is_ordinary(&key);
             (before.is_ordinary(&key) != now).then_some((key, now))
@@ -268,13 +254,13 @@ impl NameEdits {
     /// One member in an alias bucket. A hot key never copies the rest of its owners.
     pub fn alias_owner(
         &mut self,
-        before: &NameClaims,
-        after: &NameClaims,
+        before: &Claims,
+        after: &Claims,
         key: String,
         path: &Path,
         rel: &str,
     ) {
-        let count = |claims: &NameClaims| {
+        let count = |claims: &Claims| {
             claims
                 .aliases
                 .owners
@@ -288,8 +274,8 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_day(&mut self, before: &NameClaims, after: &NameClaims, day: i64, key: String) {
-        let count = |claims: &NameClaims| {
+    pub fn alias_day(&mut self, before: &Claims, after: &Claims, day: i64, key: String) {
+        let count = |claims: &Claims| {
             claims
                 .aliases
                 .by_day
@@ -304,7 +290,7 @@ impl NameEdits {
         }
     }
 
-    pub fn alias_date(&mut self, before: &NameClaims, after: &NameClaims, key: String) {
+    pub fn alias_date(&mut self, before: &Claims, after: &Claims, key: String) {
         let was = before.aliases.dates.get(&key);
         let now = after.aliases.dates.get(&key);
         if was != now {
@@ -313,7 +299,7 @@ impl NameEdits {
         }
     }
 
-    pub fn diagnostics(&mut self, before: &NameClaims, after: &NameClaims) {
+    pub fn diagnostics(&mut self, before: &Claims, after: &Claims) {
         if before.unreadable != after.unreadable {
             self.unreadable = Some(after.unreadable.as_ref().clone());
         }
@@ -329,23 +315,20 @@ impl NameEdits {
             && self.unreadable.is_none()
     }
 
-    fn apply(self, claims: &mut NameClaims) {
-        let paths = Arc::make_mut(&mut claims.paths);
-        let buckets = Arc::make_mut(&mut claims.claimants);
+    fn apply(self, claims: &mut Claims) {
+        let mut changes = Vec::with_capacity(self.remove.len() + self.set.len());
         for id in self.remove {
-            remove_claim(buckets, paths, Path::new(id.as_str()));
+            let path = PathBuf::from(id.as_str());
+            if let Some(existing) = claims.claimant_at(&path).cloned() {
+                changes.push((false, existing));
+            }
         }
         for claim in self.set {
-            let entry = claim.into_entry();
-            remove_claim(buckets, paths, &entry.path);
-            paths.insert(entry.path.clone(), (entry.kind, entry.name.clone()));
-            let key = (entry.kind == PageKind::Journal, page_key(&entry.name));
-            let mut bucket = buckets.get(&key).cloned().unwrap_or_default();
-            let index = bucket.partition_point(|other| {
-                compare_page_claimants(&claims.config.journals_dir, other, &entry).is_lt()
-            });
-            bucket.insert(index, entry);
-            buckets.insert(key, bucket);
+            changes.push((true, claim.into_entry()));
+        }
+        if !changes.is_empty() {
+            let next = claims.physical.patch(&claims.config.journals_dir, &changes);
+            claims.physical = Arc::new(next);
         }
         let OrdinaryClaims::Mask(mask) = &mut claims.ordinary else {
             unreachable!()
@@ -372,20 +355,6 @@ impl NameEdits {
         }
         if let Some(unreadable) = self.unreadable {
             claims.unreadable = Arc::new(unreadable);
-        }
-    }
-}
-
-fn remove_claim(buckets: &mut ClaimantMap, paths: &mut crate::ClaimantPaths, path: &Path) {
-    let Some((kind, name)) = paths.get(path) else {
-        return;
-    };
-    let key = (*kind == PageKind::Journal, page_key(name));
-    paths.remove(path);
-    if let Some(bucket) = buckets.get_mut(&key) {
-        bucket.retain(|entry| entry.path != path);
-        if bucket.is_empty() {
-            buckets.remove(&key);
         }
     }
 }
@@ -421,6 +390,24 @@ pub struct NameDestination {
     diagnostic: Option<String>,
 }
 
+impl NameDestination {
+    pub(crate) fn new(
+        path: PageId,
+        title: String,
+        kind: PageKind,
+        day: Option<i64>,
+        diagnostic: Option<String>,
+    ) -> Self {
+        Self {
+            path,
+            title,
+            kind,
+            day,
+            diagnostic,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ResolvedWire {
@@ -442,11 +429,53 @@ pub enum ResolvedWire {
     Unknown,
 }
 
+/// What written text opens: the identity (`day:<n>` or `page:<key>`), the
+/// file or proposed path, the shown title, the kind and the day.
+#[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WrittenTarget {
+    pub identity: String,
+    pub existing: bool,
+    pub path: PageId,
+    pub title: String,
+    pub kind: PageKind,
+    pub day: Option<i64>,
+}
+
+fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
+    let target = Inventory::new(claims).resolve(&written(text));
+    let pres = Inventory::new(claims).presentation(&target);
+    let title = if pres.title().is_empty() {
+        text.trim().to_owned()
+    } else {
+        pres.title().to_owned()
+    };
+    let day = pres.day().map(Day::ordinal);
+    let kind = pres.kind();
+    let identity = day.map_or_else(
+        || format!("page:{}", page_key(&title)),
+        |day| format!("day:{day}"),
+    );
+    let existing = pres.existing();
+    let path = target
+        .file_or_proposed_path()
+        .cloned()
+        .expect("written target always has a file or proposal");
+    WrittenTarget {
+        identity,
+        existing,
+        path,
+        title,
+        kind,
+        day,
+    }
+}
+
 /// A window's copy of one binding, with a high-water mark for gap recovery.
 pub struct NameIndex {
     binding: u64,
     sequence: u64,
-    claims: Option<NameClaims>,
+    claims: Option<Claims>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -458,8 +487,8 @@ pub enum Install {
 
 impl NameIndex {
     /// The held snapshot's answer to written text; `None` before a snapshot.
-    pub fn resolve_written(&self, text: &str) -> Option<crate::WrittenTarget> {
-        Some(crate::resolve_written(self.claims.as_ref()?, text))
+    pub fn resolve_written(&self, text: &str) -> Option<WrittenTarget> {
+        Some(resolve_written(self.claims.as_ref()?, text))
     }
 
     pub fn new(binding: u64) -> Self {

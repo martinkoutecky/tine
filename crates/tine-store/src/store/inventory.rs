@@ -1,49 +1,31 @@
 //! Name inventory of a whole-graph view: file-claimed names, aliases and
 //! reference-only names, the file-claimed subset a page rename needs, and the
-//! members of one alias group.
+//! members of one alias group. All row construction, link destinations, and
+//! namespace tree parents come from `tine_names::Inventory`.
 use super::*;
-use tine_names::Request;
+use tine_names::{Day, Subject, Target};
 
 /// Physical names, aliases, and names that occur only in references. Inventory
 /// scopes order by page identity key, except descending journal-day windows.
-/// A physical page has one entry per decoded
-/// spelling, and each entry's target is exactly what [`WholeGraph::resolve`]
-/// returns for that name: the canonical claimant, then every other file
-/// claiming the same normalized name. `ActiveFilesUnder` and `ConflictingFiles`
-/// instead target the listed physical file directly.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InventoryEntry {
     /// Decoded file name, alias, or referenced name.
     pub name: String,
-    /// Current claimant or proposed identity.
-    pub target: Resolved,
+    /// Sealed current claimant, alias declarers, or proposed identity.
+    pub target: Target<'static>,
     /// Whether this entry represents a journal.
     pub is_journal: bool,
     /// Parsed journal day, if any.
     pub day: Option<Day>,
-    /// What a `[[name]]` link opens ([`WholeGraph::link_target`]), only when
-    /// that differs from this entry's own (name, kind): an alias (its owner),
-    /// a date spelling (its day's journal), an alias spelled as a date.
-    /// A virtual journal whose display title has an ordinary literal claimant
-    /// carries an unclaimed spelling here to preserve its typed opening.
+    /// What a `[[name]]` link opens, only when it differs from this entry's own `(name, kind)`.
     pub link: Option<LinkTarget>,
-    /// Listed only because a listed name lies under it: `n` for a page file
-    /// or a reference named `n/y` (model rule 1, SPEC §3.2; OG creates these
-    /// pages). Such an entry has no file, no alias and no direct reference;
-    /// its target is the absent page its name would create. Views that show
-    /// a namespace tree read it instead of re-deriving prefixes.
+    /// Listed only because a listed name lies under it.
     pub namespace_parent: bool,
-    /// The namespace tree parent candidate ([`tree_place`]), as an entity
-    /// target, never an alias opening destination. The tree attaches the row
-    /// below it exactly when the inventory lists that typed page (no alias).
-    /// `None` means no candidate, never "derive one from the prefix".
+    /// The namespace tree parent candidate as an entity target.
     pub parent: Option<LinkTarget>,
-    /// A day whose title has a nonempty namespace prefix ([`tree_place`]):
-    /// shown at the top of the namespace tree when it has no parent, even
-    /// with nothing below it.
+    /// A day whose title has a nonempty namespace prefix.
     pub namespace_day: bool,
-    /// Retired live answer, always false (R13-C4). Frozen published v1 rows
-    /// can still carry their historical answer.
+    /// Retired live answer, always false (R13-C4).
     pub empty_alias: bool,
 }
 
@@ -56,206 +38,25 @@ pub struct LinkTarget {
     pub is_journal: bool,
 }
 
-fn fileless_entry(
-    answer: crate::model::fileless_names::FilelessName,
-    target: Resolved,
-) -> InventoryEntry {
+fn row_entry(row: tine_names::Row<'_>) -> InventoryEntry {
+    let owned = row.into_owned();
     InventoryEntry {
-        name: answer.name,
-        target,
-        is_journal: answer.day.is_some(),
-        day: answer.day.map(|day| Day(day.ordinal_key())),
-        link: answer.opening_name.map(|name| LinkTarget {
-            name,
-            is_journal: true,
+        name: owned.name().to_owned(),
+        target: owned.target().clone(),
+        is_journal: owned.is_journal(),
+        day: owned.day(),
+        link: owned.link().map(|link| LinkTarget {
+            name: link.name.clone(),
+            is_journal: link.is_journal,
         }),
-        namespace_parent: answer.namespace_parent,
-        parent: None,
-        namespace_day: false,
+        namespace_parent: owned.namespace_parent(),
+        parent: owned.parent().map(|parent| LinkTarget {
+            name: parent.name.clone(),
+            is_journal: parent.is_journal,
+        }),
+        namespace_day: owned.namespace_day(),
         empty_alias: false,
     }
-}
-
-/// The page the alias `key` opens, if any page declares it: the alias owner
-/// rule's one answer (AL2/CI4), of the owner's own kind. A declarer is a
-/// parsed page of this generation, so its path is always placed.
-fn alias_owner_link(
-    graph: &ReadSnapshot,
-    key: &str,
-    day: Option<JournalDate>,
-) -> Option<LinkTarget> {
-    let path = if day.is_some() {
-        graph.alias_owner_paths(key, day)?.into_iter().next()?
-    } else {
-        graph.alias_owner_path(key)?
-    };
-    owner_link(graph, &path)
-}
-
-fn owner_link(graph: &ReadSnapshot, path: &str) -> Option<LinkTarget> {
-    let slot = *graph.pages.positions.get(path)?;
-    let (entry, _) = graph.pages.get(slot)?;
-    Some(LinkTarget {
-        name: entry.name.clone(),
-        is_journal: entry.kind == PageKind::Journal,
-    })
-}
-
-/// What `[[name]]` opens: the one answer (CM step 2, census Q8), used for the
-/// inventory's `link` field ([`WholeGraph::inventory`], the publication delta)
-/// and by [`WholeGraph::link_target`].
-/// - A date by the graph's one date answerer ([`JournalFormat::parse_stem`]): the
-///   day's journal file, else an ordinary page of exactly this name, else
-///   the owner of an alias spelled so (model rule 4, S6), else the virtual
-///   journal ([`JournalFormat::absent_link_is_journal`]).
-/// - Any other name: the ordinary page claiming it, else the first alias
-///   owner in path order, of the owner's own kind (a journal's alias opens
-///   the journal), else an absent ordinary page.
-/// - R13-C4: a real file always opens itself, regardless of content.
-/// O(1) claimant lookups plus O(owners). `declared` is whether some page
-/// declares the name as an alias, when the caller already knows (the full
-/// inventory does); `None` reads the alias relation.
-pub(crate) fn link_target_in(
-    claimants: &SharedMap<(bool, String), Vec<PageEntry>>,
-    graph: &ReadSnapshot,
-    format: &JournalFormat,
-    name: &str,
-    _declared: Option<bool>,
-) -> LinkTarget {
-    let key = tine_names::page_key(name);
-    let claimed = |journal: bool, key: String| {
-        claimants
-            .get(&(journal, key))
-            .filter(|claimants| !claimants.is_empty())
-    };
-    let fallback = crate::model::fileless_names::FilelessName::new(format, name);
-    let owner = || alias_owner_link(graph, &key, fallback.day);
-    let opens = |claimants: &[PageEntry], is_journal: bool| LinkTarget {
-        name: claimants[0].name.clone(),
-        is_journal,
-    };
-    let owners = graph.real_page_owners();
-    if let Some(entry) = owners.opening_entry(&key) {
-        return LinkTarget {
-            name: entry.name.clone(),
-            is_journal: entry.kind == PageKind::Journal,
-        };
-    }
-    // A date in any spelling is its day, held by journal-kind files in any
-    // directory; no ordinary file claims a date (CM SPEC §2.1).
-    if fallback.day.is_some() {
-        if let Some(journals) = claimed(true, tine_names::page_key(&fallback.name)) {
-            if let Some(entry) = owners.opening_entry(&tine_names::page_key(&fallback.name)) {
-                if entry.kind == PageKind::Journal {
-                    return opens(journals, true);
-                }
-            }
-        }
-        if let Some(owner) = owner() {
-            return owner;
-        }
-        return LinkTarget {
-            name: if owners
-                .opening_entry(&tine_names::page_key(&fallback.name))
-                .is_some()
-            {
-                name.to_owned()
-            } else {
-                fallback.name
-            },
-            is_journal: true,
-        };
-    }
-    if let Some(pages) = claimed(false, key.clone()) {
-        return opens(pages, false);
-    }
-    owner().unwrap_or_else(|| LinkTarget {
-        name: fallback.name,
-        is_journal: false,
-    })
-}
-
-/// The live namespace tree's per-row answers for `entry`, a pure function of
-/// its own name, the real page owners and the journal format (both change
-/// only through a full inventory read).
-///
-/// `parent` is the tree parent candidate: the typed page that the last proper
-/// prefix with a nonempty page key different from the row's own names, before
-/// alias opening (the prefix's real owner, else the day or ordinary page the
-/// prefix spells). It is dropped when it is the row itself or when its page
-/// key has as many `/`-separated parts as the row's page key or more (empty
-/// parts count; keys fold case and one boundary slash at each end, so
-/// `2026/11/` counts two parts). Strict descent makes every chain end. The
-/// candidate says nothing about whether that page is listed: the tree
-/// attaches the row only when the inventory has the candidate's row.
-///
-/// `namespace_day`: the row is a day and some proper prefix of its title has
-/// a nonempty page key, so the tree shows it at the top when it has no
-/// parent, even with nothing below it. O(1) indexed lookups and one date
-/// parse of the prefix.
-fn tree_place(
-    graph: &ReadSnapshot,
-    format: &JournalFormat,
-    mut entry: InventoryEntry,
-) -> InventoryEntry {
-    let own = tine_names::page_key(&entry.name);
-    let mut prefixes = crate::model::namespace_parents::parent_prefixes(&entry.name).peekable();
-    entry.namespace_day = entry.is_journal && prefixes.peek().is_some();
-    entry.parent = prefixes
-        .filter(|(_, key)| *key != own)
-        .last()
-        .and_then(|(prefix, key)| {
-            let target = graph
-                .real_page_owners()
-                .opening_entry(&key)
-                .map(|parent| LinkTarget {
-                    name: parent.name.clone(),
-                    is_journal: parent.kind == PageKind::Journal,
-                })
-                .unwrap_or_else(|| {
-                    let fallback = crate::model::fileless_names::FilelessName::new(format, prefix);
-                    LinkTarget {
-                        name: fallback.name,
-                        is_journal: fallback.day.is_some(),
-                    }
-                });
-            let key = tine_names::page_key(&target.name);
-            let parts = |key: &str| key.split('/').count();
-            let itself = target.is_journal == entry.is_journal && key == own;
-            (!itself && parts(&key) < parts(&own)).then_some(target)
-        });
-    entry
-}
-
-/// `entry` with its `link` set when the link opens something other than the
-/// entry itself. Real files have no content-dependent redirect.
-fn with_link(
-    claimants: &SharedMap<(bool, String), Vec<PageEntry>>,
-    graph: &ReadSnapshot,
-    format: &JournalFormat,
-    mut entry: InventoryEntry,
-    declared: Option<bool>,
-) -> InventoryEntry {
-    if matches!(entry.target, Resolved::Existing { .. })
-        && !entry.name.bytes().any(|byte| byte.is_ascii_digit())
-    {
-        return entry;
-    }
-    let alias = match &entry.target {
-        alias @ Resolved::Alias { .. } => alias
-            .page_owner()
-            .and_then(|id| owner_link(graph, id.as_str())),
-        _ => None,
-    };
-    let link = entry
-        .link
-        .take()
-        .or(alias)
-        .unwrap_or_else(|| link_target_in(claimants, graph, format, &entry.name, declared));
-    if link.is_journal != entry.is_journal || link.name != entry.name {
-        entry.link = Some(link);
-    }
-    entry
 }
 
 /// Graph inventory entries in the requested scope's order: page keys, or
@@ -264,18 +65,12 @@ fn with_link(
 pub struct Inventory(pub Vec<InventoryEntry>);
 
 /// What one publication changed in the `All` inventory when no page file
-/// claim changed: the alias and reference-only entries of some page keys
-/// (cost-model audit 2026-11-02 row 1). A file-claimed entry never travels
-/// here: claims change only with a page created, removed or renamed, which
-/// refetches. Content-only changes never redirect an existing file.
-/// Applying it to the previous inventory (drop every alias and reference-only
-/// entry whose key is listed, add `entries`) gives the new inventory exactly. Size O(changed keys).
+/// claim changed: the alias and reference-only entries of some page keys.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct InventoryDelta {
     /// Page keys whose alias or reference-only entry changed, ascending.
     pub(crate) keys: Vec<String>,
-    /// Their alias or reference-only entries now, in inventory order (a key
-    /// that left the inventory, or is now only file-claimed, has none).
+    /// Their alias or reference-only entries now, in inventory order.
     pub(crate) entries: Inventory,
 }
 
@@ -283,189 +78,65 @@ pub(crate) struct InventoryDelta {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InventoryScope<'a> {
     /// Active parsed file owners whose identity starts with this prefix.
-    /// One row per identity, targeting the active file; no alias resolution,
-    /// `link` or `parent` (callers read names only).
     ActiveFilesUnder(&'a str),
     /// The file-claimed name of this page in this view, if present.
     File(&'a PageId),
-    /// This journal file's row in the view's day index, as `JournalFiles`
-    /// lists it, also when the file failed to read: empty unless the file is
-    /// a journal and its name's opening claimant.
+    /// This journal file's row in the view's day index.
     JournalFile(&'a PageId),
     /// Every name: file-claimed names, aliases and reference-only names.
     All,
-    /// Physical files in conflicting claim buckets, opening file first in
-    /// each bucket. Each row targets its own file; `None` lists every bucket,
-    /// and named refreshes visit only those keys. No document or disk reads.
+    /// Physical files in conflicting claim buckets, opening file first.
     ConflictingFiles(Option<&'a [String]>),
     /// Referenced journal dates, including dates without a file, once per day.
-    /// Uses the explicit-reference index; excludes ordinary date-page identity.
     ReferencedJournals,
-    /// Only the file-claimed names whose page key is this key, or lies under
-    /// `key/` and is a namespace name (a page and its namespace descendants):
-    /// what a rename moves.
+    /// Only the file-claimed names whose page key is this key, or lies under `key/`.
     FilesAtOrUnder(&'a str),
-    /// The other typed members of this name's alias group (D-20261019-AL1).
-    /// A fileless day uses an unclaimed spelling if its title names another file.
+    /// The other typed members of this name's alias group.
     AliasGroup(&'a str),
-    /// The names strictly under `key/` (a page key) that no file claims and
-    /// that a reference names or a page declares as an alias, once per key:
-    /// with `FilesAtOrUnder`, the names a rename of `key` touches (model r6
-    /// O4). Namespace parents of these are the caller's (`refs::namespace_refs`).
+    /// The names strictly under `key/` that no file claims.
     FilelessUnder(&'a str),
     /// The alias names this page file declares, as `All` lists each.
     AliasesOf(&'a PageId),
-    /// Every journal day a file claims in this view, once per day: the
-    /// view's day index, not a directory listing.
+    /// Every journal day a file claims in this view, once per day.
     #[cfg(any(test, feature = "test-faults"))]
     JournalFiles,
-    /// At most `limit` file-claimed days strictly before `before`, newest first.
-    /// Same identities as `JournalFiles`; bounded traversal of its existing index.
+    /// At most `limit` file-claimed days strictly before `before` (ordinal cursor), newest first.
     JournalFilesBefore {
-        /// Exclusive upper day boundary.
-        before: Day,
+        /// Exclusive upper ordinal day cursor (kept separate from validated [`Day`]).
+        before: i64,
         /// Maximum returned file-claimed days.
         limit: usize,
     },
 }
 
 impl WholeGraph {
-    /// Physical conflict buckets, ordered with the opening claimant first.
-    /// `names` limits refreshes to affected keys (O(claimants log P)); `None`
-    /// enumerates all keys once for the initial conflict view. No file reads.
-    fn claim_conflicts(&self, names: Option<&[String]>) -> Vec<Vec<PageEntry>> {
-        let keys: std::collections::BTreeSet<_> = match names {
-            Some(names) => names
-                .iter()
-                .map(|name| tine_names::page_key(name))
-                .collect(),
-            None => self
-                ._snapshot
-                .names
-                .claimants()
-                .iter()
-                .map(|((_, key), _)| key.clone())
-                .collect(),
-        };
-        keys.into_iter()
-            .filter_map(|key| {
-                let claims = self.all_name_claimants(&key);
-                (claims.len() > 1).then_some(claims)
-            })
-            .collect()
-    }
-
-    /// Names and file claimants in this view. Physical twins with the same
-    /// decoded spelling produce one name entry whose target contains the
-    /// canonical id and the other claimants; `scan_area` lists physical files.
-    /// Only the opening claimant contributes parsed search and backlink
-    /// content. Every physical row remains available by file id; reading a
-    /// losing file does not activate it or publish a change. Losing claimants
-    /// appear as `others` of the name's `Resolved::Existing` target.
-    /// A first call can traverse all
-    /// page blocks and reference text to build indexes; later calls cost
-    /// O(P + B + aliases + R + N log N) on the first call, where R is
-    /// reference-only names and N is inventory entries. Alias owners are
-    /// indexed once per snapshot instead of rescanned for every name.
-    /// The result is stable in this view.
-    ///
-    /// [`InventoryScope::ActiveFilesUnder`] normalizes a literal name prefix,
-    /// retaining a terminal slash as the descendant boundary,
-    /// and ranges the existing real-name tree. It returns the semantic owner's
-    /// stored spelling and file target, once per identity, in identity order.
-    /// It includes journals and excludes alias-only and reference-only names.
-    /// Cost O(log P + C) for C matching stored claimants (including twins),
-    /// with no document traversal, filesystem access or new index.
-    ///
-    /// [`InventoryScope::FilesAtOrUnder`] returns only the file-claimed
-    /// entries (pages and journals, `is_journal` telling them apart) whose
-    /// page key is the given key or lies under `key/` with a namespace name
-    /// (`refs::is_namespace_name`): a page and its namespace descendants,
-    /// each with the same file target and in the same relative order as the
-    /// full inventory. An alias or reference-only name
-    /// is never a file claim (the full inventory skips both for a claimed
-    /// key), so this is exactly the file-claimed subset a rename moves,
-    /// without building the alias and reference-name indexes (GH #623). Cost
-    /// O(P) page-key computations plus O(m log m) for m matches; no parse and
-    /// no disk access.
-    ///
-    /// [`InventoryScope::ReferencedJournals`] lists only days mentioned by
-    /// explicit references, with accepted date spellings merged into the
-    /// configured journal title. Uses published reference/alias keys, not
-    /// document scans; O(R log D + indexed alias lookups), R reference names,
-    /// D distinct dates. Ordinary date-named pages retain ordinary identity.
-    ///
-    /// [`InventoryScope::AliasGroup`] lists the other names of this name's
-    /// alias group (the transitive closure of `alias::` declarations, AL1),
-    /// each as `All` lists it: a name a file claims has an `Existing` target,
-    /// a name with no file `Alias { owners }`. A name in no group lists
-    /// nothing. The page header shows them (D-20261019-AL2). Cost
-    /// O(component log P) over the snapshot's alias edges and real-name
-    /// table; no parse and no disk access.
-    ///
-    /// [`InventoryScope::FilelessUnder`] reads the referenced-name table and
-    /// the alias relation's declared keys, both ordered by page key, from
-    /// `key/`: O(log R + log A + k (log P + C)) for k names under the key (each
-    /// resolved, C its alias declarers), no walk of unrelated names, no parse
-    /// and no disk access. Each visited key counts one namespace name visit.
-    ///
-    /// [`InventoryScope::AliasesOf`] reads the page's declared spellings from
-    /// the per-page alias index: O(log P + a log P) for a aliases.
-    ///
-    /// [`InventoryScope::JournalFilesBefore`] lists at most `limit` file-claimed
-    /// days below an exclusive cursor, in descending order, from the existing
-    /// day index (duplicate-day strays are `others`, as in `All`). The day
-    /// tree seek costs O(log J); selected slots and claimant buckets use their
-    /// existing tree lookups and claimant spelling deduplication
-    /// (O(log P + C²) per candidate, C same-name claimants).
-    /// Masked days must be examined and skipped. No new index or disk access.
-    ///
-    /// [`InventoryScope::JournalFile`] names the file by its filename stem, as
-    /// the file list does (so a file that failed to read keeps its day), then
-    /// resolves that name as `JournalFiles` does: O(log P + C²) for C name
-    /// claimants, no parse and no disk access.
-    ///
-    /// [`InventoryScope::File`] uses the existing page-position map and
-    /// resolves its name in this view: O(log P + C) for C name claimants,
-    /// with no document traversal or file reads. An absent page returns empty.
+    /// Names and file claimants in this view.
     pub fn inventory(&self, scope: InventoryScope<'_>) -> Arc<Inventory> {
+        let inv = self.names();
         match scope {
             InventoryScope::ActiveFilesUnder(prefix) => {
                 let prefix = prefix.strip_suffix('/').map_or_else(
-                    || tine_names::page_key(prefix),
+                    || tine_names::page_key(prefix).into_string(),
                     |parent| format!("{}/", tine_names::page_key(parent)),
                 );
                 let owners = self.graph.real_page_owners();
-                let dir = &self.config.config.journals_dir;
                 Arc::new(Inventory(
                     owners
                         .under(&prefix)
-                        .filter_map(|entry| {
-                            Some(InventoryEntry {
-                                name: entry.name.clone(),
-                                target: Resolved::claimed(dir, std::slice::from_ref(entry))?,
-                                is_journal: entry.kind == PageKind::Journal,
-                                day: entry.date_key.map(Day),
-                                link: None,
-                                namespace_parent: false,
-                                parent: None,
-                                namespace_day: false,
-                                empty_alias: false,
-                            })
-                        })
+                        .filter(|entry| entry.rel_path.is_some())
+                        .map(|entry| row_entry(inv.row(Subject::Physical(entry))))
                         .collect(),
                 ))
             }
             InventoryScope::JournalFilesBefore { before, limit } => Arc::new(Inventory(
                 self.list
-                    .journal_days_before(before.0)
+                    .journal_days_before(before)
                     .filter_map(|page| {
-                        self.claimed_entries(page, tine_names::page_key(&page.name))
+                        let day = page.date_key.and_then(|d| Day::from_ordinal(d).ok());
+                        self.claimed_entries(page, false)
                             .into_iter()
                             .next()
-                            // A lossy title can make several source days open
-                            // one winner day. Emit it at its own indexed day.
-                            .filter(|entry| entry.day == page.date_key.map(Day))
+                            .filter(|entry| entry.day == day)
                     })
                     .filter(|entry| entry.is_journal)
                     .take(limit)
@@ -477,24 +148,26 @@ impl WholeGraph {
                     .and_then(|stem| stem.to_str());
                 let entry = stem.and_then(|stem| {
                     let (name, _) = crate::model::journal_stem_name(&self.journal_format, stem);
-                    let claimants = self.all_name_claimants(&name);
-                    let winner = claimants.first()?;
-                    (winner.kind == PageKind::Journal && winner.rel_path.as_ref() == Some(id))
-                        .then(|| self.claimed_entries(winner, tine_names::page_key(&name)))?
-                        .into_iter()
-                        .next()
+                    let resolved = inv.resolve(&tine_names::persisted_journal(&name));
+                    let entry = resolved
+                        .entry()
+                        .or_else(|| self._snapshot.names.claimant_by_id(id))?;
+                    (resolved.opened_kind() == Some(PageKind::Journal)
+                        && resolved.claimant() == Some(id))
+                    .then(|| self.claimed_entries(entry, false))?
+                    .into_iter()
+                    .next()
                 });
                 Arc::new(Inventory(entry.into_iter().collect()))
             }
             InventoryScope::File(id) => Arc::new(Inventory(
-                self.names()
-                    .resolve(Request::File(id))
+                inv.resolve(&tine_names::file(id))
                     .entry()
                     .map(|entry| InventoryEntry {
                         name: entry.name.clone(),
-                        target: self.resolve(Request::legacy(&entry.name, entry.kind)),
+                        target: inv.resolve(&tine_names::subject(entry)).into_owned(),
                         is_journal: entry.kind == PageKind::Journal,
-                        day: entry.date_key.map(Day),
+                        day: entry.date_key.and_then(|d| Day::from_ordinal(d).ok()),
                         link: None,
                         namespace_parent: false,
                         parent: None,
@@ -506,43 +179,20 @@ impl WholeGraph {
             )),
             InventoryScope::All => self.full_inventory(),
             InventoryScope::ConflictingFiles(names) => Arc::new(Inventory(
-                self.claim_conflicts(names)
+                self._snapshot
+                    .names
+                    .conflict_groups(names)
                     .into_iter()
                     .flatten()
-                    .filter_map(|entry| {
-                        let dir = &self.config.config.journals_dir;
-                        Some(InventoryEntry {
-                            target: Resolved::claimed(dir, std::slice::from_ref(&entry))?,
-                            name: entry.name,
-                            is_journal: entry.kind == PageKind::Journal,
-                            day: entry.date_key.map(Day),
-                            link: None,
-                            namespace_parent: false,
-                            parent: None,
-                            namespace_day: false,
-                            empty_alias: false,
-                        })
-                    })
+                    .filter(|entry| entry.rel_path.is_some())
+                    .map(|entry| row_entry(inv.row(Subject::Physical(&entry))))
                     .collect(),
             )),
             InventoryScope::ReferencedJournals => {
                 let mut entries: Vec<_> = self
                     .referenced_journal_days()
                     .into_iter()
-                    .map(|day| {
-                        let name = self.journal_format.title(JournalDate::from_ordinal(day.0));
-                        InventoryEntry {
-                            target: self.resolve(Request::legacy(&name, PageKind::Journal)),
-                            name,
-                            is_journal: true,
-                            day: Some(day),
-                            link: None,
-                            namespace_parent: false,
-                            parent: None,
-                            namespace_day: false,
-                            empty_alias: false,
-                        }
-                    })
+                    .map(|day| row_entry(inv.row(Subject::ReferencedDay(day))))
                     .collect();
                 sort_inventory(&mut entries);
                 Arc::new(Inventory(entries))
@@ -572,11 +222,7 @@ impl WholeGraph {
                 let mut entries: Vec<_> = self
                     .list
                     .journal_days()
-                    .filter_map(|page| {
-                        self.claimed_entries(page, tine_names::page_key(&page.name))
-                            .into_iter()
-                            .next()
-                    })
+                    .filter_map(|page| self.claimed_entries(page, false).into_iter().next())
                     .collect();
                 sort_inventory(&mut entries);
                 Arc::new(Inventory(entries))
@@ -585,31 +231,27 @@ impl WholeGraph {
     }
 
     /// The indexed owner for one exact journal day. O(log J + log P), with
-    /// no document or disk read. Feed eligibility is an inventory question.
+    /// no document or disk read.
     pub fn journal_file_id(&self, day: Day) -> Option<&PageId> {
         self.names()
-            .resolve(Request::Day(day.0))
+            .resolve(&tine_names::day(day))
             .entry()?
             .rel_path
             .as_ref()
     }
 
-    /// What a `[[name]]` link opens in this view ([`link_target_in`]): the one
-    /// answer; the frontend reads it from the inventory's `link` field.
-    /// Production reads the same answer from the inventory's `link` field;
-    /// this per-name form is the conformance harnesses' oracle.
+    /// What a `[[name]]` link opens in this view (conformance oracle).
     #[cfg(any(test, feature = "test-faults"))]
     pub fn link_target(&self, name: &str) -> LinkTarget {
-        link_target_in(
-            self._snapshot.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            name,
-            None,
-        )
+        let dest = self.names().link_destination(name);
+        LinkTarget {
+            name: dest.name,
+            is_journal: dest.is_journal,
+        }
     }
 
     fn full_inventory(&self) -> Arc<Inventory> {
+        let inv = self.names();
         let mut entries = Vec::new();
         let mut visited = HashSet::new();
         let mut page_claimed_names = HashSet::new();
@@ -617,137 +259,109 @@ impl WholeGraph {
             .graph
             .page_aliases_with_owners()
             .into_iter()
-            .map(|(alias, _, owner)| (tine_names::page_key(&alias), alias, owner))
+            .map(|(alias, _, owner)| (tine_names::page_key(&alias).into_string(), alias, owner))
             .collect();
-        // Declared alias keys supplied to the shared link answerer.
-        let declared: HashSet<&str> = aliases.iter().map(|(key, _, _)| key.as_str()).collect();
-        let mut claimed = Vec::new();
         for page in self.list.iter() {
-            let key = tine_names::page_key(&page.name);
-            if !visited.insert(key.clone()) {
+            let key = tine_names::page_key(&page.name).into_string();
+            if !visited.insert(key) {
                 continue;
             }
-            for entry in self.claimed_entries(page, key) {
-                let key = tine_names::page_key(&entry.name);
+            for entry in self.claimed_entries(page, true) {
+                let key = tine_names::page_key(&entry.name).into_string();
                 if !entry.is_journal {
-                    page_claimed_names.insert(key.clone());
+                    page_claimed_names.insert(key);
                 }
-                claimed.push((entry, Some(declared.contains(key.as_str()))));
+                entries.push(entry);
             }
         }
         let references = self.graph.referenced_name_table();
-        let mut alias_owners: BTreeMap<String, (String, Vec<PageId>)> = BTreeMap::new();
-        for (key, alias, owner) in aliases {
+        let mut alias_entries: BTreeMap<String, (String, Option<Day>)> = BTreeMap::new();
+        for (key, alias, _owner) in aliases {
             if page_claimed_names.contains(&key) {
                 continue;
             }
-            let mut answer =
-                crate::model::fileless_names::FilelessName::new(&self.journal_format, &alias);
-            if let Some(day) = self
+            let day = self
                 .graph
                 .alias_edges()
                 .date(&key)
-                .map(JournalDate::from_ordinal)
-            {
-                answer.name = self.journal_format.title(day);
-                answer.day = Some(day);
-            }
-            let key = tine_names::page_key(&answer.name);
-            if answer.day.is_some()
+                .and_then(|d| Day::from_ordinal(d).ok())
+                .or_else(|| {
+                    alias
+                        .bytes()
+                        .any(|b| b.is_ascii_digit())
+                        .then(|| self.journal_format.parse_stem(&alias))
+                        .flatten()
+                        .map(Day::from_date)
+                });
+            let display_name = match day {
+                Some(d) => self.journal_format.title(d.date()),
+                None => alias,
+            };
+            let canonical_key = tine_names::page_key(&display_name).into_string();
+            if day.is_some()
                 && self
                     .graph
                     .real_page_owners()
-                    .opening_entry(&key)
+                    .opening_entry(&canonical_key)
                     .is_some_and(|entry| entry.kind == PageKind::Journal)
             {
                 continue;
             }
-            let spelling = references
-                .get(&key)
-                .map_or(answer.name.as_str(), |referrers| {
-                    referrers.spelling.as_str()
-                })
-                .to_owned();
-            let spelling = if answer.day.is_some() {
-                answer.name
+            let spelling = if day.is_some() {
+                display_name
             } else {
-                spelling
+                references
+                    .get(&canonical_key)
+                    .map_or(display_name.as_str(), |referrers| {
+                        referrers.spelling.as_str()
+                    })
+                    .to_owned()
             };
-            let slot = alias_owners
-                .entry(key)
-                .or_insert_with(|| (spelling, Vec::new()));
-            let owner = PageId::from(owner);
-            if !slot.1.contains(&owner) {
-                slot.1.push(owner);
+            alias_entries
+                .entry(canonical_key)
+                .or_insert((spelling, day));
+        }
+        for (spelling, day) in alias_entries.into_values() {
+            let row = inv.full_row(Subject::DeclaredAlias {
+                spelling: &spelling,
+                day,
+            });
+            if row.target().is_alias() {
+                entries.push(row_entry(row));
             }
         }
-        let declared = alias_owners.into_values();
-        for (name, target) in declared.filter_map(|(n, o)| Some((n, Resolved::declared(o)?))) {
-            let answer =
-                crate::model::fileless_names::FilelessName::new(&self.journal_format, &name);
-            entries.push(InventoryEntry {
-                name,
-                target,
-                is_journal: answer.day.is_some(),
-                day: answer.day.map(|day| Day(day.ordinal_key())),
-                link: None,
-                namespace_parent: false,
-                parent: None,
-                namespace_day: false,
-                empty_alias: false,
+        for fileless in self.graph.reference_only_pages() {
+            let spelling = fileless.spelling.as_deref().unwrap_or(&fileless.name);
+            let row = inv.full_row(Subject::Fileless {
+                spelling,
+                namespace_parent: fileless.namespace_parent,
             });
+            entries.push(row_entry(row));
         }
-        entries.extend(self.graph.reference_only_pages().into_iter().map(|answer| {
-            let target = self.resolve(Request::legacy(
-                answer.opening_name.as_deref().unwrap_or(&answer.name),
-                PageKind::from_journal(answer.day.is_some()),
-            ));
-            fileless_entry(answer, target)
-        }));
-        let mut entries: Vec<_> = claimed
-            .into_iter()
-            .chain(entries.into_iter().map(|entry| (entry, None)))
-            .map(|(entry, declared)| {
-                with_link(
-                    self._snapshot.names.claimants(),
-                    &self.graph,
-                    &self.journal_format,
-                    entry,
-                    declared,
-                )
-            })
-            .map(|entry| tree_place(&self.graph, &self.journal_format, entry))
-            .collect();
         sort_inventory(&mut entries);
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::name_inventory_entries(entries.len());
         Arc::new(Inventory(entries))
     }
 
-    /// [`InventoryScope::FilesAtOrUnder`]'s entries; see [`Self::inventory`].
-    /// A name under `key/` is a descendant only when it is a namespace name
-    /// (`refs::is_namespace_name`, OG `namespace-page?`; model round 10, S15):
-    /// `./x` is no child of `.`, `https://a.b/c` none of `https:`.
     fn page_files_at_or_under(&self, key: &str) -> Vec<InventoryEntry> {
         let prefix = format!("{key}/");
         let mut entries = Vec::new();
         let mut visited = HashSet::new();
         for page in self.list.iter() {
-            let page_key = tine_names::page_key(&page.name);
+            let page_key = tine_names::page_key(&page.name).into_string();
             if (page_key != key
-                && !(page_key.starts_with(&prefix)
-                    && tine_core::refs::is_namespace_name(&page.name)))
-                || !visited.insert(page_key.clone())
+                && !(page_key.starts_with(&prefix) && tine_names::is_namespace_name(&page.name)))
+                || !visited.insert(page_key)
             {
                 continue;
             }
-            entries.extend(self.claimed_entries(page, page_key));
+            entries.extend(self.claimed_entries(page, false));
         }
         sort_inventory(&mut entries);
         entries
     }
 
-    /// [`InventoryScope::AliasGroup`]'s entries; see [`Self::inventory`].
     fn alias_group(&self, name: &str) -> Vec<InventoryEntry> {
         let mut entries = Vec::new();
         let real = self.graph.real_page_owners();
@@ -756,7 +370,7 @@ impl WholeGraph {
                 .opening_entry(&key)
                 .filter(|page| (page.kind == PageKind::Journal) == journal);
             match claimant {
-                Some(page) => entries.extend(self.claimed_entries(page, key)),
+                Some(page) => entries.extend(self.claimed_entries(page, false)),
                 None => entries.push(self.named_entry(&spelling)),
             }
         }
@@ -764,20 +378,32 @@ impl WholeGraph {
         entries
     }
 
-    /// One name as a row with no file of its own, targeting what `resolve`
-    /// gives it in this view.
     fn named_entry(&self, name: &str) -> InventoryEntry {
-        let mut answer =
-            crate::model::fileless_names::FilelessName::new(&self.journal_format, name);
-        answer.name = name.to_owned();
-        let target = self.resolve(Request::legacy(
-            &answer.name,
-            PageKind::from_journal(answer.day.is_some()),
-        ));
-        fileless_entry(answer, target)
+        let inv = self.names();
+        let day = name
+            .bytes()
+            .any(|b| b.is_ascii_digit())
+            .then(|| self.journal_format.parse_stem(name))
+            .flatten()
+            .map(Day::from_date);
+        let addr = if day.is_some() {
+            tine_names::persisted_journal(name)
+        } else {
+            tine_names::persisted_page(name)
+        };
+        InventoryEntry {
+            name: name.to_owned(),
+            target: inv.resolve(&addr).into_owned(),
+            is_journal: day.is_some(),
+            day,
+            link: None,
+            namespace_parent: false,
+            parent: None,
+            namespace_day: false,
+            empty_alias: false,
+        }
     }
 
-    /// [`InventoryScope::FilelessUnder`]'s entries; see [`Self::inventory`].
     fn fileless_under(&self, key: &str) -> Vec<InventoryEntry> {
         let prefix = format!("{key}/");
         let mut names = std::collections::BTreeMap::new();
@@ -803,42 +429,45 @@ impl WholeGraph {
         }
         names
             .into_values()
-            .filter(|name| tine_core::refs::is_namespace_name(name))
+            .filter(|name| tine_names::is_namespace_name(name))
             .map(|name| self.named_entry(&name))
-            .filter(|entry| !matches!(entry.target, Resolved::Existing { .. }))
+            .filter(|entry| !entry.target.is_existing())
             .collect()
     }
 
-    /// One entry per spelling of `page`'s claimant bucket (`key` is its page
-    /// key), each with the target `resolve` gives: the bucket's first
-    /// claimant, then every other claimant.
-    fn claimed_entries(&self, page: &PageEntry, _key: String) -> Vec<InventoryEntry> {
-        let mut claimants = self.all_name_claimants(&page.name);
-        let winner = claimants.first().unwrap_or(page);
-        let is_journal = winner.kind == PageKind::Journal;
-        let day = winner.date_key.map(Day);
-        claimants.retain(|claimant| claimant.rel_path.is_some());
-        let Some(target) = Resolved::claimed(&self.config.config.journals_dir, &claimants) else {
+    /// One entry per distinct spelling of `page`'s claimant bucket.
+    fn claimed_entries(&self, page: &PageEntry, full: bool) -> Vec<InventoryEntry> {
+        let inv = self.names();
+        let target = inv.resolve(&tine_names::subject(page));
+        let Some(winner_id) = target.claimant() else {
             return Vec::new();
         };
         let mut names: Vec<String> = Vec::new();
-        for claimant in &claimants {
-            if !names.contains(&claimant.name) {
-                names.push(claimant.name.clone());
+        for id in std::iter::once(winner_id).chain(target.alternates().iter()) {
+            if let Some(claimant) = self._snapshot.names.claimant_by_id(id) {
+                if !names.contains(&claimant.name) {
+                    names.push(claimant.name.clone());
+                }
             }
+        }
+        if names.is_empty() {
+            names.push(page.name.clone());
         }
         names
             .into_iter()
-            .map(|name| InventoryEntry {
-                name,
-                target: target.clone(),
-                is_journal,
-                day,
-                link: None,
-                namespace_parent: false,
-                parent: None,
-                namespace_day: false,
-                empty_alias: false,
+            .filter_map(|spelling| {
+                let row = if full {
+                    inv.full_row(Subject::ClaimedSpelling {
+                        spelling: &spelling,
+                        entry: page,
+                    })
+                } else {
+                    inv.row(Subject::ClaimedSpelling {
+                        spelling: &spelling,
+                        entry: page,
+                    })
+                };
+                row.target().is_existing().then(|| row_entry(row))
             })
             .collect()
     }
@@ -846,102 +475,75 @@ impl WholeGraph {
 
 impl Snapshot {
     /// The alias, reference-only or namespace-parent `All` entry of page key
-    /// `key` in this generation, exactly as [`WholeGraph::inventory`] lists
-    /// it: an alias entry unless a page file claims the key, else a
-    /// reference-only entry unless any file (page or journal) claims it,
-    /// else a namespace parent when a listed name lies under it.
-    /// Ordinary keys: O(log V + owners), plus, when no reference names it,
-    /// one read of the resident namespace-parent support (O(log P)); only a
-    /// generation without that support (completion built the name table, no
-    /// inventory read has built the support yet) walks the names starting
-    /// with `key`. A canonical fileless day checks the resident
-    /// reference/namespace support for that day (O(log days + its spellings)).
+    /// `key` in this generation, built through `tine_names::Inventory`.
     pub(super) fn name_entry(
         &self,
         table: &crate::model::referenced_names::ReferencedNameTable,
         key: &str,
         day: Option<JournalDate>,
     ) -> Option<InventoryEntry> {
-        let entry = with_link(
-            self.names.claimants(),
-            &self.graph,
-            &self.journal_format,
-            self.bare_entry(table, key, day)?,
-            None,
-        );
-        Some(tree_place(&self.graph, &self.journal_format, entry))
-    }
-
-    /// [`Self::name_entry`] before its link and tree answers.
-    fn bare_entry(
-        &self,
-        table: &crate::model::referenced_names::ReferencedNameTable,
-        key: &str,
-        day: Option<JournalDate>,
-    ) -> Option<InventoryEntry> {
-        let claimed = |journal: bool| {
-            self.names
-                .claimants()
-                .get(&(journal, key.to_owned()))
-                .is_some_and(|claimants| claimants.iter().any(|c| c.rel_path.is_some()))
-        };
+        let inv = tine_names::Inventory::with_indexed(&self.names, self);
         let active_journal = self
             .graph
             .real_page_owners()
             .opening_entry(key)
             .is_some_and(|entry| entry.kind == PageKind::Journal);
-        if day.is_none() && (claimed(false) || claimed(true)) || day.is_some() && active_journal {
+        let page_claimed = inv.resolve(&tine_names::persisted_page(key)).is_existing();
+        let journal_claimed = inv
+            .resolve(&tine_names::persisted_journal(key))
+            .is_existing();
+        if day.is_none() && (page_claimed || journal_claimed) || day.is_some() && active_journal {
             return None;
         }
         let spelling = table.get(key).map(|referrers| referrers.spelling.as_str());
-        if let Some(target) = (self.graph.alias_owner_paths(key, day))
-            .and_then(|owners| Resolved::declared(owners.into_iter().map(PageId::from).collect()))
-        {
-            let mut answer = crate::model::fileless_names::FilelessName::new(
-                &self.journal_format,
-                spelling.unwrap_or(key),
-            );
-            if let Some(day) = day.or_else(|| {
-                self.graph
-                    .alias_edges()
-                    .date(key)
-                    .map(JournalDate::from_ordinal)
-            }) {
-                answer.name = self.journal_format.title(day);
-                answer.day = Some(day);
-            }
-            if answer.day.is_some() && tine_names::page_key(&answer.name) != key {
+        if self.graph.alias_owner_paths(key, day).is_some() {
+            let resolved_day = day
+                .or_else(|| {
+                    self.graph
+                        .alias_edges()
+                        .date(key)
+                        .map(JournalDate::from_ordinal)
+                })
+                .or_else(|| {
+                    let s = spelling.unwrap_or(key);
+                    s.bytes()
+                        .any(|b| b.is_ascii_digit())
+                        .then(|| self.journal_format.parse_stem(s))
+                        .flatten()
+                })
+                .map(Day::from_date);
+            let display_name = match resolved_day {
+                Some(d) => self.journal_format.title(d.date()),
+                None => spelling.unwrap_or(key).to_owned(),
+            };
+            if resolved_day.is_some() && tine_names::page_key(&display_name).as_str() != key {
                 return None;
             }
-            return Some(InventoryEntry {
-                name: answer.name,
-                target,
-                is_journal: answer.day.is_some(),
-                day: answer.day.map(|day| Day(day.ordinal_key())),
-                link: None,
-                namespace_parent: false,
-                parent: None,
-                namespace_day: false,
-                empty_alias: false,
+            let row = inv.full_row(Subject::DeclaredAlias {
+                spelling: &display_name,
+                day: resolved_day,
             });
+            return row.target().is_alias().then(|| row_entry(row));
         }
-        let fallback = crate::model::fileless_names::FilelessName::new(
-            &self.journal_format,
-            spelling.unwrap_or(key),
-        );
-        if let Some(day) = day.or(fallback.day) {
-            // Deltas remove/add the canonical entity key, never a raw date
-            // spelling. Another spelling or a namespace child can keep it
-            // alive after the edited page stops referring to it.
-            if tine_names::page_key(&self.journal_format.title(day)) != key {
+        let parsed_day = day.or_else(|| {
+            let s = spelling.unwrap_or(key);
+            s.bytes()
+                .any(|b| b.is_ascii_digit())
+                .then(|| self.journal_format.parse_stem(s))
+                .flatten()
+        });
+        if let Some(day) = parsed_day {
+            if tine_names::page_key(&self.journal_format.title(day)).as_str() != key {
                 return None;
             }
-            return self.graph.fileless_page_for_day(day).map(|answer| {
-                let target = Resolved::absent_day(&self.config.config, &self.journal_format, day);
-                fileless_entry(answer, target)
+            let fileless = self.graph.fileless_page_for_day(day)?;
+            let src = fileless.spelling.as_deref().unwrap_or(&fileless.name);
+            let row = inv.full_row(Subject::Fileless {
+                spelling: src,
+                namespace_parent: fileless.namespace_parent,
             });
+            return Some(row_entry(row));
         }
-        // A key no reference names may still be a namespace parent.
         let (name, namespace_parent) = match spelling {
             Some(spelling) => (spelling, false),
             None => (
@@ -953,16 +555,25 @@ impl Snapshot {
         };
         let mut answer = self.graph.fileless_name(&self.journal_format, name)?;
         if answer.day.is_some() {
-            return None; // its canonical day key is handled above
+            return None;
         }
         answer.namespace_parent = namespace_parent;
-        let target = Resolved::absent_page(&self.config.config, &answer.name);
-        Some(fileless_entry(answer, target))
+        let src = answer.spelling.as_deref().unwrap_or(&answer.name);
+        let row = inv.full_row(Subject::Fileless {
+            spelling: src,
+            namespace_parent: answer.namespace_parent,
+        });
+        Some(row_entry(row))
     }
 }
 
 fn sort_inventory(entries: &mut [InventoryEntry]) {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::inventory_sort();
-    entries.sort_by_cached_key(|entry| (tine_names::page_key(&entry.name), entry.name.clone()));
+    entries.sort_by_cached_key(|entry| {
+        (
+            tine_names::page_key(&entry.name).into_string(),
+            entry.name.clone(),
+        )
+    });
 }

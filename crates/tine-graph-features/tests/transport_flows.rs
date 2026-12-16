@@ -1,8 +1,7 @@
 use crate::test_host_writer::HostWriter;
 use std::sync::Arc;
 use tine_core::model::{BlockDto, PageDto};
-use tine_names::Request;
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 use tine_ops::assets;
 use tine_store::{OpenOptions, SaveBase, Store};
 
@@ -33,14 +32,14 @@ fn journal_template_save_matches_master_bytes() {
     let fixture = Fixture::new();
     let store = fixture.store();
     let name = "Jul 30th, 2026";
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Journal))
-    {
-        Resolved::Absent { id, .. } => id,
-        _ => panic!("expected absent journal"),
-    };
+        .resolve(&tine_names::persisted_journal(name))
+        .proposal()
+        .expect("expected absent journal")
+        .path()
+        .clone();
     let page = PageDto {
         name: name.into(),
         kind: PageKind::Journal,
@@ -75,7 +74,7 @@ fn journal_template_save_matches_master_bytes() {
     drop(store);
     let reopened = fixture.store();
     let loaded = reopened
-        .page_named(Request::legacy(name, PageKind::Journal))
+        .page_named(&tine_names::persisted_journal(name))
         .unwrap()
         .expect("templated journal survives reopening");
     assert_eq!(
@@ -108,12 +107,12 @@ fn page_resolution_and_force_save_preserve_the_live_revision_guard() {
     let fixture = Fixture::new();
     let store = fixture.store();
     let alias = store
-        .page_named(Request::legacy("Shortcut", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Shortcut"))
         .unwrap()
         .unwrap();
     assert_eq!(alias.id, PageId::from("pages/Note.md"));
     assert!(store
-        .page_named(Request::legacy("Missing", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Missing"))
         .unwrap()
         .is_none());
 

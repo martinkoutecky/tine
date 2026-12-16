@@ -52,7 +52,7 @@ impl Snapshot {
                 let mut keys = BTreeSet::new();
                 for row in [was, now].into_iter().flatten() {
                     let (owner_keys, edges) = row.claim_inputs();
-                    keys.extend(owner_keys.iter().map(|key| page_key(key)));
+                    keys.extend(owner_keys.iter().map(|key| page_key(key).into_string()));
                     days.extend(edges.iter().cloned());
                     dates.extend(edges.iter().map(|(key, _)| key.clone()));
                 }
@@ -60,7 +60,11 @@ impl Snapshot {
                     edits.alias_owner(&old.names, &self.names, key, &path, rel);
                 }
             }
-            edits.ordinary(&old.names, &self.names, ordinary);
+            edits.ordinary(
+                &old.names,
+                &self.names,
+                ordinary.into_iter().map(|k| k.into_string()).collect(),
+            );
             for (key, day) in days {
                 edits.alias_day(&old.names, &self.names, day, key);
             }
@@ -128,7 +132,7 @@ mod tests {
 
     #[test]
     fn written_snapshot_matches_the_selected_file_or_requested_proposal() {
-        use tine_names::{IndexedEntries, Inventory, Request, Resolved};
+        use tine_names::{IndexedEntries, Inventory};
         for (title, stem) in [
             ("MMM do, yyyy", "yyyy_MM_dd"),
             ("yyyy-MM-dd", "yyyy_MM_dd"),
@@ -201,23 +205,22 @@ mod tests {
                         format!(" {name} "),
                         format!("/{name}/"),
                     ] {
-                        let (answer, requested) = Inventory::Captured(&native.names, None)
-                            .resolve(Request::Written(&text))
-                            .into_named()
-                            .unwrap();
+                        let answer =
+                            Inventory::new(&native.names).resolve(&tine_names::written(&text));
+                        let requested = answer.day().map(|d| d.ordinal());
                         let before = tine_base::cost_counters::name_work().0;
                         let result = index.resolve_written(&text).unwrap();
                         assert_eq!(tine_base::cost_counters::name_work().0 - before, 1);
-                        let (expected, kind, day) = if let Resolved::Absent { id, .. } = answer {
+                        let (expected, kind, day) = if let Some(proposal) = answer.proposal() {
                             assert!(!result.existing);
-                            assert_eq!(result.path, id);
+                            assert_eq!(&result.path, proposal.path());
                             let name = requested.map_or_else(
                                 || text.trim().to_owned(),
                                 |d| native.journal_format.title(JournalDate::from_ordinal(d)),
                             );
                             (name, PageKind::from_journal(requested.is_some()), requested)
                         } else {
-                            let id = answer.page_owner().unwrap();
+                            let id = answer.file().unwrap();
                             assert!(result.existing);
                             assert_eq!(&result.path, id);
                             let entry = native.by_file(id).unwrap();

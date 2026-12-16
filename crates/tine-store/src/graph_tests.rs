@@ -6,7 +6,7 @@ use crate::test_config_client::ConfigClient;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tine_names::PageId;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::conflicts;
 use tine_store::{Cancel, SaveBase, SearchRequest, Store};
@@ -30,14 +30,13 @@ fn save_named(
     edit: impl FnOnce(&mut tine_core::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
-    {
-        tine_names::Resolved::Existing { id, .. } => id,
-        _ => panic!("missing page {name}"),
-    };
+        .resolve(&tine_names::persisted_page(name))
+        .claimant()
+        .unwrap_or_else(|| panic!("missing page {name}"))
+        .clone();
     let mut read = store.page(&id).unwrap();
     edit(&mut read.doc);
     host_writer
@@ -1385,14 +1384,13 @@ fn legacy_namespace_file_round_trips() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     // Discoverable under the decoded, slashed name.
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy("math/algebra", PageKind::Page))
-    {
-        tine_names::Resolved::Existing { id, .. } => id,
-        _ => panic!("legacy %2F file should resolve under its slashed name"),
-    };
+        .resolve(&tine_names::persisted_page("math/algebra"))
+        .claimant()
+        .expect("legacy %2F file should resolve under its slashed name")
+        .clone();
     let read = store.page(&id).unwrap();
     assert_eq!(read.doc.name, "math/algebra");
     // An edited save round-trips to the SAME file; no `___` twin appears.
@@ -1750,12 +1748,7 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
         .map(|b| b.page.clone())
         .collect();
     pages.sort();
-    let alias = |name| {
-        matches!(
-            graph.resolve(Request::legacy(name, PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        )
-    };
+    let alias = |name| (graph.resolve(&tine_names::persisted_page(name))).is_alias();
     assert_eq!(
         (pages, [alias("Ali"), alias("Ra")]),
         (

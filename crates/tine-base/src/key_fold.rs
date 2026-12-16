@@ -2,7 +2,71 @@
 //! O(name bytes), no I/O or failure. Rust Unicode whitespace, contextual lowercase,
 //! one slash at each boundary, then NFC; display spellings are never changed.
 
+use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
+
+/// The ONE page-name identity key: trimmed + **Unicode** lowercase + NFC (the
+/// OG/Logseq fold). Constructed only by [`page_key`]; fields stay private and
+/// there is no unchecked string conversion or `Deref` to `str`.
+///
+/// Fabricating a key directly or converting from a raw string is rejected:
+///
+/// ```compile_fail,E0423
+/// let _ = tine_base::key_fold::PageKey("alpha".to_owned());
+/// ```
+///
+/// ```compile_fail,E0277
+/// let _: tine_base::key_fold::PageKey = "alpha".into();
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
+pub struct PageKey(String);
+
+impl PageKey {
+    /// Borrow the folded key bytes for display, wire output or indexed lookup.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Consume the key into its folded string at an explicit wire/storage boundary.
+    pub fn into_string(self) -> String {
+        self.0
+    }
+
+    /// Whether the folded key is empty.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether every byte of the folded key is ASCII.
+    pub fn is_ascii(&self) -> bool {
+        self.0.is_ascii()
+    }
+
+    /// Byte length of the folded key.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+
+impl std::fmt::Display for PageKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::borrow::Borrow<str> for PageKey {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<str> for PageKey {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
 
 /// The ONE page-name identity key: trimmed + **Unicode** lowercase + NFC (the
 /// OG/Logseq fold). Use this — never a bare
@@ -10,11 +74,11 @@ use unicode_normalization::UnicodeNormalization;
 /// page name — so the ref/backlink index and the file/cache resolution agree on
 /// identity (a non-ASCII name like `Über` must resolve the same everywhere). Display
 /// uses the original casing.
-pub fn page_key(name: &str) -> String {
+pub fn page_key(name: &str) -> PageKey {
     // Preserve Tine's historical surrounding-whitespace tolerance. Otherwise
     // this is OG page-name-sanity-lc: lowercase, remove one slash at each
     // boundary, then NFC (never NFKC or accent folding).
-    fold_case(key_boundary(name))
+    PageKey(fold_case(key_boundary(name)))
 }
 
 /// Unicode lowercase followed by NFC, preserving whitespace and slashes.
@@ -54,7 +118,7 @@ mod tests {
         }
 
         for name in fold_inputs::fold_inputs() {
-            assert_eq!(page_key(&name), original(&name), "{name:?}");
+            assert_eq!(page_key(&name).as_str(), original(&name), "{name:?}");
         }
     }
 }

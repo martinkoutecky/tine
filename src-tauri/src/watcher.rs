@@ -613,7 +613,6 @@ pub(crate) fn start_slot_events(app: tauri::AppHandle, label: String, slot: &Arc
 mod tests {
     use super::*;
     use tine_names::PageKind;
-    use tine_names::Request;
     use tine_store::WriteEngine;
 
     #[test]
@@ -1312,11 +1311,17 @@ mod tests {
             .unwrap()
             .expect("conflict copy publishes");
         assert_eq!(window_events(&change), (vec![], true));
-        assert!(matches!(
-            slot.store.whole_graph().unwrap().resolve(Request::legacy("New", PageKind::Page)),
-            tine_names::Resolved::Existing { id, others, .. }
-                if id.as_str() == "pages/New.md" && others.is_empty()
-        ));
+        let resolved = slot
+            .store
+            .whole_graph()
+            .unwrap()
+            .resolve(&tine_names::persisted_page("New"))
+            .into_owned();
+        assert_eq!(
+            resolved.claimant().map(tine_names::PageId::as_str),
+            Some("pages/New.md")
+        );
+        assert!(resolved.alternates().is_empty());
         assert!(tine_pagehost::conflicts::list_sync_conflicts(&slot.store)
             .unwrap()
             .iter()

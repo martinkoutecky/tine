@@ -4,8 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tine_core::model::ReferenceKind;
 use tine_core::RefGroup;
-use tine_names::Request;
-use tine_names::{PageId, PageKind, Resolved};
+use tine_names::{PageId, PageKind};
 use tine_ops::pages;
 use tine_store::{SaveBase, Store};
 
@@ -65,15 +64,16 @@ impl FixtureGraph {
     }
 
     fn find_entry(&self, name: &str, kind: PageKind) -> Option<PageId> {
-        match self
-            .store
+        let address = match kind {
+            PageKind::Page => tine_names::persisted_page(name),
+            PageKind::Journal => tine_names::persisted_journal(name),
+        };
+        self.store
             .whole_graph()
             .unwrap()
-            .resolve(Request::legacy(name, kind))
-        {
-            Resolved::Existing { id, .. } => Some(id),
-            Resolved::Alias { .. } | Resolved::Absent { .. } => None,
-        }
+            .resolve(&address)
+            .claimant()
+            .cloned()
     }
 
     fn load_page(&self, id: &PageId) -> tine_core::model::PageDto {

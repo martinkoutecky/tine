@@ -21,7 +21,7 @@ tine-config = { path = "../tine-config", optional = true }
 tine-core = { path = "../tine-core" }
 # The bundled Guide pages and assets the Guide verb writes.
 tine-guide = { path = "../tine-guide", optional = true }
-tine-names = { path = "../tine-names", optional = true }
+tine-names = { path = "../tine-names" }
 tine-pagehost = { path = "../tine-pagehost", optional = true }
 tine-store = { path = "../tine-store", optional = true }
 tine-text = { path = "../tine-text" }
@@ -34,7 +34,7 @@ uuid = { workspace = true }
 [features]
 ts = ["dep:ts-rs", "tine-config?/ts", "tine-core/ts"]
 default = ["store"]
-store = ["dep:tine-store", "dep:sha2", "dep:tine-names", "dep:tine-config", "dep:tine-guide", "dep:tine-pagehost"]
+store = ["dep:tine-store", "dep:sha2", "dep:tine-config", "dep:tine-guide", "dep:tine-pagehost"]
 # Test-support helpers for downstream crates' tests; a shipped build never
 # enables it.
 test-faults = ["tine-base/test-faults"]

@@ -10,7 +10,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
-use tine_names::Request;
 
 use serde_json::{json, Value};
 use tine_names::{page_key, PageKind};
@@ -133,7 +132,7 @@ fn compare_namespace_parent_answers(view: &crate::WholeGraph) -> Vec<Diff> {
     let whole = graph.namespace_seeds(table);
     let mut keys: BTreeSet<String> = whole.keys().cloned().collect();
     for entry in &view.inventory(crate::InventoryScope::All).0 {
-        let key = page_key(&entry.name);
+        let key = page_key(&entry.name).into_string();
         for (_, prefix) in crate::model::namespace_parents::parent_prefixes(&key) {
             keys.insert(prefix);
         }
@@ -253,7 +252,7 @@ fn typed_link_pairs(
     };
     let mut node_page: BTreeMap<u32, shared::Page> = BTreeMap::new();
     for s in input["literalKeys"].as_object().unwrap().keys() {
-        let pk = page_key(s);
+        let pk = page_key(s).into_string();
         for is_journal in [false, true] {
             if let Some(n) = table.node(&pk, is_journal) {
                 if (n as usize) < table.physical() {
@@ -271,7 +270,7 @@ fn typed_link_pairs(
     for (i, v) in table.virtuals().iter().enumerate() {
         let page = match v.journal_day {
             Some(day) => ("journal".to_owned(), shared::k::ordinal_token(day)),
-            None => ("page".to_owned(), page_key(&v.name)),
+            None => ("page".to_owned(), page_key(&v.name).into_string()),
         };
         node_page.insert((table.physical() + i) as u32, page);
     }
@@ -348,8 +347,12 @@ fn conceptual_model_conformance() {
                     .keys()
                     .map(|name| {
                         let at = |kind| {
+                            let address = match kind {
+                                PageKind::Page => tine_names::persisted_page(name),
+                                PageKind::Journal => tine_names::persisted_journal(name),
+                            };
                             store
-                                .page_named(Request::legacy(name, kind))
+                                .page_named(&address)
                                 .unwrap()
                                 .map(|p| p.id.as_str().to_owned())
                         };
@@ -545,11 +548,11 @@ fn key_answerers() {
         ),
         (
             "inputs_then_key",
-            |s| page_key(&s.to_lowercase()),
+            |s| page_key(&s.to_lowercase()).into_string(),
             "tine-query advanced_patterns.rs :inputs [[page]] lowercase, then Attr::Name page_key",
         ),
     ];
-    let keys: Vec<String> = CORPUS.iter().map(|s| page_key(s)).collect();
+    let keys: Vec<String> = CORPUS.iter().map(|s| page_key(s).into_string()).collect();
     let mut section = Section::default();
     let mut diffs = Vec::new();
     for (i, s) in CORPUS.iter().enumerate() {
@@ -561,10 +564,11 @@ fn key_answerers() {
             ));
         }
         let again = page_key(&keys[i]);
-        if again != keys[i] {
+        if again.as_str() != keys[i] {
             diffs.push(format!(
-                "page_key is not idempotent (K1 with spell = id): {s:?} -> {:?} -> {again:?}",
-                keys[i]
+                "page_key is not idempotent (K1 with spell = id): {s:?} -> {:?} -> {:?}",
+                keys[i],
+                again.as_str()
             ));
         }
         // entry_identity::fold_leaf is a declared coarser filter: it must
@@ -623,7 +627,7 @@ fn key_answerers() {
         let mut by_key: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (entry, class) in &rows {
             by_key
-                .entry(page_key(&entry.name))
+                .entry(page_key(&entry.name).into_string())
                 .or_default()
                 .push(format!("{:?} {class:?}", entry.name));
         }
@@ -710,13 +714,8 @@ fn alias_header_cases() {
         let declared = document_alias_spellings(&shared::parse_file(rel, text));
         let mut resolves = BTreeMap::new();
         for alias in &declared {
-            let to = match view.resolve(Request::legacy(alias, PageKind::Page)) {
-                tine_names::Resolved::Existing { id, .. } => Some(id.as_str().to_owned()),
-                tine_names::Resolved::Alias { owners, .. } => {
-                    owners.first().map(|id| id.as_str().to_owned())
-                }
-                tine_names::Resolved::Absent { .. } => None,
-            };
+            let target = view.resolve(&tine_names::persisted_page(alias));
+            let to = target.file().map(|id| id.as_str().to_owned());
             resolves.insert(alias.clone(), to);
         }
         assert!(

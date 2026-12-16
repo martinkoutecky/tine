@@ -45,12 +45,12 @@ fn move_twin_checks_use_the_published_name_answerer() {
         "I-12/I-25: a move consults the published identity index; exemplar store/snapshot.rs indexed_claimant");
     let snapshot = include_str!("../src/store/snapshot.rs");
     assert!(
-        snapshot.contains("snapshot.names.bucket(name, kind)"),
-        "I-12: move and WholeGraph resolve share the published NameClaims buckets"
+        snapshot.contains(".winner_in_bucket(name, kind, day)"),
+        "I-12: move and WholeGraph resolve share the published Claims buckets"
     );
-    let resolver = include_str!("../../tine-names/src/lib.rs");
+    let resolver = include_str!("../../tine-names/src/name_claims.rs");
     assert!(
-        resolver.contains("read.bucket(&lookup.name, kind)"),
+        resolver.contains("self.physical.bucket_raw(&lookup.name, kind)"),
         "I-12: the resolver reads the same typed bucket"
     );
 }

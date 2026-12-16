@@ -42,7 +42,7 @@ use tine_ops::pages;
 use tine_ops::pdf::{Highlight, Position, Rect};
 use tine_ops::pdf_graph as pdf;
 use tine_pagehost::{conflicts, journals};
-use tine_store::{Area, Content, Day, FaultPoint, Store};
+use tine_store::{Area, Content, FaultPoint, Store};
 
 fn assert_disk_tree(root: &std::path::Path, test: &str, case: &str) {
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -725,10 +725,16 @@ fn journal_clients_match_legacy_feed_conflicts_read_trash_and_migration() {
         fs::write(new_root.join("journals").join(name), body).unwrap();
     }
     store.refresh(tine_store::Depth::Stamps).unwrap();
-    let new_feed =
-        tine_interface::journals::feed_journals_desc_through(&store, Day(20260620)).unwrap();
+    let new_feed = tine_interface::journals::feed_journals_desc_through(
+        &store,
+        tine_names::Day::from_ordinal(20260620).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
-        new_feed.iter().map(|(day, _)| day.0).collect::<Vec<_>>(),
+        new_feed
+            .iter()
+            .map(|(day, _)| day.ordinal())
+            .collect::<Vec<_>>(),
         &[20260620, 20260619, 20260618]
     );
     assert_json_value(

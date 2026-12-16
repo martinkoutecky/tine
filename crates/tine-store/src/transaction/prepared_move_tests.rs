@@ -25,7 +25,10 @@ fn map() -> RenameMap {
 
 /// The proposal the rename planner makes for `text`.
 fn proposal(store: &Store, text: &str) -> tine_core::refs::RenameProposal {
-    let keyed = std::collections::HashMap::from([(tine_names::page_key("Old"), "New".into())]);
+    let keyed = std::collections::HashMap::from([(
+        tine_names::page_key("Old").into_string(),
+        "New".into(),
+    )]);
     tine_core::refs::rename_proposal(text, false, &keyed, store.config().file_name_format).unwrap()
 }
 

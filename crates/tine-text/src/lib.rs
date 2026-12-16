@@ -23,6 +23,7 @@ pub mod editor_text;
 pub mod logbook;
 pub mod org;
 mod outline;
+pub mod page_filename;
 pub mod page_header;
 pub mod page_preamble;
 pub mod page_properties;

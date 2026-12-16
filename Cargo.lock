@@ -5340,9 +5340,10 @@ dependencies = [
  "serde",
  "tine-base",
  "tine-config",
- "tine-outline",
+ "tine-text",
  "ts-rs",
  "unicode-normalization",
+ "url",
 ]
 
 [[package]]

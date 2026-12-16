@@ -7,7 +7,6 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
-use tine_names::Request;
 use tine_names::{PageId, PageKind};
 use tine_query::{ir::ExecutionContext, parse_query_text, QueryDialect as Dialect};
 use tine_store::{
@@ -127,7 +126,7 @@ fn main() {
     };
     let first = timed(|| {
         store
-            .page_named(Request::legacy(first_name, PageKind::Page))
+            .page_named(&tine_names::persisted_page(first_name))
             .unwrap()
             .unwrap()
             .doc
@@ -160,12 +159,12 @@ fn main() {
         for name in ["QF2 Small", "QF2 Sixty"] {
             out[name] = json!([
                 timed(|| store
-                    .page_named(Request::legacy(name, PageKind::Page))
+                    .page_named(&tine_names::persisted_page(name))
                     .unwrap()
                     .unwrap()
                     .doc),
                 timed(|| store
-                    .page_named(Request::legacy(name, PageKind::Page))
+                    .page_named(&tine_names::persisted_page(name))
                     .unwrap()
                     .unwrap()
                     .doc),
@@ -193,7 +192,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(2));
         out["pageDuringFocus"] = timed(|| {
             store
-                .page_named(Request::legacy("QF2 Sixty", PageKind::Page))
+                .page_named(&tine_names::persisted_page("QF2 Sixty"))
                 .unwrap()
                 .unwrap()
                 .doc
@@ -208,7 +207,7 @@ fn main() {
             for i in 0..600 {
                 let name = ["QF2 Small", "QF2 Sixty", "QF2 Big"][i % 3];
                 let _ = store
-                    .page_named(Request::legacy(name, PageKind::Page))
+                    .page_named(&tine_names::persisted_page(name))
                     .unwrap()
                     .unwrap();
                 if i % 6 == 0 {

@@ -416,7 +416,7 @@ impl crate::Store {
         let mut days: Vec<_> = view
             .journal_content_days()
             .iter()
-            .map(|day| day.0)
+            .map(|day| day.ordinal())
             .collect();
         days.sort();
         image.push_str(&format!("journal_days {days:?}\n"));

@@ -47,7 +47,7 @@ impl Snapshot {
                                 for row in snapshot.graph.reference_only_pages() {
                                     keys.insert((
                                         row.day.is_some(),
-                                        tine_names::page_key(&row.name),
+                                        tine_names::page_key(&row.name).into_string(),
                                     ));
                                 }
                             }
@@ -63,7 +63,7 @@ impl Snapshot {
                                     if let Some((entry, _)) = snapshot.graph.pages.get(slot) {
                                         keys.insert((
                                             entry.kind == PageKind::Journal,
-                                            tine_names::page_key(&entry.name),
+                                            tine_names::page_key(&entry.name).into_string(),
                                         ));
                                         for (_, key) in
                                             crate::model::namespace_parents::parent_prefixes(
@@ -80,12 +80,11 @@ impl Snapshot {
                         }
                         let rows = |snapshot: &Self, journal, key: &str, count| {
                             let mut rows = BTreeMap::new();
-                            if let Some(entry) = snapshot
-                                .names.claimants()
-                                .get(&(journal, key.to_owned()))
-                                .and_then(|entries| entries.first())
+                            if let Some(claim) = snapshot
+                                .names
+                                .winner_by_key(key, PageKind::from_journal(journal))
                             {
-                                rows.insert(entry.rel_path_str().to_owned(), count);
+                                rows.insert(claim.entry().rel_path_str().to_owned(), count);
                             }
                             if let Some(Some(row)) =
                                 snapshot.graph.resident_reference_only_page(key)

@@ -55,6 +55,45 @@ pub struct Reloaded {
     pub(crate) next_id: u64,
 }
 
+/// Sealed host-admission token returned by [`PageHost::open`],
+/// [`PageHost::open_journal_proposal`], and [`PageHost::admitted`].
+///
+/// Private fields prevent callers outside `tine-store::page_host` from forging
+/// an admission or bypassing host custody checks:
+///
+/// ```compile_fail,E0451
+/// fn forge(path: tine_names::PageId) -> tine_store::Admission {
+///     tine_store::Admission {
+///         session: 1,
+///         key: String::new(),
+///         path,
+///         baseline_entry: true,
+///         proposal_day: None,
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail,E0308
+/// fn unadmitted_save(
+///     host: &tine_store::PageHost,
+///     path: &tine_names::PageId,
+///     dto: &tine_core::model::PageDto,
+/// ) {
+///     let _ = host.submit_admitted(path, 1, dto, 1, None, &[tine_store::EditKind::EditBlock]);
+/// }
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Admission {
+    session: u64,
+    key: String,
+    #[allow(dead_code)]
+    path: PageId,
+    #[allow(dead_code)]
+    baseline_entry: bool,
+    #[allow(dead_code)]
+    proposal_day: Option<tine_names::Day>,
+}
+
 /// `page_open`'s reply.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +106,19 @@ pub struct Opened {
     /// when the path only collides with a registered entry unproved (the
     /// window then sends its text as stale input, D-b, S5).
     pub(crate) baseline_entry: bool,
+    /// Sealed host admission carrying the bound session, key and path.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    #[allow(dead_code)]
+    pub(crate) admission: Admission,
+}
+
+#[cfg(any(test, feature = "test-faults"))]
+impl Opened {
+    /// Borrow the sealed host [`Admission`] produced by opening this page.
+    pub fn admission(&self) -> &Admission {
+        &self.admission
+    }
 }
 
 /// How the host stops (§6, §7).
@@ -947,9 +999,34 @@ impl PageHost {
         session: u64,
         id: u64,
         page: &PageId,
-        day: crate::Day,
+        day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
         self.open_file(session, id, page, "", Some(day))
+    }
+
+    /// Verify that `(session, key)` is an active admitted slot in this host
+    /// and return its sealed [`Admission`], or refuse with [`PageRefusal::NotAdmitted`].
+    pub fn admitted(&self, session: u64, key: &str) -> Result<Admission, PageRefusal> {
+        let key = key.to_owned();
+        let found = self.driver.shared.read(move |state| {
+            let host = &state.progress.host;
+            if session != state.book.session
+                || !host.alive
+                || !host.admission_open
+                || !host.keys.contains(&key)
+            {
+                return Err(PageRefusal::NotAdmitted);
+            }
+            let path = PageId::from(host.fs.spelling(&key));
+            Ok(Admission {
+                session,
+                key,
+                path,
+                baseline_entry: true,
+                proposal_day: None,
+            })
+        });
+        found.unwrap_or(Err(PageRefusal::NotAdmitted))
     }
 
     fn open_file(
@@ -958,7 +1035,7 @@ impl PageHost {
         id: u64,
         page: &PageId,
         name: &str,
-        proposal: Option<crate::Day>,
+        proposal: Option<tine_names::Day>,
     ) -> Result<Opened, PageRefusal> {
         // A host that ended admits nothing.
         let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
@@ -978,7 +1055,7 @@ impl PageHost {
             kind: RequestKind::Open,
         };
         // Under the writer, which the driver takes first (lock order).
-        let (held, store) = (key.clone(), self.store.clone());
+        let (held, store, admitted_path) = (key.clone(), self.store.clone(), spelling.clone());
         let admitted = self
             .driver
             .shared
@@ -1015,9 +1092,19 @@ impl PageHost {
                 admitted
             });
         let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
-        admitted.map(|()| Opened {
-            key,
-            baseline_entry,
+        admitted.map(|()| {
+            let admission = Admission {
+                session,
+                key: key.clone(),
+                path: admitted_path,
+                baseline_entry,
+                proposal_day: proposal,
+            };
+            Opened {
+                key,
+                baseline_entry,
+                admission,
+            }
         })
     }
 
@@ -1090,8 +1177,23 @@ impl PageHost {
 
     /// `page_submit` (§3.1): serialize against the request's comparison
     /// source, then admit. A refusal here was never sent.
+    #[cfg(any(test, feature = "test-faults"))]
     #[allow(clippy::too_many_arguments)]
     pub fn submit(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        dto: &PageDto,
+        version: u64,
+        resolve: Option<&DiskToken>,
+        kinds: &[EditKind],
+    ) -> Result<(), PageRefusal> {
+        self.submit_inner(session, id, key, dto, version, resolve, kinds)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn submit_inner(
         &self,
         session: u64,
         id: u64,
@@ -1160,6 +1262,29 @@ impl PageHost {
                 (source_key.into(), source_handoff),
                 (receiver_key.into(), receiver_handoff),
             ],
+        )
+    }
+
+    /// Submit edits using a sealed [`Admission`] returned by [`Self::open`],
+    /// [`Self::open_journal_proposal`], or [`Self::admitted`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit_admitted(
+        &self,
+        admission: &Admission,
+        id: u64,
+        dto: &PageDto,
+        version: u64,
+        resolve: Option<&DiskToken>,
+        kinds: &[EditKind],
+    ) -> Result<(), PageRefusal> {
+        self.submit_inner(
+            admission.session,
+            id,
+            &admission.key,
+            dto,
+            version,
+            resolve,
+            kinds,
         )
     }
 

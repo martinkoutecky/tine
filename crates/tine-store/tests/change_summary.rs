@@ -637,7 +637,7 @@ pub(super) fn answers_with(
         .inventory(crate::InventoryScope::ReferencedJournals)
         .0
         .iter()
-        .filter_map(|entry| entry.day.map(|day| day.0))
+        .filter_map(|entry| entry.day.map(|day| day.ordinal()))
         .collect::<Vec<_>>());
     out.journals = serde_json::to_value(view.journal_content_days()).unwrap();
     out.templates = serde_json::to_value(view.templates()).unwrap();
@@ -698,7 +698,7 @@ pub(super) fn answers_with(
         if let Ok(read) = store.page(&PageId::from(path)) {
             block_ids(&read.doc.blocks, &mut ids);
             out.pages.insert(
-                page_key(&read.doc.name),
+                page_key(&read.doc.name).into_string(),
                 serde_json::to_value(&read.doc).unwrap(),
             );
         }
@@ -713,7 +713,7 @@ pub(super) fn answers_with(
         groups(&view.block_referrers(PERSISTED).unwrap()),
     );
     for &target in TARGETS.iter().chain(extra_targets) {
-        let key = page_key(target);
+        let key = page_key(target).into_string();
         out.linked
             .insert(key.clone(), groups(&view.backlinks(target).unwrap()));
         let (query, table_view) = tine_query::parse_query_text(
@@ -834,7 +834,7 @@ pub(super) fn check(
             block_ids(&group.blocks, &mut shown);
             // Existing breadcrumb DTOs expose text, not ancestor identities.
             // The frontend conservatively keys those ancestors by source page.
-            ancestor_source |= pages.contains(&page_key(&group.page))
+            ancestor_source |= pages.contains(page_key(&group.page).as_str())
                 && group
                     .blocks
                     .iter()

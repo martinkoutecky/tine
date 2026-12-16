@@ -4,13 +4,12 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use tine_names::{PageKind, Request};
 
 use tine_query::ir::ExecutionContext;
 
 use tine_core::query::registry::Registry;
 use tine_core::query::QueryRows;
-use tine_names::{page_key, Resolved};
+use tine_names::page_key;
 use tine_query::{parse_query_input, QueryInput};
 use tine_store::{Cancel, IrAnswer, IrRequest, Store, WholeGraph};
 
@@ -47,11 +46,17 @@ pub(super) fn pages(graph: &WholeGraph, tql: &str) -> BTreeSet<String> {
     let QueryRows::Page { pages } = result.rows else {
         panic!("{tql} is page-anchored");
     };
-    pages.into_iter().map(|row| page_key(&row.name)).collect()
+    pages
+        .into_iter()
+        .map(|row| page_key(&row.name).into_string())
+        .collect()
 }
 
 fn set(names: &[&str]) -> BTreeSet<String> {
-    names.iter().map(|name| page_key(name)).collect()
+    names
+        .iter()
+        .map(|name| page_key(name).into_string())
+        .collect()
 }
 
 /// A date-named pages file is its day (CM-DAYFILE, D-20261111-CMR14), so its
@@ -97,7 +102,7 @@ fn panel(graph: &WholeGraph, target: &str) -> BTreeSet<String> {
         .backlinks(target)
         .unwrap()
         .iter()
-        .map(|group| page_key(&group.page))
+        .map(|group| page_key(&group.page).into_string())
         .collect()
 }
 
@@ -375,12 +380,9 @@ fn parity(root: &Path) -> (usize, usize) {
         while let Some(block) = stack.pop() {
             for reference in block.projection().reference_source().explicit {
                 let key = page_key(&reference.name);
-                for name in tine_core::refs::namespace_refs(&key) {
+                for name in tine_core::refs::namespace_refs(key.as_str()) {
                     if format.parse_stem(name).is_none()
-                        && matches!(
-                            graph.resolve(Request::legacy(name, PageKind::Page)),
-                            Resolved::Absent { .. }
-                        )
+                        && graph.resolve(&tine_names::persisted_page(name)).is_absent()
                     {
                         fileless.insert(name.to_owned());
                     }
@@ -496,7 +498,7 @@ fn links_near_k2_on_the_realistic_graph() {
         .corpus(None, false)
         .pages
         .iter()
-        .filter(|page| page.kind == PageKind::Page)
+        .filter(|page| page.kind == tine_names::PageKind::Page)
         .map(|page| page.name.clone())
         .collect();
     // Two seeds: an ordinary page, and the most linked-to of a sample (a hub,
@@ -595,7 +597,10 @@ fn links_near_a_set_cancel_flag_answers_nothing() {
     let QueryRows::Page { pages } = result.rows else {
         panic!("page rows");
     };
-    let names: BTreeSet<String> = pages.iter().map(|row| page_key(&row.name)).collect();
+    let names: BTreeSet<String> = pages
+        .iter()
+        .map(|row| page_key(&row.name).into_string())
+        .collect();
     assert_eq!(names, set(&["a", "idea", "w"]));
 }
 

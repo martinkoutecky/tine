@@ -21,9 +21,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
-use tine_names::Resolved;
 use tine_ops::pages::{
     rename_offer, rename_page_as, RenameBlocked, RenameChoice, RenameOffer, RenameOutcome,
 };
@@ -64,11 +63,12 @@ fn rename(
     rename_page_as(store, &host, old, new, None, choice, &[], &[]).map(|report| report.outcome)
 }
 
-fn resolve(store: &Store, name: &str) -> Resolved {
+fn resolve(store: &Store, name: &str) -> tine_names::Target<'static> {
     store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
+        .resolve(&tine_names::persisted_page(name))
+        .into_owned()
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {
@@ -254,10 +254,11 @@ fn alias_source_rewrites_all_declarers_and_survives_reload() {
     assert!(!snapshot(&root).contains_key("pages/AI.md"));
     store.close();
     let reloaded = Store::open(&root, Default::default()).unwrap().0;
-    assert!(
-        matches!(resolve(&reloaded, "AI"), Resolved::Alias { owners, .. } if owners.len() == 2)
-    );
-    assert!(!matches!(resolve(&reloaded, "ML"), Resolved::Alias { .. }));
+    {
+        let ai = resolve(&reloaded, "AI");
+        assert!(ai.is_alias() && ai.alias_owners().len() == 2);
+    }
+    assert!(!(resolve(&reloaded, "ML")).is_alias());
     assert!(backlink_pages(&reloaded, "owner").contains(&"q".to_owned()));
 }
 
@@ -459,7 +460,7 @@ fn alias_only_name_is_refused_naming_its_page() {
     let held = rename(&store, "ML notes", "ML", RenameChoice::Rename).unwrap_err();
     assert_eq!(RenameBlocked::of(&held), Some(reason));
     assert_eq!(snapshot(&root), before);
-    assert!(matches!(resolve(&store, "ML"), Resolved::Alias { .. }));
+    assert!((resolve(&store, "ML")).is_alias());
 }
 
 /// O1: "in a merge, ... D is the survivor's own name" in queries, links and
@@ -487,10 +488,7 @@ fn merge_names_the_survivor_in_queries() {
     assert!(q.contains("see [[Machine Learning/x]]"), "{q}");
     assert!(!files.contains_key("pages/ML notes.md"));
     assert!(files["pages/Machine Learning.md"].contains("- notes"));
-    assert!(matches!(
-        resolve(&store, "Machine Learning/x"),
-        Resolved::Existing { .. }
-    ));
+    assert!((resolve(&store, "Machine Learning/x")).is_existing());
 }
 
 // CM B4 / SPEC §5.3, model r6 O1: the survivor's own name supplies one
@@ -589,11 +587,13 @@ fn selected_spelling_at(site: &str) {
                 }
                 "namespace" => {
                     let view = store.whole_graph().unwrap();
-                    let Resolved::Existing { id, .. } =
-                        view.resolve(Request::legacy("Machine Learning/sub", PageKind::Page))
-                    else {
-                        panic!("the child must move under the selected member: {files:?}");
-                    };
+                    let id = view
+                        .resolve(&tine_names::persisted_page("Machine Learning/sub"))
+                        .claimant()
+                        .unwrap_or_else(|| {
+                            panic!("the child must move under the selected member: {files:?}")
+                        })
+                        .clone();
                     assert_eq!(store.page(&id).unwrap().doc.name, "Machine Learning/sub");
                     assert!(!files.contains_key(&child_path));
                 }
@@ -603,10 +603,7 @@ fn selected_spelling_at(site: &str) {
             // every emitted file, including moved namespace titles.
             selected_spelling_save(&store, &root, &files);
             let fresh = Store::open(&root, Default::default()).unwrap().0;
-            assert!(matches!(
-                resolve(&fresh, "Machine Learning/sub"),
-                Resolved::Existing { .. }
-            ));
+            assert!((resolve(&fresh, "Machine Learning/sub")).is_existing());
         }
     }
 }
@@ -803,11 +800,12 @@ fn own_namespace_child_refuses_when_used() {
             ),
             "{label}: {error}"
         );
-        let survivor = match resolve(&store, new) {
-            Resolved::Existing { id, .. } => id.as_str().to_owned(),
-            Resolved::Alias { owners, .. } => owners[0].as_str().to_owned(),
-            other => panic!("{label}: {other:?}"),
-        };
+        let resolved_new = resolve(&store, new);
+        let survivor = resolved_new
+            .file()
+            .unwrap_or_else(|| panic!("{label}: {resolved_new:?}"))
+            .as_str()
+            .to_owned();
         let error = rename(&store, old, new, RenameChoice::MergeInto(&survivor)).unwrap_err();
         assert!(
             matches!(
@@ -923,10 +921,12 @@ fn relative_and_url_names_are_no_namespace_children() {
             "{old} -> {new}: {}",
             after["pages/p.md"]
         );
-        match resolve(&store, child) {
-            Resolved::Existing { id, .. } => assert_eq!(id.as_str(), child_path),
-            other => panic!("{old} -> {new}: {child} keeps its page: {other:?}"),
-        }
+        let resolved_child = resolve(&store, child);
+        assert_eq!(
+            resolved_child.claimant().map(tine_names::PageId::as_str),
+            Some(child_path),
+            "{old} -> {new}: {child} keeps its page: {resolved_child:?}"
+        );
     }
 }
 

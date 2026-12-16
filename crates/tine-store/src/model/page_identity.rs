@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read};
 use tine_config::layout;
 use tine_core::model::PreambleRead;
 use tine_files::atomic_file::EntryKind;
-use tine_names::claims::{matches_page_claim, page_file_claim, set_page_file_claim};
+use tine_names::claims::{page_file_claim, set_page_file_claim};
 
 impl Graph {
     pub(crate) fn physical_page_identities(&self) -> io::Result<Vec<(String, String, PageKind)>> {
@@ -62,7 +62,9 @@ impl Graph {
         if self.in_journals(&path) {
             return false;
         }
-        if stem.is_some_and(|stem| tine_names::page_key(&decode_page_name(stem, fmt)) == key) {
+        if stem
+            .is_some_and(|stem| tine_names::page_key(&decode_page_name(stem, fmt)).as_str() == key)
+        {
             return true;
         }
         if !matches!(kind, EntryKind::File) {
@@ -71,7 +73,7 @@ impl Graph {
             return false;
         }
         match effective_page_name(&self.source, &path, stem.unwrap_or(""), fmt) {
-            Ok(name) => tine_names::page_key(&name) == key,
+            Ok(name) => tine_names::page_key(&name).as_str() == key,
             Err(error) if error.kind() == io::ErrorKind::NotFound => false,
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 let mut bytes = Vec::new();
@@ -80,7 +82,9 @@ impl Graph {
                         .take(PARSE_INPUT_MAX_BYTES)
                         .read_to_end(&mut bytes)
                 }) {
-                    Ok(_) => tine_names::page_key(&String::from_utf8_lossy(&bytes)).contains(key),
+                    Ok(_) => tine_names::page_key(&String::from_utf8_lossy(&bytes))
+                        .as_str()
+                        .contains(key),
                     Err(error) => error.kind() != io::ErrorKind::NotFound,
                 }
             }
@@ -89,29 +93,9 @@ impl Graph {
     }
 }
 
-/// The same claimant ordering for cold direct reads, journal open and
-/// snapshots. `journals_dir`: the configured journals directory, which ranks
-/// first ([`compare_page_claimants`]).
-pub(super) fn page_claimants(journals_dir: &str, entries: &[PageEntry]) -> ClaimantMap {
-    let mut claimants: HashMap<(PageKind, String), Vec<PageEntry>> = HashMap::new();
-    for entry in entries {
-        claimants
-            .entry((entry.kind, tine_names::page_key(&entry.name)))
-            .or_default()
-            .push(entry.clone());
-    }
-    for entries in claimants.values_mut() {
-        entries.sort_by(|a, b| compare_page_claimants(journals_dir, a, b));
-    }
-    (claimants.into_iter())
-        .map(|(key, entries)| (claimant_key(&key), entries))
-        .collect()
-}
-
 #[cfg(test)]
 mod cold_index_tests {
     use super::*;
-    use tine_names::Request;
 
     /// R-CREATE-UNREADABLE-OWNER: which names an unreadable entry could own.
     #[test]
@@ -132,7 +116,7 @@ mod cold_index_tests {
         fs::write(dir.join("journals/2026_10_03.md"), b"- caf\xe9 Target\n").unwrap();
         let graph = Graph::open(&dir);
         let id = |rel: &str| tine_names::FileId::from(rel.to_string());
-        let key = tine_names::page_key;
+        let key = |s: &str| tine_names::page_key(s).into_string();
         // Undecodable name: the folded bytes decide, and the file name counts.
         assert!(graph.unreadable_page_could_own(&id("pages/Bad.md"), &key("Target")));
         assert!(graph.unreadable_page_could_own(&id("pages/Bad.md"), &key("bad")));
@@ -203,7 +187,11 @@ mod cold_index_tests {
             ("2026_10_05", PageKind::Journal),
             ("Bad", PageKind::Page),
         ] {
-            let read = store.page_named(Request::legacy(name, kind));
+            let address = match kind {
+                PageKind::Page => tine_names::persisted_page(name),
+                PageKind::Journal => tine_names::persisted_journal(name),
+            };
+            let read = store.page_named(&address);
             assert!(matches!(read, Ok(Some(_))), "{name}: {:?}", read.err());
         }
         store.close();
@@ -246,31 +234,29 @@ mod cold_index_tests {
         GRAPH_PREAMBLE_READS.with(|reads| reads.set(0));
         let (store, _, _) = crate::Store::open(&dir, Default::default()).unwrap();
         let open_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.replace(0));
-        let journal = store.journal_id(
-            crate::Day(
-                tine_config::date::JournalDate {
-                    year: 2026,
-                    month: 9,
-                    day: 29,
-                }
-                .ordinal_key(),
-            ),
-            false,
-        );
+        let journal = store.day_file_or_proposal(tine_names::Day::from_date(
+            tine_config::date::JournalDate {
+                year: 2026,
+                month: 9,
+                day: 29,
+            },
+        ));
         assert_eq!(store.page(&journal).unwrap().doc.blocks[0].raw, "journal");
         let feed_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.get());
         fs::remove_file(dir.join(".tine-test-pause-load")).unwrap();
         let graph = store.whole_graph().unwrap();
-        let tine_names::Resolved::Existing { id, others, .. } =
-            graph.resolve(Request::legacy("Claimed", PageKind::Page))
-        else {
-            panic!("late title claimant missing")
-        };
+        let target = graph.resolve(&tine_names::persisted_page("Claimed"));
+        let id = target.claimant().expect("late title claimant missing");
+        let others = target.alternates();
         assert_eq!(others.len(), 1);
         assert_eq!(id.as_str(), "pages/Org.org");
-        assert_eq!(store.page(&id).unwrap().doc.name, "Claimed");
-        assert!(
-            matches!(graph.resolve(Request::legacy("Elsewhere", PageKind::Page)), tine_names::Resolved::Existing { id, .. } if id.as_str() == "pages/Claimed.md")
+        assert_eq!(store.page(id).unwrap().doc.name, "Claimed");
+        assert_eq!(
+            graph
+                .resolve(&tine_names::persisted_page("Elsewhere"))
+                .claimant()
+                .map(tine_names::PageId::as_str),
+            Some("pages/Claimed.md")
         );
         drop(graph);
         store.close();
@@ -542,7 +528,7 @@ fn read_effective_page_name(
 }
 
 impl Graph {
-    pub(crate) fn link_target_may_exist(
+    pub(crate) fn closed_graph_target_possible(
         &self,
         block: Option<&str>,
         page: Option<&str>,
@@ -578,7 +564,9 @@ impl Graph {
                     None => Ok(None),
                 };
                 claimed.map(|entry| {
-                    entry.is_some_and(|entry| matches_page_claim(&format, name, &entry))
+                    entry.is_some_and(|entry| {
+                        tine_names::Listing::entry_matches_written(&format, name, &entry)
+                    })
                 })
             } else {
                 Ok(true)

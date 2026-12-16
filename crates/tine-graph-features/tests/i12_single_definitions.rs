@@ -90,7 +90,7 @@ fn assert_clean(file: &str, source: &str) {
 fn new_filename_spelling_delegates_to_base() {
     let _integration_guard = crate::integration_lock();
     let paths = include_str!("../../tine-base/src/graph_paths.rs");
-    let outline = include_str!("../../tine-outline/src/page_filename.rs");
+    let outline = include_str!("../../tine-text/src/page_filename.rs");
     let store = include_str!("../../tine-store/src/store.rs");
     let discovery = include_str!("../../tine-store/src/model/page_identity.rs");
     assert!(paths.contains("!portable_part(name)"));

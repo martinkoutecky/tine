@@ -26,7 +26,6 @@ use super::*;
 use crate::transaction::WriteEngine;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tine_names::Request;
 
 use crate::model::{TEST_INDEX_PANIC_SENTINEL, TEST_PAGE_PARSE_PANIC_SENTINEL};
 use crate::{Refusal, Why};
@@ -98,7 +97,7 @@ fn assert_ready_with_bad_page_unreadable(bad: &str, fillers: usize, tag: &str) {
     );
     // Other pages open and are queryable.
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap();
     assert!(good.is_some(), "{tag}: an ordinary page opens");
     let backlinks = view.backlinks("Target").unwrap();
@@ -134,7 +133,7 @@ fn assert_ready_with_bad_page_unreadable(bad: &str, fillers: usize, tag: &str) {
     );
     // The writer is usable afterwards: an own save writes and publishes.
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(&store, &good).is_ok(), "{tag}");
@@ -239,7 +238,7 @@ fn an_unreadable_page_refuses_cold_and_warm_reads() {
             "cold={cold}: opening an unreadable page returned {:?}",
             opened.as_ref().map(|read| read.doc.read_only)
         );
-        let named = store.page_named(Request::legacy("Bad", PageKind::Page));
+        let named = store.page_named(&tine_names::persisted_page("Bad"));
         assert!(
             matches!(named, Err(StoreError::Unparseable(_))),
             "cold={cold}"
@@ -430,7 +429,7 @@ fn an_external_edit_that_panics_a_projection_stays_one_unreadable_page() {
                 .map(|result| result.as_ref().map(|_| "readable page"))
         );
         let good = store
-            .page_named(Request::legacy("Good", PageKind::Page))
+            .page_named(&tine_names::persisted_page("Good"))
             .unwrap()
             .unwrap();
         assert!(edit_good(&store, &good).is_ok(), "{tag}");
@@ -462,7 +461,7 @@ fn an_own_save_that_panics_a_projection_is_written_and_keeps_the_writer() {
         .contains(TEST_PROJECTION_PANIC_SENTINEL));
     assert_rest_of_graph_answers(&store, "own-save", 2);
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(&store, &good).is_ok());
@@ -504,7 +503,7 @@ fn a_title_read_panic_refuses_one_rename_and_keeps_the_writer() {
     assert_eq!(fs::read(root.join("pages/Bad.md")).unwrap(), before);
     assert!(!root.join("pages/Renamed.md").exists());
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(&store, &good).is_ok());
@@ -568,7 +567,7 @@ fn a_checkpoint_launch_contains_a_bad_page_created_while_closed() {
         );
         assert_rest_of_graph_answers(&store, tag, 3);
         let good = store
-            .page_named(Request::legacy("Good", PageKind::Page))
+            .page_named(&tine_names::persisted_page("Good"))
             .unwrap()
             .unwrap();
         assert!(edit_good(&store, &good).is_ok(), "{tag}");
@@ -1054,7 +1053,7 @@ fn assert_only_filler_00_lost(
         "{tag}: opening the bad page stays about that page"
     );
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(store, &good).is_ok(), "{tag}");
@@ -1215,7 +1214,7 @@ fn the_watcher_survives_an_external_edit_that_panics_an_index_stage() {
     assert_rest_of_graph_answers(&store, "watcher-index", 2);
     // The watcher still delivers: a later edit of another page arrives.
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(&store, &good).is_ok());
@@ -1402,7 +1401,7 @@ fn assert_only_the_journal_lost(
         "{tag}: its parse is good, so the journal still opens"
     );
     let good = store
-        .page_named(Request::legacy("Good", PageKind::Page))
+        .page_named(&tine_names::persisted_page("Good"))
         .unwrap()
         .unwrap();
     assert!(edit_good(store, &good).is_ok(), "{tag}");
@@ -1577,7 +1576,10 @@ fn reading_a_contained_page_again_publishes_nothing() {
             assert!(read.doc.blocks[0].raw.contains(TEST_INDEX_PANIC_SENTINEL));
             assert!(
                 store
-                    .page_named(Request::legacy(name, kind))
+                    .page_named(&match kind {
+                        PageKind::Page => tine_names::persisted_page(name),
+                        PageKind::Journal => tine_names::persisted_journal(name),
+                    })
                     .unwrap()
                     .is_some(),
                 "{tag}"

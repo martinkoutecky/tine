@@ -1,5 +1,5 @@
 use std::{fs, path::PathBuf};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::assets;
 use tine_store::WriteEngine;
 use tine_store::{Area, Content, EditKind, Store};
@@ -75,10 +75,7 @@ fn discovery_read_failure_is_reported_and_good_pages_survive() {
         .unreadable_files()
         .iter()
         .any(|(id, _)| id.as_str() == "pages/Bad.md"));
-    assert!(matches!(
-        view.resolve(Request::legacy("Good", PageKind::Page)),
-        tine_names::Resolved::Existing { .. }
-    ));
+    assert!((view.resolve(&tine_names::persisted_page("Good"))).is_existing());
     store.close();
     let _ = fs::remove_dir_all(root);
 }
@@ -113,7 +110,7 @@ fn cold_title_discovery_failure_never_blocks_other_names() {
     old.close();
     fs::write(root.join("pages/Bad.md"), b"title:: Claimed \xff\n- bad\n").unwrap();
     let (store, _, _) = Store::open(&root, Default::default()).unwrap();
-    let missing = store.page_named(Request::legacy("Claimed", PageKind::Page));
+    let missing = store.page_named(&tine_names::persisted_page("Claimed"));
     let view = store.whole_graph().unwrap();
     store.close();
     assert!(

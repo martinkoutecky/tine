@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_core::model::PageDto;
-use tine_names::{PageId, Resolved};
+use tine_names::PageId;
 use tine_store::{ApplyRefusal, EditKind, HostReadError, PageOperation};
 use tine_text::block_regions::{self, Edit};
 
@@ -36,8 +36,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     name_valid(&args.name)?;
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
-    let (Resolved::Absent { id, .. }, Some(turn)) =
-        write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
+    let (target, Some(turn)) = write::creation_turn(slot, &whole_graph(slot)?, args.name.trim())?
     else {
         return Err(refused(
             "page-exists",
@@ -45,6 +44,14 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
             "a page or alias already owns this name; nothing changed",
         ));
     };
+    let Some(proposal) = target.proposal() else {
+        return Err(refused(
+            "page-exists",
+            None,
+            "a page or alias already owns this name; nothing changed",
+        ));
+    };
+    let id = proposal.path().clone();
     write::write_page_in_turn(
         slot,
         turn,
@@ -61,7 +68,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     )
 }
 
-pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
+pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
     let args: PageArgs = parse(args)?;
     name_valid(&args.name)?;
     if !args.yes {
@@ -74,11 +81,35 @@ pub(crate) fn delete_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // A delete expects the bytes it read, like a write, and its name resolves
     // after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    // The file is ops' answer, the app's delete's, in a view that also sees a
-    // twin on disk the watcher has not published.
+    // The file is resolved by `tine_names::Inventory::deletion` in a view that
+    // also sees a twin on disk the watcher has not published.
     let planned = plan_view(slot)?;
-    let page = named_rewrite_page(&planned, &args.name)?
-        .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?;
+    let page = match planned
+        .names()
+        .deletion(&tine_names::Deletion::CliNamed { name: &args.name })
+    {
+        Ok(dest) => dest
+            .claimant()
+            .cloned()
+            .ok_or_else(|| not_found(format!("no page is named `{}`", args.name)))?,
+        Err(tine_names::Refusal::NotFound) => {
+            return Err(not_found(format!("no page is named `{}`", args.name)));
+        }
+        Err(tine_names::Refusal::AmbiguousClaimants(ids)) => {
+            let mut files: Vec<_> = ids.iter().map(|id| id.as_str().to_owned()).collect();
+            files.sort_unstable();
+            let message = format!(
+                "{} files claim the page `{}` ({}); resolve the duplicate in the app (merge them, or rename or remove one file), then retry",
+                files.len(),
+                args.name,
+                files.join(", ")
+            );
+            let mut body = ErrorBody::new("ambiguous", message, false);
+            body.detail = Some(json!({ "admitted": false, "candidates": files }));
+            return Err(body);
+        }
+        Err(other) => return Err(refused("store", None, other.to_string())),
+    };
     crate::git_run::before_write(slot, &page)?;
     let canonical = slot
         .store()

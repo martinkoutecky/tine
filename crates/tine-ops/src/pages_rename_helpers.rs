@@ -145,7 +145,12 @@ fn member_line(
         .names
         .iter()
         .zip(&members.tokens)
-        .map(|((name, _), token)| (tine_names::page_key(name), text[token.clone()].to_owned()))
+        .map(|((name, _), token)| {
+            (
+                tine_names::page_key(name).into_string(),
+                text[token.clone()].to_owned(),
+            )
+        })
         .collect();
     Some(MemberLine {
         key,
@@ -245,7 +250,11 @@ pub(super) fn alias_release(
     let Some(line) = member_line(&text, org, |line| line.alias.as_ref().filter(holds)) else {
         return Ok(None);
     };
-    let kept: Vec<&(String, String)> = line.members.iter().filter(|(k, _)| *k != key).collect();
+    let kept: Vec<&(String, String)> = line
+        .members
+        .iter()
+        .filter(|(k, _)| k.as_str() != key.as_str())
+        .collect();
     let after = (!kept.is_empty()).then(|| {
         kept.iter()
             .map(|(_, token)| token.as_str())
@@ -365,7 +374,7 @@ pub(super) fn retargets(
     let mut given: HashMap<String, Vec<&str>> = HashMap::new();
     for page in &plan.renamed {
         given
-            .entry(tine_names::page_key(&page.to))
+            .entry(tine_names::page_key(&page.to).into_string())
             .or_default()
             .push(&page.from);
     }
@@ -379,47 +388,39 @@ pub(super) fn retargets(
             continue;
         }
         let before = graph.name_owners(&name);
-        if !seen.insert(before.spellings[0].clone()) {
+        if !seen.insert(before.spellings()[0].clone()) {
             continue;
         }
         let mut after = before.clone();
-        after.claimants.retain(|entry| {
+        after.retain_claimants(|entry| {
             entry
                 .rel_path
                 .as_ref()
                 .is_none_or(|id| !plan.moves.contains_key(id) && Some(id) != source)
         });
         for (to, id) in gained.iter().filter(|(to, _)| refs::same_page(to, &name)) {
-            after.claimants.push(tine_names::PageEntry {
-                name: (*to).to_owned(),
-                kind: tine_names::PageKind::Page,
-                date_key: None,
-                rel_path: Some(id.clone()),
-                path: Default::default(),
-            });
+            after.add_moved_page_claim((*to).to_owned(), id.clone());
         }
         let dropped = refs::same_page(&name, typed);
         // The declarations the request rewrites: a file the executor skips
         // (`RenamePlan::skips`) keeps declaring the old name.
         let mut respelled = Vec::new();
         for from in given
-            .get(&tine_names::page_key(&name))
+            .get(tine_names::page_key(&name).as_str())
             .into_iter()
             .flatten()
         {
-            for id in graph.name_owners(from).declarers {
-                if !sites_outside_aliases(store, plan, &mut outside, &id)?.skipped {
-                    respelled.push(id);
+            for id in graph.name_owners(from).declarers() {
+                if !sites_outside_aliases(store, plan, &mut outside, id)?.skipped {
+                    respelled.push(id.clone());
                 }
             }
         }
-        after.declarers = (before.declarers.iter().cloned())
-            .filter(|id| !(dropped && released.contains(id)))
-            .chain(respelled)
-            .map(|id| lands(&id))
-            .collect();
-        after.declarers.sort_unstable();
-        after.declarers.dedup();
+        after.retain_declarers(|id| !(dropped && released.contains(id)));
+        for id in respelled {
+            after.add_declarer(id);
+        }
+        after.remap_declarers(|id| lands(id));
         let Some(was) = before.opens() else {
             continue;
         };
@@ -429,11 +430,14 @@ pub(super) fn retargets(
             continue;
         }
         let mut pages = std::collections::BTreeSet::new();
-        for id in graph.explicit_referrers(&before.spellings) {
-            let declares = before.declarers.contains(&id) || Some(&id) == source;
+        for id in graph.explicit_referrers(before.spellings()) {
+            let declares = before.declarers().contains(&id) || Some(&id) == source;
             if !declares || {
                 let named = sites_outside_aliases(store, plan, &mut outside, &id)?;
-                before.spellings.iter().any(|key| named.keys.contains(key))
+                before
+                    .spellings()
+                    .iter()
+                    .any(|key| named.keys.contains(key))
             } {
                 pages.insert(lands(&id));
             }
@@ -470,7 +474,7 @@ pub(super) fn released_retarget(
     if before.opens() != Some(day) {
         return None;
     }
-    let mut referrers = graph.explicit_referrers(&before.spellings);
+    let mut referrers = graph.explicit_referrers(before.spellings());
     referrers.retain(|id| id != day);
     let (pages, page_count) = names(
         referrers
@@ -548,7 +552,7 @@ fn sites_outside_aliases<'a>(
 
 /// A site's page key and those of the sites the parser reads inside it.
 fn site_keys(site: &cm_check::Site, keys: &mut HashSet<String>) {
-    keys.insert(tine_names::page_key(&site.name));
+    keys.insert(tine_names::page_key(&site.name).into_string());
     for (_, inner) in &site.inner {
         site_keys(inner, keys);
     }

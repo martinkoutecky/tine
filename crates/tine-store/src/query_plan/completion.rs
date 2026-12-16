@@ -231,7 +231,10 @@ impl CompletionCache {
 /// No evidence, page-property hydration or full-result sort for completion.
 fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, Vec<Candidate>) {
     let files = graph.page_list_arc();
-    let mut have: HashSet<String> = files.iter().map(|p| page_key(&p.name)).collect();
+    let mut have: HashSet<String> = files
+        .iter()
+        .map(|p| page_key(&p.name).into_string())
+        .collect();
     let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
     for (alias, _, owner) in graph.page_alias_spellings_with_owners() {
         aliases.entry(owner).or_default().push(alias);
@@ -244,7 +247,7 @@ fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, V
             tie: page.rel_path_str().to_owned(),
         });
         for alias in aliases.get(page.rel_path_str()).into_iter().flatten() {
-            let key = page_key(alias);
+            let key = page_key(alias).into_string();
             if have.insert(key.clone()) {
                 pool.push(Candidate {
                     page: Some(index),
@@ -254,7 +257,12 @@ fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, V
             }
         }
     }
-    have.extend(aliases.values().flatten().map(|a| page_key(a)));
+    have.extend(
+        aliases
+            .values()
+            .flatten()
+            .map(|a| page_key(a).into_string()),
+    );
     let referenced = graph.referenced_names_for_completion(
         plan.editor_reference_baseline
             .as_ref()
@@ -266,7 +274,7 @@ fn candidates(graph: &ReadSnapshot, plan: &QueryPlan) -> (Arc<Vec<PageEntry>>, V
         .copied()
         .chain(referenced.iter().map(|n| n.as_ref()))
     {
-        let key = page_key(name);
+        let key = page_key(name).into_string();
         if !have.contains(&key) {
             pool.push(Candidate {
                 page: None,

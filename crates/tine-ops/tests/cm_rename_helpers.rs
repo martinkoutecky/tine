@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 use tine_ops::pages::{
     rename_offer, rename_page_as, AliasDialog, DayMove, OwnRefusal, RenameBlocked, RenameChoice,
@@ -26,15 +26,14 @@ fn named_delete_and_rename_offers_use_the_shared_rewrite_target() {
     let (page_offers, _) = include_str!("../src/pages_rename_offer.rs")
         .split_once("\nfn day_move(")
         .unwrap();
-    for (surface, source) in [
-        ("named delete", delete),
-        ("ordinary rename offers", page_offers),
-    ] {
-        assert!(
-            source.contains("rewrite_target(") && !source.contains("existing("),
-            "{surface} must get its file from rewrite_target"
-        );
-    }
+    assert!(
+        delete.contains("graph.names().deletion(") && !delete.contains("existing("),
+        "named delete must get its file from Inventory::deletion"
+    );
+    assert!(
+        page_offers.contains("rewrite_target(") && !page_offers.contains("existing("),
+        "ordinary rename offers must get their file from rewrite_target"
+    );
 }
 
 fn fixture(label: &str, files: &[(&str, &str)]) -> (PathBuf, Arc<Store>) {
@@ -661,11 +660,10 @@ fn a_contested_name_offers_its_claiming_files() {
 
 fn resolved_name(store: &Store, name: &str) -> String {
     let graph = store.whole_graph().unwrap();
-    let id = match graph.resolve(Request::legacy(name, PageKind::Page)) {
-        tine_names::Resolved::Existing { id, .. } => id,
-        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
-        other => panic!("{name} resolves to {other:?}"),
-    };
+    let target = graph.resolve(&tine_names::persisted_page(name));
+    let id = target
+        .file()
+        .unwrap_or_else(|| panic!("{name} resolves to {target:?}"));
     id.as_str().to_owned()
 }
 
@@ -1296,10 +1294,9 @@ fn every_surviving_link_that_opens_another_page_is_listed() {
 /// The file and name `spelling` opens; a name no file claims or declares
 /// opens its page with no file, shown by the name.
 fn page_at(graph: &tine_store::WholeGraph, spelling: &str) -> (String, String) {
-    let id = match graph.resolve(Request::legacy(spelling, PageKind::Page)) {
-        tine_names::Resolved::Existing { id, .. } => id,
-        tine_names::Resolved::Alias { owners, .. } => owners[0].clone(),
-        tine_names::Resolved::Absent { .. } => return (String::new(), spelling.to_owned()),
+    let target = graph.resolve(&tine_names::persisted_page(spelling));
+    let Some(id) = target.file().cloned() else {
+        return (String::new(), spelling.to_owned());
     };
     let name = graph.inventory(tine_store::InventoryScope::File(&id)).0[0]
         .name

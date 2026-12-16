@@ -7,7 +7,7 @@ use tine_store::EditKind;
 
 use crate::claimants::{journal_write_page, resolve_write_page};
 use crate::handles::{block_at_mut, parse_handle, resolve_on};
-use crate::verbs::{journal_day, parse, whole_graph, Binding};
+use crate::verbs::{parse, parse_journal_day, whole_graph, Binding};
 use crate::wire::ErrorBody;
 use crate::write::{handle_page, refused, write_page, Planned};
 
@@ -83,7 +83,7 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
     let page = if let Some(name) = &args.page {
         resolve_write_page(slot, &graph, name)?
     } else {
-        let day = journal_day(slot, args.journal.as_deref().filter(|s| !s.is_empty()))?;
+        let day = parse_journal_day(slot, args.journal.as_deref().filter(|s| !s.is_empty()))?;
         journal_write_page(slot, &graph, day)?
     };
     write_page(

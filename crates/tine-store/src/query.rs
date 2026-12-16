@@ -521,9 +521,9 @@ fn collect_bounded(
 /// lets cache invalidation compare sorted, deduplicated normalized alias sets
 /// instead of treating an unchanged `alias::` line as a change.
 pub(crate) fn document_aliases(doc: &Document) -> Vec<String> {
-    let mut aliases: Vec<_> = document_alias_spellings(doc)
+    let mut aliases: Vec<String> = document_alias_spellings(doc)
         .into_iter()
-        .map(|alias| tine_names::page_key(&alias))
+        .map(|alias| tine_names::page_key(&alias).into_string())
         .collect();
     aliases.sort_unstable();
     aliases.dedup();
@@ -582,7 +582,7 @@ fn equivalent_page_names_with(
     target: &str,
     widen: impl Fn(&str) -> Vec<String>,
 ) -> (String, Vec<String>, String) {
-    let target_norm = tine_names::page_key(target);
+    let target_norm = tine_names::page_key(target).into_string();
     let mut component = std::collections::BTreeSet::new();
     let mut pending = vec![target_norm.clone()];
     while let Some(name) = pending.pop() {
@@ -727,7 +727,7 @@ pub(crate) fn referenced_day_keys<'a>(
         .filter(|name| {
             may_spell(name) && eval::reference_day(name, format) == Some(day.ordinal_key())
         })
-        .map(tine_names::page_key)
+        .map(|name| tine_names::page_key(name).into_string())
         .collect()
 }
 
@@ -753,7 +753,7 @@ pub(crate) fn graph_equivalent_page_names_with(
     journal_for_day: impl Fn(JournalDate) -> Option<String>,
     referenced_for_day: impl Fn(JournalDate) -> Vec<String>,
 ) -> (String, Vec<String>, String) {
-    let target_key = tine_names::page_key(target);
+    let target_key = tine_names::page_key(target).into_string();
     let ordinary = |key: &str| {
         real_pages
             .opening_entry(key)
@@ -815,7 +815,7 @@ pub(crate) fn journal_spelling_keys(
 ) -> Vec<String> {
     std::iter::once(journal_name.to_string())
         .chain(format.spellings(day))
-        .map(|spelling| tine_names::page_key(&spelling))
+        .map(|spelling| tine_names::page_key(&spelling).into_string())
         .collect()
 }
 
@@ -980,7 +980,7 @@ fn explicit_reference_names_where(
                         .flat_map(|reference| refs::namespace_refs(&reference.name))
                         .map(|name| {
                             if normalized {
-                                tine_names::page_key(name)
+                                tine_names::page_key(name).into_string()
                             } else {
                                 name.to_owned()
                             }
@@ -1014,7 +1014,7 @@ fn explicit_reference_names_where(
                 .flat_map(|reference| refs::namespace_refs(&reference.name))
                 .map(|name| {
                     if normalized {
-                        tine_names::page_key(name)
+                        tine_names::page_key(name).into_string()
                     } else {
                         name.to_owned()
                     }
@@ -1644,7 +1644,7 @@ pub(crate) fn page_affects_backlinks(
                 .filter(|name| {
                     eval::reference_day(name, journal).is_some_and(|d| days.contains(&d))
                 })
-                .map(|name| tine_names::page_key(&name)),
+                .map(|name| tine_names::page_key(&name).into_string()),
         );
         names_norm.sort();
         names_norm.dedup();
@@ -2584,7 +2584,6 @@ fn touch_page() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_names::Request;
 
     #[test]
     fn malformed_advanced_query_returns_unsupported() {
@@ -2617,18 +2616,9 @@ mod tests {
         let (store, _, _) =
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
-        assert!(matches!(
-            graph.resolve(Request::legacy("Plain", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
-        assert!(!matches!(
-            graph.resolve(Request::legacy("Blocky", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
-        assert!(!matches!(
-            graph.resolve(Request::legacy("Left", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
+        assert!((graph.resolve(&tine_names::persisted_page("Plain"))).is_alias());
+        assert!(!(graph.resolve(&tine_names::persisted_page("Blocky"))).is_alias());
+        assert!(!(graph.resolve(&tine_names::persisted_page("Left"))).is_alias());
         drop(graph);
         store.close();
         let _ = std::fs::remove_dir_all(dir);
@@ -2651,14 +2641,8 @@ mod tests {
         let (store, _, _) =
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
-        assert!(matches!(
-            graph.resolve(Request::legacy("Novel", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
-        assert!(matches!(
-            graph.resolve(Request::legacy("Vacant", PageKind::Page)),
-            tine_names::Resolved::Alias { .. }
-        ));
+        assert!((graph.resolve(&tine_names::persisted_page("Novel"))).is_alias());
+        assert!((graph.resolve(&tine_names::persisted_page("Vacant"))).is_alias());
         let snapshot = graph.test_read_snapshot();
         assert_eq!(run_query(&snapshot, "(page-property title Book)").len(), 1);
         assert_eq!(run_query(&snapshot, "(page-tags research)").len(), 1);

@@ -5,7 +5,6 @@ use crate::test_config_client::ConfigClient;
 use std::sync::Arc;
 use tine_interface::journals;
 use tine_names::PageKind;
-use tine_names::Request;
 use tine_ops::assets;
 use tine_ops::pdf_graph as pdf;
 use tine_store::Store;
@@ -38,14 +37,17 @@ fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGro
 
 fn toggle_and_save(store: &std::sync::Arc<Store>, name: &str, journal: bool) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::from_journal(journal)))
-    {
-        tine_names::Resolved::Existing { id, .. } => id,
-        _ => panic!("missing page {name}"),
-    };
+        .resolve(&if journal {
+            tine_names::persisted_journal(name)
+        } else {
+            tine_names::persisted_page(name)
+        })
+        .claimant()
+        .unwrap_or_else(|| panic!("missing page {name}"))
+        .clone();
     let mut read = store.page(&id).unwrap();
     read.doc.blocks[0].raw = read.doc.blocks[0].raw.replace("TODO", "DOING");
     assert!(matches!(
@@ -65,14 +67,13 @@ fn save_named(
     edit: impl FnOnce(&mut tine_core::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer_ext::HostWriter::start(store);
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy(name, PageKind::Page))
-    {
-        tine_names::Resolved::Existing { id, .. } => id,
-        _ => panic!("missing page {name}"),
-    };
+        .resolve(&tine_names::persisted_page(name))
+        .claimant()
+        .unwrap_or_else(|| panic!("missing page {name}"))
+        .clone();
     let mut read = store.page(&id).unwrap();
     edit(&mut read.doc);
     assert!(matches!(
@@ -396,8 +397,11 @@ fn new_journal_appears_in_journals_desc_via_cache() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer_ext::HostWriter::start(&store);
     let feed = |store: &Store| {
-        tine_interface::journals::feed_journals_desc_through(store, tine_store::Day(99991231))
-            .unwrap()
+        tine_interface::journals::feed_journals_desc_through(
+            store,
+            tine_names::Day::from_ordinal(99991231).unwrap(),
+        )
+        .unwrap()
     };
     assert_eq!(feed(&store).len(), 1);
 
@@ -416,7 +420,7 @@ fn new_journal_appears_in_journals_desc_via_cache() {
 
         guide: false,
     };
-    let id = store.journal_id(tine_store::Day(20260618), false);
+    let id = store.day_file_or_proposal(tine_names::Day::from_ordinal(20260618).unwrap());
     assert!(matches!(
         host_writer.save(
             tine_store::EditKind::ReplacePage,
@@ -514,15 +518,15 @@ fn journal_content_days_distinguishes_empty() {
     let store = store_at(&root);
     let days = store.whole_graph().unwrap().journal_content_days();
     assert!(
-        days.contains(&tine_store::Day(20260616)),
+        days.contains(&tine_names::Day::from_ordinal(20260616).unwrap()),
         "non-empty day present: {days:?}"
     );
     assert!(
-        !days.contains(&tine_store::Day(20260615)),
+        !days.contains(&tine_names::Day::from_ordinal(20260615).unwrap()),
         "empty bullet day absent"
     );
     assert!(
-        !days.contains(&tine_store::Day(20260614)),
+        !days.contains(&tine_names::Day::from_ordinal(20260614).unwrap()),
         "props-only day absent"
     );
     store.close();
@@ -543,14 +547,13 @@ fn frontend_added_id_survives_reload_and_resolves() {
 
     // Simulate the frontend save: load the page, append `id:: <uuid>` to the
     // query block's raw (what ensureStableBlockId does), save back.
-    let id = match store
+    let id = store
         .whole_graph()
         .unwrap()
-        .resolve(Request::legacy("TODOs", PageKind::Page))
-    {
-        tine_names::Resolved::Existing { id, .. } => id,
-        _ => panic!("TODOs missing"),
-    };
+        .resolve(&tine_names::persisted_page("TODOs"))
+        .claimant()
+        .expect("TODOs missing")
+        .clone();
     let mut read = store.page(&id).unwrap();
     let uuid = read.doc.blocks[0].id.clone();
     eprintln!("store uuid = {uuid}");
@@ -861,7 +864,7 @@ fn list_pages_memo_reflects_new_and_deleted_pages() {
             .0
             .iter()
             .filter(|entry| !entry.is_journal)
-            .filter(|entry| matches!(entry.target, tine_names::Resolved::Existing { .. }))
+            .filter(|entry| (entry.target).is_existing())
             .map(|entry| entry.name.clone())
             .collect();
         v.sort();
@@ -944,13 +947,11 @@ fn delete_page_moves_to_trash_recoverable() {
 
     // Gone from pages/, no longer resolvable...
     assert!(!root.join("pages").join("Doomed.md").exists());
-    assert!(matches!(
-        store
-            .whole_graph()
-            .unwrap()
-            .resolve(Request::legacy("Doomed", PageKind::Page)),
-        tine_names::Resolved::Absent { .. }
-    ));
+    assert!((store
+        .whole_graph()
+        .unwrap()
+        .resolve(&tine_names::persisted_page("Doomed")))
+    .is_absent());
     assert!(store
         .whole_graph()
         .unwrap()
@@ -1290,7 +1291,7 @@ fn new_journal_saved_with_date_stem_not_title() {
 
         guide: false,
     };
-    let id = store.journal_id(tine_store::Day(20260618), false);
+    let id = store.day_file_or_proposal(tine_names::Day::from_ordinal(20260618).unwrap());
     assert!(matches!(
         host_writer.save(
             tine_store::EditKind::ReplacePage,
@@ -1312,11 +1313,16 @@ fn new_journal_saved_with_date_stem_not_title() {
     store.close();
     let reopened = store_at(&root);
     assert!(
-        journals::feed_journals_desc_through(&reopened, tine_store::Day(99991231))
-            .unwrap()
-            .iter()
-            .any(|(day, id)| *day == tine_store::Day(20260618)
-                && reopened.page(id).unwrap().doc.name == "Jun 18th, 2026"),
+        journals::feed_journals_desc_through(
+            &reopened,
+            tine_names::Day::from_ordinal(99991231).unwrap()
+        )
+        .unwrap()
+        .iter()
+        .any(
+            |(day, id)| *day == tine_names::Day::from_ordinal(20260618).unwrap()
+                && reopened.page(id).unwrap().doc.name == "Jun 18th, 2026"
+        ),
         "new journal appears in the feed after reload"
     );
     reopened.close();
@@ -1351,13 +1357,16 @@ fn migrate_renames_title_named_journal_files() {
         "title file gone"
     );
     // Content preserved + now visible.
-    assert!(
-        journals::feed_journals_desc_through(&store, tine_store::Day(99991231))
-            .unwrap()
-            .iter()
-            .any(|(day, id)| *day == tine_store::Day(20260618)
-                && store.page(id).unwrap().doc.name == "Jun 18th, 2026")
-    );
+    assert!(journals::feed_journals_desc_through(
+        &store,
+        tine_names::Day::from_ordinal(99991231).unwrap()
+    )
+    .unwrap()
+    .iter()
+    .any(
+        |(day, id)| *day == tine_names::Day::from_ordinal(20260618).unwrap()
+            && store.page(id).unwrap().doc.name == "Jun 18th, 2026"
+    ));
     drop(host);
     store.close();
     let _ = std::fs::remove_dir_all(&root);

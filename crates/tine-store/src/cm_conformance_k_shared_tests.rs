@@ -28,7 +28,7 @@
 //! difference no class explains is a `FINDING` and fails the test.
 
 use super::*;
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 
 /// An injective token for a calendar day. Upper case, so no ordinary page
 /// key (`page_key` folds case) can equal it.
@@ -48,7 +48,7 @@ pub fn key(journal: &JournalFormat, s: &str) -> String {
     journal
         .parse_stem(s)
         .map(day_token)
-        .unwrap_or_else(|| page_key(s))
+        .unwrap_or_else(|| page_key(s).into_string())
 }
 
 fn has_given(q: &Value) -> bool {
@@ -170,12 +170,12 @@ pub fn model_input(spec: &GraphSpec) -> Value {
 fn entry_page(journal: &JournalFormat, e: &super::super::store_crate::InventoryEntry) -> Page {
     if e.is_journal {
         let key = match e.day {
-            Some(d) => ordinal_token(d.0),
+            Some(d) => ordinal_token(d.ordinal()),
             None => key(journal, &e.name),
         };
         ("journal".to_owned(), key)
     } else {
-        ("page".to_owned(), page_key(&e.name))
+        ("page".to_owned(), page_key(&e.name).into_string())
     }
 }
 
@@ -183,7 +183,7 @@ fn entry_page(journal: &JournalFormat, e: &super::super::store_crate::InventoryE
 pub fn resolved_page(
     view: &WholeGraph,
     journal: &JournalFormat,
-    r: &Resolved,
+    r: &tine_names::Target<'_>,
     name: &str,
     journal_kind: bool,
 ) -> Page {
@@ -192,11 +192,14 @@ pub fn resolved_page(
         let e = inv.0.first().expect("a claimant has an inventory entry");
         entry_page(journal, e)
     };
-    match r {
-        Resolved::Existing { id, .. } => entry_of(id),
-        Resolved::Alias { owners, .. } => entry_of(&owners[0]),
-        Resolved::Absent { .. } if journal_kind => ("journal".to_owned(), key(journal, name)),
-        Resolved::Absent { .. } => ("page".to_owned(), page_key(name)),
+    if let Some(id) = r.claimant() {
+        entry_of(id)
+    } else if r.is_alias() {
+        entry_of(&r.alias_owners()[0])
+    } else if journal_kind {
+        ("journal".to_owned(), key(journal, name))
+    } else {
+        ("page".to_owned(), page_key(name).into_string())
     }
 }
 
@@ -235,10 +238,7 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
     }
     let inventory = view.inventory(InventoryScope::All);
     let entries = &inventory.0;
-    let real: Vec<_> = entries
-        .iter()
-        .filter(|e| !matches!(e.target, Resolved::Alias { .. }))
-        .collect();
+    let real: Vec<_> = entries.iter().filter(|e| !(e.target).is_alias()).collect();
     // Pages (SPEC §2.2 page universe).
     let actual: BTreeSet<Page> = real.iter().map(|e| entry_page(&journal, e)).collect();
     for p in ctx.pages.symmetric_difference(&actual) {
@@ -258,9 +258,9 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
     let mut tine_conflicts = BTreeSet::new();
     let mut tine_active = BTreeSet::new();
     for e in &real {
-        if let Resolved::Existing { id, others, .. } = &e.target {
+        if let Some(id) = e.target.claimant() {
             tine_active.insert(id.as_str().to_owned());
-            if !others.is_empty() {
+            if !e.target.alternates().is_empty() {
                 tine_conflicts.insert(entry_page(&journal, e).1);
             }
         }
@@ -301,10 +301,7 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
         let actual = real
             .iter()
             .find(|e| entry_page(&journal, e) == p)
-            .and_then(|e| match &e.target {
-                Resolved::Existing { id, .. } => Some(id.as_str()),
-                _ => None,
-            });
+            .and_then(|e| e.target.claimant().map(PageId::as_str));
         if owner["path"].as_str() != actual {
             diffs.push(
                 Diff::new(
@@ -321,10 +318,11 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
         let p = resolved_page(
             view,
             &journal,
-            &view.resolve(Request::legacy(
-                &link.name,
-                PageKind::from_journal(link.is_journal),
-            )),
+            &view.resolve(&if link.is_journal {
+                tine_names::persisted_journal(&link.name)
+            } else {
+                tine_names::persisted_page(&link.name)
+            }),
             &link.name,
             link.is_journal,
         );
@@ -408,7 +406,7 @@ fn link_page(journal: &JournalFormat, link: &super::super::store_crate::LinkTarg
     if link.is_journal {
         ("journal".to_owned(), key(journal, &link.name))
     } else {
-        ("page".to_owned(), page_key(&link.name))
+        ("page".to_owned(), page_key(&link.name).into_string())
     }
 }
 
@@ -610,7 +608,7 @@ fn model_claim(journal: &JournalFormat, f: &Value) -> Page {
     };
     match day {
         Some(d) => ("journal".to_owned(), day_token(d)),
-        None => ("page".to_owned(), page_key(name)),
+        None => ("page".to_owned(), page_key(name).into_string()),
     }
 }
 
@@ -645,11 +643,11 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
         let mut keys = BTreeSet::new();
         for s in &spelled {
             for u in tine_core::refs::namespace_refs(s) {
-                keys.insert(page_key(u));
-                keys.insert(page_key(&key(journal, u)));
+                keys.insert(page_key(u).into_string());
+                keys.insert(page_key(&key(journal, u)).into_string());
             }
-            keys.insert(page_key(s));
-            keys.insert(page_key(&key(journal, s)));
+            keys.insert(page_key(s).into_string());
+            keys.insert(page_key(&key(journal, s)).into_string());
         }
         keys
     };
@@ -659,7 +657,7 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
             .into_iter()
             .flatten()
             .filter(|(_, t)| t.as_str() == Some(token))
-            .map(|(literal, _)| page_key(literal))
+            .map(|(literal, _)| page_key(literal).into_string())
             .collect::<Vec<_>>()
     };
     for f in files {
@@ -670,17 +668,17 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
             .0
             .first()
             .cloned();
-        let tine_holds = matches!(
-            entry.as_ref().map(|e| &e.target),
-            Some(Resolved::Existing { id, .. }) if id.as_str() == path
-        );
+        let tine_holds = entry
+            .as_ref()
+            .and_then(|e| e.target.claimant())
+            .is_some_and(|id| id.as_str() == path);
         if f["dir"] == "journals" && active.contains(&path) && !tine_holds {
             facts.journal_first.insert(path.clone());
         }
         let tine = entry.as_ref().map(|e| entry_page(journal, e));
         if tine.as_ref() != Some(&claim) {
             for p in tine.iter().chain([&claim]) {
-                facts.claim_keys.insert(page_key(&p.1));
+                facts.claim_keys.insert(page_key(&p.1).into_string());
                 facts.claim_keys.extend(day_spellings(&p.1));
             }
             facts.reclaimed_keys.extend(contributions(f));
@@ -698,13 +696,16 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
     let edges: Vec<(String, String)> = files
         .iter()
         .flat_map(|f| {
-            let claim = page_key(&model_claim(journal, f).1);
+            let claim = page_key(&model_claim(journal, f).1).into_string();
             strings(&f["aliases"])
                 .into_iter()
                 .flat_map(|a| {
-                    let (literal, keyed) = (page_key(&a), page_key(&key(journal, &a)));
+                    let (literal, keyed) = (
+                        page_key(&a).into_string(),
+                        page_key(&key(journal, &a)).into_string(),
+                    );
                     [
-                        (page_key(&name_of(f)), literal.clone()),
+                        (page_key(&name_of(f)).into_string(), literal.clone()),
                         (claim.clone(), literal.clone()),
                         (literal, keyed),
                     ]
@@ -733,8 +734,10 @@ pub fn facts(view: &WholeGraph, journal: &JournalFormat, input: &Value, model: &
         for (i, b) in f["blocks"].as_array().unwrap().iter().enumerate() {
             let names = b["occ"].as_array().unwrap().iter().any(|o| {
                 let s = o[1].as_str().unwrap();
-                facts.claim_component.contains(&page_key(s))
-                    || facts.claim_component.contains(&page_key(&key(journal, s)))
+                facts.claim_component.contains(page_key(s).as_str())
+                    || facts
+                        .claim_component
+                        .contains(page_key(&key(journal, s)).as_str())
             });
             if names {
                 facts.claim_blocks.insert((path.to_owned(), i));

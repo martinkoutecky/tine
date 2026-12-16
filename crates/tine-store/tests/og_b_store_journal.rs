@@ -1,7 +1,6 @@
 use std::fs;
-use tine_names::Resolved;
-use tine_names::{PageKind, Request};
-use tine_store::{Day, Store};
+use tine_names::Day;
+use tine_store::Store;
 
 #[test]
 fn absent_journal_proposals_share_the_path_rule() {
@@ -14,51 +13,46 @@ fn absent_journal_proposals_share_the_path_rule() {
                 "{{:journals-directory \"diary\" :preferred-format \"{preferred}\" :journal/file-name-format \"{format}\"}}"
             )).unwrap();
             let store = Store::open(dir.path(), Default::default()).unwrap().0;
-            let from_day = store.journal_id(Day(20260930), false);
+            let from_day = store.day_file_or_proposal(Day::from_ordinal(20260930).unwrap());
             let view = store.whole_graph().unwrap();
-            let Resolved::Absent { id, .. } =
-                view.resolve(Request::legacy(stem, PageKind::Journal))
-            else {
-                panic!("fixture day is absent")
-            };
-            assert_eq!(id, from_day);
+            let resolved = view.resolve(&tine_names::persisted_journal(stem));
+            let id = resolved.proposal().expect("fixture day is absent").path();
+            assert_eq!(id, &from_day);
             assert_eq!(id.as_str(), format!("diary/{stem}.{ext}"));
-            let Resolved::Absent { id, .. } =
-                view.resolve(Request::legacy("not-a-day", PageKind::Journal))
-            else {
-                panic!("absent invalid name")
-            };
+            let resolved = view.resolve(&tine_names::persisted_journal("not-a-day"));
+            let id = resolved.proposal().expect("absent invalid name").path();
             assert_eq!(id.as_str(), format!("diary/not-a-day.{ext}"));
             store.close();
         }
     }
     // The path rule is defined once, in the names owner, which both
-    // `Store::journal_id` (store.rs) and `resolve` (store/name_owners.rs) ask.
-    let names = include_str!("../../tine-names/src/lib.rs");
-    let (journal_id, resolve) = (
+    // `Store::day_file_or_proposal` (store.rs) and `resolve` (store/name_owners.rs) ask.
+    let names = include_str!("../../tine-names/src/target.rs");
+    let (store_src, resolve) = (
         include_str!("../src/store.rs"),
         include_str!("../src/store/name_owners.rs"),
     );
     assert_eq!(
-        names.matches("fn proposed_journal_id(").count(),
+        names.matches("fn propose_day(").count(),
         1,
         "I-12: one definition of the journal path rule, in tine-names"
     );
     assert!(
-        names.contains("proposed_day_file(config, format, JournalDate::from_ordinal(day))"),
+        names.contains("ProposalOp::Day(day) => propose_day(config, format, day)"),
         "I-12: the absent answer of a day proposes through the day rule"
     );
     assert!(
-        !journal_id.contains("proposed_journal_id") && !resolve.contains("proposed_journal_id"),
+        !store_src.contains("fn propose_day(") && !resolve.contains("fn propose_day("),
         "I-12: the store keeps no copy of the journal path rule"
     );
     assert!(
-        journal_id.contains("tine_names::proposed_day_file("),
-        "I-12: Store::journal_id proposes through the names owner"
+        store_src.contains("tine_names::ProposalOp::Day(day)"),
+        "I-12: Store::day_file_or_proposal proposes through the names owner"
     );
     assert!(
-        resolve.contains(".names().resolve(request)")
-            && names.contains("id: proposed_for_lookup(config, format, lookup)"),
+        resolve.contains(".names().resolve(address)")
+            && names
+                .contains("propose_for_lookup(self.claims.config(), self.claims.format(), lookup)"),
         "I-12: WholeGraph uses the names resolver, which shares the absent proposal"
     );
 }

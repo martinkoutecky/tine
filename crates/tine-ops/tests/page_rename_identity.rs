@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_names::{PageKind, Request};
+use tine_names::PageKind;
 use tine_ops::pages;
 use tine_store::Store;
 
@@ -154,14 +154,8 @@ fn title_owned_rename_rebinds_identity_and_plain_rename_keeps_lookup() {
             "- [[Renamed]]\n"
         );
         let graph = store.whole_graph().unwrap();
-        assert!(matches!(
-            graph.resolve(Request::legacy("Renamed", PageKind::Page)),
-            tine_names::Resolved::Existing { .. }
-        ));
-        assert!(matches!(
-            graph.resolve(Request::legacy(old, PageKind::Page)),
-            tine_names::Resolved::Absent { .. }
-        ));
+        assert!((graph.resolve(&tine_names::persisted_page("Renamed"))).is_existing());
+        assert!((graph.resolve(&tine_names::persisted_page(old))).is_absent());
     }
 }
 
@@ -217,17 +211,11 @@ fn org_title_directive_rename_rebinds_identity() {
             );
             let graph = store.whole_graph().unwrap();
             assert!(
-                matches!(
-                    graph.resolve(Request::legacy("Renamed", PageKind::Page)),
-                    tine_names::Resolved::Existing { .. }
-                ),
+                (graph.resolve(&tine_names::persisted_page("Renamed"))).is_existing(),
                 "{label}"
             );
             assert!(
-                matches!(
-                    graph.resolve(Request::legacy("Effective", PageKind::Page)),
-                    tine_names::Resolved::Absent { .. }
-                ),
+                (graph.resolve(&tine_names::persisted_page("Effective"))).is_absent(),
                 "{label}"
             );
         }
@@ -309,12 +297,6 @@ fn a_rename_whose_move_already_happened_rebinds_the_title_in_place() {
         "- [[New]]\n"
     );
     let graph = store.whole_graph().unwrap();
-    assert!(matches!(
-        graph.resolve(Request::legacy("New", PageKind::Page)),
-        tine_names::Resolved::Existing { .. }
-    ));
-    assert!(matches!(
-        graph.resolve(Request::legacy("Old", PageKind::Page)),
-        tine_names::Resolved::Absent { .. }
-    ));
+    assert!((graph.resolve(&tine_names::persisted_page("New"))).is_existing());
+    assert!((graph.resolve(&tine_names::persisted_page("Old"))).is_absent());
 }

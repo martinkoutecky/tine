@@ -80,7 +80,7 @@ fn written_proposals_require_a_vacant_name_and_path() {
 
 #[test]
 fn create_returns_the_unwritten_proposal_when_its_draft_cannot_be_recorded() {
-    use tine_store::{host_faults, Day};
+    use tine_store::host_faults;
 
     let _guard = crate::integration_lock();
     for (ownership, name, path, day) in [
@@ -89,7 +89,7 @@ fn create_returns_the_unwritten_proposal_when_its_draft_cannot_be_recorded() {
             DraftOwnership::Unowned,
             "Nov 9th, 2026",
             "journals/2026_11_09.md",
-            Some(Day(20261109)),
+            Some(tine_names::Day::from_ordinal(20261109).unwrap()),
         ),
         (DraftOwnership::Owned, "Work", "pages/Work.md", None),
     ] {
@@ -257,7 +257,7 @@ fn a_journal_title_creates_the_same_file_as_the_calendars_first_save() {
         },
     )
     .unwrap();
-    let day = tine_store::Day(20261109);
+    let day = tine_names::Day::from_ordinal(20261109).unwrap();
     let title = calendar.whole_graph().unwrap().journal_title(day);
     let (day, selection) = calendar
         .journal_destination(day, tine_store::store::DayDepth::Read)

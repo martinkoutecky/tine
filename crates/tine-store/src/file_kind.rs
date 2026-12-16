@@ -50,8 +50,8 @@ pub fn graph_text_file_stem(file: &FileId) -> Option<&str> {
 /// Cost O(J log J), no I/O.
 pub fn journal_files_sharing_days(
     files: &[crate::FileEntry],
-) -> BTreeMap<crate::Day, Vec<&crate::FileEntry>> {
-    let mut days: BTreeMap<crate::Day, Vec<&crate::FileEntry>> = BTreeMap::new();
+) -> BTreeMap<tine_names::Day, Vec<&crate::FileEntry>> {
+    let mut days: BTreeMap<tine_names::Day, Vec<&crate::FileEntry>> = BTreeMap::new();
     for entry in files {
         if let Some(day) = entry.day.filter(|_| is_graph_text(&entry.id)) {
             days.entry(day).or_default().push(entry);

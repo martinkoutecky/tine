@@ -11,7 +11,7 @@ pub fn fold_file_name(name: &str) -> String {
     let key = page_key(name);
     // ASCII is already folded and NFC.
     if key.is_ascii() {
-        return key;
+        return key.into_string();
     }
-    key.to_uppercase().to_lowercase().nfc().collect()
+    key.as_str().to_uppercase().to_lowercase().nfc().collect()
 }

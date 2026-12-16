@@ -26,7 +26,7 @@ pub fn graph_meta_wire(root: String, config: &ConfigState) -> GraphMeta {
 pub fn journal_content_days(view: &WholeGraph) -> Vec<i64> {
     view.journal_content_days()
         .into_iter()
-        .map(|day| day.0)
+        .map(|day| day.ordinal())
         .collect()
 }
 

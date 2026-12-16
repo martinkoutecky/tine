@@ -21,8 +21,8 @@ use crate::local_target::{before_suffix, local_target, Destination, LocalTarget,
 use tine_text::doc::{DocBlock, Document};
 
 pub use crate::local_target::percent_decode;
-use tine_outline::page_filename::decode_escapes_keeping_malformed as lenient_decode;
 use tine_text::editor_text::{is_js_whitespace, js_trim};
+use tine_text::page_filename::decode_escapes_keeping_malformed as lenient_decode;
 
 #[cfg(test)]
 thread_local! {

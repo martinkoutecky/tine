@@ -156,7 +156,7 @@ impl Store {
             return self.page_read(id, doc, source, day);
         }
         let entry = self.page_entry(&id, &path)?;
-        let canonical = self.canonical_claim(&entry);
+        let canonical = self.is_canonical_page_claim(&entry);
         let (doc, day) = self.parse_page(&path, &entry, canonical)?;
         let read = self.page_read(id, doc, PageReadSource::Disk, day)?;
         if self.graph.moved_since(before)
@@ -168,7 +168,7 @@ impl Store {
     }
 
     pub(crate) fn indexed_journal_file(&self, day: Day) -> Option<PageId> {
-        self.journal_ids.lock().unwrap().by_day().get(&day).cloned()
+        self.journal_ids.lock().unwrap().winner(day).cloned()
     }
 
     /// Select a physical journal by ordinal. Claim checks the published file
@@ -193,7 +193,7 @@ impl Store {
                 }
             }
             DayPath::File(id) => match self.page(&id) {
-                Ok(read) if read.day == Some(day.0) => {
+                Ok(read) if read.day == Some(day.ordinal()) => {
                     DaySelection::File(read.id.clone(), Ok(read))
                 }
                 Ok(_) | Err(StoreError::NotFound(_)) => DaySelection::Unavailable,
@@ -240,10 +240,12 @@ impl Store {
         if let Some(id) = self.indexed_journal_file(day) {
             return Ok(DayPath::File(id));
         }
-        let date = JournalDate::from_ordinal(day.0);
+        let date = day.date();
         let config = self.config();
         let format = config.journal_format();
-        let proposal = tine_names::proposed_day_file(&config.config, &format, date);
+        let proposal =
+            tine_names::propose(&config.config, &format, tine_names::ProposalOp::Day(day))
+                .into_path();
         if matches!(depth, DayDepth::Read) {
             let files = self.observe_day_paths(
                 date,
@@ -255,7 +257,7 @@ impl Store {
                 let (_, path) = self.page_spot(&id).ok()?;
                 self.graph
                     .entry_for_path(&path)
-                    .filter(|entry| entry.date_key == Some(day.0))
+                    .filter(|entry| entry.date_key == Some(day.ordinal()))
             });
             let discovered = entries
                 .min_by(|a, b| {
@@ -455,7 +457,7 @@ impl Store {
     ) -> Result<Option<UnindexedDay>, StoreError> {
         let format = &view.journal_format;
         let key = tine_names::page_key(&format.title(day));
-        if view.graph.real_page_owners().get(&key).is_some() {
+        if view.graph.real_page_owners().get(key.as_str()).is_some() {
             return Ok(None);
         }
         // From Ready only: a served launch checkpoint's diff holds the writer
@@ -516,7 +518,7 @@ impl Store {
         view: &WholeGraph,
     ) -> Result<Option<PageRead>, StoreError> {
         let key = tine_names::page_key(&view.journal_format.title(day.day));
-        if view.graph.real_page_owners().get(&key).is_some() {
+        if view.graph.real_page_owners().get(key.as_str()).is_some() {
             return Ok(None);
         }
         if day.read.is_some() {

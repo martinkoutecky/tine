@@ -40,8 +40,8 @@ use crate::asset_watch::{AssetObserver, AssetPending, AssetScope};
 use crate::launch_diag::{CollectTimes, DiffStats, DiffTrigger, FileFacts, FillStats, TimedIter};
 use crate::model::{Graph, SyncFileResult};
 use crate::store::{
-    ChangeFeed, ChangeKind, ConfigState, FileRev, JournalIds, LoadError, LoadState, LoadStatus,
-    Origin, WatchBatch, WatchMode,
+    ChangeFeed, ChangeKind, ConfigState, FileRev, LoadError, LoadState, LoadStatus, Origin,
+    WatchBatch, WatchMode,
 };
 use tine_base::latency::micros;
 use tine_names::FileId;
@@ -572,7 +572,7 @@ pub(crate) struct Core {
     writer: Arc<Mutex<()>>,
     load: Arc<LoadState>,
     changes: Arc<ChangeFeed>,
-    journal_ids: Arc<Mutex<JournalIds>>,
+    journal_ids: Arc<Mutex<tine_names::DayIndex>>,
     config: Arc<RwLock<ConfigState>>,
     assets: AssetObserver,
     snapshot: Mutex<HashMap<PathBuf, Stamp>>,
@@ -949,7 +949,7 @@ impl WatchHandle {
         writer: Arc<Mutex<()>>,
         load: Arc<LoadState>,
         changes: Arc<ChangeFeed>,
-        journal_ids: Arc<Mutex<JournalIds>>,
+        journal_ids: Arc<Mutex<tine_names::DayIndex>>,
         config: Arc<RwLock<ConfigState>>,
         watch: WatchMode,
         baseline: Baseline,

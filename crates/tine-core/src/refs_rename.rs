@@ -305,7 +305,7 @@ impl<'a> Renames<'a> {
     /// runs over the folded map, through the day pin (model r6 O1, O7).
     fn key(&self, name: &str) -> Option<Cow<'_, str>> {
         crate::refs::pinned_site(name, self.days, || {
-            crate::refs::renamed_page_name(&fold_property_key(&page_key(name)), &self.keys)
+            crate::refs::renamed_page_name(&fold_property_key(page_key(name).as_str()), &self.keys)
         })
     }
 
@@ -1514,13 +1514,15 @@ mod tests {
     fn a_markdown_file_link_label_follows_the_rename_or_is_reported() {
         for target in ["file:x.md", "../pages/x.md"] {
             let text = format!("- see [Old]({target})\n");
-            let map = HashMap::from([(tine_names::page_key("Old"), "New".to_owned())]);
+            let map =
+                HashMap::from([(tine_names::page_key("Old").into_string(), "New".to_owned())]);
             let p = crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
                 .unwrap();
             assert_eq!(p.text, format!("- see [New]({target})\n"), "{target}");
             assert!(p.unrealized.is_empty(), "{target}: {:?}", p.unrealized);
             let proposal = |to: &str| {
-                let map = HashMap::from([(tine_names::page_key("Old"), to.to_owned())]);
+                let map =
+                    HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
                 crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
                     .unwrap()
             };
@@ -1553,7 +1555,7 @@ mod tests {
     #[test]
     fn a_formatted_file_link_label_is_respelled_in_its_run_or_reported() {
         let proposal = |text: &str, org: bool, to: &str| {
-            let map = HashMap::from([(tine_names::page_key("Old"), to.to_owned())]);
+            let map = HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
             crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar).unwrap()
         };
         for (text, org, to, after) in [
@@ -1658,7 +1660,8 @@ mod tests {
                 "&amp;",
                 "New",
             ] {
-                let map = HashMap::from([(tine_names::page_key("Old"), to.to_owned())]);
+                let map =
+                    HashMap::from([(tine_names::page_key("Old").into_string(), to.to_owned())]);
                 let p = crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar)
                     .unwrap();
                 if p.text == text {
@@ -1701,7 +1704,8 @@ mod tests {
                 .explicit
                 .iter()
                 .any(|reference| reference.name == "Old");
-            let map = HashMap::from([(tine_names::page_key("Old"), "New".to_owned())]);
+            let map =
+                HashMap::from([(tine_names::page_key("Old").into_string(), "New".to_owned())]);
             let p = crate::refs::rename_proposal(&text, false, &map, FileNameFormat::TripleLowbar)
                 .unwrap();
             let want = if named {
@@ -1763,7 +1767,7 @@ mod tests {
                 K::Query,
             ),
         ] {
-            let map = HashMap::from([(tine_names::page_key(old), to.to_owned())]);
+            let map = HashMap::from([(tine_names::page_key(old).into_string(), to.to_owned())]);
             let p = crate::refs::rename_proposal(text, org, &map, FileNameFormat::TripleLowbar)
                 .unwrap();
             assert!(
