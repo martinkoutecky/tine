@@ -38,6 +38,31 @@ it("rejects a second card walk, body lookup or ref registration", () => {
   expect(copiesCardBinding(owner + "\nfunction copy() { slots.set(other, {...slots.get(card)!, root}) }", "render/shown.ts")).toBe(true);
 });
 
+function copiesFindProjection(source: string) {
+  return source.split(/^(?:export )?(?:async )?(?:function|class|const) /m).some(body => {
+    const walk = /\b(?:createTreeWalker|nextNode|childNodes|firstChild|nextSibling)\b/.test(body);
+    const reads = /\b(?:SHOW_TEXT|TEXT_NODE|textContent|nodeValue|data-inpage-find-text)\b|\.data\b/.test(body);
+    const slots = /\{[^{}]*\bnode\b[^{}]*\bstart\b[^{}]*\bend\b[^{}]*\}/.test(body);
+    return (walk && reads) || (slots && /\.length\b/.test(body))
+      || (/\.(?:find|findIndex)\s*\(|for\s*\([^)]*(?:\bof\b|=\s*0\b)/.test(body)
+        && /\.end\b/.test(body) && /setStart|setEnd|return\s+[^;\n]*\.node\b/.test(body));
+  });
+}
+
+it("rejects duplicated Find emission and endpoint searches", () => {
+  for (const copy of [
+    "const w = doc.createTreeWalker(host, NodeFilter.SHOW_TEXT)",
+    "const {createTreeWalker: walk} = doc; for (let n = walk(r).nextNode(); n; n = w.nextNode()) s += n.data",
+    "function other(n) { if (n.nodeType === 3) return n.nodeValue; n.childNodes.forEach(other) }",
+    "out.push({node: leaf, start: s.length, end: s.length + n})",
+    "for (const h of hits) range.setStart(rows.find(x => x.end > h.start).node, 0)",
+    "for (let i = 0; i < a.length; i++) if (p < a[i].end) return a[i].node",
+  ]) expect(copiesFindProjection(copy)).toBe(true);
+  for (const file of ["inpageFind.ts", "inpageReplace.ts", "render/renderedText.ts", "references/view/InPageFind.tsx"]) {
+    expect(copiesFindProjection(readFileSync("src/" + file, "utf8")), file).toBe(false);
+  }
+});
+
 function bypassesBinding(source: string, path = "") {
   const reader = /^(?:render\/renderedSelection|editor\/renderedSelection|comments\/view\/resolvedCommentAnchor|sheet\/interactions)\.ts$/.test(path);
   const conversion = /\b(?:rawOffsetToVisibleOffset|visibleOffsetToRawByte|editorOffsetOfRaw|rawByteOfEditor)\b/.test(source);

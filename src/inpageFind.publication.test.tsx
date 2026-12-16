@@ -95,6 +95,31 @@ it("c3b2AgainTest retries after repaint and skips a reintroduced match", () => {
   expect(undo()).toBe(true);
   expect(raws()).toEqual(["needle!", "needle", undefined]);
 });
+it.each([single, all])("rechecks a short copy changed during the yield before candidate 41 with %s", async command => {
+  ensurePageLoaded(page("P", [blk("a", "11")]));
+  pane().innerHTML = row("other", "").repeat(40) + row("a", "1") + row("a", "11");
+  find.openInPageFind();
+  find.setInPageFindQuery("1");
+  find.activateInPageFindIndex(1);
+  await Promise.resolve();
+  frames.length = 0;
+  const paint = refresh();
+  pane().children[40].firstElementChild!.innerHTML = '<i class="block-refs-count">1</i>11';
+  frames.shift()!(0);
+  await paint;
+  expect(find.shiftedByBadge("a")).toBe(true);
+  expect(command("X")).toEqual({ replaced: 0, skipped: command === single ? 1 : 2, refused: "unprovable" });
+  expect(node("a")?.raw).toBe("11");
+});
+
+it.each([single, all])("keeps split body hits replaceable with %s", async command => {
+  await show("needle needle", "other", row("a", "nee<b>dle</b> needle"));
+  expect(command("X")).toEqual({ replaced: command === single ? 1 : 2, skipped: 0 });
+  expect(node("a")?.raw).toBe(command === single ? "X needle" : "X X");
+  expect(undo()).toBe(true);
+  expect(node("a")?.raw).toBe("needle needle");
+});
+
 it("c3b2YieldTest captures before the yield and drops superseded jobs", async () => {
   show("needle", "needle", row("a") + row("b").repeat(41));
   await frame();

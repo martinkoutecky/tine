@@ -2,7 +2,7 @@ import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
-import { renderedBlockText, type RenderedTextOptions } from "./render/renderedText";
+import { findParts, renderedBlockText, type RenderedTextOptions } from "./render/renderedText";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
@@ -256,7 +256,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
         if (root === false) continue;
         if (!root) { missingRoot.add(id); continue; }
         shown.add(id);
-        const { parts, text } = textPartsForRoot(root);
+        const { parts, text } = findParts(root);
         const hits = findTextOccurrences(text, index.q, index.accents);
         if (!hits.length) continue;
         const body = countedBody(root, parts, text, hits, index.q, index.accents);
@@ -268,7 +268,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
         const surfaceId = surface.dataset.inpageFindSurface;
         if (!surfaceId || !findContentRoot(surface, "surface")) continue;
-        findTextOccurrences(searchableTextForRoot(surface), index.q, index.accents).forEach((match, ordinalInBlock) => {
+        findTextOccurrences(findParts(surface).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
           out.push({ blockId: `surface:${surfaceId}`, scopeId: scope.id, surfaceId, ordinalInBlock, ...match });
         });
       }
@@ -735,50 +735,11 @@ function centerInPageFindOccurrence(blockEl: HTMLElement, range: Range): boolean
   return true;
 }
 
-interface TextPart {
-  node: Text;
-  start: number;
-  end: number;
-}
-
-function textPartsForRoot(root: HTMLElement): { parts: TextPart[]; text: string } {
-  const parts: TextPart[] = [];
-  let text = "";
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const value = node.textContent ?? "";
-      if (!value) return NodeFilter.FILTER_REJECT;
-      const parent = node.parentElement;
-      const control = parent?.closest("button,input,textarea,select");
-      if (!parent) return NodeFilter.FILTER_REJECT;
-      // aria-hidden text is layout, not content: a code block's line gutter
-      // repeats every line invisibly to mirror soft wraps (LineGutter).
-      const hidden = parent.closest('[aria-hidden="true"]');
-      if (hidden && root.contains(hidden)) return NodeFilter.FILTER_REJECT;
-      // A control is chrome ("Show full block", a jump circle), so find skips its
-      // label. A control that CARRIES content opts in with data-inpage-find-text:
-      // an unlinked-reference mention is a button, and those are the very words
-      // the reader typed into find (master 54c00e2d6).
-      if (control && control !== root && !control.hasAttribute("data-inpage-find-text")) {
-        return NodeFilter.FILTER_REJECT;
-      }
-      return NodeFilter.FILTER_ACCEPT;
-    },
-  });
-  let node = walker.nextNode() as Text | null;
-  while (node) {
-    const value = node.textContent ?? "";
-    parts.push({ node, start: text.length, end: text.length + value.length });
-    text += value;
-    node = walker.nextNode() as Text | null;
-  }
-  return { parts, text };
-}
 
 /** Keep badges in Find. For Replace, prove that removing them leaves every
  * hit on the same body characters. A DOM-only listing still requires a
  * single leading badge. A drawing can also have an author before it. */
-function countedBody(root: HTMLElement, parts: TextPart[], text: string, hits: { start: number; end: number }[],
+function countedBody(root: HTMLElement, parts: ReturnType<typeof findParts>["parts"], text: string, hits: { start: number; end: number }[],
   query: string, accents: boolean, listing = true): string | null {
   const badges = root.getElementsByClassName("block-refs-count");
   if (!badges.length) return text;
@@ -811,34 +772,13 @@ function countedBody(root: HTMLElement, parts: TextPart[], text: string, hits: {
   }) ? body : null;
 }
 
-function searchableTextForRoot(root: HTMLElement): string {
-  return textPartsForRoot(root).text;
-}
-
 function textRanges(root: HTMLElement, query: string, checkOrdinal?: number) {
   const q = query.trim();
-  const ranges: Range[] = [];
-  if (!q) return { ranges, shifted: false };
-  const { parts, text } = textPartsForRoot(root);
-  const pointForStart = (offset: number): [Text, number] | null => {
-    for (const p of parts) if (offset >= p.start && offset < p.end) return [p.node, offset - p.start];
-    return null;
-  };
-  const pointForEnd = (offset: number): [Text, number] | null => {
-    for (const p of parts) if (offset > p.start && offset <= p.end) return [p.node, offset - p.start];
-    return null;
-  };
+  if (!q) return { ranges: [], shifted: false };
+  const { parts, text, pieces } = findParts(root);
   const accents = searchRemoveAccents();
   const spans = findTextOccurrences(text, q, accents);
-  for (const m of spans) {
-    const a = pointForStart(m.start);
-    const b = pointForEnd(m.end);
-    if (!a || !b) continue;
-    const range = createRangeIn(root);
-    range.setStart(a[0], a[1]);
-    range.setEnd(b[0], b[1]);
-    ranges.push(range);
-  }
+  const ranges = pieces(spans, createRangeIn);
   const shifted = checkOrdinal !== undefined && !!ranges[checkOrdinal]
     && countedBody(root, parts, text, spans, q, accents, false) === null;
   return { ranges, shifted };
