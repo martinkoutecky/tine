@@ -13,6 +13,8 @@ import { pageTarget } from "../routeTypes";
 import type { PageDto, PageRead } from "../types";
 import { applySidebarSession, openBlockInSidebar, rightSidebar, setRightSidebar, type SidebarItem } from "../ui";
 import { RightSidebar } from "./RightSidebar";
+import * as ui from "../ui";
+import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
 import { current, open } from "../navigation";
 import { openAsLoaded } from "./hostConflict.test.support";
 
@@ -60,6 +62,60 @@ function mount(items: SidebarItem[] = [
   const dispose = render(() => <RightSidebar />, root);
   return { root, dispose };
 }
+
+it("keeps raw sidebar addresses for each card kind", () => {
+  const host = { page: "A:B", pageKind: "journal" } as const;
+  expect(ui.sidebarSurface({ kind: "page", name: host.page, pageKind: host.pageKind })).toBe("sidebar:page:journal:A:B");
+  expect(ui.sidebarSurface({ kind: "page", name: " Foo ", pageKind: "page", written: true })).toBe("sidebar:written: Foo ");
+  expect(ui.sidebarSurface({ kind: "block", ...host, uuid: "b" })).toBe("sidebar:block:b");
+  expect(ui.sidebarSurface({ kind: "query", scope: "page", ...host })).toBe("sidebar:query:journal:A:B");
+  expect(ui.sidebarSurface({ kind: "query", scope: "graph", page: "", pageKind: "page" })).toBe("sidebar:query:graph");
+});
+
+it("reopens and searches each parked spelling even when collection keys collide", async () => {
+  const dto = (name: string) => ({ ...page, name, title: name, blocks: [{ ...page.blocks[1], id: name, raw: "needle" }] });
+  loadSingle(dto("foo"));
+  const { root, dispose } = mount([], dto("Foo"));
+  vi.spyOn(ui, "sidebarItemKey").mockReturnValue("collision");
+  try {
+    ui.openPageInSidebar("foo");
+    ui.openPageInSidebar("Foo");
+    for (const [first, second] of [["foo", "Foo"], ["Foo", "foo"]]) {
+      ui.openPageInSidebar(first);
+      await Promise.resolve();
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-sidebar-surface]")];
+      const ids = [first, second].map(name => `sidebar:page:page:${name}`);
+      expect(rows.map(row => row.dataset.sidebarSurface)).toEqual(ids);
+      expect(ui.rightSidebarFocusRequest()).toEqual({ surface: ids[0] });
+      expect(rows[0].contains(document.activeElement)).toBe(true);
+      openInPageFind();
+      setInPageFindQuery("needle");
+      expect(inPageFindMatches().map(m => [m.blockId, m.scopeId])).toEqual([
+        ["Foo", "main"], [first, ids[0]], [second, ids[1]],
+      ]);
+      closeInPageFind({ restoreFocus: false });
+    }
+  } finally {
+    closeInPageFind({ restoreFocus: false });
+    dispose();
+  }
+});
+
+it("replaces every admitted page of the same kind and spelling on placement and promotion", () => {
+  const card = { kind: "page", name: "Same", pageKind: "page" } as const;
+  const owners = [{ ...card, path: "one.md" }, { ...card, path: "two.md" }];
+  const other = { ...card, name: "Other" };
+  const chosen = { ...card, path: "chosen.md" };
+  setRightSidebar([...owners, other]);
+  ui.placeSidebarPage(chosen);
+  expect(rightSidebar()).toEqual([{ ...chosen, collapsed: false }, other]);
+
+  const pending = { ...card, written: true } as const;
+  setRightSidebar([...owners, other, pending]);
+  expect(ui.claimSidebarSlot(pending, chosen)).toBe(true);
+  ui.placeSidebarPage(chosen, pending);
+  expect(rightSidebar()).toEqual([other, chosen]);
+});
 
 describe("reopening a sidebar block", () => {
   const uuid = "reopened-block";

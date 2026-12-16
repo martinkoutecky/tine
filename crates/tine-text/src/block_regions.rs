@@ -37,14 +37,7 @@ pub(crate) fn sort_by_start<T>(rows: &mut [T], key: impl Fn(&T) -> usize) {
     }
 }
 
-/// Validate the content of an already native-owned physical drawer marker.
-/// Matching uses mldoc's exact indentation alphabet; this does not establish
-/// ownership. The caller removes one physical terminator. O(line bytes).
-pub fn is_property_drawer_marker(content: &str, opening: bool) -> bool {
-    content
-        .trim_start_matches([' ', '\t', '\u{c}', '\u{1a}'])
-        .eq_ignore_ascii_case(if opening { ":PROPERTIES:" } else { ":END:" })
-}
+pub(crate) use property_drawers::drawer_layout;
 
 /// OG linkable-property member separator, shared by native references and wasm.
 /// `graph_parser/text.cljs::sep-by-comma` at Logseq c67b8b5fa splits both commas.
@@ -77,12 +70,18 @@ pub fn local_asset_target(path: &str) -> bool {
     path.trim_start_matches(['.', '/']).starts_with("assets") || path.starts_with("draws")
 }
 
+fn bracket_body(arg: &str) -> Option<&str> {
+    arg.strip_prefix("[[")?.strip_suffix("]]")
+}
+
 pub fn unbracket(value: &str) -> &str {
-    let trimmed = value.trim();
-    trimmed
-        .strip_prefix("[[")
-        .and_then(|rest| rest.strip_suffix("]]"))
-        .unwrap_or(value)
+    bracket_body(value.trim()).unwrap_or(value)
+}
+
+/// The page an already outer-trimmed embed argument names: the trimmed body of
+/// one `[[…]]` pair, `Some("")` for `[[]]`, `None` when it is not bracketed.
+pub fn embed_page(arg: &str) -> Option<&str> {
+    bracket_body(arg).map(str::trim)
 }
 
 pub fn nested_reference_names(content: &str) -> Vec<String> {
@@ -409,16 +408,16 @@ fn end_of_line(raw: &str, end: usize, start: usize) -> usize {
 }
 
 pub(crate) fn line_ranges(raw: &str, range: Range) -> Vec<Range> {
+    records(raw, range).collect()
+}
+/// `range`'s LF records with absolute offsets, lazily. O(range bytes).
+fn records(raw: &str, range: Range) -> impl Iterator<Item = Range> + '_ {
     let mut at = range.0;
-    range
-        .slice(raw)
-        .split_inclusive('\n')
-        .map(|s| {
-            let r = Range(at, at + s.len());
-            at += s.len();
-            r
-        })
-        .collect()
+    range.slice(raw).split_inclusive('\n').map(move |s| {
+        let r = Range(at, at + s.len());
+        at += s.len();
+        r
+    })
 }
 /// `range` without its leading and trailing whitespace. A whitespace-only
 /// range becomes the empty range at its end, never an inverted one: lsdoc
@@ -1031,12 +1030,10 @@ impl BlockRegions {
         let own = self.own_org_region(raw);
         let (at, text) = if org {
             if let Some(index) = own {
-                let body_lines = line_ranges(raw, self.property_regions[index]);
-                let close = body_lines
-                    .iter()
-                    .find(|r| r.slice(raw).trim().eq_ignore_ascii_case(":END:"))
+                let close = self
+                    .insertion_close(raw, index)
                     .ok_or("Properties drawer has no parser-owned closer")?;
-                (close.0, lines.to_string())
+                (close, lines.to_string())
             } else {
                 let at = self.head_end(raw, org);
                 let text = format!(":PROPERTIES:{}{lines}{row_end}:END:", newline(raw));
@@ -1420,6 +1417,138 @@ pub fn edit(raw: &str, org: bool, request: Edit) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::block_text::LEAD_SCANS;
+
+    /// Only `property_drawers` compares the two frame spellings for frame
+    /// eligibility; the deleted per-caller recognisers stay deleted.
+    #[test]
+    fn property_frame_lines_have_one_owner() {
+        let production = |s: &'static str| s.split("\n#[cfg(test)]\nmod tests").next().unwrap();
+        let callers = [
+            (
+                "block_regions.rs",
+                production(include_str!("block_regions.rs")),
+            ),
+            ("scan.rs", production(include_str!("block_regions/scan.rs"))),
+            ("editor_text.rs", production(include_str!("editor_text.rs"))),
+            ("text_trace.rs", production(include_str!("text_trace.rs"))),
+        ];
+        // A whole quoted token is a comparison; construction embeds it in a
+        // longer literal.
+        let spellings = ["\":PROPERTIES:\"", "\":END:\""];
+        let gone = [
+            "is_property_drawer_marker",
+            "is_properties_drawer",
+            "is_one_frame",
+            "let mut delimiters",
+            "let body_lines",
+            "range.0.max(range.1.saturating_sub(1))",
+        ];
+        for (name, text) in callers {
+            for needle in spellings.iter().chain(&gone) {
+                assert!(!text.contains(needle), "{name} holds {needle}");
+            }
+        }
+        let owner = production(include_str!("block_regions/property_drawers.rs"));
+        for needle in ["\":PROPERTIES:\"", "\":END:\""] {
+            assert_eq!(owner.matches(needle).count(), 1, "{needle}");
+        }
+    }
+
+    /// Org primary rows all live in the own region, so the editor's one
+    /// hidden frame is that region's first and last line, on fresh and cached
+    /// regions alike; an empty, mixed-visible or opaque frame is never dropped.
+    #[test]
+    fn org_primary_rows_share_one_region_and_frame() {
+        let heads = ["", "Title\n", "TODO x\nSCHEDULED: <2026-12-16 Wed>\n"];
+        let drawers = [
+            ":PROPERTIES:\n:id: X\n:END:\n",
+            ":PROPERTIES:\n:id: X\n:collapsed: true\n:END:\n",
+            ":PROPERTIES:\n:id: X\n:owner: me\n:END:\n",
+            ":PROPERTIES:\n:END:\n",
+            " :properties:\n:id: X\n\t:End:\n",
+            ":PROPERTIES:\n:id: X\n:END: keep\n",
+            ":PROPERTIES:\n:id: X\n:END:\n#+title: Foo\n",
+            ":PROPERTIES:\n:id: X\n:END:\n:PROPERTIES:\n:id: Y\n:END:\n",
+        ];
+        let tails = ["", "body", "body\n:PROPERTIES:\n:id: Z\n:END:\n"];
+        let hide = |p: &Property| p.key.eq_ignore_ascii_case("id") || p.key == "collapsed";
+        let mut framed = 0;
+        let cases = heads
+            .iter()
+            .flat_map(|h| drawers.iter().map(move |d| (h, d)));
+        for ((head, drawer), tail) in cases.flat_map(|c| tails.iter().map(move |t| (c, t))) {
+            for raw in [
+                format!("{head}{drawer}{tail}"),
+                format!("{head}{drawer}{tail}").replace('\n', "\r\n"),
+            ] {
+                let text = BlockText::titled(&raw, crate::block_text::text_format(true));
+                for regions in [
+                    parse(&raw, true),
+                    from_blocks(&raw, true, &text),
+                    parse_document(&raw, true),
+                ] {
+                    let mut primary = regions.properties.iter().filter(|p| p.primary);
+                    let own = primary.next().map(|p| p.region);
+                    assert!(primary.all(|p| Some(p.region) == own), "{raw:?}");
+                    let frame = regions.hidden_frame(hide);
+                    if let Some([a, b]) = frame {
+                        let index = own.unwrap();
+                        let r = regions.property_regions[index];
+                        assert!(!regions.opaque_regions.contains(&index), "{raw:?}");
+                        assert!(regions.properties.iter().filter(|p| p.primary).all(hide));
+                        assert_eq!([a, b], [r.0, r.1 - 1], "{raw:?}");
+                        framed += 1;
+                    } else if let Some(index) = own {
+                        let rows = regions.properties.iter().filter(|p| p.primary);
+                        assert!(regions.opaque_regions.contains(&index) || !rows.clone().all(hide));
+                    }
+                }
+                assert_eq!(
+                    parse(&raw, true).hidden_frame(hide),
+                    from_blocks(&raw, true, &text).hidden_frame(hide),
+                    "{raw:?}"
+                );
+            }
+        }
+        assert!(framed > 0);
+    }
+
+    /// Every string over the bracket, padding and edge-whitespace alphabet up
+    /// to six characters: `embed_page` answers exactly what the walker's
+    /// `unbracket(..).trim()` and the renderer's own bracket strip answered.
+    #[test]
+    fn embed_page_keeps_both_former_embed_spellings() {
+        fn old_unbracket(value: &str) -> &str {
+            let trimmed = value.trim();
+            trimmed
+                .strip_prefix("[[")
+                .and_then(|rest| rest.strip_suffix("]]"))
+                .unwrap_or(value)
+        }
+        let alphabet = ['[', ']', ' ', 'a', 'A', ',', '\u{feff}', '\u{85}'];
+        let mut layer = vec![String::new()];
+        for depth in 0..=6 {
+            let mut next = Vec::with_capacity(layer.len() * alphabet.len());
+            for value in &layer {
+                let arg = value.trim();
+                assert_eq!(unbracket(value), old_unbracket(value), "{value:?}");
+                let walker = embed_page(arg).unwrap_or(arg);
+                assert_eq!(walker, old_unbracket(value).trim(), "{value:?}");
+                let renderer = arg
+                    .strip_prefix("[[")
+                    .and_then(|s| s.strip_suffix("]]"))
+                    .map(str::trim);
+                assert_eq!(embed_page(arg), renderer, "{value:?}");
+                if depth < 6 {
+                    next.extend(alphabet.iter().map(|c| format!("{value}{c}")));
+                }
+            }
+            layer = next;
+        }
+        assert_eq!(embed_page("[[]]"), Some(""));
+        assert_eq!(embed_page("[[ Old ]]"), Some("Old"));
+        assert_eq!(embed_page("((uuid))"), None);
+    }
 
     #[test]
     fn start_order_preserves_row_identity_on_ties() {

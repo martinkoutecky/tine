@@ -94,11 +94,15 @@
         "open"
       ]
     },
-    "urlSchemes": [
+    "webSchemes": [
       "https",
-      "http",
+      "http"
+    ],
+    "contactSchemes": [
       "mailto",
-      "tel",
+      "tel"
+    ],
+    "rawOnlySchemes": [
       "data"
     ],
     "linkRel": "noopener noreferrer",

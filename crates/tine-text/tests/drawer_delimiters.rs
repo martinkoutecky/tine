@@ -282,3 +282,94 @@ fn the_editor_shows_and_saves_a_folded_org_drawer_as_text() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// One owner answers which physical lines frame a parser-accepted property
+/// drawer. These are develop's answers, kept: page-form boundaries, the
+/// editor's dropped frame, Add's closer and the trace's layout lines.
+#[test]
+fn property_frame_lines_keep_their_answers_for_every_consumer() {
+    let bounds =
+        |raw: &str| block_regions::parse_document(raw, true).property_drawer_boundaries(raw);
+    assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END:\nbody"), [(0, 19)]);
+    assert_eq!(bounds(":PROPERTIES:\r\n:a: A\r\n:END:\r\nbody"), [(0, 21)]);
+    assert_eq!(bounds(" :properties:\n:a: A\n\t:End:\nbody"), [(0, 20)]);
+    assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END: x\nbody"), []);
+    assert_eq!(bounds("body"), []);
+
+    let builtin = |raw: &str| editor_text::split(raw, true, &HidePolicy::Builtin);
+    for eol in ["\n", "\r\n"] {
+        let id = format!("Title{eol}:PROPERTIES:{eol}:id: X{eol}:END:{eol}body");
+        assert_eq!(builtin(&id).visible, format!("Title{eol}body"));
+        let mixed = format!("Title{eol}:PROPERTIES:{eol}:id: X{eol}:owner: me{eol}:END:{eol}body");
+        let kept = format!("Title{eol}:PROPERTIES:{eol}:owner: me{eol}:END:{eol}body");
+        assert_eq!(builtin(&mixed).visible, kept);
+        let empty = format!("Title{eol}:PROPERTIES:{eol}:END:{eol}body");
+        assert_eq!(builtin(&empty).visible, empty);
+    }
+
+    for (s, framed) in [
+        (":PROPERTIES:\n", true),
+        (" \t\u{c}\u{1a}:end:\r\n", true),
+        (":End:", true),
+        ("\u{a0}:END:\n", false),
+        (":END: x\n", false),
+        (":LOGBOOK:\n", false),
+        ("x:END:\n", false),
+    ] {
+        assert_eq!(tine_text::text_trace::layout(s), framed, "{s:?}");
+    }
+}
+
+/// Add inserts before the first own-region line whose trimmed text is a
+/// closer, padding kept; a closer with text after it is no insertion point.
+#[test]
+fn org_add_finds_its_closer_through_the_owner() {
+    let n = Some("N");
+    check_writes(
+        &[
+            (
+                true,
+                "Title\n:PROPERTIES:\n:a: A\n:END:\nafter",
+                "b",
+                n,
+                "Title\n:PROPERTIES:\n:a: A\n:b: N\n:END:\nafter",
+            ),
+            (
+                true,
+                "Title\n:PROPERTIES:\n:a: A\n  :end:  \nafter",
+                "b",
+                n,
+                "Title\n:PROPERTIES:\n:a: A\n:b: N\n  :end:  \nafter",
+            ),
+            (
+                true,
+                "Title\n:PROPERTIES:\n:ready: false\n:END: rest\nafter",
+                "new",
+                n,
+                "ERR Properties drawer has no parser-owned closer",
+            ),
+        ],
+        true,
+    );
+}
+
+/// Toggling `ready` and then `properties` in an Org drawer keeps the opener
+/// and every row (both line endings, three spellings of the key).
+#[test]
+fn sequential_ready_and_properties_toggles_keep_the_frame() {
+    for key in ["properties", "Properties", "PROPERTIES"] {
+        for eol in ["\n", "\r\n"] {
+            let start = format!("Title{eol}:PROPERTIES:{eol}:ready: false{eol}:END:{eol}after");
+            let mut raw = start.clone();
+            for (k, v) in [
+                ("ready", Some("true")),
+                ("ready", Some("false")),
+                (key, Some("true")),
+                (key, None),
+            ] {
+                raw = write(true, &raw, k, v);
+            }
+            assert_eq!(raw, start, "{key} {eol:?}");
+        }
+    }
+}

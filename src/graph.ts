@@ -518,6 +518,13 @@ installFavoritesPageDoor({ createPage, favoritesArrangementPage, favoritesArrang
 export type RenameOutcome = Exclude<Awaited<ReturnType<typeof renamePageOnDisk>>, "stale"> | "cancelled" | { refused: RenameRefusal }
   | MovedDayNotes;
 
+/** A rename form's destination: the JS-trimmed field, or null when it is blank
+ *  or exactly the page's current name `from`. Synchronous, no key fold. */
+export function renameDestination(raw: string, from?: string): string | null {
+  const name = raw.trim();
+  return name && name !== from ? name : null;
+}
+
 /** Rename a page, asking first what the backend's rename planner says the
  *  rename needs (`rename_offer`; the window never re-derives it, M-Q6):
  *  - `to` is one other page's (its file, or a journal day under any date

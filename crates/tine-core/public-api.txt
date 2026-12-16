@@ -239,7 +239,6 @@ pub fn tine_core::export_definition::is_definition(&tine_text::doc::DocBlock) ->
 pub mod tine_core::html_sanitize
 pub fn tine_core::html_sanitize::color_only_style(&str) -> alloc::string::String
 pub fn tine_core::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
-pub fn tine_core::html_sanitize::safe_export_url(&str) -> core::option::Option<&str>
 pub fn tine_core::html_sanitize::sanitize(&str) -> alloc::string::String
 pub mod tine_core::link_scheme
 pub enum tine_core::link_scheme::PreviewResource
@@ -271,6 +270,10 @@ pub fn tine_core::link_scheme::SchemeRoute::eq(&self, &tine_core::link_scheme::S
 impl core::fmt::Debug for tine_core::link_scheme::SchemeRoute
 pub fn tine_core::link_scheme::SchemeRoute::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_core::link_scheme::SchemeRoute
+pub struct tine_core::link_scheme::ExportUrl<'a>
+impl<'a> tine_core::link_scheme::ExportUrl<'a>
+pub fn tine_core::link_scheme::ExportUrl<'a>::media(self) -> core::option::Option<&'a str>
+pub fn tine_core::link_scheme::ExportUrl<'a>::read(&'a str) -> core::option::Option<Self>
 pub const tine_core::link_scheme::ROUTE_PREFIX_BYTES: usize
 pub fn tine_core::link_scheme::anchor_route_code(&str) -> u32
 pub fn tine_core::link_scheme::link_scheme(&str) -> core::option::Option<alloc::string::String>
