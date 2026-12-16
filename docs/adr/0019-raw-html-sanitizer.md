@@ -105,10 +105,13 @@ lsdoc is untouched.
   rule over generated declarations. Everything else in `style`
   (positioning, sizing, `url()`, `var()`, `!important`) is dropped, so a note
   cannot overlay or hide a published page.
-- **One link rule in export.** `safe_export_url` (in `html_sanitize`) decides
-  which destinations a note-authored link may navigate to: Markdown links in
+- **One link rule in export.** `link_scheme::ExportUrl` decides which
+  destinations a note-authored link may navigate to: Markdown links in
   `decorate`, and every `href` that `sanitize` keeps on a raw-HTML or Hiccup
-  anchor. A link that fails it keeps its text and loses its destination, so a
+  anchor. Its schemes are one partition in the policy file
+  (`native.webSchemes`, `contactSchemes`, `rawOnlySchemes`): web and contact
+  schemes link, only web ones (and relative paths) are generated media sources,
+  and `sanitize` hands ammonia the union of all three, `data:` included. A link that fails it keeps its text and loses its destination, so a
   `//host`, backslash, blank or control-character destination is inert however it
   was written (raw-HTML `//host` links kept their destination before this
   amendment). lsdoc's Hiccup attribute checks only decide whether a vector

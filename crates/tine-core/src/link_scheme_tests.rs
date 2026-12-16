@@ -234,3 +234,111 @@ fn membership_reads_the_list_not_its_text() {
     // A link to a custom scheme named like the key still asks for consent.
     assert!(matches!(scheme_route("refused://item"), SchemeRoute::Defer(s) if s == "refused"));
 }
+
+/// The static partition, pinned by hand rather than read back from the
+/// generated lists: web and contact are linkable, `data:` only reaches the
+/// raw-HTML sanitizer; the three are disjoint and their union is what it gets.
+#[test]
+fn static_scheme_partition_is_the_checked_in_one() {
+    assert_eq!(WEB, ["https", "http"]);
+    assert_eq!(CONTACT, ["mailto", "tel"]);
+    assert_eq!(RAW_ONLY, ["data"]);
+    let union = html_schemes();
+    assert_eq!(
+        union,
+        ["https", "http", "mailto", "tel", "data"]
+            .into_iter()
+            .collect()
+    );
+    let listed = WEB.len() + CONTACT.len() + RAW_ONLY.len();
+    assert_eq!(union.len(), listed, "the groups overlap");
+    let policy: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/html-sanitize-policy.json")).unwrap();
+    assert!(policy["native"].get("urlSchemes").is_none());
+}
+
+/// Golden answers of the static export rule: (input, anchor, media), where
+/// `None` refuses and `Some` is the exact borrowed text emitted.
+#[test]
+fn export_url_golden_answers() {
+    let padded = " https://ok.test ";
+    let cases: &[(&str, Option<&str>, Option<&str>)] = &[
+        // Relative paths and fragments, colons after the first `/ ? #`.
+        ("#part", Some("#part"), Some("#part")),
+        ("/a", Some("/a"), Some("/a")),
+        (
+            "../assets/x.png",
+            Some("../assets/x.png"),
+            Some("../assets/x.png"),
+        ),
+        ("docs/a:b", Some("docs/a:b"), Some("docs/a:b")),
+        ("?q=a:b", Some("?q=a:b"), Some("?q=a:b")),
+        ("a%3Ab", Some("a%3Ab"), Some("a%3Ab")),
+        (
+            "assets/x%ZZ.png",
+            Some("assets/x%ZZ.png"),
+            Some("assets/x%ZZ.png"),
+        ),
+        // Web schemes in any ASCII case, with or without a host.
+        (
+            "https://ok.test/a?b=1&x=2",
+            Some("https://ok.test/a?b=1&x=2"),
+            Some("https://ok.test/a?b=1&x=2"),
+        ),
+        (
+            "HTTPS://ok.test",
+            Some("HTTPS://ok.test"),
+            Some("HTTPS://ok.test"),
+        ),
+        (padded, Some("https://ok.test"), Some("https://ok.test")),
+        ("https:#part", Some("https:#part"), Some("https:#part")),
+        ("http:", Some("http:"), Some("http:")),
+        ("http://[", Some("http://["), Some("http://[")),
+        // Contact schemes link but are never media.
+        ("mailto:a@b.c", Some("mailto:a@b.c"), None),
+        ("MAILTO:x", Some("MAILTO:x"), None),
+        ("tel:123", Some("tel:123"), None),
+        ("TeL:42", Some("TeL:42"), None),
+        ("\u{85}tel:123\u{85}", Some("tel:123"), None),
+        // Empty, network paths, backslashes and ASCII controls.
+        ("", None, None),
+        ("   ", None, None),
+        ("//host/x", None, None),
+        (" //host", None, None),
+        ("a\\b", None, None),
+        ("/\\host", None, None),
+        ("\u{0}x", None, None),
+        ("a\u{7f}b", None, None),
+        ("h\tttps://ok.test", None, None),
+        ("\u{feff}tel:123", None, None),
+        // Malformed or empty names and every other scheme.
+        (":x", None, None),
+        ("1:x", None, None),
+        ("a b:c", None, None),
+        ("a:b", None, None),
+        ("C:/docs/a.pdf", None, None),
+        ("https :x", None, None),
+        ("sms:1", None, None),
+        ("ftp://host/x", None, None),
+        ("file:///tmp/x", None, None),
+        ("tine:foo", None, None),
+        ("data:image/png;base64,QQ==", None, None),
+        ("javascript:x", None, None),
+        ("vbscript:x", None, None),
+        ("httpss:x", None, None),
+        ("mail:x", None, None),
+    ];
+    for &(input, anchor, media) in cases {
+        let read = ExportUrl::read(input);
+        assert_eq!(read.as_ref().map(|u| u.url), anchor, "anchor {input:?}");
+        assert_eq!(read.and_then(ExportUrl::media), media, "media {input:?}");
+    }
+    // The answer borrows the caller's text: no copy, no case change.
+    let got = ExportUrl::read(padded).and_then(ExportUrl::media).unwrap();
+    assert!(std::ptr::eq(got.as_ptr(), padded[1..].as_ptr()));
+    // The whole string is read: a control byte past the interactive bound
+    // still refuses, and a long relative path is still a path.
+    let long = "a".repeat(4096);
+    assert!(ExportUrl::read(&long).is_some());
+    assert!(ExportUrl::read(&format!("{long}\u{1}")).is_none());
+}
