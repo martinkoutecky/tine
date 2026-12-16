@@ -175,26 +175,28 @@ fn parse_and_run(
     Ok((result, uses_current_page))
 }
 
-pub(crate) struct Planned {
+pub(crate) struct Planned<'a> {
+    pub(crate) home_title: &'a str,
     pub(crate) plan: QueryExportPlan,
     pub(crate) selected: tine_core::Corpus,
 }
 
-pub(crate) fn resolve_plan(
+pub(crate) fn resolve_plan<'a>(
     store: &Store,
     graph: &WholeGraph,
-    request: &QueryExportRequest,
-) -> io::Result<Planned> {
+    request: &'a QueryExportRequest,
+) -> io::Result<Planned<'a>> {
     resolve_plan_review(store, graph, request, None)
 }
 
-fn resolve_plan_review(
+fn resolve_plan_review<'a>(
     store: &Store,
     graph: &WholeGraph,
-    request: &QueryExportRequest,
+    request: &'a QueryExportRequest,
     snapshot_byte_limit: Option<u64>,
-) -> io::Result<Planned> {
-    if request.name.trim().is_empty() {
+) -> io::Result<Planned<'a>> {
+    let home_title = request.name.trim();
+    if home_title.is_empty() {
         return Err(refusal("give the export a name"));
     }
     if request.name.len() > 256
@@ -325,6 +327,7 @@ fn resolve_plan_review(
     let (path, exists, suggested_folder, previous_snapshot) =
         tine_store::publish::query_publication_destination(store, &folder, snapshot_byte_limit)?;
     Ok(Planned {
+        home_title,
         plan: QueryExportPlan {
             include_comments,
             uses_current_page,
@@ -722,7 +725,7 @@ fn publish_at(
                     .unwrap_or(QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES),
                 &mut warnings,
             )?;
-            let home = match HomePage::new(build, &corpus.pages, request.name.trim()) {
+            let home = match HomePage::new(build, &corpus.pages, planned.home_title) {
                 Ok(home) => home,
                 Err(name) => {
                     let mut candidate = format!("{name} (export)");

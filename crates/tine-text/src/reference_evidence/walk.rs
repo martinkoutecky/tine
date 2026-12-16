@@ -369,14 +369,11 @@ fn walk_inlines(
             }
             Inline::Macro { name, args, span } if name == "embed" => {
                 let next = projection.source.explicit.len();
-                let value = if args.len() <= 1 {
-                    args.first().cloned().unwrap_or_default()
-                } else {
-                    args.join(", ")
-                };
+                let value = args.join(", ");
+                let arg = value.trim();
                 push_explicit(
                     projection,
-                    unbracket(&value).trim().to_string(),
+                    block_regions::embed_page(arg).unwrap_or(arg).to_owned(),
                     span.as_ref(),
                     mapper,
                     raw_len,

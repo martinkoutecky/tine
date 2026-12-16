@@ -38,7 +38,7 @@ import { recordFeedReason } from "../journalFeedDiagnostic";
 import { isPublishedExport } from "../publishedBackend";
 import { pushToast } from "../toasts";
 import { focusPageTrailing } from "./pageTrailing";
-import { ensureJournalTemplateForDay, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
+import { ensureJournalTemplateForDay, renameDestination, renameOrMergePage, renameOutcomeMessage, switchGraph } from "../graph";
 import { AliasGroupHeader, LinkedReferences, TaggedPages } from "../references";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { FailureBoundary } from "./FailureBoundary";
@@ -1071,8 +1071,9 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   };
   const commitRename = async () => {
     if (renameSubmitted || renameCancelled || renameInFlight) return;
-    const next = newName().trim();
+    const raw = newName();
     const from = props.page.name;
+    const next = renameDestination(raw, from);
     const target = pageTarget();
     const route = router.route();
     const binding = captureBinding();
@@ -1097,7 +1098,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
     };
     renameSubmitted = true;
     setRenaming(false);
-    if (!next || next === from) return;
+    if (!next) return;
     renameInFlight = true;
     try {
       const outcome = await renameOrMergePage(from, next, target, () => {
