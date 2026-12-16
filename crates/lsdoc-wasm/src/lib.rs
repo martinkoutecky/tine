@@ -1237,10 +1237,10 @@ pub fn link_scheme(dest: &str) -> Option<String> {
 /// link node arrives as its `url` fields. `url_type` is 0 for a plain text
 /// destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
 /// 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
-/// orders are `src/localTarget.ts`'s. The answer is the `LocalTarget` JSON, or
-/// `null` for a number out of range. O(destination bytes), no parse or
-/// filesystem I/O. Numbers, not names or JSON: both modules have a size
-/// ceiling, and matching names cost the app module about 0.5k.
+/// orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+/// PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
+/// the owner in `link` without a protocol, returning a name or empty string.
+/// Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
 #[wasm_bindgen]
 pub fn local_target_json(
     url_type: u32,
@@ -1265,6 +1265,15 @@ pub fn local_target_json(
     let Some(&origin) = ORIGINS.get(origin as usize) else {
         return "null".into();
     };
+    if let (7 | 8, Origin::PageIcon, None, Some(page)) = (url_type, origin, &protocol, &link) {
+        if !page.is_empty()
+            && (url_type == 7
+                || tine_base::format::Format::from_path(page.as_str().as_ref()).is_org())
+        {
+            return tine_core::local_target::icon_asset(&v, page, url_type == 8)
+                .unwrap_or_default();
+        }
+    }
     let url = match url_type {
         0 => None,
         1 => Some(Url::PageRef { v: take(&mut v) }),

@@ -7,7 +7,7 @@ import type { Url } from "./render/ast";
 
 declare const assetNameBrand: unique symbol;
 /** A name under the graph's `assets/` folder ("" is the folder itself). Only
- * `localTarget` makes one; a cast elsewhere defeats the single owner. */
+ * this module makes one; a cast elsewhere defeats the single owner. */
 export type AssetName = string & { readonly [assetNameBrand]: true };
 
 /** Where the destination was written. */
@@ -70,4 +70,13 @@ export function localTarget(destination: LocalDestination, origin: LocalTargetOr
   const answer = JSON.parse(json) as LocalTarget | null;
   if (answer === null) throw new Error(`local target: unreadable destination for ${origin}`);
   return answer;
+}
+
+// Modes 7 and 8 bind a parsed icon to its physical owner. A valid reply is
+// empty on refusal or the complete asset name. "null" signals an invalid request.
+export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref" }>, page: string): AssetName | null {
+  const mode = url.type === "file" ? 8 : 7;
+  const name = local_target_json(mode, url.v, undefined, page, ORIGINS.indexOf("page-icon"));
+  if (typeof name !== "string" || name === "null") throw new Error("invalid icon request");
+  return (name || null) as AssetName | null;
 }

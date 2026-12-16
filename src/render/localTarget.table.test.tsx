@@ -20,7 +20,7 @@ import * as assetCache from "../assetCache";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
 import { pageIdentityKey } from "../pageIdentity";
-import { pageIconAsset } from "../pageIconImage";
+import { iconImage } from "../pageIconImage";
 import { rawHtmlPresentation } from "./htmlSanitize";
 import { mediaKind, type MediaKind } from "../media";
 import { localTarget, type AssetName, type LocalDestination, type LocalRoute, type LocalTarget, type LocalTargetOrigin } from "../localTarget";
@@ -126,7 +126,7 @@ function resolved(r: LocalRoute): string {
   throw new Error(`not a file route: ${r.kind}`);
 }
 
-/** pageIconAsset's page-relative tail, applied to the owner's path. */
+/** Reference projection of a page-relative icon against its physical owner. */
 function iconOf(path: string, page: string): string {
   const parts = page.split("/").slice(0, -1);
   for (const part of path.split("/")) {
@@ -177,7 +177,7 @@ const ticks = async () => { for (let i = 0; i < 5; i++) await Promise.resolve();
 
 /** Render the row with develop's renderer and click it; name what happened. */
 async function rendered(row: Row): Promise<string> {
-  if (row.origin === "page-icon") return `icon:${pageIconAsset(row.source, row.page!) ?? "none"}`;
+  if (row.origin === "page-icon") return `icon:${iconImage(row.source, row.page!)?.rel ?? "none"}`;
   if (row.origin === "html-resource") {
     const path = rawHtmlPresentation(row.source).localImages.find((image) => image !== null);
     return path ? `local-image:${path}` : "browser";

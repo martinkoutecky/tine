@@ -405,6 +405,7 @@ pub fn tine_core::local_target::LocalTarget::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::StructuralPartialEq for tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::asset_destination(&str) -> alloc::string::String
 pub fn tine_core::local_target::complex_destination(&str, &str) -> alloc::string::String
+pub fn tine_core::local_target::icon_asset(&str, &str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_core::local_target::local_target(tine_core::local_target::Destination<'_>, tine_core::local_target::Origin) -> tine_core::local_target::LocalTarget
 pub fn tine_core::local_target::pdf_asset_file(&str) -> alloc::string::String
 pub fn tine_core::local_target::percent_decode(&str) -> alloc::string::String

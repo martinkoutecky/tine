@@ -565,19 +565,44 @@ fn html_resource(src: &str) -> LocalTarget {
 /// Pending decision 6 (page icons): icons keep their page-relative rule; a
 /// malformed escape or a `:`, `\`, `?`, `#` or leading `/` refuses the icon.
 fn page_icon(value: &str) -> LocalTarget {
-    let value = value.strip_prefix("file:").unwrap_or(value);
-    match strict_decode(value) {
-        Some(path)
-            if !path.is_empty()
-                && !path.starts_with('/')
-                && !path
-                    .bytes()
-                    .any(|b| matches!(b, b':' | b'\\' | 0 | b'?' | b'#')) =>
-        {
-            LocalTarget::of(Route::PageRelative { path })
-        }
-        _ => LocalTarget::of(Route::RefusedMalformed),
+    match icon_path(value, true) {
+        Some(path) => LocalTarget::of(Route::PageRelative { path }),
+        None => LocalTarget::of(Route::RefusedMalformed),
     }
+}
+
+fn icon_path(value: &str, file: bool) -> Option<String> {
+    let value = value
+        .strip_prefix("file:")
+        .filter(|_| file)
+        .unwrap_or(value);
+    let path = strict_decode(value)?;
+    let forbidden = |b| matches!(b, b':' | b'\\' | 0 | b'?' | b'#');
+    (!path.is_empty() && !path.starts_with('/') && !path.bytes().any(forbidden)).then_some(path)
+}
+
+/// Bind an icon to its physical owner. Only an Org File node admits file:.
+pub fn icon_asset(value: &str, page: &str, file: bool) -> Option<String> {
+    let path = icon_path(value, file)?;
+    let mut parts = Vec::with_capacity(8);
+    parts.extend(page.split('/'));
+    parts.pop();
+    for part in path.split('/').filter(|p| !matches!(*p, "" | ".")) {
+        if part == ".." {
+            parts.pop()?;
+        } else {
+            parts.push(part);
+        }
+    }
+    let ["assets", names @ ..] = parts.as_slice() else {
+        return None;
+    };
+    let rel = names.join("/");
+    let ext = rel.rsplit('.').next()?;
+    ["png", "jpg", "jpeg"]
+        .iter()
+        .any(|e| ext.eq_ignore_ascii_case(e))
+        .then_some(rel)
 }
 
 fn org_bare_image(target: &str) -> bool {
