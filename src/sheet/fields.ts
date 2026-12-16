@@ -15,7 +15,7 @@ import { evaluateFormulaForRow, formulaValueText, liveFormulaRowNode, type Formu
 import type { FormulaClock } from "./formula";
 import { fieldIdentity } from "./config";
 
-import { appNow } from "../journal";
+import { journalClock } from "../journal";
 import { pushToast } from "../toasts";
 export type FieldId =
   | "state"
@@ -350,7 +350,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
       { id, page, kind: typeof input === "string" ? undefined : input.kind, dto: typeof input === "string" ? undefined : input.dto },
       field.slice("formula:".length),
       formulas,
-      opts.now ?? appNow()
+      opts.now ?? journalClock.now()
     );
     if (value.kind === "error") return ["(error)"];
     if (value.kind === "null") return [null];

@@ -14,7 +14,7 @@ import { loadRoutedPage } from "../document/workingSet";
 import { createPage } from "../document/host/wiring";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { initParser } from "../render/parse";
-import { currentDayKey, journalTitle } from "../journal";
+import { journalClock, journalTitle } from "../journal";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
@@ -24,7 +24,7 @@ import { recentPages, rightSidebar, setRightSidebar } from "../ui";
 beforeAll(initParser);
 beforeEach(async () => { resetStore(); await bindTestHost(); });
 afterEach(async () => {
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: journalClock.shown() });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
   resetStore();
@@ -60,7 +60,7 @@ it("clicking the title of today's template-created journal opens it (GH #863)", 
   expect(path).toBeTruthy();
   const file: PageRead = { ...templated(), id: path, rev: "disk-revision",
     blocks: [{ id: "disk-root", raw: "GH863 template note", collapsed: false, children: [] }] };
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [file], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [file], done: true, next_before_day: null, view_rev: "1", as_of_day: journalClock.shown() });
   vi.spyOn(backend(), "getPage").mockResolvedValue(file);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async p => p === path ? file : null);
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });

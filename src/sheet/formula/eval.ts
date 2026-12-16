@@ -28,7 +28,7 @@ export interface FormulaEvalContext {
   field(name: string): FormulaValue;
   formulaAst(name: string): Ast | null;
   /** The clock as an instant whose LOCAL getters are the user's wall clock, as
-   *  `appNow()` returns it (or a thunk returning one). `evaluate` converts it once
+   *  `journalClock.now()` returns it (or a thunk returning one). `evaluate` converts it once
    *  (`wallClockAsCalendarDate`). */
   now: FormulaClock;
 }

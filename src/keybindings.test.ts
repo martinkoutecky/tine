@@ -29,7 +29,7 @@ import { applySidebarSession, openPageInSidebar, rightSidebar, rightSidebarOpen,
 import { makePdfRoute } from "./navigation/router";
 import { bumpGraphEpoch, setGraphMeta } from "./graphSession";
 import { closePane, focusedPaneId, focusPane, layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
-import { appNow, journalTitle } from "./journal";
+import { journalClock, journalTitle } from "./journal";
 import { clearTransientLayersForTest, registerTransientLayer } from "./transientLayers";
 import { exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { resetStore, setRaw, undo } from "./document";
@@ -1586,7 +1586,7 @@ describe("open in right sidebar commands (GH #928)", () => {
     reset();
     paletteCommands().find((c) => c.id === "sidebar/open-today")!.run();
     expect(rightSidebarOpen()).toBe(true);
-    expect(rightSidebar()).toEqual([{ kind: "page", name: journalTitle(appNow()), pageKind: "journal", path: undefined }]);
+    expect(rightSidebar()).toEqual([{ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal", path: undefined }]);
     // Again: the same slot comes to the top, it is not duplicated.
     paletteCommands().find((c) => c.id === "sidebar/open-today")!.run();
     expect(rightSidebar()).toHaveLength(1);
@@ -1637,7 +1637,7 @@ describe("open in right sidebar commands (GH #928)", () => {
     expect(press("D", "KeyD")).toBe(true);
     expect(rightSidebar()).toMatchObject([{ name: "Notes", pageKind: "page" }]);
     expect(press("J", "KeyJ")).toBe(true);
-    expect(rightSidebar()).toMatchObject([{ name: journalTitle(appNow()), pageKind: "journal" }, { name: "Notes" }]);
+    expect(rightSidebar()).toMatchObject([{ name: journalTitle(journalClock.now()), pageKind: "journal" }, { name: "Notes" }]);
     dispose();
   });
 

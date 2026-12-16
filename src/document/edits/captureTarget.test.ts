@@ -13,7 +13,7 @@ import { graphReads } from "../../graphForwards";
 import { openMockGraph } from "../../mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
-import { appNow, journalTitle, localDayKey } from "../../journal";
+import { journalClock, journalTitle, localDayKey } from "../../journal";
 import { appendQueryBlock, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, loadedPage, resetStore } from "../index";
 import { appendToSelectedJournalDay } from "./capture";
 import { admitJournalDay } from "../workingSet";
@@ -131,7 +131,7 @@ it("a quick-share definition is not written when another file claims the exports
   expect(JSON.stringify(doc.byId)).not.toContain("a-site");
 });
 
-const today = () => journalTitle(appNow());
+const today = () => journalTitle(journalClock.now());
 const aliasOfToday = () => ({ "pages/Meeting.md": `alias:: [[${today()}]]\n\n- agenda\n` });
 
 it("an untitled capture with today's journal shown keeps the physical day despite an alias", async () => {

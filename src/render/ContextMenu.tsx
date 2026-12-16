@@ -26,7 +26,7 @@ import { backend } from "../backend";
 import { setPageProperty } from "../document";
 import { carryDay } from "../carry";
 import { sharesPageName } from "../conflictQueue";
-import { currentDayKey } from "../journal";
+import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds, cellSel, cellOwner } from "../actions";
@@ -946,7 +946,7 @@ function PageMenu(props: {
     ...(props.fileActions && touchPrimary() ? [{ id: "find-in-page", label: msg("context-menu-ui-find-in-page"), run: () => openInPageFind() }] : []),
     ...(!readOnly() ? [{ id: "page-properties", label: msg("context-menu-ui-page-properties"), run: () => openPageProps(props.name, props.x, props.y) }] : []),
     // Carry a past day's unfinished tasks to today (journal days only, not today).
-    ...(!readOnly() && props.pageKind === "journal" && carrySource && carrySource.day !== currentDayKey()
+    ...(!readOnly() && props.pageKind === "journal" && carrySource && !journalClock.isToday(carrySource.day)
       ? [{ id: "carry-unfinished", label: msg("context-menu-ui-carry-unfinished-tasks-today"), run: () => void carryDay(carrySource) }]
       : []),
   ];

@@ -2,7 +2,7 @@ import { backend } from "./backend";
 import { holdsDayDestination, journalFeedDestination, selectedJournalDay, type DayDestination } from "./routeTypes";
 import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "./document";
 import { msg, t } from "./i18n";
-import { localDateFromDayKey, localDayKey } from "./journal";
+import { journalClock, localDateFromDayKey, localDayKey } from "./journal";
 import { open } from "./navigation";
 import { bindingOwner, ownedWhen, readOwned, type Owner } from "./owned";
 import { pushToast } from "./toasts";
@@ -82,7 +82,7 @@ async function carryInto(day: number, owner: Owner,
 /** Carry from an exact journal file or proposal selected by the user. */
 export async function carryDay(donor: DayDestination | undefined): Promise<void> {
   const day = localDayKey();
-  if (!donor || donor.proposed || donor.day === day) {
+  if (!donor || donor.proposed || journalClock.isToday(donor.day, day)) {
     pushToast(msg("carry-result", { count: 0 }));
     return;
   }

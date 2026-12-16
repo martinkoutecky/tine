@@ -4,7 +4,7 @@ import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, rest
 import { tabRoute } from "./navigation/router";
 import type { Route } from "./routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
-import { appNow, journalTitle } from "./journal";
+import { journalClock, journalTitle } from "./journal";
 
 const viewport = vi.hoisted(() => ({ singlePane: false }));
 vi.mock("./viewportClass", async (importOriginal) => ({
@@ -111,7 +111,7 @@ it.each([["Shift+Alt", { shiftKey: true, altKey: true }], ["Shift+Ctrl", { shift
   "%s-click still opens today in the right sidebar and leaves the panes alone", (_name, init) => {
     layout([project], [other]);
     click(init);
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
     expect(paneRouter("main").tabs().map(tabRoute)).toEqual([project]);
     expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other]);
     expect(feedTabs()).toHaveLength(0);

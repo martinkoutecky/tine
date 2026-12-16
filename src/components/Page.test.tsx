@@ -554,7 +554,7 @@ describe("Journals feed generation lifecycle", () => {
   });
 
   it("rolls the Journals list over through the shared day signal: a resume only the clock sample notices (hB3Lv8)", async () => {
-    // One owner of the date change (journal.ts currentDayKey): the feed has no
+    // One owner of the date change (journal.ts journalClock): the feed has no
     // timer of its own, so a resume no focus or visibility event announces is
     // caught by the ten-minute backend clock sample, as query blocks are.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -2955,8 +2955,8 @@ describe("theme API 0.2 presentation on the journal title row", () => {
     });
     const { applyTheme } = await import("../themeGallery");
     const { installThemePackage, uninstallThemePackage } = await import("../themes/manager");
-    const { currentDayKey, localDateFromDayKey } = await import("../journal");
-    const todayDate = localDateFromDayKey(currentDayKey());
+    const { journalClock, localDateFromDayKey } = await import("../journal");
+    const todayDate = localDateFromDayKey(journalClock.shown());
     const today = journalTitle(todayDate);
     const yesterday = journalTitle(new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1));
     // The backend ships each block's marker facet (BlockDto); seed it as it would.

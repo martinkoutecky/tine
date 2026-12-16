@@ -59,7 +59,7 @@ formula, data revision); `now()`/`today()` are per-render-pass constants
 clock (the app clock's local fields, converted once where the clock enters
 `evaluate`); dates in cells are zone-less calendar dates. A row whose formula
 evaluation read either is computed again when the local date changes (the
-app's one day signal, `currentDayKey`), at the row granularity a row edit
+app's one day signal, `journalClock.shown()`), at the row granularity a row edit
 already uses, and no other row is. Formulas referencing formulas form a DAG; a cycle is
 detected at bind time and every member evaluates to a cycle error. Perf
 budget: O(rows × formulas) per pass, log-warn above ~10k evaluations

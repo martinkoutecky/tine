@@ -13,7 +13,7 @@ import { registerTransientLayer } from "../transientLayers";
 import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 
 import { parseRepeater, type RepMode } from "../text";
-import { appNow, journalTitle, localCalendarDate } from "../journal";
+import { journalClock, journalTitle, localCalendarDate } from "../journal";
 import { ctrlArrowAlias } from "../ctrlArrowAlias";
 import { keepCaretThroughRewrite } from "../editor/restoreMovedSelection";
 import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
@@ -71,17 +71,12 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
     });
     onCleanup(unregister);
   });
-  const today = appNow();
+  const today = journalClock.now();
   const scheduleSel = isScheduleTarget(props.which) ? readSchedule(props.bid, props.which) : null;
   const sel = scheduleSel ?? (isScheduleTarget(props.which) || "insertJournal" in props.which ? null : propDateSelection(props.bid, props.which.field));
-  const [view, setView] = createSignal({
-    y: sel?.y ?? today.getFullYear(),
-    m: sel?.m ?? today.getMonth(),
-  });
-
-  const [cursor, setCursor] = createSignal({
-    y: sel?.y ?? today.getFullYear(), m: sel?.m ?? today.getMonth(), d: sel?.d ?? today.getDate(),
-  });
+  const y = sel?.y ?? today.getFullYear(), m = sel?.m ?? today.getMonth();
+  const [view, setView] = createSignal({ y, m });
+  const [cursor, setCursor] = createSignal({ y, m, d: sel?.d ?? today.getDate() });
   const focusDay = () => root?.querySelector<HTMLButtonElement>(`[data-day="${cursor().d}"]`)?.focus();
   const moveDay = (delta: number) => {
     const current = cursor();
@@ -106,7 +101,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
   const [time, setTime] = createSignal<string | null>(sel?.time ?? null);
   // Default seed when "Add time" is first clicked: the current local time.
   const nowHHmm = () => {
-    const n = appNow();
+    const n = journalClock.now();
     return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
   };
 
@@ -159,8 +154,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
     if (typeof props.which === "object" && "field" in props.which) commitDraft();
   };
   const pick = (d: number) => selectDate({ ...view(), d });
-  const isToday = (d: number) =>
-    view().y === today.getFullYear() && view().m === today.getMonth() && d === today.getDate();
+  const matches = journalClock.matches;
   const isSel = (d: number) => chosen().y === view().y && chosen().m === view().m && chosen().d === d;
   const label = () => isScheduleTarget(props.which) ? t("date-target-label", { target: props.which }) : "insertJournal" in props.which ? t("date-target-label", { target: "journal" }) : fieldLabel(props.which.field);
 
@@ -226,8 +220,8 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
                   data-day={d!}
                   tabIndex={cursor().y === view().y && cursor().m === view().m && cursor().d === d ? 0 : -1}
                   onFocus={() => setCursor({ ...view(), d: d! })}
-                  classList={{ today: isToday(d!), selected: isSel(d!) }}
-                  aria-current={isToday(d!) ? "date" : undefined}
+                  classList={{ today: matches(today, view(), d!), selected: isSel(d!) }}
+                  aria-current={matches(today, view(), d!) ? "date" : undefined}
                   onClick={() => pick(d!)}
                 >
                   {d}

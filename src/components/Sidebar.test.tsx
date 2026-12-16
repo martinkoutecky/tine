@@ -8,7 +8,7 @@ import { GraphSwitcher, Sidebar } from "./Sidebar";
 import { current as currentRouter, open } from "../navigation";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { pageTarget, type Route } from "../routeTypes";
-import { appNow, journalTitle } from "../journal";
+import { journalClock, journalTitle } from "../journal";
 import { runGlobalCommand } from "../keybindings";
 import { readFileSync } from "node:fs";
 import { focusedPaneId, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
@@ -52,7 +52,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
   try {
     const journals = [...root.querySelectorAll<HTMLElement>(".nav-item")].find(el => el.textContent === "Journals")!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
     expect(currentRouter().route()).toEqual(before);
     expect(completed).not.toHaveBeenCalled();
 

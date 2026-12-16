@@ -6,7 +6,7 @@ import { initParser } from "../render/parse";
 import { node, resetStore } from "../document";
 import { clearSelection, selectedIds, topSelected } from "../actions";
 import { resetTabsToJournals } from "../navigation/router";
-import { currentDayKey, journalTitle, appNow } from "../journal";
+import { journalClock, journalTitle } from "../journal";
 import { setGraphMeta } from "../graphSession";
 import { agendaQuery, agendaTql, agendaDaysAhead, requestBlockReferences, setAgendaDaysAhead, setBlockReferencesRequest } from "../ui";
 import type { GraphMeta, PageRead } from "../types";
@@ -44,7 +44,7 @@ const removalKeys = ["Delete", "Backspace", "Cut"];
 it.each(["config diagnostic", "Sections lookup error", "Sections read error", "pending query groups"].flatMap(
   zone => removalKeys.map(action => ({ zone, action })),
 ))("leaves Ctrl+A and $action native on the journal $zone", async ({ zone, action }) => {
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   const body = { id: "body", raw: "Keep this day", collapsed: false, children: [] };
   const task = { id: "task", raw: "TODO Keep this source", collapsed: false, children: [] };
   const source: PageRead = { id: "pages/Tasks.md", name: "Tasks", title: "Tasks", kind: "page", pre_block: null, blocks: [task] };
@@ -80,8 +80,8 @@ it.each(["config diagnostic", "Sections lookup error", "Sections read error", "p
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : null);
   }
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [{
-    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [body],
-  }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
+    id: "journals/today.md", name: today, title: today, day: journalClock.shown(), kind: "journal", pre_block: null, blocks: [body],
+  }], view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true });
   const write = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
   const cuts = vi.spyOn(cut, "cutBlocks");
   const host = document.body.appendChild(document.createElement("div"));
@@ -120,7 +120,7 @@ it.each(["config diagnostic", "Sections lookup error", "Sections read error", "p
 
 it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surface, action }))))(
   "keeps the journal body after Ctrl+A on $surface chrome and $action", async ({ surface, shell, action }) => {
-    const today = journalTitle(appNow());
+    const today = journalTitle(journalClock.now());
     const uuid = "1d5ea000-0000-4000-a000-000000000001";
     const body = { id: "journal-body", raw: `Keep these notes\nid:: ${uuid}`, collapsed: false, children: [] };
     const task = { id: "task", raw: "TODO A result from another page", collapsed: false, children: [] };
@@ -145,8 +145,8 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
     vi.spyOn(backend(), "getPage").mockImplementation(async name => [sections, source].find(page => page.name === name) ?? null);
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [source, otherSource].find(page => page.id === path) ?? null);
     vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [{
-      id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [body],
-    }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
+      id: "journals/today.md", name: today, title: today, day: journalClock.shown(), kind: "journal", pre_block: null, blocks: [body],
+    }], view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true });
     const submit = vi.spyOn(backend(), "pageSubmit");
     const write = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
     const cutBlocks = vi.spyOn(cut, "cutBlocks");
@@ -217,12 +217,12 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
 );
 
 it("renders independent configured queries before today's agenda and applies a live config edit", async () => {
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   const pages: PageRead[] = [today, "Sep 20th, 2026"].map((name, i) => ({
-    id: `journals/jq-${i}.md`, name, title: name, day: i === 0 ? currentDayKey() : 20260920, kind: "journal", pre_block: null,
+    id: `journals/jq-${i}.md`, name, title: name, day: i === 0 ? journalClock.shown() : 20260920, kind: "journal", pre_block: null,
     blocks: [{ id: `jq-${i}`, raw: `Body ${i}`, collapsed: false, children: [] }],
   }));
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages, view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true });
   const meta = { scheduled_future_days: 12, default_journal_queries: [
     { title: "First", body: "query (task TODO)", error: null },
     { title: "Broken", body: "", error: "Invalid journal query" },
@@ -247,7 +247,7 @@ it("renders independent configured queries before today's agenda and applies a l
 });
 
 it("keeps supported simple and advanced results usable beside an unsupported query, with collapse", async () => {
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   const advanced = '{:query [:find (pull ?b [*]) :where [?b :block/marker "TODO"]] :inputs [] :collapsed? true}';
   const unsupported = '{:query [:find ?b :where (graph-code ?b)]}';
   backendReadsQueries({
@@ -256,8 +256,8 @@ it("keeps supported simple and advanced results usable beside an unsupported que
     [unsupported]: { form: unsupported, kind: "advanced" },
   });
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [{
-    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [],
-  }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
+    id: "journals/today.md", name: today, title: today, day: journalClock.shown(), kind: "journal", pre_block: null, blocks: [],
+  }], view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true });
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";
     if (source === unsupported) return { rev: "0", answer: blockRunResult([], { supported: false, ignored: ["graph-code"] }) };
@@ -302,7 +302,7 @@ it("leaves the device's days-ahead setting in charge when config.edn does not se
 it("hides a default journal query with no results, as OG does, but keeps a refusal visible", async () => {
   // OG query.cljs: a built-in (config.edn :default-queries) query whose result
   // is empty renders nothing. A query Tine cannot run is not "empty".
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   const advanced = '{:query [:find (pull ?b [*]) :where [?b :block/marker "NOW"]]}';
   const unsupported = '{:query [:find ?b :where (graph-code ?b)]}';
   backendReadsQueries({
@@ -312,8 +312,8 @@ it("hides a default journal query with no results, as OG does, but keeps a refus
     [unsupported]: { form: unsupported, kind: "advanced" },
   });
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [{
-    id: "journals/today.md", name: today, title: today, day: currentDayKey(), kind: "journal", pre_block: null, blocks: [],
-  }], view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true });
+    id: "journals/today.md", name: today, title: today, day: journalClock.shown(), kind: "journal", pre_block: null, blocks: [],
+  }], view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true });
   vi.spyOn(backend(), "queryRun").mockImplementation(async query => {
     const source = "original" in query.source ? query.source.original : "";
     if (source === unsupported) return { rev: "0", answer: blockRunResult([], { supported: false, ignored: ["graph-code"] }) };

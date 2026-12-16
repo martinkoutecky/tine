@@ -34,7 +34,7 @@ import { RightSidebar } from "./components/RightSidebar";
 import { TodayTaskSummary } from "./references/view/TodayTaskSummary";
 import { loadSingle } from "./document/workingSet";
 import { applySidebarSession, setRightSidebar } from "./ui";
-import { journalTitle, appNow, currentDayKey } from "./journal";
+import { journalTitle, journalClock } from "./journal";
 import { setGraphMeta } from "./graphSession";
 import { resetSharedQueryResultsForTests } from "./query/queryResultCache";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
@@ -162,13 +162,13 @@ async function mountPage(name: string, dto: PageDto, ...others: PageDto[]): Prom
 
 /** A today journal of ~n blocks plus two small older days. */
 async function mountJournals(n: number): Promise<{ host: HTMLElement; dispose: () => void; fx: Fixture }> {
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   const fx = outline(n, "td");
   const older = ["Sep 20th, 2026", "Sep 19th, 2026"].map((name, i) => pageDto(name, outline(30, `old${i}`).blocks, "journal"));
   const pages = [pageDto(today, fx.blocks, "journal"), ...older];
   serve(...pages);
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({
-    upcoming: [], pages: pages as never, view_rev: "1", as_of_day: currentDayKey(), next_before_day: null, done: true,
+    upcoming: [], pages: pages as never, view_rev: "1", as_of_day: journalClock.shown(), next_before_day: null, done: true,
   });
   resetTabsToJournals();
   const m = mountInto(() => <PageView />);

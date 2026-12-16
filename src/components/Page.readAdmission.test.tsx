@@ -8,7 +8,7 @@ import { installPageContent, loadSingle } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { PageView } from "./Page";
 import type { JournalFeedPage, PageRead } from "../types";
-import { appNow, journalTitle, localDayKey } from "../journal";
+import { journalClock, journalTitle, localDayKey } from "../journal";
 import { invalidatePageRead } from "../document/readAdmission";
 import { setToasts, toasts } from "../toasts";
 
@@ -21,7 +21,7 @@ for (const invalidations of [2, 5]) it(`${invalidations} invalidated initial fee
   const opened = await backend().loadGraph("");
   if (opened.kind === "focused_existing") throw new Error("missing graph");
   setGraphMeta({ ...opened.meta, root: `/synthetic-feed-invalidations-${invalidations}` });
-  const name = journalTitle(appNow());
+  const name = journalTitle(journalClock.now());
   const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", rev: "newest", pre_block: null,
     blocks: [{ id: "newest-today", raw: "newest saved journal content", collapsed: false, children: [] }] };
   const read = vi.spyOn(backend(), "journalFeedPage").mockImplementation(async () => {
@@ -43,7 +43,7 @@ it("a delayed empty feed cannot replace today's newly saved text with its synthe
   const opened = await backend().loadGraph("");
   if (opened.kind === "focused_existing") throw new Error("missing graph");
   setGraphMeta({ ...opened.meta, root: "/synthetic-empty-feed-generation" });
-  const name = journalTitle(appNow());
+  const name = journalTitle(journalClock.now());
   const day = localDayKey();
   const saved: PageRead = { name, title: name, kind: "journal", id: "journals/today.md", day, rev: "B", pre_block: null,
     blocks: [{ id: "saved-today", raw: "today saved while feed was pending", collapsed: false, children: [] }] };

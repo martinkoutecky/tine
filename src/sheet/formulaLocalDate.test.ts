@@ -1,7 +1,7 @@
 // REG-FORMULA-LOCAL-DATE: `today()`, `now()` and `.relative()` in a sheet formula
 // read the user's calendar day and wall clock, not the UTC date.
 //
-// The app clock (`appNow()`, src/journal.ts) is an instant whose LOCAL getters
+// The app clock (`journalClock.now()`, src/journal.ts) is an instant whose LOCAL getters
 // carry the user's wall clock; the evaluator used to read it with UTC getters, so
 // in the hours between local and UTC midnight `today()` was yesterday (Prague,
 // 00:00-01:00) or tomorrow (Los Angeles, from 16:00).

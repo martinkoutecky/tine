@@ -15,7 +15,7 @@ import { propertyKeyNorm } from "../propertyKey";
 import type { Format } from "../render/ast";
 import { comment_quote } from "../render/wasm/lsdoc_wasm.js";
 import { utf8ToUtf16Cursor } from "../render/utf16Cursor";
-import { appNow } from "../journal";
+import { journalClock } from "../journal";
 
 export const COMMENT_QUOTE_KEY = "tine.quote";
 export const COMMENT_QUOTE_PREFIX_KEY = "tine.quote-prefix";
@@ -260,7 +260,7 @@ export function resolvedOf(properties: readonly (readonly [string, string])[]): 
 
 /** Creation only: editing a message retains its existing hidden properties. */
 export function stampCommentDate(raw: string, format: Format): string {
-  return editBlock(raw, format, { kind: "property", key: COMMENT_DATE_KEY, value: appNow("instant").toISOString().slice(0, 16) + "Z" });
+  return editBlock(raw, format, { kind: "property", key: COMMENT_DATE_KEY, value: journalClock.instant().toISOString().slice(0, 16) + "Z" });
 }
 
 export function commentDateOf(properties: readonly (readonly [string, string])[]): string | null {

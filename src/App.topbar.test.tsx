@@ -6,7 +6,7 @@ import { closeShareDialog, shareTarget } from "./shareState";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "./navigation/router";
 import { pageTarget, type Route } from "./routeTypes";
 import { applySidebarSession, rightSidebar } from "./ui";
-import { appNow, journalTitle } from "./journal";
+import { journalClock, journalTitle } from "./journal";
 import { saveToolbarChoice } from "./toolbarChoice";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 
@@ -36,7 +36,7 @@ describe("topbar workspace placement", () => {
       ? 'header.topbar button[title="Journals"]'
       : '[data-topbar-overflow-action="journals"]')!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
     expect(mainPaneRouter.route()).toEqual(before);
 
     // The ordinary click/tap still opens the multi-day feed.
@@ -101,7 +101,7 @@ describe("topbar workspace placement", () => {
       ? 'header.topbar button[title="Journals"]'
       : '[data-topbar-overflow-action="journals"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true, altKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
     expect(mainPaneRouter.route()).toEqual(before);
     expect(layoutPaneIds()).toEqual(["main"]);
   });

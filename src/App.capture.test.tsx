@@ -7,7 +7,7 @@ import { resetStore, pageByName, indentBlock } from "./document";
 import { installDiskHost } from "./diskHost.test.support";
 import { doc } from "./document/model";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
-import { journalTitle, appNow, localDayKey } from "./journal";
+import { journalTitle, journalClock, localDayKey } from "./journal";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { mainPaneRouter } from "./navigation/router";
 import { setGraphMeta } from "./graphSession";
@@ -31,7 +31,7 @@ afterEach(() => { setGraphMeta(null); resetStore(); vi.restoreAllMocks(); h.ack.
 
 it.each(["Destination", ""])("L9-08: retries a landed capture without inserting twice (title %s)", async (title) => {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
-  const name = title || journalTitle(appNow());
+  const name = title || journalTitle(journalClock.now());
   const page = { name, kind: title ? "page" as const : "journal" as const, title: name, id: title ? "pages/Destination.md" : "journals/today.md", rev: "before", pre_block: null, blocks: [] };
   loadSingle(page);
   answerOpensFromDocument(await bindTestHost());
@@ -233,7 +233,7 @@ const rootsOf = (name: string) => pageByName(name)!.roots.map(id => doc.byId[id]
 it("GH #832: an untitled capture goes to the configured default page", async () => {
   await receiveConfigured({ quick_capture_default_page: "Inbox" }, { text: "- idea" }, ["Inbox"]);
   expect(rootsOf("Inbox")).toEqual(["idea"]);
-  expect(pageByName(journalTitle(appNow()))).toBeUndefined();
+  expect(pageByName(journalTitle(journalClock.now()))).toBeUndefined();
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", expect.objectContaining({ ok: true }));
 });
 
@@ -242,7 +242,7 @@ it("GH #832: a typed title beats the default page; insert-today? beats it for an
   expect(rootsOf("Typed")).toEqual(["one"]);
   expect(rootsOf("Inbox")).toEqual([]);
   resetStore();
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   vi.restoreAllMocks();
   await receiveConfigured({ quick_capture_default_page: "Inbox", quick_capture_insert_today: true }, { text: "- two" }, ["Inbox"]);
   expect(rootsOf(today)).toEqual(["two"]);
@@ -257,7 +257,7 @@ it("GH #833: the configured text template stamps the captured entry", async () =
 });
 
 it("with no options a capture lands in today's journal, untemplated, and does not navigate", async () => {
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   mainPaneRouter.openPageTarget(pageTarget({ name: "Elsewhere", pageKind: "page" }));
   const before = currentRouter().route();
   await receiveConfigured({}, { text: "- plain" }, []);
@@ -268,7 +268,7 @@ it("with no options a capture lands in today's journal, untemplated, and does no
 it("a capture saves when the system language is not a language tag (Linux LANG=C)", async () => {
   // WebKitGTK under LANG=C reports navigator.language "C", which Intl rejects.
   vi.spyOn(navigator, "language", "get").mockReturnValue("C");
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   await receiveConfigured({}, { text: "- under C" }, []);
   expect(rootsOf(today)).toEqual(["under C"]);
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", expect.objectContaining({ ok: true }));

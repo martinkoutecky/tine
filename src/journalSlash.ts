@@ -1,7 +1,7 @@
 import { msg } from "./i18n";
 import { pageByName } from "./document";
 import { applyCompletion, pageInsert, withRefCompletionSpace } from "./editor/autocomplete";
-import { journalTitle, parseJournalTitle, appNow } from "./journal";
+import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { captureAssetEditor, assetEditorIsCurrent } from "./assetLanding";
 import { spaceAfterRefCompletion } from "./refCompletionSettings";
 import { openDatePicker } from "./ui";
@@ -19,7 +19,7 @@ export function runJournalSlash(
   replaceTrigger: (text: string) => void,
 ): void {
   const page = pageByName(pageName);
-  const date = action === "thatday" ? page?.kind === "journal" ? parseJournalTitle(page.name) : null : appNow();
+  const date = action === "thatday" ? page?.kind === "journal" ? parseJournalTitle(page.name) : null : journalClock.now();
   if (date && (action === "tomorrow" || action === "yesterday")) date.setDate(date.getDate() + (action === "tomorrow" ? 1 : -1));
   replaceTrigger(date ? pageInsert(journalTitle(date)) : "");
   if (!date) pushToast(msg("journal-slash-thatday-is-only-available-on-journal-pages"), "info");

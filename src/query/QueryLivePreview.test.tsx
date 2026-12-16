@@ -12,7 +12,7 @@ import { pageRefFilter, taskFilter } from "./queryBuilder";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import type { Filter, QueryResult } from "./queryIr";
 import { PREVIEW_DEBOUNCE_MS } from "./QueryLivePreview";
-import { currentDayKey, localDayKey, setCurrentDayKeyForTest } from "../journal";
+import { journalClock, localDayKey, setCurrentDayKeyForTest } from "../journal";
 
 function session(filter: Filter): BuilderSession {
   return { query: { anchor: "block", filter, source: { kind: "builder" } }, view: {} };
@@ -208,7 +208,7 @@ describe("live results across a date change", () => {
 
   it("re-asks a day-relative preview once the date changes, and not a date-free one", async () => {
     setCurrentDayKeyForTest(localDayKey());
-    let backendDay = currentDayKey();
+    let backendDay = journalClock.shown();
     let dayRelative = true;
     const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (_query, _view, context) => {
       expect(context?.day).toBe(backendDay);

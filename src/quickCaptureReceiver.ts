@@ -4,7 +4,7 @@ import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type
 import { pushToast } from "./toasts";
 import { msg } from "./i18n";
 import { graphConfig } from "./graphSession";
-import { appNow, journalTitle, localDayKey } from "./journal";
+import { journalClock, journalTitle, type Selected } from "./journal";
 import { current as currentRouter, open, pageTargetFromFeedPage } from "./navigation";
 import type { PageTarget } from "./routeTypes";
 import { captureTime } from "./shareShape";
@@ -31,7 +31,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
   // after the graph or listener that acquired the claim has retired.
   const receiptOwner = ownedWhen(() => true);
   const inFlight = new Map<string, Promise<boolean>>();
-  const selectedDays = new Map<string, { day: number; at: Date }>();
+  const selectedDays = new Map<string, Selected>();
   // Pending insertions are retained independently of the completed-id cap.
   const landed = new Map<string, { name: string; id: string | undefined; file: PageTarget | undefined; owner: WriteOwner; watch: ReturnType<typeof watchCapture> }>();
   // Retries whose page settled without the proof above.
@@ -118,12 +118,11 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
     const config = graphConfig();
     const selected = id ? selectedDays.get(id) : undefined;
     const destination = selected ? { kind: "journal" as const } : captureDestination(e.payload?.title, config);
-    const now = selected?.at ?? appNow();
-    const today = selected?.day ?? localDayKey(now);
-    if (id && destination.kind === "journal" && !selected) selectedDays.set(id, { day: today, at: now });
+    const choice = selected ?? journalClock.select();
+    if (id && destination.kind === "journal" && !selected) selectedDays.set(id, choice);
     const title = destination.kind === "page" ? destination.name : "";
     const shape = (nodes: Parameters<typeof templateOutline>[0]) => templateOutline(nodes, config, {
-      time: captureTime(now), date: journalTitle(now), format: config.preferred_format,
+      time: captureTime(choice.at), date: journalTitle(choice.at), format: config.preferred_format,
     });
     const save = async () => {
       let ok = false;
@@ -176,7 +175,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         };
         const result = await writeOwned(saveOwner, prior
           ? retried(prior)
-          : destination.kind === "page" ? captureToPage(destination.name, text, inserted, shape) : appendToTodayJournal(text, inserted, shape, today));
+          : destination.kind === "page" ? captureToPage(destination.name, text, inserted, shape) : appendToTodayJournal(text, inserted, shape, choice.day));
         ok = result.kind === "current" && result.value;
         if (ok && insertion) {
           // A named creation learns its file path at publication. Existing

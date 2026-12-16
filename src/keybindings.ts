@@ -38,7 +38,7 @@ import { zoomReset } from "./zoom";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow, queryAllWindows } from "./windowRealm";
 import { carryDaysBack } from "./carry";
-import { journalTitle, parseJournalTitle, appNow } from "./journal";
+import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { undo, redo, pageVisibleOrder, visibleOrder, toggleUndoRedoMode, node as docNode, loadedPage } from "./document";
 import { hasSelection, selectionScope, clearSelection, singleSelectedId, selectBlock, paneSurface, installBindings, installDispatch, matchesCommand } from "./actions";
 import { editingId, startEditing } from "./editorController";
@@ -81,8 +81,8 @@ import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCur
 export function goAdjacentJournal(dir: 1 | -1): void {
   const current = currentRouter().route();
   const anchor = current.kind === "page" && current.pageKind === "journal"
-    ? parseJournalTitle(current.name) ?? appNow()
-    : appNow();
+    ? parseJournalTitle(current.name) ?? journalClock.now()
+    : journalClock.now();
   open(pageTarget({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
 }
 function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {

@@ -3,7 +3,7 @@
 // the data back for the publisher to lay out. Every in-app export path (publish,
 // query publish, print/PDF) calls this one function, so a path cannot forget it.
 import { backend } from "../backend";
-import { appNow } from "../journal";
+import { journalClock } from "../journal";
 import { graphOwner, readOwned } from "../owned";
 import { workflow } from "../ui";
 import { reportUiFailure } from "../uiFailure";
@@ -18,7 +18,7 @@ export async function exportSheets(pages?: string[], scope?: SheetScope): Promis
   try {
     const read = await readOwned(owner, backend().sheetExportInputs(pages, scope));
     if (read.kind !== "current") return [];
-    return computeSheetExports(read.value, workflow(), appNow());
+    return computeSheetExports(read.value, workflow(), journalClock.now());
   } catch (error) {
     // The contract (never rejects) stands; the user is told sheets were left out.
     reportUiFailure("sheet-export", error);

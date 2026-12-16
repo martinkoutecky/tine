@@ -31,13 +31,14 @@ export type LinkDestination = Readonly<LinkWire>;
 
 /** Configured day lookup over the held typed rows; literal claims are checked first.
  *  `readKey` tracks the canonical bucket, including a currently missing row. */
-export function journalRowIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): PageInventoryEntryWire | undefined {
-  if (!/\d/.test(name)) return undefined;
+export function inventoryRowIn(index: InventoryRowIndex | null | undefined, name: string, key: string, readKey?: (key: string) => void): PageInventoryEntryWire | undefined {
+  const literal = index?.pages.get(key) ?? index?.journals.get(key);
+  if (literal) return literal;
   const day = parseJournalTitle(name);
   if (!day) return undefined;
-  const key = pageIdentityKey(journalTitle(day));
-  readKey?.(key);
-  return index?.journals.get(key);
+  const canonical = pageIdentityKey(journalTitle(day));
+  readKey?.(canonical);
+  return index?.journals.get(canonical);
 }
 
 /** What `[[name]]` opens over `index`. The store's answer
@@ -46,13 +47,9 @@ export function journalRowIn(index: InventoryRowIndex | null | undefined, name: 
  *  reference, so its answer is an absent page whose kind the Rust rule
  *  `JournalFormat::absent_link_is_journal` gives (through wasm). Decides
  *  nothing itself. O(1). */
-export function linkTargetIn(index: InventoryRowIndex | null | undefined, name: string, readKey?: (key: string) => void): LinkDestination {
-  const key = pageIdentityKey(name);
-  const page = index?.pages.get(key);
-  if (page) return page.link ?? { name: page.target.kind === "absent" ? name : page.name, kind: "page" };
-  const journal = index?.journals.get(key);
-  if (journal) return journal.link ?? { name: journal.name, kind: "journal" };
-  const canonical = journalRowIn(index, name, readKey);
-  if (canonical) return canonical.link ?? { name: canonical.name, kind: "journal" };
+export function linkTargetIn(index: InventoryRowIndex | null | undefined, name: string, key: string, readKey?: (key: string) => void): LinkDestination {
+  const row = inventoryRowIn(index, name, key, readKey);
+  if (row) return row.link ?? { name: !row.is_journal && row.target.kind === "absent" ? name : row.name,
+    kind: row.is_journal ? "journal" : "page" };
   return { name, kind: absentLinkIsJournal(name) ? "journal" : "page" };
 }

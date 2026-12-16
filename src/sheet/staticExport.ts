@@ -7,7 +7,7 @@ import { isCommentBlock } from "../comments";
 // cellView, aggregate). Rust only lays the data out and escapes every string; it
 // never re-derives grouping, formulas or aggregates (I-12). A sheet that throws
 // exports as `{view: "error"}` and Rust falls back to the plain outline plus a note.
-import { appNow } from "../journal";
+import { journalClock } from "../journal";
 import { isQuerySheetFace, queryBlockFace } from "../query";
 import { facetsFromDto } from "../render/facets";
 import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
@@ -164,7 +164,7 @@ export function computeSheetExport(input: SheetInput, env: ExportEnv): SheetExpo
 }
 
 /** Every sheet answer for a batch of inputs, at the current app clock. */
-export function computeSheetExports(inputs: readonly SheetInput[], workflow: "todo" | "now", now: Date = appNow()): SheetExport[] {
+export function computeSheetExports(inputs: readonly SheetInput[], workflow: "todo" | "now", now: Date = journalClock.now()): SheetExport[] {
   const out: SheetExport[] = [];
   for (const input of inputs) {
     const exported = computeSheetExport(input, { now, workflow });

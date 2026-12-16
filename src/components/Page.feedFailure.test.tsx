@@ -8,7 +8,7 @@ import { PageView, reloadJournalsFeedFromStart } from "./Page";
 import { resetTabsToJournals, restoreSession } from "../navigation/router";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { toasts, setToasts } from "../toasts";
-import { appNow, journalTitle, localDayKey } from "../journal";
+import { journalClock, journalTitle, localDayKey } from "../journal";
 import type { GraphMeta, JournalFeedPage } from "../types";
 import { ensureJournalTemplateForDay, type JournalTemplateEnsureResult } from "../graph";
 
@@ -42,7 +42,7 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
 }
 
 function emptyTodayFeed(): JournalFeedPage {
-  const day = localDayKey(), name = journalTitle(appNow());
+  const day = localDayKey(), name = journalTitle(journalClock.now());
   return { upcoming: [], pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: day,
     today: { id: "journals/today.md", name, title: name, day, proposed: true, kind: "journal", pre_block: null, blocks: [] } };
 }

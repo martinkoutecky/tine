@@ -5,7 +5,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
 import { backend } from "./backend";
 import { installDiskHost } from "./diskHost.test.support";
-import { appNow, journalTitle, localDayKey } from "./journal";
+import { journalClock, journalTitle, localDayKey } from "./journal";
 import { applyLiveResolution, liveConflictDraft, deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
 import { HostClient } from "./document/host/client";
 import { bindHost, transferInProgress } from "./document/host/wiring";
@@ -177,7 +177,7 @@ it.each([
   const g = await graph([], { retryFailed: true });
   const path = title ? "pages/Inbox.md" : "journals/today.md";
   if (!title) {
-    const name = journalTitle(appNow()), day = localDayKey();
+    const name = journalTitle(journalClock.now()), day = localDayKey();
     vi.spyOn(backend(), "journalDay").mockResolvedValue({ source: null,
       page: { name, title: name, id: path, day, rev: null, proposed: true, kind: "journal", pre_block: null, blocks: [] },
       journal: { day, proposed: true, unreadable: null } });
@@ -277,4 +277,28 @@ it("an abandoned capture's watch is released, and a watch for another window's i
     expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", expect.objectContaining({ id: payload.id, ok: false }));
     expect(g.on("Inbox").filter((raw) => raw === "given up")).toHaveLength(1);
   } finally { g.dispose(); }
+});
+
+it("proves a held journal insertion on its original path after midnight", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 9, 23, 59));
+  const g = await graph([], { retryFailed: true });
+  const path = "journals/2026_11_09.md", name = journalTitle(new Date()), day = 20261109;
+  const read = vi.spyOn(backend(), "journalDay").mockResolvedValue({ source: null,
+    page: { name, title: name, id: path, day, rev: null, proposed: true, kind: "journal", pre_block: null, blocks: [] },
+    journal: { day, proposed: true, unreadable: null } });
+  try {
+    const payload = await g.capture("held-day", "- original", "");
+    acked(payload.id, UNSAVED);
+    vi.setSystemTime(new Date(2026, 10, 10, 0, 1));
+    g.state.writable = candidate => candidate === path;
+    await h.receive!({ payload });
+    acked(payload.id, { ok: true });
+    await h.receive!({ payload });
+    acked(payload.id, { ok: true });
+    expect(read.mock.calls.map(([key]) => key)).toEqual([day]);
+    expect([...g.files.keys()]).toEqual([path]);
+    expect(raws(g.files.get(path))).toEqual(["original"]);
+    expect(g.state.revision).toBe(1);
+  } finally { g.dispose(); vi.useRealTimers(); }
 });

@@ -21,7 +21,7 @@ let fileFormat = GRAPH_CONFIG_DEFAULTS.journal_file_name_format;
  * AppImage bundles its own ICU, which still applied Mexico City's abolished
  * daylight saving time), and a frontend "today" read from `new Date()` then
  * disagreed with the backend's for an hour a night, stalling the journal feed.
- * `appNow()` is `new Date()` shifted by the difference between the two zone
+ * `journalClock.now()` is `new Date()` shifted by the difference between the two zone
  * offsets at one instant: zero whenever both sides agree, so it changes nothing
  * for a WebView with current rules. Its local getters read the backend's wall
  * clock. Every frontend read of "now" goes through here
@@ -49,9 +49,26 @@ function skewFor(clock: LocalClock): number {
 
 /** Calendar callers use corrected local getters. Persisted UTC instants must
  * use the unshifted clock: a zone-rule correction is not elapsed time. */
-export function appNow(clock: "calendar" | "instant" = "calendar"): Date {
-  return new Date(Date.now() + (clock === "calendar" ? zoneSkewMs : 0));
-}
+declare const selection: unique symbol;
+export type Selected = Readonly<{ at: Date; day: number; [selection]: true }>;
+type CalendarPage = { day?: number; kind: string; name: string };
+
+export const journalClock = {
+  now: (): Date => new Date(Date.now() + zoneSkewMs),
+  instant: (): Date => new Date(Date.now()),
+  select(): Selected {
+    const at = journalClock.now();
+    return { at, day: localDayKey(at) } as Selected;
+  },
+  shown,
+  title: (day?: number): string => journalTitle(day === undefined ? journalClock.now() : localDateFromDayKey(day)),
+  isToday(page: CalendarPage | number, key = shown()): boolean {
+    const day = typeof page === "number" ? page : page.day;
+    return day !== undefined ? day === key : typeof page !== "number" && page.kind === "journal" && page.name === journalClock.title(key);
+  },
+  matches: (at: Date, view: { y: number; m: number }, d: number): boolean =>
+    view.y === at.getFullYear() && view.m === at.getMonth() && d === at.getDate(),
+} as const;
 
 /** Adopt a fresh backend clock sample and re-derive the reactive day key. The
  *  sample is the one periodic clock read (every ten minutes, below), so it also
@@ -77,7 +94,7 @@ export function installBackendClock(read: () => Promise<LocalClock>): void {
 }
 
 /** Stable local calendar day, also across DST changes. */
-export function localDayKey(now = appNow()): number {
+export function localDayKey(now = journalClock.now()): number {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
@@ -91,7 +108,7 @@ export function localDateFromDayKey(key: number): Date {
 }
 
 /** Milliseconds until the next local midnight plus margin, clamped to at least 1. */
-export function localDayRolloverDelay(now = appNow(), marginMs = 25): number {
+export function localDayRolloverDelay(now = journalClock.now(), marginMs = 25): number {
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return Math.max(1, next.getTime() - now.getTime() + marginMs);
 }
@@ -106,7 +123,7 @@ export function setCurrentDayKeyForTest(key: number): void { setDayKey(key); }
 
 /** Test-only: resynchronize the day signal and re-arm its midnight timer from
  * the current (possibly fake) clock, as a wake does. */
-export function resyncCurrentDayForTest(): void { currentDayKey(); resyncDay(); }
+export function resyncCurrentDayForTest(): void { shown(); resyncDay(); }
 
 /** Re-read the local day and re-arm the next-midnight timer from now. Sleep
  * pauses timers and a zone change moves midnight, so every wake/focus/
@@ -124,7 +141,7 @@ function resyncDay(): void {
  * first browser call synchronizes from the clock and installs one midnight
  * timer plus focus/visibility listeners for the module lifetime; later calls
  * read the signal. There is no disposer. */
-export function currentDayKey(): number {
+function shown(): number {
   if (!dayKeyArmed && typeof window !== "undefined") {
     dayKeyArmed = true;
     resyncDay();
@@ -142,13 +159,13 @@ export function currentDayKey(): number {
  * answer. Two steps because the run key needs `day` before the answer it
  * follows exists. Call inside a component; O(1) per change. */
 export function createAnswerDay(): { day: () => number; follow: (asOfDay: () => number | null | undefined) => void } {
-  const [followed, setFollowed] = createSignal(untrack(currentDayKey));
+  const [followed, setFollowed] = createSignal(untrack(shown));
   const follow = (asOfDay: () => number | null | undefined) => createEffect(() => {
-    const shown = asOfDay();
-    const today = currentDayKey();
-    if (shown != null && shown !== today) setFollowed(today);
+    const asOf = asOfDay();
+    const today = shown();
+    if (asOf != null && asOf !== today) setFollowed(today);
   });
-  return { day: () => { followed(); return untrack(currentDayKey); }, follow };
+  return { day: () => { followed(); return untrack(shown); }, follow };
 }
 
 export type JournalDateParts = { readonly y: number; readonly m: number; readonly d: number };
@@ -208,6 +225,7 @@ let parsedDaySlot = 0;
  * native list, the configured file-name format included). Explicit formats,
  * for callers that are not the open graph (the browser mock). O(name), no I/O. */
 export function parseJournalDayIn(name: string, file: string, title: string): JournalDateParts | null {
+  if (!/\d/.test(name)) return null;
   const cached = parsedDays.find(entry => entry?.file === file && entry.title === title && entry.input === name);
   if (cached) return cached.parts;
   const parts = JSON.parse(journal_day_json(name, file, title)) as JournalDateParts | null;

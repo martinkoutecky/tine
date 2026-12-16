@@ -3,7 +3,7 @@ import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../routeTypes";
 import { graphMeta } from "../../graphSession";
 import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../ipc.gen";
-import { appNow, journalTitle, localDayKey } from "../../journal";
+import { journalClock, journalTitle } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
 import { asOutlineBlock, captureTime, shapeShare } from "../../shareShape";
@@ -137,7 +137,7 @@ async function shape(item: ShareContent, day: string, live: () => boolean, page?
   }
   const meta = graphMeta();
   const content = shapeShare({ source: item.source, text: item.text, title: item.title, url: item.url, assets: links }, {
-    time: captureTime(item.created ? new Date(item.created) : appNow()),
+    time: captureTime(item.created ? new Date(item.created) : journalClock.now()),
     date: day,
     format,
     textTemplate: meta?.quick_capture_template_text,
@@ -159,8 +159,8 @@ async function appendToDay(
   const reveal = !prior && content.source === "android";
   let prepared = prior;
   if (!prepared) {
-    const started = appNow();
-    prepared = { graph, day: journalTitle(started), markdown: null, assets: [], armed: null, written: false, ordinal: localDayKey(started) };
+    const { at, day: ordinal } = journalClock.select();
+    prepared = { graph, day: journalTitle(at), markdown: null, assets: [], armed: null, written: false, ordinal };
     await inbox.prepare(id, prepared);
     if (!owner()) return stale;
   }

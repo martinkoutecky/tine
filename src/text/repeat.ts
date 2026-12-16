@@ -10,7 +10,7 @@ import { blockRegions, editBlock } from "../render/parse";
 import type { TimestampPoint } from "../render/ast";
 import type { Format } from "../types";
 
-import { appNow, localCalendarDate } from "../journal";
+import { journalClock, localCalendarDate } from "../journal";
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export type RepMode = "+" | "++" | ".+";
 type Repeater = {mode: RepMode; num: number; unit: string};
@@ -72,14 +72,14 @@ export function rollRepeat(raw: string, workflow: Workflow, format: Format): str
     const r = repetition(point), parts = scheduleParts(point);
     if (!r || !parts) continue;
     if (r.num === 0) { rolled = true; continue; }
-    const date = r.mode === ".+" ? appNow() : localCalendarDate(parts.y, parts.m, parts.d)!;
+    const date = r.mode === ".+" ? journalClock.now() : localCalendarDate(parts.y, parts.m, parts.d)!;
     const step = () => {
       if (r.unit === "d") date.setDate(date.getDate() + r.num);
       else if (r.unit === "w") date.setDate(date.getDate() + r.num*7);
       else if (r.unit === "m") date.setMonth(date.getMonth() + r.num);
       else date.setFullYear(date.getFullYear() + r.num);
     };
-    const today = appNow(); today.setHours(0,0,0,0);
+    const today = journalClock.now(); today.setHours(0,0,0,0);
     if (r.mode === "++" && date <= today && (r.unit === "d" || r.unit === "w")) {
       // Days and weeks are a fixed calendar length, so a date of any age lands
       // past today in one step (Math.round absorbs a DST hour in the difference).

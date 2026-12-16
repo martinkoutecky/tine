@@ -65,7 +65,7 @@ import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../rende
 import { blockDtoExternalId } from "../blockIdentity";
 import { QueryPrintRefusedError } from "../backend";
 import { readLatestOr, readOr } from "../resourceRead";
-import { createAnswerDay, currentDayKey, journalTitle, localDateFromDayKey } from "../journal";
+import { createAnswerDay, journalClock } from "../journal";
 import { linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
 import { blockPageTarget } from "../routeTypes";
 import { pushToast, pushToastUnique } from "../toasts";
@@ -327,7 +327,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     let page = props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
     if (query?.current_page_input) {
       const focused = focusedPageName();
-      page = focused?.trim() ? focused : (configuredHomePage() ?? journalTitle(localDateFromDayKey(currentDayKey())));
+      page = focused?.trim() ? focused : (configuredHomePage() ?? journalClock.title(journalClock.shown()));
     }
     return page ? { current_page: page } : undefined;
   };

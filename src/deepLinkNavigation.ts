@@ -16,7 +16,7 @@ import { file } from "./routeTypes";
 import { pushToast } from "./toasts";
 import { admitPageFile, captureEmptyPage, loadedPage, reportPageLoadRefusal } from "./document";
 import { hasTextCaret, paneSurface } from "./actions";
-import { journalTitle, appNow } from "./journal";
+import { journalClock } from "./journal";
 import { openSwitcher } from "./ui";
 import { platformKind } from "./nativeChrome";
 import { activeElement, nextFrame } from "./windowRealm";
@@ -107,7 +107,7 @@ async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void
     await showKeyboardForFocusedInput(current);
     return;
   }
-  const today = journalTitle(appNow());
+  const today = journalClock.title();
   if (app.route === "page") {
     // The owner reads the written name and opens what exists.
     const read = await readOwned(owner, backend().getPage(app.page));

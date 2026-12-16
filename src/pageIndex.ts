@@ -7,7 +7,7 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import { journalRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
+import { inventoryRowIn, linkTargetIn, ownerPath, type LinkDestination } from "./inventoryRows";
 import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
 import type { PageEntry, PageKind, Served } from "./types";
 import type { PageInventoryDelta } from "./ipc.gen";
@@ -365,7 +365,8 @@ export { ownerPath, type LinkDestination } from "./inventoryRows";
  *  kind). O(1), no IPC. */
 export function linkTarget(name: string): LinkDestination {
   ensureInstalled();
-  return linkTargetIn(nameAnswer(pageIdentityKey(name)), name, nameAnswer);
+  const key = pageIdentityKey(name);
+  return linkTargetIn(nameAnswer(key), name, key, nameAnswer);
 }
 
 /** The inventory's typed namespace identity of `name`; with `kind`, only that
@@ -384,7 +385,7 @@ export function namespaceRow(name: string, kind?: PageKind): PageInventoryEntryW
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   return kind ? (kind === "journal" ? answer?.journals : answer?.pages)?.get(key)
-    : answer?.pages.get(key) ?? answer?.journals.get(key) ?? journalRowIn(answer, name, nameAnswer);
+    : inventoryRowIn(answer, name, key, nameAnswer);
 }
 
 /** Typed entity navigation preserves an absent day's safe opening spelling. */
@@ -410,7 +411,7 @@ export function navigationTarget(name: string): LinkDestination {
       kind: entry.is_journal ? "journal" : "page" };
   }
   if (entry?.target.kind === "alias" && !entry.link) return { name: navigationName(name), kind: "page" };
-  return linkTargetIn(answer, name, nameAnswer);
+  return linkTargetIn(answer, name, key, nameAnswer);
 }
 
 /** The page name navigation opens for `name`: the file's own name for
@@ -422,7 +423,7 @@ export function navigationName(name: string): string {
   const key = pageIdentityKey(name);
   const answer = nameAnswer(key);
   const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (!entry) return linkTargetIn(answer, name, nameAnswer).name;
+  if (!entry) return linkTargetIn(answer, name, key, nameAnswer).name;
   const target = entry?.target;
   if (!target || target.kind === "absent") return name;
   if (target.kind === "alias" && entry?.link) return entry.link.name;
