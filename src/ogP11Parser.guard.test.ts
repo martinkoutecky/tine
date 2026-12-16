@@ -52,29 +52,152 @@ describe("OG-P11 parser ownership", () => {
 });
 
 
+const OUTLINE_LITERAL_REGEX = /[`~]|BEGIN_(?:SRC|EXAMPLE|QUOTE)/i;
+
 function outlineLiteralScanners(source: string): string[] {
   const file = ts.createSourceFile("outline.ts", source, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isRegularExpressionLiteral(node) && /[`~]|BEGIN_(?:SRC|EXAMPLE|QUOTE)/i.test(node.text)) found.push(node.text);
-    if (ts.isNewExpression(node) && node.expression.getText(file) === "RegExp") found.push(node.getText(file));
-    if (ts.isStringLiteralLike(node) && /BEGIN_(?:SRC|EXAMPLE|QUOTE)|```|~~~/i.test(node.text)) found.push(node.text);
-    ts.forEachChild(node, visit);
+  const declCounts = new Map<string, number>();
+  const constInits = new Map<string, { init: ts.Expression; scope: ts.Node }>();
+  const localFns = new Map<string, ts.FunctionDeclaration>();
+  const idUses = new Map<string, ts.Identifier[]>();
+
+  const countDecl = (name: string) => declCounts.set(name, (declCounts.get(name) ?? 0) + 1);
+  const collect = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      countDecl(node.name.text);
+      const list = node.parent;
+      const isConst = ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const) !== 0;
+      if (isConst && node.initializer && ts.isVariableStatement(list.parent)) {
+        constInits.set(node.name.text, { init: node.initializer, scope: list.parent.parent });
+      }
+    } else if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
+      countDecl(node.name.text);
+    } else if (ts.isFunctionDeclaration(node) && node.name) {
+      countDecl(node.name.text);
+      const exported = node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+      if (!exported && node.parent === file) localFns.set(node.name.text, node);
+    } else if (ts.isImportSpecifier(node) || ts.isImportClause(node) || ts.isNamespaceImport(node)) {
+      if (node.name) countDecl(node.name.text);
+    }
+    if (ts.isIdentifier(node)) {
+      const uses = idUses.get(node.text);
+      if (uses) uses.push(node);
+      else idUses.set(node.text, [node]);
+    }
+    ts.forEachChild(node, collect);
   };
-  visit(file);
+  collect(file);
+
+  const encloses = (scope: ts.Node, target: ts.Node): boolean => {
+    for (let cur: ts.Node | undefined = target; cur; cur = cur.parent) if (cur === scope) return true;
+    return false;
+  };
+
+  const resolveExpr = (expr: ts.Expression, at: ts.Node, params: ReadonlyMap<string, string> | null, seen: Set<string>): string | null => {
+    if (ts.isStringLiteralLike(expr)) return expr.text;
+    if (ts.isTemplateExpression(expr)) {
+      let out = expr.head.text;
+      for (const span of expr.templateSpans) {
+        const part = resolveExpr(span.expression, at, params, seen);
+        if (part === null) return null;
+        out += part + span.literal.text;
+      }
+      return out;
+    }
+    if (ts.isIdentifier(expr)) {
+      const name = expr.text;
+      if (params?.has(name)) return params.get(name)!;
+      const entry = constInits.get(name);
+      if (!entry || declCounts.get(name) !== 1 || !encloses(entry.scope, at) || seen.has(name)) return null;
+      seen.add(name);
+      const value = resolveExpr(entry.init, entry.init, null, seen);
+      seen.delete(name);
+      return value;
+    }
+    return null;
+  };
+
+  // Closed-world resolution for a non-exported top-level helper function whose every use is a direct call.
+  const fnCallBindings = (fn: ts.FunctionDeclaration): Map<string, string>[] | null => {
+    if (!fn.name || declCounts.get(fn.name.text) !== 1) return null;
+    if (!fn.parameters.every((p) => ts.isIdentifier(p.name) && !p.dotDotDotToken)) return null;
+    const calls: ts.CallExpression[] = [];
+    for (const id of idUses.get(fn.name.text) ?? []) {
+      if (id === fn.name) continue;
+      if (ts.isCallExpression(id.parent) && id.parent.expression === id) calls.push(id.parent);
+      else return null;
+    }
+    if (!calls.length) return null;
+    const bindings: Map<string, string>[] = [];
+    for (const call of calls) {
+      if (call.arguments.length !== fn.parameters.length) return null;
+      const map = new Map<string, string>();
+      for (let i = 0; i < fn.parameters.length; i++) {
+        const arg = call.arguments[i];
+        if (ts.isSpreadElement(arg)) return null;
+        const val = resolveExpr(arg, call, null, new Set());
+        if (val === null) return null;
+        map.set((fn.parameters[i].name as ts.Identifier).text, val);
+      }
+      bindings.push(map);
+    }
+    return bindings;
+  };
+
+  const isRegExpCtor = (expr: ts.Expression): boolean =>
+    (ts.isIdentifier(expr) && expr.text === "RegExp")
+    || (ts.isPropertyAccessExpression(expr) && expr.name.text === "RegExp");
+
+  const visit = (node: ts.Node, enclosingFn: ts.FunctionDeclaration | null) => {
+    if (ts.isRegularExpressionLiteral(node) && OUTLINE_LITERAL_REGEX.test(node.text)) found.push(node.text);
+    if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && isRegExpCtor(node.expression)) {
+      const pattern = node.arguments?.[0];
+      if (!pattern || ts.isSpreadElement(pattern)) {
+        found.push(node.getText(file));
+      } else {
+        const contexts: (ReadonlyMap<string, string> | null)[] = enclosingFn?.name && localFns.get(enclosingFn.name.text) === enclosingFn
+          ? (fnCallBindings(enclosingFn) ?? [null])
+          : [null];
+        const unsafe = contexts.some((ctx) => {
+          const expanded = resolveExpr(pattern, node, ctx, new Set());
+          return expanded === null || OUTLINE_LITERAL_REGEX.test(expanded);
+        });
+        if (unsafe) found.push(node.getText(file));
+      }
+    }
+    if (ts.isStringLiteralLike(node) && /BEGIN_(?:SRC|EXAMPLE|QUOTE)|```|~~~/i.test(node.text)) found.push(node.text);
+    const nextFn = ts.isFunctionDeclaration(node) ? node
+      : (ts.isFunctionExpression(node) || ts.isArrowFunction(node) || ts.isMethodDeclaration(node)) ? null
+      : enclosingFn;
+    ts.forEachChild(node, (child) => visit(child, nextFn));
+  };
+  visit(file, null);
   return found;
 }
 
 describe("OG-P11B one parser door", () => {
   it("I-12: outline literals belong to render/parse.ts blockRegions, never a fence/src recognizer", () => {
     const source = readFileSync("src/text/outline.ts", "utf8");
-    expect(source).toContain("blockRegions(normalized, format).literals");
+    expect(source).toMatch(/blockRegions\((\w+), format\)\.literals/);
     expect(outlineLiteralScanners(source)).toEqual([]);
   });
   it("detects planted fence and src recognition in outline paste", () => {
-    for (const source of ["const fence = /^`{3,}/.exec(line);", 'const src = line.startsWith("#+BEGIN_SRC");', 'const close = new RegExp(marker);']) {
-      expect(outlineLiteralScanners(source)).not.toEqual([]);
+    for (const source of [
+      "const fence = /^`{3,}/.exec(line);",
+      'const src = line.startsWith("#+BEGIN_SRC");',
+      'const close = new RegExp(marker);',
+      'const fence = "```"; const close = new RegExp(`^${fence}`);',
+      "new RegExp(marker);",
+      "new RegExp(`${f()}`);",
+      'const fence = "`{3,}"; const close = new RegExp(`^${fence}`);',
+      'function r(s: string) { return new RegExp(`^${s}`); } const x = r("```");',
+      'function r(s: string) { return new RegExp(`^${s}`); } const x = r(marker);',
+    ]) {
+      expect(outlineLiteralScanners(source), source).not.toEqual([]);
     }
+    expect(outlineLiteralScanners('const fence = "```"; const close = new RegExp(`^${fence}`);'))
+      .toContain("new RegExp(`^${fence}`)");
   });
   it("I-12: BEGIN_QUERY payloads use query_edn::inspect_begin_query via native and wasm adapters", () => {
     const native = readFileSync("crates/tine-graph-features/src/render.rs", "utf8");
