@@ -1,4 +1,6 @@
-import { rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
+import { codeBodyEnd } from "../editor/codeBodyEnd";
+import { codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import type { Span, SpanMap } from "./ast";
 
 type Slot = { node: Text; start: number; end: number };
@@ -53,6 +55,64 @@ export class ShownText {
     const slot = this.slots?.find(s => s.start <= at && at <= s.end);
     return slot ? { node: slot.node, offset: at - slot.start } : null;
   }
+}
+
+// This body's parser source and optional live-host code action share one context.
+// A checkbox click maps its item to a raw
+// line through the item's own lsdoc source span, which is a position in THIS text;
+// `toggleAstCheckbox` refuses when it is not the block's current raw (a macro
+// expansion, or a render older than the text), so a click never edits a line the
+// renderer did not draw. Fragment hosts can provide only the code action,
+// leaving checkboxes inert without a matching raw source.
+// Only code widgets read editability; prose must not observe page-host revisions.
+export type CodeEditAction = Accessor<((sourceByte: number) => void) | undefined>;
+export const BodySourceContext = createContext<{ raw?: string; codeEditAction?: CodeEditAction }>();
+
+const slots = new WeakMap<Element, { root: Node; code: Element; text: HTMLElement }>();
+
+/** Pin the actual CodeBlock ref to its installed host for this Solid lifetime. */
+export function bindCard(text: HTMLElement) {
+  const code = text.parentElement, card = code?.parentElement;
+  if (!useContext(BodySourceContext) || !code || !card || code.tagName !== "CODE" || card.tagName !== "PRE") return;
+  onMount(() => {
+    if (slots.has(card)) return;
+    // Custom blocks can carry any authored class, including the host's.
+    const root = card.closest("[data-rendered-block], [data-code-fragment], [data-cm6-construct], [data-foreign-source]") ?? card.getRootNode();
+    slots.set(card, { root, code, text });
+    onCleanup(() => slots.delete(card));
+  });
+}
+
+/** Count the current own prefix, including unbound predecessors. A target
+ * nested inside a skipped card uses the exhausted count. One fence pass
+ * per request, then one logical body read per in-text endpoint. */
+function shownCard(root: Element, card: Element, buffer: () => string, format: PropFormat) {
+  const slot = slots.get(card);
+  if (slot?.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
+  const { code, text } = slot;
+  if (code.parentElement !== card || text.parentElement !== code || !text.classList.contains("code-text")) return null;
+  let index = 0;
+  let current = root.firstElementChild;
+  while (current && current !== card) {
+    if (!current.hasAttribute("data-foreign-source")) {
+      if (current.tagName === "PRE" && (current.className === "code-block" || current.classList.contains("code-block"))) index++;
+      else if (current.firstElementChild) {
+        current = current.firstElementChild;
+        continue;
+      }
+    }
+    while (current !== root && !current.nextElementSibling) current = current.parentElement!;
+    current = current === root ? null : current.nextElementSibling;
+  }
+  const visible = buffer();
+  const fence = codeFences(visible, format).filter(f => f.lang !== "calc")[index];
+  if (!fence?.closed) return null;
+  const bodyStart = fence.openEnd, length = codeBodyEnd(visible, fence) - bodyStart;
+  function offset(point?: Boundary | null) {
+    if (!point || !text.contains(point.startContainer)) return length;
+    return Math.min(ShownText.read(text, point).caret ?? length, length);
+  }
+  return { bodyStart, offset };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -192,6 +252,6 @@ export function mountedEditor(
       }
       return null;
     }
-    return { at, point, buffer, toVisible };
+    return { at, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
   };
 }

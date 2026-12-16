@@ -1,3 +1,4 @@
+import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
@@ -5,7 +6,7 @@ import { TableWrap, longCellClass } from "./TableWrap";
 // Block-body rendering: splits a block's text lines into paragraphs, fenced
 // code blocks (syntax-highlighted), and markdown tables.
 
-import { For, Index, Show, createContext, createMemo, createResource, useContext, type Accessor, type JSX } from "solid-js";
+import { For, Index, Show, createMemo, createRenderEffect, createResource, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { renderInlines, renderRawHtml, renderSanitizedHtml, MathView, CopyButton } from "./inline";
 import { inlineLabel } from "./inlineLabel";
@@ -65,7 +66,14 @@ function CodeBlock(props: { code: string; lang: string; spanAttrs?: SpanDomAttrs
       <CodeLanguage lang={props.lang} onEdit={props.spanAttrs && editSource?.() ? () => editSource()?.(Number(props.spanAttrs!["data-so"])) : undefined} />
       <CopyButton text={props.code} title={t("render-copy-code")} class="code-copy" />
       {/* GH #970: the gutter lives inside the code, so its mirror inherits the code's text layout. */}
-      <code class="hljs"><LineGutter lines={lines()} code /><span class="code-text" innerHTML={html()} /></code>
+      <code class="hljs"><LineGutter lines={lines()} code /><span class="code-text" ref={text => {
+        bindCard(text);
+        createRenderEffect(() => {
+          const markup = html();
+          if (/[<&\r\0]/.test(markup)) text.innerHTML = markup;
+          else text.textContent = markup;
+        });
+      }} /></code>
     </pre>
   );
 }
@@ -163,7 +171,7 @@ export function renderBlocks(
   const displayBlocks = blocks.filter(block => block.kind !== "properties" || block.props === propertyEntries);
   const content = (
     <For each={displayBlocks}>
-      {(b, i) => (
+      {(b, i) => b.kind === "src" || b.kind === "example" ? renderBlock(b, blockId, macroExpansion, format, tableOptions) : (
         <>
           <Show when={i() > 0 && isInlineFlow(b) && isInlineFlow(displayBlocks[i() - 1])}>
             <br />
@@ -357,17 +365,6 @@ function renderTable(b: Extract<AstBlock, { kind: "table" }>, blockId?: string, 
 function renderProps(b: Extract<AstBlock, { kind: "properties" }>, blockId?: string, macroExpansion = false, format: Format = "md"): JSX.Element {
   return <PropertyRows entries={b.props} format={formatForBlock(blockId) ?? format} blockId={blockId} macroExpansion={macroExpansion} />;
 }
-
-// This body's parser source and optional live-host code action share one context.
-// A checkbox click maps its item to a raw
-// line through the item's own lsdoc source span, which is a position in THIS text;
-// `toggleAstCheckbox` refuses when it is not the block's current raw (a macro
-// expansion, or a render older than the text), so a click never edits a line the
-// renderer did not draw. Fragment hosts can provide only the code action,
-// leaving checkboxes inert without a matching raw source.
-// Only code widgets read editability; prose must not observe page-host revisions.
-type CodeEditAction = Accessor<((sourceByte: number) => void) | undefined>;
-export const BodySourceContext = createContext<{ raw?: string; codeEditAction?: CodeEditAction }>();
 
 // An in-block list from the AST (`ListItem[]`).
 function AstList(props: { items: AstListItem[]; blockId?: string; spanAttrs?: SpanDomAttrs; macroExpansion?: boolean; format?: Format; tableOptions?: TableV2Options }): JSX.Element {
