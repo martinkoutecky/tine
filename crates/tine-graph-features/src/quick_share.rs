@@ -417,7 +417,7 @@ pub fn prepare(
             let (title, home) = if corpus.pages.len() == 1 {
                 (corpus.pages[0].name.clone(), None)
             } else {
-                let title = request.name.trim().to_owned();
+                let title = planned.home_title.to_owned();
                 // The synthetic home must not shadow a name the build graph
                 // answers (a shared page or journal, an alias of one or of
                 // several shared pages): its links would open the list.

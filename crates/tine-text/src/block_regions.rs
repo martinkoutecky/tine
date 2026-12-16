@@ -70,12 +70,18 @@ pub fn local_asset_target(path: &str) -> bool {
     path.trim_start_matches(['.', '/']).starts_with("assets") || path.starts_with("draws")
 }
 
+fn bracket_body(arg: &str) -> Option<&str> {
+    arg.strip_prefix("[[")?.strip_suffix("]]")
+}
+
 pub fn unbracket(value: &str) -> &str {
-    let trimmed = value.trim();
-    trimmed
-        .strip_prefix("[[")
-        .and_then(|rest| rest.strip_suffix("]]"))
-        .unwrap_or(value)
+    bracket_body(value.trim()).unwrap_or(value)
+}
+
+/// The page an already outer-trimmed embed argument names: the trimmed body of
+/// one `[[…]]` pair, `Some("")` for `[[]]`, `None` when it is not bracketed.
+pub fn embed_page(arg: &str) -> Option<&str> {
+    bracket_body(arg).map(str::trim)
 }
 
 pub fn nested_reference_names(content: &str) -> Vec<String> {
@@ -1505,6 +1511,43 @@ mod tests {
             }
         }
         assert!(framed > 0);
+    }
+
+    /// Every string over the bracket, padding and edge-whitespace alphabet up
+    /// to six characters: `embed_page` answers exactly what the walker's
+    /// `unbracket(..).trim()` and the renderer's own bracket strip answered.
+    #[test]
+    fn embed_page_keeps_both_former_embed_spellings() {
+        fn old_unbracket(value: &str) -> &str {
+            let trimmed = value.trim();
+            trimmed
+                .strip_prefix("[[")
+                .and_then(|rest| rest.strip_suffix("]]"))
+                .unwrap_or(value)
+        }
+        let alphabet = ['[', ']', ' ', 'a', 'A', ',', '\u{feff}', '\u{85}'];
+        let mut layer = vec![String::new()];
+        for depth in 0..=6 {
+            let mut next = Vec::with_capacity(layer.len() * alphabet.len());
+            for value in &layer {
+                let arg = value.trim();
+                assert_eq!(unbracket(value), old_unbracket(value), "{value:?}");
+                let walker = embed_page(arg).unwrap_or(arg);
+                assert_eq!(walker, old_unbracket(value).trim(), "{value:?}");
+                let renderer = arg
+                    .strip_prefix("[[")
+                    .and_then(|s| s.strip_suffix("]]"))
+                    .map(str::trim);
+                assert_eq!(embed_page(arg), renderer, "{value:?}");
+                if depth < 6 {
+                    next.extend(alphabet.iter().map(|c| format!("{value}{c}")));
+                }
+            }
+            layer = next;
+        }
+        assert_eq!(embed_page("[[]]"), Some(""));
+        assert_eq!(embed_page("[[ Old ]]"), Some("Old"));
+        assert_eq!(embed_page("((uuid))"), None);
     }
 
     #[test]

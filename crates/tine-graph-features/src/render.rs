@@ -17,7 +17,7 @@ use tine_core::{Corpus, CorpusPage};
 use tine_names::{PageKind, Request};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
-use tine_text::block_regions::block_id;
+use tine_text::block_regions::{block_id, embed_page};
 use tine_text::doc::{self, DocBlock};
 
 #[path = "render_facets.rs"]
@@ -1248,8 +1248,7 @@ fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> Str
             None => "<div class=\"embed embed-missing\">Embedded block not found.</div>".into(),
         };
     }
-    if let Some(page) = arg.strip_prefix("[[").and_then(|s| s.strip_suffix("]]")) {
-        let page = page.trim();
+    if let Some(page) = embed_page(arg) {
         if let Some(doc) = ctx
             .pages
             .and_then(|pages| pages.get(&tine_names::page_key(page)).map(|(_, doc)| *doc))

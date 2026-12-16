@@ -8,6 +8,7 @@ import { registerTransientLayer } from "../transientLayers";
 import type { JournalFile } from "../ipc.gen";
 import { readOr } from "../resourceRead";
 import { createGraphResource } from "../graphResource";
+import { renameDestination } from "../graph";
 
 // One file in a duplicate-day conflict. Click the name to reveal its full
 // contents; the action buttons let you reach and reconcile it (#21): Open
@@ -49,7 +50,7 @@ export function ConflictFileRow(props: {
   // the read itself, and says the same true thing rather than "(empty file)".
   const content = () => readOr(contentResource, "(couldn’t read this file)", "journal conflict file");
   const submitRename = () => {
-    const n = newName().trim();
+    const n = renameDestination(newName());
     if (n) props.onRename(n);
     setRenaming(false);
     setNewName("");
