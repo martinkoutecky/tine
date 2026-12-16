@@ -99,9 +99,8 @@ export { admitPageFile, admitSelectedJournalDay, appendFeed, deletePage, ensureP
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
 export { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 export { emptyPage, formatOfFile, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, demoJournalPage, queryWorkspacePage } from "./convert";
-export { depthOf, depthsOf, nextVisible, pageVisibleOrder, prevVisible, selectionOrder, visibleNeighbor, visibleOrder } from "./tree";
+export { depthOf, depthsOf, nextVisible, prevVisible, selectionOrder, visibleOrder, visibleOrder as pageVisibleOrder } from "./tree";
 export { commentsFirst } from "./commentOrder";
-export { bodyNeighbor } from "./bodyNavigation";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
 export type { OutlineScope } from "./tree";
 export { historyReplaying, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";

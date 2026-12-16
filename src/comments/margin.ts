@@ -4,9 +4,8 @@
 // arrow keys go when part of the outline is drawn beside it. Everything is
 // derived from the outline at render time, with a device-local display policy.
 
-import { nextVisible, prevVisible, visibleNeighbor, node as docNode, type OutlineScope } from "../document";
+import { nextVisible, prevVisible, node as docNode, type OutlineScope } from "../document";
 import type { Format } from "../render/ast";
-import { bodyNeighbor } from "../document";
 import { commentsInPopup } from "./commentMarginPref";
 import { datedThreadRoot, commentThreadVisibleOrder } from "../document";
 export { isCommentId, threadRootOf } from "../document";
@@ -76,7 +75,7 @@ export interface MarginNav {
  * thread goes to the end of the thread drawn above it, else to the commented block. */
 export function marginPrev(id: string, scope: OutlineScope | null, nav: MarginNav): string | null {
   const step = (at: string) => prevVisible(at, scope);
-  if (!nav.thread) return bodyNeighbor(id, -1, scope);
+  if (!nav.thread) return prevVisible(id, scope, "body");
   if (id !== nav.thread.root) {
     const order = datedThreadOrder(nav.thread.root, scope);
     return order ? order[order.indexOf(id) - 1] ?? nav.thread.root : step(id);
@@ -91,20 +90,20 @@ export function marginPrev(id: string, scope: OutlineScope | null, nav: MarginNa
  * main-column block after the commented one. */
 export function marginNext(id: string, scope: OutlineScope | null, nav: MarginNav): string | null {
   const step = (at: string) => nextVisible(at, scope);
-  if (!nav.thread) return bodyNeighbor(id, 1, scope);
+  if (!nav.thread) return nextVisible(id, scope, "body");
   const messages = datedThreadOrder(nav.thread.root, scope);
   const next = messages ? messages[messages.indexOf(id) + 1] ?? null : step(id);
   if (next !== null && insideThread(next, nav.thread.root)) return next;
   const order = nav.thread.order?.() ?? [];
   const at = order.indexOf(nav.thread.root);
   const below = at >= 0 ? order[at + 1] : undefined;
-  return below !== undefined && docNode(below) ? below : bodyNeighbor(nav.thread.parent, 1, scope);
+  return below !== undefined && docNode(below) ? below : nextVisible(nav.thread.parent, scope, "body");
 }
 
 /** Neighbours on a surface that draws threads inline (reference previews,
  * the sidebar): the stored outline, except that a dated thread is read in
  * message order, as it is drawn, within the surface's scope. Body blocks
- * still step over threads (visibleNeighbor). O(thread size x depth) plus one
+ * still step over threads. O(thread size x depth) plus one
  * scoped order. */
 export function outlinePrev(id: string, scope: OutlineScope | null): string | null {
   const root = datedThreadRoot(id);
@@ -120,7 +119,7 @@ export function outlineNext(id: string, scope: OutlineScope | null): string | nu
   if (!root || !order || at < 0) return nextVisible(id, scope);
   if (at + 1 < order.length) return order[at + 1];
   // Leave from the root, which stays visible when the last message's stored ancestor is folded.
-  return visibleNeighbor(inScope(root, scope) ? root : id, 1, scope, at => !insideThread(at, root));
+  return nextVisible(inScope(root, scope) ? root : id, scope, at => !insideThread(at, root));
 }
 
 /** The thread's message order, cut to what a scope shows (a reply opened alone). */

@@ -119,7 +119,7 @@ import { followBlockSwipe } from "./blockSwipeWiring";
 import { bindRowHost, bindRowPosition, rowPosition, selectAtPosition, type RowHost } from "./block/embedRowHost";
 import { beginEditGesture, dragId, dropInd } from "./blockGestures";
 import { noteInstanceOwner, renderedClickOffset } from "./renderedSelection";
-import { bodyNeighbor, type PendingEdit } from "../document";
+import { prevVisible, type PendingEdit } from "../document";
 import { captureEditorScrollAnchor } from "../editor/scrollAnchor";
 import { isBlockEmbedMacro, nearestScrollableY, resizeBlockEditor } from "./blockParts";
 import { setCollapsedBlocks } from "../document";
@@ -1359,7 +1359,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         // og has no embed-scoped outline (master GH #341), so the source page's
         // predecessor of the embed root is not "none": the root itself is the test.
         const exitingEmbed = embedNavExit !== null && (!prev || embedNavExit.firstRoot() === props.id);
-        if (exitingEmbed) prev = bodyNeighbor(embedNavExit!.hostBlockId, -1);
+        if (exitingEmbed) prev = prevVisible(embedNavExit!.hostBlockId, null, "body");
         // A canonical page header is not normally an outline node. Materialize
         // its transient ordinary-editor representation only when the primary
         // page/pane caret crosses the first-body boundary; reference, embed and

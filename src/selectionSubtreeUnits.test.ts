@@ -12,10 +12,8 @@ vi.mock("./document/commentOrder", async original => {
 vi.mock("./document/tree", async original => {
   const tree = await original<typeof import("./document/tree")>();
   return { ...tree,
-    pageVisibleOrder: (...args: Parameters<typeof tree.pageVisibleOrder>) => { counts.orders++; return tree.pageVisibleOrder(...args); },
-    scopedVisibleOrder: (...args: Parameters<typeof tree.scopedVisibleOrder>) => { counts.orders++; return tree.scopedVisibleOrder(...args); },
-    visibleOrder: () => { counts.orders++; return tree.visibleOrder(); },
-    // The selection's order is resolved inside tree.ts, past the three wrappers above.
+    visibleOrder: (...args: Parameters<typeof tree.visibleOrder>) => { counts.orders++; return tree.visibleOrder(...args); },
+    // The selection's order is resolved inside tree.ts, past this wrapper.
     selectionOrder: (...args: Parameters<typeof tree.selectionOrder>) => { if (args[0]) counts.orders++; return tree.selectionOrder(...args); },
   };
 });
