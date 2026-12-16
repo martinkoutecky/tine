@@ -30,7 +30,7 @@ import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds, cellSel, cellOwner } from "../actions";
-import { renameOrMergePage, renameOutcomeMessage } from "../graph";
+import { renameDestination, renameOrMergePage, renameOutcomeMessage } from "../graph";
 import { createNamedResolution } from "../nameIndex";
 import { removeAuthor, removeAuthorTarget } from "../references";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
@@ -1082,7 +1082,7 @@ function RenamePage(props: {
     const from = props.name;
     const kind = props.pageKind;
     const path = props.path;
-    const next = value().trim();
+    const next = renameDestination(value(), from);
     const root = graphMeta()?.root;
     const router = currentRouter();
     const tabId = router.activeId();
@@ -1092,7 +1092,7 @@ function RenamePage(props: {
     // The rename's refresh retires this owner; it hands back its successor.
     let current = graphOwner(live);
     props.close(false);
-    if (!next || next === from) return;
+    if (!next) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
       open(pageTarget({ name: next, pageKind: kind }));

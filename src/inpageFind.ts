@@ -9,7 +9,7 @@ import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
 import { bindingCurrent, captureBinding, stillBound, type Binding } from "./binding";
 import { searchSubstringSpans } from "./query";
-import { rightSidebar, rightSidebarOpen, sidebarItemKey, searchRemoveAccents, typographyMode } from "./ui";
+import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, typographyMode } from "./ui";
 import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
@@ -437,7 +437,7 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
   }
   if (rightSidebarOpen()) for (const item of rightSidebar()) {
     if (item.collapsed || (item.kind === "page" && item.written)) continue;
-    const id = `sidebar:${sidebarItemKey(item)}`;
+    const id = sidebarSurface(item);
     if (!findScopeElement(id)) continue;
     // A review query shows result rows, not an outline: it opts them in by surface id, like Search.
     if (item.kind === "query") { scopes.push({ id, roots: [], format: "md" }); continue; }

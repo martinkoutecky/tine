@@ -15,7 +15,7 @@ import { renderedBlockTextCallCountForTests, resetRenderedBlockTextCallCountForT
 import { focusPane, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize } from "./navigation/panes";
 import { resetStore } from "./document";
 import { setDoc } from "./document/model";
-import { openPageInSidebar, openBlockInSidebar, closeAllRightSidebarItems, sidebarItemKey, rightSidebar, setRightSidebarItemCollapsed, toggleRightSidebar } from "./ui";
+import { openPageInSidebar, openBlockInSidebar, closeAllRightSidebarItems, sidebarSurface, rightSidebar, setRightSidebarItemCollapsed, toggleRightSidebar } from "./ui";
 import type { PaneSnapshot } from "./navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
@@ -115,7 +115,7 @@ describe("in-page find DOM scoping", () => {
       { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" } ] },
       new Map([["main", pageSnapshot("Main")], ["pane-2", pageSnapshot("Split")]]), "pane-2");
     openPageInSidebar("Side", "page");
-    const sidebar = `sidebar:${sidebarItemKey(rightSidebar()[0])}`;
+    const sidebar = sidebarSurface(rightSidebar()[0]);
     document.body.innerHTML = `<div data-pane-id="main"><div class="ls-block" data-block-id="Main"><div class="block-content">needle</div></div></div>
       <div data-pane-id="pane-2"><div class="ls-block" data-block-id="Split"><div class="block-content">needle</div></div></div>
       <div data-sidebar-surface="${sidebar}"><div class="ls-block" data-block-id="Side"><div class="block-content">needle</div></div></div>`;
@@ -177,7 +177,7 @@ describe("in-page find DOM scoping", () => {
       sibling: { id: "sibling", raw: "needle elsewhere", collapsed: false, parent: null, page: "Side", children: [] },
     } });
     openBlockInSidebar({ uuid: "root", page: "Side", pageKind: "page" });
-    const scope = `sidebar:${sidebarItemKey(rightSidebar()[0])}`;
+    const scope = sidebarSurface(rightSidebar()[0]);
     document.body.innerHTML = `<div data-sidebar-surface="${scope}"></div>`;
     openInPageFind(); setInPageFindQuery("needle");
     expect(inPageFindMatches().map((m) => m.blockId)).toEqual(["root", "child"]);

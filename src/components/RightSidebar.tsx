@@ -7,7 +7,7 @@ import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext, o
 import { CommentSurface } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarItemKey, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { claimSidebarSlot, placeSidebarPage, rightSidebar, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, adoptResolvedPageName, registerRightSidebarClosePreparation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../sidebarReplace";
 import { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 import "../styles/rightSidebarReorder.css";
@@ -33,10 +33,6 @@ import { documentOf, isHTMLElementNode, mainWindow } from "../windowRealm";
 import { rightSidebarFocusRequest } from "../ui";
 import { QueryMacro } from "../query/QueryMacro";
 import { openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
-
-function surfaceKey(item: SidebarItem): string {
-  return `sidebar:${sidebarItemKey(item)}`;
-}
 
 // Live drop target while a row reorder drag is in progress (GH #211).
 const [rsDropTarget, setRsDropTarget] = createSignal<RowDropTarget | null>(null);
@@ -88,7 +84,7 @@ export function RightSidebar(): JSX.Element {
       if (rightSidebarFocusRequest() !== request || !rightSidebarOpen()) return;
       if (body) body.scrollTop = 0;
       const card = body?.querySelector<HTMLElement>("[data-sidebar-surface]");
-      if (card?.dataset.sidebarSurface === `sidebar:${request.key}`) {
+      if (card?.dataset.sidebarSurface === request.surface) {
         card.querySelector<HTMLButtonElement>("[data-right-sidebar-item-toggle]")?.focus();
       }
     });
@@ -100,7 +96,7 @@ export function RightSidebar(): JSX.Element {
     if (actionsOpen()) queueMicrotask(() => actionsMenu?.querySelector<HTMLButtonElement>("button")?.focus());
   });
   const prepareAll = () => {
-    for (const item of rightSidebar()) prepareSurfaceForUnmount(surfaceKey(item));
+    for (const item of rightSidebar()) prepareSurfaceForUnmount(sidebarSurface(item));
   };
   onCleanup(registerRightSidebarClosePreparation(prepareAll));
   // GH #521: the right sidebar's max width keeps the main pane usable beside the
@@ -200,7 +196,7 @@ export function RightSidebar(): JSX.Element {
           >
             <For each={rightSidebar()}>
               {(item, i) => {
-                const key = surfaceKey(item);
+                const key = sidebarSurface(item);
                 ownSelectionSurface(key);
                 const collapse = (control: HTMLButtonElement) => {
                   const doc = documentOf(control);
@@ -348,7 +344,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
   let button: HTMLButtonElement | undefined;
   let menu: HTMLDivElement | undefined;
   const count = () => rightSidebar().length;
-  const prepareOthers = () => rightSidebar().forEach((it, i) => { if (i !== props.index) prepareSurfaceForUnmount(surfaceKey(it)); });
+  const prepareOthers = () => rightSidebar().forEach((it, i) => { if (i !== props.index) prepareSurfaceForUnmount(sidebarSurface(it)); });
   const finish = () => {
     setOpen(false);
     queueMicrotask(() => { if (button?.isConnected) button.focus(); });
@@ -443,7 +439,7 @@ function PageItem(props: {
       const doc = toggle?.ownerDocument;
       const focused = doc && doc.activeElement === toggle;
       placeSidebarPage(card, props.item);
-      if (focused) focusDisclosure(surfaceKey(card), doc, true);
+      if (focused) focusDisclosure(sidebarSurface(card), doc, true);
     },
   );
   const bodyId = `rs-item-body-${createUniqueId()}`;
