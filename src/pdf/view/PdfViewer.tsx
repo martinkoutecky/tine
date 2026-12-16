@@ -24,7 +24,7 @@ import { dismissOnOutsidePointer, registerTransientLayer } from "../../transient
 import { acquirePdfHighlightState } from "./pdfHighlightState";
 import { readOnlyPdfHighlights } from "./pdfReadOnlyHighlights";
 import { loadPdfAnnotations } from "./pdfAnnotationLoad";
-import { isExternalPdf } from "../../render/externalPdfPath";
+import { isExternalPdf } from "../../names";
 import type { ExternalPdfRead } from "../externalPdfSource";
 import { acquirePdfDocument } from "./pdfDocumentShare";
 import { openPdfDocument } from "./pdfOpenDocument";

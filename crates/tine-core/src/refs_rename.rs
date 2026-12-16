@@ -944,7 +944,23 @@ fn block_edits(
     for (index, target) in source.targets.iter().cloned().enumerate() {
         match target {
             RewriteTarget::FileLink(range) => {
-                edits.extend(file_link_stem_edit(raw, range, renames));
+                if let Some(fref) = raw.get(range.clone()).and_then(|slice| {
+                    tine_names::link::file_reference(slice, renames.file_name_format)
+                }) {
+                    let stem_range = fref.stem_range();
+                    let stem = range.start + stem_range.start..range.start + stem_range.end;
+                    if let Some(to) = renames.page(fref.page_name()) {
+                        if let Some(spelling) = crate::refs::label::file_stem_spelling(
+                            &raw[range],
+                            &to,
+                            renames.file_name_format,
+                        ) {
+                            edits.push(renames.edit(stem, fref.page_name(), &to, spelling));
+                        } else {
+                            renames.miss(stem, Unrealized::NativeSpelling, SiteKind::Link);
+                        }
+                    }
+                }
             }
             // A `}` would end the macro early: retain its old bytes.
             RewriteTarget::MacroLink(reference) => {
@@ -1197,24 +1213,6 @@ pub(crate) fn tag_spelling(to: &str, bracketed: bool, org: bool) -> Option<Strin
     }
     crate::refs::label::reference_spelling("#[[Old]]", 3..6, to, org, "explicit_tag", &[])
         .map(|name| format!("#[[{name}]]"))
-}
-
-/// Respell an Org `file:` link path whose stem names a renamed page, through
-/// the graph's file-name codec (the one the page move uses, master
-/// b8f73b9af107). `link` is the link's range in `raw`; the result is the
-/// stem's range in `raw` and the new stem.
-fn file_link_stem_edit(raw: &str, link: Range<usize>, renames: &Renames<'_>) -> Option<Edit> {
-    let stem = crate::model::org_file_link_stem(raw.get(link.clone())?)?;
-    let stem = link.start + stem.start..link.start + stem.end;
-    let decoded = tine_names::decode_page_name(&raw[stem.clone()], renames.file_name_format);
-    let to = renames.page(&decoded)?;
-    let Some(spelling) =
-        crate::refs::label::file_stem_spelling(&raw[link.clone()], &to, renames.file_name_format)
-    else {
-        renames.miss(stem, Unrealized::NativeSpelling, SiteKind::Link);
-        return None;
-    };
-    Some(renames.edit(stem, &decoded, &to, spelling))
 }
 
 #[cfg(test)]

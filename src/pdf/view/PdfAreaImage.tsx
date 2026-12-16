@@ -1,5 +1,4 @@
-import { asset_destination } from "../../render/wasm/lsdoc_wasm";
-import { localTarget, mediaSource } from "../../localTarget";
+import { assetDestination, localTarget, mediaSource } from "../../names";
 import { type JSX } from "solid-js";
 import { AssetImage } from "../../render";
 import "./PdfAreaImage.css";
@@ -17,6 +16,6 @@ export function PdfAreaImage(props: {
 }): JSX.Element {
   const rel = () => `${props.page.replace(/^hls__/, "")}/${props.hlPage}_${props.highlightId}_${props.stamp}.png`;
   return <span class="pdf-area-image" onMouseDown={e => e.stopPropagation()}>
-    <AssetImage source={mediaSource(localTarget({ text: asset_destination(rel()) }, "md-embed").route)} alt="" onClick={e => props.onClick?.(e)} />
+    <AssetImage source={mediaSource(localTarget({ text: assetDestination(rel()) }, "md-embed").route)} alt="" onClick={e => props.onClick?.(e)} />
   </span>;
 }

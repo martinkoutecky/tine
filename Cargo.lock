@@ -5337,7 +5337,9 @@ dependencies = [
 name = "tine-names"
 version = "0.10.0-beta.3"
 dependencies = [
+ "lsdoc",
  "serde",
+ "serde_json",
  "tine-base",
  "tine-config",
  "tine-text",

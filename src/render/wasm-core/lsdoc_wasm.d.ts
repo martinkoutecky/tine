@@ -181,11 +181,6 @@ export class NameIndex {
 export function absent_link_is_journal(name: string, file_format: string, title_format: string): boolean;
 
 /**
- * Write an asset destination in O(name bytes).
- */
-export function asset_destination(name: string): string;
-
-/**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
  * O(block bytes and metadata ranges), no parse.
@@ -317,18 +312,7 @@ export function last_panic(): string;
 export function link_anchor_route(dest: string): number;
 
 /**
- * The browser-resource route of a raw HTML resource (local candidate,
- * browser, drop as 0–2). O(prefix bytes).
- */
-export function link_preview_route(dest: string): number;
-
-/**
- * The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
- */
-export function link_scheme(dest: string): string | undefined;
-
-/**
- * The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+ * The one scheme-route rule's bound (`tine_names::link`): callers pass
  * at most this many leading bytes, as every answer depends only on them.
  */
 export function link_scheme_prefix_bytes(): number;
@@ -343,10 +327,12 @@ export function linkable_property_names(value: string, is_org: boolean): string[
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
  * 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
- * orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+ * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
  * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
  * the owner in `link` without a protocol, returning a name or empty string.
- * Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+ * Modes 10–21 multiplex the remaining `tine_names::link` operations over the
+ * same ABI (`v`, optional `protocol`, optional `link`, `origin` flags) so the
+ * wasm export surface stays compact. Invalid requests return `null`.
  */
 export function local_target_json(url_type: number, v: string, protocol: string | null | undefined, link: string | null | undefined, origin: number): string;
 
@@ -610,7 +596,6 @@ export interface InitOutput {
     readonly __wbg_browsergraph_free: (a: number, b: number) => void;
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly asset_destination: (a: number, b: number) => [number, number];
     readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
@@ -676,8 +661,6 @@ export interface InitOutput {
     readonly journal_day_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly last_panic: () => [number, number];
     readonly link_anchor_route: (a: number, b: number) => number;
-    readonly link_preview_route: (a: number, b: number) => number;
-    readonly link_scheme: (a: number, b: number) => [number, number];
     readonly link_scheme_prefix_bytes: () => number;
     readonly linkable_property_names: (a: number, b: number, c: number) => [number, number];
     readonly local_target_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];

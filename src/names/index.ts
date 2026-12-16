@@ -1,5 +1,14 @@
 export { PageRefCue, type PageRefCueProps } from "./cue";
 export {
+  DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, classifyExternalPdf,
+  classifyFileLink, filePathUrl, iconName, isExternalPdf, isSchemeLess, linkScheme, localTarget,
+  mediaHttpUrl, mediaSource, previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
+  refusedLinkScheme, rememberableLinkScheme, resolveFileTarget, resolveRelativePdfUrl,
+  verifyBrowserHandoff, webUrlPrefix,
+  type AnchorDecision, type AssetName, type FileLinkTarget, type LocalDestination,
+  type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
+} from "./link";
+export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
   guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,
   ownerFileOf, ownerFilePath, pageOwnerPath, presentPageRead, registerGuideTitles,
@@ -20,6 +29,13 @@ export type {
   PlacementPort, PlacementWhere, RestoredRecord, RowInput, WrittenIntent,
 } from "./types";
 
+import {
+  anchorDecision, anchorKeepsHref, assetDestination, classifyExternalPdf, classifyFileLink,
+  filePathUrl, iconName, isExternalPdf, isSchemeLess, linkScheme, localTarget, mediaHttpUrl,
+  mediaSource, previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
+  refusedLinkScheme, rememberableLinkScheme, resolveFileTarget, resolveRelativePdfUrl,
+  verifyBrowserHandoff, webUrlPrefix,
+} from "./link";
 import {
   canonicalDisplay, canonicalLink, describeWritten, guideNameFor, guideTitleFrom,
   iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget, ownerFileOf,
@@ -80,4 +96,27 @@ export const names = {
   filters,
   operation,
   pageKey,
+  link: localTarget,
+  localTarget,
+  mediaSource,
+  iconName,
+  linkScheme,
+  refusedLinkScheme,
+  rememberableLinkScheme,
+  anchorDecision,
+  isSchemeLess,
+  anchorKeepsHref,
+  assetDestination,
+  previewResourceDecision,
+  webUrlPrefix,
+  mediaHttpUrl,
+  verifyBrowserHandoff,
+  rawHtmlLocalImagePath,
+  classifyFileLink,
+  resolveFileTarget,
+  filePathUrl,
+  classifyExternalPdf,
+  resolveRelativePdfUrl,
+  isExternalPdf,
+  publishedAssetUrl,
 } as const;

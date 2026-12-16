@@ -1177,26 +1177,6 @@ function __tine_raw_absent_link_is_journal(name, file_format, title_format) {
 }
 
 /**
- * Write an asset destination in O(name bytes).
- * @param {string} name
- * @returns {string}
- */
-function __tine_raw_asset_destination(name) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.asset_destination(ptr0, len0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
  * O(block bytes and metadata ranges), no parse.
@@ -1672,37 +1652,7 @@ function __tine_raw_link_anchor_route(dest) {
 }
 
 /**
- * The browser-resource route of a raw HTML resource (local candidate,
- * browser, drop as 0–2). O(prefix bytes).
- * @param {string} dest
- * @returns {number}
- */
-function __tine_raw_link_preview_route(dest) {
-    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.link_preview_route(ptr0, len0);
-    return ret >>> 0;
-}
-
-/**
- * The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
- * @param {string} dest
- * @returns {string | undefined}
- */
-function __tine_raw_link_scheme(dest) {
-    const ptr0 = passStringToWasm0(dest, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.link_scheme(ptr0, len0);
-    let v2;
-    if (ret[0] !== 0) {
-        v2 = getStringFromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    }
-    return v2;
-}
-
-/**
- * The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+ * The one scheme-route rule's bound (`tine_names::link`): callers pass
  * at most this many leading bytes, as every answer depends only on them.
  * @returns {number}
  */
@@ -1731,10 +1681,12 @@ function __tine_raw_linkable_property_names(value, is_org) {
  * link node arrives as its `url` fields. `url_type` is 0 for a plain text
  * destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
  * 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
- * orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+ * orders are `src/names/link.ts`'s. These modes return `Link` JSON.
  * PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
  * the owner in `link` without a protocol, returning a name or empty string.
- * Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+ * Modes 10–21 multiplex the remaining `tine_names::link` operations over the
+ * same ABI (`v`, optional `protocol`, optional `link`, `origin` flags) so the
+ * wasm export surface stays compact. Invalid requests return `null`.
  * @param {number} url_type
  * @param {string} v
  * @param {string | null | undefined} protocol
@@ -3217,7 +3169,6 @@ function __tineHandleMethods(Handle, Raw, name) {
   if (Symbol.dispose) Handle.prototype[Symbol.dispose] = Handle.prototype.free;
 }
 export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
-export const asset_destination = __tineGuard("asset_destination", __tine_raw_asset_destination);
 export const authored_body_json = __tineGuard("authored_body_json", __tine_raw_authored_body_json);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
@@ -3242,8 +3193,6 @@ export const is_render_hidden_property_identity = __tineGuard("is_render_hidden_
 export const journal_day_json = __tineGuard("journal_day_json", __tine_raw_journal_day_json);
 export const last_panic = __tineGuard("last_panic", __tine_raw_last_panic);
 export const link_anchor_route = __tineGuard("link_anchor_route", __tine_raw_link_anchor_route);
-export const link_preview_route = __tineGuard("link_preview_route", __tine_raw_link_preview_route);
-export const link_scheme = __tineGuard("link_scheme", __tine_raw_link_scheme);
 export const link_scheme_prefix_bytes = __tineGuard("link_scheme_prefix_bytes", __tine_raw_link_scheme_prefix_bytes);
 export const linkable_property_names = __tineGuard("linkable_property_names", __tine_raw_linkable_property_names);
 export const local_target_json = __tineGuard("local_target_json", __tine_raw_local_target_json);

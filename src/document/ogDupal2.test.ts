@@ -2,7 +2,7 @@ import { beforeAll, afterEach, expect, it } from "vitest";
 import { initParser } from "../render/parse";
 import { resetStore } from ".";
 import { setDoc, type Node, type FeedPage } from "./model";
-import { visibleData, pageVisibleOrder, scopedVisibleOrder } from "./tree";
+import { visibleData, visibleOrder } from "./tree";
 
 beforeAll(() => initParser());
 afterEach(resetStore);
@@ -17,10 +17,10 @@ it("feed, capture page and scoped navigation share collapsed and opaque-sheet ga
     sheet: node("sheet", ["row"], "Sheet\ntine.view:: table"), row: node("row"),
   } });
   const expected = ["open", "child", "fold", "sheet", "missing"];
-  expect(pageVisibleOrder("A")).toEqual(expected);
+  expect(visibleOrder("A")).toEqual(expected);
   expect(visibleData().order).toEqual(expected);
   expect([...visibleData().index.keys()]).toEqual(expected);
-  expect(scopedVisibleOrder({ roots: page.roots })).toEqual(expected.slice(0, -1));
-  expect(scopedVisibleOrder({ roots: page.roots, forceExpandedRoot: "fold" })).toEqual(["open", "child", "fold", "hidden", "sheet"]);
-  expect(scopedVisibleOrder({ roots: page.roots, collapsed: () => true })).toEqual(["open", "fold", "sheet"]);
+  expect(visibleOrder({ roots: page.roots })).toEqual(expected.slice(0, -1));
+  expect(visibleOrder({ roots: page.roots, forceExpandedRoot: "fold" })).toEqual(["open", "child", "fold", "hidden", "sheet"]);
+  expect(visibleOrder({ roots: page.roots, collapsed: () => true })).toEqual(["open", "fold", "sheet"]);
 });

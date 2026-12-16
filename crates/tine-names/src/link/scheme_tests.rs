@@ -5,7 +5,7 @@
 
 use super::*;
 
-const TABLE: &str = include_str!("../../../fixtures/local-target-cases.json");
+const TABLE: &str = include_str!("../../../../fixtures/local-target-cases.json");
 
 /// The longest prefix of at most the bound that ends on a character boundary
 /// (what a caller slicing UTF-16 units hands over is at least this).
@@ -53,7 +53,7 @@ fn reference_route(dest: &str) -> SchemeRoute {
         "http" | "https" => SchemeRoute::Web,
         "mailto" => SchemeRoute::Mail,
         "file"
-            if crate::local_target::js_trim(dest)
+            if tine_text::editor_text::js_trim(dest)
                 .get(..5)
                 .is_some_and(|p| p.eq_ignore_ascii_case("file:")) =>
         {
@@ -225,7 +225,7 @@ fn membership_reads_the_list_not_its_text() {
         assert!(!refused_scheme(name), "{name:?} is not refused");
     }
     let table: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../src-tauri/external-link-schemes.json"
+        "../../../../src-tauri/external-link-schemes.json"
     ))
     .unwrap();
     for name in table["refused"].as_array().unwrap() {
@@ -252,8 +252,10 @@ fn static_scheme_partition_is_the_checked_in_one() {
     );
     let listed = WEB.len() + CONTACT.len() + RAW_ONLY.len();
     assert_eq!(union.len(), listed, "the groups overlap");
-    let policy: serde_json::Value =
-        serde_json::from_str(include_str!("../../../fixtures/html-sanitize-policy.json")).unwrap();
+    let policy: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/html-sanitize-policy.json"
+    ))
+    .unwrap();
     assert!(policy["native"].get("urlSchemes").is_none());
 }
 
@@ -341,4 +343,45 @@ fn export_url_golden_answers() {
     let long = "a".repeat(4096);
     assert!(ExportUrl::read(&long).is_some());
     assert!(ExportUrl::read(&format!("{long}\u{1}")).is_none());
+}
+
+#[test]
+fn web_prefix_media_and_browser_handoff_policies() {
+    assert!(has_web_url_prefix("https://example.org"));
+    assert!(has_web_url_prefix("HTTP://example.org"));
+    assert!(!has_web_url_prefix(" http://example.org"));
+    assert!(!has_web_url_prefix("https:foo"));
+
+    assert!(media_http_allowed("https://youtu.be/abc", "https:", true));
+    assert!(!media_http_allowed("https://", "https:", false));
+    assert!(!media_http_allowed(
+        "javascript:alert(1)",
+        "javascript:",
+        false
+    ));
+
+    assert!(browser_handoff("https://example.org", None, false, None, true).is_ok());
+    assert!(browser_handoff("mailto:a@example.org", None, false, None, true).is_ok());
+    assert!(browser_handoff("zotero://open/1", None, false, None, true).is_err());
+    assert!(browser_handoff("zotero://open/1", Some("ZOTERO"), false, None, true).is_ok());
+    assert!(browser_handoff("zotero://open/1", Some("obsidian"), false, None, true).is_err());
+    assert!(browser_handoff("file:///tmp/a.pdf", Some("file"), false, None, true).is_err());
+    assert!(browser_handoff("tine://graph", Some("tine"), false, None, true).is_err());
+    assert!(browser_handoff("javascript:void(0)", Some("javascript"), false, None, true).is_err());
+    assert!(browser_handoff(
+        "#fragment",
+        None,
+        true,
+        Some("https://reader.example/site/#fragment"),
+        true
+    )
+    .is_ok());
+    assert!(browser_handoff(
+        "//host.example/a",
+        None,
+        false,
+        Some("https://host.example/a"),
+        true
+    )
+    .is_ok());
 }

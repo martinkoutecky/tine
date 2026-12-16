@@ -38,10 +38,26 @@
 //!     }
 //! }
 //! ```
+//!
+//! ```compile_fail,E0451
+//! fn fabricate_asset_name() -> tine_names::link::AssetName {
+//!     tine_names::link::AssetName("photo.png".into())
+//! }
+//! ```
+//!
+//! ```compile_fail,E0451
+//! fn fabricate_file_reference() -> tine_names::link::FileReference {
+//!     tine_names::link::FileReference {
+//!         stem_range: 0..1,
+//!         page_name: "A".into(),
+//!     }
+//! }
+//! ```
 mod alias_claims;
 pub mod claims;
 pub mod identity;
 mod key_fold;
+pub mod link;
 mod name_claims;
 mod name_publication;
 mod real_page_names;

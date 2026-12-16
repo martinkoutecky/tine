@@ -26,10 +26,12 @@ import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
-import { anchorDecision, hasWebUrlPrefix, isSchemeLess } from "../linkSchemePolicy";
+import {
+  anchorDecision, classifyExternalPdf, classifyFileLink, isSchemeLess, localTarget,
+  mediaSource, resolveRelativePdfUrl, webUrlPrefix, type MediaSource,
+} from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "./parse";
-import { localTarget, mediaSource, type MediaSource } from "../localTarget";
 import { mime_from_path } from "./wasm/lsdoc_wasm";
 import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "./ast";
 import { type Paint, shownInline, timestampText } from "./renderedText";
@@ -81,8 +83,7 @@ import { createLongPress, isLongPressContextMenu } from "./longPress";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
 import { readOr } from "../resourceRead";
-import { fileLinkTarget, fileUrlTitle } from "./relativeFileLink";
-import { externalPdfPath, relativePdfFileUrl } from "./externalPdfPath";
+import { fileUrlTitle } from "./ExternalLink";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";
@@ -418,7 +419,7 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
   const relative = isSchemeLess(decision);
   const web = decision === "web";
   const token: MediaToken = { full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined };
-  const bareWeb = web && hasWebUrlPrefix(s.full.trimStart());
+  const bareWeb = web && webUrlPrefix(s.full.trimStart());
   const target = orgBare ?? (relative || (web && (s.image || bareWeb))
     ? localTarget({ url }, format === "org" ? "org-link" : s.image ? "md-embed" : "md-link") : null);
   const route = target?.route;
@@ -428,14 +429,14 @@ function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined,
     return { kind: "image", props: { source, alt: "", token, spanAttrs } } as const;
   }
   const fileTarget = assetTarget === null && (relative || decision === "file")
-    ? fileLinkTarget(dest, decision) : null;
+    ? classifyFileLink(dest, decision) : null;
   if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return { kind: "share", dest } as const;
   // OG 6e7afa8eb block.cljs show-link?/media-link: Markdown requires !, Org media does not.
   // GH #732: a relative file link reads as the absolute file: URL its resolver names.
   const readerGate = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
-  const readerDest = (readerGate && fileTarget && relativePdfFileUrl(dest, fileTarget, graphMeta()?.root ?? "")) || dest;
+  const readerDest = (readerGate && fileTarget && resolveRelativePdfUrl(dest, fileTarget, graphMeta()?.root ?? "")) || dest;
   if (readerGate && (fileTarget !== null || decision === "file")) {
-    const outsidePath = externalPdfPath(readerDest);
+    const outsidePath = classifyExternalPdf(readerDest);
     if (outsidePath.kind === "pdf") {
       return { kind: "externalPdf", props: { dest: readerDest, path: outsidePath.path, label: flat() ?? outsidePath.path.split("/").pop()!, spanAttrs } } as const;
     }

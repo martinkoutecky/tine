@@ -1194,53 +1194,36 @@ pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
     .unwrap()
 }
 
-/// Write an asset destination in O(name bytes).
-#[wasm_bindgen]
-pub fn asset_destination(name: &str) -> String {
-    tine_core::local_target::asset_destination(name)
-}
-
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
 #[wasm_bindgen]
 pub fn pdf_asset_file(path: &str) -> String {
-    tine_core::local_target::pdf_asset_file(path)
+    tine_names::link::pdf_asset_file(path)
 }
 
-/// The one scheme-route rule's bound (`tine_core::link_scheme`): callers pass
+/// The one scheme-route rule's bound (`tine_names::link`): callers pass
 /// at most this many leading bytes, as every answer depends only on them.
 #[wasm_bindgen]
 pub fn link_scheme_prefix_bytes() -> u32 {
-    tine_core::link_scheme::ROUTE_PREFIX_BYTES as u32
+    tine_names::link::ROUTE_PREFIX_BYTES as u32
 }
 
 /// The anchor route of a destination (relative, web, mail, file, drive,
 /// defer, drop as 0–6). A number: no allocation back. O(prefix bytes).
 #[wasm_bindgen]
 pub fn link_anchor_route(dest: &str) -> u32 {
-    tine_core::link_scheme::anchor_route_code(dest)
-}
-
-/// The browser-resource route of a raw HTML resource (local candidate,
-/// browser, drop as 0–2). O(prefix bytes).
-#[wasm_bindgen]
-pub fn link_preview_route(dest: &str) -> u32 {
-    tine_core::link_scheme::preview_resource_code(dest)
-}
-
-/// The lowercased URL scheme, or none (no scheme, or a drive letter). O(prefix bytes).
-#[wasm_bindgen]
-pub fn link_scheme(dest: &str) -> Option<String> {
-    tine_core::link_scheme::link_scheme(dest)
+    tine_names::link::anchor_route_code(dest)
 }
 
 /// The one owner of "which local target does this destination name". A parser
 /// link node arrives as its `url` fields. `url_type` is 0 for a plain text
 /// destination in `v`, else the Url tag (1 page_ref, 2 block_ref, 3 search,
 /// 4 file, 5 embed_data, 6 complex); `origin` indexes the list below. Both
-/// orders are `src/localTarget.ts`'s. These modes return `LocalTarget` JSON.
+/// orders are `src/names/link.ts`'s. These modes return `Link` JSON.
 /// PageIcon modes 7 (Search or Org PageRef) and 8 (Org File) bind `v` to
 /// the owner in `link` without a protocol, returning a name or empty string.
-/// Invalid requests return `null`. Linear in input bytes, no filesystem I/O.
+/// Modes 10–21 multiplex the remaining `tine_names::link` operations over the
+/// same ABI (`v`, optional `protocol`, optional `link`, `origin` flags) so the
+/// wasm export surface stays compact. Invalid requests return `null`.
 #[wasm_bindgen]
 pub fn local_target_json(
     url_type: u32,
@@ -1251,8 +1234,71 @@ pub fn local_target_json(
 ) -> String {
     use lsdoc::ast::Url;
     use std::mem::take;
-    use tine_core::local_target::{local_target, Destination, Origin};
-    // The order `src/localTarget.ts` sends.
+    use tine_names::link::{
+        asset_destination, browser_handoff, classify, external_pdf_path, file_link_target,
+        file_path_url, has_web_url_prefix, link_scheme, media_http_allowed, preview_resource_code,
+        relative_pdf_url_parts, resolve_target_path, AnchorRoute, AssetName, BrowserHandoffError,
+        Destination, FileTarget, Origin, OutsideReason,
+    };
+    if url_type >= 10 {
+        #[inline(never)]
+        fn tagged(tag: char, s: &str) -> String {
+            let mut out = String::with_capacity(1 + s.len());
+            out.push(tag);
+            out.push_str(s);
+            out
+        }
+        let proto = protocol.as_deref().unwrap_or("");
+        let lnk = link.as_deref().unwrap_or("");
+        let flag = |b: bool| if b { "1" } else { "" }.into();
+        return match url_type {
+            10 => flag(has_web_url_prefix(&v)),
+            11 => flag(media_http_allowed(&v, proto, origin != 0)),
+            12 => match browser_handoff(
+                &v,
+                protocol.as_deref(),
+                origin & 1 != 0,
+                link.as_deref(),
+                origin & 2 != 0,
+            ) {
+                Ok(()) => String::new(),
+                Err(BrowserHandoffError::InvalidUrl) => "i".into(),
+                Err(BrowserHandoffError::UnsupportedScheme) => "u".into(),
+                Err(BrowserHandoffError::Refused(s)) => tagged('r', &s),
+                Err(BrowserHandoffError::NeedsConfirmation(s)) => tagged('c', &s),
+            },
+            13 => AssetName::export_url(&v).unwrap_or_default(),
+            14 => file_link_target(&v, AnchorRoute::from_code(origin))
+                .map(|t| {
+                    let (tag, path) = match t {
+                        FileTarget::Graph { path } => ('g', path),
+                        FileTarget::Outside {
+                            reason: OutsideReason::Absolute,
+                            path,
+                        } => ('a', path),
+                        FileTarget::Outside {
+                            reason: OutsideReason::Escapes,
+                            path,
+                        } => ('e', path),
+                    };
+                    tagged(tag, &path)
+                })
+                .unwrap_or_default(),
+            15 => resolve_target_path(origin == 2, &v, lnk),
+            16 => file_path_url(&v),
+            17 => external_pdf_path(&v).unwrap_or_default(),
+            18 => relative_pdf_url_parts(&v, origin == 2, proto, lnk).unwrap_or_default(),
+            19 => match preview_resource_code(&v) {
+                0 => "0".into(),
+                1 => "1".into(),
+                _ => "2".into(),
+            },
+            20 => link_scheme(&v).unwrap_or_default(),
+            21 => asset_destination(&v),
+            _ => "null".into(),
+        };
+    }
+    // The order `src/names/link.ts` sends.
     const ORIGINS: [Origin; 7] = [
         Origin::MdLink,
         Origin::MdEmbed,
@@ -1270,8 +1316,7 @@ pub fn local_target_json(
             && (url_type == 7
                 || tine_base::format::Format::from_path(page.as_str().as_ref()).is_org())
         {
-            return tine_core::local_target::icon_asset(&v, page, url_type == 8)
-                .unwrap_or_default();
+            return tine_names::link::icon_asset(&v, page, url_type == 8).unwrap_or_default();
         }
     }
     let url = match url_type {
@@ -1288,7 +1333,7 @@ pub fn local_target_json(
         Some(url) => Destination::Link { url },
         None => Destination::Text(&v),
     };
-    local_target(dest, origin).to_json()
+    classify(dest, origin).to_json()
 }
 
 /// Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.

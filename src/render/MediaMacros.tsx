@@ -9,6 +9,7 @@ import { mainWindow } from "../windowRealm";
 import { isQuickShareViewer } from "../publishedBackend";
 import { ShareMedia } from "../quickShare/ShareMedia";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../youtubeTimestamp";
+import { mediaHttpUrl } from "../names";
 
 interface YoutubeApi {
   Player: new (iframeId: string, options: { events?: { onReady?: () => void; onStateChange?: (event: { data: number }) => void } }) => YoutubePlayer;
@@ -70,16 +71,6 @@ export function youtubeTimestampMacroFor(target: Node): string | null {
   return `{{youtube-timestamp ${Math.max(0, Math.floor(seconds))}}}`;
 }
 
-function httpUrl(value: string): string | undefined {
-  if (!/^https?:\/\//i.test(value)) return undefined;
-  try {
-    const url = new URL(value);
-    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 // A {{video}} / {{youtube}} / {{vimeo}} / {{bilibili}} macro: embeds YouTube,
 // Vimeo or Bilibili as an iframe and direct media files as a <video>. Each of the
 // provider-named macros also accepts a bare id (e.g. `{{vimeo 12345}}`), matching
@@ -94,7 +85,7 @@ export function VideoMacro(props: { body: string }): JSX.Element {
     return { name, arg };
   };
   const url = () => parsed().arg;
-  const safeUrl = () => httpUrl(url());
+  const safeUrl = () => mediaHttpUrl(url());
   const embed = () => {
     const { name, arg } = parsed();
     // `?enablejsapi=1` matches OG (youtube.cljs:58) and enables timestamps.
@@ -184,7 +175,7 @@ export function VideoMacro(props: { body: string }): JSX.Element {
 // rendered as a link (no third-party script embedding).
 export function TweetMacro(props: { body: string }): JSX.Element {
   const url = () => props.body.replace(/^(tweet|twitter)\s*/i, "").trim();
-  const safeUrl = () => httpUrl(url());
+  const safeUrl = () => mediaHttpUrl(url());
   return (
     <Show when={safeUrl()} fallback={<span>🐦 {url()}</span>}>
       <ExternalLink class="external-link tweet-link" dest={safeUrl()!}>🐦 {url()}</ExternalLink>

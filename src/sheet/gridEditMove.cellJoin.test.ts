@@ -1,7 +1,7 @@
 // GH #874 count gate: deciding whether Backspace at the start of a grid cell's first child, or
 // Delete at the end of the cell's text, removes that child reads the cell block and the child
 // only, however many children the cell has, and asks no caret navigation (`gridNeighbour`,
-// `gridEntry`) or visible-order walk (`bodyNeighbor`).
+// `gridEntry`) or visible-order walk (`prevVisible` or `nextVisible`).
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const probe = vi.hoisted(() => ({ visited: new Set<string>(), walks: 0 }));
@@ -11,7 +11,8 @@ vi.mock("../document", async (importOriginal) => {
   return {
     ...actual,
     node: ((id: string) => { probe.visited.add(id); return actual.node(id); }) as typeof actual.node,
-    bodyNeighbor: ((...args: Parameters<typeof actual.bodyNeighbor>) => { probe.walks++; return actual.bodyNeighbor(...args); }) as typeof actual.bodyNeighbor,
+    prevVisible: (...args: Parameters<typeof actual.prevVisible>) => { probe.walks++; return actual.prevVisible(...args); },
+    nextVisible: (...args: Parameters<typeof actual.nextVisible>) => { probe.walks++; return actual.nextVisible(...args); },
   };
 });
 vi.mock("./gridNeighbour", async (importOriginal) => {

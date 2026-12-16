@@ -16,12 +16,11 @@ import { outlineMaxDepth, outlineDepth, type OutlineNode, BUILTIN_HIDE, hideKeys
 import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from "../../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
-import { depthOf, OutlineScope } from "../tree";
+import { depthOf, nextVisible, prevVisible, OutlineScope } from "../tree";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount, pushReferenceChangeNotice, pushToast } from "../../toasts";
 import { graphEpoch } from "../../graphSession";
 import { parserReady, removalRefs, soleBlockMacro } from "../../render/parse";
-import { bodyNeighbor } from "../bodyNavigation";
 import { outlineIdentityClaims, type PasteIdLookup } from "./paste";
 
 let referenceEditSeq = 0;
@@ -284,11 +283,7 @@ export function mergeWithPrev(
   editingSurface: string | null = null,
 ): boolean {
   if (!blockWritable(id)) return false;
-  // A navOnly display list (ref/query/embed group) is never a merge topology:
-  // merging into a rendered neighbour could weld unrelated subtrees that merely
-  // sit adjacent in the RESULT list. Fall back to page order.
-  if (scope?.navOnly) scope = null;
-  const prev = bodyNeighbor(id, -1, scope);
+  const prev = prevVisible(id, scope, "merge");
   if (prev === null) return false;
   return absorbInto(prev, id, editingSurface);
 }
@@ -302,9 +297,7 @@ export function mergeWithNext(
   editingSurface: string | null = null,
 ): boolean {
   if (!blockWritable(id)) return false;
-  // See mergeWithPrev: navOnly display lists are never a merge topology.
-  if (scope?.navOnly) scope = null;
-  const next = bodyNeighbor(id, 1, scope);
+  const next = nextVisible(id, scope, "merge");
   if (next === null) return false;
   return absorbInto(id, next, editingSurface);
 }

@@ -7,9 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseBlock } from "./render/parse";
-import { localTarget } from "./localTarget";
+import { anchorDecision, linkScheme, localTarget, previewResourceDecision, rememberableLinkScheme } from "./names";
 import { mediaKind } from "./media";
-import { anchorDecision, linkScheme, previewResourceDecision, rememberableLinkScheme } from "./linkSchemePolicy";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = (name: string) => readFileSync(path.join(root, name), "utf8");
@@ -18,14 +17,14 @@ describe("one local asset owner", () => {
   it("keeps raw requests and AssetName casts in the typed door", () => {
     const files = readdirSync(path.join(root, "src"), { recursive: true, encoding: "utf8" });
     for (const file of files) {
-      if (!/\.tsx?$/.test(file) || /\.test\.|\.d\.ts$|lsdoc_wasm_bytes/.test(file) || file === "localTarget.ts") continue;
+      if (!/\.tsx?$/.test(file) || /\.test\.|\.d\.ts$|lsdoc_wasm_bytes/.test(file) || file === "names/link.ts") continue;
       expect(source(path.join("src", file)), file).not.toMatch(/\blocal_target_json\b|\bas\s+AssetName\b/);
     }
   });
 
   it("leaves icon path interpretation to core and macro addresses to dispatch", () => {
     const pathRule = /\bdecodeURI(?:Component)?\b|\.pop\(|\.split\(["']\/|["'](?:file:|assets|png|jpe?g)["']|\.lastIndexOf\(["']\./;
-    for (const file of ["src/pageIconImage.ts", "src/render/PageIcon.tsx", "src/localTarget.ts"]) {
+    for (const file of ["src/pageIconImage.ts", "src/render/PageIcon.tsx", "src/names/link.ts"]) {
       expect(source(file), file).not.toMatch(pathRule);
     }
     const inline = source("src/render/inline.tsx");
@@ -38,7 +37,7 @@ describe("one local asset owner", () => {
 describe("one media classifier", () => {
   it("is media.ts; core keeps no media inventory and exports none", () => {
     expect(source("src/media.ts")).toMatch(/VIDEO_EXTS = \[/);
-    const owner = source("crates/tine-core/src/local_target.rs");
+    const owner = source("crates/tine-names/src/link/target.rs");
     for (const own of [/MEDIA_EXTS/, /fn media_kind/, /fn media_inventory/, /enum Media\b/]) expect(owner).not.toMatch(own);
     expect(source("crates/lsdoc-wasm/src/lib.rs")).not.toMatch(/media_inventory/);
   });
@@ -55,8 +54,8 @@ describe("one media classifier", () => {
 });
 
 describe("one scheme-route rule", () => {
-  it("linkSchemePolicy.ts parses no scheme and lists no route of its own", () => {
-    const policy = source("src/linkSchemePolicy.ts");
+  it("src/names/link.ts parses no scheme and lists no route of its own", () => {
+    const policy = source("src/names/link.ts");
     for (const own of [/["'](?:https?|mailto|data)["']/, /\\u0000/, /\.exec\(/, /\[a-z\]\):/]) {
       expect(policy).not.toMatch(own);
     }

@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
-it("I-12: visible preorder belongs to document/tree.ts visitVisible; find traversal to inpageFind.ts createLiveMatches", () => {
+it("I-12: visible preorder belongs to document/tree.ts collect; find traversal to inpageFind.ts createLiveMatches", () => {
   const tree = read("src/document/tree.ts");
-  expect(tree.match(/function visitVisible\(/g)).toHaveLength(1);
+  expect(tree.match(/function collect\(/g)).toHaveLength(1);
   expect(tree).not.toContain("const walk =");
-  expect(tree.match(/visitVisible\((?:p|page|scope)\.roots/g)).toHaveLength(3);
+  expect(tree.match(/collect\((?:page\.roots|page\(\)|outline\.roots|roots\b)/g)).toHaveLength(5);
   const find = read("src/inpageFind.ts");
   expect(find).not.toContain("const walk =");
   expect(find.match(/visit\(scope\.roots\)/g)).toHaveLength(1);

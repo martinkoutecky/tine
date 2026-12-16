@@ -1,11 +1,10 @@
 import type { JSX } from "solid-js";
 import { backend } from "../backend";
 import { openOutboundLink, outboundAnchorAttrs, reportLinkOpenFailure } from "./ExternalLink";
-import type { AnchorDecision } from "../linkSchemePolicy";
+import { filePathUrl, resolveFileTarget, type AnchorDecision, type FileLinkTarget } from "../names";
 import { bindingOwner } from "../owned";
 import { withFileConsent } from "../fileConsent";
 import { graphMeta } from "../graphSession";
-import { filePathUrl, resolvedFilePath, type FileLinkTarget } from "./relativeFileLink";
 import type { SpanDomAttrs } from "./spans";
 
 /** A graph-authored file path (GH #457). In-graph links keep the guarded graph
@@ -19,7 +18,7 @@ export function RelativeFileLink(props: {
   spanAttrs?: SpanDomAttrs;
   children: JSX.Element;
 }): JSX.Element {
-  const resolved = () => resolvedFilePath(props.target, graphMeta()?.root ?? "");
+  const resolved = () => resolveFileTarget(props.target, graphMeta()?.root ?? "");
   const activate = () => {
     const target = props.target;
     if (target.kind === "outside") {

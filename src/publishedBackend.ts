@@ -10,7 +10,6 @@ import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "./publishedPermalink";
 import { readBounded } from "./publishedSnapshot";
 import { loadQuickShare } from "./quickShare/quickShare";
-import { checkBrowserHandoff } from "./linkSchemePolicy";
 
 /** `<meta name="tine-published" content="snapshot.json">` in the exported shell. */
 export const PUBLISHED_META_NAME = "tine-published";
@@ -111,25 +110,6 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const graphRead: GraphRead = async (call, queryLocation) => (await load()).read(call, queryLocation);
 
-  /** `../assets/<name>` — or null when the authored name would leave the
-   *  export's own `assets/` folder. The rule is the static exporter's
-   *  (`AssetSink::asset_relative` in `publish.rs`), applied to the name after
-   *  its `assets/` prefix: a `?` query or `#` fragment is dropped, a remote
-   *  reference, a backslash, an absolute path, a leading `.` step or a `..`
-   *  step is refused, and empty and interior `.` steps collapse the way
-   *  `Path::components` collapses them — so every name the export copied is
-   *  answered under the path it was copied to, and nothing else is asked for.
-   *  A colon inside a file name (`x:y.png`, `data:plot.png`) is a name. */
-  const assetUrl = (name: string): string | null => {
-    const bare = name.split(/[?#]/)[0] ?? "";
-    if (bare.includes("://") || bare.includes("\\") || bare.startsWith("/")) return null;
-    const steps = bare.split("/").filter((segment) => segment !== "");
-    if (steps.length === 0 || steps[0] === "." || steps.includes("..")) return null;
-    const segments = steps.filter((segment) => segment !== ".");
-    if (segments.length === 0) return null;
-    return `../assets/${segments.map(encodeURIComponent).join("/")}`;
-  };
-
   const answered = {
     // ---- graph identity ----
     async loadGraph(): ReturnType<Backend["loadGraph"]> {
@@ -154,7 +134,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     // file and blanks a PDF or image with no cause. The live backend rejects the same way.
     async readAsset(name, maxBytes) {
       await load();
-      const url = assetUrl(name);
+      const { publishedAssetUrl } = await import("./names");
+      const url = publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       const response = await fetch(url);
       if (!response.ok) throw new Error(`asset ${name}: HTTP ${response.status}`);
@@ -162,16 +143,19 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     },
     async streamAsset(name) {
       await load();
-      const url = assetUrl(name);
+      const { publishedAssetUrl } = await import("./names");
+      const url = publishedAssetUrl(name);
       if (!url) throw new Error(`asset ${name}: not a file inside the published assets`);
       return url;
     },
     async openExternal(url, confirmedScheme?) {
-      checkBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
+      const { verifyBrowserHandoff } = await import("./names");
+      verifyBrowserHandoff(url, confirmedScheme, window.document?.baseURI ?? window.location.href);
       window.open(url, "_blank", "noopener");
     },
     async openAsset(name) {
-      const url = assetUrl(name);
+      const { publishedAssetUrl } = await import("./names");
+      const url = publishedAssetUrl(name);
       if (url) await answered.openExternal(url);
     },
     async writeText(text) {

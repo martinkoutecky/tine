@@ -9,11 +9,11 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::{format::Format, macro_names::is_query_macro_name};
-use tine_core::link_scheme::ExportUrl;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
 use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::{Corpus, CorpusPage};
+use tine_names::link::{AssetName, ExportUrl};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
@@ -265,30 +265,19 @@ impl PrintAssetBudget {
 }
 
 /// Read a local `assets/<file>` image referenced by an export `data-asset` path
-/// (e.g. `../assets/cat.png`) and return it as a self-contained `data:` URI, for
-/// the single-page print/PDF export. Returns `None` for a non-local URL (http/…),
-/// no graph, an unreadable/oversized file, an exhausted export budget, or a path
-/// that escapes `assets/`. The caller emits an inert omission marker rather than
-/// leaving a broken or network-capable image in the privileged export flow.
-fn inline_asset_uri(ctx: &Ctx, src: &str) -> Option<String> {
+/// through [`AssetName::from_export_attr`] and return it as a self-contained
+/// `data:` URI for single-page print/PDF export.
+fn inline_print_asset_data_uri(ctx: &Ctx, src: &str) -> Option<String> {
     let graph = ctx.graph?;
     let budget_cell = ctx.print_asset_budget?;
-    // Only local asset references inline; a remote/data URL is refused (None),
-    // and the caller then emits the omission marker.
-    if src.contains("://") || src.starts_with("data:") {
-        return None;
-    }
-    // Preserve the complete assets-relative identity, including PDF area-image
-    // subdirectories. The store validates traversal and symlinks after decoding.
-    let name = tine_core::asset_refs::percent_decode(
-        src.strip_prefix("../assets/")
-            .or_else(|| src.strip_prefix("assets/"))?,
-    );
+    let asset = AssetName::from_export_attr(src)?;
     let mut budget = budget_cell.borrow_mut();
     let admission_limit = budget.per_asset.min(budget.remaining);
-    let bytes = graph.read_asset_limited(&name, admission_limit).ok()?;
+    let bytes = graph
+        .read_asset_limited(asset.as_str(), admission_limit)
+        .ok()?;
     budget.remaining = budget.remaining.saturating_sub(bytes.len() as u64);
-    let mime = tine_base::media_mime::from_path(&name);
+    let mime = tine_base::media_mime::from_path(asset.as_str());
     let mime = if mime.starts_with("image/") {
         mime
     } else {
@@ -608,7 +597,7 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                 let alt = tag_attr(inner, "alt").map(unescape).unwrap_or_default();
                 let src = unescape(asset);
                 if ctx.inline_assets {
-                    if let Some(inlined) = inline_asset_uri(ctx, &src) {
+                    if let Some(inlined) = inline_print_asset_data_uri(ctx, &src) {
                         out.push_str(&format!(
                             "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
                             esc_attr(&inlined),

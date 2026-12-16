@@ -1,6 +1,13 @@
 import policy from "../../fixtures/html-sanitize-policy.json";
 import DOMPurify from "dompurify";
-import { deferAnchorHref, hasWebUrlPrefix, previewResourceDecision } from "../linkSchemePolicy";
+import {
+  DEFERRED_HREF,
+  anchorDecision,
+  anchorKeepsHref,
+  previewResourceDecision,
+  rawHtmlLocalImagePath,
+  webUrlPrefix,
+} from "../names";
 import { color_only_styles } from "./wasm/lsdoc_wasm.js";
 
 // The raw-HTML render policy — the single allowlist that both render surfaces
@@ -78,24 +85,17 @@ export function colorOnlyStyles(values: readonly string[]): string[] {
   return index.map((i) => kept[i]);
 }
 
-/** True if `src` is a local filesystem path (not a web / data / blob URL). */
-function isLocalSrc(src: string): boolean {
-  return /^(?:file:\/\/|\/(?!\/)|[a-zA-Z]:[\\/]|\\\\)/.test(src);
-}
-
-/** Normalize a local `<img>` `src` (possibly `file://…`, percent-encoded) to a
- *  filesystem path, or null if it isn't a local path. */
-export function localImagePath(src: string): string | null {
-  if (!isLocalSrc(src)) return null;
-  let p = src.replace(/^file:\/\//i, "");
-  try {
-    p = decodeURIComponent(p);
-  } catch {
-    /* leave as-is if it isn't valid percent-encoding */
-  }
-  // file:///C:/x → /C:/x → C:/x  (drop the leading slash before a drive letter)
-  if (/^\/[a-zA-Z]:[\\/]/.test(p)) p = p.slice(1);
-  return p;
+/** Keep, defer or drop a sanitized anchor's href according to the scheme policy. */
+function deferAnchorHref(anchor: Element): void {
+  const dest = anchor.getAttribute("href");
+  if (dest === null) return;
+  const decision = anchorDecision(dest);
+  if (anchorKeepsHref(decision)) return;
+  anchor.removeAttribute("href");
+  if (decision === "drop") return;
+  anchor.setAttribute(DEFERRED_HREF, dest);
+  anchor.setAttribute("role", "link");
+  anchor.setAttribute("tabindex", "0");
 }
 
 export interface HtmlIframe { src: string; width?: string; height?: string }
@@ -112,7 +112,7 @@ export function rawHtmlPresentation(text: string, allowIframe = false): HtmlPres
   root.innerHTML = text;
   const frame = allowIframe ? root.querySelector("iframe") : null;
   const src = frame?.getAttribute("src");
-  if (frame && src && hasWebUrlPrefix(src)) {
+  if (frame && src && webUrlPrefix(src)) {
     const dimension = (name: "width" | "height") => {
       const attr = frame.getAttribute(name)?.trim();
       const style = frame.style.getPropertyValue(name);
@@ -132,7 +132,7 @@ export function rawHtmlPresentation(text: string, allowIframe = false): HtmlPres
       const decision = previewResourceDecision(value);
       if (decision === "drop") element.removeAttribute(attr);
       if (decision === "local-candidate" && attr === "src" && element.localName === "img") {
-        const path = localImagePath(value);
+        const path = rawHtmlLocalImagePath(value);
         if (path !== null) paths.set(element, path);
       }
     }

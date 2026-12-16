@@ -97,8 +97,16 @@ it("I-4/I-12: edit only addressed content; imitate queryBuilder.ts edit and remo
   expect(query, "Query edits must retain untouched groups; queryBuilder.ts edit is the answerer (I-4/I-12)").not.toContain("normalize(");
   expect(query, "Query edits must not globally prune; imitate queryBuilder.ts removeAt (I-4)").not.toContain("children.map(prune)");
   expect(source("editor/htmlPaste.ts"), "Preserve Turndown code bytes; imitate htmlPaste.ts (I-4)").toContain("service.turndown(doc.body).trim()");
-  expect(source("favorites.ts"), "Preserve disk preambles; imitate favorites.ts writeArrangementPage (I-4)").toContain("disk?.pre_block ?? markerFor(format)");
+  expect(source("favorites.ts"), "Preserve disk preambles; imitate favorites.ts writeArrangementPage (I-4)").toContain("read.value?.pre_block ?? markerFor(format)");
   expect(source("sheet/restructure.ts"), "Keep group content unless represented; imitate restructure.ts flatten (I-4)").toContain("if (!group.retain) deleteBlock(group.id)");
+});
+
+it("automatic Favorites saves share one flat-list decision", () => {
+  const source = readFileSync(path.join(root, "src/favorites.ts"), "utf8");
+  const save = source.slice(source.indexOf("function persistArrangement("), source.indexOf("function writeFavoritesToConfig("));
+  expect(save.match(/carriesArrangement\(/g)).toHaveLength(1);
+  expect(save.match(/saveList\(/g)).toHaveLength(2);
+  expect(save.match(/backend\(\).setFavorites\(/g)).toHaveLength(2); // implicit list and first pointer
 });
 
 it("I-21: workspace resource ownership observes identity, not route replacement", () => {

@@ -1,5 +1,5 @@
 import { openPdf } from "../navigation";
-import type { AssetName } from "../localTarget";
+import type { AssetName } from "../names";
 import type { SpanDomAttrs } from "./spans";
 
 export function PdfAssetLink(props: { name: AssetName; fallback: string; page?: number; label?: string; spanAttrs?: SpanDomAttrs }) {

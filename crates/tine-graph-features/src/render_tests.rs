@@ -378,7 +378,7 @@ mod tests {
             ("../assets/paper/space%20name.png", "c3BhY2U="),
         ] {
             assert_eq!(
-                inline_asset_uri(&ctx, src),
+                inline_print_asset_data_uri(&ctx, src),
                 Some(format!("data:image/png;base64,{expected}")),
                 "{src}"
             );
@@ -389,7 +389,7 @@ mod tests {
             "https://example.com/assets/scan.png",
             "data:image/png;base64,eA==",
         ] {
-            assert_eq!(inline_asset_uri(&ctx, src), None, "{src}");
+            assert_eq!(inline_print_asset_data_uri(&ctx, src), None, "{src}");
         }
         store.close();
     }
@@ -423,10 +423,10 @@ mod tests {
             current_page: None,
         };
 
-        assert!(inline_asset_uri(&cumulative_ctx, "../assets/one.png").is_some());
+        assert!(inline_print_asset_data_uri(&cumulative_ctx, "../assets/one.png").is_some());
         assert_eq!(cumulative.borrow().remaining, 3);
         assert!(
-            inline_asset_uri(&cumulative_ctx, "../assets/two.png").is_none(),
+            inline_print_asset_data_uri(&cumulative_ctx, "../assets/two.png").is_none(),
             "the second valid file must not cross the shared export ceiling"
         );
         assert_eq!(
@@ -444,7 +444,7 @@ mod tests {
             ..cumulative_ctx
         };
         assert!(
-            inline_asset_uri(&per_file_ctx, "../assets/large.png").is_none(),
+            inline_print_asset_data_uri(&per_file_ctx, "../assets/large.png").is_none(),
             "one oversized file must be rejected before it is returned"
         );
         assert_eq!(per_file.borrow().remaining, 20);

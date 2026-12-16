@@ -539,17 +539,22 @@ fn target_sites(
         }
         RewriteTarget::FileLink(range) => {
             // The stem of the path's last component names a page through
-            // the file-name codec.
-            let Some(stem) = raw
+            // the file-name codec (`tine_names::link::file_reference`).
+            let Some(fref) = raw
                 .get(range.clone())
-                .and_then(crate::model::org_file_link_stem)
+                .and_then(|slice| tine_names::link::file_reference(slice, r.names))
             else {
                 return;
             };
-            let at = range.start + stem.start..range.start + stem.end;
+            let stem_range = fref.stem_range();
+            let at = range.start + stem_range.start..range.start + stem_range.end;
             let stem = &raw[at.clone()];
-            let name = tine_names::decode_page_name(stem, r.names);
-            let mut s = site(SiteKind::OrgFile, stem, 0..stem.len(), Some(&name));
+            let mut s = site(
+                SiteKind::OrgFile,
+                stem,
+                0..stem.len(),
+                Some(fref.page_name()),
+            );
             s.file_link = Some(Arc::from(&raw[range]));
             out.push((at, s));
         }

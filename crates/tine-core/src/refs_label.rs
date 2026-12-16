@@ -100,9 +100,9 @@ pub(crate) fn file_stem_spelling(
     to: &str,
     names: tine_config::FileNameFormat,
 ) -> Option<String> {
-    let run = crate::model::org_file_link_stem(node)?;
-    let spelling = tine_names::encode_page_name(to, names);
-    let candidate = format!("{}{}{}", &node[..run.start], spelling, &node[run.end..]);
+    let fref = tine_names::link::file_reference(node, names)?;
+    let spelling = fref.encode_replacement(to, names);
+    let candidate = fref.replace_stem(node, &spelling);
     let reading = |text: &str| {
         let mut block = tine_text::doc::DocBlock::new(text);
         block.set_org(true);
@@ -126,8 +126,8 @@ pub(crate) fn file_stem_spelling(
             tine_text::reference_evidence::RewriteTarget::FileLink(range)
                 if range == (0..candidate.len()) =>
             {
-                crate::model::org_file_link_stem(&candidate)
-                    .is_some_and(|stem| tine_names::decode_page_name(&candidate[stem], names) == to)
+                tine_names::link::file_reference(&candidate, names)
+                    .is_some_and(|fref| fref.page_name() == to)
             }
             _ => false,
         })
