@@ -1173,6 +1173,16 @@ pub fn format_journal_date(year: i32, month: u32, day: u32, pattern: &str) -> St
     })
 }
 
+/// Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
+#[wasm_bindgen]
+pub fn query_suffix_json(raw: &str, is_org: bool, base: usize) -> String {
+    let Some(inline) = bound::parse_inline_bounded(raw, if is_org { "org" } else { "md" }) else {
+        return "null".into();
+    };
+    let paragraph = lsdoc::ast::Block::Paragraph { inline, span: None };
+    lsdoc::blocks_to_json_mapped(&[paragraph], &|at| base + at).unwrap()
+}
+
 /// Inline-only parsing for property values: bounded by the same shared native
 /// tree admission. O(value bytes); null refuses excessive depth, no I/O.
 #[wasm_bindgen]
