@@ -16,6 +16,6 @@ export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMac
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 export { noteQueryInput } from "./querySubscription";
 export { nextResultIndex } from "./resultNavigation";
-export { type SidebarQuery, sameSidebarQuery, sidebarQueryKey, validSidebarQuery } from "./sidebarQuery";
+export { type SidebarQuery, sameSidebarQuery, validSidebarQuery } from "./sidebarQuery";
 export { type QueryRoutePatch, applyQueryRoutePatch, normalizeQueryPresentation } from "./queryRoutePatch";
 export { resultDrafts, retainResultDraft } from "./queryResultDrafts";
