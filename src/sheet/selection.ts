@@ -118,6 +118,7 @@ function inferUniqueMountedSurface(gridId: string): string | undefined {
 export type { SheetPoint, SheetRect };
 
 export interface SheetViewAdapter {
+  reveal?: (sel: SheetSel) => void;
   bounds: () => { rows: number; cols: number };
   blockIdAt?: (row: number, col: number, rowId?: string, columnId?: string) => string | null;
   rowIdAt?: (row: number, col?: number) => string | null;
@@ -133,7 +134,6 @@ const [aggregateFooterPins, writeAggregateFooterPins] = createRoot(() => createS
 const [emptyTagColumns, writeEmptyTagColumns] = createRoot(() => createStore<Record<string, readonly string[] | undefined>>(Object.create(null)));
 const lastByGrid = new Map<string, { row: number; col: number }>();
 const adapters = new Map<string, SheetViewAdapter>();
-const visibilityHooks = new Map<string, (sel: SheetSel) => void>();
 const instanceKey = (gridId: string, surfaceId?: string) => `${surfaceId ?? ""}\0${gridId}`;
 
 export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapter, surfaceId?: string): () => void {
@@ -141,14 +141,6 @@ export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapt
   adapters.set(key, adapter);
   return () => {
     if (adapters.get(key) === adapter) adapters.delete(key);
-  };
-}
-
-export function registerSheetVisibilityHook(gridId: string, hook: (sel: SheetSel) => void, surfaceId?: string): () => void {
-  const key = instanceKey(gridId, surfaceId);
-  visibilityHooks.set(key, hook);
-  return () => {
-    if (visibilityHooks.get(key) === hook) visibilityHooks.delete(key);
   };
 }
 
@@ -270,7 +262,7 @@ function rememberSelection(sel: SheetSel): void {
 export function setCellSel(sel: SheetSelInput | null): void {
   if (sel) {
     const normalized = normalizeSel(sel);
-    visibilityHooks.get(instanceKey(normalized.gridId, normalized.surfaceId))?.(normalized);
+    adapters.get(instanceKey(normalized.gridId, normalized.surfaceId))?.reveal?.(normalized);
     rememberSelection(normalized);
     selectCells(normalized);
     return;
@@ -506,16 +498,9 @@ export function selectCellAfterEdit(sel: SheetCellCtx): void {
 // The direction vocabulary IS the shared nav protocol's (ADR 0034).
 type CellDirection = NavDirection;
 
-function flowOutVertical(sel: { gridId: string; surfaceId?: string }, dir: "up" | "down"): boolean {
+function exitSheet(sel: SheetSel, neighbour?: (id: string) => string | null): boolean {
   clearCellSelection();
-  const target = dir === "up" ? prevVisible(sel.gridId) : nextVisible(sel.gridId);
-  selectBlock(target ?? sel.gridId, null, sel.surfaceId);
-  return true;
-}
-
-function exitLeft(sel: { gridId: string; surfaceId?: string }): boolean {
-  clearCellSelection();
-  selectBlock(sel.gridId, null, sel.surfaceId);
+  selectBlock(neighbour?.(sel.gridId) ?? sel.gridId, null, sel.surfaceId);
   return true;
 }
 
@@ -575,15 +560,15 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
   if (bounds.rows <= 0 || bounds.cols <= 0) return false;
   if (hasAdapter(sel.gridId, sel.surfaceId) && !blockIsGridView(sel.gridId)) {
     if (dir === "up") {
-      if (sel.row <= 0) return flowOutVertical(sel, "up");
+      if (sel.row <= 0) return exitSheet(sel, prevVisible);
       return setClampedCell(sel.gridId, sel.row - 1, sel.col, sel.surfaceId);
     }
     if (dir === "down") {
-      if (sel.row >= bounds.rows - 1) return flowOutVertical(sel, "down");
+      if (sel.row >= bounds.rows - 1) return exitSheet(sel, nextVisible);
       return setClampedCell(sel.gridId, sel.row + 1, sel.col, sel.surfaceId);
     }
     if (dir === "left") {
-      if (sel.col <= 0) return exitLeft(sel);
+      if (sel.col <= 0) return exitSheet(sel);
       return setClampedCell(sel.gridId, sel.row, sel.col - 1, sel.surfaceId);
     }
     if (sel.col >= bounds.cols - 1) return true;
@@ -595,7 +580,7 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
       setCellSel(rowSeamSel(sel.gridId, sel.row, sel.col, sel.surfaceId));
       return true;
     }
-    if (sel.row <= 0) return flowOutVertical(sel, "up");
+    if (sel.row <= 0) return exitSheet(sel, prevVisible);
     setCellSel({ ...sel, row: sel.row - 1 });
     return true;
   }
@@ -604,7 +589,7 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
       setCellSel(rowSeamSel(sel.gridId, sel.row + 1, sel.col, sel.surfaceId));
       return true;
     }
-    if (sel.row >= bounds.rows - 1) return flowOutVertical(sel, "down");
+    if (sel.row >= bounds.rows - 1) return exitSheet(sel, nextVisible);
     setCellSel({ ...sel, row: sel.row + 1 });
     return true;
   }
@@ -613,7 +598,7 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
       setCellSel(colSeamSel(sel.gridId, sel.col, sel.row, sel.surfaceId));
       return true;
     }
-    if (sel.col <= 0) return exitLeft(sel);
+    if (sel.col <= 0) return exitSheet(sel);
     setCellSel({ ...sel, col: sel.col - 1 });
     return true;
   }
@@ -841,13 +826,10 @@ function nearestAfterColumnDelete(gridId: string, row: number, deletedCol: numbe
   } as CellSel, surfaceId);
 }
 
-function reselectAfterRemoval(gridId: string, row: number, col: number, surfaceId?: string): void {
-  const next = clampCell(gridId, { row, col }, surfaceId);
-  if (next) setCellSel(next);
-  else {
-    clearCellSelection();
-    selectBlock(gridId, null, surfaceId);
-  }
+function reselectAfterRemoval(sel: SheetSel, next: CellSel | null): boolean {
+  if (!next) return exitSheet(sel);
+  setCellSel(next);
+  return true;
 }
 
 // Backspace/Delete on a cell selection. An explicit range that spans a full
@@ -864,13 +846,11 @@ function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
     const fullCols = rect.top === 0 && rect.bottom === bounds.rows - 1;
     if (fullRows) {
       deleteRows(sel.gridId, rect.top, rect.bottom);
-      reselectAfterRemoval(sel.gridId, rect.top, 0, sel.surfaceId);
-      return true;
+      return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: rect.top, col: 0 }, sel.surfaceId));
     }
     if (fullCols) {
       deleteColumns(sel.gridId, rect.left, rect.right);
-      reselectAfterRemoval(sel.gridId, 0, rect.left, sel.surfaceId);
-      return true;
+      return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: 0, col: rect.left }, sel.surfaceId));
     }
   }
   return clearSheetSelection(sel);
@@ -882,12 +862,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
     if (row < 0 || row >= rowsForGrid(sel.gridId).length) return true;
     deleteRow(sel.gridId, row);
     const next = nearestAfterRowDelete(sel.gridId, row, sel.anchor.col, sel.surfaceId);
-    if (next) setCellSel(next);
-    else {
-      clearCellSelection();
-      selectBlock(sel.gridId, null, sel.surfaceId);
-    }
-    return true;
+    return reselectAfterRemoval(sel, next);
   }
 
   const col = side === "before" ? sel.at - 1 : sel.at;
@@ -895,12 +870,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
   if (col < 0 || col >= bounds.cols) return true;
   deleteColumn(sel.gridId, col);
   const next = nearestAfterColumnDelete(sel.gridId, sel.anchor.row, col, sel.surfaceId);
-  if (next) setCellSel(next);
-  else {
-    clearCellSelection();
-    selectBlock(sel.gridId, null, sel.surfaceId);
-  }
-  return true;
+  return reselectAfterRemoval(sel, next);
 }
 
 export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
@@ -979,9 +949,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
         setCellSel(outer);
         return true;
       }
-      clearCellSelection();
-      selectBlock(sel.gridId, null, sel.surfaceId);
-      return true;
+      return exitSheet(sel);
     }
     case "extend":
       return extendCellRange(sel, intent.dir);

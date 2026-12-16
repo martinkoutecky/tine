@@ -20,7 +20,6 @@ import {
   colSeamSel,
   growSheetEdge,
   rowSeamSel,
-  registerSheetVisibilityHook,
   registerSheetViewAdapter,
   setCellSel,
   startCellEditing,
@@ -323,7 +322,6 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     if (sel) ensureSelectionVisible(sel);
   });
 
-  onCleanup(registerSheetVisibilityHook(props.id, ensureSelectionVisible, surfaceId));
   onCleanup(registerFindSheet(() => gridRef, (id) => {
     const rowId = sheetFindChild(id, props.id);
     if (!rowId) return;
@@ -332,6 +330,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     if (row >= 0 && col >= 0) ensureSelectionVisible({ kind: "cell", gridId: props.id, surfaceId, row, col });
   }));
   onCleanup(registerSheetViewAdapter(props.id, {
+    reveal: ensureSelectionVisible,
     bounds: () => ({ rows: rowIds().length, cols: rowIds().length ? fullColumnCount() : 0 }),
     blockIdAt: (row, col) => blockChildren(rowIds()[row] ?? "")[col] ?? null,
   }, surfaceId));

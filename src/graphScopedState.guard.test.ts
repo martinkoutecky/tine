@@ -282,7 +282,6 @@ const LEGACY_COLLECTIONS = new Set([
   "src/sheet/queryHydration.ts#pageHydrations",
   "src/sheet/queryHydration.ts#hydrationClaims",
   "src/sheet/selection.ts#adapters",
-  "src/sheet/selection.ts#visibilityHooks",
   "src/slowBackend.ts#inFlight",
   "src/transientLayers.ts#layers",
   "src/themes/manager.ts#[revokedThemeVersions, setRevokedThemeVersions]",

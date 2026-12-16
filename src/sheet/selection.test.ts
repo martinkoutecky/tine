@@ -11,6 +11,7 @@ import {
   extendCellSelectionTo,
   handleCellSelectionKey,
   lastCellFor,
+  registerSheetViewAdapter,
   resetCellSelectionForTests,
   rowSeamSel,
   setCellSel,
@@ -379,6 +380,29 @@ describe("cell selection state", () => {
     press("Escape");
     expect(cellSel()).toBeNull();
     expect(isSelected("outer")).toBe(true);
+  });
+
+  it("only the current adapter can reveal a column seam before removal", ({ onTestFinished }) => {
+    loadNestedGrid();
+    const seam = colSeamSel("host", 0, 0, "main");
+    const bounds = () => doc.byId["inner-row"].children.length ? { rows: 1, cols: 1 } : { rows: 0, cols: 0 };
+    const revealed: string[] = [];
+    onTestFinished(registerSheetViewAdapter("host", {
+      bounds,
+      reveal: sel => revealed.push(sel.kind),
+    }, "main"));
+    setCellSel(seam);
+    expect(revealed).toEqual(["col-seam"]);
+
+    // C2723: a synthetic same-key adapter without reveal replaces the immediate callback too.
+    onTestFinished(registerSheetViewAdapter("host", { bounds }, "main"));
+    setCellSel(seam);
+    expect(revealed).toEqual(["col-seam"]);
+    press("Delete");
+    expect(doc.byId["inner-row"].children).toEqual([]);
+    expect(cellSel()).toBeNull();
+    expect(outlinedGridSelectionId()).toBe("host");
+    expect(isSelected("host")).toBe(false); // The nested grid has no root in page order.
   });
 
   it("Escape from nested grid seams walks up to the containing outer cell", () => {
