@@ -28,7 +28,7 @@ import { inspectBeginQuery } from "./beginQuery";
 import { readOr } from "../resourceRead";
 import "./codeBlock.css";
 import { QueryMacro } from "../query/QueryMacro";
-import { hasQueryMacroCandidate, queryMacroRenderExtents, queryMacroRenderRun } from "./queryMacroRender";
+import { hasQueryMacroCandidate, queryItems } from "./queryItems";
 import { PeekContext } from "./PeekPopup";
 import { CodeLanguage } from "./CodeLanguage";
 
@@ -467,10 +467,10 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
     const flows = blocks as Extract<AstBlock, { kind: "paragraph" | "bullet" | "heading" }>[];
     const candidates = flows.map(flow => hasQueryMacroCandidate(flow.inline));
     if (!candidates.some(Boolean)) return undefined;
-    const extents = queryMacroRenderExtents(props.raw);
+    const items = queryItems(props.raw, format);
     const runs = blocks.map((block, index) => {
       const flow = block as Extract<AstBlock, { kind: "paragraph" | "bullet" | "heading" }>;
-      return { entries: candidates[index] ? queryMacroRenderRun(flow.inline, props.raw, format, extents)
+      return { entries: candidates[index] ? items(flow.inline)
         : flow.inline.map(inline => ({ inline, extent: undefined })), span: flow.span,
         heading: flow.kind === "heading" ? flow.size && flow.size >= 1 && flow.size <= 6 ? flow.size : undefined
           : index === 0 ? props.headingLevel : undefined };

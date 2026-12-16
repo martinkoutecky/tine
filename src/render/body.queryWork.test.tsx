@@ -3,32 +3,46 @@ import { render } from "solid-js/web";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
 import * as extents from "../text/queryMacro";
-import * as reconciliation from "./queryMacroRender";
+import * as reconciliation from "./queryItems";
+import * as wasm from "./wasm/lsdoc_wasm.js";
 
 vi.mock("../query/QueryMacro", () => ({ QueryMacro: () => <span>Query fixture</span> }));
 beforeAll(initParser);
 afterEach(() => vi.restoreAllMocks());
+function observeRuns() {
+  const bind = reconciliation.queryItems;
+  const consumed = vi.fn((items: ReturnType<typeof bind>, nodes: Parameters<typeof items>[0]) => items(nodes));
+  vi.spyOn(reconciliation, "queryItems").mockImplementation((raw, format) => {
+    const items = bind(raw, format);
+    return nodes => consumed(items, nodes);
+  });
+  return consumed;
+}
 it("does no query scanning or reconciliation for 1000 ordinary headings with an unknown macro", () => {
   const scan = vi.spyOn(extents, "queryMacroExtents");
-  const reconcile = vi.spyOn(reconciliation, "queryMacroRenderRun");
+  const reconcile = observeRuns();
+  const native = vi.spyOn(wasm, "query_macro_extents_json");
   const raw = ["Introduction {{unknown x}}", ...Array.from({ length: 1000 }, (_, n) => `## Paragraph ${n} with some ordinary prose.`)].join("\n");
   const root = document.createElement("div");
   const dispose = render(() => <AstBody raw={raw} />, root);
   try {
     expect(root.textContent).toContain("Paragraph 999");
     expect(scan.mock.calls.length).toBe(0);
+    expect(native).not.toHaveBeenCalled();
     expect(reconcile.mock.calls.length).toBe(0);
   } finally { dispose(); }
 });
 it("scans a raw value once and reconciles only parser-confirmed query flows", () => {
   const scan = vi.spyOn(extents, "queryMacroExtents");
-  const reconcile = vi.spyOn(reconciliation, "queryMacroRenderRun");
+  const reconcile = observeRuns();
+  const native = vi.spyOn(wasm, "query_macro_extents_json");
   const raw = ['{{query (task TODO) {:title "One"}}}', ...Array.from({ length: 1000 }, (_, n) => `## Paragraph ${n} with some ordinary prose.`), '## {{query (task DONE) {:title "Two"}}}'].join("\n");
   const root = document.createElement("div");
   const dispose = render(() => <AstBody raw={raw} />, root);
   try {
     expect(root.textContent?.split("Query fixture")).toHaveLength(3);
     expect(scan.mock.calls.length).toBe(1);
+    expect(native).toHaveBeenCalledExactlyOnceWith(raw);
     expect(reconcile.mock.calls.length).toBe(2);
   } finally { dispose(); }
 });

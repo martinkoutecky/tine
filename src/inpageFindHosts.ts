@@ -4,7 +4,7 @@ import { parseBody } from "./render/facets";
 import { isQuarantined, parserReady } from "./render/parse";
 import { isQueryMacroName } from "./text";
 import { inspectBeginQuery } from "./render/beginQuery";
-import { hasQueryMacroCandidate, queryMacroRenderExtents, queryMacroRenderRun } from "./render/queryMacroRender";
+import { hasQueryMacroCandidate, queryItems } from "./render/queryItems";
 import type { Block, Format, Inline, ListItem } from "./render/ast";
 
 /** Parser-owned macro membership, including hosts whose outline window has
@@ -17,10 +17,10 @@ export function countFindHosts(raw: string, format: Format): number {
   const ast = parseBody(raw, format);
   if (isQuarantined(ast)) return 0;
   let count = 0;
-  let extents: ReturnType<typeof queryMacroRenderExtents> | undefined;
+  let items: ReturnType<typeof queryItems> | undefined;
   const inlines = (values: Inline[]) => {
     const accepted = hasQueryMacroCandidate(values)
-      ? queryMacroRenderRun(values, raw, format, extents ??= queryMacroRenderExtents(raw)).map(entry => entry.inline) : values;
+      ? (items ??= queryItems(raw, format))(values).map(entry => entry.inline) : values;
     for (const value of accepted) {
       if (value.k === "macro" && (value.name.toLowerCase() === "embed" || isQueryMacroName(value.name))) count++;
       else if ("children" in value) inlines(value.children);
