@@ -3,8 +3,8 @@
 
 use std::fs;
 
-use super::{collect_with_revs, stamp, Core, RestoreBaseline, WatchHandle};
-use crate::store::{journal_ids_from_entries, ChangeKind, LoadStatus, Origin};
+use super::{byte_change, collect_with_revs, stamp, Core, RestoreBaseline, WatchHandle};
+use crate::store::{journal_ids_from_entries, LoadStatus, Origin};
 
 fn collect_restore(core: &Core) -> RestoreBaseline {
     let mut files = collect_with_revs(&core.graph.root, &core.graph.current_config());
@@ -33,10 +33,7 @@ fn collect_restore(core: &Core) -> RestoreBaseline {
             }
         }
     }
-    let config = core.graph.root.join("logseq/config.edn");
-    if let Some(value) = stamp(&config) {
-        files.insert(config, value);
-    }
+    files.extend(core.config_entry());
     files
 }
 
@@ -53,27 +50,15 @@ impl WatchHandle {
         let mut files = Vec::new();
         let mut config_changed = false;
         for path in paths {
-            let old = before.get(&path);
-            let new = now.get(&path);
-            if old.and_then(|value| value.rev.as_ref()) == new.and_then(|value| value.rev.as_ref())
-            {
+            let Some((kind, rev)) = byte_change(before.get(&path), now.get(&path)) else {
                 continue;
-            }
-            let kind = match (old, new) {
-                (None, Some(_)) => ChangeKind::Created,
-                (Some(_), None) => ChangeKind::Removed,
-                _ => ChangeKind::Modified,
             };
-            if path == self.core.graph.root.join("logseq/config.edn") {
-                config_changed = true;
-                let _ = self.core.read_config(&path);
-                *self.core.config_stamp.lock().unwrap() = stamp(&path);
-            }
+            config_changed |= self.core.restore_config(&path);
             if let Some(id) = self.core.file_id(&path) {
                 if id.as_str().starts_with("assets/") {
                     self.core.assets.note_own(&path);
                 }
-                files.push((id, kind, new.and_then(|value| value.rev.clone())));
+                files.push((id, kind, rev));
             }
         }
         let observed = tine_base::clock::system_now();

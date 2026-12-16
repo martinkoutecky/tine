@@ -41,25 +41,10 @@ impl Core {
             }
             _ => {}
         }
-        let mut current = stamp(&path);
-        // A file that vanished or failed to read between its metadata and its
-        // bytes (an editor's save-by-rename): look again before calling it gone.
-        if (current.is_none() && previous.is_some())
-            || current.as_ref().is_some_and(|value| value.rev.is_none())
-        {
-            current = stamp(&path);
-        }
-        let rev = current.as_ref().and_then(|value| value.rev.clone());
-        if previous.as_ref().and_then(|value| value.rev.as_ref()) == rev.as_ref() {
-            *previous = current;
-            return;
-        }
-        let kind = match (previous.as_ref(), current.as_ref()) {
-            (None, Some(_)) => ChangeKind::Created,
-            (Some(_), None) => ChangeKind::Removed,
-            _ => ChangeKind::Modified,
-        };
+        let current = checked_stamp(&path, previous.as_ref());
+        let delta = byte_change(previous.as_ref(), current.as_ref());
         *previous = current;
+        let Some((kind, rev)) = delta else { return };
         drop(previous);
         self.changes.publish_watched(
             Origin::External,
