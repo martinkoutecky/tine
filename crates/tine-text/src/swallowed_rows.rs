@@ -28,7 +28,7 @@ pub(crate) fn add_regions(raw: &str, blocks: &[Block], at: Positions, out: &mut 
     }
     out.property_regions.push(region);
     out.properties.extend(found);
-    out.properties.sort_by_key(|p| p.line.0);
+    crate::block_regions::sort_by_start(&mut out.properties, |p| p.line.0);
 }
 
 /// Hidden metadata claimed after a final quote, including Tine's per-block author.

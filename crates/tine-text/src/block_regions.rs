@@ -29,6 +29,14 @@ pub use fold::FoldState;
 pub use scan::{top_level_render_planning, RenderPlanning};
 use scan::{visit_blocks, PlanningScan};
 
+/// Keep ties in encounter order. Ordered rows need no allocation. Otherwise
+/// all row types share the sort of (start, original index) pairs in wasm.
+pub(crate) fn sort_by_start<T>(rows: &mut [T], key: impl Fn(&T) -> usize) {
+    if !rows.is_sorted_by_key(&key) {
+        rows.sort_by_cached_key(key);
+    }
+}
+
 /// Validate the content of an already native-owned physical drawer marker.
 /// Matching uses mldoc's exact indentation alphabet; this does not establish
 /// ownership. The caller removes one physical terminator. O(line bytes).
@@ -539,7 +547,7 @@ fn mapped_regions(
     if let Some(positions) = positions.filter(|_| !is_org) {
         crate::swallowed_rows::add_regions(raw, blocks, positions, &mut result);
     }
-    result.literals.sort_by_key(|r| r.0);
+    sort_by_start(&mut result.literals, |r| r.0);
     let mut merged: Vec<Range> = Vec::new();
     for r in result.literals.drain(..) {
         if let Some(last) = merged.last_mut().filter(|last| r.0 <= last.1) {
@@ -549,7 +557,7 @@ fn mapped_regions(
         }
     }
     result.literals = merged;
-    result.literal_blocks.sort_by_key(|b| b.range.0);
+    sort_by_start(&mut result.literal_blocks, |b| b.range.0);
     if !document {
         result.open_fence = open_fence(raw, &result.literals).map(Box::new);
     }
@@ -690,7 +698,7 @@ pub(super) fn at_head(raw: &str, head: usize, start: usize) -> bool {
     start == 0 || raw.get(start..head).is_some_and(|s| s.chars().all(lead))
 }
 pub(crate) fn splice(raw: &str, mut edits: Vec<(Range, String)>) -> String {
-    edits.sort_by_key(|(r, _)| r.0);
+    sort_by_start(&mut edits, |(r, _)| r.0);
     let mut merged: Vec<(Range, String)> = Vec::new();
     for (r, text) in edits {
         if let Some((previous, replacement)) = merged.last_mut() {
@@ -772,12 +780,13 @@ impl BlockRegions {
         self.literals.iter().any(|r| r.contains(at))
     }
     fn hoist_planning(&self, raw: &str, org: bool, after: &str) -> String {
-        let mut entries: Vec<&Planning> = self
-            .planning
-            .iter()
-            .filter(|p| p.kind != "Closed")
+        let open = self.planning.iter().filter(|p| p.kind != "Closed");
+        let scheduled = |p: &&Planning| p.kind == "Scheduled";
+        let entries: Vec<_> = open
+            .clone()
+            .filter(scheduled)
+            .chain(open.filter(|p| !scheduled(p)))
             .collect();
-        entries.sort_by_key(|p| if p.kind == "Scheduled" { 0 } else { 1 });
         let at = self.title_end(raw, org);
         if entries.is_empty() || entries.iter().any(|p| p.line.0 < at) {
             return raw.to_string();
@@ -1411,6 +1420,39 @@ pub fn edit(raw: &str, org: bool, request: Edit) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::block_text::LEAD_SCANS;
+
+    #[test]
+    fn start_order_preserves_row_identity_on_ties() {
+        for starts in [
+            vec![],
+            vec![usize::MAX],
+            vec![0, 1, 1, usize::MAX],
+            (0..256).rev().collect(),
+            vec![7; 256],
+            (0..256).map(|i| i % 2).collect(),
+            (0..65_536).map(|i| i * 37 % 251).collect(),
+        ] {
+            let mut rows: Vec<_> = starts.into_iter().enumerate().collect();
+            let mut expected = rows.clone();
+            expected.sort_by_key(|&(_, start)| start);
+            sort_by_start(&mut rows, |&(_, start)| start);
+            assert_eq!(rows, expected);
+        }
+    }
+
+    #[test]
+    fn normalization_keeps_encounter_order_within_each_planning_kind() {
+        let d1 = "DEADLINE: <2026-03-01 Sun>";
+        let s1 = "SCHEDULED: <2026-03-02 Mon>";
+        let d2 = "DEADLINE: <2026-03-03 Tue>";
+        let s2 = "SCHEDULED: <2026-03-04 Wed>";
+        let closed = "CLOSED: [2026-03-05 Thu]";
+        let raw = format!("TODO A\nbody\n{d2}\n{s2}\n{closed}\n{d1}\n{s1}");
+        assert_eq!(
+            edit(&raw, false, Edit::NormalizePlanning).unwrap(),
+            format!("TODO A\n{s2}\n{s1}\n{d2}\n{d1}\nbody\n{closed}")
+        );
+    }
 
     #[test]
     fn title_placement_measures_padding_once() {

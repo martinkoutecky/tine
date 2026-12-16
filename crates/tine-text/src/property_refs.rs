@@ -128,7 +128,7 @@ pub fn read(value: &str, is_org: bool, grammar: Grammar) -> Reading {
     if string && skipped.is_some() {
         reader.references(&nodes, &mut out);
     }
-    out.sort_by_key(|m| m.token.start);
+    crate::block_regions::sort_by_start(&mut out, |m| m.token.start);
     let shift = |r: &mut Range<usize>| *r = r.start + lead..r.end + lead;
     for member in &mut out {
         shift(&mut member.token);
@@ -206,7 +206,7 @@ fn place_in_macros(nodes: &[Inline], out: &mut [Member]) {
         Within::Embed(r) | Within::Macro(r) => r.clone(),
         Within::Value => 0..0,
     };
-    macros.sort_by_key(|w| range(w).start);
+    crate::block_regions::sort_by_start(&mut macros, |w| range(w).start);
     let mut macros = macros.into_iter().peekable();
     for member in out {
         let t = &member.token;
