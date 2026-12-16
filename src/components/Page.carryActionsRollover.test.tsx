@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore, type FeedPage } from "../document";
-import { currentDayKey, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
+import { journalClock, journalTitle, localDayKey, setCurrentDayKeyForTest } from "../journal";
 import { CarryActions } from "./Page";
 
 afterEach(() => {
@@ -12,7 +12,7 @@ afterEach(() => {
 
 it("swaps a mounted journal's carry buttons when the local day changes", () => {
   const name = journalTitle(new Date());
-  const day = currentDayKey();
+  const day = journalClock.shown();
   const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
   const host = document.createElement("div");
   document.body.append(host);
@@ -24,4 +24,14 @@ it("swaps a mounted journal's carry buttons when the local day changes", () => {
     expect(localDayKey()).toBe(today);
     expect(host.textContent).toContain("Carry unfinished tasks → today");
   } finally { dispose(); }
+});
+
+it("uses the supplied ordinal even when the displayed name says otherwise", () => {
+  const name = journalTitle(new Date(2026, 10, 9));
+  setCurrentDayKeyForTest(20261109);
+  expect(journalClock.isToday({ kind: "journal", name, day: 20261110 })).toBe(false);
+  expect(journalClock.isToday({ kind: "page", name: "Other", day: 20261109 })).toBe(true);
+  expect(journalClock.isToday({ kind: "journal", name })).toBe(true);
+  expect(journalClock.isToday({ kind: "page", name })).toBe(false);
+  expect(journalClock.isToday({ kind: "journal", name: name + " " })).toBe(false);
 });

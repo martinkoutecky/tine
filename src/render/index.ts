@@ -2,7 +2,8 @@
  * show journal days and page load recovery, and present conflict review and resolution. */
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, type CollapseSurfaceApi, CollapseSurfaceContext, Editor, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
-export { AstBody, BodySourceContext, calloutLead, renderBlocks } from "./body";
+export { BodySourceContext } from "./shown";
+export { AstBody, calloutLead, renderBlocks } from "./body";
 export { AncestorCrumb } from "./AncestorCrumb";
 export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";

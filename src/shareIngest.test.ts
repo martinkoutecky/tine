@@ -21,7 +21,7 @@ import { transferInProgress } from "./document/host/wiring";
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
-import { journalTitle, appNow, localDateFromDayKey, localDayKey } from "./journal";
+import { journalTitle, journalClock, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./render/parse";
 import { ingestShares, requestShareIngest } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
@@ -32,7 +32,7 @@ import { current as currentRouter } from "./navigation";
 
 beforeAll(initParser);
 
-const day = () => journalTitle(appNow());
+const day = () => journalTitle(journalClock.now());
 /** Files on "disk": root block bodies per graph root and journal day. */
 let files: Map<string, string[]>;
 let preBlocks: Map<string, string | null>;

@@ -23,6 +23,7 @@ import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "../render/BlockView";
+import { AstBody } from "../render/body";
 import { renderedClickOffset } from "../render";
 
 class AllNearObserver implements IntersectionObserver {
@@ -123,13 +124,17 @@ function press(key: string): KeyboardEvent {
   return e;
 }
 
-/** A click on `t` at `offset`, as `renderedClickOffset` reads it. */
-function clickAt(t: Text, offset: number): number | null {
+function hitTestAt(t: Text, offset: number) {
   const range = document.createRange();
   range.setStart(t, offset);
   range.collapse(true);
   (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => range;
   cleanup.push(() => { delete (document as unknown as { caretRangeFromPoint?: unknown }).caretRangeFromPoint; });
+}
+
+/** A click on `t` at `offset`, as `renderedClickOffset` reads it. */
+function clickAt(t: Text, offset: number): number | null {
+  hitTestAt(t, offset);
   const e = new MouseEvent("click", { clientX: 1, clientY: 1 });
   Object.defineProperty(e, "target", { value: t.parentElement });
   return renderedClickOffset(content() as HTMLElement, doc.byId.host.raw, "md", e);
@@ -137,6 +142,53 @@ function clickAt(t: Text, offset: number): number | null {
 
 describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
   useEditorKind(kind);
+
+  describe.each(["block-content", "cm6-preview", "BLOCK-CONTENT", "Cm6-Preview"])("custom %s", name => {
+    it.each(["click", "Delete", "Backspace"])("%s edits only the nested code body", action => {
+      const format = name === name.toLowerCase() ? "md" : "org";
+      const fence = format === "md" ? "```js\nabcdef\n```" : "#+BEGIN_SRC js\nabcdef\n#+END_SRC";
+      const raw = `#+BEGIN_${name}\n${fence}\n#+END_${name}`;
+      loadFeed([{ ...page("Host", [leaf("host", raw)]), format }]);
+      const root = document.createElement("div");
+      document.body.append(root);
+      cleanup.push(render(() => <Block id="host" />, root), installKeybindings());
+      const text = authoredText("abcdef")!;
+      if (action === "click") {
+        hitTestAt(text, 1);
+        text.parentElement!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      } else {
+        selectIn(text, 1, 3);
+        expect(press(action).defaultPrevented).toBe(true);
+      }
+      const editor = editorIn(hostRow());
+      expect(editor.value()).toBe("abcdef");
+      expect(editor.selection()).toEqual([1, action === "click" ? 1 : 3]);
+      if (action !== "click") editor.keyup({ key: action });
+      editor.type("Z");
+      endEdit("blur");
+      expect(doc.byId.host.raw).toBe(raw.replace("abcdef", action === "click" ? "aZbcdef" : "aZdef"));
+    });
+  });
+
+  it("counts a cloned predecessor for both click and the edit following a backward handoff", async () => {
+    const raw = `{{code}}\n${TWO}\n${ONE}`;
+    await mountHost(raw, ".macro-blocks");
+    const second = authoredText("uvwxyz")!;
+    const first = authoredText("abcdef")!.parentElement!.closest("pre")!;
+    first.before(first.cloneNode(true));
+    expect(clickAt(second, 1)).toBe(raw.lastIndexOf("abcdef") + 1);
+    selectIn(second, 3, 1);
+    expect(press("Delete").defaultPrevented).toBe(true);
+    const editor = editorIn(hostRow());
+    expect(editor.value()).toBe("abcdef");
+    expect(editor.selection()).toEqual([1, 3]);
+    expect(doc.byId.host.raw).toBe(raw);
+    editor.keyup({ key: "Delete" });
+    editor.type("Z");
+    endEdit("blur");
+    expect(doc.byId.host.raw).toBe(`{{code}}\n${TWO}\n${ONE.replace("abcdef", "aZdef")}`);
+  });
 
   describe.each(sources)("after $name", source => {
     it.each([["one", ONE], ["two", TWO]])("Delete in the authored card opens that fence on the selected text (%s authored fences)", async (_n, fences) => {
@@ -212,8 +264,8 @@ describe("the card lookup inspects only the host's own cards", () => {
     embed.setAttribute(FOREIGN_SOURCE_ATTR, "embed");
     for (let i = 0; i < foreign; i++) embed.append(card("zzzzzz"));
     root.append(embed);
-    const own = card("abcdef");
-    root.append(own);
+    cleanup.push(render(() => <AstBody raw={ONE} />, root));
+    const own = root.lastElementChild!;
     document.body.append(root);
     return { root, body: own.querySelector(".code-text")!.firstChild as Text };
   }

@@ -87,7 +87,7 @@ import { StyleKnobsSettings } from "./StyleKnobsSettings";
 import { backend, isTauri, type BackupInfo } from "../backend";
 import { restoreBackupFromSettings } from "../backupRestore";
 import type { JournalFile } from "../ipc.gen";
-import { formatJournal, appNow } from "../journal";
+import { formatJournal, journalClock } from "../journal";
 import {
   launcherRankingEnabled,
   pinyinMatchingEnabled,
@@ -698,7 +698,7 @@ function AppearanceTab(props: { search: string }): JSX.Element {
  *  (today rendered in it). Includes the graph's current value even if it isn't
  *  one of the presets, so a hand-edited config.edn round-trips. */
 function DateFormatSelect(): JSX.Element {
-  const today = appNow();
+  const today = journalClock.now();
   const current = () => graphMeta()?.journal_page_title_format;
   const options = () => {
     const format = current();

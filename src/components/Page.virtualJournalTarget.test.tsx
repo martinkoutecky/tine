@@ -4,7 +4,7 @@ import { backend } from "../backend";
 import { appendFeed, loadFeed, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { installPageContent } from "../document/workingSet";
 import { initParser } from "../render/parse";
-import { currentDayKey, journalTitle } from "../journal";
+import { journalClock, journalTitle } from "../journal";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { PageView, reloadJournalsFeedFromStart } from "./Page";
@@ -13,7 +13,7 @@ import type { PageRead } from "../types";
 
 beforeAll(initParser);
 afterEach(async () => {
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [], done: true, next_before_day: null, view_rev: "1", as_of_day: journalClock.shown() });
   await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
   vi.restoreAllMocks();
   resetStore();
@@ -30,7 +30,7 @@ it.each(["initial", "appended", "host-open", "held"])("a %s virtual journal reso
   const virtual = virtualDay();
   const physical: PageRead = { ...virtual, id: "journals/external.md", rev: "disk-revision",
     blocks: [{ id: "actual-root", raw: "Body created by an external editor", children: [], collapsed: false }] };
-  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [virtual], done: true, next_before_day: null, view_rev: "1", as_of_day: currentDayKey() });
+  vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ upcoming: [], pages: [virtual], done: true, next_before_day: null, view_rev: "1", as_of_day: journalClock.shown() });
   vi.spyOn(backend(), "getPage").mockResolvedValue(physical);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === physical.id ? physical : null);
   const root = document.createElement("div"); document.body.append(root);

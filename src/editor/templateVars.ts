@@ -4,7 +4,7 @@ import type { BlockDto } from "../types";
 // source of truth for both insertion paths: the slash-command template insert
 // (Block.tsx) and the default journal template (graph.ts).
 
-import { journalTitle, appNow } from "../journal";
+import { journalTitle, journalClock } from "../journal";
 import { resolveDateToken } from "../query";
 
 type NaturalDateParser = (text: string, reference?: Date) => Date | null;
@@ -47,7 +47,7 @@ export function applyTemplateVars(raw: string, currentPage?: string): string {
   return raw.replace(/<%\s*([^%]*?)\s*%>/g, (whole, body) => {
     const kw = String(body).trim();
     const k = kw.toLowerCase();
-    const d = appNow();
+    const d = journalClock.now();
     if (k === "time" || k === "current time") return clock(d);
     if (k === "current page") return currentPage ? `[[${currentPage}]]` : whole;
     if (k === "today") return `[[${journalTitle(d)}]]`;

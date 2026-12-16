@@ -1,12 +1,12 @@
 import { pageRoots, setCollapsedTrees } from "./document";
 import { current as currentRouter, resolveRouteBlock } from "./navigation";
-import { appNow, journalTitle } from "./journal";
+import { journalClock } from "./journal";
 
 function currentRoots(): string[] {
   const route = currentRouter().route();
   // OG falls back to date/today in the journal feed, rather than folding every
   // loaded historical day merely because it is visible in the same feed.
-  if (route.kind === "journals") return [...pageRoots(journalTitle(appNow()))];
+  if (route.kind === "journals") return [...pageRoots(journalClock.title())];
   if (route.kind !== "page") return [];
   // A zoomed block is the current outline, just as in OG's root-block walk.
   const zoom = resolveRouteBlock(route);

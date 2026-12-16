@@ -224,7 +224,7 @@ open-thread chip; closed roots never contribute markers or highlights. Secondary
 Show/Hide comments also removes the resolved entry and any open compact view.
 
 New comments and replies carry `tine.date:: 2026-11-07T13:37Z`: UTC, minute
-precision, written once at creation. The window uses `appNow("instant")`
+precision, written once at creation. The window uses `journalClock.instant()`
 (without the local calendar's zone-skew correction); the CLI uses the UTC
 system clock. Edits retain it byte for byte. A quiet
 localized date appears in each message header; missing or invalid dates show

@@ -16,7 +16,7 @@ import { fieldValueFromFacets, propertyFieldValue, readField, type FieldId, type
 import { fieldIdentity } from "./config";
 import type { BlockDto, Format, PageKind } from "../types";
 
-import { appNow, currentDayKey } from "../journal";
+import { journalClock } from "../journal";
 import { resolveResultRow } from "../components/queryResultIdentity";
 export interface FormulaEvalRow {
   id: string;
@@ -202,13 +202,13 @@ export function computeFormulaResults(
 
 /** The clock a live sheet's formulas read (card CBEnA): the app clock, asked
  *  only when a formula reads the date (`today()`, `now()`, `.relative()`), and
- *  that read subscribes the running computation to `currentDayKey()`, the
+ *  that read subscribes the running computation to `journalClock.shown()`, the
  *  app's one date-change signal. A row whose evaluation never reads the date
  *  is not tracked, so a window left open past midnight recomputes exactly the
  *  cells that read it, O(those cells), with no graph walk. `now()` moves with
  *  the day, not by the minute. An injected clock (tests) owns its own signal. */
 export function liveFormulaClock(override?: Accessor<Date>): () => Date {
-  return override ?? (() => { currentDayKey(); return appNow(); });
+  return override ?? (() => { journalClock.shown(); return journalClock.now(); });
 }
 
 export type FormulaResultsMemo = Accessor<ReadonlyMap<string, FormulaValue>> & {

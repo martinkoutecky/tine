@@ -50,7 +50,7 @@ import { selectedThemePresentation } from "../themeGallery";
 import { NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { isRenderHiddenPageProp } from "../render/block";
 import { EmojiText } from "../render/emoji";
-import { currentDayKey, localDayKey, appNow, journalTitle, localDateFromDayKey } from "../journal";
+import { journalClock, localDayKey } from "../journal";
 import { editingId, endEditForSurface, startEditing } from "../editorController";
 import type { JournalFeedPage, PageRead, PageReadSource } from "../types";
 import { tagRef } from "../tags";
@@ -106,12 +106,6 @@ const oldestFeedDay = () => {
   return name ? journalFeedTarget(name)?.day ?? null : null;
 };
 const feedMembers = (response: JournalFeedPage) => response.today ? [response.today, ...response.pages] : response.pages;
-function isTodayPage(page: FeedPage): boolean {
-  const today = currentDayKey();
-  return page.day === undefined
-    ? page.kind === "journal" && page.name === journalTitle(localDateFromDayKey(today))
-    : page.day === today;
-}
 const feedOwners = {};
 const [upcomingFeed, setUpcomingFeed] = graphScopedSignal<{ epoch: number; pages: PageRead[] }>();
 const upcomingDays = () => upcomingFeed()?.epoch === graphEpoch() ? upcomingFeed()!.pages : [];
@@ -185,8 +179,7 @@ let journalRefreshFlight: { graphEpoch: number; day: number; owner: JournalsFeed
 async function refreshJournalFeedForCurrentDay(owner: JournalsFeedOwner): Promise<unknown | null> {
   if (!ownerIsLive(owner)) { recordFeedReason("owner-retired"); return null; }
   if (windowUnbound()) { recordFeedReason("window-unbound"); return null; }
-  const date = appNow();
-  const day = localDayKey(date);
+  const { at: date, day } = journalClock.select();
   const rollover = journalAsOfDay !== null && journalAsOfDay !== day && feedNames().length > 0;
   if (hasPublishedFeed(owner.graphEpoch) && feedHeadViewRev === null && journalAsOfDay === day) return restartJournalFeed(owner);
   if (!graphMeta()?.default_journal_template) return restartJournalFeed(owner, false, rollover);
@@ -692,7 +685,7 @@ export function PageView(): JSX.Element {
   };
 
   // Local calendar rollover follows the app's one date-change signal,
-  // currentDayKey() (journal.ts: the midnight timer, re-armed on every
+  // journalClock.shown() (journal.ts: the midnight timer, re-armed on every
   // focus/visibility return and backend clock sample; card hB3Lv8, I-12).
   // A return also retries a pending refresh or a feed answered for another
   // day, unless the day change of that same return already started one.
@@ -701,16 +694,16 @@ export function PageView(): JSX.Element {
     if (route.kind !== "journals") return;
     const owner = journalOwner(route);
     let dayRefresh: Promise<unknown> | null = null;
-    let day = untrack(currentDayKey);
+    let day = untrack(journalClock.shown);
     createEffect(() => {
-      const today = currentDayKey();
+      const today = journalClock.shown();
       if (today === day) return;
       day = today;
       const refresh = dayRefresh = refreshJournalFeedForCurrentDay(owner)
         .finally(() => { if (dayRefresh === refresh) dayRefresh = null; });
     });
     const onFocus = () => {
-      if (!dayRefresh && (journalAsOfDay !== untrack(currentDayKey) || pendingFeedRestart)) {
+      if (!dayRefresh && (journalAsOfDay !== untrack(journalClock.shown) || pendingFeedRestart)) {
         void refreshJournalFeedForCurrentDay(owner);
       }
     };
@@ -801,7 +794,7 @@ export function PageView(): JSX.Element {
   };
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}
-    <Show when={isTodayPage(p)}>
+    <Show when={journalClock.isToday(p)}>
       <TodaySections today={p.name} upcoming={<UpcomingSection feed={currentRoute().kind === "journals"} />} />
     </Show>
     <Show when={currentRoute().kind === "journals"}><JournalLinkedReferences name={p.name} /></Show>
@@ -1130,13 +1123,12 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
   // Theme API 0.2 (master 1488588b8): the editorial header and the compact
   // task summary apply to today's journal only. og marks the title row, not
   // the section (whose opening tag the I-20 async-ownership guard anchors on).
-  const isTodayJournal = () => isTodayPage(props.page);
   return (
     <div class="page-section" data-page-name={pageTarget().name} ref={el => bindOutlineSelection(el, owner, props.routed)}>
       <Show when={props.page.kind === "page"}>
         <NamespaceCrumb name={pageTarget().name} />
       </Show>
-      <div class="page-title-row" classList={{ "journal-today": isTodayJournal() }}>
+      <div class="page-title-row" classList={{ "journal-today": journalClock.isToday(props.page) }}>
         <div class="page-title-main">
         <Show
           when={!renaming()}
@@ -1200,7 +1192,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             <EmojiText text={props.page.title} />
           </h1>
         </Show>
-        <Show when={isTodayJournal() && selectedThemePresentation().todayTaskSummary === "compact"}>
+        <Show when={journalClock.isToday(props.page) && selectedThemePresentation().todayTaskSummary === "compact"}>
           <TodayTaskSummary page={props.page} />
         </Show>
         </div>
@@ -1400,7 +1392,7 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   const addRow = async () => {
     const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
     if (!ok) return;
-    const today = loadedPage(journalTitle(appNow()));
+    const today = loadedPage(journalClock.title());
     const id = today?.roots[today.roots.length - 1];
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };
@@ -1425,12 +1417,11 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
  * calendar day in O(1). Carry itself fixes the day at the click. */
 export function CarryActions(props: { page: FeedPage }): JSX.Element {
   const isJournal = () => props.page.kind === "journal" && props.page.day !== undefined;
-  const isToday = () => props.page.day === currentDayKey();
   return (
     <Show when={isJournal() && showCarryButtons()}>
       <div class="page-carry-actions">
         <Show
-          when={isToday()}
+          when={journalClock.isToday(props.page)}
           fallback={
             <button
               class="carry-btn carry-btn-push"

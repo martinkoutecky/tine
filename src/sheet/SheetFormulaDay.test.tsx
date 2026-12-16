@@ -1,7 +1,7 @@
 // Card CBEnA: a sheet whose formulas read the date (`today()`, `now()`) shows
 // the new day's answer once the local date changes in a window left open, in
 // table cells, board grouping and `tine.filter`; a sheet that never reads the
-// date is not evaluated again. The one date-change signal is `currentDayKey()`
+// date is not evaluated again. The one date-change signal is `journalClock.shown()`
 // (journal.ts), the same one queries follow (hB3Lv8). The clock is faked
 // across midnight; the second instant is 26 hours after the first so that both
 // the local and the UTC calendar date differ in every time zone (the evaluator

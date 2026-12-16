@@ -14,7 +14,7 @@ import { baseRevFor } from "./host/wiring";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "../editorController";
-import { journalTitle, appNow, localDayKey } from "../journal";
+import { journalTitle, journalClock, localDayKey } from "../journal";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, JournalDayAnswer, PageDto, PageKind, PageRead } from "../types";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
@@ -89,7 +89,7 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
   });
 
   it("restoring today after a delete does not publish a stray holding today's name", async () => {
-    const today = journalTitle(appNow());
+    const today = journalTitle(journalClock.now());
     const older = file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"]);
     const actual = file(today, "journals/today.md", ["today"]);
     expect(loadFeed([older])).toBe("published");
@@ -103,7 +103,7 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
 
 describe("capture never lands in a second file holding the destination's name", () => {
   it("stops when a stray took the slot while today's file was being read", async () => {
-    const today = journalTitle(appNow());
+    const today = journalTitle(journalClock.now());
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
     let finish!: (answer: JournalDayAnswer) => void;
@@ -121,7 +121,7 @@ describe("capture never lands in a second file holding the destination's name", 
   });
 
   it("captures into today's real file when a second file holding the name has no unsaved input", async () => {
-    const today = journalTitle(appNow());
+    const today = journalTitle(journalClock.now());
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
     install(file(today, "pages/stray.md", ["stray text"]));
@@ -136,7 +136,7 @@ describe("capture never lands in a second file holding the destination's name", 
   });
 
   it.each(holds)("refuses capture while its namesake has %s", async (_label, hold) => {
-    const today = journalTitle(appNow());
+    const today = journalTitle(journalClock.now());
     loadFeed([file("Aug 31st, 2026", "journals/2026_08_31.md", ["older"])]);
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
     strayHolding(today, hold);

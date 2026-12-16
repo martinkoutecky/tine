@@ -9,7 +9,7 @@ import { publishPdfNavigationIntent } from "../pdf/pdfNavigation";
 import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
 import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
-import { journalTitle, appNow } from "../journal";
+import { journalClock } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "../viewportClass";
 import {
   clearSelection,
@@ -309,7 +309,7 @@ export function closeLayoutPane(
 
 function routeForJournalsDuplicate(anchor: string | null): Route {
   const selectedDay = anchor ? docNode(anchor)?.page : undefined;
-  const today = journalTitle(appNow());
+  const today = journalClock.title();
   const name =
     (selectedDay && feedNames().includes(selectedDay) ? selectedDay : undefined) ??
     (feedNames().includes(today) ? today : feedNames()[0] ?? today);

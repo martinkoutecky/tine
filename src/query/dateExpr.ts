@@ -8,7 +8,7 @@ import { msg, render } from "../i18n/index";
 // golden file as the Rust resolver (tests/fixtures/i12-date-token-golden.json).
 
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
-import { journalTitle, appNow, localCalendarDate, parseJournalWith } from "../journal";
+import { journalTitle, journalClock, localCalendarDate, parseJournalWith } from "../journal";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -47,7 +47,7 @@ const UNITS_PER_YEAR = { d: 366, w: 53, m: 12, y: 1 } as const;
 
 /** Resolve a bound token to a concrete date, or null if it needs the graph
  *  (a journal page title) or is malformed. `today` defaults to the real today. */
-export function resolveDateToken(tok: string, today = appNow()): Date | null {
+export function resolveDateToken(tok: string, today = journalClock.now()): Date | null {
   const t = tok.trim();
   switch (t.toLowerCase()) {
     case "":
@@ -93,7 +93,7 @@ export function resolveDateToken(tok: string, today = appNow()): Date | null {
 
 /** Short, human preview of a resolved token ("→ Jun 16th, 2026"), or "" if the
  *  token can't be resolved on the frontend. */
-export function previewDate(tok: string, today = appNow()): string {
+export function previewDate(tok: string, today = journalClock.now()): string {
   const d = resolveDateToken(tok, today);
   return d ? journalTitle(d) : "";
 }

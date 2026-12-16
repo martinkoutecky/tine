@@ -16,7 +16,7 @@ import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { appNow, journalTitle, setJournalFormats } from "../journal";
+import { journalClock, journalTitle, setJournalFormats } from "../journal";
 import { mockBackend } from "../mock";
 import { current } from "../navigation";
 import { maybeEditorIn } from "../tests/editorDriver";
@@ -144,7 +144,7 @@ describe("CalendarJump transient ownership", () => {
       if (target !== "trigger") trigger.click();
       const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(appNow()), pageKind: "journal" }));
+      expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
       expect(current().route()).toEqual(before);
       expect(root.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }

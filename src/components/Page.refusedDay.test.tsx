@@ -8,7 +8,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { ensurePageLoaded, pageByName, pinPageWhileDrafting, resetStore } from "../document";
 import { doc } from "../document/model";
-import { appNow, journalTitle, localDayKey } from "../journal";
+import { journalClock, journalTitle, localDayKey } from "../journal";
 import { resetTabsToJournals } from "../navigation/router";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
@@ -33,7 +33,7 @@ const file = (name: string, id: string, raw: string): PageDto & { id: string; re
 
 it("keeps a second file holding today's name out of the feed, reports it, and loads today in place once it is free", async () => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
-  const today = journalTitle(appNow());
+  const today = journalTitle(journalClock.now());
   ensurePageLoaded(file(today, "pages/stray.md", "stray text"));
   expect(pageByName(today)!.id).toBe("pages/stray.md");
   const unpin = pinPageWhileDrafting(() => today);

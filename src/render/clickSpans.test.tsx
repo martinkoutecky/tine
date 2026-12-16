@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
 import { initParser } from "./parse";
-import { clickBeyondRenderedEnd, codeCardOffsetFromRange, editorProjection } from "./spans";
+import { clickBeyondRenderedEnd, editorProjection } from "./spans";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../paneContext";
 
@@ -14,7 +14,7 @@ beforeAll(async () => {
 function mountedBody(raw: string): { root: HTMLElement; dispose: () => void } {
   const host = document.createElement("div");
   const dispose = render(() => (
-    <div class="block-content">
+    <div class="block-content" data-rendered-block="host">
       <AstBody raw={raw} />
     </div>
   ), host);
@@ -303,17 +303,56 @@ describe("code-card click-to-caret mapping (GH #489)", () => {
     try {
       expect(root.querySelector("pre.code-block > code")).toBeTruthy();
       const body = "const a = 1;\nconst b = 2;";
-      expect(codeCardOffsetFromRange(root, textRange(root, "const a", 3))).toBe(3);
-      expect(codeCardOffsetFromRange(root, textRange(root, "const b", 5))).toBe(body.indexOf("const b") + 5);
+      const slot = editorProjection(root, raw, BUILTIN_HIDE).card(root.querySelector("pre")!)!;
+      expect(slot.offset(textRange(root, "const a", 3))).toBe(3);
+      expect(slot.offset(textRange(root, "const b", 5))).toBe(body.indexOf("const b") + 5);
     } finally {
       dispose();
     }
   });
 
+  it("counts unbound predecessors but never binds a clone, transplant or retired card", () => {
+    const raw = Array(3).fill("```js\nconst abc = 1;\n```").join("\n");
+    const { root, dispose } = mountedBody(raw);
+    const other = mountedBody(raw);
+    const [first, second, third] = root.querySelectorAll("pre");
+    const slot = (pre: Element) => editorProjection(root, raw, BUILTIN_HIDE).card(pre);
+    try {
+      const clone = first.cloneNode(true) as Element;
+      root.prepend(clone);
+      expect(slot(clone)).toBeNull();
+      expect(slot(second)?.bodyStart).toBe(56);
+      clone.remove();
+      expect(slot(second)?.bodyStart).toBe(31);
+      first.before(second);
+      expect(slot(second)?.bodyStart).toBe(6);
+      first.append(second);
+      expect(slot(third)?.bodyStart).toBe(31);
+      expect(slot(second)?.bodyStart).toBe(56);
+      root.prepend(second);
+      second.dataset.foreignSource = "embed";
+      expect(slot(first)?.bodyStart).toBe(6);
+      delete second.dataset.foreignSource;
+      expect(slot(first)?.bodyStart).toBe(31);
+      const stranger = other.root.querySelector("pre")!;
+      root.prepend(stranger);
+      expect(slot(stranger)).toBeNull();
+      const code = first.querySelector("code")!;
+      second.append(code);
+      expect(slot(first)).toBeNull();
+      expect(slot(second)?.offset(textRange(code, "abc", 1))).toBe(14);
+    } finally {
+      other.dispose();
+      dispose();
+    }
+    root.prepend(second);
+    expect(slot(second)).toBeNull();
+  });
+
   it("declines a range that is not inside a code card", () => {
     const { root, dispose } = mountedBody("plain **text** here");
     try {
-      expect(codeCardOffsetFromRange(root, textRange(root, "text", 2))).toBeNull();
+      expect(editorProjection(root, "plain **text** here", BUILTIN_HIDE).card(textRange(root, "text", 2).startContainer.parentElement!)).toBeNull();
     } finally {
       dispose();
     }

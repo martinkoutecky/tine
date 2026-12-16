@@ -6,7 +6,7 @@ import { backend } from "../backend";
 import { initParser } from "../render/parse";
 import { resetStore } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
-import { currentDayKey, journalTitle, localDayKey } from "../journal";
+import { journalClock, journalTitle, localDayKey } from "../journal";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { pageIdentityKey } from "../pageIdentity";
@@ -44,7 +44,7 @@ it("a journal edit re-reads the Journals feed only when its summary fires days",
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const today = day(journalTitle(new Date()), "jd-today");
   const first: JournalFeedPage = { upcoming: [], pages: [today, day("Jan 3rd, 2000", "jd-3"), day("Jan 2nd, 2000", "jd-2")],
-    view_rev: "1", as_of_day: currentDayKey(), done: true, next_before_day: null };
+    view_rev: "1", as_of_day: journalClock.shown(), done: true, next_before_day: null };
   const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(first);
   const host = document.createElement("div"); host.className = "main-content"; document.body.append(host);
   const dispose = render(() => <PageView />, host);

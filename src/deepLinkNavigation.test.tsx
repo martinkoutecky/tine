@@ -9,7 +9,7 @@ import { DeepLinkGraphChoice } from "./components/DeepLinkGraphChoice";
 import { ContextMenu } from "./render/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { resetPageIndex } from "./pageIndex";
-import { journalTitle, appNow } from "./journal";
+import { journalTitle, journalClock } from "./journal";
 import { editingId } from "./editorController";
 import { initParser } from "./render/parse";
 import { loadSingle } from "./document/workingSet";
@@ -154,7 +154,7 @@ describe("GH #181 literal menu and navigation boundaries", () => {
 });
 describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents, Spotlight", () => {
   afterEach(() => resetPageIndex());
-  const today = () => journalTitle(appNow());
+  const today = () => journalTitle(journalClock.now());
   it("today opens today's journal without writing", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
     await openTineLink({ kind: "url", url: "tine://today" });

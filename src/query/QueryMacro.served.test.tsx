@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { graphIdentity, graphReads } from "../graphForwards";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
-import { currentDayKey, setCurrentDayKeyForTest } from "../journal";
+import { journalClock, setCurrentDayKeyForTest } from "../journal";
 import { openMockGraph } from "../mockGraph";
 import { graphOwner } from "../owned";
 import { bothFamilies } from "./queryTwin";
@@ -64,7 +64,7 @@ function block(text: string) {
 
 it.each([false, true])("same-revision replies use the window day during clock lag (both families: %s)", async both => {
   graph();
-  const originalDay = currentDayKey();
+  const originalDay = journalClock.shown();
   setCurrentDayKeyForTest(firstDay);
   register(() => "1");
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@page and day = today");
@@ -220,7 +220,7 @@ it("mixedTwinTest stamps the combined rows at the older view and rereads the old
   const { query, view } = await backend().parseQuery("task TODO", "tql");
   const mixed = await bothFamilies(graphOwner(), {
     scope: "mixed-proof", key: "twin-proof", floor: 1n, query, view,
-    context: { day: currentDayKey() },
+    context: { day: journalClock.shown() },
     own: { rev: "1", answer: block("Block view 1") },
   });
   expect(mixed?.both.pages[0]?.name).toBe("Page view 2");
@@ -266,7 +266,7 @@ it.each([false, true])("separates twin views while sharing their identical own r
     };
   });
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (query, view, context) => {
-    expect(context?.day).toBe(currentDayKey());
+    expect(context?.day).toBe(journalClock.shown());
     if (query.anchor === "block") return { rev: "1", answer: block("own row") };
     const names = ["Alpha", "Beta", "Gamma", "Omega"];
     if (view.sort?.[0]?.[1] === "desc") names.reverse();

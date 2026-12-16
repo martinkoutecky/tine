@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { journalTitle, appNow } from "../journal";
+import { journalTitle, journalClock } from "../journal";
 import { graphEpoch } from "../graphSession";
 import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
@@ -30,15 +30,14 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   // "today" is REFRESHED each time the popup opens (see `toggle`), not captured once:
   // CalendarJump is mounted permanently in the topbar, so a plain `new Date()` would
   // freeze at the app-launch day and never roll over (issue #11).
-  const [today, setToday] = createSignal(appNow());
-  const [view, setView] = createSignal({ y: today().getFullYear(), m: today().getMonth() });
+  let today = journalClock.now();
+  const [view, setView] = createSignal({ y: today.getFullYear(), m: today.getMonth() });
   const sow = () => firstDayOfWeek();
   // Open/close the popup; on OPEN, snap "today" + the viewed month to the real now.
   const openCalendar = () => {
     if (!open()) {
-      const now = appNow();
-      setToday(now);
-      setView({ y: now.getFullYear(), m: now.getMonth() });
+      today = journalClock.now();
+      setView({ y: today.getFullYear(), m: today.getMonth() });
     }
     setOpen(true);
   };
@@ -65,8 +64,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
     openAt(pageTarget({ name: journalTitle(date), pageKind: "journal" }), where);
     setOpen(false);
   };
-  const isToday = (d: number) =>
-    view().y === today().getFullYear() && view().m === today().getMonth() && d === today().getDate();
+  const matches = journalClock.matches;
 
   // Journal days that have content, fetched while the popup is open (re-fetched
   // on journal content changes). yyyymmdd keys, month 1-based.
@@ -104,7 +102,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
 
   return (
     <>
-      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => { const where = whereOf(event); if (where === "here") toggle(); else pickDate(appNow(), where); }}>
+      <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => { const where = whereOf(event); if (where === "here") toggle(); else pickDate(journalClock.now(), where); }}>
         <ToolbarActionIcon id="calendar" />
       </button>
       <Show when={open()}>
@@ -124,7 +122,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
                   <Show when={d !== null} fallback={<span class="dp-cell dp-empty" />}>
                     <button
                       class="dp-cell"
-                      classList={{ today: isToday(d!), "has-content": hasContent(d!) }}
+                      classList={{ today: matches(today, view(), d!), "has-content": hasContent(d!) }}
                       title={hasContent(d!) ? t("calendar-jump-has-an-entry") : t("calendar-jump-empty")}
                       onClick={(event) => pickDate(new Date(view().y, view().m, d!), whereOf(event))}
                     >
@@ -135,7 +133,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
               </For>
             </div>
             <div class="dp-foot">
-              <button class="dp-today" onClick={(event) => pickDate(today(), whereOf(event))}>{t("calendar-jump-today")}</button>
+              <button class="dp-today" onClick={(event) => pickDate(today, whereOf(event))}>{t("calendar-jump-today")}</button>
             </div>
           </div>
         </div>

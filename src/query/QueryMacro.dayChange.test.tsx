@@ -2,7 +2,7 @@
 // today's date is asked again once the local date changes while the window
 // stays open, and only such a query. The backend says which answers those are
 // (`as_of_day`, the day the relative dates were resolved for); the frontend's
-// one date-change signal is `currentDayKey()` (journal.ts), driven here by a
+// one date-change signal is `journalClock.shown()` (journal.ts), driven here by a
 // controllable clock: the test day setter, and a resume from sleep simulated
 // as "the wall clock jumped, no timer fired, then the window got focus".
 //
@@ -21,7 +21,7 @@ import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { backendReadsQueries, blockRunResult } from "../tests/queryReadingsTestkit";
-import { currentDayKey, journalTitle, localDateFromDayKey, localDayKey, setBackendClock, setCurrentDayKeyForTest } from "../journal";
+import { journalClock, journalTitle, localDateFromDayKey, localDayKey, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 
 beforeAll(async () => {
   await initParser();
@@ -67,7 +67,7 @@ function backendAnswering(dayRelative: boolean, day: () => number) {
 }
 
 it("re-asks a day-relative query once the local date changes, and shows the new day's answer", async () => {
-  let backendDay = currentDayKey();
+  let backendDay = journalClock.shown();
   const run = backendAnswering(true, () => backendDay);
   const { root, dispose } = mount(() => <QueryMacro body="query (between today +7d)" />);
   try {
@@ -89,7 +89,7 @@ it("re-asks a day-relative query once the local date changes, and shows the new 
 });
 
 it("an edit after midnight asks for the new day on its first run", async () => {
-  const yesterday = currentDayKey(), today = nextDay(yesterday);
+  const yesterday = journalClock.shown(), today = nextDay(yesterday);
   const [body, setBody] = createSignal("query (task TODO)");
   const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (_query, _view, context) => ({
     rev: "0", answer: {
@@ -115,7 +115,7 @@ it("does not re-run a date-independent query when the date changes", async () =>
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("upcoming as of 0"));
     expect(run).toHaveBeenCalledTimes(1);
-    setCurrentDayKeyForTest(nextDay(currentDayKey()));
+    setCurrentDayKeyForTest(nextDay(journalClock.shown()));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(run).toHaveBeenCalledTimes(1);
   } finally {
@@ -124,7 +124,7 @@ it("does not re-run a date-independent query when the date changes", async () =>
 });
 
 it("a query mounted after the date changed does not adopt yesterday's cached answer", async () => {
-  let backendDay = currentDayKey();
+  let backendDay = journalClock.shown();
   const run = backendAnswering(true, () => backendDay);
   const first = mount(() => <QueryMacro body="query (between -30d +7d)" />);
   await vi.waitFor(() => expect(first.root.textContent).toContain(`upcoming as of ${backendDay}`));
@@ -185,15 +185,15 @@ it("an advanced query whose :current-page falls back to today's journal follows 
   const argument = "{:query [:find (pull ?b [*]) :in $ ?p :where [?b :block/page ?p]] :inputs [:current-page]}";
   backendReadsQueries({ [argument]: { form: argument, kind: "advanced", current_page_input: true } });
   const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
-  const today = () => journalTitle(localDateFromDayKey(currentDayKey()));
+  const today = () => journalTitle(localDateFromDayKey(journalClock.shown()));
   const { dispose } = mount(() => <QueryMacro body={`query ${argument}`} />);
   try {
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
-    expect(run.mock.calls[0][2]).toEqual({ current_page: today(), day: currentDayKey() });
+    expect(run.mock.calls[0][2]).toEqual({ current_page: today(), day: journalClock.shown() });
     const before = today();
-    setCurrentDayKeyForTest(nextDay(currentDayKey()));
+    setCurrentDayKeyForTest(nextDay(journalClock.shown()));
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
-    expect(run.mock.calls[1][2]).toEqual({ current_page: today(), day: currentDayKey() });
+    expect(run.mock.calls[1][2]).toEqual({ current_page: today(), day: journalClock.shown() });
     expect(today()).not.toBe(before);
   } finally {
     dispose();

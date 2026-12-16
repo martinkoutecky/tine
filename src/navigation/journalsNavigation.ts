@@ -1,4 +1,4 @@
-import { appNow, journalTitle } from "../journal";
+import { journalClock } from "../journal";
 import { open, whereOf, type Where } from "./open";
 import { focusedRouter as current, openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
 import { backend } from "../backend";
@@ -53,7 +53,7 @@ export async function readJournalTarget(target: DayDestination, owner: Owner) {
  *  and the Journals Shift-click. Nothing is written here; a day with no file
  *  yet gets one when it is first typed in, as in the Journals feed. */
 export function openTodayInSidebar(): void {
-  open(pageTarget({ name: journalTitle(appNow()), pageKind: "journal" }), "sidebar");
+  open(pageTarget({ name: journalClock.title(), pageKind: "journal" }), "sidebar");
 }
 
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.

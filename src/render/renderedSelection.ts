@@ -1,9 +1,8 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
 import { calcSource } from "../editor/calc";
-import { codeBodyProjection } from "../editor/codeFence";
-import { BUILTIN_HIDE, codeFences } from "../text";
+import { BUILTIN_HIDE } from "../text";
 import {
-  FOREIGN_SOURCE_ATTR, clickBeyondRenderedEnd, codeCardOffsetFromRange, editorProjection,
+  clickBeyondRenderedEnd, editorProjection,
   hasForeignSourceWithin, renderedRangeEndIsOwned,
 } from "./spans";
 
@@ -88,8 +87,9 @@ export function locateRenderedSelection(
     return { ...answer, [locatedSelection]: "exact", start, end, hasSelectedText };
   }
   const handoff = { ...answer, [locatedSelection]: "handoff", instanceOwner } as const;
-  const card = codeCardBodyAt(root, view.buffer(), format, startContainer);
-  if (card?.card.contains(endContainer)) {
+  const hit = codeCardOf(root, startContainer);
+  const card = hit?.own && hit.card.contains(endContainer) && view.card(hit.card);
+  if (card) {
     const start = card.offset(range), end = card.offset(endPoint);
     return start < end ? { ...handoff, start, end, codeBodyStart: card.bodyStart } : null;
   }
@@ -106,48 +106,6 @@ function codeCardOf(contentRef: Element, node: Node): { card: Element; own: bool
   return { card, own: !parent || !hasForeignSourceWithin(contentRef, parent) };
 }
 
-/** The ordinal of `card` among the block's own code cards, in document order. Foreign subtrees and card interiors
- *  are skipped whole, so the cost is the host's own elements before `card`, whatever the foreign sources draw. */
-function ownCodeCardIndex(contentRef: Element, card: Element): number {
-  let index = 0;
-  const walk = (parent: Element): boolean => {
-    for (let c = parent.firstElementChild; c; c = c.nextElementSibling) {
-      if (c === card) return true;
-      if (c.hasAttribute(FOREIGN_SOURCE_ATTR)) continue;
-      if (c.tagName === "PRE" && c.classList.contains("code-block")) { index++; continue; }
-      if (walk(c)) return true;
-    }
-    return false;
-  };
-  walk(contentRef);
-  return index;
-}
-
-/** The block's own code card holding `target`, with its parser-owned fence: the card's body start in visible
- *  source, and `offset(point)`, a point in the card as a body click maps it (the body's end when the point cannot
- *  be mapped). The card chooses body mode even then. null when `target` is in none of the block's own cards, or
- *  the card has no parser-owned body (GH #489/#510).
- *  Cost: O(visible text) + O(the block's own elements before the card); foreign subtrees are never walked. */
-function codeCardBodyAt(
-  contentRef: Element,
-  visible: string,
-  fmt: "md" | "org",
-  target: Node,
-): { card: Element; bodyStart: number; offset: (point: Pick<Range, "startContainer" | "startOffset"> | null) => number } | null {
-  const hit = codeCardOf(contentRef, target);
-  if (!hit?.own) return null;
-  const card = hit.card;
-  const fence = codeFences(visible, fmt).filter(f => f.lang !== "calc")[ownCodeCardIndex(contentRef, card)];
-  const projection = fence && codeBodyProjection(visible, fmt, fence.openEnd);
-  if (!projection) return null;
-  const length = projection.body.length;
-  return {
-    card,
-    bodyStart: projection.open.length,
-    offset: point => Math.min((point && codeCardOffsetFromRange(card, point)) ?? length, length),
-  };
-}
-
 /** Click on rendered block content -> raw caret offset for the editor, placing
  *  the caret WHERE you clicked when lsdoc span data can map the rendered leaf
  *  back through source bytes and hidden props. Anything without trustworthy
@@ -160,10 +118,11 @@ export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "
   const view = editorProjection(contentRef, raw, BUILTIN_HIDE, fmt);
   const visible = view.buffer();
   const range = d.caretRangeFromPoint?.(e.clientX, e.clientY);
-  const card = codeCardBodyAt(contentRef, visible, fmt, e.target as Node);
+  const hit = codeCardOf(contentRef, e.target as Node);
+  const card = hit?.own && view.card(hit.card);
   if (card) return card.bodyStart + card.offset(range ?? null);
   // Another source's code card names none of this block's text: the click opens the block at its end, in source.
-  if (codeCardOf(contentRef, e.target as Node)?.own === false) return visible.length;
+  if (hit?.own === false) return visible.length;
   // An outside edge can resolve to a nearby code glyph; it still chooses source.
   if (range && codeCardOf(contentRef, range.startContainer)?.card.querySelector(":scope > code")?.contains(range.startContainer)) return visible.length;
   // GH #465: a click in the empty run-out past the last glyph means "the end",

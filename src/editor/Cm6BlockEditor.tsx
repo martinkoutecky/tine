@@ -582,7 +582,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     showText(view, visible(), caret); view.focus();
   };
   return <div class="cm6-block-editor editor-wrap" dir={blockDirAttr(source(), format)} classList={{ "calc-wrap": isCalc(), "code-wrapping": codeEditing() && codeWrapping() }} ref={host}>
-    <Show when={mixedContext()?.before}>{before => <div class="block-content mixed-code-before" onMouseDown={event => editMixedContext(event, "before")}><AstBody raw={before()} format={format} headingLevel={effectiveHeadingLevel(propertySession.facets(source(), format), depthOf(props.id))} codeEditAction={() => !current() ? undefined : byte => { const caret = codeSourceCaret(before(), format, byte); if (caret !== null) revealCodeLanguage(caret); }} /></div>}</Show>
+    <Show when={mixedContext()?.before}>{before => <div data-code-fragment="" class="block-content mixed-code-before" onMouseDown={event => editMixedContext(event, "before")}><AstBody raw={before()} format={format} headingLevel={effectiveHeadingLevel(propertySession.facets(source(), format), depthOf(props.id))} codeEditAction={() => !current() ? undefined : byte => { const caret = codeSourceCaret(before(), format, byte); if (caret !== null) revealCodeLanguage(caret); }} /></div>}</Show>
     <div class="code-editor-region" style={codeGutterStyle(codeLines().length)} dir={codeEditing() || isCalc() ? "ltr" : undefined} classList={{ "mixed-code-region": !!mixedContext() }}>
       <Show when={codeEditing()}>
         <CodeLanguage lang={code()?.lang ?? ""} onEdit={!current() ? undefined : () => revealCodeLanguage(codeLanguageCaret(visible(), format, code()?.open.length))} />
@@ -594,7 +594,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       <Show when={isCalc()}><LineGutter lines={calcRows().map(row => row.input)} /></Show>
       <div ref={editorHost} />
     </div>
-    <Show when={mixedContext()?.after}>{after => <div class="block-content mixed-code-after" onMouseDown={event => editMixedContext(event, "after")}><AstBody raw={after()} format={format} codeEditAction={() => !current() ? undefined : byte => { const caret = codeSourceCaret(after(), format, byte); if (caret !== null) revealCodeLanguage(visible().length - after().length + caret); }} /></div>}</Show>
+    <Show when={mixedContext()?.after}>{after => <div data-code-fragment="" class="block-content mixed-code-after" onMouseDown={event => editMixedContext(event, "after")}><AstBody raw={after()} format={format} codeEditAction={() => !current() ? undefined : byte => { const caret = codeSourceCaret(after(), format, byte); if (caret !== null) revealCodeLanguage(visible().length - after().length + caret); }} /></div>}</Show>
     <Show when={isCalc()}><div class="calc-results"><For each={calcRows()}>{row =>
       <div class="calc-out" classList={{ "calc-error": !!row.error }}>{row.output ?? ""}
         <Show when={row.output !== null && !row.error}><CopyButton text={row.output!} title={translate("editor-block-copy-result")} class="calc-copy" /></Show>

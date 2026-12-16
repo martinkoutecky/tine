@@ -7,7 +7,7 @@ import { applyChangeSummary, setChangeSummaryBaseline } from "./changeSummary";
 import { createCollapsedRevision } from "./actions/collapsedRevision";
 import { endEdit, startEditing } from "./editorController";
 import { bumpGraphEpoch, graphEpoch } from "./graphSession";
-import { createAnswerDay, currentDayKey, setCurrentDayKeyForTest } from "./journal";
+import { createAnswerDay, journalClock, setCurrentDayKeyForTest } from "./journal";
 import { resetSharedQueryResultsForTests, sharedQueryResult } from "./query/queryResultCache";
 import { createQuerySubscription } from "./query/querySubscription";
 import { createMembershipResource } from "./resultMembership";
@@ -21,7 +21,7 @@ let initialDay: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  initialDay = currentDayKey();
+  initialDay = journalClock.shown();
   setCurrentDayKeyForTest(HOST_DAY);
   invalidateBinding();
   bumpGraphEpoch();
