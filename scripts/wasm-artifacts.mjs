@@ -36,7 +36,7 @@ export const wasmArtifacts = [
   // Sheet key identity batches carry the new-line fallback permission for space-named fields.
   // Outline paste identity measured 1,728,609 parser bytes on the merge.
   // The shared authored line projection and its window bridge measured 1,734,307 parser bytes on the merge.
-  { dir: "src/render/wasm", feature: null, maxBytes: 1_736_307 },
+  { dir: "src/render/wasm", feature: null, maxBytes: 1_712_686 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
@@ -45,7 +45,7 @@ export const wasmArtifacts = [
   // Property key admission with the shared layout rule measured 4,953,613 core bytes on the merge.
   // Outline paste identity measured 4,977,785 core bytes on the merge.
   // Shared authored lines and native breadcrumb labels measured 4,985,018 core bytes on the merge.
-  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_987_018 },
+  { dir: "src/render/wasm-core", feature: "core", maxBytes: 4_960_844 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes
