@@ -17,6 +17,23 @@ pub fn tine_store::file_kind::is_asset_sidecar(&tine_names::identity::FileId) ->
 pub fn tine_store::file_kind::is_graph_text(&tine_names::identity::FileId) -> bool
 pub fn tine_store::file_kind::journal_files_sharing_days(&[tine_store::store::FileEntry]) -> alloc::collections::btree::map::BTreeMap<tine_store::store::Day, alloc::vec::Vec<&tine_store::store::FileEntry>>
 pub mod tine_store::host_write
+pub struct tine_store::host_write::Attempt(_)
+impl tine_store::host_write::Attempt
+pub const tine_store::host_write::Attempt::ASSET: &'static str
+pub const tine_store::host_write::Attempt::CONFIG: &'static str
+pub const tine_store::host_write::Attempt::COPY: &'static str
+pub const tine_store::host_write::Attempt::CROP: &'static str
+pub const tine_store::host_write::Attempt::CSS: &'static str
+pub const tine_store::host_write::Attempt::JOURNAL_TRASH: &'static str
+pub const tine_store::host_write::Attempt::MERGE: &'static str
+pub const tine_store::host_write::Attempt::RENAME: &'static str
+pub const tine_store::host_write::Attempt::RESCUE: &'static str
+pub const tine_store::host_write::Attempt::ROLLBACK: &'static str
+pub const tine_store::host_write::Attempt::SETTINGS: &'static str
+pub const tine_store::host_write::Attempt::SIDECAR: &'static str
+pub fn tine_store::host_write::Attempt::check<T: core::cmp::PartialEq>(&self, T, T) -> std::io::error::Result<()>
+pub fn tine_store::host_write::Attempt::commit(&self, tine_store::transaction::OneChange<'_>) -> std::io::error::Result<()>
+pub fn tine_store::host_write::Attempt::run<T>(&'static str, impl core::ops::function::FnMut(&Self) -> std::io::error::Result<T>) -> std::io::error::Result<T>
 pub fn tine_store::host_write::operation(&tine_store::PageHost, tine_store::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<tine_store::HostOp>>) -> std::io::error::Result<()>
 pub fn tine_store::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_store::host_write::plan(tine_store::transaction::PagePlan<'_>) -> std::io::error::Result<tine_store::HostOp>
@@ -102,7 +119,6 @@ pub fn tine_store::io_error::after_partial(&str, std::io::error::Error) -> std::
 pub fn tine_store::io_error::commit_retry(tine_store::transaction::TxOutcome) -> std::io::error::Result<bool>
 pub fn tine_store::io_error::config_unreadable(tine_base::io_error::IoError) -> std::io::error::Error
 pub fn tine_store::io_error::load_error(tine_store::store::LoadError) -> std::io::error::Error
-pub fn tine_store::io_error::retry_on_conflict<T>(&'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<T>>) -> std::io::error::Result<T>
 pub fn tine_store::io_error::store_error(tine_store::store::StoreError) -> std::io::error::Error
 pub fn tine_store::io_error::tx_error(tine_store::transaction::TxOutcome) -> std::io::error::Result<alloc::vec::Vec<tine_store::transaction::StepResult>>
 pub fn tine_store::io_error::why_error(tine_store::transaction::Why) -> std::io::error::Error
@@ -1724,6 +1740,8 @@ pub fn tine_store::store::GraphRev::deserialize<__D>(__D) -> core::result::Resul
 pub struct tine_store::HostInputs(_, _)
 impl tine_store::HostInputs
 pub fn tine_store::HostInputs::pages(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&tine_names::identity::PageId, core::option::Option<&[u8]>, bool)>
+impl tine_store::HostInputs
+pub fn tine_store::HostInputs::reusable(&self, &tine_store::PageHost, &tine_store::store::Store, &tine_store::PlanView, &tine_store::store::WholeGraph, &tine_store::store::ConfigState) -> bool
 impl core::clone::Clone for tine_store::HostInputs
 pub fn tine_store::HostInputs::clone(&self) -> tine_store::HostInputs
 impl core::cmp::Eq for tine_store::HostInputs
