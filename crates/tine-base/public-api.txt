@@ -216,6 +216,7 @@ impl core::fmt::Display for tine_base::io_error::IoError
 pub fn tine_base::io_error::IoError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_base::io_error::IoError
 pub mod tine_base::key_fold
+pub fn tine_base::key_fold::fold_case(&str) -> alloc::string::String
 pub fn tine_base::key_fold::key_boundary(&str) -> &str
 pub fn tine_base::key_fold::page_key(&str) -> alloc::string::String
 pub mod tine_base::latency

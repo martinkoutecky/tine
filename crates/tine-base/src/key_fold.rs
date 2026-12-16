@@ -14,13 +14,16 @@ pub fn page_key(name: &str) -> String {
     // Preserve Tine's historical surrounding-whitespace tolerance. Otherwise
     // this is OG page-name-sanity-lc: lowercase, remove one slash at each
     // boundary, then NFC (never NFKC or accent folding).
-    let kept = key_boundary(name);
-    // ASCII is already NFC; boundary slashes cannot affect case folding.
-    // Allocate only the returned key, including on hot namespace lookups.
-    if kept.is_ascii() {
-        return kept.to_ascii_lowercase();
+    fold_case(key_boundary(name))
+}
+
+/// Unicode lowercase followed by NFC, preserving whitespace and slashes.
+/// Linear in the input bytes. ASCII is already NFC.
+pub fn fold_case(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
     }
-    kept.to_lowercase().nfc().collect()
+    text.to_lowercase().nfc().collect()
 }
 
 /// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
@@ -30,4 +33,28 @@ pub fn key_boundary(name: &str) -> &str {
     let trimmed = name.trim();
     let without_leading = trimmed.strip_prefix('/').unwrap_or(trimmed);
     without_leading.strip_suffix('/').unwrap_or(without_leading)
+}
+
+#[cfg(test)]
+#[path = "../tests/support/fold_inputs.rs"]
+mod fold_inputs;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_key_preserves_boundary_and_case_order() {
+        fn original(name: &str) -> String {
+            let kept = key_boundary(name);
+            if kept.is_ascii() {
+                return kept.to_ascii_lowercase();
+            }
+            kept.to_lowercase().nfc().collect()
+        }
+
+        for name in fold_inputs::fold_inputs() {
+            assert_eq!(page_key(&name), original(&name), "{name:?}");
+        }
+    }
 }

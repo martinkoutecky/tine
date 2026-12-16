@@ -283,7 +283,8 @@ fn omitted_threads_never_become_sheet_inputs_or_query_sheet_rows() {
             include_comments: Some(false),
         },
     ] {
-        let inputs = sheet_export_inputs(&store, Some(&names), Some(&scope)).unwrap();
+        let pages = matches!(scope, SheetScope::Print { .. }).then_some(names.as_slice());
+        let inputs = sheet_export_inputs(&store, pages, Some(&scope)).unwrap();
         assert_eq!(
             inputs.len(),
             2,

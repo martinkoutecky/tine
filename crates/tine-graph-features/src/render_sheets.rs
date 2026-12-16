@@ -305,28 +305,20 @@ fn is_candidate(block: &DocBlock) -> bool {
         .any(|(key, _)| key.trim().eq_ignore_ascii_case("tine.view"))
 }
 
-/// Every candidate sheet block of the named pages (all pages when `pages` is
-/// `None`), with the data the app needs to compute it. Bounded by `MAX_SHEETS`,
+/// Every candidate sheet block in the supplied corpus, with the data the
+/// app needs to compute it. Bounded by `MAX_SHEETS`,
 /// `MAX_INPUT_ROWS` and `MAX_INPUT_COLS`; cost O(blocks of the pages).
 /// `published` holds the `page_key` of every page the export will publish
 /// (`None` = no publication boundary, as in print): a query sheet's row on any
 /// other page is left out of the app's input.
 pub fn sheet_inputs(
     corpus: &Corpus,
-    pages: Option<&[String]>,
     graph: Option<&RenderGraph<'_>>,
     published: Option<&HashSet<String>>,
 ) -> Vec<SheetInput> {
     let mut query_budget = MAX_QUERY_SHEETS;
-    let wanted: Option<HashSet<&str>> = pages.map(|p| p.iter().map(String::as_str).collect());
     let mut out = Vec::new();
     for page in &corpus.pages {
-        if wanted
-            .as_ref()
-            .is_some_and(|w| !w.contains(page.name.as_str()))
-        {
-            continue;
-        }
         let mut stack: Vec<(&DocBlock, Vec<u32>)> = page
             .document
             .roots

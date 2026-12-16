@@ -34,7 +34,6 @@ use tine_base::format::Format;
 use tine_config::date::JournalDate;
 use tine_query::ir::ObservedType;
 use tine_text::property_keys::fold_property_key;
-use unicode_normalization::UnicodeNormalization;
 
 pub use tine_config::ParseConfig;
 use tine_text::property_keys::{
@@ -43,7 +42,7 @@ use tine_text::property_keys::{
 
 /// The comparison form of an atom's text: NFC-lowercased and trimmed.
 pub fn atom_key(text: &str) -> String {
-    text.trim().to_lowercase().nfc().collect()
+    tine_base::key_fold::fold_case(text.trim())
 }
 
 /// Whether a page is Markdown or Org — the only thing the atomizer needs to

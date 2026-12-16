@@ -3,12 +3,12 @@ import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text/properties";
 import {
   beyondFinalGlyph,
   literalSpanAttrs,
-  sourceByteFromPlainTextByte,
   typographicPlainSpanAttrs,
   utf16ToUtf8ByteOffset,
   utf8ByteLength,
   utf8ByteToUtf16Offset,
 } from "./spans";
+import { PlainRuns } from "./shown";
 import { parseBlock } from "./parse";
 
 /** The span of the block's top node and of its first plain run. */
@@ -47,22 +47,28 @@ describe("span offset helpers", () => {
   });
 
   it("maps exact plain text bytes linearly through the source span", () => {
-    expect(sourceByteFromPlainTextByte([10, 14], undefined, 0, 4)).toBe(10);
-    expect(sourceByteFromPlainTextByte([10, 14], undefined, 2, 4)).toBe(12);
-    expect(sourceByteFromPlainTextByte([10, 14], undefined, 4, 4)).toBe(14);
-    expect(sourceByteFromPlainTextByte([10, 14], undefined, 5, 4)).toBeNull();
+    const click = new PlainRuns({ kind: "plain", span: [10, 14], spanMap: undefined });
+    const clickBytes = new Uint8Array(4);
+    expect(click.locate(clickBytes, 0)?.byte).toBe(10);
+    expect(click.locate(clickBytes, 2)?.byte).toBe(12);
+    expect(click.locate(clickBytes, 4)?.byte).toBe(14);
+    expect(click.locate(clickBytes, 5)).toBeNull();
   });
 
   it("maps span_map segments and snaps rendered gaps to the next source segment", () => {
-    expect(sourceByteFromPlainTextByte([2, 6], [[0, 2, 1], [1, 4, 2]], 0, 3)).toBe(2);
-    expect(sourceByteFromPlainTextByte([2, 6], [[0, 2, 1], [1, 4, 2]], 1, 3)).toBe(4);
-    expect(sourceByteFromPlainTextByte([2, 6], [[0, 2, 1], [1, 4, 2]], 2, 3)).toBe(5);
-    expect(sourceByteFromPlainTextByte([2, 6], [[0, 2, 1], [1, 4, 2]], 3, 3)).toBe(6);
+    const click = new PlainRuns({ kind: "plain", span: [2, 6], spanMap: [[0, 2, 1], [1, 4, 2]] });
+    const clickBytes = new Uint8Array(3);
+    expect(click.locate(clickBytes, 0)?.byte).toBe(2);
+    expect(click.locate(clickBytes, 1)?.byte).toBe(4);
+    expect(click.locate(clickBytes, 2)?.byte).toBe(5);
+    expect(click.locate(clickBytes, 3)?.byte).toBe(6);
 
     const gapped: [number, number, number][] = [[0, 10, 1], [3, 20, 2]];
-    expect(sourceByteFromPlainTextByte([10, 22], gapped, 1, 5)).toBe(20);
-    expect(sourceByteFromPlainTextByte([10, 22], gapped, 2, 5)).toBe(20);
-    expect(sourceByteFromPlainTextByte([10, 22], gapped, 5, 5)).toBe(22);
+    const gap = new PlainRuns({ kind: "plain", span: [10, 22], spanMap: gapped });
+    const gapBytes = new Uint8Array(5);
+    expect(gap.locate(gapBytes, 1)?.byte).toBe(20);
+    expect(gap.locate(gapBytes, 2)?.byte).toBe(20);
+    expect(gap.locate(gapBytes, 5)?.byte).toBe(22);
   });
 
   it("gives the tree's positions as raw bytes past the leading whitespace", () => {
@@ -82,10 +88,12 @@ describe("span offset helpers", () => {
     // Click positions on the rendered "a → b" (7 bytes): "a"(0)→2; " "(1)→3;
     // inside the glyph (2..4) snaps forward to the " b" run's source (6, i.e.
     // right after the source "->"); "b"(6)→7.
-    expect(sourceByteFromPlainTextByte([2, 8], sm, 0, 7)).toBe(2);
-    expect(sourceByteFromPlainTextByte([2, 8], sm, 1, 7)).toBe(3);
-    expect(sourceByteFromPlainTextByte([2, 8], sm, 3, 7)).toBe(6);
-    expect(sourceByteFromPlainTextByte([2, 8], sm, 6, 7)).toBe(7);
+    const click = new PlainRuns({ kind: "plain", span: [2, 8], spanMap: sm });
+    const clickBytes = new Uint8Array(7);
+    expect(click.locate(clickBytes, 0)?.byte).toBe(2);
+    expect(click.locate(clickBytes, 1)?.byte).toBe(3);
+    expect(click.locate(clickBytes, 3)?.byte).toBe(6);
+    expect(click.locate(clickBytes, 6)?.byte).toBe(7);
   });
 
   it("typographic mapping composes through an existing span_map", () => {
