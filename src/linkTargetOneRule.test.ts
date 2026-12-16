@@ -2,7 +2,7 @@
 // the TypeScript policy only names its answers. The media kind has one
 // classifier, src/media.ts (wasm-free, so a stored asset's reference never
 // waits on the parser); the link-target owner answers no media kind.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -13,6 +13,27 @@ import { anchorDecision, linkScheme, previewResourceDecision, rememberableLinkSc
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = (name: string) => readFileSync(path.join(root, name), "utf8");
+
+describe("one local asset owner", () => {
+  it("keeps raw requests and AssetName casts in the typed door", () => {
+    const files = readdirSync(path.join(root, "src"), { recursive: true, encoding: "utf8" });
+    for (const file of files) {
+      if (!/\.tsx?$/.test(file) || /\.test\.|\.d\.ts$|lsdoc_wasm_bytes/.test(file) || file === "localTarget.ts") continue;
+      expect(source(path.join("src", file)), file).not.toMatch(/\blocal_target_json\b|\bas\s+AssetName\b/);
+    }
+  });
+
+  it("leaves icon path interpretation to core and macro addresses to dispatch", () => {
+    const pathRule = /\bdecodeURI(?:Component)?\b|\.pop\(|\.split\(["']\/|["'](?:file:|assets|png|jpe?g)["']|\.lastIndexOf\(["']\./;
+    for (const file of ["src/pageIconImage.ts", "src/render/PageIcon.tsx", "src/localTarget.ts"]) {
+      expect(source(file), file).not.toMatch(pathRule);
+    }
+    const inline = source("src/render/inline.tsx");
+    const drawing = inline.match(/function \w+\(body: string, source: MediaSource,[\s\S]*?\n\}/)?.[0];
+    expect(drawing).toMatch(/const \[\s*,/);
+    expect(drawing).not.toMatch(/\blocalTarget\b|\[0\]|\.shift\(|new URL\(/);
+  });
+});
 
 describe("one media classifier", () => {
   it("is media.ts; core keeps no media inventory and exports none", () => {
