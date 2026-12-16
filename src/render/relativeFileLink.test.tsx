@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InlineText } from "./inline";
+import * as policy from "../linkSchemePolicy";
+import * as wasm from "./wasm/lsdoc_wasm.js";
 import { initParser } from "./parse";
 import { backend } from "../backend";
 import * as panes from "../navigation/panes";
@@ -30,6 +32,51 @@ function clickLink(raw: string, format: "md" | "org" = "md") {
 }
 
 describe("file links resolve from the graph folder (GH #457)", () => {
+  it.each([
+    ["file:a.pdf", null],
+    ["file:docs%2Fa.pdf", null],
+    ["file:docs%5Ca.pdf", null],
+    ["file:/a.pdf", null],
+    ["file:\\a.pdf", null],
+    ["file:docs/a.pdf", "docs/a.pdf"],
+    ["file:docs\\a.pdf", "docs/a.pdf"],
+    ["file:a.txt", "a.txt"],
+  ] as const)("selects the final opener for authored %s", (dest, path) => {
+    setGraphMeta({ ...graphMeta()!, root: "/home/g" });
+    const graph = vi.spyOn(backend(), "openGraphFile").mockResolvedValue(undefined);
+    const external = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
+    const link = clickLink("[x](" + dest + ")");
+    expect(link.getAttribute("href")).toBeNull();
+    expect(link.getAttribute("data-tine-href")).toBeNull();
+    expect(graph.mock.calls).toEqual(path ? [[path, backend().graphBindingGeneration(), "link"]] : []);
+    expect(external.mock.calls).toEqual(path ? [] : [[dest, undefined, fileCall()]]);
+  });
+
+  it.each(["md", "org"] as const)("checks the authored host and tail once before %s reader selection", format => {
+    const bound = wasm.link_scheme_prefix_bytes();
+    const anchor = vi.spyOn(policy, "anchorDecision");
+    const route = vi.spyOn(wasm, "link_anchor_route");
+    const reader = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+    const external = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
+    for (const tail of ["a.pdf", "a.txt", "a.pdf?q", "%zz.pdf", "%00.pdf", "a".repeat(bound) + ".txt"]) {
+      const dest = "file://host/" + tail;
+      vi.clearAllMocks();
+      const link = clickLink(format === "md" ? "![x](" + dest + ")" : "[[" + dest + "][x]]", format);
+      expect(anchor).toHaveBeenCalledExactlyOnceWith(dest);
+      expect(anchor).toHaveReturnedWith("file");
+      expect(route).toHaveBeenCalledExactlyOnceWith(dest.slice(0, bound));
+      expect(route).toHaveReturnedWith(3);
+      if (tail === "a.pdf") {
+        expect(link.title).toBe("//host/a.pdf");
+        expect(reader.mock.calls.map(args => args[0])).toEqual([dest]);
+        expect(external).not.toHaveBeenCalled();
+      } else {
+        expect(reader).not.toHaveBeenCalled();
+        expect(external).toHaveBeenCalledExactlyOnceWith(dest, undefined, fileCall());
+      }
+    }
+  });
+
   for (const [raw, opened, format] of [
     ["[report](files/report.odt)", "files/report.odt", "md"],
     ["[here](notes.txt)", "notes.txt", "md"],

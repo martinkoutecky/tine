@@ -119,7 +119,10 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
     case "video": return <VideoMacro body={body} />;
     case "tweet": return <TweetMacro body={body} />;
-    case "img": return renderImgMacro(body, userArgs?.[0] ?? "", blockId);
+    case "img": {
+      const target = localTarget({ text: userArgs?.[0] ?? "" }, "img-macro");
+      return drawImage(body, mediaSource(target.route), blockId);
+    }
     case "cloze": return <ClozeMacro body={body} />;
     case "zotero": return <ZoteroMacro body={body} />;
     case "namespace": {
@@ -913,32 +916,16 @@ export function AssetImage(props: {
 // `{{img url left|right|center}}` (OG). Numeric W/H → px; left/right/center wrap
 // the image in an alignment span (float / centered block); a 4th non-align token is
 // treated as a user CSS class. Reuses AssetImage (graph assets + external URLs).
-function renderImgMacro(body: string, argument: string, blockId?: string): JSX.Element {
-  const toks = body.replace(/^img\s*/i, "").trim().split(/\s+/).filter(Boolean);
-  const source = mediaSource(localTarget({ text: argument }, "img-macro").route);
-  const ALIGN = new Set(["left", "right", "center"]);
-  let width: string | undefined;
-  let height: string | undefined;
-  let align: string | undefined;
-  let cls: string | undefined;
-  if (toks.length === 2 && ALIGN.has(toks[1].toLowerCase())) {
-    align = toks[1].toLowerCase();
-  } else {
-    width = toks[1];
-    height = toks[2];
-    if (toks[3]) (ALIGN.has(toks[3].toLowerCase()) ? (align = toks[3].toLowerCase()) : (cls = toks[3]));
-  }
+function drawImage(body: string, source: MediaSource, blockId?: string): JSX.Element {
+  const [, w, h, style] = body.replace(/^img\s*/i, "").trim().split(/\s+/);
+  const token = (h ? style : w)?.toLowerCase();
+  const align = token && ["left", "right", "center"].includes(token) ? token : undefined;
   const px = (v?: string) => (v ? (/^\d+$/.test(v) ? `${v}px` : v) : undefined);
-  const img = <AssetImage source={source} alt="" width={px(width)} height={px(height)} blockId={blockId} />;
-  if (!align && !cls) return img;
+  const img = <AssetImage source={source} alt="" width={align && !h ? undefined : px(w)} height={px(h)} blockId={blockId} />;
+  if (!align && !style) return img;
   const classes: Record<string, boolean> = {};
-  if (align) classes[`img-align-${align}`] = true;
-  if (cls) classes[cls] = true;
-  return (
-    <span class="img-macro" classList={classes}>
-      {img}
-    </span>
-  );
+  classes[align ? `img-align-${align}` : style] = true;
+  return <span class="img-macro" classList={classes}>{img}</span>;
 }
 
 // Video/audio asset: try inline playback through Tauri's range-aware native asset
