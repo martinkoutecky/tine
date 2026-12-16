@@ -1,7 +1,7 @@
 import { cellOwner, isPermittedTabGesture } from "../actions";
 import { listLineAt } from "../render/blockParts";
 import {
-  bodyNeighbor, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
+  nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
   node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, splitBlock, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
@@ -65,21 +65,16 @@ type OutlineKeys = KeyMode & OutlineRow & {
   claimProtectedEdge?: boolean;
 };
 
-/** A navOnly display-list scope never acts as a merge/structural topology. */
-function structural(scope: OutlineScope | null | undefined): OutlineScope | null {
-  return scope?.navOnly ? null : scope ?? null;
-}
-
 /** Empty projected code takes the delete door instead of joining its wrapper. */
 export function deleteEmptyCodeKey(e: KeyboardEvent, raw: string, ctx: {
   id: string; scope: OutlineScope | null; surface: string | null; code(): boolean;
 }): boolean {
-  const { id, surface } = ctx, scope = structural(ctx.scope);
+  const { id, surface, scope } = ctx;
   if (e.key !== "Backspace" || !plain(e) || raw !== "" || !ctx.code()
     || node(id).children.length || bodyScopeOf(id) === undefined) return false;
   e.preventDefault();
   const currentPage = node(id).page;
-  const adjacent = [bodyNeighbor(id, -1, scope), bodyNeighbor(id, 1, scope)].find(key => key && node(key)?.page === currentPage);
+  const adjacent = [prevVisible(id, scope, "merge"), nextVisible(id, scope, "merge")].find(key => key && node(key)?.page === currentPage);
   if (adjacent) { deleteBlock(id); startEditing(adjacent, 0, null, surface); }
   else setRaw(id, "", { timetracking: false });
   return true;
@@ -150,7 +145,6 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
   if (!back && !edge) return false;
   if (edge && ctx.annotation()) return false;
   const { id, scope, surface, writers } = ctx;
-  const structuralScope = structural(scope);
   const code = ctx.code(), calc = ctx.calc(), format = ctx.format();
   if (back) {
     const pair = pairOnBackspace(raw, start, e, autoPairing());
@@ -173,17 +167,17 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
   if (back) {
     if (removeOwnNumberedList(id)) { ctx.caret(0); return true; }
     ctx.flushDomDraft?.(raw);
-    if (writers.mergeWithPrev(id, structuralScope, surface)) return true;
-    const current = node(id), next = bodyNeighbor(id, 1, structuralScope);
+    if (writers.mergeWithPrev(id, scope, surface)) return true;
+    const current = node(id), next = nextVisible(id, scope, "merge");
     return !!(current && !current.children.length && next && node(next)?.page === current.page
       && isEditorEmpty(current.raw, ctx.emptyHide ?? ctx.hide(), format) && writers.deleteEmptyLeaf(id, next, surface));
   }
-  const next = bodyNeighbor(id, 1, structuralScope);
+  const next = nextVisible(id, scope, "merge");
   if (!next) return false;
   const nextRaw = node(next)?.raw ?? "";
   if (isAnnotationBlock(nextRaw, format) || calcSource(nextRaw) !== null) return false;
   ctx.flushDomDraft?.(raw);
-  if (!writers.mergeWithNext(id, structuralScope, surface)) return false;
+  if (!writers.mergeWithNext(id, scope, surface)) return false;
   ctx.caret(start, true);
   return true;
 }

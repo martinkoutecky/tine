@@ -2,7 +2,7 @@ import { msg } from "../../i18n";
 import { prepareReferenceChangeNotice } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
-import { OutlineScope, scopedVisibleOrder } from "../tree";
+import { OutlineScope, visibleOrder } from "../tree";
 import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
@@ -48,7 +48,7 @@ export function indentRoots(ids: readonly string[], scope: OutlineScope | null) 
   const newParent = previousBodySibling(first);
   if (!newParent) return;
   // A view rule: inside a scope, the new parent must be visible there.
-  if (scope && !scopedVisibleOrder(scope).includes(newParent)) return;
+  if (scope && !visibleOrder(scope).includes(newParent)) return;
   // Structural indent is single-page ONLY. The target (newParent) is on first's
   // page; moving a block from another feed day under it would be a cross-page
   // structural move (removal-before-add hazard) — and indenting under a different
