@@ -40,7 +40,7 @@ import { linkTarget, ownerPath, resolvedTarget, type LinkDestination } from "../
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
-import { coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { FOREIGN_SOURCE_ATTR, coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { QuoteHighlightContext } from "./quoteHighlight";
 import { renderPlain, renderQuotedPlain } from "./plainText";
 import { literalBlockOfLine } from "../editor/literalLines";
@@ -210,7 +210,7 @@ function renderInline(s: Inline, blockId?: string, spanMode = true, macroExpansi
     case "superscript":
       return <sup {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{renderInlines(s.children, blockId, spanMode, macroExpansion, format)}</sup>;
     case "link":
-      return renderLink(s, blockId, spanMode, macroExpansion, format);
+      return drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format);
     case "nested_link":
       // Logseq `[[a [[b]] c]]` — best-effort: route the whole inner as a page ref.
       return <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
@@ -419,18 +419,17 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   );
 }
 
-function renderLink(
-  s: Extract<Inline, { k: "link" }>,
-  blockId?: string,
-  spanMode = true,
-  macroExpansion = false,
-  format?: Format,
-): JSX.Element {
-  const url = s.url;
-  const spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
+function slot(owner: "macro" | "block-ref") {
+  return (el: HTMLElement) => el.setAttribute(FOREIGN_SOURCE_ATTR, owner);
+}
+
+function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined, spanMode: boolean, macroExpansion: boolean) {
+  const { url } = s, spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
+  const label = s.label?.length ? s.label : undefined;
+  const flat = () => label && inlineLabel(label, "drawn");
   if (url.type === "block_ref") {
-    const label = s.label && s.label.length ? inlineLabel(s.label, "drawn") : undefined;
-    return <BlockRefView id={url.v} label={label} spanAttrs={spanAttrs} blockId={blockId} span={hostSpan(s, spanMode, macroExpansion)} />;
+    return { kind: "ref", owner: slot("block-ref"), id: url.v, spanAttrs, span: hostSpan(s, spanMode, macroExpansion),
+      bind: referenceBody(flat()) } as const;
   }
   const orgBare = url.type === "page_ref" && format === "org" ? localTarget({ url }, "org-bare") : null;
   const orgImage = orgBare && orgBare.route.kind !== "page_ref" && orgBare.route.kind !== "drive";
@@ -438,11 +437,7 @@ function renderLink(
   if ((url.type === "page_ref" && !orgImage)
       || (url.type === "search" && searchDecision && isSchemeLess(searchDecision)
         && isBareSearchTarget(url.v) && !isBlockRefSyntax(url.v))) {
-    // OG `page-reference` brackets a labelled link like a bare one (GH #966).
-    const alias = s.label && s.label.length
-      ? <PageReferenceLabel>{renderInlines(s.label, blockId, spanMode, macroExpansion, format)}</PageReferenceLabel>
-      : undefined;
-    return <PageRef origin="written" name={url.v} alias={alias} blockId={blockId} spanAttrs={spanAttrs} />;
+    return { kind: "page", name: url.v, label, spanAttrs } as const;
   }
   const dest = urlDest(url);
   const decision = searchDecision ?? anchorDecision(dest);
@@ -456,11 +451,11 @@ function renderLink(
   const source = route ? mediaSource(route) : null;
   const assetTarget = source?.asset ?? null;
   if (orgImage && (relative || web)) {
-    return <AssetImage source={source} alt="" blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+    return { kind: "image", props: { source, alt: "", token, spanAttrs } } as const;
   }
   const fileTarget = assetTarget === null && (relative || decision === "file")
     ? fileLinkTarget(dest, decision) : null;
-  if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return <ShareMedia url={dest} />;
+  if (isQuickShareViewer() && (assetTarget !== null || fileTarget !== null)) return { kind: "share", dest } as const;
   // OG 6e7afa8eb block.cljs show-link?/media-link: Markdown requires !, Org media does not.
   // GH #732: a relative file link reads as the absolute file: URL its resolver names.
   const readerGate = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
@@ -468,50 +463,69 @@ function renderLink(
   if (readerGate && (fileTarget !== null || decision === "file")) {
     const outsidePath = externalPdfPath(readerDest);
     if (outsidePath.kind === "pdf") {
-      const label = s.label?.length ? inlineLabel(s.label, "drawn") : outsidePath.path.split("/").pop()!;
-      return <ExternalPdfLink dest={readerDest} path={outsidePath.path} label={label} spanAttrs={spanAttrs} />;
+      return { kind: "externalPdf", props: { dest: readerDest, path: outsidePath.path, label: flat() ?? outsidePath.path.split("/").pop()!, spanAttrs } } as const;
     }
   }
   const pdf = target?.pdf;
   if (pdf && (pdf.kind === "asset_reader" || (pdf.fallback !== null && s.image))) {
     const name = pdf.kind === "asset_reader" ? pdf.name : pdf.fallback;
-    return <PdfAssetLink name={name} page={pdf.page} fallback={pdf.label} label={s.label?.length ? inlineLabel(s.label, "drawn") : undefined} spanAttrs={spanAttrs} />;
+    return { kind: "pdf", props: { name, page: pdf.page, fallback: pdf.label, label: flat(), spanAttrs } } as const;
   }
   // Logseq auto-embeds bare web URLs, leaving labelled links alone.
   if ((s.image && (relative || web)) || bareWeb) {
     const path = assetTarget ?? (route && "path" in route ? route.path : "");
     const kind = mediaKind(path);
     const { width, height } = parseImageMetaBrace(s.metadata);
-    const alt = s.image && s.label?.length ? inlineLabel(s.label, "drawn") : "";
+    const alt = () => s.image ? flat() ?? "" : "";
     if (kind === "video" || kind === "audio")
-      return <MediaEmbed source={source} kind={kind} alt={source ? alt : path.split("/").pop()} width={width} blockId={blockId} token={token} spanAttrs={spanAttrs} openFile={() => openOutboundLink(dest)} />;
+      return { kind: "media", dest, props: { source, kind, alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
     if (kind === "image" || (s.image && !pdf && !(web && isPdfTarget(path))))
-      return <AssetImage source={source} alt={alt} width={width} height={height} blockId={blockId} token={token} spanAttrs={spanAttrs} />;
+      return { kind: "image", props: { source, alt: alt(), width, height, token, spanAttrs } } as const;
   }
-  if (fileTarget !== null && (/[/\\]/.test(dest) || !isPdfTarget(fileTarget.path))) {
-    return (
-      <span class="link-copy-wrap">
-        <RelativeFileLink dest={dest} decision={decision} target={fileTarget} spanAttrs={spanAttrs}>
-          <Show when={s.label && s.label.length} fallback={dest}>{renderInlines(s.label!, blockId, spanMode, macroExpansion, format)}</Show>
-        </RelativeFileLink>
-        <CopyButton text={dest} title={t("links-copy-title")} class="copy-inline" />
-      </span>
-    );
+  const file = fileTarget !== null && (/[/\\]/.test(dest) || !isPdfTarget(fileTarget.path)) ? fileTarget : null;
+  return { kind: "anchor", file, dest, decision, assetTarget, label, spanAttrs } as const;
+}
+
+function referenceBody(alias?: string) {
+  return (raw: () => string | undefined, format: () => Format) => {
+    if (alias !== undefined) {
+      const lines = [alias];
+      return { target: false, lines: () => lines, marker: () => null, code: () => false };
+    }
+    return {
+      target: true,
+      lines: () => { const text = raw(); return text ? visibleBody(text, format()) : undefined; },
+      marker: () => { const text = raw(); return text ? leadingMarker(text, format()) : null; },
+      code: () => codeFences(raw() ?? "", format()).some(f => f.closed),
+    };
+  };
+}
+
+type Face = ReturnType<typeof linkFace>;
+function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, macroExpansion: boolean, format?: Format): JSX.Element {
+  const rich = (xs: Inline[]) => renderInlines(xs, blockId, spanMode, macroExpansion, format);
+  switch (face.kind) {
+    case "ref": return <BlockRefView face={face} blockId={blockId} />;
+    case "page": {
+      const alias = face.label && <PageReferenceLabel>{rich(face.label)}</PageReferenceLabel>;
+      return <PageRef origin="written" name={face.name} blockId={blockId} spanAttrs={face.spanAttrs} alias={alias} />;
+    }
+    case "share": return <ShareMedia url={face.dest} />;
+    case "externalPdf": return <ExternalPdfLink {...face.props} />;
+    case "pdf": return <PdfAssetLink {...face.props} />;
+    case "media": return <MediaEmbed {...face.props} blockId={blockId} openFile={() => openOutboundLink(face.dest)} />;
+    case "image": return <AssetImage {...face.props} blockId={blockId} />;
   }
+  const { file, dest, decision, assetTarget, label, spanAttrs } = face;
   const activate = () => {
     if (assetTarget !== null) void readOwned(graphOwner(), backend().openAsset(assetTarget, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(dest, error));
     else void openOutboundLink(dest);
   };
+  const content = () => label ? rich(label) : dest;
   return (
     <span class="link-copy-wrap">
-      <a
-        class="external-link"
-        title={fileUrlTitle(dest)}
-        {...(spanAttrs ?? {})}
-        {...outboundAnchorAttrs(dest, decision, activate)}
-      >
-        <Show when={s.label && s.label.length} fallback={dest}>{renderInlines(s.label!, blockId, spanMode, macroExpansion, format)}</Show>
-      </a>
+      {file ? <RelativeFileLink dest={dest} decision={decision} target={file} spanAttrs={spanAttrs}>{content()}</RelativeFileLink>
+        : <a class="external-link" title={fileUrlTitle(dest)} {...(spanAttrs ?? {})} {...outboundAnchorAttrs(dest, decision, activate)}>{content()}</a>}
       <CopyButton text={dest} title={t("links-copy-title")} class="copy-inline" />
     </span>
   );
@@ -1128,23 +1142,12 @@ export function InlineText(props: { text: string; blockId?: string; format?: For
 // limit marker) — I-22, one budget with renderedText.ts.
 const userMacroGate = createExpansionGate();
 
-function isSingleParagraphExpansionBlock(b: AstBlock): boolean {
-  // parseBlock re-bullets raw Markdown/Org block bodies, so a plain paragraph
-  // arrives as the synthetic header bullet. A heading expansion has `size`.
-  return b.kind === "paragraph" || (b.kind === "bullet" && b.size == null);
-}
-
-export function expansionIsBlockLevel(expanded: string, fmt?: Format): boolean {
+function expansionSlot(expanded: string, fmt?: Format) {
   const blocks = parseBlock(expanded, fmt === "org");
-  return !(blocks.length === 1 && isSingleParagraphExpansionBlock(blocks[0]));
-}
-
-function expansionHeadingLevel(expanded: string, fmt?: Format): number | null {
-  const first = parseBlock(expanded, fmt === "org")[0];
-  if (!first) return null;
-  if (first.kind === "heading") return first.size ?? first.level ?? null;
-  if (first.kind === "bullet") return first.size ?? null;
-  return null;
+  const first = blocks[0];
+  if (blocks.length === 1 && (first.kind === "paragraph" || (first.kind === "bullet" && first.size == null))) return null;
+  return { owner: slot("macro"), heading: first?.kind === "heading" ? first.size ?? first.level ?? null
+    : first?.kind === "bullet" ? first.size ?? null : null };
 }
 
 // `{{name a, b}}` where `name` is a user-defined `:macros` key: fill `$1..$N` with
@@ -1163,13 +1166,15 @@ function UserMacroView(props: { name: string; template: string; args: string[]; 
     () => {
       const fmt = formatForBlock(props.blockId);
       const expanded = expandTemplate(props.template, props.args);
+      const draw = () => {
+        const block = parserReady() && expansionSlot(expanded, fmt);
+        return block ? <div class="macro-blocks" ref={el => block.owner(el)}>
+          <AstBody raw={expanded} blockId={props.blockId} format={fmt} headingLevel={block.heading} macroExpansion />
+        </div> : <InlineText text={expanded} blockId={props.blockId} format={fmt} macroExpansion />;
+      };
       return (
         <QueryLocationContext.Provider value={`${host}/macro/${props.sourceOffset ?? props.name}`}>
-          {parserReady() && expansionIsBlockLevel(expanded, fmt)
-            ? <div class="macro-blocks" data-foreign-source="macro">
-                <AstBody raw={expanded} blockId={props.blockId} format={fmt} headingLevel={expansionHeadingLevel(expanded, fmt)} macroExpansion />
-              </div>
-            : <InlineText text={expanded} blockId={props.blockId} format={fmt} macroExpansion />}
+          {draw()}
         </QueryLocationContext.Provider>
       );
     },
@@ -1181,7 +1186,8 @@ function UserMacroView(props: { name: string; template: string; args: string[]; 
 // navigate to the source page on click and show a hover preview of the full
 // referenced block (mirrors OG); a missing target, or an id that is not a
 // UUID, shows its source `((id))` in full, as OG does (GH #589).
-function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAttrs; blockId?: string; span?: Span }): JSX.Element {
+function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: string }): JSX.Element {
+  const { id, span, spanAttrs, bind, owner: source } = props.face;
   const linkDepth = useContext(LinkDepthContext);
   if (linkDepth >= MAX_DEPTH_OF_LINKS) {
     return <span class="link-depth-warning">{t("render-reference-depth-is-too-deep")}</span>;
@@ -1191,9 +1197,9 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
   let anchorEl: HTMLSpanElement | undefined;
   const [grpResource] = createGraphResource(
     // Not a UUID: nothing to resolve (OG's `parse-uuid` gate), so no lookup.
-    () => isBlockRefUuid(props.id) && `${props.id}\0${changed(`block:${props.id}`)}`,
+    () => isBlockRefUuid(id) && `${id}\0${changed(`block:${id}`)}`,
     async () => {
-      const result = await readOwned(graphOwner(), resolveBlockBatched(props.id));
+      const result = await readOwned(graphOwner(), resolveBlockBatched(id));
       return result.kind === "current" ? result.value : null;
     }
   );
@@ -1210,12 +1216,12 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
   // (the preview's title row and the right-click / long-press menu).
   const owner = useOccurrenceOwner(() => props.blockId);
   const occurrence = createShownOccurrence(() =>
-    insidePeek ? undefined : { host: props.blockId, span: props.span, kind: "ref", target: props.id });
+    insidePeek ? undefined : { host: props.blockId, span, kind: "ref", target: id });
   // A loaded target shares the editor's reactive node, so references update on
   // the keystroke without re-resolving every visible uuid after every save. The
   // backend snapshot remains the fallback for targets outside the working set;
   // visible fallback UUIDs are batch-refreshed after landed graph transactions.
-  const liveTarget = () => docNode(props.id);
+  const liveTarget = () => docNode(id);
   const targetRaw = () => {
     const resolved = grp();
     // `undefined` is the initial/loading state, where a loaded reactive entity
@@ -1224,31 +1230,17 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
     if (resolved === null) return undefined;
     return liveTarget()?.raw ?? resolved?.blocks[0].raw;
   };
-  // An explicit label wins. Bare references retain soft line breaks instead of
-  // silently truncating the referenced block at its first line (GH #506).
-  const lines = () => props.label !== undefined
-    ? [props.label]
-    : targetRaw()
-      ? visibleBody(targetRaw()!, fmt())
-      : undefined;
-  // Mirror the source's state with its shared recognizer and chip styling.
-  // Explicit aliases remain label-only; targetRaw keeps live and unloaded
-  // references current without another resolver (GH #518).
-  const marker = () => {
-    if (props.label !== undefined) return null;
-    const raw = targetRaw();
-    return raw ? leadingMarker(raw, fmt()) : null;
-  };
   // Where the checkbox writes: the same exact owner the click navigates to.
   const checkboxTarget = () => {
     const g = grp();
-    if (g) return blockRefTarget(props.id, g);
+    if (g) return blockRefTarget(id, g);
     // Still resolving, but painted from the loaded node: that node's owner.
-    return liveTarget() ? blockRef(props.id) : null;
+    return liveTarget() ? blockRef(id) : null;
   };
   // Parse the referenced block's text with ITS page's format (org refs render org).
-  const fmt = () => liveTarget() ? formatForBlock(props.id) : formatForPage(grp()?.page);
-  const hasCodeBody = createMemo(() => props.label === undefined && codeFences(targetRaw() ?? "", fmt()).some(f => f.closed));
+  const fmt = () => liveTarget() ? formatForBlock(id) : formatForPage(grp()?.page);
+  const { lines, marker, code, target } = bind(targetRaw, fmt);
+  const hasCodeBody = createMemo(code);
   const annotation = () => {
     const block = grp()?.blocks[0];
     return block ? annotationInfoForBlock(block, fmt()) : null;
@@ -1257,9 +1249,9 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
   // descendant tree only after the hover dwell, through a backend operation
   // that applies the cap before DTO allocation and IPC serialization.
   const [previewResource] = createGraphResource(
-    () => (peek.open() && grp() ? `${props.id}\0${changedAny([`block:${props.id}`, pageChangeKey(grp()!.page)])}` : null),
+    () => (peek.open() && grp() ? `${id}\0${changedAny([`block:${id}`, pageChangeKey(grp()!.page)])}` : null),
     async () => {
-      const result = await readOwned(graphOwner(), backend().previewBlock(props.id, PEEK_BLOCK_CAP));
+      const result = await readOwned(graphOwner(), backend().previewBlock(id, PEEK_BLOCK_CAP));
       return result.kind === "current" ? result.value : null;
     },
   );
@@ -1269,12 +1261,10 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
   return (
     <>
       <span
-        ref={anchorEl}
-        data-block-ref={props.id}
-        data-foreign-source="block-ref"
-        class="block-ref"
+        ref={el => { anchorEl = el; source(el); el.className = "block-ref"; }}
+        data-block-ref={id}
         classList={{ "block-ref-missing": !grp() }}
-        {...(props.spanAttrs ?? {})}
+        {...(spanAttrs ?? {})}
         title={annotation() ? t("render-click-to-open-the-highlight-in-its-pdf-shift-click-sidebar-right-click-for-more") : t("render-click-to-go-to-the-block-shift-click-sidebar-right-click-for-more")}
         onMouseDown={linkMouseDown}
         onAuxClick={(e) => {
@@ -1282,7 +1272,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           e.stopPropagation();
           const g = grp();
           if (!g) return;
-          const ref = blockRefTarget(props.id, g);
+          const ref = blockRefTarget(id, g);
           linkAuxClick(e, () => open(blockPageTarget(ref, ref.uuid), "background"));
         }}
         onPointerEnter={peek.anchorEnter}
@@ -1294,7 +1284,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
         onContextMenu={(e) => {
           const g = grp();
           if (!g) return; // missing target → let the default menu through
-          const ref = blockRefTarget(props.id, g);
+          const ref = blockRefTarget(id, g);
           if (!shouldOpenTextContextMenu(e)) return;
           e.preventDefault();
           e.stopPropagation();
@@ -1307,13 +1297,13 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           if (longPress.consumeClick(e)) { e.preventDefault(); return; }
           const g = grp();
           if (!g) return;
-          const ref = blockRefTarget(props.id, g);
+          const ref = blockRefTarget(id, g);
           const ann = annotation();
           const where = whereOf(e);
           // OG opens a referenced PDF annotation at its source page. Modifier
           // clicks keep the shared destinations (sidebar / tab / other pane).
           if (ann && where === "here") {
-            openAnnotationPdf(g.page, ann.hlPage, props.id, g.kind);
+            openAnnotationPdf(g.page, ann.hlPage, id, g.kind);
             return;
           }
           // Shift-click opens the referenced block in the right sidebar, Ctrl/Cmd+click
@@ -1324,8 +1314,8 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           open(blockPageTarget(ref, ref.uuid), where, { source: pane?.paneId, show: "ref" });
         }}
       >
-        <Show when={lines() !== undefined} fallback={<>(({props.id}))</>}>
-          <Show when={isFavoriteBlock(props.id) && isFavoritesPage(props.blockId ? docNode(props.blockId)?.page : undefined)}><EmojiText text="⭐" />{" "}</Show>
+        <Show when={lines() !== undefined} fallback={<>(({id}))</>}>
+          <Show when={isFavoriteBlock(id) && isFavoritesPage(props.blockId ? docNode(props.blockId)?.page : undefined)}><EmojiText text="⭐" />{" "}</Show>
           <LinkDepthContext.Provider value={linkDepth + 1}>
             <Show when={marker()}>
               {(m) => <>
@@ -1340,15 +1330,15 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
               {(line, index) => (
                 <>
                   <Show when={index() > 0}><br /></Show>
-                  <InlineText text={line} format={fmt()} preserveMarker={props.label === undefined} />
+                  <InlineText text={line} format={fmt()} preserveMarker={target} />
                 </>
               )}
             </For>}>
               <AstBody raw={lines()!.join("\n")} format={fmt()} />
             </Show>
           </LinkDepthContext.Provider>
-          <Show when={props.label === undefined && annotation()?.areaStamp}>
-            {stamp => <PdfAreaImage page={grp()!.page} highlightId={props.id} hlPage={annotation()!.hlPage} stamp={stamp()} />}
+          <Show when={target && annotation()?.areaStamp}>
+            {stamp => <PdfAreaImage page={grp()!.page} highlightId={id} hlPage={annotation()!.hlPage} stamp={stamp()} />}
           </Show>
         </Show>
       </span>
@@ -1361,7 +1351,7 @@ function BlockRefView(props: { id: string; label?: string; spanAttrs?: SpanDomAt
           path={preview()!.group.path}
           format={preview()!.group.format}
           pageKind={preview()!.group.kind}
-          blockId={props.id}
+          blockId={id}
           truncatedCount={previewTruncated}
           actions={<Show when={occurrenceEditable(occurrence()) ? occurrence() : undefined} keyed>
             {(o) => <>

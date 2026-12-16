@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render } from "solid-js/web";
-import { renderInlines, InlineText, expandTemplate, expansionIsBlockLevel } from "./inline";
+import { renderInlines, InlineText, expandTemplate } from "./inline";
 import { AstBody, renderBlocks } from "./body";
 import { initParser, parseBlock } from "./parse";
 import { setGraphMeta } from "../graphSession";
@@ -882,10 +882,25 @@ describe("user macro helpers", () => {
     expect(expandTemplate("$1 and $5", ["a", "b"])).toBe("a and $5");
   });
 
-  it("classifies block-level expansions through the block parser", () => {
-    expect(expansionIsBlockLevel("## H\n\np\n\n- x", "md")).toBe(true);
-    expect(expansionIsBlockLevel("## H", "md")).toBe(true);
-    expect(expansionIsBlockLevel("just **bold** text", "md")).toBe(false);
+  it("binds only block expansions and preserves their heading", () => {
+    setGraphMeta({ macros: { multi: "## H\n\np\n\n- x", head: "## H", phrase: "just **bold** text" } } as never);
+    for (const name of ["multi", "head", "phrase"]) {
+      const host = document.createElement("section");
+      const dispose = render(() => <AstBody raw={"{{" + name + "}}"} format="md" />, host);
+      try {
+        const blocks = host.querySelectorAll('[data-foreign-source="macro"]');
+        if (name === "phrase") {
+          expect(blocks).toHaveLength(0);
+          expect(host.querySelector(".macro-blocks")).toBeNull();
+          expect(host.querySelector("strong")?.textContent).toBe("bold");
+        } else {
+          expect(blocks).toHaveLength(1);
+          expect(blocks[0].matches("div.macro-blocks")).toBe(true);
+          expect(blocks[0].querySelector(".heading-text.h2")?.textContent).toBe("H");
+          if (name === "multi") expect(blocks[0].textContent).toMatch(/p[\s\S]*x/);
+        }
+      } finally { dispose(); }
+    }
   });
 
   it("uses lsdoc's parsed macro args instead of re-splitting quoted commas", () => {
