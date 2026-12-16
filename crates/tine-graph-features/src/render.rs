@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::{format::Format, macro_names::is_query_macro_name};
-use tine_core::html_sanitize::safe_export_url;
+use tine_core::link_scheme::ExportUrl;
 use tine_core::lsdoc::ast::{Block, Inline, Url};
 use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
@@ -396,16 +396,6 @@ fn fragment(s: &str) -> String {
     out
 }
 
-fn safe_media_url(url: &str) -> Option<&str> {
-    let safe = safe_export_url(url)?;
-    let lower = safe.to_ascii_lowercase();
-    if lower.starts_with("mailto:") || lower.starts_with("tel:") {
-        None
-    } else {
-        Some(safe)
-    }
-}
-
 /// Reverse lsdoc's HTML escaping for a `data-*` payload we re-emit elsewhere (e.g.
 /// `data-tex` → visible KaTeX text, `data-asset` → an `src`). `&amp;` decodes LAST so
 /// an escaped `&amp;lt;` becomes `&lt;`, not `<`.
@@ -638,7 +628,7 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
                             "<span class=\"print-asset-omitted\">[Image omitted from PDF: unavailable or exceeds the print size limit]</span>",
                         );
                     }
-                } else if let Some(src) = safe_media_url(&src) {
+                } else if let Some(src) = ExportUrl::read(&src).and_then(ExportUrl::media) {
                     out.push_str(&format!(
                         "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
                         esc_attr(&src),
@@ -654,7 +644,7 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
             if let Some(asset) = tag_attr(inner, "data-asset") {
                 let _ = take_to_close(html, &mut i, name); // empty element
                 let src = unescape(asset);
-                if let Some(src) = safe_media_url(&src) {
+                if let Some(src) = ExportUrl::read(&src).and_then(ExportUrl::media) {
                     out.push_str(&format!(
                         "<{name} class=\"media-embed\" controls src=\"{}\"></{name}>",
                         esc_attr(src)
@@ -667,7 +657,7 @@ fn decorate(html: &str, ctx: &Ctx, depth: u8) -> String {
         }
         if name == "a" {
             if let Some(href) = tag_attr(inner, "href").map(unescape) {
-                if safe_export_url(&href).is_some() {
+                if ExportUrl::read(&href).is_some() {
                     out.push('<');
                     out.push_str(inner);
                     out.push('>');
@@ -1280,7 +1270,7 @@ fn render_video(url: &str) -> String {
             esc_attr(&id)
         );
     }
-    match safe_media_url(url) {
+    match ExportUrl::read(url).and_then(ExportUrl::media) {
         Some(url) => format!(
             "<div class=\"video-embed\"><a href=\"{}\">{}</a></div>",
             esc_attr(url),
@@ -2566,7 +2556,7 @@ mod tests {
 
     /// One link rule in export: a destination is navigable through a Markdown
     /// link, a raw-HTML anchor and a Hiccup anchor exactly when
-    /// `safe_export_url` accepts it, and an inert link keeps its text.
+    /// `ExportUrl::read` accepts it, and an inert link keeps its text.
     #[test]
     fn every_note_link_obeys_the_export_link_rule() {
         let destinations = [
@@ -2620,7 +2610,7 @@ mod tests {
                     format!("see [:a {{:href \"{edn}\"}} \"linktext\"] end"),
                 ),
             ];
-            let want = tine_core::html_sanitize::safe_export_url(dest).is_some();
+            let want = ExportUrl::read(dest).is_some();
             for (surface, raw) in surfaces {
                 let out = render_body(&raw, &no_refs());
                 if out.contains("href=") != want || !out.contains("linktext") {

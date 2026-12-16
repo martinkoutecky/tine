@@ -4,17 +4,21 @@
 //   `refused` array); core is the one answerer of membership and the
 //   TypeScript policy imports the same file;
 // - the colour rule's style properties (`fixtures/html-sanitize-policy.json`,
-//   `browser.styleProperties`).
+//   `browser.styleProperties`);
+// - the static export's scheme partition (the same file's `native.webSchemes`,
+//   `contactSchemes` and `rawOnlySchemes`), read by `link_scheme::ExportUrl`.
 fn main() {
     let refused = strings("../../src-tauri/external-link-schemes.json", &["refused"]);
-    let style = strings(
-        "../../fixtures/html-sanitize-policy.json",
-        &["browser", "styleProperties"],
-    );
+    let policy = "../../fixtures/html-sanitize-policy.json";
+    let style = strings(policy, &["browser", "styleProperties"]);
+    let schemes = |group| strings(policy, &["native", group]);
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build output"));
     for (file, name, list) in [
         ("refused_schemes.rs", "REFUSED_SCHEMES", refused),
         ("style_properties.rs", "STYLE_PROPERTIES", style),
+        ("web.rs", "WEB", schemes("webSchemes")),
+        ("contact.rs", "CONTACT", schemes("contactSchemes")),
+        ("raw_only.rs", "RAW_ONLY", schemes("rawOnlySchemes")),
     ] {
         std::fs::write(
             out.join(file),

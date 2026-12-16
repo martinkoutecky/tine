@@ -8,7 +8,8 @@
 //! [`ROUTE_PREFIX_BYTES`] bytes are read, so a caller may pass just that
 //! prefix; a destination still undecided after them is refused. Pure, O(1)
 //! per call (at most that many bytes), no allocation for the wasm entries,
-//! no I/O.
+//! no I/O. The static export's link rule ([`ExportUrl`]) is stricter and
+//! reads the whole string instead.
 
 /// How many leading bytes the rule reads. A destination not decided within
 /// them (a scheme name, or leading spaces and control bytes, running past
@@ -233,6 +234,59 @@ pub fn preview_resource(dest: &str) -> PreviewResource {
 /// browser, drop). O(prefix bytes).
 pub fn preview_resource_code(dest: &str) -> u32 {
     preview_resource(dest) as u32
+}
+
+// The static export's scheme partition (`native` in
+// `fixtures/html-sanitize-policy.json`), compiled in by `build.rs`.
+include!(concat!(env!("OUT_DIR"), "/web.rs"));
+include!(concat!(env!("OUT_DIR"), "/contact.rs"));
+include!(concat!(env!("OUT_DIR"), "/raw_only.rs"));
+
+/// The schemes the raw-HTML sanitizer lets an attribute keep: the partition's
+/// union, `data:` included (the sanitizer's own data rules then apply).
+pub(crate) fn html_schemes() -> std::collections::HashSet<&'static str> {
+    WEB.iter().chain(CONTACT).chain(RAW_ONLY).copied().collect()
+}
+
+/// A destination the static export may link to (Markdown and decorated
+/// anchors, every `href` the raw-HTML sanitizer keeps): a relative path or
+/// fragment, or a web or contact scheme spelled exactly, in any ASCII case.
+/// Unlike the interactive route above it reads the whole trimmed string, not
+/// a [`ROUTE_PREFIX_BYTES`] prefix, and ignores no control byte or space: a
+/// network path, a backslash or any ASCII control refuses it. O(bytes), no
+/// allocation, no decoding.
+pub struct ExportUrl<'a> {
+    url: &'a str,
+    contact: bool,
+}
+
+impl<'a> ExportUrl<'a> {
+    /// The answer for `url` (trimmed as Rust's `str::trim`), or `None` when
+    /// the export must not link to it.
+    pub fn read(url: &'a str) -> Option<Self> {
+        let url = url.trim();
+        if url.is_empty()
+            || url.starts_with("//")
+            || url.bytes().any(|b| b == b'\\' || b.is_ascii_control())
+        {
+            return None;
+        }
+        // The scheme is the text before the first colon, if one comes before
+        // the first `/`, `?` or `#`.
+        let contact = match url.split(['/', '?', '#']).next()?.split_once(':') {
+            None => false,
+            Some((name, _)) if WEB.iter().any(|s| name.eq_ignore_ascii_case(s)) => false,
+            Some((name, _)) if CONTACT.iter().any(|s| name.eq_ignore_ascii_case(s)) => true,
+            Some(_) => return None,
+        };
+        Some(Self { url, contact })
+    }
+
+    /// The trimmed destination as a media source (image, audio, video): a
+    /// contact scheme is never one.
+    pub fn media(self) -> Option<&'a str> {
+        (!self.contact).then_some(self.url)
+    }
 }
 
 #[cfg(test)]

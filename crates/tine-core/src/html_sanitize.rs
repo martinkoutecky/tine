@@ -9,8 +9,8 @@
 //! `style` keeps only colour declarations (`color_only_style`, which the app
 //! calls through wasm as the batched `color_only_styles`), so an export shows
 //! the colours the app shows and nothing that positions, hides or fetches.
-//! Every kept `href` obeys `safe_export_url`, the rule export applies to
-//! Markdown links.
+//! Its schemes are `link_scheme`'s static partition, and every kept `href`
+//! obeys `link_scheme::ExportUrl`, the rule export applies to Markdown links.
 
 use ammonia::Builder;
 use serde::Deserialize;
@@ -23,7 +23,6 @@ use tine_text::editor_text::{is_js_whitespace, js_trim};
 struct NativePolicy {
     generic_attributes: Vec<String>,
     tag_attributes: HashMap<String, Vec<String>>,
-    url_schemes: Vec<String>,
     link_rel: String,
     deny_data_attributes: Vec<String>,
     deny_data_tag_attributes: HashMap<String, Vec<String>>,
@@ -44,42 +43,6 @@ fn policy() -> &'static Policy {
 // (`build.rs`) so the app's wasm build carries neither the policy JSON nor a
 // reader for it.
 include!(concat!(env!("OUT_DIR"), "/style_properties.rs"));
-
-/// The export's one rule for where a note-authored link may navigate (Markdown
-/// links in `decorate`, raw-HTML and Hiccup anchors in `sanitize`). External
-/// links are limited to ordinary web/contact schemes; graph assets and local
-/// export links may use a relative path or fragment. Scheme-like and
-/// network-path references do not fall through to the relative case.
-pub fn safe_export_url(url: &str) -> Option<&str> {
-    let url = url.trim();
-    if url.is_empty()
-        || url.bytes().any(|b| b == 0 || b.is_ascii_control())
-        || url.starts_with("//")
-        || url.starts_with('\\')
-        || url.contains('\\')
-    {
-        return None;
-    }
-    let first_delimiter = url.find(['/', '?', '#']).unwrap_or(url.len());
-    if let Some(colon) = url.find(':').filter(|colon| *colon < first_delimiter) {
-        let scheme = &url[..colon];
-        if !scheme.bytes().enumerate().all(|(i, b)| {
-            if i == 0 {
-                b.is_ascii_alphabetic()
-            } else {
-                b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.')
-            }
-        }) {
-            return None;
-        }
-        return matches!(
-            scheme.to_ascii_lowercase().as_str(),
-            "http" | "https" | "mailto" | "tel"
-        )
-        .then_some(url);
-    }
-    Some(url)
-}
 
 /// JavaScript's `\s` as a regex class body: ECMAScript's WhiteSpace and
 /// LineTerminator code points (ECMA-262 §12.2, §12.3), the set
@@ -301,18 +264,11 @@ pub fn sanitize(html: &str) -> String {
         .iter()
         .map(|(tag, attrs)| (tag.as_str(), attrs.iter().map(String::as_str).collect()))
         .collect();
-    let schemes = policy
-        .native
-        .url_schemes
-        .iter()
-        .map(String::as_str)
-        .collect();
-
     Builder::default()
         .tags(tags)
         .generic_attributes(generic)
         .tag_attributes(tag_attrs)
-        .url_schemes(schemes)
+        .url_schemes(crate::link_scheme::html_schemes())
         .attribute_filter(|element, attribute, value| {
             if attribute == "style" {
                 let kept = color_only_style(value);
@@ -321,7 +277,7 @@ pub fn sanitize(html: &str) -> String {
             // A link keeps its destination only under the export's link rule; an
             // anchor that fails keeps its text, as a Markdown link does.
             if attribute == "href" {
-                return safe_export_url(value).map(|_| value.into());
+                return crate::link_scheme::ExportUrl::read(value).map(|_| value.into());
             }
             let start = value.trim_start_matches(|c: char| c.is_ascii_control() || c == ' ');
             let is_data = start.to_ascii_lowercase().starts_with("data:");
@@ -502,6 +458,38 @@ mod tests {
         assert!(
             sanitize("<img src=\"//cdn.example/a.png\">").contains("src=\"//cdn.example/a.png\"")
         );
+    }
+
+    /// Golden outputs of the raw-HTML scheme split: ammonia keeps an attribute
+    /// only under one of the five partition schemes (its own URL parse first),
+    /// and a kept `href` must also pass the export link rule.
+    #[test]
+    fn raw_html_schemes_are_the_partition_union() {
+        let cases = [
+            // (href, src), whether each survives.
+            ("https://ok.test/a", true, true),
+            ("HTTPS://ok.test", true, true),
+            ("mailto:a@b.c", true, true),
+            ("tel:123", true, true),
+            ("data:image/png;base64,QQ==", false, true),
+            ("sms:1", false, false),
+            ("ftp://host/x", false, false),
+            ("file:///tmp/x", false, false),
+            ("javascript:x", false, false),
+            // ammonia's own parse refuses these although Markdown keeps them.
+            ("https:#part", false, false),
+            ("http:", false, false),
+        ];
+        for (url, href, src) in cases {
+            let a = sanitize(&format!("<a href=\"{url}\">x</a>"));
+            assert_eq!(a.contains("href="), href, "href {url:?}: {a:?}");
+            assert!(a.contains(">x</a>"), "{url:?}: {a:?}");
+            let img = sanitize(&format!("<img src=\"{url}\">"));
+            assert_eq!(img.contains("src="), src, "src {url:?}: {img:?}");
+        }
+        // A kept href is the authored value, padding included.
+        let out = sanitize("<a href=\" https://ok.test \">x</a>");
+        assert!(out.contains("href=\" https://ok.test \""), "{out:?}");
     }
 
     #[test]
