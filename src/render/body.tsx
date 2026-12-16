@@ -1,4 +1,5 @@
 import { calloutParts } from "./previewItems";
+import { isInlineFlow, type Blocks, shownBlock } from "./renderedText";
 import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
@@ -140,10 +141,6 @@ function AdmonitionIcon(props: { type: string }): JSX.Element {
   );
 }
 
-function isInlineFlow(b: AstBlock): boolean {
-  return b.kind === "paragraph" || b.kind === "bullet" || b.kind === "heading";
-}
-
 /** An inline-flow block with NO visible content — empty inlines or only whitespace /
  *  line breaks. An empty block body (`- `) parses to `[empty bullet, paragraph " "]`,
  *  which `renderBlocks` would `<br>`-join into a stray second line box (≈2 lines tall) —
@@ -151,11 +148,46 @@ function isInlineFlow(b: AstBlock): boolean {
  *  #12). Dropping these renders an empty block as one empty line (min-height keeps it
  *  clickable), matching the editor's height. */
 function isEmptyInlineFlow(b: AstBlock): boolean {
-  if (b.kind !== "paragraph" && b.kind !== "bullet" && b.kind !== "heading") return false;
+  if (!isInlineFlow(b)) return false;
   return b.inline.every(
     (i) => (i.k === "plain" && i.text.trim() === "") || i.k === "break" || i.k === "hardbreak"
   );
 }
+
+const paint: Blocks<{ blockId: string | undefined; macroExpansion: boolean; format: Format; tableOptions: TableV2Options | undefined }> = {
+  flow({ blockId, macroExpansion, format }, b, sz) {
+    const inner = renderInlines(b.inline, blockId, true, macroExpansion, format);
+    return sz != null && sz >= 1 && sz <= 6
+      ? <span class={`heading-text h${sz}`} {...(coarseSpanAttrs(b.span) ?? {})}>{inner}</span> : inner;
+  },
+  fence: (_, b, lang) => lang === "calc"
+    ? <CalcBlock src={b.code} spanAttrs={coarseSpanAttrs(b.span)} />
+    : <CodeBlock code={b.code} lang={lang} spanAttrs={coarseSpanAttrs(b.span)} />,
+  quote: ({ blockId, macroExpansion, format, tableOptions }, b) => renderQuote(b, blockId, macroExpansion, format, tableOptions),
+  custom: ({ blockId, macroExpansion, format, tableOptions }, b) => renderCustom(b, blockId, macroExpansion, format, tableOptions),
+  list: ({ blockId, macroExpansion, format, tableOptions }, b) => <AstList items={b.items} blockId={blockId} spanAttrs={coarseSpanAttrs(b.span)} macroExpansion={macroExpansion} format={format} tableOptions={tableOptions} />,
+  table: ({ blockId, macroExpansion, format, tableOptions }, b) => renderTable(b, blockId, macroExpansion, format, tableOptions),
+  properties: ({ blockId, macroExpansion, format }, b) => renderProps(b, blockId, macroExpansion, format),
+  hr: (_, b) => <hr class="md-hr" {...(coarseSpanAttrs(b.span) ?? {})} />,
+  displayed_math: (_, b) => <MathView tex={b.text} display={true} spanAttrs={coarseSpanAttrs(b.span)} />,
+  latex_env: (_, b) => <MathView tex={`\\begin{${b.name}}${b.content}\\end{${b.name}}`} display={true} spanAttrs={coarseSpanAttrs(b.span)} />,
+  raw_html: (_, b) => renderRawHtml(b.text, coarseSpanAttrs(b.span)),
+  footnote_def: ({ blockId, macroExpansion, format }, b) => (
+      <div class="footnote-def" {...(coarseSpanAttrs(b.span) ?? {})}>
+        <sup class="footnote-ref">{b.name}</sup> {renderInlines(b.inline, blockId, true, macroExpansion, format)}
+      </div>
+    ),
+  hiccup(_, b) {
+    // OG 6e7afa8eb inserts direct block Hiccup only after safe-read,
+    // serialization, and sanitization
+    // (src/main/frontend/components/block.cljs:1554-1562 and
+    // src/main/frontend/components/block.cljs:3266-3271). Tine's bounded
+    // transcriber is the safe-read equivalent.
+    const html = hiccupToHtml(b.v);
+    if (html !== null) return renderSanitizedHtml(html, coarseSpanAttrs(b.span));
+    return <span class="ast-hiccup" {...(coarseSpanAttrs(b.span) ?? {})}>{b.v}</span>;
+  },
+};
 
 /** Render a Tine block's parsed content (`Block[]`). Consecutive inline-flow
  *  blocks (header + continuation paragraphs) are `<br>`-joined to match the old
@@ -168,11 +200,13 @@ export function renderBlocks(
   format: Format = "md",
   tableOptions?: TableV2Options,
 ): JSX.Element {
+  const context = { blockId, macroExpansion, format, tableOptions };
+  const draw = (b: AstBlock) => shownBlock(b, null, paint, context);
   const propertyEntries = renderedProperties(blocks, format);
   const displayBlocks = blocks.filter(block => block.kind !== "properties" || block.props === propertyEntries);
   const content = (
     <For each={displayBlocks}>
-      {(b, i) => b.kind === "src" || b.kind === "example" ? renderBlock(b, blockId, macroExpansion, format, tableOptions) : (
+      {(b, i) => b.kind === "src" || b.kind === "example" ? draw(b) : (
         <>
           <Show when={i() > 0 && isInlineFlow(b) && isInlineFlow(displayBlocks[i() - 1])}>
             <br />
@@ -181,8 +215,8 @@ export function renderBlocks(
               first inline-flow node), NOT to continuation constructs in the same block
               (e.g. a `> quote` under it) — matching OG. The heading level comes from
               the facet cache (facetsOf); we wrap just block 0. */}
-          <Show when={i() === 0 && headingLevel && isInlineFlow(b) && b.kind !== "heading"} fallback={renderBlock(b, blockId, macroExpansion, format, tableOptions)}>
-            <span class={`heading-text h${headingLevel}`} {...(coarseSpanAttrs(b.span) ?? {})}>{renderBlock(b, blockId, macroExpansion, format, tableOptions)}</span>
+          <Show when={i() === 0 && headingLevel && isInlineFlow(b) && b.kind !== "heading"} fallback={draw(b)}>
+            <span class={`heading-text h${headingLevel}`} {...(coarseSpanAttrs(b.span) ?? {})}>{draw(b)}</span>
           </Show>
         </>
       )}
@@ -194,67 +228,6 @@ export function renderBlocks(
       {content}
     </span>
   );
-}
-
-function renderBlock(b: AstBlock, blockId?: string, macroExpansion = false, format: Format = "md", tableOptions?: TableV2Options): JSX.Element {
-  switch (b.kind) {
-    case "paragraph":
-    case "bullet":
-      return renderInlines(b.inline, blockId, true, macroExpansion, format);
-    case "heading": {
-      // A heading on a CONTINUATION line of a multiline block (i.e. not blocks[0],
-      // which renderBlocks styles from the facet cache) must still render at its
-      // own ATX size — Heading carries the size in `.size` (`.level` is nesting).
-      // Clamp to h1..h6; an out-of-range/absent size renders as plain inline text.
-      const sz = b.size;
-      return sz != null && sz >= 1 && sz <= 6
-        ? <span class={`heading-text h${sz}`} {...(coarseSpanAttrs(b.span) ?? {})}>{renderInlines(b.inline, blockId, true, macroExpansion, format)}</span>
-        : renderInlines(b.inline, blockId, true, macroExpansion, format);
-    }
-    case "src":
-      return b.lang === "calc"
-        ? <CalcBlock src={b.code} spanAttrs={coarseSpanAttrs(b.span)} />
-        : <CodeBlock code={b.code} lang={b.lang} spanAttrs={coarseSpanAttrs(b.span)} />;
-    case "example":
-      return <CodeBlock code={b.code} lang="" spanAttrs={coarseSpanAttrs(b.span)} />;
-    case "quote":
-      return renderQuote(b, blockId, macroExpansion, format, tableOptions);
-    case "custom":
-      return renderCustom(b, blockId, macroExpansion, format, tableOptions);
-    case "list":
-      return <AstList items={b.items} blockId={blockId} spanAttrs={coarseSpanAttrs(b.span)} macroExpansion={macroExpansion} format={format} tableOptions={tableOptions} />;
-    case "table":
-      return renderTable(b, blockId, macroExpansion, format, tableOptions);
-    case "properties":
-      return renderProps(b, blockId, macroExpansion, format);
-    case "hr":
-      return <hr class="md-hr" {...(coarseSpanAttrs(b.span) ?? {})} />;
-    case "displayed_math":
-      return <MathView tex={b.text} display={true} spanAttrs={coarseSpanAttrs(b.span)} />;
-    case "latex_env":
-      return <MathView tex={`\\begin{${b.name}}${b.content}\\end{${b.name}}`} display={true} spanAttrs={coarseSpanAttrs(b.span)} />;
-    case "raw_html":
-      return renderRawHtml(b.text, coarseSpanAttrs(b.span));
-    case "footnote_def":
-      return (
-        <div class="footnote-def" {...(coarseSpanAttrs(b.span) ?? {})}>
-          <sup class="footnote-ref">{b.name}</sup> {renderInlines(b.inline, blockId, true, macroExpansion, format)}
-        </div>
-      );
-    case "drawer":
-    case "directive":
-    case "comment":
-      return null; // org drawers / `#+KEY:` keywords / `# comment` — not rendered
-    case "hiccup":
-      // OG 6e7afa8eb inserts direct block Hiccup only after safe-read,
-      // serialization, and sanitization
-      // (src/main/frontend/components/block.cljs:1554-1562 and
-      // src/main/frontend/components/block.cljs:3266-3271). Tine's bounded
-      // transcriber is the safe-read equivalent.
-      const html = hiccupToHtml(b.v);
-      if (html !== null) return renderSanitizedHtml(html, coarseSpanAttrs(b.span));
-      return <span class="ast-hiccup" {...(coarseSpanAttrs(b.span) ?? {})}>{b.v}</span>;
-  }
 }
 
 function renderQuote(b: Extract<AstBlock, { kind: "quote" }>, blockId?: string, macroExpansion = false, format: Format = "md", tableOptions?: TableV2Options): JSX.Element {

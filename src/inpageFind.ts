@@ -2,7 +2,7 @@ import { revealOutlineBlock } from "./outlineViewport";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, node as docNode } from "./document";
-import { findParts, renderedBlockText, type RenderedTextOptions } from "./render/renderedText";
+import { findParts, findBlockText } from "./render/shown";
 import { renderedBlocks } from "./lazyObserve";
 import { createPendingFindHosts } from "./inpageFindHosts";
 import type { Format } from "./types";
@@ -77,23 +77,16 @@ interface RenderedTextCacheEntry {
   text: string;
 }
 
-const renderedTextOptions: RenderedTextOptions = {
-  typographicGlyphs: false,
-  stripLinks: false,
-  removeTags: false,
-  removeProperties: false,
-};
-
 const renderedTextCache = new Map<string, RenderedTextCacheEntry>();
 
-function cachedRenderedBlockText(blockId: string, raw: string, format: Format): string {
+export function inPageFindBlockText(blockId: string, raw: string, format: Format): string {
   const cached = renderedTextCache.get(blockId);
   if (cached && cached.raw === raw && cached.format === format) {
     renderedTextCache.delete(blockId);
     renderedTextCache.set(blockId, cached);
     return cached.text;
   }
-  const text = renderedBlockText(raw, format, renderedTextOptions);
+  const text = findBlockText(raw, format);
   renderedTextCache.set(blockId, { raw, format, text });
   while (renderedTextCache.size > RENDERED_TEXT_CACHE_LIMIT) {
     const oldest = renderedTextCache.keys().next().value;
@@ -107,12 +100,7 @@ function cachedRenderedBlockText(blockId: string, raw: string, format: Format): 
  *  re-renders a candidate raw with it to prove an edit lands on the occurrence
  *  find showed (src/inpageReplace.ts). O(block bytes), one parse. */
 export function inPageFindRenderedText(raw: string, format: Format): string {
-  return renderedBlockText(raw, format, renderedTextOptions);
-}
-
-/** The cached form of {@link inPageFindRenderedText} that the match walk reads. */
-export function inPageFindBlockText(blockId: string, raw: string, format: Format): string {
-  return cachedRenderedBlockText(blockId, raw, format);
+  return findBlockText(raw, format);
 }
 
 export function clearInPageFindRenderedTextCacheForTests() {
@@ -191,7 +179,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
   const read = (entry: Entry, q: string, accents: boolean) => {
     const block = docNode(entry.id);
     if (!block) return [];
-    return findTextOccurrences(cachedRenderedBlockText(entry.id, block.raw, entry.format), q, accents)
+    return findTextOccurrences(inPageFindBlockText(entry.id, block.raw, entry.format), q, accents)
       .map((span, ordinalInBlock) => ({ blockId: entry.id, scopeId: entry.scopeId, ordinalInBlock, ...span }));
   };
   const outline = createMemo(() => {
